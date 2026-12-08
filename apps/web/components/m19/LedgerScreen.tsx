@@ -1,10 +1,12 @@
 "use client";
-import {BookOpen,CheckCircle2,Download,FileSpreadsheet,Plus,Scale,Trash2} from "lucide-react";
+import {BookOpen,CheckCircle2,Download,FileSpreadsheet,Plus,Printer,Scale,Trash2} from "lucide-react";
 import {useMemo,useState} from "react";
 import {call,newKey} from "../../lib/m19/client";
 import type {Failure} from "../../lib/m19/client";
-import {formatMinor} from "../../lib/m19/format";
+import {formatMinor,parseMajor} from "../../lib/m19/format";
 import {decimalsFor} from "../../lib/m19/amount";
+import {PrintPreview} from "./PrintPreview";
+import type {PrintedDoc} from "./PrintPreview";
 import {Badge,Empty,FailureView,Field,Loading,Money,styles,useBilling,useLoad,When} from "./ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,6 +45,7 @@ const L = {
     filterClass: "SYSCOHADA Class",
     allClasses: "All classes",
     exportCsv: "Export CSV",
+    printStatements: "Print SYSCOHADA Report",
     code: "Code",
     account: "Account",
     cls: "Cl.",
@@ -60,6 +63,8 @@ const L = {
     newOd: "New OD Journal Entry",
     hideOd: "Close OD Form",
     reference: "Reference",
+    entryDate: "Entry date",
+    odCurrency: "Currency",
     label: "Entry description",
     lineAccount: "Account",
     lineLabel: "Line memo",
@@ -108,6 +113,7 @@ const L = {
     filterClass: "Classe SYSCOHADA",
     allClasses: "Toutes les classes",
     exportCsv: "Exporter CSV",
+    printStatements: "Imprimer États SYSCOHADA",
     code: "Compte",
     account: "Intitulé",
     cls: "Cl.",
@@ -125,6 +131,8 @@ const L = {
     newOd: "Nouvelle écriture OD",
     hideOd: "Fermer la saisie OD",
     reference: "Référence pièce",
+    entryDate: "Date comptable",
+    odCurrency: "Devise",
     label: "Libellé de l'écriture",
     lineAccount: "Compte",
     lineLabel: "Libellé ligne",
@@ -180,6 +188,8 @@ export function LedgerScreen() {
 
   // Manual OD Entry state
   const [odRef, setOdRef] = useState("OD-" + new Date().toISOString().slice(0, 10));
+  const [odDate, setOdDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [odCurrency, setOdCurrency] = useState("XAF");
   const [odLabel, setOdLabel] = useState("");
   const [lines, setLines] = useState<DraftLine[]>([
     {accountCode: "5211", label: "", debit: "", credit: ""},
@@ -188,6 +198,7 @@ export function LedgerScreen() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [savedMsg, setSavedMsg] = useState("");
+  const [printedDoc, setPrintedDoc] = useState<PrintedDoc | null>(null);
 
   const statements = useLoad<Row>((s) => call("GET", "ledger/statements", {signal: s}), [savedMsg]);
   const trial = useLoad<Row>((s) => call("GET", "ledger/trial-balance", {signal: s}), [savedMsg]);
@@ -198,15 +209,14 @@ export function LedgerScreen() {
   const coa = useLoad<Row[]>((s) => call("GET", "config/ledger-accounts", {signal: s}), [savedMsg]);
 
   const currency = String(statements.data?.currency ?? trial.data?.currency ?? "XAF");
-  const dec = decimalsFor(digits, currency) ?? 0;
+  const odDec = decimalsFor(digits, odCurrency) ?? 0;
 
   const parsedLines = useMemo(() => {
     const parseVal = (s: string) => {
-      const cleaned = s.trim().replace(/\s+/g, "").replace(",", ".");
+      const cleaned = s.trim().replace(/\s+/g, "");
       if (!cleaned) return 0;
-      const num = Number(cleaned);
-      if (!Number.isFinite(num) || num < 0) return NaN;
-      return Math.round(num * 10 ** dec);
+      const minor = parseMajor(cleaned, odDec);
+      return minor === null ? NaN : minor;
     };
     return lines.map((l) => ({
       accountCode: l.accountCode,
@@ -214,7 +224,7 @@ export function LedgerScreen() {
       debitMinor: parseVal(l.debit),
       creditMinor: parseVal(l.credit),
     }));
-  }, [lines, dec, odLabel]);
+  }, [lines, odDec, odLabel]);
 
   const sumDebit = parsedLines.reduce((s, l) => s + (Number.isFinite(l.debitMinor) ? l.debitMinor : 0), 0);
   const sumCredit = parsedLines.reduce((s, l) => s + (Number.isFinite(l.creditMinor) ? l.creditMinor : 0), 0);
@@ -272,8 +282,9 @@ export function LedgerScreen() {
       body: {
         journalCode: "OD",
         reference: odRef.trim() || "OD",
+        postedAt: odDate ? `${odDate}T12:00:00Z` : undefined,
         label: odLabel.trim(),
-        currency,
+        currency: odCurrency,
         lines: parsedLines,
       },
     });
@@ -291,32 +302,60 @@ export function LedgerScreen() {
     setShowOd(false);
   };
 
+  const printSyscohada = async (targetView: "statements" | "trial") => {
+    if (busy) return;
+    setBusy(true);
+    setFailure(null);
+    const r = await call<PrintedDoc>("POST", "print/ledger/statements", {
+      key: newKey(),
+      body: {locale: lang, view: targetView},
+    });
+    setBusy(false);
+    if (!r.ok) {
+      setFailure(r);
+      return;
+    }
+    setPrintedDoc(r.data);
+  };
+
   const st = statements.data;
   const treasury = st?.treasury ?? {};
   const is = st?.incomeStatement ?? {};
   const bs = st?.balanceSheet ?? {};
   const vat = st?.vatSummary ?? {};
   const bsBalanced = Number(bs.totalActifMinor ?? 0) === Number(bs.totalPassifMinor ?? 0);
+  const availCurrencies = Object.keys(digits).length > 0 ? Object.keys(digits) : ["XAF", "EUR"];
 
   return (
     <div className={styles.stack}>
-      <div className={styles.row} role="tablist" aria-label={tx.subStatements}>
-        <button type="button" role="tab" aria-selected={view === "statements"} className={`${styles.btn} ${view === "statements" ? "" : styles.btnSecondary}`} onClick={() => setView("statements")}>
-          <Scale aria-hidden="true" />
-          {tx.subStatements}
-        </button>
-        <button type="button" role="tab" aria-selected={view === "trial"} className={`${styles.btn} ${view === "trial" ? "" : styles.btnSecondary}`} onClick={() => setView("trial")}>
-          <FileSpreadsheet aria-hidden="true" />
-          {tx.subTrial}
-        </button>
-        <button type="button" role="tab" aria-selected={view === "journals"} className={`${styles.btn} ${view === "journals" ? "" : styles.btnSecondary}`} onClick={() => setView("journals")}>
-          <BookOpen aria-hidden="true" />
-          {tx.subJournals}
-        </button>
-        <button type="button" role="tab" aria-selected={view === "coa"} className={`${styles.btn} ${view === "coa" ? "" : styles.btnSecondary}`} onClick={() => setView("coa")}>
-          {tx.subCoa}
-        </button>
+      <div className={styles.toolbar}>
+        <div className={styles.row} role="tablist" aria-label={tx.subStatements}>
+          <button type="button" role="tab" aria-selected={view === "statements"} className={`${styles.btn} ${view === "statements" ? "" : styles.btnSecondary}`} onClick={() => setView("statements")}>
+            <Scale aria-hidden="true" />
+            {tx.subStatements}
+          </button>
+          <button type="button" role="tab" aria-selected={view === "trial"} className={`${styles.btn} ${view === "trial" ? "" : styles.btnSecondary}`} onClick={() => setView("trial")}>
+            <FileSpreadsheet aria-hidden="true" />
+            {tx.subTrial}
+          </button>
+          <button type="button" role="tab" aria-selected={view === "journals"} className={`${styles.btn} ${view === "journals" ? "" : styles.btnSecondary}`} onClick={() => setView("journals")}>
+            <BookOpen aria-hidden="true" />
+            {tx.subJournals}
+          </button>
+          <button type="button" role="tab" aria-selected={view === "coa"} className={`${styles.btn} ${view === "coa" ? "" : styles.btnSecondary}`} onClick={() => setView("coa")}>
+            {tx.subCoa}
+          </button>
+        </div>
+        {(view === "statements" || view === "trial") && (
+          <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={() => void printSyscohada(view)}>
+            <Printer aria-hidden="true" />
+            {tx.printStatements}
+          </button>
+        )}
       </div>
+
+      {failure && <FailureView failure={failure} />}
+      <PrintPreview doc={printedDoc} title={tx.printStatements} onClose={() => setPrintedDoc(null)} />
 
       {view === "statements" && (
         <>
@@ -583,6 +622,14 @@ export function LedgerScreen() {
                 <Field id="od-ref" label={tx.reference}>
                   <input id="od-ref" className={styles.input} value={odRef} onChange={(e) => setOdRef(e.target.value)} required />
                 </Field>
+                <Field id="od-date" label={tx.entryDate}>
+                  <input id="od-date" type="date" className={styles.input} value={odDate} onChange={(e) => setOdDate(e.target.value)} required />
+                </Field>
+                <Field id="od-cur" label={tx.odCurrency}>
+                  <select id="od-cur" className={styles.input} value={odCurrency} onChange={(e) => setOdCurrency(e.target.value)}>
+                    {availCurrencies.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </Field>
                 <Field id="od-lbl" label={tx.label}>
                   <input id="od-lbl" className={styles.input} value={odLabel} onChange={(e) => setOdLabel(e.target.value)} required />
                 </Field>
@@ -593,8 +640,8 @@ export function LedgerScreen() {
                     <tr>
                       <th scope="col">{tx.lineAccount}</th>
                       <th scope="col">{tx.lineLabel}</th>
-                      <th scope="col" className={styles.num}>{tx.debit} ({currency})</th>
-                      <th scope="col" className={styles.num}>{tx.credit} ({currency})</th>
+                      <th scope="col" className={styles.num}>{tx.debit} ({odCurrency})</th>
+                      <th scope="col" className={styles.num}>{tx.credit} ({odCurrency})</th>
                       <th scope="col">{tx.cls}</th>
                     </tr>
                   </thead>
@@ -667,7 +714,7 @@ export function LedgerScreen() {
                     {tx.addLine}
                   </button>
                   <span className={`${styles.badge} ${linesValid ? styles.ok : styles.warn}`}>
-                    {linesValid ? tx.entryBalanced : tx.entryMismatch} · {tx.debit}: {formatMinor(sumDebit, dec, currency, lang)} / {tx.credit}: {formatMinor(sumCredit, dec, currency, lang)}
+                    {linesValid ? tx.entryBalanced : tx.entryMismatch} · {tx.debit}: {formatMinor(sumDebit, odDec, odCurrency, lang)} / {tx.credit}: {formatMinor(sumCredit, odDec, odCurrency, lang)}
                   </span>
                 </div>
                 <button type="submit" className={styles.btn} disabled={!linesValid || busy}>

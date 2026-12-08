@@ -13,7 +13,50 @@ import {
   handleSyntheticTokenPost,
 } from "./oidc.mjs";
 import {handleWardGet, handleWardPost} from "./ward-state.mjs";
-import {handleM19Get, handleM19Post} from "./m19-state.mjs";
+import {handleM19Get, handleM19Post, queueClinicalOrderForCashier} from "./m19-state.mjs";
+import {randomUUID} from "node:crypto";
+
+const FORMULARY_CATALOG = {
+  "f0000001-0000-4000-8000-000000000001": {code: "AMOX-500", name: "Amoxicillin 500 mg Capsule", priceMinor: 5500},
+  "f0000001-0000-4000-8000-000000000002": {code: "COAMOX-625", name: "Co-amoxiclav 625 mg", priceMinor: 9500},
+  "f0000001-0000-4000-8000-000000000003": {code: "AL-20-120", name: "Artemether-Lumefantrine 20/120 mg Tablet", priceMinor: 6500},
+  "f0000001-0000-4000-8000-000000000004": {code: "AMLOD-5", name: "Amlodipine 5 mg Tablet", priceMinor: 7500},
+  "f0000001-0000-4000-8000-000000000005": {code: "METF-500", name: "Metformin 500 mg Tablet", priceMinor: 4500},
+  "f0000001-0000-4000-8000-000000000006": {code: "PARA-500", name: "Paracetamol 500 mg Tablet", priceMinor: 2000},
+  "f0000001-0000-4000-8000-000000000007": {code: "CEFT-1G", name: "Ceftriaxone 1 g IV Vial", priceMinor: 12500},
+  "f0000001-0000-4000-8000-000000000008": {code: "OMEP-20", name: "Omeprazole 20 mg Capsule", priceMinor: 5000},
+  "f0000001-0000-4000-8000-000000000009": {code: "SALB-100", name: "Salbutamol 100 mcg Inhaler", priceMinor: 8500},
+  "f0000001-0000-4000-8000-000000000010": {code: "IBU-400", name: "Ibuprofen 400 mg Tablet", priceMinor: 3000},
+};
+
+const LAB_PRICE_MAP = {
+  CBC: 10000,
+  BMP: 15000,
+  LFT: 18000,
+  MALARIA: 5000,
+  HBA1C: 12000,
+  TROP: 22000,
+  COAG: 14000,
+  URINE: 8000,
+  BCULT: 25000,
+};
+
+const IMG_PRICE_MAP = {
+  CR: 20000,
+  XR: 20000,
+  US: 30000,
+  CT: 75000,
+  MR: 150000,
+  MRI: 150000,
+};
+
+function getOrderStore() {
+  const g = globalThis;
+  if (!g.__medicuriaClinicalOrderStore) {
+    g.__medicuriaClinicalOrderStore = {meds: [], labs: [], imaging: [], pharmacyQueue: []};
+  }
+  return g.__medicuriaClinicalOrderStore;
+}
 
 const nowIso = (offsetMin = 0) => new Date(Date.now() + offsetMin * 60000).toISOString().replace(/\.\d{3}Z$/, "Z");
 const dayOffset = (days = 0) => {
@@ -571,13 +614,16 @@ function handleClinical(path, url, method, claims) {
 
   // 8. Medication Orders (M08) & MAR Doses (M09)
   if (path.startsWith("/api/v1/medication/")) {
-    return jsonRes({
-      items: [
-        {orderId: "f2000001-9999-4999-8999-000000000001", patientId: P.amadou, medication: "Ceftriaxone 1 g IV q12h", status: "AUTHORIZED", priority: "URGENT", reviewRequired: true, openStop: true, updatedAt: nowIso(-35)},
-        {orderId: "f2000002-9999-4999-8999-000000000002", patientId: P.jean, medication: "Enoxaparin 40 mg SC daily", status: "HELD", priority: "STAT", reviewRequired: true, openStop: false, updatedAt: nowIso(-60)},
-        {orderId: "f2000003-9999-4999-8999-000000000003", patientId: P.aminata, medication: "Amlodipine 10 mg PO daily", status: "DRAFT", priority: "ROUTINE", reviewRequired: false, openStop: false, updatedAt: nowIso(-15)},
-      ],
-    });
+    const store = getOrderStore();
+    const baseMeds = [
+      {orderId: "f2000001-9999-4999-8999-000000000001", patientId: P.amadou, medication: "Ceftriaxone 1 g IV q12h", status: "AUTHORIZED", priority: "URGENT", reviewRequired: true, openStop: true, updatedAt: nowIso(-35)},
+      {orderId: "f2000002-9999-4999-8999-000000000002", patientId: P.jean, medication: "Enoxaparin 40 mg SC daily", status: "HELD", priority: "STAT", reviewRequired: true, openStop: false, updatedAt: nowIso(-60)},
+      {orderId: "f2000003-9999-4999-8999-000000000003", patientId: P.aminata, medication: "Amlodipine 10 mg PO daily", status: "DRAFT", priority: "ROUTINE", reviewRequired: false, openStop: false, updatedAt: nowIso(-15)},
+    ];
+    const patMatch = /\/patients\/([0-9a-f-]{36})\/orders$/i.exec(path);
+    const merged = [...store.meds, ...baseMeds];
+    const items = patMatch ? merged.filter((m) => String(m.patientId || "").toLowerCase() === patMatch[1].toLowerCase()) : merged;
+    return jsonRes({items});
   }
   if (path.includes("/dose-administration") || path.includes("/doses/worklist")) {
     return jsonRes({
@@ -661,16 +707,22 @@ function handleClinical(path, url, method, claims) {
         ],
       });
     }
+    const store = getOrderStore();
+    const mergedOrders = [...store.labs, ...allOrders];
+    const patLabMatch = /\/patients\/([0-9a-f-]{36})\/orders$/i.exec(path);
+    if (patLabMatch) {
+      return jsonRes({orders: mergedOrders.filter((o) => String(o.patientId || "").toLowerCase() === patLabMatch[1].toLowerCase())});
+    }
     const singleOrder = /\/orders\/([0-9a-f-]{36})$/i.exec(path);
     if (singleOrder) {
-      const found = allOrders.find(o => o.orderId === singleOrder[1].toLowerCase()) || allOrders[5];
+      const found = mergedOrders.find(o => o.orderId === singleOrder[1].toLowerCase()) || mergedOrders[5] || allOrders[5];
       return jsonRes(found);
     }
     const statusMatch = /\/orders\/status\/([A-Z_]+)$/.exec(path);
     if (statusMatch) {
-      return jsonRes({orders: allOrders.filter(o => o.status === statusMatch[1])});
+      return jsonRes({orders: mergedOrders.filter(o => o.status === statusMatch[1])});
     }
-    return jsonRes({orders: allOrders});
+    return jsonRes({orders: mergedOrders});
   }
 
   // 11. Imaging (M12)
@@ -699,8 +751,10 @@ function handleClinical(path, url, method, claims) {
         ],
       });
     }
+    const store = getOrderStore();
     return jsonRes({
       items: [
+        ...store.imaging,
         {requestId: "im100003-dddd-4ddd-8ddd-000000000003", patientId: P.jean, procedureDisplay: "CT Brain Non-Contrast", modalityCode: "CT", priority: "STAT", lifecycleState: "ACQUIRED", requestedAt: nowIso(-55)},
         {requestId: "im100005-dddd-4ddd-8ddd-000000000005", patientId: P.chidi, procedureDisplay: "Pelvic & Hip X-Ray AP", modalityCode: "XR", priority: "STAT", lifecycleState: "SCHEDULED", requestedAt: nowIso(-40)},
         {requestId: "im100006-dddd-4ddd-8ddd-000000000006", patientId: P.fatoumata, procedureDisplay: "Obstetric Doppler Ultrasound", modalityCode: "US", priority: "URGENT", lifecycleState: "REQUESTED", requestedAt: nowIso(-20)},
@@ -714,7 +768,9 @@ function handleClinical(path, url, method, claims) {
 
 function handlePharmacy(path) {
   if (path.endsWith("/queue")) {
+    const store = getOrderStore();
     return jsonRes([
+      ...store.pharmacyQueue,
       {orderId: "rx-001", patientId: P.jean, medicationDisplay: "Piperacillin-Tazobactam 4.5 g IV", priority: "STAT", latestDispenseStatus: null, requestedAt: nowIso(-28)},
       {orderId: "rx-002", patientId: P.amadou, medicationDisplay: "Ceftriaxone 1 g IV", priority: "URGENT", latestDispenseStatus: "RESERVED", requestedAt: nowIso(-44)},
       {orderId: "rx-003", patientId: P.aminata, medicationDisplay: "Amlodipine 10 mg Tab × 30", priority: "ROUTINE", latestDispenseStatus: "PREPARED", requestedAt: nowIso(-62)},
@@ -2007,6 +2063,118 @@ export async function handleSyntheticFetch(input, init = {}) {
       if (m19PostRes) return m19PostRes;
     }
     if (service === "clinical") {
+      if (url.pathname === "/api/v1/medication/orders" && parsedBody) {
+        const orderId = randomUUID();
+        const patId = String(parsedBody.patientId || P.amadou).toLowerCase();
+        const patName = PATIENTS[patId]?.legalName;
+        const form = FORMULARY_CATALOG[String(parsedBody.formularyEntryId || "").toLowerCase()];
+        const medName = form?.name || String(parsedBody.medication || parsedBody.indicationText || "Prescribed Medication").split("|")[0].trim();
+        const doseTxt = parsedBody.dose?.value ? `${parsedBody.dose.value} ${parsedBody.dose.unitCode || ""}`.trim() : "";
+        const freqTxt = parsedBody.frequency?.code || "";
+        const desc = [medName, doseTxt, freqTxt].filter(Boolean).join(" · ");
+        const priceMinor = form?.priceMinor || 8500;
+        const actor = claims?.name || "Prescripteur";
+        const store = getOrderStore();
+        store.meds.unshift({
+          orderId,
+          patientId: patId,
+          medication: desc,
+          status: "ACTIVE",
+          priority: String(parsedBody.priority || "routine").toUpperCase(),
+          reviewRequired: false,
+          openStop: false,
+          updatedAt: nowIso(0),
+        });
+        store.pharmacyQueue.unshift({
+          orderId,
+          patientId: patId,
+          medicationDisplay: desc,
+          priority: String(parsedBody.priority || "routine").toUpperCase(),
+          latestDispenseStatus: null,
+          requestedAt: nowIso(0),
+        });
+        const queuedInv = queueClinicalOrderForCashier({
+          patientRef: patId,
+          patientName: patName,
+          orderCategory: "MEDICATION",
+          sourceKind: "DISPENSE",
+          orderRef: orderId,
+          description: desc,
+          amountMinor: priceMinor,
+          actor,
+        });
+        return jsonRes({orderId, status: "ACTIVE", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber}, 201);
+      }
+
+      if (url.pathname === "/api/v1/clinical/lab/orders" && parsedBody) {
+        const orderId = randomUUID();
+        const patId = String(parsedBody.patientId || P.amadou).toLowerCase();
+        const patName = PATIENTS[patId]?.legalName;
+        const tests = Array.isArray(parsedBody.tests) && parsedBody.tests.length
+          ? parsedBody.tests.map((x) => String(x).toUpperCase())
+          : [String(parsedBody.testCode || "CBC").toUpperCase()];
+        const panelLabel = String(parsedBody.panelName || tests.join(", "));
+        const totalLab = tests.reduce((s, code) => s + (LAB_PRICE_MAP[code] || 10000), 0);
+        const actor = claims?.name || "Prescripteur";
+        const store = getOrderStore();
+        store.labs.unshift({
+          orderId,
+          patientId: patId,
+          encounterId: String(parsedBody.encounterId || E.amadou).toLowerCase(),
+          priority: String(parsedBody.priority || "ROUTINE").toUpperCase(),
+          status: "REQUESTED",
+          requestedAt: nowIso(0),
+          tests,
+          testDisplay: panelLabel,
+          specimens: [{specimenId: randomUUID(), accessionNo: `LAB-${String(Date.now()).slice(-6)}`, specimenTypeCode: "WHOLE_BLOOD", status: "AWAITING_COLLECTION"}],
+          panels: tests.map((t) => ({testCode: t, requiredAnalytes: [t], missingAnalytes: [t]})),
+        });
+        const queuedInv = queueClinicalOrderForCashier({
+          patientRef: patId,
+          patientName: patName,
+          orderCategory: "LAB_TEST",
+          sourceKind: "LAB_TEST",
+          orderRef: orderId,
+          description: `Lab: ${panelLabel}`,
+          amountMinor: totalLab,
+          actor,
+        });
+        return jsonRes({orderId, status: "REQUESTED", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber}, 201);
+      }
+
+      if (url.pathname === "/api/v1/imaging/requests" && parsedBody) {
+        const requestId = randomUUID();
+        const patId = String(parsedBody.patientId || P.amadou).toLowerCase();
+        const patName = PATIENTS[patId]?.legalName;
+        const modality = String(parsedBody.modalityCode || "CR").toUpperCase();
+        const procDisplay = String(parsedBody.procedureDisplay || parsedBody.procedureCode || "Diagnostic Imaging");
+        const accessionNumber = `IMG-${String(Date.now()).slice(-6)}`;
+        const imgPrice = IMG_PRICE_MAP[modality] || 35000;
+        const actor = claims?.name || "Prescripteur";
+        const store = getOrderStore();
+        store.imaging.unshift({
+          requestId,
+          accessionNumber,
+          patientId: patId,
+          procedureDisplay: procDisplay,
+          modalityCode: modality,
+          priority: String(parsedBody.priority || "ROUTINE").toUpperCase(),
+          lifecycleState: "REQUESTED",
+          requestedAt: nowIso(0),
+        });
+        const queuedInv = queueClinicalOrderForCashier({
+          patientRef: patId,
+          patientName: patName,
+          orderCategory: "IMAGING",
+          sourceKind: "IMAGING",
+          orderRef: accessionNumber,
+          description: `${procDisplay} [${modality}]`,
+          amountMinor: imgPrice,
+          actor,
+        });
+        return jsonRes({requestId, accessionNumber, lifecycleState: "REQUESTED", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber}, 201);
+      }
+
       const wardPostRes = handleWardPost(url.pathname, parsedBody, claims, jsonRes);
       if (wardPostRes) return wardPostRes;
     }

@@ -23,8 +23,8 @@ export {styles};
 type Ctx={lang:Lang;setLang:(l:string)=>void;t:(k:string,v?:Record<string,string|number>)=>string;online:boolean;digits:DecimalsMap;digitsState:DecimalsListState;reloadDigits:()=>void};
 const BillingContext=createContext<Ctx>({lang:"en",setLang:()=>{},t:(k,v)=>translate("en",k,v),online:true,digits:{},digitsState:"loading",reloadDigits:()=>{}});
 export function useBilling(){return useContext(BillingContext);}
-/** What one billing step hands to the next: the invoice to pay, then the payment to print. Held in memory only. */
-export type Carry={invoiceId?:string;paymentId?:string};
+/** What one billing step hands to the next: the invoice to pay, payment to print, or printed document to verify. Held in memory only. */
+export type Carry={invoiceId?:string;paymentId?:string;docNumber?:string;signature?:string};
 export const BillingFlow=createContext<{carry:Carry;go:(tab:string,carry?:Carry)=>void}>({carry:{},go:()=>{}});
 export function useBillingFlow(){return useContext(BillingFlow);}
 

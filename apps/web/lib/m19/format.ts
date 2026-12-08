@@ -19,6 +19,20 @@ export function parseMajor(input: string, digits: number): number | null {
  const minor = Number(w + f.padEnd(d, "0"));
  return Number.isSafeInteger(minor) ? minor : null;
 }
+/** Formats minor integer units into a plain editable major-unit input string ("10.50" or "15000") without floats. */
+export function minorToMajorInput(minor: number | string | bigint | null | undefined, digits: number): string {
+ if (minor === null || minor === undefined || minor === "") return "";
+ const raw = String(minor).trim();
+ if (!/^-?\d+$/.test(raw)) return "";
+ const neg = raw.startsWith("-");
+ const abs = neg ? raw.slice(1) : raw;
+ const d = Math.max(0, Math.min(4, Math.trunc(digits)));
+ if (d === 0) return (neg ? "-" : "") + abs;
+ const padded = abs.padStart(d + 1, "0");
+ const whole = padded.slice(0, padded.length - d);
+ const frac = padded.slice(padded.length - d);
+ return (neg ? "-" : "") + whole + "." + frac;
+}
 export const STATUS_TONE: Record<string, "ok" | "warn" | "bad" | "info"> = {
  DRAFT: "info", CALCULATED: "info", OPEN: "info", ACTIVE: "ok", POSTED: "ok", INVOICED: "ok", ISSUED: "ok", SETTLED: "ok", CONFIRMED: "ok", APPROVED: "ok",
  INITIATED: "warn", UNKNOWN_PENDING_LOOKUP: "warn", REQUESTED: "warn", REVERSED: "bad", CANCELLED: "bad", FAILED: "bad", REJECTED: "bad", RETIRED: "bad", REVOKED: "bad", CLOSED: "info"

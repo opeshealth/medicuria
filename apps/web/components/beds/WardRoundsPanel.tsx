@@ -1,9 +1,14 @@
 "use client";
-import {AlertTriangle,CheckCircle2,ClipboardCheck,Clock,HeartPulse,RefreshCw,Send} from "lucide-react";
+import {Activity,AlertTriangle,CheckCircle2,ClipboardCheck,Clock,FileText,HeartPulse,Pill,RefreshCw,Send} from "lucide-react";
+import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime} from "../../lib/facility-profile";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {isEncounterNavigation,setEncounterContext} from "../encounters/encounter-context";
+import {setPatientHandoff} from "../encounters/patient-handoff";
+import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import bb from "./bed-board.module.css";
 
@@ -72,6 +77,8 @@ const dict={
   escalate:"Flag for immediate medical escalation",
   note:"Bedside round note",
   notePlaceholder:"Document patient comfort, vitals trend, wound/IV status, or plan updates…",
+  needSafetyNote:"Enter a bedside note (min. 5 characters) explaining any unchecked safety item, Pain >= 7, or NEWS2 >= 5.",
+  news2HighWarn:"NEWS2 >= 7: Urgent medical review & escalation recommended.",
   submit:"Sign & save ward round",
   saving:"Saving round…",
   saved:"Ward round recorded and next round timer updated.",
@@ -88,6 +95,9 @@ const dict={
   refresh:"Refresh",
   lastRound:"Last round",
   nextDue:"Next due",
+  chart:"Chart",
+  vitals:"Vitals",
+  mar:"MAR",
  },
  fr:{
   title:"Tournées infirmières et visites de service",
@@ -105,6 +115,8 @@ const dict={
   escalate:"Signaler une escalade médicale immédiate",
   note:"Note de tournée au chevet",
   notePlaceholder:"Confort du patient, évolution des constantes, pansement/voie veineuse ou conduite à tenir…",
+  needSafetyNote:"Saisissez une note au chevet (min. 5 caractères) si un contrôle 4P est décoché ou si Douleur >= 7 ou NEWS2 >= 5.",
+  news2HighWarn:"NEWS2 >= 7 : avis médical urgent et escalade recommandés.",
   submit:"Signer et enregistrer la tournée",
   saving:"Enregistrement…",
   saved:"Tournée enregistrée et prochaine échéance mise à jour.",
@@ -121,6 +133,9 @@ const dict={
   refresh:"Actualiser",
   lastRound:"Dernière tournée",
   nextDue:"Prochaine échéance",
+  chart:"Dossier",
+  vitals:"Constantes",
+  mar:"Administration",
  },
 } as const;
 
@@ -191,16 +206,40 @@ export function WardRoundsPanel({
  const nowMs=Date.now();
  const overdueCount=occupied.filter(b=>dueStatus(b.nextRoundDueAt,nowMs)==="overdue").length;
 
+ const parsedPain=painScore.trim()===""?null:Number(painScore);
+ const parsedNews2=news2Score.trim()===""?null:Number(news2Score);
+ const anyUnchecked=Object.values(checks).some(v=>!v);
+ const noteRequired=anyUnchecked||(parsedPain!==null&&parsedPain>=7)||(parsedNews2!==null&&parsedNews2>=5);
+ const news2Critical=parsedNews2!==null&&parsedNews2>=7;
+
  const selectBed=(b:RoundBed)=>{
   setSelectedBedId(b.bedId);
   setNews2Score(b.lastNews2!=null?String(b.lastNews2):"");
-  setEscalationNeeded(false);
+  setEscalationNeeded(Boolean(b.lastNews2!=null&&b.lastNews2>=7));
   setNotice("");
+ };
+
+ const bedsideNav=(target:"M05-S01"|"M06-S01"|"M09-S01",label:React.ReactNode)=>{
+  if(!selectedBed?.patientId)return null;
+  const q=new URLSearchParams({patientId:selectedBed.patientId.toLowerCase()});
+  if(selectedBed.encounterId)q.set("encounterId",selectedBed.encounterId.toLowerCase());
+  return <Link href={`${screenPath(target)}?${q.toString()}`} className={bb.bedsideChip} onClick={e=>{
+   if(!isEncounterNavigation(e)||!selectedBed.patientId)return;
+   setPatientHandoff(selectedBed.patientId);
+   if(selectedBed.encounterId){
+    setEncounterContext({patient:selectedBed.patientId,encounter:selectedBed.encounterId});
+    if(target==="M06-S01")handoffToObservationCapture({patient:selectedBed.patientId,encounter:selectedBed.encounterId});
+   }
+  }}>{label}</Link>;
  };
 
  const submitRound=async(e:React.FormEvent)=>{
   e.preventDefault();
   if(!wardId||!selectedBed||saving)return;
+  if(noteRequired&&note.trim().length<5){
+   setNotice(t.needSafetyNote);
+   return;
+  }
   setSaving(true);
   setNotice("");
   const r=await bff<{round:RoundEntry}>("beds","POST","rounds/"+wardId,{
@@ -208,8 +247,8 @@ export function WardRoundsPanel({
     bedId:selectedBed.bedId,
     roundType,
     checks,
-    painScore:painScore.trim()===""?null:Number(painScore),
-    news2Score:news2Score.trim()===""?null:Number(news2Score),
+    painScore:parsedPain,
+    news2Score:parsedNews2,
     escalationNeeded,
     note:note.trim(),
    },
@@ -271,7 +310,14 @@ export function WardRoundsPanel({
    {/* Right: Structured Bedside Rounding Form */}
    {selectedBed&&<form className={bb.roundForm} onSubmit={e=>void submitRound(e)}>
     <div className={bb.roundFormHead}>
-     <strong>{selectedBed.bed} — {selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—"}</strong>
+     <div className={bb.roundFormTopRow}>
+      <strong>{selectedBed.bed} — {selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—"}</strong>
+      <div className={bb.bedsideRow}>
+       {bedsideNav("M05-S01",<><FileText size={13} aria-hidden="true"/>{t.chart}</>)}
+       {bedsideNav("M06-S01",<><Activity size={13} aria-hidden="true"/>{t.vitals}</>)}
+       {bedsideNav("M09-S01",<><Pill size={13} aria-hidden="true"/>{t.mar}</>)}
+      </div>
+     </div>
      <span className={bb.roundFormMeta}>
       {selectedBed.lastRoundBy?`${t.lastRound}: ${selectedBed.lastRoundBy}`:t.unrounded}
       {selectedBed.nextRoundDueAt?` · ${t.nextDue}: ${showTime(selectedBed.nextRoundDueAt)}`:""}
@@ -291,9 +337,11 @@ export function WardRoundsPanel({
      </label>
      <label className={bb.roundField}>
       <span>{t.news2}</span>
-      <input type="number" min={0} max={20} value={news2Score} onChange={e=>setNews2Score(e.target.value)} placeholder="0–20"/>
+      <input type="number" min={0} max={20} value={news2Score} onChange={e=>{const val=e.target.value;setNews2Score(val);if(val!==""&&Number(val)>=7)setEscalationNeeded(true);}} placeholder="0–20"/>
      </label>
     </div>
+
+    {news2Critical&&<p className={bb.readOnlyGuard} role="alert"><AlertTriangle size={16} aria-hidden="true"/><span>{t.news2HighWarn}</span></p>}
 
     <fieldset className={bb.roundChecks}>
      <legend>{t.checklist}</legend>
@@ -312,12 +360,13 @@ export function WardRoundsPanel({
     </label>
 
     <label className={bb.roundField}>
-     <span>{t.note}</span>
-     <textarea rows={3} maxLength={800} value={note} onChange={e=>setNote(e.target.value)} placeholder={t.notePlaceholder}/>
+     <span>{t.note}{noteRequired?" *":""}</span>
+     <textarea rows={3} maxLength={800} value={note} onChange={e=>setNote(e.target.value)} placeholder={t.notePlaceholder} required={noteRequired}/>
+     {noteRequired&&note.trim().length<5&&<small className={bb.textDanger}>{t.needSafetyNote}</small>}
     </label>
 
     <div className={bb.roundSubmitRow}>
-     <button type="submit" className="button" disabled={saving}>
+     <button type="submit" className="button" disabled={saving||(noteRequired&&note.trim().length<5)}>
       <Send size={15} aria-hidden="true"/>{saving?t.saving:t.submit}
      </button>
     </div>

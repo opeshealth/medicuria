@@ -85,7 +85,9 @@ const dict={
   lookup:"Show current bed",found:"Current bed",none:"This stay has no bed at present.",
   all:"All",dirty:"To clean",isolation:"Isolation",filterLabel:"Filter beds by status",searchBeds:"Search bed, bay or occupant",noMatchingBeds:"No beds match the active filter.",
   confirmReleaseTitle:"Confirm bed release",confirmReleaseAction:"Release bed",loading:"Loading…",confirmFor:"for",yes:"Confirm",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",discharge:"Discharge",openFor:"Open for this patient",
-  roundsTab:"Ward rounds",floorplan:"Floor plan",table:"Table",roundOverdue:"Round overdue",roundOk:"Rounded",metaSynced:"Cleaning, isolation, cohort, acuity and discharge dates are synced across ward workstations."},
+  roundsTab:"Ward rounds",floorplan:"Floor plan",table:"Table",roundOverdue:"Round overdue",roundOk:"Rounded",metaSynced:"Cleaning, isolation, cohort, acuity and discharge dates are synced across ward workstations.",
+  bedPrep:"Bed preparation & safety",markClean:"Mark clean",selectForTransfer:"Select patient for transfer",transferReady:"Patient selected for transfer. Now select a free destination bed.",
+  confirmOutTitle:"Take bed out of service",confirmOutAction:"Take out of service"},
  fr:{language:"Langue",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant",since:"Depuis",patient:"Patient",chosen:"Lit sélectionné",noBed:"Aucun lit sélectionné. Choisissez un lit dans le plan ci-dessus.",needStay:"Choisissez le patient et le séjour.",needFree:"Sélectionnez un lit libre et en service.",needOccupied:"Sélectionnez un lit occupé.",needTarget:"Sélectionnez un lit de destination libre.",serviceTitle:"État de service du lit",free:"Libre",
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Les informations sur les lits n'ont pas pu être chargées.",denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
@@ -96,7 +98,9 @@ const dict={
   lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Ce séjour n'a pas de lit pour le moment.",
   all:"Tous",dirty:"À nettoyer",isolation:"Isolement",filterLabel:"Filtrer les lits par état",searchBeds:"Rechercher un lit, secteur ou occupant",noMatchingBeds:"Aucun lit ne correspond au filtre actif.",
   confirmReleaseTitle:"Confirmer la libération du lit",confirmReleaseAction:"Libérer le lit",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d'administration",discharge:"Sortie",openFor:"Ouvrir pour ce patient",
-  roundsTab:"Tournées",floorplan:"Plan",table:"Tableau",roundOverdue:"Tournée en retard",roundOk:"Visité",metaSynced:"Les repères de nettoyage, d'isolement, de cohorte, d'acuité et de sortie sont synchronisés sur le service."}
+  roundsTab:"Tournées",floorplan:"Plan",table:"Tableau",roundOverdue:"Tournée en retard",roundOk:"Visité",metaSynced:"Les repères de nettoyage, d'isolement, de cohorte, d'acuité et de sortie sont synchronisés sur le service.",
+  bedPrep:"Préparation & sécurité du lit",markClean:"Marquer propre",selectForTransfer:"Sélectionner pour transfert",transferReady:"Patient sélectionné pour le transfert. Choisissez maintenant un lit de destination libre.",
+  confirmOutTitle:"Mettre le lit hors service",confirmOutAction:"Mettre hors service"}
 } as const;
 type BedFilter="all"|"free"|"occupied"|"dirty"|"isolation"|"out";
 
@@ -113,22 +117,49 @@ export function BedBoard({screen}:{screen:Screen}){
  const [bedView,setBedView]=useState<"grid"|"table"|"rounds">("grid");
  const [evsMeta,setEvsMeta]=useState<Record<string,BedMeta>>({});
  const [confirmRelease,setConfirmRelease]=useState(false);
+ const [confirmOutOfService,setConfirmOutOfService]=useState(false);
  const {ask,dialog}=useConfirmDialog(lang),chosenName=usePatientIdentities(uuid.test(f.patient)?[f.patient]:[]);
-
- const sure=(label:string)=>ask({title:label,message:label+(bed?" ("+t.bed+" "+bed.bed+")":"")+" "+t.confirmFor+" "+patientLabel(chosenName[f.patient],lang)+(lang==="fr"?" ?":"?"),confirmLabel:t.yes,tone:"primary"});
- const current=screens.find(x=>x.id===screen)!;
 
  const metaOf=(b:Bed):BedMeta=>{
   const local=evsMeta[b.bedId];
   return {...DEFAULT_META,...(b.meta??{}),...(local??{})};
  };
 
+ const safetyNotesFor=(b:Bed|null)=>{
+  if(!b)return "";
+  const m=metaOf(b);
+  const warnings:string[]=[];
+  if(m.evs!=="CLEAN")warnings.push(lang==="fr"?"Lit non nettoyé":"Bed is not marked CLEAN");
+  if(m.iso!=="NONE")warnings.push(lang==="fr"?`Précaution d'isolement : ${m.iso}`:`Isolation precaution: ${m.iso}`);
+  if(m.cohort!=="ANY")warnings.push(lang==="fr"?`Cohorte requise : ${m.cohort}`:`Cohort restriction: ${m.cohort}`);
+  return warnings.length?` ⚠ ${warnings.join(" · ")}`:"";
+ };
+
+ const sure=(label:string)=>ask({
+  title:label,
+  message:label+(bed?" ("+t.bed+" "+bed.bed+")":"")+" "+t.confirmFor+" "+patientLabel(chosenName[f.patient],lang)+(lang==="fr"?" ?":"?")+safetyNotesFor(bed),
+  confirmLabel:t.yes,
+  tone:safetyNotesFor(bed)?"danger":"primary"
+ });
+ const current=screens.find(x=>x.id===screen)!;
+
  const setMeta=async(b:Bed,patch:Partial<BedMeta>)=>{
+  const prev=evsMeta[b.bedId];
   const next={...metaOf(b),...patch};
   setEvsMeta(m=>({...m,[b.bedId]:next}));
   const r=await bff<{bedId:string;meta:BedMeta}>("beds","POST","bed-meta/"+b.bedId,{body:next});
   if(r.ok){
-   setBeds(list=>list.map(x=>x.bedId===b.bedId?{...x,meta:r.data.meta??next}:x));
+   const savedMeta=r.data.meta??next;
+   setBeds(list=>list.map(x=>x.bedId===b.bedId?{...x,meta:savedMeta}:x));
+   setBed(cur=>cur?.bedId===b.bedId?{...cur,meta:savedMeta}:cur);
+   setNotice(t.success);
+  }else{
+   setEvsMeta(m=>{
+    const copy={...m};
+    if(prev)copy[b.bedId]=prev;else delete copy[b.bedId];
+    return copy;
+   });
+   setNotice(t.denied+serverMessage(r.error,lang));
   }
  };
 
@@ -219,7 +250,16 @@ export function BedBoard({screen}:{screen:Screen}){
   if(!bed||!bed.assignmentId)return;
   void run("release/"+bed.assignmentId,{commandId:crypto.randomUUID(),reason:f.releaseReason});
  };
- const service=(inService:boolean)=>{if(!bed){setNotice(t.pick);return;}void run("service/"+bed.bedId,{expectedRevision:bed.revision,inService});};
+ const service=(inService:boolean)=>{
+  if(!bed){setNotice(t.pick);return;}
+  if(!inService){setConfirmOutOfService(true);return;}
+  void run("service/"+bed.bedId,{expectedRevision:bed.revision,inService:true});
+ };
+ const executeOutOfService=()=>{
+  setConfirmOutOfService(false);
+  if(!bed)return;
+  void run("service/"+bed.bedId,{expectedRevision:bed.revision,inService:false});
+ };
  const transfer=()=>{if(transferWhy){setNotice(transferWhy);return;}
   void run("transfer/"+f.encounter.toLowerCase(),{commandId:crypto.randomUUID(),toBedId:bed!.bedId,reason:f.transferReason});};
  const lookup=async()=>{
@@ -282,6 +322,14 @@ export function BedBoard({screen}:{screen:Screen}){
   }}>{label}</Link>;
  };
 
+ const selectBed=(b:Bed)=>{
+  setBed(b);
+  if(screen==="M04-S05"&&b.patientId&&b.encounterId&&!f.encounter){
+   setF(s=>({...s,patient:b.patientId!,encounter:b.encounterId!}));
+  }
+ };
+
+ const chosenBedMeta=bed?metaOf(bed):null;
  const chosenBed=<>
   <p role="status">{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
   {bed?.patientId&&<>
@@ -297,8 +345,49 @@ export function BedBoard({screen}:{screen:Screen}){
     {bedsideLink("M06-S01",bed.patientId,bed.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
     {bedsideLink("M09-S01",bed.patientId,bed.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
     {bedsideLink("M04-S06",bed.patientId,bed.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
+    {bed.encounterId&&<button type="button" className={bb.bedsideChip} onClick={()=>{
+     setF(s=>({...s,patient:bed.patientId!,encounter:bed.encounterId!}));
+     setNotice(t.transferReady);
+    }}><ArrowRightLeft aria-hidden="true"/>{t.selectForTransfer}</button>}
    </nav>
   </>}
+  {bed&&chosenBedMeta&&<div className={bb.inspectorBox}>
+   <div className={bb.inspectorHead}>
+    <span>{t.bedPrep} · {bed.bed}</span>
+    {chosenBedMeta.evs!=="CLEAN"&&!bed.assignmentId&&<button type="button" className={bb.bedsideChip} onClick={()=>void setMeta(bed,{evs:"CLEAN"})}><Check aria-hidden="true"/>{t.markClean}</button>}
+   </div>
+   <div className={bb.metaControls}>
+    <label><span>{lang==="fr"?"Nettoyage":"Cleaning"}</span>
+     <select aria-label={`${bed.bed} ${lang==="fr"?"Nettoyage":"Cleaning"}`} value={chosenBedMeta.evs} onChange={e=>void setMeta(bed,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})}>
+      <option value="CLEAN">{lang==="fr"?"Propre":"Clean"}</option>
+      <option value="DIRTY">{lang==="fr"?"À nettoyer":"To clean"}</option>
+      <option value="IN_PROGRESS">{lang==="fr"?"En cours":"In progress"}</option>
+     </select>
+    </label>
+    <label><span>{lang==="fr"?"Isolement":"Isolation"}</span>
+     <select aria-label={`${bed.bed} Isolation`} value={chosenBedMeta.iso} onChange={e=>void setMeta(bed,{iso:e.target.value as "NONE"|"CONTACT"|"DROPLET"|"AIRBORNE"})}>
+      <option value="NONE">{lang==="fr"?"Aucun":"None"}</option>
+      <option value="CONTACT">{lang==="fr"?"Contact":"Contact"}</option>
+      <option value="DROPLET">{lang==="fr"?"Gouttelettes":"Droplet"}</option>
+      <option value="AIRBORNE">{lang==="fr"?"Air":"Airborne"}</option>
+     </select>
+    </label>
+    <label><span>{lang==="fr"?"Cohorte":"Cohort"}</span>
+     <select aria-label={`${bed.bed} Cohort`} value={chosenBedMeta.cohort} onChange={e=>void setMeta(bed,{cohort:e.target.value as "ANY"|"F"|"M"})}>
+      <option value="ANY">{lang==="fr"?"Indifférent":"Any"}</option><option value="F">{lang==="fr"?"Femme":"Female"}</option><option value="M">{lang==="fr"?"Homme":"Male"}</option>
+     </select>
+    </label>
+    <label><span>{lang==="fr"?"Acuité":"Acuity"}</span>
+     <select aria-label={`${bed.bed} Acuity`} value={chosenBedMeta.acuity} onChange={e=>void setMeta(bed,{acuity:e.target.value as "STANDARD"|"HIGH"|"CRITICAL"})}>
+      <option value="STANDARD">{lang==="fr"?"Standard":"Standard"}</option><option value="HIGH">{lang==="fr"?"Élevée":"High"}</option><option value="CRITICAL">{lang==="fr"?"Critique":"Critical"}</option>
+     </select>
+    </label>
+   </div>
+   {bed.patientId&&<label className={bb.dischargeRow}>
+    <span>{lang==="fr"?"Sortie prévue":"Expected discharge"}</span>
+    <input type="date" value={chosenBedMeta.expectedDischarge} onChange={e=>void setMeta(bed,{expectedDischarge:e.target.value})}/>
+   </label>}
+  </div>}
  </>;
 
  const stayPickers=(prefix:string)=><>
@@ -431,7 +520,7 @@ export function BedBoard({screen}:{screen:Screen}){
         const roundOverdue=Boolean(b.patientId&&b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<tick);
         return <article key={b.bedId} className={bb.bedTile} data-kind={kind} data-selected={isSel||undefined}>
          <div className={bb.bedTileHead}>
-          <button className={bb.bedSelectBtn} type="button" aria-pressed={isSel} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/><span>{b.bed}</span></button>
+          <button className={bb.bedSelectBtn} type="button" aria-pressed={isSel} onClick={()=>selectBed(b)}><BedSingle aria-hidden="true"/><span>{b.bed}</span></button>
           <span className={bb.bedStateLabel} data-kind={kind}>{stateOf(b)}</span>
          </div>
          <div className={bb.bedOccupant}>{occupantOf(b)}</div>
@@ -444,57 +533,26 @@ export function BedBoard({screen}:{screen:Screen}){
           <span>{roundOverdue?t.roundOverdue:b.lastRoundAt?`${t.roundOk} ${showTime(b.lastRoundAt)}`:(lang==="fr"?"Aucune tournée":"No round yet")}</span>
           {b.lastNews2!=null&&<><span aria-hidden="true">·</span><span><HeartPulse size={12} aria-hidden="true"/> NEWS2 {b.lastNews2}</span></>}
          </div>}
-         {(m.iso!=="NONE"||m.acuity!=="STANDARD"||m.evs!=="CLEAN")&&<div className={bb.flagRow}>
+         {(m.iso!=="NONE"||m.acuity!=="STANDARD"||m.evs!=="CLEAN"||m.cohort!=="ANY"||Boolean(m.expectedDischarge))&&<div className={bb.flagRow}>
           {m.acuity!=="STANDARD"&&<span className={bb.flagItem} data-tone="urgent">{m.acuity==="CRITICAL"?(lang==="fr"?"Acuité critique":"Critical acuity"):(lang==="fr"?"Acuité élevée":"High acuity")}</span>}
           {m.iso!=="NONE"&&<span className={bb.flagItem} data-tone="warn">{lang==="fr"?"Isolement : ":"Isolation: "}{m.iso==="CONTACT"?"Contact":m.iso==="DROPLET"?(lang==="fr"?"Gouttelettes":"Droplet"):(lang==="fr"?"Air":"Airborne")}</span>}
           {m.evs!=="CLEAN"&&<span className={bb.flagItem}>{m.evs==="DIRTY"?(lang==="fr"?"À nettoyer":"To clean"):(lang==="fr"?"Nettoyage en cours":"Cleaning in progress")}</span>}
+          {m.cohort!=="ANY"&&<span className={bb.flagItem}>{lang==="fr"?"Cohorte : ":"Cohort: "}{m.cohort}</span>}
+          {m.expectedDischarge&&<span className={bb.flagItem}>{lang==="fr"?"Sortie : ":"Discharge: "}{m.expectedDischarge}</span>}
          </div>}
-         <div className={bb.metaControls}>
-          <label><span>{lang==="fr"?"Nettoyage":"Cleaning"}</span>
-           <select aria-label={`${b.bed} ${lang==="fr"?"Nettoyage":"Cleaning"}`} value={m.evs} onChange={e=>void setMeta(b,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})}>
-            <option value="CLEAN">{lang==="fr"?"Propre":"Clean"}</option>
-            <option value="DIRTY">{lang==="fr"?"À nettoyer":"To clean"}</option>
-            <option value="IN_PROGRESS">{lang==="fr"?"En cours":"In progress"}</option>
-           </select>
-          </label>
-          <label><span>{lang==="fr"?"Isolement":"Isolation"}</span>
-           <select aria-label={`${b.bed} Isolation`} value={m.iso} onChange={e=>void setMeta(b,{iso:e.target.value as "NONE"|"CONTACT"|"DROPLET"|"AIRBORNE"})}>
-            <option value="NONE">{lang==="fr"?"Aucun":"None"}</option>
-            <option value="CONTACT">{lang==="fr"?"Contact":"Contact"}</option>
-            <option value="DROPLET">{lang==="fr"?"Gouttelettes":"Droplet"}</option>
-            <option value="AIRBORNE">{lang==="fr"?"Air":"Airborne"}</option>
-           </select>
-          </label>
-          <label><span>{lang==="fr"?"Cohorte":"Cohort"}</span>
-           <select aria-label={`${b.bed} Cohort`} value={m.cohort} onChange={e=>void setMeta(b,{cohort:e.target.value as "ANY"|"F"|"M"})}>
-            <option value="ANY">{lang==="fr"?"Indifférent":"Any"}</option><option value="F">{lang==="fr"?"Femme":"Female"}</option><option value="M">{lang==="fr"?"Homme":"Male"}</option>
-           </select>
-          </label>
-          <label><span>{lang==="fr"?"Acuité":"Acuity"}</span>
-           <select aria-label={`${b.bed} Acuity`} value={m.acuity} onChange={e=>void setMeta(b,{acuity:e.target.value as "STANDARD"|"HIGH"|"CRITICAL"})}>
-            <option value="STANDARD">{lang==="fr"?"Standard":"Standard"}</option><option value="HIGH">{lang==="fr"?"Élevée":"High"}</option><option value="CRITICAL">{lang==="fr"?"Critique":"Critical"}</option>
-           </select>
-          </label>
-         </div>
-         {b.patientId&&<>
-          <label className={bb.dischargeRow}>
-           <span>{lang==="fr"?"Sortie prévue":"Expected discharge"}</span>
-           <input type="date" value={m.expectedDischarge} onChange={e=>void setMeta(b,{expectedDischarge:e.target.value})}/>
-          </label>
-          <div className={bb.bedsideBar}>
-           {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
-           {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
-           {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
-           {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
-          </div>
-         </>}
+         {b.patientId&&<div className={bb.bedsideBar}>
+          {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
+          {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
+          {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
+          {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
+         </div>}
         </article>;
        })}
       </div>
      </div>)}
     </>:<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.bed}</th><th>{lang==="fr"?"Secteur":"Bay / Room"}</th><th>{t.state}</th><th>{t.occupant}</th><th>{t.since}</th><th>{t.openFor}</th></tr></thead>
-     <tbody>{visibleBeds.map(b=><tr key={b.bedId}><td><button className={bb.bedSelectBtn} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
+     <tbody>{visibleBeds.map(b=><tr key={b.bedId}><td><button className={bb.bedSelectBtn} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>selectBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
       <td>{b.room||"—"}</td><td>{stateOf(b)}</td><td>{occupantOf(b)}</td><td>{b.assignedAt?showTime(b.assignedAt):"—"}</td>
       <td>{b.patientId?<div className={bb.bedsideRow}>
        {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
@@ -553,6 +611,19 @@ export function BedBoard({screen}:{screen:Screen}){
    confirmLabel={t.confirmReleaseAction}
    onCancel={()=>setConfirmRelease(false)}
    onConfirm={executeRelease}
+  />
+  <ConfirmDialog
+   open={confirmOutOfService&&Boolean(bed)}
+   lang={lang}
+   tone="danger"
+   busy={busy}
+   title={t.confirmOutTitle}
+   message={bed?(lang==="fr"
+    ?`Mettre le lit ${bed.bed} hors service ? Il ne pourra recevoir aucun patient tant qu'il ne sera pas remis en service.`
+    :`Take bed ${bed.bed} out of service? No patient can be assigned until it is returned to service.`):""}
+   confirmLabel={t.confirmOutAction}
+   onCancel={()=>setConfirmOutOfService(false)}
+   onConfirm={executeOutOfService}
   />
   {dialog}
   <p className={styles.footer}>{t.notCertified}</p>

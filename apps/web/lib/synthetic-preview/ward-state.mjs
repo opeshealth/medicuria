@@ -591,14 +591,17 @@ export function handleWardPost(path, body, claims, jsonRes) {
     if (bed.status !== "IN_SERVICE" || bed.assignmentId) return jsonRes({error: "state_conflict"}, 409);
     const encId = String(body.encounterId || "").toLowerCase();
     const patId = String(body.patientId || "").toLowerCase();
+    if (!encId || !patId) return jsonRes({error: "invalid_request"}, 400);
     // Ensure encounter does not hold another bed simultaneously
     if (st.beds.some((b) => b.encounterId === encId && b.assignmentId)) return jsonRes({error: "state_conflict"}, 409);
+    const ward = st.wards.find((w) => w.wardId === bed.wardId);
+    const intervalMin = (ward?.roundingHours || 2) * 60;
     bed.assignmentId = randomUUID();
     bed.encounterId = encId;
     bed.patientId = patId;
     bed.assignedAt = nowIso(0);
     bed.meta.evs = "CLEAN";
-    bed.nextRoundDueAt = nowIso(60);
+    bed.nextRoundDueAt = nowIso(intervalMin);
     st.throughput.admissions += 1;
     return jsonRes({assignmentId: bed.assignmentId, bedId: bed.bedId}, 201);
   }
@@ -651,12 +654,14 @@ export function handleWardPost(path, body, claims, jsonRes) {
       src.meta.evs = "DIRTY";
       src.nextRoundDueAt = null;
     }
+    const destWard = st.wards.find((w) => w.wardId === dest.wardId);
+    const intervalMin = (destWard?.roundingHours || 2) * 60;
     dest.assignmentId = randomUUID();
     dest.encounterId = encId;
     dest.patientId = patId;
     dest.assignedAt = nowIso(0);
     dest.meta.evs = "CLEAN";
-    dest.nextRoundDueAt = nowIso(60);
+    dest.nextRoundDueAt = nowIso(intervalMin);
     if (body.reason === "TRANSFERRED") st.throughput.transfersOut += 1;
     return jsonRes({assignmentId: dest.assignmentId, toBedId: dest.bedId}, 200);
   }

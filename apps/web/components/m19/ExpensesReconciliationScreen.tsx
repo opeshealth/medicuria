@@ -1,8 +1,12 @@
 "use client";
-import {ArrowRight,Check,Clock,CreditCard,Landmark,Plus,Receipt} from "lucide-react";
-import {useMemo,useState} from "react";
+import {ArrowRight,Check,Clock,CreditCard,Landmark,Plus,Printer,Receipt} from "lucide-react";
+import {useEffect,useMemo,useState} from "react";
 import {call,newKey} from "../../lib/m19/client";
 import type {Failure} from "../../lib/m19/client";
+import {decimalsFor} from "../../lib/m19/amount";
+import {minorToMajorInput} from "../../lib/m19/format";
+import {PrintPreview} from "./PrintPreview";
+import type {PrintedDoc} from "./PrintPreview";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,When} from "./ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,7 +37,14 @@ const L = {
     billNo: "Bill #",
     vendor: "Vendor / Supplier",
     category: "Expense Account (Cl. 6)",
+    billDate: "Bill date",
     dueDate: "Due date",
+    vatMode: "VAT rate",
+    vatAuto: "19.25% — Standard VAT",
+    vatExempt: "0% — Tax-exempt",
+    vatManual: "Custom VAT amount",
+    searchBills: "Search bill, vendor, memo…",
+    printBill: "Print Voucher",
     total: "Total TTC",
     status: "Status",
     recordBill: "Record Vendor Bill (SYSCOHADA AC)",
@@ -41,7 +52,7 @@ const L = {
     description: "Description",
     netHt: "Net amount (HT)",
     taxTva: "Recoverable VAT (4452)",
-    autoVat: "Apply 19.25% VAT",
+    autoVat: "Recalculate 19.25% VAT",
     submitBill: "Save & post AC entry",
     billsList: "Vendor Bills & Operating Expenses",
     allStatuses: "All statuses",
@@ -56,6 +67,12 @@ const L = {
     periodLabel: "Statement period (e.g. 2026-04)",
     stmtEnd: "Bank / MoMo statement ending balance",
     startRecBtn: "Create reconciliation",
+    clearedLines: "Cleared Ledger Lines for Selected Treasury Account",
+    clearedSum: "Cleared movement total",
+    clearedNetDelta: "Cleared vs statement delta",
+    entry: "Entry #",
+    memo: "Memo",
+    movement: "Net movement",
     recList: "Bank, Mobile Money & Cash Reconciliations",
     bookBal: "Book balance (Ledger)",
     stmtBal: "Statement balance",
@@ -87,7 +104,14 @@ const L = {
     billNo: "N° Facture",
     vendor: "Fournisseur",
     category: "Compte de charge (Cl. 6)",
+    billDate: "Date facture",
     dueDate: "Échéance",
+    vatMode: "Régime TVA",
+    vatAuto: "19,25 % — TVA normale",
+    vatExempt: "0 % — Exonéré",
+    vatManual: "Saisie manuelle TVA",
+    searchBills: "Rechercher facture, fournisseur…",
+    printBill: "Imprimer pièce",
     total: "Total TTC",
     status: "Statut",
     recordBill: "Saisir une facture fournisseur (Journal AC)",
@@ -110,6 +134,12 @@ const L = {
     periodLabel: "Période du relevé (ex. 2026-04)",
     stmtEnd: "Solde final du relevé bancaire / MoMo",
     startRecBtn: "Démarrer le rapprochement",
+    clearedLines: "Écritures pointées du compte de trésorerie sélectionné",
+    clearedSum: "Total des mouvements pointés",
+    clearedNetDelta: "Écart relevé vs pointage",
+    entry: "Pièce",
+    memo: "Libellé",
+    movement: "Mouvement net",
     recList: "Rapprochements Banque, Mobile Money & Caisse",
     bookBal: "Solde comptable (Grand Livre)",
     stmtBal: "Solde du relevé",
@@ -128,20 +158,27 @@ const EXPENSE_CATEGORIES = [
   {code: "661", en: "661 — Medical & nursing staff payroll", fr: "661 — Charges de personnel médical & soignant"},
 ];
 
+const isoDateOffset = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+
 export function ExpensesReconciliationScreen() {
-  const {lang} = useBilling();
+  const {lang, digits} = useBilling();
   const flow = useBillingFlow();
   const tx = L[lang];
   const [view, setView] = useState<SubView>("aging");
   const [statusFilter, setStatusFilter] = useState("");
+  const [billQuery, setBillQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [savedMsg, setSavedMsg] = useState("");
+  const [printedDoc, setPrintedDoc] = useState<PrintedDoc | null>(null);
 
   // Vendor bill form
   const [vendorName, setVendorName] = useState("");
   const [billNumber, setBillNumber] = useState("");
   const [categoryCode, setCategoryCode] = useState("6011");
+  const [billDate, setBillDate] = useState(() => isoDateOffset(0));
+  const [dueDate, setDueDate] = useState(() => isoDateOffset(30));
+  const [vatMode, setVatMode] = useState<"TVA_1925" | "EXO" | "MANUAL">("TVA_1925");
   const [description, setDescription] = useState("");
   const [netStr, setNetStr] = useState("");
   const [taxStr, setTaxStr] = useState("0");
@@ -153,6 +190,7 @@ export function ExpensesReconciliationScreen() {
   const [recAccount, setRecAccount] = useState("5211");
   const [recPeriod, setRecPeriod] = useState("2026-04");
   const [stmtStr, setStmtStr] = useState("");
+  const [clearedIds, setClearedIds] = useState<string[]>([]);
   const [closeDlg, setCloseDlg] = useState<Row | null>(null);
 
   const aging = useLoad<Row>((s) => call("GET", "ledger/aging", {signal: s}), [savedMsg]);
@@ -161,18 +199,60 @@ export function ExpensesReconciliationScreen() {
     [statusFilter, savedMsg],
   );
   const reconciliations = useLoad<Row>((s) => call("GET", "reconciliations", {signal: s}), [savedMsg]);
+  const recJournals = useLoad<Row>(
+    (s) => call("GET", "ledger/journals", {signal: s, query: {accountCode: recAccount}}),
+    [recAccount, savedMsg],
+  );
 
   const currency = String(aging.data?.currency ?? expenses.data?.currency ?? "XAF");
+  const dec = decimalsFor(digits, currency) ?? 0;
   const netAmt = useAmount(netStr, currency);
   const taxAmt = useAmount(taxStr, currency);
   const stmtAmt = useAmount(stmtStr, currency);
 
-  const filteredExpenses = useMemo(() => (expenses.data?.items as Row[]) ?? [], [expenses.data]);
+  useEffect(() => {
+    if (vatMode === "EXO") {
+      setTaxStr("0");
+    } else if (vatMode === "TVA_1925") {
+      if (netAmt.minor !== null && netAmt.minor > 0) {
+        setTaxStr(minorToMajorInput(Math.round((netAmt.minor * 1925) / 10000), dec) || "0");
+      } else {
+        setTaxStr("0");
+      }
+    }
+  }, [vatMode, netAmt.minor, dec]);
+
+  useEffect(() => {
+    setClearedIds([]);
+  }, [recAccount]);
+
+  const filteredExpenses = useMemo(() => {
+    const all = (expenses.data?.items as Row[]) ?? [];
+    const term = billQuery.trim().toLowerCase();
+    if (!term) return all;
+    return all.filter((e) =>
+      `${e.billNumber} ${e.vendorName} ${e.categoryCode} ${e.description}`.toLowerCase().includes(term),
+    );
+  }, [expenses.data, billQuery]);
   const recAccounts = useMemo(() => (reconciliations.data?.ledgerAccounts as Row[]) ?? [], [reconciliations.data]);
+
+  const recEntries = useMemo<Row[]>(() => {
+    const items = (recJournals.data?.items as Row[]) ?? [];
+    return items.map((je): Row => {
+      const accountLines = (je.lines as Row[] | undefined)?.filter((l) => l.accountCode === recAccount) ?? [];
+      const netMinor = accountLines.reduce((s, l) => s + Number(l.debitMinor || 0) - Number(l.creditMinor || 0), 0);
+      return {...je, netMinor};
+    });
+  }, [recJournals.data, recAccount]);
+
+  const clearedTotalMinor = useMemo(() => {
+    const set = new Set(clearedIds);
+    return recEntries.filter((e) => set.has(e.entryId)).reduce((s, e) => s + e.netMinor, 0);
+  }, [recEntries, clearedIds]);
 
   const bucketLabel = (b: string) => (b === "d0_30" ? tx.b0_30 : b === "d31_60" ? tx.b31_60 : b === "d61_90" ? tx.b61_90 : tx.b90p);
 
-  const runAction = async (path: string, body: unknown, onSuccess?: () => void) => {
+  const runAction = async (path: string, body: unknown, onSuccess?: (data: Row) => void) => {
     if (busy) return;
     setBusy(true);
     setFailure(null);
@@ -184,7 +264,20 @@ export function ExpensesReconciliationScreen() {
       return;
     }
     setSavedMsg(tx.saved + " (" + new Date().toLocaleTimeString() + ")");
-    onSuccess?.();
+    onSuccess?.(r.data);
+  };
+
+  const printVoucher = async (expenseId: string) => {
+    if (busy) return;
+    setBusy(true);
+    setFailure(null);
+    const r = await call<PrintedDoc>("POST", `print/expenses/${encodeURIComponent(expenseId)}`, {key: newKey(), body: {}});
+    setBusy(false);
+    if (!r.ok) {
+      setFailure(r);
+      return;
+    }
+    setPrintedDoc(r.data);
   };
 
   const patSum = aging.data?.patientSummary ?? {};
@@ -210,6 +303,7 @@ export function ExpensesReconciliationScreen() {
 
       {savedMsg && <p role="status" className={styles.notice}>{savedMsg}</p>}
       {failure && <FailureView failure={failure} />}
+      <PrintPreview doc={printedDoc} title={tx.printBill} onClose={() => setPrintedDoc(null)} />
 
       {view === "aging" && (
         <>
@@ -341,6 +435,8 @@ export function ExpensesReconciliationScreen() {
                     vendorName: vendorName.trim(),
                     billNumber: billNumber.trim() || undefined,
                     categoryCode,
+                    billDate: billDate ? `${billDate}T08:00:00Z` : undefined,
+                    dueDate: dueDate ? `${dueDate}T17:00:00Z` : undefined,
                     description: description.trim() || vendorName.trim(),
                     netMinor: netAmt.minor,
                     taxMinor: taxAmt.minor,
@@ -369,18 +465,34 @@ export function ExpensesReconciliationScreen() {
                   ))}
                 </select>
               </Field>
+              <Field id="exp-bdate" label={tx.billDate}>
+                <input id="exp-bdate" type="date" className={styles.input} value={billDate} onChange={(e) => setBillDate(e.target.value)} required />
+              </Field>
+              <Field id="exp-ddate" label={tx.dueDate}>
+                <input id="exp-ddate" type="date" className={styles.input} value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
+              </Field>
               <Field id="exp-desc" label={tx.description}>
                 <input id="exp-desc" className={styles.input} value={description} onChange={(e) => setDescription(e.target.value)} required />
               </Field>
               <AmountField id="exp-net" label={`${tx.netHt} (${currency})`} value={netStr} onChange={setNetStr} amount={netAmt} />
+              <Field id="exp-vatmode" label={tx.vatMode}>
+                <select id="exp-vatmode" className={styles.input} value={vatMode} onChange={(e) => setVatMode(e.target.value as "TVA_1925" | "EXO" | "MANUAL")}>
+                  <option value="TVA_1925">{tx.vatAuto}</option>
+                  <option value="EXO">{tx.vatExempt}</option>
+                  <option value="MANUAL">{tx.vatManual}</option>
+                </select>
+              </Field>
               <div className={styles.stack}>
-                <AmountField id="exp-tax" label={`${tx.taxTva} (${currency})`} value={taxStr} onChange={setTaxStr} amount={taxAmt} />
+                <AmountField id="exp-tax" label={`${tx.taxTva} (${currency})`} value={taxStr} onChange={(v) => {setVatMode("MANUAL"); setTaxStr(v);}} amount={taxAmt} />
                 <button
                   type="button"
                   className={`${styles.btn} ${styles.btnSecondary}`}
                   disabled={netAmt.minor === null || netAmt.minor <= 0}
                   onClick={() => {
-                    if (netAmt.minor && netAmt.minor > 0) setTaxStr(String(Math.round((netAmt.minor * 1925) / 10000)));
+                    if (netAmt.minor && netAmt.minor > 0) {
+                      setVatMode("TVA_1925");
+                      setTaxStr(minorToMajorInput(Math.round((netAmt.minor * 1925) / 10000), dec) || "0");
+                    }
                   }}
                 >
                   {tx.autoVat}
@@ -402,14 +514,21 @@ export function ExpensesReconciliationScreen() {
           <section className={styles.panel} aria-labelledby="exp-list-t">
             <div className={styles.toolbar}>
               <h2 id="exp-list-t">{tx.billsList}</h2>
-              <Field id="exp-st" label={tx.status}>
-                <select id="exp-st" className={styles.input} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                  <option value="">{tx.allStatuses}</option>
-                  <option value="DRAFT">DRAFT</option>
-                  <option value="APPROVED">APPROVED</option>
-                  <option value="PAID">PAID</option>
-                </select>
-              </Field>
+              <div className={styles.row}>
+                <div className={styles.searchInput}>
+                  <Field id="exp-q" label={tx.searchBills}>
+                    <input id="exp-q" type="search" className={styles.input} value={billQuery} onChange={(e) => setBillQuery(e.target.value)} placeholder={tx.searchBills} />
+                  </Field>
+                </div>
+                <Field id="exp-st" label={tx.status}>
+                  <select id="exp-st" className={styles.input} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                    <option value="">{tx.allStatuses}</option>
+                    <option value="DRAFT">DRAFT</option>
+                    <option value="APPROVED">APPROVED</option>
+                    <option value="PAID">PAID</option>
+                  </select>
+                </Field>
+              </div>
             </div>
             {expenses.loading && !expenses.data ? (
               <Loading />
@@ -426,6 +545,7 @@ export function ExpensesReconciliationScreen() {
                       <th scope="col">{tx.vendor}</th>
                       <th scope="col">{tx.category}</th>
                       <th scope="col">{tx.description}</th>
+                      <th scope="col">{tx.dueDate}</th>
                       <th scope="col" className={styles.num}>{tx.total}</th>
                       <th scope="col">{tx.status}</th>
                       <th scope="col">{tx.payBill}</th>
@@ -438,6 +558,7 @@ export function ExpensesReconciliationScreen() {
                         <td>{e.vendorName}</td>
                         <td>{e.categoryCode}</td>
                         <td>{e.description}</td>
+                        <td><When value={e.dueDate} /></td>
                         <td className={styles.num}><Money minor={e.totalMinor} currency={e.currency} /></td>
                         <td><Badge status={e.status} /></td>
                         <td>
@@ -455,6 +576,10 @@ export function ExpensesReconciliationScreen() {
                               </button>
                             )}
                             {e.status === "PAID" && <span className={styles.hint}>{e.paidTenderCode}</span>}
+                            <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={() => void printVoucher(e.expenseId)}>
+                              <Printer aria-hidden="true" />
+                              {tx.printBill}
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -478,7 +603,12 @@ export function ExpensesReconciliationScreen() {
                 if (!recAccount || stmtAmt.minor === null) return;
                 void runAction(
                   "reconciliations",
-                  {accountCode: recAccount, periodLabel: recPeriod.trim() || "2026-04", statementEndingMinor: stmtAmt.minor},
+                  {
+                    accountCode: recAccount,
+                    periodLabel: recPeriod.trim() || "2026-04",
+                    statementEndingMinor: stmtAmt.minor,
+                    clearedEntryIds: clearedIds,
+                  },
                   () => setStmtStr(""),
                 );
               }}
@@ -501,6 +631,64 @@ export function ExpensesReconciliationScreen() {
                 </button>
               </div>
             </form>
+
+            <div className={styles.subCard}>
+              <div className={styles.toolbar}>
+                <strong>{tx.clearedLines} ({recAccount})</strong>
+                <div className={styles.row}>
+                  <span className={`${styles.badge} ${styles.info}`}>
+                    {tx.clearedSum}: <Money minor={clearedTotalMinor} currency={currency} />
+                  </span>
+                  {stmtAmt.minor !== null && (
+                    <span className={`${styles.badge} ${stmtAmt.minor - clearedTotalMinor === 0 ? styles.ok : styles.warn}`}>
+                      {tx.clearedNetDelta}: <Money minor={stmtAmt.minor - clearedTotalMinor} currency={currency} />
+                    </span>
+                  )}
+                </div>
+              </div>
+              {recEntries.length === 0 ? (
+                <Empty />
+              ) : (
+                <div className={styles.tableWrap}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th scope="col">{tx.entry}</th>
+                        <th scope="col">{tx.memo}</th>
+                        <th scope="col">{tx.issued}</th>
+                        <th scope="col" className={styles.num}>{tx.movement}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recEntries.map((je) => {
+                        const checked = clearedIds.includes(je.entryId);
+                        return (
+                          <tr key={je.entryId}>
+                            <td>
+                              <label className={styles.row}>
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(ev) =>
+                                    setClearedIds((prev) =>
+                                      ev.target.checked ? [...prev, je.entryId] : prev.filter((id) => id !== je.entryId),
+                                    )
+                                  }
+                                />
+                                <strong>{je.entryNumber}</strong>
+                              </label>
+                            </td>
+                            <td>{je.label}</td>
+                            <td><When value={je.postedAt} /></td>
+                            <td className={styles.num}><Money minor={je.netMinor} currency={je.currency || currency} /></td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </section>
 
           <section className={styles.panel} aria-labelledby="rec-list-t">
@@ -600,3 +788,4 @@ export function ExpensesReconciliationScreen() {
     </div>
   );
 }
+

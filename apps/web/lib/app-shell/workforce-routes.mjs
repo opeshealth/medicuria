@@ -57,13 +57,13 @@ export function screenIdForHref(href){
 }
 export function billingTabPath(tab){
  if(tab==="setup")return billingSettingsPath;
- if(tab==="ledger"||tab==="expenses")return screenPath("M19-S01")+"?tab="+tab;
+ if(tab==="ledger"||tab==="expenses"||tab==="verify")return screenPath("M19-S01")+"?tab="+tab;
  return screenPath("M19-"+tab);
 }
 export function billingTabForHref(href){
  const u=new URL(href||"/",ORIGIN);
  const qTab=u.searchParams.get("tab");
- if((qTab==="ledger"||qTab==="expenses")&&(u.pathname.startsWith("/workforce/billing")||u.pathname==="/workforce/revenue/billing"))return qTab;
+ if((qTab==="ledger"||qTab==="expenses"||qTab==="verify")&&(u.pathname.startsWith("/workforce/billing")||u.pathname==="/workforce/revenue/billing"))return qTab;
  if(u.pathname===billingSettingsPath||u.pathname==="/workforce/revenue/billing"&&(u.searchParams.get("screen")==="M19-setup"||u.hash==="#setup"))return "setup";
  const id=screenIdForHref(href);return id?.startsWith("M19-")?id.slice(4):null;
 }

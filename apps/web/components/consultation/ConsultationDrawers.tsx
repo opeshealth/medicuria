@@ -33,16 +33,16 @@ const ICD10_PRESETS=[
 ];
 
 const FORMULARY=[
- {code:"AMOX-500",name:"Amoxicillin 500 mg Capsule",classTag:"penicillin",defaultDose:"500",unit:"mg",route:"PO",freq:"TDS",days:"7"},
- {code:"COAMOX-625",name:"Co-amoxiclav (Amoxicillin/Clavulanate) 625 mg",classTag:"penicillin",defaultDose:"625",unit:"mg",route:"PO",freq:"TDS",days:"7"},
- {code:"AL-20-120",name:"Artemether-Lumefantrine 20/120 mg Tablet",classTag:"antimalarial",defaultDose:"4",unit:"tab",route:"PO",freq:"BD",days:"3"},
- {code:"AMLOD-5",name:"Amlodipine 5 mg Tablet",classTag:"ccb",defaultDose:"5",unit:"mg",route:"PO",freq:"OD",days:"30"},
- {code:"METF-500",name:"Metformin 500 mg Tablet",classTag:"biguanide",defaultDose:"500",unit:"mg",route:"PO",freq:"BD",days:"30"},
- {code:"PARA-500",name:"Paracetamol (Acetaminophen) 500 mg Tablet",classTag:"analgesic",defaultDose:"1000",unit:"mg",route:"PO",freq:"TDS",days:"5"},
- {code:"CEFT-1G",name:"Ceftriaxone 1 g IV Vial",classTag:"cephalosporin",defaultDose:"1",unit:"g",route:"IV",freq:"OD",days:"5"},
- {code:"OMEP-20",name:"Omeprazole 20 mg Capsule",classTag:"ppi",defaultDose:"20",unit:"mg",route:"PO",freq:"OD",days:"14"},
- {code:"SALB-100",name:"Salbutamol 100 mcg Metered-Dose Inhaler",classTag:"beta-agonist",defaultDose:"200",unit:"mcg",route:"INH",freq:"PRN",days:"30"},
- {code:"IBU-400",name:"Ibuprofen 400 mg Tablet",classTag:"nsaid",defaultDose:"400",unit:"mg",route:"PO",freq:"TDS",days:"5"},
+ {id:"f0000001-0000-4000-8000-000000000001",code:"AMOX-500",name:"Amoxicillin 500 mg Capsule",classTag:"penicillin",defaultDose:"500",unit:"mg",route:"PO",freq:"TDS",days:"7"},
+ {id:"f0000001-0000-4000-8000-000000000002",code:"COAMOX-625",name:"Co-amoxiclav (Amoxicillin/Clavulanate) 625 mg",classTag:"penicillin",defaultDose:"625",unit:"mg",route:"PO",freq:"TDS",days:"7"},
+ {id:"f0000001-0000-4000-8000-000000000003",code:"AL-20-120",name:"Artemether-Lumefantrine 20/120 mg Tablet",classTag:"antimalarial",defaultDose:"4",unit:"tab",route:"PO",freq:"BD",days:"3"},
+ {id:"f0000001-0000-4000-8000-000000000004",code:"AMLOD-5",name:"Amlodipine 5 mg Tablet",classTag:"ccb",defaultDose:"5",unit:"mg",route:"PO",freq:"OD",days:"30"},
+ {id:"f0000001-0000-4000-8000-000000000005",code:"METF-500",name:"Metformin 500 mg Tablet",classTag:"biguanide",defaultDose:"500",unit:"mg",route:"PO",freq:"BD",days:"30"},
+ {id:"f0000001-0000-4000-8000-000000000006",code:"PARA-500",name:"Paracetamol (Acetaminophen) 500 mg Tablet",classTag:"analgesic",defaultDose:"1000",unit:"mg",route:"PO",freq:"TDS",days:"5"},
+ {id:"f0000001-0000-4000-8000-000000000007",code:"CEFT-1G",name:"Ceftriaxone 1 g IV Vial",classTag:"cephalosporin",defaultDose:"1",unit:"g",route:"IV",freq:"OD",days:"5"},
+ {id:"f0000001-0000-4000-8000-000000000008",code:"OMEP-20",name:"Omeprazole 20 mg Capsule",classTag:"ppi",defaultDose:"20",unit:"mg",route:"PO",freq:"OD",days:"14"},
+ {id:"f0000001-0000-4000-8000-000000000009",code:"SALB-100",name:"Salbutamol 100 mcg Metered-Dose Inhaler",classTag:"beta-agonist",defaultDose:"200",unit:"mcg",route:"INH",freq:"PRN",days:"30"},
+ {id:"f0000001-0000-4000-8000-000000000010",code:"IBU-400",name:"Ibuprofen 400 mg Tablet",classTag:"nsaid",defaultDose:"400",unit:"mg",route:"PO",freq:"TDS",days:"5"},
 ];
 
 const LAB_PANELS=[
@@ -226,15 +226,34 @@ export function ConsultationDrawers({
   e.preventDefault();
   setBusy(true);setFeedback(null);
   const doseLine=`${rxDose} ${rxUnit} · ${rxRoute} · ${rxFreq} × ${rxDays}d`;
+  const commandId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"81000099-8888-4888-8888-000000000099";
   try{
-   await fetch("/api/medication/proxy/draft",{
+   const res=await fetch("/api/medication/proxy/draft",{
     method:"POST",credentials:"same-origin",cache:"no-store",
     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-    body:JSON.stringify({patientId:patient.patientId,encounterId:patient.encounterId,productCode:rxMed.code,medication:rxMed.name,doseQuantity:Number(rxDose)||1,unitCode:rxUnit,routeCode:rxRoute,frequencyCode:rxFreq,durationDays:Number(rxDays)||7,instructions:rxNotes||sigPreview})
+    body:JSON.stringify({
+     commandId,
+     patientId:patient.patientId.toLowerCase(),
+     encounterId:patient.encounterId.toLowerCase(),
+     formularyEntryId:rxMed.id,
+     formularyVersion:1,
+     priority:rxFreq==="STAT"?"stat":"routine",
+     dose:{value:String(Number(rxDose)||1),unitSystem:"http://unitsofmeasure.org",unitCode:rxUnit},
+     route:{system:"http://snomed.info/sct",code:rxRoute},
+     frequency:{system:"http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",code:rxFreq},
+     asNeeded:rxFreq==="PRN",
+     duration:{value:String(Number(rxDays)||7),unitSystem:"http://unitsofmeasure.org",unitCode:"d"},
+     indicationText:`${rxMed.name}${rxNotes?" — "+rxNotes:""} | ${sigPreview}`.slice(0,390),
+    })
    });
-   const orderId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"81000099-8888-4888-8888-000000000099";
+   const body=res.ok?await res.json().catch(()=>null):null;
+   if(!res.ok){
+    setFeedback({ok:false,msg:fr?"Échec de la prescription.":"Failed to submit prescription."});
+    return;
+   }
+   const orderId=(body&&typeof body.orderId==="string"?body.orderId:null)??commandId;
    onRxSaved({orderId,medication:rxMed.name,doseLine,status:"ACTIVE",priority:rxFreq==="STAT"?"stat":"routine",openStop:false,reviewRequired:Boolean(allergyConflict),updatedAt:new Date().toISOString()});
-   setFeedback({ok:true,msg:fr?"Ordonnance envoyée à la pharmacie.":"Prescription transmitted to Pharmacy queue."});
+   setFeedback({ok:true,msg:fr?"Ordonnance envoyée à la pharmacie et à la file caisse.":"Prescription transmitted to Pharmacy & Cashier payment queue."});
   }catch{
    setFeedback({ok:false,msg:fr?"Échec de la prescription.":"Failed to submit prescription."});
   }finally{setBusy(false);}
@@ -244,16 +263,21 @@ export function ConsultationDrawers({
   e.preventDefault();
   if(!labSelected.length)return;
   setBusy(true);setFeedback(null);
+  const idemKey=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"c1000099-cccc-4ccc-8ccc-000000000099";
   try{
    const res=await fetch("/api/lab/proxy/orders",{
     method:"POST",credentials:"same-origin",cache:"no-store",
-    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
+    headers:{"Content-Type":"application/json",Accept:"application/json","Idempotency-Key":idemKey,...csrfHeader()},
     body:JSON.stringify({patientId:patient.patientId,encounterId:patient.encounterId,priority:labPriority,testCode:labSelected[0],tests:labSelected,panelName:labSelected.join(", "),clinicalIndication:labIndication,fasting:labFasting})
    });
    const body=res.ok?await res.json().catch(()=>null):null;
-   const orderId=(body&&typeof body.orderId==="string"?body.orderId:null)??(typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"c1000099-cccc-4ccc-8ccc-000000000099");
+   if(!res.ok){
+    setFeedback({ok:false,msg:fr?"Échec de la demande de laboratoire.":"Failed to transmit lab order."});
+    return;
+   }
+   const orderId=(body&&typeof body.orderId==="string"?body.orderId:null)??idemKey;
    onLabSaved({orderId,status:"REQUESTED",priority:labPriority,tests:labSelected,specimenStatus:"AWAITING_COLLECTION",requestedAt:new Date().toISOString()});
-   setFeedback({ok:true,msg:fr?"Demande d’analyses envoyée au laboratoire.":"Laboratory order transmitted to LIS worklist."});
+   setFeedback({ok:true,msg:fr?"Demande d’analyses envoyée au laboratoire et à la file caisse.":"Laboratory order transmitted to LIS & Cashier payment queue."});
   }catch{
    setFeedback({ok:false,msg:fr?"Échec de la demande de laboratoire.":"Failed to transmit lab order."});
   }finally{setBusy(false);}
@@ -262,16 +286,22 @@ export function ConsultationDrawers({
  async function submitImg(e:React.FormEvent){
   e.preventDefault();
   setBusy(true);setFeedback(null);
+  const commandId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"d0100099-dddd-4ddd-8ddd-000000000099";
   try{
-   await fetch("/api/imaging/proxy/requests",{
+   const res=await fetch("/api/imaging/proxy/requests",{
     method:"POST",credentials:"same-origin",cache:"no-store",
-    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-    body:JSON.stringify({patientId:patient.patientId,encounterId:patient.encounterId,modalityCode:imgProc.modality,procedureCode:imgProc.code,procedureDisplay:fr?imgProc.fr:imgProc.en,priority:imgPriority,clinicalQuestion:imgQuestion,safetyScreening:{pregnant:scrPregnant,contrastAllergy:scrContrast,renalChecked:scrRenal,implants:scrImplant}})
+    headers:{"Content-Type":"application/json",Accept:"application/json","Idempotency-Key":commandId,...csrfHeader()},
+    body:JSON.stringify({commandId,patientId:patient.patientId,encounterId:patient.encounterId,modalityCode:imgProc.modality,procedureCode:imgProc.code,procedureDisplay:fr?imgProc.fr:imgProc.en,priority:imgPriority,clinicalQuestion:imgQuestion,safetyScreening:{pregnant:scrPregnant,contrastAllergy:scrContrast,renalChecked:scrRenal,implants:scrImplant}})
    });
-   const requestId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"d0100099-dddd-4ddd-8ddd-000000000099";
-   const accessionNumber=`IMG-${String(Date.now()).slice(-6)}`;
+   const body=res.ok?await res.json().catch(()=>null):null;
+   if(!res.ok){
+    setFeedback({ok:false,msg:fr?"Échec de la demande d’imagerie.":"Failed to send imaging request."});
+    return;
+   }
+   const requestId=(body&&typeof body.requestId==="string"?body.requestId:null)??commandId;
+   const accessionNumber=(body&&typeof body.accessionNumber==="string"?body.accessionNumber:null)??`IMG-${String(Date.now()).slice(-6)}`;
    onImgSaved({requestId,accessionNumber,procedureDisplay:fr?imgProc.fr:imgProc.en,modalityCode:imgProc.modality,priority:imgPriority,lifecycleState:"REQUESTED",screeningState:scrPregnant||scrContrast||scrImplant?"FLAGGED":"CLEARED"});
-   setFeedback({ok:true,msg:fr?"Demande d’imagerie envoyée à la radiologie.":"Imaging request sent to Radiology RIS."});
+   setFeedback({ok:true,msg:fr?"Demande d’imagerie envoyée à la radiologie et à la file caisse.":"Imaging request sent to Radiology & Cashier payment queue."});
   }catch{
    setFeedback({ok:false,msg:fr?"Échec de la demande d’imagerie.":"Failed to send imaging request."});
   }finally{setBusy(false);}

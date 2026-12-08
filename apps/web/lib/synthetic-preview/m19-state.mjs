@@ -2,6 +2,8 @@
  * Stateful in-process M19 Billing, Cashier POS, SYSCOHADA General Ledger & Intuit-style Finance Engine
  * for synthetic preview ONLY. Never active when MEDICURIA_OIDC_ISSUER is configured.
  */
+import {createHash} from "node:crypto";
+import qrcode from "qrcode-generator";
 
 const P = {
   amadou: "a0000001-1111-4111-8111-000000000001",
@@ -9,7 +11,11 @@ const P = {
   jean: "a0000003-1111-4111-8111-000000000003",
   fatoumata: "a0000004-1111-4111-8111-000000000004",
   kwame: "a0000005-1111-4111-8111-000000000005",
+  mariama: "a0000006-1111-4111-8111-000000000006",
   chidi: "a0000007-1111-4111-8111-000000000007",
+  aissatou: "a0000008-1111-4111-8111-000000000008",
+  ibrahim: "a0000009-1111-4111-8111-000000000009",
+  nadine: "a0000010-1111-4111-8111-000000000010",
 };
 
 const PATIENT_LABELS = {
@@ -18,7 +24,11 @@ const PATIENT_LABELS = {
   [P.jean]: "Jean-Baptiste Kouassi",
   [P.fatoumata]: "Fatoumata Bah",
   [P.kwame]: "Kwame Mensah",
+  [P.mariama]: "Mariama Camara",
   [P.chidi]: "Chidi Okafor",
+  [P.aissatou]: "Aïssatou Ndiaye",
+  [P.ibrahim]: "Ibrahim Traoré",
+  [P.nadine]: "Nadine Mbarga",
 };
 
 const E = {
@@ -44,6 +54,11 @@ function escapeHtml(s) {
     .replaceAll('"', "&quot;");
 }
 
+function currencyDecimals(st, currency = "XAF") {
+  const found = st?.currencies?.find((c) => c.code === currency);
+  return Number(found?.decimals ?? found?.minor_digits ?? (currency === "XAF" ? 0 : 2));
+}
+
 function fmtAmount(minor, currency = "XAF", decimals = 0) {
   const n = Number(minor || 0);
   const abs = Math.abs(n);
@@ -51,6 +66,55 @@ function fmtAmount(minor, currency = "XAF", decimals = 0) {
   const [w, f] = val.split(".");
   const grouped = w.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return `${n < 0 ? "-" : ""}${grouped}${f ? "," + f : ""} ${currency}`;
+}
+
+function fmtMoney(st, minor, currency = "XAF") {
+  return fmtAmount(minor, currency, currencyDecimals(st, currency));
+}
+
+function signDocument({docNumber, docCode, issuedAt, amountMinor, currency}) {
+  const payload = [
+    String(docNumber || ""),
+    String(docCode || ""),
+    String(issuedAt || ""),
+    String(amountMinor ?? 0),
+    String(currency || "XAF"),
+    "MEDICURIA-M19-V1",
+  ].join("|");
+  const sha256 = createHash("sha256").update(payload).digest("hex");
+  return {signature: sha256.slice(0, 16).toUpperCase(), sha256};
+}
+
+function makeQrDataUrl(docNumber, signature) {
+  const qr = qrcode(0, "M");
+  qr.addData(`/verify?doc=${encodeURIComponent(docNumber)}&sig=${encodeURIComponent(signature)}`);
+  qr.make();
+  return qr.createDataURL(4, 2);
+}
+
+function registerIssuedDocument(st, {docNumber, docCode, title, counterparty, amountMinor, currency, issuedAt, issuerName, issuerTaxId, status = "VALID", copyNo = 1}) {
+  const key = String(docNumber).trim().toUpperCase();
+  const {signature, sha256} = signDocument({docNumber: key, docCode, issuedAt, amountMinor, currency});
+  const qrDataUrl = makeQrDataUrl(key, signature);
+  const existing = st.issuedDocuments.get(key);
+  const rec = {
+    docNumber: key,
+    docCode,
+    title,
+    counterparty: counterparty || "—",
+    amountMinor: Number(amountMinor || 0),
+    currency: currency || "XAF",
+    issuedAt,
+    issuerName: issuerName || "Hôpital Universitaire Saint-Raphaël",
+    issuerTaxId: issuerTaxId || "NIF M092614482011A · RCCM CM-DLA-2021-B-412",
+    status,
+    copyNo: Math.max(Number(copyNo || 1), Number(existing?.copyNo || 1)),
+    signature,
+    sha256,
+    qrDataUrl,
+  };
+  st.issuedDocuments.set(key, rec);
+  return rec;
 }
 
 function buildInitialState() {
@@ -231,6 +295,81 @@ function buildInitialState() {
       allocations: [
         {allocationId: "a2000002-1111-4111-8111-000000000002", payerRef: "Activa Assurances", amountMinor: 220000, status: "ALLOCATED"},
       ],
+    },
+    {
+      invoiceId: "b1000004-1111-4111-8111-000000000004",
+      accountId: accounts[3].accountId,
+      invoiceNumber: "ORD-RX-0821",
+      patientRef: P.kwame,
+      status: "ISSUED",
+      orderCategory: "MEDICATION",
+      orderSummary: "Artemether-Lumefantrine 20/120 mg (Rx)",
+      orderRef: "rx-004",
+      currency: "XAF",
+      subtotalMinor: 6500,
+      taxMinor: 0,
+      totalMinor: 6500,
+      payerAllocatedMinor: 0,
+      patientDueMinor: 6500,
+      issuedAt: nowIso(-25),
+      dueDate: nowIso(1440),
+      createdBy: "Dr. M. Ndiaye",
+      version: 1,
+      disputeOpen: false,
+      lines: [
+        {lineNo: 1, chargeCode: "PHARM_KIT", revenueAccountCode: "7071", description: "Artemether-Lumefantrine 20/120 mg Tab × 24", quantity: 1, netMinor: 6500, taxMinor: 0},
+      ],
+      allocations: [],
+    },
+    {
+      invoiceId: "b1000005-1111-4111-8111-000000000005",
+      accountId: accounts[0].accountId,
+      invoiceNumber: "ORD-LAB-0822",
+      patientRef: P.fatoumata,
+      status: "ISSUED",
+      orderCategory: "LAB_TEST",
+      orderSummary: "Malaria Thick Film & Full Blood Count (CBC)",
+      orderRef: "LAB-8890",
+      currency: "XAF",
+      subtotalMinor: 15000,
+      taxMinor: 0,
+      totalMinor: 15000,
+      payerAllocatedMinor: 0,
+      patientDueMinor: 15000,
+      issuedAt: nowIso(-18),
+      dueDate: nowIso(1440),
+      createdBy: "Dr. M. Ndiaye",
+      version: 1,
+      disputeOpen: false,
+      lines: [
+        {lineNo: 1, chargeCode: "LAB_BILAN", revenueAccountCode: "7062", description: "Malaria Thick Film & Full Blood Count (CBC)", quantity: 1, netMinor: 15000, taxMinor: 0},
+      ],
+      allocations: [],
+    },
+    {
+      invoiceId: "b1000006-1111-4111-8111-000000000006",
+      accountId: accounts[0].accountId,
+      invoiceNumber: "ORD-IMG-0823",
+      patientRef: P.jean,
+      status: "ISSUED",
+      orderCategory: "IMAGING",
+      orderSummary: "Chest X-Ray (PA & Lateral)",
+      orderRef: "IMG-9041",
+      currency: "XAF",
+      subtotalMinor: 20000,
+      taxMinor: 0,
+      totalMinor: 20000,
+      payerAllocatedMinor: 0,
+      patientDueMinor: 20000,
+      issuedAt: nowIso(-10),
+      dueDate: nowIso(1440),
+      createdBy: "Dr. M. Ndiaye",
+      version: 1,
+      disputeOpen: false,
+      lines: [
+        {lineNo: 1, chargeCode: "IMG_SCAN", revenueAccountCode: "7062", description: "Chest X-Ray (PA & Lateral) [CR]", quantity: 1, netMinor: 20000, taxMinor: 0},
+      ],
+      allocations: [],
     },
   ];
 
@@ -491,8 +630,9 @@ function buildInitialState() {
   ];
 
   const printDocuments = new Map();
+  const issuedDocuments = new Map();
 
-  return {
+  const st = {
     seq: 900,
     currencies,
     ledgerAccounts,
@@ -516,7 +656,59 @@ function buildInitialState() {
     reconciliations,
     journals,
     printDocuments,
+    issuedDocuments,
   };
+
+  for (const pay of payments) {
+    registerIssuedDocument(st, {
+      docNumber: pay.receiptNumber,
+      docCode: "P11",
+      title: `Reçu de paiement ${pay.receiptNumber}`,
+      counterparty: PATIENT_LABELS[pay.patientRef] || "Patient",
+      amountMinor: pay.amountMinor,
+      currency: pay.currency,
+      issuedAt: pay.issuedAt,
+      status: pay.status === "FAILED" ? "CANCELLED" : "VALID",
+    });
+  }
+  for (const inv of invoices) {
+    registerIssuedDocument(st, {
+      docNumber: inv.invoiceNumber,
+      docCode: "P10",
+      title: `Facture ${inv.status === "DRAFT" ? "proforma" : "normalisée"} ${inv.invoiceNumber}`,
+      counterparty: PATIENT_LABELS[inv.patientRef] || "Patient",
+      amountMinor: inv.totalMinor,
+      currency: inv.currency,
+      issuedAt: inv.issuedAt,
+      status: inv.status === "CANCELLED" ? "CANCELLED" : "VALID",
+    });
+  }
+  for (const exp of expenses) {
+    registerIssuedDocument(st, {
+      docNumber: exp.billNumber,
+      docCode: "DOC-M19-08",
+      title: `Pièce fournisseur ${exp.billNumber}`,
+      counterparty: exp.vendorName,
+      amountMinor: exp.totalMinor,
+      currency: exp.currency,
+      issuedAt: exp.billDate,
+      status: exp.status === "CANCELLED" ? "CANCELLED" : "VALID",
+    });
+  }
+  for (const sh of shifts) {
+    registerIssuedDocument(st, {
+      docNumber: `Z-${sh.shiftId.slice(0, 8).toUpperCase()}`,
+      docCode: "DOC-M19-03",
+      title: `Rapport Z de caisse — ${sh.cashierLabel}`,
+      counterparty: sh.cashierLabel,
+      amountMinor: sh.expectedCashMinor,
+      currency: sh.currency,
+      issuedAt: sh.closedAt || sh.openedAt,
+      status: "VALID",
+    });
+  }
+
+  return st;
 }
 
 function getM19State() {
@@ -532,7 +724,7 @@ function nextSeq(st) {
   return st.seq;
 }
 
-function postJournalEntry(st, {journalCode, reference, label, currency = "XAF", lines}) {
+function postJournalEntry(st, {journalCode, reference, label, currency = "XAF", postedAt, lines}) {
   const cleanLines = lines.filter((l) => (Number(l.debitMinor || 0) > 0 || Number(l.creditMinor || 0) > 0));
   const sumD = cleanLines.reduce((s, l) => s + Number(l.debitMinor || 0), 0);
   const sumC = cleanLines.reduce((s, l) => s + Number(l.creditMinor || 0), 0);
@@ -544,7 +736,7 @@ function postJournalEntry(st, {journalCode, reference, label, currency = "XAF", 
     entryId: `je-${n}`,
     entryNumber: `${journalCode}-2026-${String(n).padStart(4, "0")}`,
     journalCode,
-    postedAt: nowIso(0),
+    postedAt: postedAt || nowIso(0),
     reference,
     label,
     currency,
@@ -769,56 +961,128 @@ function computeAging(st) {
   };
 }
 
-function renderHtmlPrint({title, subtitle, copyNo, duplicate, official, issuer, rowsHtml, totalsHtml, footer}) {
+function renderHtmlPrint({title, subtitle, docNumber, docCode, signature, qrDataUrl, copyNo, duplicate, official, cancelled, issuer, metaHtml, rowsHtml, totalsHtml, footer}) {
+  const watermarkText = cancelled ? "ANNULÉ / VOID" : duplicate ? "DUPLICATA" : !official ? "PROFORMA / APERÇU" : "";
   return `<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8"/>
-<title>${escapeHtml(title)}</title>
+<title>${escapeHtml(docNumber ? `${docNumber} — ${title}` : title)}</title>
 <style>
-  body { font-family: system-ui, -apple-system, sans-serif; color: #1a1e24; margin: 24px; line-height: 1.45; }
-  .head { display: flex; justify-content: space-between; border-bottom: 2px solid #163a5f; padding-bottom: 12px; margin-bottom: 16px; }
-  .brand h1 { margin: 0 0 4px; font-size: 18px; color: #163a5f; }
-  .muted { color: #5a6573; font-size: 12px; }
-  .badge { display: inline-block; border: 1px solid #163a5f; padding: 2px 8px; font-size: 11px; font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
-  th, td { border-bottom: 1px solid #dfe4ea; padding: 7px 8px; text-align: left; }
-  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .totals { margin-left: auto; width: 300px; font-size: 13px; }
-  .totals div { display: flex; justify-content: space-between; padding: 3px 0; }
-  .totals .grand { border-top: 2px solid #163a5f; font-weight: 700; margin-top: 4px; padding-top: 6px; }
-  .foot { margin-top: 24px; border-top: 1px dashed #c4ccd6; padding-top: 10px; font-size: 11px; color: #5a6573; }
+  @page { size: A4 portrait; margin: 12mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #ffffff; color: #161b22; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 10.5pt; line-height: 1.45; }
+  .page { width: 100%; max-width: 186mm; margin: 0 auto; padding: 6mm 4mm; position: relative; }
+  .watermark { position: fixed; top: 44%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg); font-size: 52pt; font-weight: 800; color: rgba(180, 35, 24, 0.08); letter-spacing: 6px; pointer-events: none; z-index: 0; white-space: nowrap; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; border-bottom: 2px solid #163a5f; padding-bottom: 12px; margin-bottom: 14px; position: relative; z-index: 1; }
+  .brand { flex: 1 1 auto; min-width: 0; }
+  .brand h1 { margin: 0 0 4px; font-size: 15pt; color: #163a5f; letter-spacing: -0.01em; }
+  .doc-title { flex: 1 1 auto; text-align: right; min-width: 0; }
+  .doc-title h2 { margin: 6px 0 3px; font-size: 12.5pt; color: #0f172a; }
+  .qr-card { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; background: #f8fafc; width: 112px; break-inside: avoid; }
+  .qr-card img { width: 84px; height: 84px; image-rendering: pixelated; display: block; }
+  .qr-num { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 7pt; font-weight: 700; color: #0f172a; margin-top: 4px; text-align: center; word-break: break-all; }
+  .qr-sig { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 6.5pt; color: #475569; text-align: center; }
+  .muted { color: #526071; font-size: 8.5pt; }
+  .badge { display: inline-block; border: 1px solid #163a5f; border-radius: 3px; padding: 2px 7px; font-size: 8pt; font-weight: 700; color: #163a5f; background: #f1f5f9; }
+  .meta-box { border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px 10px; background: #f8fafc; margin-bottom: 12px; font-size: 9pt; display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 9.5pt; table-layout: fixed; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { background: #f1f5f9; color: #1e293b; font-weight: 700; border-top: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; padding: 6px 8px; text-align: left; }
+  td { border-bottom: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; vertical-align: top; word-break: break-word; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .avoid-break { break-inside: avoid; }
+  .totals { margin-left: auto; width: 320px; max-width: 100%; font-size: 9.5pt; break-inside: avoid; }
+  .totals div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+  .totals .grand { border-top: 2px solid #163a5f; font-weight: 700; font-size: 10.5pt; margin-top: 5px; padding-top: 6px; color: #0f172a; }
+  .foot { margin-top: 20px; border-top: 1px dashed #cbd5e1; padding-top: 10px; font-size: 8pt; color: #526071; display: flex; justify-content: space-between; gap: 12px; break-inside: avoid; }
+  @media print {
+    .page { padding: 0; max-width: none; }
+  }
 </style>
 </head>
 <body>
-  <div class="head">
-    <div class="brand">
-      <h1>${escapeHtml(issuer?.issuerName || "Hôpital Universitaire Saint-Raphaël")}</h1>
-      <div class="muted">${escapeHtml(issuer?.issuerAddress || "Boulevard de la République, Akwa, Douala")}</div>
-      <div class="muted">${escapeHtml(issuer?.issuerTaxId || "NIF M092614482011A · RCCM CM-DLA-2021-B-412")}</div>
+  <div class="page">
+    ${watermarkText ? `<div class="watermark">${escapeHtml(watermarkText)}</div>` : ""}
+    <div class="head">
+      <div class="brand">
+        <h1>${escapeHtml(issuer?.issuerName || "Hôpital Universitaire Saint-Raphaël")}</h1>
+        <div class="muted">${escapeHtml(issuer?.issuerAddress || "Boulevard de la République, Akwa, Douala")}</div>
+        <div class="muted">${escapeHtml(issuer?.issuerTaxId || "NIF M092614482011A · RCCM CM-DLA-2021-B-412")}</div>
+      </div>
+      <div class="doc-title">
+        <div class="badge">${official ? "DOCUMENT OFFICIEL" : "APERÇU"}${duplicate ? ` · DUPLICATA #${copyNo}` : ` · EXEMPLAIRE #${copyNo}`}</div>
+        <h2>${escapeHtml(title)}</h2>
+        <div class="muted">${escapeHtml(subtitle)}</div>
+      </div>
+      ${qrDataUrl ? `<div class="qr-card">
+        <img src="${qrDataUrl}" alt="QR ${escapeHtml(docNumber || "")}"/>
+        <div class="qr-num">${escapeHtml(docNumber || "")}</div>
+        ${signature ? `<div class="qr-sig">SIG ${escapeHtml(signature)}</div>` : ""}
+      </div>` : ""}
     </div>
-    <div style="text-align:right">
-      <div class="badge">${official ? "DOCUMENT OFFICIEL" : "APERÇU"}${duplicate ? ` · DUPLICATA #${copyNo}` : ` · EXEMPLAIRE #${copyNo}`}</div>
-      <h2 style="margin:6px 0 2px;font-size:16px">${escapeHtml(title)}</h2>
-      <div class="muted">${escapeHtml(subtitle)}</div>
+    ${metaHtml ? `<div class="meta-box">${metaHtml}</div>` : ""}
+    ${rowsHtml}
+    <div class="totals">${totalsHtml}</div>
+    <div class="foot avoid-break">
+      <div>
+        <div>${escapeHtml(footer || issuer?.footerText || "Document comptable généré selon les normes SYSCOHADA")}</div>
+        <div>${escapeHtml(issuer?.legalNoticeText || "Vérification d'authenticité en ligne via /verify")}</div>
+      </div>
+      <div style="text-align:right">
+        <div><strong>N° Doc:</strong> ${escapeHtml(docNumber || "—")} (${escapeHtml(docCode || "M19")})</div>
+        ${signature ? `<div><strong>Code vérif.:</strong> ${escapeHtml(signature)}</div>` : ""}
+      </div>
     </div>
   </div>
-  ${rowsHtml}
-  <div class="totals">${totalsHtml}</div>
-  <div class="foot">${escapeHtml(footer || issuer?.footerText || "Document comptable généré selon les normes SYSCOHADA")}</div>
 </body>
 </html>`;
 }
 
-function registerPrintDoc(st, keyPrefix, htmlBuilder) {
+function registerPrintDoc(st, keyPrefix, meta, htmlBuilder) {
   const n = nextSeq(st);
   const docId = makeUuid(keyPrefix, n);
   const existingCount = Array.from(st.printDocuments.values()).filter((d) => d.trackKey === keyPrefix).length;
   const copyNo = existingCount + 1;
   const duplicate = copyNo > 1;
-  const html = htmlBuilder({copyNo, duplicate});
-  st.printDocuments.set(docId, {documentId: docId, trackKey: keyPrefix, html, copyNo, duplicate});
-  return {documentId: docId, copyNo, duplicate, official: true};
+  const issued = registerIssuedDocument(st, {
+    docNumber: meta.docNumber,
+    docCode: meta.docCode,
+    title: meta.title,
+    counterparty: meta.counterparty,
+    amountMinor: meta.amountMinor,
+    currency: meta.currency,
+    issuedAt: meta.issuedAt,
+    issuerName: meta.issuerName,
+    issuerTaxId: meta.issuerTaxId,
+    status: meta.cancelled ? "CANCELLED" : "VALID",
+    copyNo,
+  });
+  const html = htmlBuilder({copyNo, duplicate, issued});
+  st.printDocuments.set(docId, {
+    documentId: docId,
+    trackKey: keyPrefix,
+    docNumber: issued.docNumber,
+    docCode: issued.docCode,
+    signature: issued.signature,
+    sha256: issued.sha256,
+    qrDataUrl: issued.qrDataUrl,
+    html,
+    copyNo,
+    duplicate,
+  });
+  return {
+    documentId: docId,
+    docNumber: issued.docNumber,
+    docCode: issued.docCode,
+    signature: issued.signature,
+    sha256: issued.sha256,
+    qrDataUrl: issued.qrDataUrl,
+    copyNo,
+    duplicate,
+    official: meta.official ?? true,
+  };
 }
 
 export function handleM19Get(path, url, jsonRes) {
@@ -827,13 +1091,84 @@ export function handleM19Get(path, url, jsonRes) {
   if (!path.startsWith(prefix)) return null;
   const sub = path.slice(prefix.length);
 
+  // Public/staff QR & Document Authenticity Verification
+  if (sub === "verify") {
+    const docParam = (url.searchParams.get("doc") || "").trim().toUpperCase();
+    const sigParam = (url.searchParams.get("sig") || "").trim().toUpperCase();
+    if (!docParam) {
+      const recent = Array.from(st.issuedDocuments.values())
+        .slice(-20)
+        .reverse()
+        .map((d) => ({
+          docNumber: d.docNumber,
+          docCode: d.docCode,
+          title: d.title,
+          counterparty: d.counterparty,
+          amountMinor: d.amountMinor,
+          currency: d.currency,
+          issuedAt: d.issuedAt,
+          signature: d.signature,
+          status: d.status,
+          qrDataUrl: d.qrDataUrl,
+        }));
+      return jsonRes({recent});
+    }
+    const rec = st.issuedDocuments.get(docParam);
+    if (!rec) {
+      return jsonRes({
+        found: false,
+        valid: false,
+        status: "NOT_FOUND",
+        docNumber: docParam,
+        signatureChecked: Boolean(sigParam),
+        message: "Document introuvable dans le registre officiel.",
+      });
+    }
+    // Check live void/cancel status from invoices/refunds/expenses
+    const inv = st.invoices.find((i) => String(i.invoiceNumber || "").toUpperCase() === docParam);
+    const liveCancelled = rec.status === "CANCELLED" || inv?.status === "CANCELLED";
+    const sigMatches = !sigParam || sigParam === rec.signature.toUpperCase();
+    const status = !sigMatches ? "SIGNATURE_MISMATCH" : liveCancelled ? "CANCELLED" : "VALID";
+    return jsonRes({
+      found: true,
+      valid: status === "VALID",
+      status,
+      signatureChecked: Boolean(sigParam),
+      docNumber: rec.docNumber,
+      docCode: rec.docCode,
+      title: rec.title,
+      issuerName: rec.issuerName,
+      issuerTaxId: rec.issuerTaxId,
+      counterparty: rec.counterparty,
+      amountMinor: rec.amountMinor,
+      currency: rec.currency,
+      issuedAt: rec.issuedAt,
+      copyNo: rec.copyNo,
+      signature: rec.signature,
+      sha256: rec.sha256,
+      qrDataUrl: rec.qrDataUrl,
+      message:
+        status === "VALID"
+          ? "Document authentique et conforme."
+          : status === "CANCELLED"
+            ? "Document authentique mais annulé / invalidé."
+            : "Signature cryptographique invalide — document potentiellement altéré.",
+    });
+  }
+
   // Print document retrieval
   const printDocMatch = /^print\/documents\/([0-9a-f-]{36})$/i.exec(sub);
   if (printDocMatch) {
     const docId = printDocMatch[1].toLowerCase();
     const doc = st.printDocuments.get(docId);
     if (!doc) return jsonRes({error: "notfound"}, 404);
-    return jsonRes({documentId: doc.documentId, html: doc.html});
+    return jsonRes({
+      documentId: doc.documentId,
+      docNumber: doc.docNumber,
+      docCode: doc.docCode,
+      signature: doc.signature,
+      html: doc.html,
+    });
   }
 
   // Config endpoints
@@ -924,7 +1259,31 @@ export function handleM19Get(path, url, jsonRes) {
 
   // Worklists
   if (sub === "worklists/unpaid") {
-    const openInvoices = st.invoices.filter((i) => i.status === "ISSUED" && Number(i.patientDueMinor) > 0);
+    const cat = (url.searchParams.get("category") || "").trim().toUpperCase();
+    const openInvoices = st.invoices
+      .filter((i) => i.status === "ISSUED" && Number(i.patientDueMinor) > 0)
+      .map((i) => {
+        const firstCode = i.lines?.[0]?.chargeCode || "";
+        const derivedCat =
+          i.orderCategory ||
+          (firstCode === "PHARM_KIT"
+            ? "MEDICATION"
+            : firstCode === "LAB_BILAN"
+              ? "LAB_TEST"
+              : firstCode === "IMG_SCAN"
+                ? "IMAGING"
+                : firstCode.startsWith("CONS")
+                  ? "CONSULTATION"
+                  : "INVOICE");
+        const summary = i.orderSummary || (i.lines || []).map((l) => l.description).filter(Boolean).join(" + ") || i.invoiceNumber;
+        return {
+          ...i,
+          orderCategory: derivedCat,
+          orderSummary: summary,
+          patientName: PATIENT_LABELS[i.patientRef] || i.patientName || undefined,
+        };
+      })
+      .filter((i) => !cat || cat === "ALL" || i.orderCategory === cat);
     return jsonRes({total: openInvoices.length, items: openInvoices});
   }
   if (sub === "worklists/uninvoiced") {
@@ -1176,8 +1535,8 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
     return jsonRes(ch, 200);
   }
 
-  // Invoice Issue / Cancel / Dispute / Credit Note
-  const invAct = /^invoices\/([0-9a-f-]{36})\/(issue|cancel|disputes|credit-note)$/i.exec(sub);
+  // Invoice Issue / Cancel / Dispute / Credit Note / Payer Allocations
+  const invAct = /^invoices\/([0-9a-f-]{36})\/(issue|cancel|disputes|credit-note|allocations)$/i.exec(sub);
   if (invAct) {
     const inv = st.invoices.find((i) => i.invoiceId === invAct[1].toLowerCase());
     if (!inv) return jsonRes({error: "notfound"}, 404);
@@ -1189,9 +1548,19 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
       inv.invoiceNumber = `INV-2026-${String(n).padStart(4, "0")}`;
       inv.issuedAt = nowIso(0);
       inv.version += 1;
+      registerIssuedDocument(st, {
+        docNumber: inv.invoiceNumber,
+        docCode: "P10",
+        title: `Facture normalisée ${inv.invoiceNumber}`,
+        counterparty: PATIENT_LABELS[inv.patientRef] || "Patient",
+        amountMinor: inv.totalMinor,
+        currency: inv.currency,
+        issuedAt: inv.issuedAt,
+        status: "VALID",
+      });
       // Post SYSCOHADA VT double-entry
       const lines = [
-        {accountCode: "4111", label: `Client ${PATIENT_LABELS[inv.patientRef] || "Patient"}`, debitMinor: inv.patientDueMinor, creditMinor: 0},
+        ...(inv.patientDueMinor > 0 ? [{accountCode: "4111", label: `Client ${PATIENT_LABELS[inv.patientRef] || "Patient"}`, debitMinor: inv.patientDueMinor, creditMinor: 0}] : []),
         ...(inv.payerAllocatedMinor > 0 ? [{accountCode: "4118", label: "Part assureur tiers-payant", debitMinor: inv.payerAllocatedMinor, creditMinor: 0}] : []),
       ];
       for (const ln of inv.lines) {
@@ -1213,6 +1582,8 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
       if (inv.payerAllocatedMinor > 0 || inv.patientDueMinor < inv.totalMinor) return jsonRes({error: "invoice_has_settlement_activity"}, 409);
       inv.status = "CANCELLED";
       inv.version += 1;
+      const existing = st.issuedDocuments.get(String(inv.invoiceNumber || "").toUpperCase());
+      if (existing) existing.status = "CANCELLED";
       return jsonRes(inv, 200);
     }
     if (op === "disputes") {
@@ -1223,6 +1594,37 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
       inv.version += 1;
       return jsonRes(disp, 201);
     }
+    if (op === "allocations") {
+      if (inv.status === "CANCELLED") return jsonRes({error: "invalid_state"}, 409);
+      const payerRef = String(body.payerRef || "").trim();
+      const amount = Number(body.amountMinor || 0);
+      if (!payerRef || amount <= 0) return jsonRes({error: "invalid_amount"}, 422);
+      if (amount > Number(inv.patientDueMinor || 0)) return jsonRes({error: "allocation_exceeds_balance"}, 409);
+      const n = nextSeq(st);
+      const alloc = {
+        allocationId: makeUuid("al100000", n),
+        payerRef,
+        amountMinor: amount,
+        status: "ALLOCATED",
+      };
+      inv.allocations = [...(inv.allocations || []), alloc];
+      inv.payerAllocatedMinor = Number(inv.payerAllocatedMinor || 0) + amount;
+      inv.patientDueMinor = Math.max(0, Number(inv.patientDueMinor || 0) - amount);
+      inv.version += 1;
+      if (inv.status === "ISSUED") {
+        postJournalEntry(st, {
+          journalCode: "OD",
+          reference: `TIERS-${inv.invoiceNumber}`,
+          label: `Prise en charge ${payerRef} sur ${inv.invoiceNumber}`,
+          currency: inv.currency,
+          lines: [
+            {accountCode: "4118", label: `Assureur ${payerRef}`, debitMinor: amount, creditMinor: 0},
+            {accountCode: "4111", label: `Transfert part tiers-payant ${inv.invoiceNumber}`, debitMinor: 0, creditMinor: amount},
+          ],
+        });
+      }
+      return jsonRes(inv, 201);
+    }
     if (op === "credit-note") {
       if (inv.status !== "ISSUED" && inv.status !== "SETTLED") return jsonRes({error: "invalid_state"}, 409);
       const amount = Math.min(Number(body.amountMinor || inv.patientDueMinor), inv.totalMinor);
@@ -1232,6 +1634,17 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
       if (inv.patientDueMinor === 0 && inv.payerAllocatedMinor === 0) inv.status = "SETTLED";
       inv.version += 1;
       const cnRef = `AV-2026-${String(n).padStart(4, "0")}`;
+      const issuedAt = nowIso(0);
+      registerIssuedDocument(st, {
+        docNumber: cnRef,
+        docCode: "DOC-M19-06",
+        title: `Avoir ${cnRef} sur facture ${inv.invoiceNumber}`,
+        counterparty: PATIENT_LABELS[inv.patientRef] || "Patient",
+        amountMinor: amount,
+        currency: inv.currency,
+        issuedAt,
+        status: "VALID",
+      });
       postJournalEntry(st, {
         journalCode: "OD",
         reference: cnRef,
@@ -1370,6 +1783,16 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
       };
       st.payments.unshift(pmt);
       createdPayments.push(pmt);
+      registerIssuedDocument(st, {
+        docNumber: pmt.receiptNumber,
+        docCode: "P11",
+        title: `Reçu de paiement ${pmt.receiptNumber}`,
+        counterparty: PATIENT_LABELS[firstInv.patientRef] || "Patient",
+        amountMinor: pmt.amountMinor,
+        currency: pmt.currency,
+        issuedAt: pmt.issuedAt,
+        status: "VALID",
+      });
 
       postJournalEntry(st, {
         journalCode: jCode,
@@ -1383,6 +1806,167 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
       });
     }
     return jsonRes(sub === "payments/batch" ? {payments: createdPayments, primary: createdPayments[0], invoice: firstInv} : createdPayments[0], 201);
+  }
+
+  // Direct Manual Payment (walk-in, ad-hoc fee, or direct billing + settlement in 1 step)
+  if (sub === "payments/manual") {
+    const patientRef = String(body.patientRef || P.amadou).toLowerCase();
+    const currency = String(body.currency || "XAF").toUpperCase();
+    const amt = Math.round(Number(body.amountMinor || 0));
+    const tenderCode = String(body.tenderCode || "CASH").toUpperCase();
+    const chargeCode = String(body.chargeCode || "").trim();
+    const sourceKind = String(body.sourceKind || "OTHER").toUpperCase();
+    const desc = String(body.description || "").trim() || "Règlement manuel guichet";
+    if (amt <= 0) return jsonRes({error: "amount_too_large"}, 422);
+
+    const openShift = st.shifts.find((s) => s.status === "OPEN" && s.currency === currency);
+    if (tenderCode === "CASH" && !openShift) {
+      return jsonRes({error: "open_shift_required"}, 409);
+    }
+
+    let acc = st.accounts.find((a) => a.patientRef === patientRef && a.status === "OPEN" && a.currency === currency);
+    if (!acc) {
+      const an = nextSeq(st);
+      acc = {
+        accountId: makeUuid("ac100000", an),
+        patientRef,
+        encounterRef: null,
+        visitRef: null,
+        currency,
+        status: "OPEN",
+        chargedMinor: 0,
+      };
+      st.accounts.unshift(acc);
+    }
+
+    const cc = chargeCode ? st.chargeCodes.find((c) => c.code === chargeCode) : null;
+    const revAcc = cc?.revenueAccountCode || (sourceKind === "DISPENSE" ? "7071" : sourceKind === "LAB_TEST" || sourceKind === "IMAGING" ? "7062" : sourceKind === "BED" ? "7063" : "7061");
+    const isTaxable = cc?.taxCode === "TVA_1925" || sourceKind === "DISPENSE";
+    const netMinor = isTaxable ? Math.round((amt * 10000) / 11925) : amt;
+    const taxMinor = amt - netMinor;
+
+    const chSeq = nextSeq(st);
+    st.charges.unshift({
+      chargeId: makeUuid("ch100000", chSeq),
+      accountId: acc.accountId,
+      patientRef,
+      chargeCode: cc?.code || "MAN_FEE",
+      description: desc,
+      quantity: 1,
+      netMinor,
+      taxMinor,
+      revenueAccountCode: revAcc,
+      currency,
+      status: "INVOICED",
+      sourceKind,
+      sourceRef: `MAN-${chSeq}`,
+      createdBy: actor,
+      version: 1,
+    });
+    acc.chargedMinor += amt;
+
+    const invSeq = nextSeq(st);
+    const invNumber = `INV-2026-${String(invSeq).padStart(4, "0")}`;
+    const issuedAt = nowIso(0);
+    const inv = {
+      invoiceId: makeUuid("in100000", invSeq),
+      accountId: acc.accountId,
+      invoiceNumber: invNumber,
+      patientRef,
+      status: "SETTLED",
+      orderCategory: sourceKind === "DISPENSE" ? "MEDICATION" : sourceKind === "LAB_TEST" ? "LAB_TEST" : sourceKind === "IMAGING" ? "IMAGING" : "MANUAL",
+      orderSummary: desc,
+      currency,
+      subtotalMinor: netMinor,
+      taxMinor,
+      totalMinor: amt,
+      payerAllocatedMinor: 0,
+      patientDueMinor: 0,
+      issuedAt,
+      dueDate: issuedAt,
+      createdBy: actor,
+      version: 2,
+      disputeOpen: false,
+      lines: [{lineNo: 1, chargeCode: cc?.code || "MAN_FEE", revenueAccountCode: revAcc, description: desc, quantity: 1, netMinor, taxMinor}],
+      allocations: [],
+    };
+    st.invoices.unshift(inv);
+    registerIssuedDocument(st, {
+      docNumber: invNumber,
+      docCode: "P10",
+      title: `Facture normalisée ${invNumber}`,
+      counterparty: PATIENT_LABELS[patientRef] || String(body.patientName || "Patient"),
+      amountMinor: amt,
+      currency,
+      issuedAt,
+      status: "VALID",
+    });
+
+    const pSeq = nextSeq(st);
+    const isCash = tenderCode === "CASH";
+    const recMinor = isCash ? Number(body.receivedMinor ?? amt) : undefined;
+    const changeMinor = isCash && recMinor !== undefined ? Math.max(0, recMinor - amt) : undefined;
+    if (isCash && openShift) {
+      openShift.cashCollectedMinor = (openShift.cashCollectedMinor || 0) + amt;
+      openShift.expectedCashMinor = Number(openShift.expectedCashMinor || 0) + amt;
+    }
+
+    const tt = st.tenderTypes.find((t) => t.code === tenderCode);
+    const debitAcc = tt?.ledgerAccountCode || (isCash ? "5711" : tenderCode === "MOBILE_MONEY" ? "5311" : "5211");
+
+    const pmt = {
+      paymentId: makeUuid("pa100000", pSeq),
+      invoiceId: inv.invoiceId,
+      invoiceNumber: invNumber,
+      receiptNumber: `RCP-26-${pSeq}`,
+      patientRef,
+      patientName: PATIENT_LABELS[patientRef] || body.patientName || undefined,
+      tenderCode,
+      externalRef: body.externalRef || undefined,
+      amountMinor: amt,
+      receivedMinor: recMinor,
+      changeMinor,
+      currency,
+      status: "CONFIRMED",
+      verified: true,
+      balanceAfterMinor: 0,
+      issuedAt,
+      createdAt: issuedAt,
+    };
+    st.payments.unshift(pmt);
+    registerIssuedDocument(st, {
+      docNumber: pmt.receiptNumber,
+      docCode: "P11",
+      title: `Reçu de paiement ${pmt.receiptNumber}`,
+      counterparty: PATIENT_LABELS[patientRef] || String(body.patientName || "Patient"),
+      amountMinor: amt,
+      currency,
+      issuedAt,
+      status: "VALID",
+    });
+
+    postJournalEntry(st, {
+      journalCode: "VT",
+      reference: invNumber,
+      label: `Facturation directe ${desc} — ${PATIENT_LABELS[patientRef] || "Patient"}`,
+      currency,
+      lines: [
+        {accountCode: "4111", label: `Client ${PATIENT_LABELS[patientRef] || "Patient"}`, debitMinor: amt, creditMinor: 0},
+        {accountCode: revAcc, label: desc, debitMinor: 0, creditMinor: netMinor},
+        ...(taxMinor > 0 ? [{accountCode: "4432", label: "TVA facturée", debitMinor: 0, creditMinor: taxMinor}] : []),
+      ],
+    });
+    postJournalEntry(st, {
+      journalCode: isCash ? "CA" : "BQ",
+      reference: pmt.receiptNumber,
+      label: `Encaissement manuel ${tenderCode} #${pmt.receiptNumber} (${desc})`,
+      currency,
+      lines: [
+        {accountCode: debitAcc, label: `Règlement ${tenderCode}`, debitMinor: amt, creditMinor: 0},
+        {accountCode: "4111", label: `Client ${PATIENT_LABELS[patientRef] || "Patient"}`, debitMinor: 0, creditMinor: amt},
+      ],
+    });
+    return jsonRes(pmt, 201);
   }
 
   // Payment Lookup / Verify / Refund Request
@@ -1454,26 +2038,50 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
     }
   }
 
-  // Printable Receipt / Invoice / Credit Note / Shift Z-Report
+  // Printable Official A4 Documents (P11, P10, DOC-M19-03, DOC-M19-06, DOC-M19-07, DOC-M19-08, DOC-M19-09)
   const printReceipt = /^payments\/([0-9a-f-]{36})\/receipt\/print$/i.exec(sub);
   if (printReceipt) {
     const pay = st.payments.find((p) => p.paymentId === printReceipt[1].toLowerCase());
     if (!pay) return jsonRes({error: "notfound"}, 404);
     const tpl = st.printTemplates.find((t) => t.docCode === "P11");
-    const doc = registerPrintDoc(st, `rcp-${pay.paymentId.slice(0, 4)}`, ({copyNo, duplicate}) =>
-      renderHtmlPrint({
-        title: `REÇU DE PAIEMENT N° ${pay.receiptNumber}`,
-        subtitle: `Facture: ${pay.invoiceNumber || "—"} · Date: ${pay.issuedAt.slice(0, 10)}`,
-        copyNo,
-        duplicate,
+    const counterparty = PATIENT_LABELS[pay.patientRef] || "Patient";
+    const doc = registerPrintDoc(
+      st,
+      `rcp-${pay.paymentId.slice(0, 4)}`,
+      {
+        docNumber: pay.receiptNumber,
+        docCode: "P11",
+        title: `Reçu de paiement ${pay.receiptNumber}`,
+        counterparty,
+        amountMinor: pay.amountMinor,
+        currency: pay.currency,
+        issuedAt: pay.issuedAt,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
         official: true,
-        issuer: tpl,
-        rowsHtml: `<table><thead><tr><th>Patient</th><th>Mode</th><th>Référence</th><th class="num">Montant</th></tr></thead>
-          <tbody><tr><td>${escapeHtml(PATIENT_LABELS[pay.patientRef] || "Patient")}</td><td>${escapeHtml(pay.tenderCode)}</td><td>${escapeHtml(pay.externalRef || pay.receiptNumber)}</td><td class="num">${fmtAmount(pay.amountMinor, pay.currency)}</td></tr></tbody></table>`,
-        totalsHtml: `<div><span>Montant encaissé</span><span>${fmtAmount(pay.amountMinor, pay.currency)}</span></div>
-          ${pay.changeMinor != null ? `<div><span>Monnaie rendue</span><span>${fmtAmount(pay.changeMinor, pay.currency)}</span></div>` : ""}
-          <div class="grand"><span>Solde patient restant</span><span>${fmtAmount(pay.balanceAfterMinor ?? 0, pay.currency)}</span></div>`,
-      }),
+        cancelled: pay.status === "FAILED",
+      },
+      ({copyNo, duplicate, issued}) =>
+        renderHtmlPrint({
+          title: `REÇU DE PAIEMENT N° ${pay.receiptNumber}`,
+          subtitle: `Facture : ${pay.invoiceNumber || "—"} · Date : ${String(pay.issuedAt).slice(0, 10)}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: true,
+          cancelled: pay.status === "FAILED",
+          issuer: tpl,
+          metaHtml: `<div><strong>Patient :</strong> ${escapeHtml(counterparty)}</div><div><strong>Mode :</strong> ${escapeHtml(pay.tenderCode)}</div><div><strong>Réf. externe :</strong> ${escapeHtml(pay.externalRef || pay.receiptNumber)}</div>`,
+          rowsHtml: `<table><thead><tr><th>Patient</th><th>Mode de règlement</th><th>Référence</th><th class="num">Montant</th></tr></thead>
+            <tbody><tr><td>${escapeHtml(counterparty)}</td><td>${escapeHtml(pay.tenderCode)}</td><td>${escapeHtml(pay.externalRef || pay.receiptNumber)}</td><td class="num">${fmtMoney(st, pay.amountMinor, pay.currency)}</td></tr></tbody></table>`,
+          totalsHtml: `<div><span>Montant encaissé</span><span>${fmtMoney(st, pay.amountMinor, pay.currency)}</span></div>
+            ${pay.receivedMinor != null ? `<div><span>Espèces reçues</span><span>${fmtMoney(st, pay.receivedMinor, pay.currency)}</span></div>` : ""}
+            ${pay.changeMinor != null ? `<div><span>Monnaie rendue</span><span>${fmtMoney(st, pay.changeMinor, pay.currency)}</span></div>` : ""}
+            <div class="grand"><span>Solde patient restant</span><span>${fmtMoney(st, pay.balanceAfterMinor ?? 0, pay.currency)}</span></div>`,
+        }),
     );
     return jsonRes(doc, 201);
   }
@@ -1483,22 +2091,152 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
     const inv = st.invoices.find((i) => i.invoiceId === printInvoice[1].toLowerCase());
     if (!inv) return jsonRes({error: "notfound"}, 404);
     const tpl = st.printTemplates.find((t) => t.docCode === "P10");
-    const doc = registerPrintDoc(st, `inv-${inv.invoiceId.slice(0, 4)}`, ({copyNo, duplicate}) =>
-      renderHtmlPrint({
-        title: `FACTURE ${inv.status === "DRAFT" ? "PROFORMA" : "NORMALISÉE"} ${inv.invoiceNumber || ""}`,
-        subtitle: `Patient: ${PATIENT_LABELS[inv.patientRef] || "Patient"} · Statut: ${inv.status} · Émise le: ${String(inv.issuedAt || "").slice(0, 10)}`,
-        copyNo,
-        duplicate,
+    const docNumber = inv.invoiceNumber || `PROV-${inv.invoiceId.slice(0, 8).toUpperCase()}`;
+    const counterparty = PATIENT_LABELS[inv.patientRef] || "Patient";
+    const doc = registerPrintDoc(
+      st,
+      `inv-${inv.invoiceId.slice(0, 4)}`,
+      {
+        docNumber,
+        docCode: "P10",
+        title: `Facture ${inv.status === "DRAFT" ? "Proforma" : "Normalisée"} ${docNumber}`,
+        counterparty,
+        amountMinor: inv.totalMinor,
+        currency: inv.currency,
+        issuedAt: inv.issuedAt,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
         official: inv.status !== "DRAFT",
-        issuer: tpl,
-        rowsHtml: `<table><thead><tr><th>#</th><th>Prestation / Acte</th><th class="num">Qté</th><th class="num">Net HT</th><th class="num">TVA</th><th class="num">Total TTC</th></tr></thead>
-          <tbody>${(inv.lines || []).map((l) => `<tr><td>${l.lineNo}</td><td>${escapeHtml(l.description)}</td><td class="num">${l.quantity}</td><td class="num">${fmtAmount(l.netMinor, inv.currency)}</td><td class="num">${fmtAmount(l.taxMinor || 0, inv.currency)}</td><td class="num">${fmtAmount(Number(l.netMinor) + Number(l.taxMinor || 0), inv.currency)}</td></tr>`).join("")}</tbody></table>`,
-        totalsHtml: `<div><span>Sous-total HT</span><span>${fmtAmount(inv.subtotalMinor, inv.currency)}</span></div>
-          <div><span>TVA</span><span>${fmtAmount(inv.taxMinor || 0, inv.currency)}</span></div>
-          <div><span>Total TTC</span><span>${fmtAmount(inv.totalMinor, inv.currency)}</span></div>
-          <div><span>Part tiers-payant / Assureur</span><span>${fmtAmount(inv.payerAllocatedMinor || 0, inv.currency)}</span></div>
-          <div class="grand"><span>Net à payer Patient</span><span>${fmtAmount(inv.patientDueMinor, inv.currency)}</span></div>`,
-      }),
+        cancelled: inv.status === "CANCELLED",
+      },
+      ({copyNo, duplicate, issued}) =>
+        renderHtmlPrint({
+          title: `FACTURE ${inv.status === "DRAFT" ? "PROFORMA" : "NORMALISÉE"} ${docNumber}`,
+          subtitle: `Patient : ${counterparty} · Statut : ${inv.status} · Émise le : ${String(inv.issuedAt || "").slice(0, 10)}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: inv.status !== "DRAFT",
+          cancelled: inv.status === "CANCELLED",
+          issuer: tpl,
+          metaHtml: `<div><strong>Patient :</strong> ${escapeHtml(counterparty)}</div><div><strong>Échéance :</strong> ${escapeHtml(String(inv.dueDate || "").slice(0, 10) || "—")}</div><div><strong>Statut :</strong> ${escapeHtml(inv.status)}</div>`,
+          rowsHtml: `<table><thead><tr><th style="width:36px">#</th><th>Prestation / Acte</th><th class="num" style="width:52px">Qté</th><th class="num">Net HT</th><th class="num">TVA</th><th class="num">Total TTC</th></tr></thead>
+            <tbody>${(inv.lines || []).map((l) => `<tr><td>${l.lineNo}</td><td>${escapeHtml(l.description)}</td><td class="num">${l.quantity}</td><td class="num">${fmtMoney(st, l.netMinor, inv.currency)}</td><td class="num">${fmtMoney(st, l.taxMinor || 0, inv.currency)}</td><td class="num">${fmtMoney(st, Number(l.netMinor) + Number(l.taxMinor || 0), inv.currency)}</td></tr>`).join("")}</tbody></table>
+            ${(inv.allocations || []).length > 0 ? `<div class="meta-box"><strong>Parts Tiers-Payant / Assureurs :</strong> ${(inv.allocations || []).map((a) => `${escapeHtml(a.payerRef)} (${fmtMoney(st, a.amountMinor, inv.currency)})`).join(" · ")}</div>` : ""}`,
+          totalsHtml: `<div><span>Sous-total HT</span><span>${fmtMoney(st, inv.subtotalMinor, inv.currency)}</span></div>
+            <div><span>TVA</span><span>${fmtMoney(st, inv.taxMinor || 0, inv.currency)}</span></div>
+            <div><span>Total TTC</span><span>${fmtMoney(st, inv.totalMinor, inv.currency)}</span></div>
+            <div><span>Part tiers-payant / Assureur</span><span>${fmtMoney(st, inv.payerAllocatedMinor || 0, inv.currency)}</span></div>
+            <div class="grand"><span>Net à payer Patient</span><span>${fmtMoney(st, inv.patientDueMinor, inv.currency)}</span></div>`,
+        }),
+    );
+    return jsonRes(doc, 201);
+  }
+
+  const printRefund = /^print\/refunds\/([0-9a-f-]{36})$/i.exec(sub);
+  if (printRefund) {
+    const ref = st.refunds.find((r) => r.refundId === printRefund[1].toLowerCase());
+    if (!ref) return jsonRes({error: "notfound"}, 404);
+    const pay = st.payments.find((p) => p.paymentId === ref.paymentId);
+    const inv = ref.invoiceId ? st.invoices.find((i) => i.invoiceId === ref.invoiceId) : null;
+    const tpl = st.printTemplates.find((t) => t.docCode === "P11");
+    const docNumber = `AV-${ref.refundId.slice(0, 8).toUpperCase()}`;
+    const counterparty = PATIENT_LABELS[pay?.patientRef || inv?.patientRef] || "Patient";
+    const issuedAt = ref.settledAt || ref.requestedAt || nowIso(0);
+    const doc = registerPrintDoc(
+      st,
+      `ref-${ref.refundId.slice(0, 4)}`,
+      {
+        docNumber,
+        docCode: "DOC-M19-06",
+        title: `Bordereau de remboursement / Avoir ${docNumber}`,
+        counterparty,
+        amountMinor: ref.amountMinor,
+        currency: ref.currency,
+        issuedAt,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
+        official: ref.status === "SETTLED" || ref.status === "APPROVED",
+        cancelled: ref.status === "REJECTED",
+      },
+      ({copyNo, duplicate, issued}) =>
+        renderHtmlPrint({
+          title: `AVOIR & REMBOURSEMENT N° ${docNumber}`,
+          subtitle: `Reçu d'origine : ${pay?.receiptNumber || "—"} · Facture : ${inv?.invoiceNumber || "—"}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: ref.status === "SETTLED" || ref.status === "APPROVED",
+          cancelled: ref.status === "REJECTED",
+          issuer: tpl,
+          metaHtml: `<div><strong>Bénéficiaire :</strong> ${escapeHtml(counterparty)}</div><div><strong>Mode :</strong> ${escapeHtml(ref.tenderCode)}</div><div><strong>Statut :</strong> ${escapeHtml(ref.status)}</div><div><strong>Réf. règlement :</strong> ${escapeHtml(ref.settlementRef || "En attente")}</div>`,
+          rowsHtml: `<table><thead><tr><th>Motif du remboursement</th><th>Référence paiement</th><th class="num">Montant remboursé</th></tr></thead>
+            <tbody><tr><td>${escapeHtml(ref.reason || "Remboursement patient")}</td><td>${escapeHtml(pay?.receiptNumber || ref.paymentId)}</td><td class="num">${fmtMoney(st, ref.amountMinor, ref.currency)}</td></tr></tbody></table>`,
+          totalsHtml: `<div class="grand"><span>Total net remboursé</span><span>${fmtMoney(st, ref.amountMinor, ref.currency)}</span></div>`,
+        }),
+    );
+    return jsonRes(doc, 201);
+  }
+
+  const printAccountStmt = /^print\/accounts\/([0-9a-f-]{36})\/statement$/i.exec(sub);
+  if (printAccountStmt) {
+    const id = printAccountStmt[1].toLowerCase();
+    const acc = st.accounts.find((a) => a.accountId === id);
+    if (!acc) return jsonRes({error: "notfound"}, 404);
+    const tpl = st.printTemplates.find((t) => t.docCode === "P10");
+    const accInvs = st.invoices.filter((i) => i.accountId === id && i.status !== "CANCELLED");
+    const accPays = st.payments.filter((p) => p.patientRef === acc.patientRef && p.status !== "FAILED");
+    const totalBilled = accInvs.reduce((s, i) => s + Number(i.totalMinor || 0), 0) || Number(acc.chargedMinor || 0);
+    const totalInsured = accInvs.reduce((s, i) => s + Number(i.payerAllocatedMinor || 0), 0);
+    const patientBalance = accInvs.reduce((s, i) => s + Number(i.patientDueMinor || 0), 0);
+    const totalPaid = Math.max(0, totalBilled - totalInsured - patientBalance);
+    const docNumber = `REL-${acc.accountId.slice(0, 8).toUpperCase()}`;
+    const counterparty = PATIENT_LABELS[acc.patientRef] || "Patient";
+    const issuedAt = nowIso(0);
+    const doc = registerPrintDoc(
+      st,
+      `stm-${acc.accountId.slice(0, 4)}`,
+      {
+        docNumber,
+        docCode: "DOC-M19-07",
+        title: `Relevé de compte patient ${docNumber}`,
+        counterparty,
+        amountMinor: patientBalance,
+        currency: acc.currency,
+        issuedAt,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
+        official: true,
+      },
+      ({copyNo, duplicate, issued}) => {
+        const invRows = accInvs.map((i) => `<tr><td>${escapeHtml(String(i.issuedAt || "").slice(0, 10))}</td><td>Facture ${escapeHtml(i.invoiceNumber || i.invoiceId.slice(0, 8))} (${escapeHtml(i.status)})</td><td class="num">${fmtMoney(st, i.totalMinor, i.currency)}</td><td class="num">—</td></tr>`);
+        const payRows = accPays.map((p) => `<tr><td>${escapeHtml(String(p.issuedAt || "").slice(0, 10))}</td><td>Paiement ${escapeHtml(p.receiptNumber)} (${escapeHtml(p.tenderCode)})</td><td class="num">—</td><td class="num">${fmtMoney(st, p.amountMinor, p.currency)}</td></tr>`);
+        return renderHtmlPrint({
+          title: `RELEVÉ DE COMPTE PATIENT N° ${docNumber}`,
+          subtitle: `Patient : ${counterparty} · Dossier : ${acc.accountId.slice(0, 13)} · Édité le ${issuedAt.slice(0, 10)}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: true,
+          issuer: tpl,
+          metaHtml: `<div><strong>Patient :</strong> ${escapeHtml(counterparty)}</div><div><strong>Statut compte :</strong> ${escapeHtml(acc.status)}</div><div><strong>Devise :</strong> ${escapeHtml(acc.currency)}</div>`,
+          rowsHtml: `<table><thead><tr><th style="width:92px">Date</th><th>Opération (Factures & Paiements)</th><th class="num">Débit</th><th class="num">Crédit</th></tr></thead>
+            <tbody>${invRows.concat(payRows).join("") || `<tr><td colspan="4">Aucune écriture sur ce compte.</td></tr>`}</tbody></table>`,
+          totalsHtml: `<div><span>Total facturé</span><span>${fmtMoney(st, totalBilled, acc.currency)}</span></div>
+            <div><span>Prise en charge assureurs</span><span>${fmtMoney(st, totalInsured, acc.currency)}</span></div>
+            <div><span>Total paiements reçus</span><span>${fmtMoney(st, totalPaid, acc.currency)}</span></div>
+            <div class="grand"><span>Solde patient restant dû</span><span>${fmtMoney(st, patientBalance, acc.currency)}</span></div>`,
+        });
+      },
     );
     return jsonRes(doc, 201);
   }
@@ -1508,24 +2246,149 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
     const sh = st.shifts.find((s) => s.shiftId === printShift[1].toLowerCase());
     if (!sh) return jsonRes({error: "notfound"}, 404);
     const tpl = st.printTemplates.find((t) => t.docCode === "DOC-M19-03");
-    const doc = registerPrintDoc(st, `shf-${sh.shiftId.slice(0, 4)}`, ({copyNo, duplicate}) =>
-      renderHtmlPrint({
-        title: `RAPPORT Z DE CAISSE — ${sh.cashierLabel || "Guichet"}`,
-        subtitle: `Ouverture: ${String(sh.openedAt).slice(0, 16)} · Clôture: ${String(sh.closedAt || "En cours").slice(0, 16)}`,
-        copyNo,
-        duplicate,
+    const docNumber = `Z-${sh.shiftId.slice(0, 8).toUpperCase()}`;
+    const doc = registerPrintDoc(
+      st,
+      `shf-${sh.shiftId.slice(0, 4)}`,
+      {
+        docNumber,
+        docCode: "DOC-M19-03",
+        title: `Rapport Z de caisse ${docNumber}`,
+        counterparty: sh.cashierLabel || "Guichet",
+        amountMinor: sh.expectedCashMinor || 0,
+        currency: sh.currency,
+        issuedAt: sh.closedAt || sh.openedAt,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
         official: sh.status === "CLOSED",
-        issuer: tpl,
-        rowsHtml: `<table><thead><tr><th>Rubrique</th><th class="num">Montant (${escapeHtml(sh.currency)})</th></tr></thead>
-          <tbody>
-            <tr><td>Fonds de caisse initial</td><td class="num">${fmtAmount(sh.openingFloatMinor || 0, sh.currency)}</td></tr>
-            <tr><td>Encaissements espèces (+)</td><td class="num">${fmtAmount(sh.cashCollectedMinor || 0, sh.currency)}</td></tr>
-            <tr><td>Décaissements / Remboursements (-)</td><td class="num">${fmtAmount(sh.cashRefundedMinor || 0, sh.currency)}</td></tr>
-          </tbody></table>`,
-        totalsHtml: `<div><span>Solde théorique attendu</span><span>${fmtAmount(sh.expectedCashMinor || 0, sh.currency)}</span></div>
-          <div><span>Espèces comptées</span><span>${fmtAmount(sh.countedCashMinor ?? sh.expectedCashMinor, sh.currency)}</span></div>
-          <div class="grand"><span>Écart de caisse</span><span>${fmtAmount(sh.varianceMinor ?? 0, sh.currency)}</span></div>`,
-      }),
+      },
+      ({copyNo, duplicate, issued}) =>
+        renderHtmlPrint({
+          title: `RAPPORT Z DE CAISSE — ${docNumber}`,
+          subtitle: `${sh.cashierLabel || "Guichet"} · Ouverture : ${String(sh.openedAt).slice(0, 16)} · Clôture : ${String(sh.closedAt || "En cours").slice(0, 16)}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: sh.status === "CLOSED",
+          issuer: tpl,
+          rowsHtml: `<table><thead><tr><th>Rubrique de caisse</th><th class="num">Montant (${escapeHtml(sh.currency)})</th></tr></thead>
+            <tbody>
+              <tr><td>Fonds de caisse initial</td><td class="num">${fmtMoney(st, sh.openingFloatMinor || 0, sh.currency)}</td></tr>
+              <tr><td>Encaissements espèces (+)</td><td class="num">${fmtMoney(st, sh.cashCollectedMinor || 0, sh.currency)}</td></tr>
+              <tr><td>Décaissements / Remboursements (-)</td><td class="num">${fmtMoney(st, sh.cashRefundedMinor || 0, sh.currency)}</td></tr>
+            </tbody></table>`,
+          totalsHtml: `<div><span>Solde théorique attendu</span><span>${fmtMoney(st, sh.expectedCashMinor || 0, sh.currency)}</span></div>
+            <div><span>Espèces comptées</span><span>${fmtMoney(st, sh.countedCashMinor ?? sh.expectedCashMinor, sh.currency)}</span></div>
+            <div class="grand"><span>Écart de caisse</span><span>${fmtMoney(st, sh.varianceMinor ?? 0, sh.currency)}</span></div>`,
+        }),
+    );
+    return jsonRes(doc, 201);
+  }
+
+  const printExpense = /^print\/expenses\/([A-Za-z0-9_.:-]+)$/i.exec(sub);
+  if (printExpense) {
+    const exp = st.expenses.find((e) => e.expenseId === printExpense[1]);
+    if (!exp) return jsonRes({error: "notfound"}, 404);
+    const tpl = st.printTemplates.find((t) => t.docCode === "P10");
+    const docNumber = exp.billNumber;
+    const doc = registerPrintDoc(
+      st,
+      `exp-${exp.expenseId}`,
+      {
+        docNumber,
+        docCode: "DOC-M19-08",
+        title: `Bon de dépense / Facture fournisseur ${docNumber}`,
+        counterparty: exp.vendorName,
+        amountMinor: exp.totalMinor,
+        currency: exp.currency,
+        issuedAt: exp.billDate,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
+        official: exp.status !== "DRAFT",
+        cancelled: exp.status === "CANCELLED",
+      },
+      ({copyNo, duplicate, issued}) =>
+        renderHtmlPrint({
+          title: `PIÈCE DE DÉPENSE FOURNISSEUR — ${docNumber}`,
+          subtitle: `Fournisseur : ${exp.vendorName} · Compte OHADA : ${exp.categoryCode} · Statut : ${exp.status}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: exp.status !== "DRAFT",
+          cancelled: exp.status === "CANCELLED",
+          issuer: tpl,
+          metaHtml: `<div><strong>Fournisseur :</strong> ${escapeHtml(exp.vendorName)}</div><div><strong>Date facture :</strong> ${escapeHtml(String(exp.billDate || "").slice(0, 10))}</div><div><strong>Échéance :</strong> ${escapeHtml(String(exp.dueDate || "").slice(0, 10))}</div><div><strong>Règlement :</strong> ${escapeHtml(exp.paidTenderCode || "Non réglé")}</div>`,
+          rowsHtml: `<table><thead><tr><th>Compte Cl. 6</th><th>Libellé de la dépense</th><th class="num">Net HT</th><th class="num">TVA 4452</th><th class="num">Total TTC</th></tr></thead>
+            <tbody><tr><td><strong>${escapeHtml(exp.categoryCode)}</strong></td><td>${escapeHtml(exp.description)}</td><td class="num">${fmtMoney(st, exp.netMinor, exp.currency)}</td><td class="num">${fmtMoney(st, exp.taxMinor || 0, exp.currency)}</td><td class="num">${fmtMoney(st, exp.totalMinor, exp.currency)}</td></tr></tbody></table>`,
+          totalsHtml: `<div><span>Montant Net HT</span><span>${fmtMoney(st, exp.netMinor, exp.currency)}</span></div>
+            <div><span>TVA récupérable (4452)</span><span>${fmtMoney(st, exp.taxMinor || 0, exp.currency)}</span></div>
+            <div class="grand"><span>Total TTC (4011)</span><span>${fmtMoney(st, exp.totalMinor, exp.currency)}</span></div>`,
+        }),
+    );
+    return jsonRes(doc, 201);
+  }
+
+  if (sub === "print/ledger/statements") {
+    const tpl = st.printTemplates.find((t) => t.docCode === "DOC-M19-03") || st.printTemplates[0];
+    const statements = computeStatements(st);
+    const tb = computeTrialBalance(st);
+    const n = nextSeq(st);
+    const docNumber = `ETAT-2026-${String(n).padStart(4, "0")}`;
+    const issuedAt = nowIso(0);
+    const viewKind = body.view === "trial" ? "trial" : "statements";
+    const doc = registerPrintDoc(
+      st,
+      `etat-${viewKind}`,
+      {
+        docNumber,
+        docCode: "DOC-M19-09",
+        title: viewKind === "trial" ? `Balance Générale SYSCOHADA ${docNumber}` : `États Financiers SYSCOHADA ${docNumber}`,
+        counterparty: "Direction Financière & Audit SYSCOHADA",
+        amountMinor: statements.incomeStatement.netIncomeMinor,
+        currency: statements.currency,
+        issuedAt,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
+        official: true,
+      },
+      ({copyNo, duplicate, issued}) => {
+        const pnlRows = [
+          ...statements.incomeStatement.revenues.map((r) => `<tr><td>${escapeHtml(r.code)} · ${escapeHtml(r.name)}</td><td>Produit (Cl. 7)</td><td class="num">${fmtMoney(st, r.amountMinor, statements.currency)}</td></tr>`),
+          ...statements.incomeStatement.expenses.map((r) => `<tr><td>${escapeHtml(r.code)} · ${escapeHtml(r.name)}</td><td>Charge (Cl. 6)</td><td class="num">(${fmtMoney(st, r.amountMinor, statements.currency)})</td></tr>`),
+        ].join("");
+        const bsRows = [
+          ...statements.balanceSheet.assets.map((r) => `<tr><td>${escapeHtml(r.code)} · ${escapeHtml(r.name)}</td><td>Actif</td><td class="num">${fmtMoney(st, r.amountMinor, statements.currency)}</td></tr>`),
+          ...statements.balanceSheet.liabilitiesAndEquity.map((r) => `<tr><td>${escapeHtml(r.code)} · ${escapeHtml(r.name)}</td><td>Passif</td><td class="num">${fmtMoney(st, r.amountMinor, statements.currency)}</td></tr>`),
+        ].join("");
+        const tbRows = tb.map((r) => `<tr><td><strong>${escapeHtml(r.accountCode)}</strong></td><td>${escapeHtml(r.accountName)}</td><td class="num">${fmtMoney(st, r.periodDebitMinor, statements.currency)}</td><td class="num">${fmtMoney(st, r.periodCreditMinor, statements.currency)}</td><td class="num">${fmtMoney(st, r.closeDebitMinor, statements.currency)}</td><td class="num">${fmtMoney(st, r.closeCreditMinor, statements.currency)}</td></tr>`).join("");
+
+        return renderHtmlPrint({
+          title: viewKind === "trial" ? `BALANCE GÉNÉRALE À 6 COLONNES — ${docNumber}` : `ÉTATS FINANCIERS SYSCOHADA — ${docNumber}`,
+          subtitle: `Arrêté au ${issuedAt.slice(0, 10)} · Devise : ${statements.currency}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: true,
+          issuer: tpl,
+          rowsHtml: viewKind === "trial"
+            ? `<table><thead><tr><th style="width:68px">Compte</th><th>Intitulé OHADA</th><th class="num">Mvt Débit</th><th class="num">Mvt Crédit</th><th class="num">Solde Débit</th><th class="num">Solde Crédit</th></tr></thead><tbody>${tbRows}</tbody></table>`
+            : `<h3>Compte de Résultat Synthétique</h3><table><thead><tr><th>Compte / Rubrique</th><th style="width:120px">Section</th><th class="num">Montant</th></tr></thead><tbody>${pnlRows}</tbody></table>
+               <h3>Bilan Actif / Passif</h3><table><thead><tr><th>Compte / Rubrique</th><th style="width:120px">Masse</th><th class="num">Montant</th></tr></thead><tbody>${bsRows}</tbody></table>`,
+          totalsHtml: `<div><span>Total Produits (Cl. 7)</span><span>${fmtMoney(st, statements.incomeStatement.totalRevenueMinor, statements.currency)}</span></div>
+            <div><span>Total Charges (Cl. 6)</span><span>${fmtMoney(st, statements.incomeStatement.totalExpenseMinor, statements.currency)}</span></div>
+            <div><span>Trésorerie Totale (Cl. 5)</span><span>${fmtMoney(st, statements.treasury.totalTreasuryMinor, statements.currency)}</span></div>
+            <div class="grand"><span>Résultat Net (131)</span><span>${fmtMoney(st, statements.incomeStatement.netIncomeMinor, statements.currency)}</span></div>`,
+        });
+      },
     );
     return jsonRes(doc, 201);
   }
@@ -1535,6 +2398,7 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
     const res = postJournalEntry(st, {
       journalCode: body.journalCode || "OD",
       reference: body.reference || `OD-${nextSeq(st)}`,
+      postedAt: body.postedAt || undefined,
       label: body.label || "Écriture comptable diverse",
       currency: body.currency || "XAF",
       lines: Array.isArray(body.lines) ? body.lines : [],
@@ -1560,16 +2424,27 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
       taxMinor: tax,
       totalMinor: total,
       currency: body.currency || "XAF",
-      billDate: nowIso(0),
+      billDate: body.billDate || nowIso(0),
       dueDate: body.dueDate || nowIso(21600),
       status: "APPROVED",
       paidTenderCode: null,
       paidAt: null,
     };
     st.expenses.unshift(exp);
+    registerIssuedDocument(st, {
+      docNumber: exp.billNumber,
+      docCode: "DOC-M19-08",
+      title: `Pièce fournisseur ${exp.billNumber}`,
+      counterparty: exp.vendorName,
+      amountMinor: exp.totalMinor,
+      currency: exp.currency,
+      issuedAt: exp.billDate,
+      status: "VALID",
+    });
     postJournalEntry(st, {
       journalCode: "AC",
       reference: exp.billNumber,
+      postedAt: exp.billDate,
       label: `Facture fournisseur ${exp.vendorName} — ${exp.description}`,
       currency: exp.currency,
       lines: [
@@ -1694,4 +2569,120 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
   }
 
   return jsonRes({ok: true, status: "ACCEPTED"}, 200);
+}
+
+/**
+ * Automatically converts a prescribed Medication, Lab Order, or Imaging Request
+ * into an unpaid order invoice in the Cashier Payment Queue (M19 worklists/unpaid).
+ */
+export function queueClinicalOrderForCashier({
+  patientRef,
+  patientName,
+  orderCategory = "MEDICATION",
+  sourceKind = "DISPENSE",
+  orderRef = "",
+  description = "Acte prescrit",
+  amountMinor = 10000,
+  currency = "XAF",
+  actor = "Prescripteur",
+}) {
+  const st = getM19State();
+  const pat = String(patientRef || P.amadou).toLowerCase();
+  let acc = st.accounts.find((a) => a.patientRef === pat && a.status === "OPEN" && a.currency === currency);
+  if (!acc) {
+    const an = nextSeq(st);
+    acc = {
+      accountId: makeUuid("ac100000", an),
+      patientRef: pat,
+      encounterRef: null,
+      visitRef: null,
+      currency,
+      status: "OPEN",
+      chargedMinor: 0,
+    };
+    st.accounts.unshift(acc);
+  }
+
+  const totalMinor = Math.max(500, Math.round(Number(amountMinor || 0)));
+  const isMed = orderCategory === "MEDICATION" || sourceKind === "DISPENSE";
+  const chargeCode = isMed ? "PHARM_KIT" : orderCategory === "LAB_TEST" || sourceKind === "LAB_TEST" ? "LAB_BILAN" : "IMG_SCAN";
+  const revAcc = isMed ? "7071" : "7062";
+  const netMinor = isMed ? Math.round((totalMinor * 10000) / 11925) : totalMinor;
+  const taxMinor = totalMinor - netMinor;
+
+  const chSeq = nextSeq(st);
+  const charge = {
+    chargeId: makeUuid("ch100000", chSeq),
+    accountId: acc.accountId,
+    patientRef: pat,
+    chargeCode,
+    description,
+    quantity: 1,
+    netMinor,
+    taxMinor,
+    revenueAccountCode: revAcc,
+    currency,
+    status: "INVOICED",
+    sourceKind,
+    sourceRef: orderRef || `ORD-${chSeq}`,
+    createdBy: actor,
+    version: 1,
+  };
+  st.charges.unshift(charge);
+  acc.chargedMinor += totalMinor;
+
+  const invSeq = nextSeq(st);
+  const prefix = orderCategory === "MEDICATION" ? "ORD-RX" : orderCategory === "LAB_TEST" ? "ORD-LAB" : orderCategory === "IMAGING" ? "ORD-IMG" : "INV-2026";
+  const invoiceNumber = `${prefix}-${invSeq}`;
+  const issuedAt = nowIso(0);
+  const inv = {
+    invoiceId: makeUuid("in100000", invSeq),
+    accountId: acc.accountId,
+    invoiceNumber,
+    patientRef: pat,
+    patientName: patientName || PATIENT_LABELS[pat] || undefined,
+    status: "ISSUED",
+    orderCategory,
+    orderSummary: description,
+    orderRef: orderRef || invoiceNumber,
+    currency,
+    subtotalMinor: netMinor,
+    taxMinor,
+    totalMinor,
+    payerAllocatedMinor: 0,
+    patientDueMinor: totalMinor,
+    issuedAt,
+    dueDate: nowIso(1440),
+    createdBy: actor,
+    version: 1,
+    disputeOpen: false,
+    lines: [{lineNo: 1, chargeCode, revenueAccountCode: revAcc, description, quantity: 1, netMinor, taxMinor}],
+    allocations: [],
+  };
+  st.invoices.unshift(inv);
+
+  registerIssuedDocument(st, {
+    docNumber: invoiceNumber,
+    docCode: "P10",
+    title: `Facture ordre prescrit ${invoiceNumber}`,
+    counterparty: PATIENT_LABELS[pat] || patientName || "Patient",
+    amountMinor: totalMinor,
+    currency,
+    issuedAt,
+    status: "VALID",
+  });
+
+  postJournalEntry(st, {
+    journalCode: "VT",
+    reference: invoiceNumber,
+    label: `Prescription / Demande (${orderCategory}) — ${description}`,
+    currency,
+    lines: [
+      {accountCode: "4111", label: `Client ${PATIENT_LABELS[pat] || patientName || "Patient"}`, debitMinor: totalMinor, creditMinor: 0},
+      {accountCode: revAcc, label: description, debitMinor: 0, creditMinor: netMinor},
+      ...(taxMinor > 0 ? [{accountCode: "4432", label: "TVA facturée", debitMinor: 0, creditMinor: taxMinor}] : []),
+    ],
+  });
+
+  return inv;
 }

@@ -2,16 +2,17 @@
 import {billingTabPath,billingTabForHref,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell,useSidebarRoutes} from "../app-shell/ShellControls";
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Banknote,BookOpen,Clock,FilePlus,FileText,Landmark,Receipt,Settings,Undo2,Wallet} from "lucide-react";
+import {Banknote,BookOpen,Clock,FilePlus,FileText,Landmark,QrCode,Receipt,Settings,Undo2,Wallet} from "lucide-react";
 import {BillingFlow,Frame,styles,useBilling} from "./ui";
 import type {Carry} from "./ui";
 import {S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
 import {LedgerScreen} from "./LedgerScreen";
 import {ExpensesReconciliationScreen} from "./ExpensesReconciliationScreen";
+import {VerifyPanel} from "./VerifyPanel";
 
-const TABS=["S01","S02","S03","S04","S05","S06","S07","ledger","expenses","setup"] as const;
+const TABS=["S01","S02","S03","S04","S05","S06","S07","ledger","expenses","verify","setup"] as const;
 export type Tab=(typeof TABS)[number];
-const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,ledger:BookOpen,expenses:Landmark,setup:Settings};
+const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,ledger:BookOpen,expenses:Landmark,verify:QrCode,setup:Settings};
 
 // The decimal places of each approved currency are read by Frame (ui.tsx), which also records a failed read and offers a retry.
 // No number of decimal places is assumed anywhere: an amount in a currency whose decimals are not known is neither converted nor sent.
@@ -76,19 +77,19 @@ function Tabs({initial}:{initial:Tab}){
   const n=e.key==="ArrowRight"?(i+1)%strip.length:e.key==="ArrowLeft"?(i+strip.length-1)%strip.length:-1;
   if(n>=0){e.preventDefault();show(strip[n],{});document.getElementById("m19-tab-"+strip[n])?.focus();}
  };
- const title=(tab==="setup"||tab==="ledger"||tab==="expenses")?t("tab."+tab):screenLabel("M19-"+tab,lang);
+ const title=(tab==="setup"||tab==="ledger"||tab==="expenses"||tab==="verify")?t("tab."+tab):screenLabel("M19-"+tab,lang);
  return <BillingFlow.Provider value={flow}>
   <header className={styles.header}>
    <h1 id="m19-title" className={styles.title}>{title}</h1>
    <OutsideShell><LanguageChoice/></OutsideShell>
   </header>
   {strip.length>1&&<div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
-   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="ledger"||x==="expenses";return <button key={x} data-screen-id={isVirtual?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
+   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="ledger"||x==="expenses"||x==="verify";return <button key={x} data-screen-id={isVirtual?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
     onClick={()=>show(x,{})} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/>{isVirtual?t("tab."+x):t("tab."+x)}</button>;})}
   </div>}
   <div id="m19-panel" className={styles.stack} role={strip.length>1?"tabpanel":undefined} aria-labelledby="m19-title">
    {tab==="S01"&&<S01/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<S04/>}
-   {tab==="S05"&&<S05/>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="expenses"&&<ExpensesReconciliationScreen/>}{tab==="setup"&&<Setup/>}
+   {tab==="S05"&&<S05/>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="expenses"&&<ExpensesReconciliationScreen/>}{tab==="verify"&&<VerifyPanel/>}{tab==="setup"&&<Setup/>}
   </div>
  </BillingFlow.Provider>;
 }
