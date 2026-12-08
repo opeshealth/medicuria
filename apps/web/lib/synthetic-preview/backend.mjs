@@ -12,9 +12,26 @@ import {
   getSyntheticJwks,
   handleSyntheticTokenPost,
 } from "./oidc.mjs";
-import {handleWardGet, handleWardPost} from "./ward-state.mjs";
-import {handleM19Get, handleM19Post, queueClinicalOrderForCashier} from "./m19-state.mjs";
+import {getWardState, handleWardGet, handleWardPost} from "./ward-state.mjs";
+import {accrueInpatientClinicalEvent, handleM19Get, handleM19Post, isPatientAdmitted, queueClinicalOrderForCashier} from "./m19-state.mjs";
 import {randomUUID} from "node:crypto";
+
+function getEmarStore() {
+  const g = globalThis;
+  if (!g.__medicuriaSyntheticEmar) {
+    g.__medicuriaSyntheticEmar = {
+      doses: [
+        {doseId: "d1000001-aaaa-4aaa-8aaa-000000000001", patientId: "a0000003-1111-4111-8111-000000000003", orderVersion: 1, medication: "LOCAL | PIP-TAZ-4.5G", medicationDisplay: "Piperacillin-Tazobactam 4.5 g IV", doseValue: "4.5", unit: "LOCAL | g", route: "LOCAL | IV", scheduledAt: nowIso(-35), overdue: true, status: "DUE", late: true, record: null},
+        {doseId: "d1000002-aaaa-4aaa-8aaa-000000000002", patientId: "a0000001-1111-4111-8111-000000000001", orderVersion: 1, medication: "LOCAL | CEFT-1G", medicationDisplay: "Ceftriaxone 1 g IV", doseValue: "1", unit: "LOCAL | g", route: "LOCAL | IV", scheduledAt: nowIso(-18), overdue: true, status: "DUE", late: true, record: null},
+        {doseId: "d1000003-aaaa-4aaa-8aaa-000000000003", patientId: "a0000002-1111-4111-8111-000000000002", orderVersion: 1, medication: "LOCAL | AMLOD-10", medicationDisplay: "Amlodipine 10 mg PO", doseValue: "10", unit: "LOCAL | mg", route: "LOCAL | PO", scheduledAt: nowIso(15), overdue: false, status: "DUE", late: false, record: null},
+        {doseId: "d1000004-aaaa-4aaa-8aaa-000000000004", patientId: "a0000004-1111-4111-8111-000000000004", orderVersion: 1, medication: "LOCAL | OXY-10", medicationDisplay: "Oxytocin infusion check", doseValue: "10", unit: "LOCAL | IU", route: "LOCAL | IV", scheduledAt: nowIso(30), overdue: false, status: "DUE", late: false, record: null},
+        {doseId: "d1000005-aaaa-4aaa-8aaa-000000000005", patientId: "a0000005-1111-4111-8111-000000000005", orderVersion: 1, medication: "LOCAL | PARA-1G", medicationDisplay: "Paracetamol 1 g IV", doseValue: "1", unit: "LOCAL | g", route: "LOCAL | IV", scheduledAt: nowIso(50), overdue: false, status: "DUE", late: false, record: null},
+      ],
+      corrections: {},
+    };
+  }
+  return g.__medicuriaSyntheticEmar;
+}
 
 const FORMULARY_CATALOG = {
   "f0000001-0000-4000-8000-000000000001": {code: "AMOX-500", name: "Amoxicillin 500 mg Capsule", priceMinor: 5500},
@@ -625,18 +642,37 @@ function handleClinical(path, url, method, claims) {
     const items = patMatch ? merged.filter((m) => String(m.patientId || "").toLowerCase() === patMatch[1].toLowerCase()) : merged;
     return jsonRes({items});
   }
-  if (path.includes("/dose-administration") || path.includes("/doses/worklist")) {
+  if (path.includes("/dose-administration") || path.includes("/doses/worklist") || path === "/api/v1/clinical/medication-administration-worklist") {
+    const emar = getEmarStore();
+    const open = emar.doses.filter((d) => d.status === "DUE" || d.status === "CHECKED");
     return jsonRes({
-      total: 5,
-      overdue: 2,
-      items: [
-        {doseId: "d1000001-aaaa-4aaa-8aaa-000000000001", patientId: P.jean, medicationDisplay: "Piperacillin-Tazobactam 4.5 g IV", scheduledAt: nowIso(-35), overdue: true},
-        {doseId: "d1000002-aaaa-4aaa-8aaa-000000000002", patientId: P.amadou, medicationDisplay: "Ceftriaxone 1 g IV", scheduledAt: nowIso(-18), overdue: true},
-        {doseId: "d1000003-aaaa-4aaa-8aaa-000000000003", patientId: P.aminata, medicationDisplay: "Amlodipine 10 mg PO", scheduledAt: nowIso(15), overdue: false},
-        {doseId: "d1000004-aaaa-4aaa-8aaa-000000000004", patientId: P.fatoumata, medicationDisplay: "Oxytocin infusion check", scheduledAt: nowIso(30), overdue: false},
-        {doseId: "d1000005-aaaa-4aaa-8aaa-000000000005", patientId: P.kwame, medicationDisplay: "Paracetamol 1 g IV", scheduledAt: nowIso(50), overdue: false},
-      ],
+      total: open.length,
+      overdue: open.filter((d) => d.overdue).length,
+      items: open.map((d) => ({
+        doseId: d.doseId,
+        patientId: d.patientId,
+        medicationDisplay: d.medicationDisplay,
+        scheduledAt: d.scheduledAt,
+        overdue: d.overdue,
+      })),
     });
+  }
+  const marRecMatch = /^\/api\/v1\/clinical\/patients\/([0-9a-f-]{36})\/medication-administration-record$/i.exec(path);
+  if (marRecMatch) {
+    const pid = marRecMatch[1].toLowerCase();
+    const emar = getEmarStore();
+    return jsonRes({
+      patientId: pid,
+      doses: emar.doses.filter((d) => d.patientId === pid),
+      safety: {revision: 1, complete: true, missingInputIds: [], staleInputIds: []},
+    });
+  }
+  const marHistMatch = /^\/api\/v1\/clinical\/medication-administrations\/([0-9a-f-]{36})$/i.exec(path);
+  if (marHistMatch) {
+    const did = marHistMatch[1].toLowerCase();
+    const emar = getEmarStore();
+    const dose = emar.doses.find((d) => d.doseId === did);
+    return dose ? jsonRes({record: dose.record || {doseId: dose.doseId, occurredAt: nowIso(0)}, corrections: emar.corrections[did] || []}) : jsonRes({error: "not_found"}, 404);
   }
 
   // 9. Nursing (M10) — handled statefully by ward-state.mjs above
@@ -863,6 +899,7 @@ function handleOperations(path, url) {
 
   // Billing / Cashier / SYSCOHADA Accounting (M19) — stateful engine
   if (path.startsWith("/api/v1/operations/M19/billing/")) {
+    getWardState();
     const m19Res = handleM19Get(path, url, jsonRes);
     if (m19Res) return m19Res;
   }
@@ -2059,10 +2096,61 @@ export async function handleSyntheticFetch(input, init = {}) {
       return handlePortal(url.pathname, url, method, parsedBody);
     }
     if (service === "operations" && url.pathname.startsWith("/api/v1/operations/M19/billing/")) {
+      getWardState();
       const m19PostRes = handleM19Post(url.pathname, parsedBody, claims, jsonRes);
       if (m19PostRes) return m19PostRes;
     }
     if (service === "clinical") {
+      if (url.pathname === "/api/v1/clinical/medication-dose-checks" && parsedBody) {
+        return jsonRes({checkId: randomUUID(), safetyRevision: 2, witnessRequired: false}, 201);
+      }
+      if (url.pathname === "/api/v1/clinical/medication-dose-witnesses" && parsedBody) {
+        return jsonRes({attestationId: randomUUID()}, 201);
+      }
+      if (url.pathname === "/api/v1/clinical/medication-administrations" && parsedBody) {
+        const emar = getEmarStore();
+        const did = String(parsedBody.doseId || "").toLowerCase();
+        const patId = String(parsedBody.patientId || P.amadou).toLowerCase();
+        const dose = emar.doses.find((d) => d.doseId === did);
+        const routeCode = String(parsedBody.route?.code || dose?.route?.split(" | ")[1] || "IV").toUpperCase();
+        const medLabel = dose?.medicationDisplay || parsedBody.medication?.code || "Médicament eMAR";
+        const doseLabel = `${parsedBody.doseValue || dose?.doseValue || ""} ${parsedBody.unit?.code || ""}`.trim();
+        const occurredAt = parsedBody.occurredAt || nowIso(0);
+        if (dose) {
+          dose.status = "ADMINISTERED";
+          dose.overdue = false;
+          dose.late = false;
+          dose.record = {occurredAt};
+        }
+        const wardSt = getWardState();
+        const activeBed = wardSt.beds.find((b) => String(b.patientId || "").toLowerCase() === patId && b.assignmentId);
+        const ward = activeBed ? wardSt.wards.find((w) => w.wardId === activeBed.wardId) : null;
+        if (activeBed || isPatientAdmitted(patId)) {
+          accrueInpatientClinicalEvent({
+            patientRef: patId,
+            encounterRef: activeBed?.encounterId || null,
+            wardCode: ward?.ward || "MED-A",
+            bedCode: activeBed?.bed || null,
+            chargeCode: routeCode === "PO" ? "EMAR_PO" : "EMAR_IV",
+            sourceKind: "EMAR_DOSE",
+            sourceRef: `EMAR-${did || randomUUID()}`,
+            description: `eMAR ${routeCode}: ${medLabel}${doseLabel ? ` · ${doseLabel}` : ""}`,
+            quantity: 1,
+            actor: claims?.name || "Infirmier(ère) eMAR",
+          });
+        }
+        return jsonRes({doseId: did, status: "ADMINISTERED", occurredAt}, 201);
+      }
+      if (url.pathname === "/api/v1/clinical/medication-dose-outcomes" && parsedBody) {
+        const emar = getEmarStore();
+        const did = String(parsedBody.doseId || "").toLowerCase();
+        const dose = emar.doses.find((d) => d.doseId === did);
+        if (dose) {
+          dose.status = String(parsedBody.outcome || "HELD");
+          dose.overdue = false;
+        }
+        return jsonRes({doseId: did, status: dose?.status || "HELD"}, 201);
+      }
       if (url.pathname === "/api/v1/medication/orders" && parsedBody) {
         const orderId = randomUUID();
         const patId = String(parsedBody.patientId || P.amadou).toLowerCase();
@@ -2103,7 +2191,7 @@ export async function handleSyntheticFetch(input, init = {}) {
           amountMinor: priceMinor,
           actor,
         });
-        return jsonRes({orderId, status: "ACTIVE", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber}, 201);
+        return jsonRes({orderId, status: "ACTIVE", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber, queuedToFolio: Boolean(queuedInv.queuedToFolio)}, 201);
       }
 
       if (url.pathname === "/api/v1/clinical/lab/orders" && parsedBody) {
@@ -2139,7 +2227,7 @@ export async function handleSyntheticFetch(input, init = {}) {
           amountMinor: totalLab,
           actor,
         });
-        return jsonRes({orderId, status: "REQUESTED", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber}, 201);
+        return jsonRes({orderId, status: "REQUESTED", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber, queuedToFolio: Boolean(queuedInv.queuedToFolio)}, 201);
       }
 
       if (url.pathname === "/api/v1/imaging/requests" && parsedBody) {
@@ -2172,7 +2260,7 @@ export async function handleSyntheticFetch(input, init = {}) {
           amountMinor: imgPrice,
           actor,
         });
-        return jsonRes({requestId, accessionNumber, lifecycleState: "REQUESTED", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber}, 201);
+        return jsonRes({requestId, accessionNumber, lifecycleState: "REQUESTED", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber, queuedToFolio: Boolean(queuedInv.queuedToFolio)}, 201);
       }
 
       const wardPostRes = handleWardPost(url.pathname, parsedBody, claims, jsonRes);

@@ -88,7 +88,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   const r=await medicationCall<Record<string,unknown>>("POST",verb+"/"+subject.toLowerCase(),{body:{commandId,...clean(body)},ifMatch});
   if(r.ok||(r.status!==0&&r.status!==503))delete pending.current[key];
   setBusy(false);
-  if(r.ok){setNotice(t("ok"));then?.(r.data);}else fail(r.error);
+  if(r.ok){setNotice(t("ok"));if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));then?.(r.data);}else fail(r.error);
  }
  async function loadMar(patient=f.patient){
   if(!uuid.test(patient))return invalid();

@@ -37,6 +37,7 @@ const KNOWN:Record<string,Pair>={
  module_not_authorized:p("This module is switched off on this deployment. An administrator must turn it on.","Ce module est désactivé sur ce déploiement. Un administrateur doit l’activer."),
  cell_not_integrated:NOT_SET_UP,
  stale_revision:CHANGED,stale_version:CHANGED,revision_conflict:CHANGED,version_conflict:CHANGED,
+ financial_clearance_required:p("Discharge blocked: settle the patient's outstanding hospital balance or obtain an approved credit or exemption first.","Sortie bloquée : réglez d’abord le solde hospitalier du patient ou obtenez un crédit ou une exonération approuvé."),
 };
 
 const SUPPORT_CODE=/^[a-z0-9_.-]{1,80}$/i;

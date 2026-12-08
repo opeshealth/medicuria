@@ -160,7 +160,7 @@ function Clearance({account,patient,open}:{account:string;patient:string;open:bo
   <p className={styles.hint}>{t("clr.note")}</p>
   <Listing load={load} empty={!d.state}>
    <p className={`${styles.notice} ${d.cleared?"":styles.noticeWarn}`} role="status"><strong>{d.cleared?t("clr.cleared"):t("clr.notCleared")}</strong> · {t("clr.state."+d.state)}</p>
-   <p>{t("common.total")}: <Money minor={d.obligationMinor??0} currency={cur}/> · {t("clr.confirmed")}: <Money minor={d.confirmedMinor??0} currency={cur}/> · {t("clr.insured")}: <Money minor={d.insuredMinor??0} currency={cur}/> · {t("clr.unverified")}: <Money minor={d.unverifiedMinor??0} currency={cur}/> · {t("clr.outstanding")}: <strong><Money minor={d.outstandingMinor??0} currency={cur}/></strong></p>
+   <p>{t("common.total")}: <Money minor={d.obligationMinor??0} currency={cur}/> · {t("s01.unbilledWip")}: <Money minor={d.unbilledWipMinor??0} currency={cur}/> · {t("clr.confirmed")}: <Money minor={d.confirmedMinor??0} currency={cur}/> · {t("clr.insured")}: <Money minor={d.insuredMinor??0} currency={cur}/> · {t("s01.depositsHeld")}: <Money minor={d.depositsHeldMinor??0} currency={cur}/> · {t("s01.netPayable")}: <strong><Money minor={d.netPayableMinor??d.outstandingMinor??0} currency={cur}/></strong></p>
    {d.visitRef?<p className={styles.hint}>{t("clr.linked")}</p>:open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(UUID_RE.test(visit))void act.run(k=>call("POST","accounts/"+account+"/visit",{key:k,body:{visitRef:visit}}),()=>setVisit(""));}}>
     <CaseChoice id="clr-v" patient={patient} value={visit} onChange={v=>{setVisit(v);act.fresh();}}/>
     <FormActions primary={t("clr.link")} disabled={!UUID_RE.test(visit)||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form>}
@@ -421,8 +421,10 @@ export function S04(){
  useOnlyCurrency(activeCurs,manCur,setManCur);
  const activeCodes=useMemo(()=>(chargeCodes.data??[]).filter(c=>c.status==="ACTIVE"),[chargeCodes.data]);
  const activeTariffs=useMemo(()=>(tariffs.data??[]).filter(p=>p.status==="ACTIVE"),[tariffs.data]);
+ const patientDebt=useLoad<{currency?:string;summary?:{totalWipMinor?:number;admittedCount?:number}}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"INPATIENTS"}}),[act.done,quickAct.done,manualAct.done]);
  const invoice=(invoices.data??[]).find(i=>i.invoiceId===inv);const cur=invoice?.currency??"";
  useAutoRefresh(invoices.reload,!act.busy&&!quickAct.busy&&!manualAct.busy&&!confirming,4000);
+ useAutoRefresh(patientDebt.reload,!act.busy&&!quickAct.busy&&!manualAct.busy&&!confirming,5000);
  useEffect(()=>{
   const onChanged=()=>invoices.reload();
   window.addEventListener("medicuria:m19-queue-changed",onChanged);
@@ -599,6 +601,10 @@ export function S04(){
      {newArrivals.length===1&&<button type="button" className={styles.btn} disabled={quickAct.busy||act.busy} onClick={()=>markOrderPaid(newArrivals[0])}><Check aria-hidden="true"/>{t("s04.markPaid")}</button>}
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.ackQueueAlerts()}><X aria-hidden="true"/>{t("s04.ackAlert")}</button>
     </div>
+   </div>}
+   {Number(patientDebt.data?.summary?.totalWipMinor??0)>0&&<div className={`${styles.carried} ${styles.toolbar}`}>
+    <span>{t("folios.inpatientBanner",{wip:formatMinor(patientDebt.data?.summary?.totalWipMinor??0,decimalsFor(digits,patientDebt.data?.currency||"XAF")??0,patientDebt.data?.currency||"XAF",lang)})}</span>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("folios")}>{t("folios.openFolios")} ({Number(patientDebt.data?.summary?.admittedCount??0)})</button>
    </div>}
    <div className={styles.queueTabs} role="group" aria-label={t("s04.origin")}>
     {([

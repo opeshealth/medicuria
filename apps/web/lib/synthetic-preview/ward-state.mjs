@@ -4,6 +4,7 @@
  * (IN_SERVICE/OUT_OF_SERVICE, assignmentId, revision, bed:manage separation).
  */
 import {randomUUID} from "node:crypto";
+import {accrueInpatientClinicalEvent, bedChargeCodeForWard, ensureInpatientFolio, evaluatePatientDischargeClearance} from "./m19-state.mjs";
 
 const nowIso = (offsetMin = 0) => new Date(Date.now() + offsetMin * 60000).toISOString().replace(/\.\d{3}Z$/, "Z");
 const dayOffset = (days = 0) => {
@@ -455,7 +456,11 @@ export function handleWardGet(path, url, claims, jsonRes) {
     return jsonRes({
       items: st.outcomes
         .filter((o) => o.status === "PROPOSED")
-        .map((o) => ({...o, ownProposal: Boolean(actor && o.proposedBy === actor)})),
+        .map((o) => ({
+          ...o,
+          ownProposal: Boolean(actor && o.proposedBy === actor),
+          clearance: evaluatePatientDischargeClearance(o.patientId),
+        })),
       truncated: false,
     });
   }
@@ -463,7 +468,7 @@ export function handleWardGet(path, url, claims, jsonRes) {
   const outEnc = /^\/api\/v1\/clinical\/adt\/encounters\/([0-9a-f-]{36})\/outcome$/i.exec(path);
   if (outEnc) {
     const found = st.outcomes.find((o) => o.encounterId === outEnc[1].toLowerCase());
-    return found ? jsonRes(found) : jsonRes({error: "not_found"}, 404);
+    return found ? jsonRes({...found, clearance: evaluatePatientDischargeClearance(found.patientId)}) : jsonRes({error: "not_found"}, 404);
   }
 
   const conEnc = /^\/api\/v1\/clinical\/adt\/encounters\/([0-9a-f-]{36})\/consent$/i.exec(path);
@@ -477,9 +482,12 @@ export function handleWardGet(path, url, claims, jsonRes) {
     const wid = boardMatch[1].toLowerCase();
     const ward = st.wards.find((w) => w.wardId === wid);
     if (!ward) return jsonRes({error: "not_found"}, 404);
+    const enrichedBeds = st.beds
+      .filter((b) => b.wardId === wid)
+      .map((b) => (b.patientId && b.assignmentId ? {...b, clearance: evaluatePatientDischargeClearance(b.patientId)} : b));
     return jsonRes({
       ward: wardSummary(st, ward),
-      beds: st.beds.filter((b) => b.wardId === wid),
+      beds: enrichedBeds,
     });
   }
 
@@ -603,14 +611,45 @@ export function handleWardPost(path, body, claims, jsonRes) {
     bed.meta.evs = "CLEAN";
     bed.nextRoundDueAt = nowIso(intervalMin);
     st.throughput.admissions += 1;
+    ensureInpatientFolio({
+      patientRef: patId,
+      encounterRef: encId,
+      wardCode: ward?.ward || "MED-A",
+      bedCode: bed.bed,
+      admittedAt: bed.assignedAt,
+    });
+    accrueInpatientClinicalEvent({
+      patientRef: patId,
+      encounterRef: encId,
+      wardCode: ward?.ward || "MED-A",
+      bedCode: bed.bed,
+      chargeCode: bedChargeCodeForWard(ward?.ward),
+      sourceKind: "BED_DAY",
+      sourceRef: `BED-ASSIGN-${bed.assignmentId}`,
+      description: `Admission & Journée 1 · Lit ${bed.bed} (${ward?.ward || "MED-A"})`,
+      quantity: 1,
+      actor: actorName,
+    });
     return jsonRes({assignmentId: bed.assignmentId, bedId: bed.bedId}, 201);
   }
 
-  // 4. Release bed assignment
+  // 4. Release bed assignment (checks financial clearance gate on DISCHARGED unless override flag set)
   const relBed = /^\/api\/v1\/clinical\/bed-assignments\/([0-9a-f-]{36})\/release$/i.exec(path);
   if (relBed && body) {
     const bed = st.beds.find((b) => b.assignmentId === relBed[1].toLowerCase());
     if (!bed) return jsonRes({error: "not_found"}, 404);
+    if (body.reason === "DISCHARGED" && !body.forceEmergencyOverride && bed.patientId) {
+      const clr = evaluatePatientDischargeClearance(bed.patientId);
+      if (!clr.cleared && clr.netPayableMinor > 0) {
+        return jsonRes({
+          error: "financial_clearance_required",
+          code: "financial_clearance_required",
+          outstandingMinor: clr.netPayableMinor,
+          accountId: clr.accountId,
+          currency: clr.currency,
+        }, 409);
+      }
+    }
     bed.assignmentId = null;
     bed.encounterId = null;
     bed.patientId = null;
@@ -663,6 +702,26 @@ export function handleWardPost(path, body, claims, jsonRes) {
     dest.meta.evs = "CLEAN";
     dest.nextRoundDueAt = nowIso(intervalMin);
     if (body.reason === "TRANSFERRED") st.throughput.transfersOut += 1;
+    ensureInpatientFolio({
+      patientRef: patId,
+      encounterRef: encId,
+      wardCode: destWard?.ward || "MED-A",
+      bedCode: dest.bed,
+    });
+    if (src && src.wardId !== dest.wardId) {
+      accrueInpatientClinicalEvent({
+        patientRef: patId,
+        encounterRef: encId,
+        wardCode: destWard?.ward || "MED-A",
+        bedCode: dest.bed,
+        chargeCode: bedChargeCodeForWard(destWard?.ward),
+        sourceKind: "BED_DAY",
+        sourceRef: `BED-XFER-${dest.assignmentId}`,
+        description: `Mutation unité · Lit ${dest.bed} (${destWard?.ward || "MED-A"})`,
+        quantity: 1,
+        actor: actorName,
+      });
+    }
     return jsonRes({assignmentId: dest.assignmentId, toBedId: dest.bedId}, 200);
   }
 
@@ -716,6 +775,21 @@ export function handleWardPost(path, body, claims, jsonRes) {
     bed.lastRoundBy = actorName;
     bed.nextRoundDueAt = nowIso(intervalMin);
     if (round.news2Score !== null) bed.lastNews2 = round.news2Score;
+    if (bed.patientId) {
+      const isMd = round.roundType === "PHYSICIAN_ROUND" || round.roundType === "MULTIDISCIPLINARY";
+      accrueInpatientClinicalEvent({
+        patientRef: bed.patientId,
+        encounterRef: bed.encounterId,
+        wardCode: ward.ward,
+        bedCode: bed.bed,
+        chargeCode: isMd ? "ROUND_MD" : "ROUND_NURS",
+        sourceKind: "WARD_ROUND",
+        sourceRef: `ROUND-${round.roundId}`,
+        description: `${isMd ? "Visite médicale / Tour" : "Tour de salle infirmier"} · ${bed.bed} (${ward.ward})`,
+        quantity: 1,
+        actor: actorName,
+      });
+    }
     return jsonRes({round}, 201);
   }
 
@@ -781,6 +855,18 @@ export function handleWardPost(path, body, claims, jsonRes) {
     const found = st.outcomes.find((o) => o.outcomeId === oid);
     if (!found) return jsonRes({error: "not_found"}, 404);
     if (actOutcome[2] === "confirm") {
+      if (found.outcome === "DISCHARGED" && !body?.forceEmergencyOverride && found.patientId) {
+        const clr = evaluatePatientDischargeClearance(found.patientId);
+        if (!clr.cleared && clr.netPayableMinor > 0) {
+          return jsonRes({
+            error: "financial_clearance_required",
+            code: "financial_clearance_required",
+            outstandingMinor: clr.netPayableMinor,
+            accountId: clr.accountId,
+            currency: clr.currency,
+          }, 409);
+        }
+      }
       found.status = "CONFIRMED";
       found.confirmedAt = nowIso(0);
       const bed = st.beds.find((b) => b.encounterId === found.encounterId && b.assignmentId);
@@ -819,7 +905,27 @@ export function handleWardPost(path, body, claims, jsonRes) {
     if (!t) return jsonRes({error: "not_found"}, 404);
     const op = taskAct[2].toLowerCase();
     if (op === "assign") t.status = "ASSIGNED";
-    else if (op === "perform") { t.status = "PERFORMED"; t.overdue = false; t.verificationPending = true; }
+    else if (op === "perform") {
+      t.status = "PERFORMED";
+      t.overdue = false;
+      t.verificationPending = true;
+      const ward = st.wards.find((w) => w.wardId === t.wardId);
+      const bed = st.beds.find((b) => b.patientId === t.patientId && b.assignmentId);
+      if (bed && t.patientId) {
+        accrueInpatientClinicalEvent({
+          patientRef: t.patientId,
+          encounterRef: t.encounterId,
+          wardCode: ward?.ward || "MED-A",
+          bedCode: bed.bed,
+          chargeCode: "NURS_PROC",
+          sourceKind: "NURSING_TASK",
+          sourceRef: `NURS-${t.taskId}`,
+          description: `Soin infirmier: ${t.description}`,
+          quantity: 1,
+          actor: actorName,
+        });
+      }
+    }
     else if (op === "not-done") { t.status = "NOT_DONE"; t.overdue = false; }
     else if (op === "verify") { t.status = "VERIFIED"; t.verificationPending = false; }
     else if (op === "cancel") { t.status = "CANCELLED"; t.overdue = false; }

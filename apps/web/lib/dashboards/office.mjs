@@ -148,6 +148,7 @@ const FINANCE={
   {id:"currencies",module:"M19",url:()=>"/api/m19/proxy/config/currencies",quiet:true},
   {id:"statements",module:"M19",url:()=>"/api/m19/proxy/ledger/statements",quiet:true},
   {id:"unpaidQueue",module:"M19",url:()=>"/api/m19/proxy/worklists/unpaid",quiet:true},
+  {id:"patientDebt",module:"M19",url:()=>"/api/m19/proxy/worklists/patient-debt",quiet:true},
   {id:"invoices",module:"M19",url:()=>"/api/m19/proxy/invoices?status=ISSUED&limit=100"},
   {id:"payments",module:"M19",url:()=>"/api/m19/proxy/payments"},
   {id:"disputes",module:"M19",url:()=>"/api/m19/proxy/disputes"},
@@ -155,19 +156,20 @@ const FINANCE={
   {id:"claims",module:"M20",url:()=>"/api/insurance/proxy/claims?limit=100"},
   {id:"auths",module:"M20",url:()=>"/api/insurance/proxy/authorizations?limit=100"},
  ],
- actions:[{screen:"M19-S04",...L("Take a payment","Encaisser un paiement")},{screen:"M19-S03",...L("Review and issue invoices","Vérifier et émettre les factures")},
+ actions:[{screen:"M19-S04",...L("Take a payment","Encaisser un paiement")},{screen:"M19-S01",key:"M19-folios",query:"tab=folios",...L("Inpatient debt & folios","Encours & folios patients")},{screen:"M19-S03",...L("Review and issue invoices","Vérifier et émettre les factures")},
   {screen:"M19-S01",key:"M19-ledger",query:"tab=ledger",...L("SYSCOHADA Ledger & Reports","Comptabilité SYSCOHADA & États")},
   {screen:"M19-S01",key:"M19-expenses",query:"tab=expenses",...L("Expenses, Aging & Bank Rec.","Dépenses, Balance âgée & Rapprochement")},
   {screen:"M20-S04",...L("Prepare a claim","Préparer une demande de remboursement")},{screen:"M20-S02",...L("Request a prior authorisation","Demander un accord préalable")},
   {screen:"M19-S07",...L("Review unreconciled transactions","Examiner les transactions non rapprochées")},{screen:"M20-S06",...L("Review denials and settlements","Examiner les refus et règlements")},
   {screen:"M28-S04",...L("Run a report","Lancer un rapport")},{screen:"M20-S01",...L("Check eligibility","Vérifier l’éligibilité")}],
- lead:{M19:["M19-S04","M19-ledger","M19-expenses","M19-S07"],M20:["M20-S01","M20-S04","M20-S06"]},
+ lead:{M19:["M19-S04","M19-folios","M19-ledger","M19-expenses"],M20:["M20-S01","M20-S04","M20-S06"]},
  urgent:[
   {id:"lookup",from:["payments"],target:"M19-S04",text:L("{n} payments have an unknown outcome and need a lookup","{n} paiements ont un résultat inconnu et doivent être vérifiés"),one:L("1 payment has an unknown outcome and needs a lookup","1 paiement a un résultat inconnu et doit être vérifié"),count:d=>len(items(d,"payments").filter(is("UNKNOWN_PENDING_LOOKUP")))},
   {id:"disputes",from:["disputes"],target:"M19-S03",text:L("{n} invoice disputes are open","{n} contestations de facture sont ouvertes"),one:L("1 invoice dispute is open","1 contestation de facture est ouverte"),count:d=>len(items(d,"disputes").filter(is("OPEN")))},
   {id:"overdue",from:["auths"],target:"M20-S03",text:L("{n} prior authorisations are past the payer’s response time","{n} accords préalables ont dépassé le délai de réponse de l’assureur"),one:L("1 prior authorisation is past the payer’s response time","1 accord préalable a dépassé le délai de réponse de l’assureur"),count:d=>len(items(d,"auths").filter(r=>r.overdue===true))},
  ],
  tiles:[
+  {id:"inpatientWip",from:["patientDebt"],target:"M19-S01",query:"tab=folios",label:L("Inpatient WIP debt (4181)","Encours hospitalisés (4181)"),value:(d,ctx)=>{const r=at(d,"patientDebt");const s=r?.summary;const cur=r?.currency||"XAF";if(!s)return null;const wip=formatMinor(s.totalWipMinor??0,currencyDigits(cur,ctx.digits),cur,ctx.lang);const net=formatMinor(s.totalNetOutstandingMinor??0,currencyDigits(cur,ctx.digits),cur,ctx.lang);return {value:wip??String(s.totalWipMinor??0),tone:(s.unclearInpatientCount??0)>0?"warning":undefined,badge:(s.unclearInpatientCount??0)>0?L(`${s.unclearInpatientCount} uncleared`,`${s.unclearInpatientCount} non soldés`):undefined,hint:L(`${s.admittedCount??0} admitted · Net debt: ${net??""}`,`${s.admittedCount??0} hospitalisés · Net dû : ${net??""}`)[ctx.lang]};}},
   {id:"treasury",from:["statements"],target:"M19-S01",query:"tab=ledger",label:L("Treasury balance (Cl. 5)","Trésorerie totale (Cl. 5)"),value:(d,ctx)=>{const s=at(d,"statements");const t=s?.treasury;const cur=s?.currency||"XAF";if(!t)return null;const txt=formatMinor(t.totalTreasuryMinor,currencyDigits(cur,ctx.digits),cur,ctx.lang);return {value:txt??String(t.totalTreasuryMinor),hint:L("Cash + Bank + MoMo","Caisse + Banque + MoMo")[ctx.lang]};}},
   {id:"netIncome",from:["statements"],target:"M19-S01",query:"tab=ledger",label:L("Net income (SYSCOHADA 131)","Résultat net (SYSCOHADA 131)"),value:(d,ctx)=>{const s=at(d,"statements");const is=s?.incomeStatement;const cur=s?.currency||"XAF";if(!is)return null;const txt=formatMinor(is.netIncomeMinor,currencyDigits(cur,ctx.digits),cur,ctx.lang);return {value:txt??String(is.netIncomeMinor),tone:Number(is.netIncomeMinor)<0?"warning":undefined,hint:L("Revenues minus expenses","Produits moins charges")[ctx.lang]};}},
   {id:"open",from:["invoices"],target:"M19-S03",label:L("Open invoices","Factures ouvertes"),value:(d,ctx)=>{const l=items(d,"invoices");return {value:l.length,more:l.length>=100,hint:moneyText(sumByCurrency(l,"patientDueMinor"),ctx)?L("Patient balance due: ","Reste dû par les patients : ")[ctx.lang]+moneyText(sumByCurrency(l,"patientDueMinor"),ctx):undefined};}},
@@ -186,6 +188,16 @@ const FINANCE={
     {key:"item",label:L("Prescribed item / order","Prestation / ordonnance"),cell:r=>r.orderSummary??r.invoiceNumber??""},
     {key:"number",label:L("Ref.","Réf."),cell:r=>r.invoiceNumber??""},
     {key:"due",label:L("Balance due","Solde dû"),numeric:true,cell:(r,ctx)=>amount(r,"patientDueMinor",ctx)},
+   ]},
+  {id:"patientDebt",from:["patientDebt"],span:8,target:"M19-S01",query:"tab=folios",title:L("Inpatient debt & folios","Encours & folios patients"),description:L("Live unbilled inpatient care (SYSCOHADA 4181), issued bills (4111), and advance deposits (4191).","Soins hospitalisés en cours (SYSCOHADA 4181), factures émises (4111) et avances (4191) en temps réel."),empty:L("No active patient folio found.","Aucun folio patient actif."),
+   rows:d=>items(d,"patientDebt"),key:r=>r.accountId,rowTone:r=>r.isAdmitted&&!r.cleared&&Number(r.netPayableMinor??0)>0?"warning":undefined,
+   columns:[
+    {key:"wardBed",label:L("Ward / Bed","Service / Lit"),cell:r=>[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"},
+    {key:"wip",label:L("WIP (4181)","En-cours (4181)"),numeric:true,cell:(r,ctx)=>amount(r,"unbilledWipMinor",ctx)},
+    {key:"billed",label:L("Billed (4111)","Facturé (4111)"),numeric:true,cell:(r,ctx)=>amount(r,"billedDueMinor",ctx)},
+    {key:"advances",label:L("Advances (4191)","Avances (4191)"),numeric:true,cell:(r,ctx)=>amount(r,"depositsHeldMinor",ctx)},
+    {key:"net",label:L("Net payable","Net à payer"),numeric:true,cell:(r,ctx)=>amount(r,"netPayableMinor",ctx)},
+    {key:"clearance",label:L("Clearance","Quitus"),cell:(r,ctx)=>r.cleared?{badge:L("Cleared","Validé")[ctx.lang],tone:"good"}:{badge:L("Uncleared","Non soldé")[ctx.lang],tone:"warning"}},
    ]},
   {id:"invoices",from:["invoices"],span:8,target:"M19-S03",title:L("Open invoices","Factures ouvertes"),description:L("Issued invoices not yet settled, newest first.","Factures émises non soldées, les plus récentes d’abord."),empty:L("No issued invoice is waiting for payment.","Aucune facture émise n’attend de paiement."),
    rows:d=>items(d,"invoices"),rowTone:r=>r.disputeOpen?"warning":undefined,
@@ -497,7 +509,7 @@ export const ACTION_LIMIT=5;
 export function officeActions(dashboard,statuses,workArea){
  const open=dashboard.actions.filter(a=>navigable(statuses?.[a.screen.split("-")[0]]));
  const lead=typeof workArea==="string"&&dashboard.lead&&Object.hasOwn(dashboard.lead,workArea)?dashboard.lead[workArea]:[];
- const rank=a=>{const i=lead.indexOf(a.screen);return i>=0?i:a.screen.split("-")[0]===workArea?lead.length:lead.length+1;};
+ const rank=a=>{const i=a.key?lead.indexOf(a.key):-1;const j=i>=0?i:lead.indexOf(a.screen);return j>=0?j:a.screen.split("-")[0]===workArea?lead.length:lead.length+1;};
  return open.map((a,i)=>({a,i,r:rank(a)})).sort((x,y)=>x.r-y.r||x.i-y.i).map(x=>x.a);
 }
 /** Whether an item (urgent/tile/panel) is shown at all: every source module navigable. */

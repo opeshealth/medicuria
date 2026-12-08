@@ -2,19 +2,20 @@
 import {billingTabPath,billingTabForHref,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell,useSidebarRoutes} from "../app-shell/ShellControls";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {ArrowRight,Banknote,BellRing,BookOpen,Clock,FilePlus,FileText,Landmark,QrCode,Receipt,Settings,Undo2,Wallet,X} from "lucide-react";
+import {ArrowRight,Banknote,BedDouble,BellRing,BookOpen,Clock,FilePlus,FileText,Landmark,QrCode,Receipt,Settings,Undo2,Wallet,X} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {call} from "../../lib/m19/client";
 import {BillingFlow,Frame,styles,useBilling} from "./ui";
 import type {Carry} from "./ui";
 import {S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
+import {PatientFoliosScreen} from "./PatientFoliosScreen";
 import {LedgerScreen} from "./LedgerScreen";
 import {ExpensesReconciliationScreen} from "./ExpensesReconciliationScreen";
 import {VerifyPanel} from "./VerifyPanel";
 
-const TABS=["S01","S02","S03","S04","S05","S06","S07","ledger","expenses","verify","setup"] as const;
+const TABS=["S01","folios","S02","S03","S04","S05","S06","S07","ledger","expenses","verify","setup"] as const;
 export type Tab=(typeof TABS)[number];
-const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,ledger:BookOpen,expenses:Landmark,verify:QrCode,setup:Settings};
+const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,folios:BedDouble,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,ledger:BookOpen,expenses:Landmark,verify:QrCode,setup:Settings};
 type QueueRow={invoiceId:string;invoiceNumber?:string;orderSummary?:string;patientName?:string};
 
 // The decimal places of each approved currency are read by Frame (ui.tsx), which also records a failed read and offers a retry.
@@ -28,6 +29,7 @@ function Tabs({initial}:{initial:Tab}){
  const [queueTotal,setQueueTotal]=useState(0);
  const [queueItems,setQueueItems]=useState<QueueRow[]>([]);
  const [newQueueIds,setNewQueueIds]=useState<string[]>([]);
+ const [admittedFolioCount,setAdmittedFolioCount]=useState(0);
  const [queueTick,setQueueTick]=useState(0);
  const seenQueueRef=useRef<Set<string>|null>(null);
 
@@ -57,6 +59,10 @@ function Tabs({initial}:{initial:Tab}){
     if(arrivals.length===0&&active.length===prev.length)return prev;
     return [...arrivals,...active.filter(id=>!arrivals.includes(id))];
    });
+  });
+  void call<{summary?:{admittedCount?:number;unclearInpatientCount?:number}}>("GET","worklists/patient-debt",{signal:ctl.signal,query:{kind:"INPATIENTS"}}).then(r=>{
+   if(ctl.signal.aborted||!r.ok||!r.data?.summary)return;
+   setAdmittedFolioCount(Number(r.data.summary.unclearInpatientCount??r.data.summary.admittedCount??0));
   });
   return()=>ctl.abort();
  },[queueTick]);
@@ -128,7 +134,7 @@ function Tabs({initial}:{initial:Tab}){
   const n=e.key==="ArrowRight"?(i+1)%strip.length:e.key==="ArrowLeft"?(i+strip.length-1)%strip.length:-1;
   if(n>=0){e.preventDefault();show(strip[n],{});document.getElementById("m19-tab-"+strip[n])?.focus();}
  };
- const title=(tab==="setup"||tab==="ledger"||tab==="expenses"||tab==="verify")?t("tab."+tab):screenLabel("M19-"+tab,lang);
+ const title=(tab==="setup"||tab==="folios"||tab==="ledger"||tab==="expenses"||tab==="verify")?t("tab."+tab):screenLabel("M19-"+tab,lang);
  const newItems=queueItems.filter(i=>newQueueIds.includes(i.invoiceId));
  return <BillingFlow.Provider value={flow}>
   <header className={styles.header}>
@@ -136,8 +142,9 @@ function Tabs({initial}:{initial:Tab}){
    <OutsideShell><LanguageChoice/></OutsideShell>
   </header>
   {strip.length>1&&<div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
-   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="ledger"||x==="expenses"||x==="verify";return <button key={x} data-screen-id={isVirtual?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
+   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="folios"||x==="ledger"||x==="expenses"||x==="verify";return <button key={x} data-screen-id={isVirtual?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
     onClick={()=>show(x,{})} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/>{t("tab."+x)}
+    {x==="folios"&&admittedFolioCount>0&&<span className={styles.tabBadge}>{admittedFolioCount}</span>}
     {x==="S04"&&(newQueueIds.length>0
      ?<span className={`${styles.tabBadge} ${styles.tabBadgeHot}`} aria-label={t(newQueueIds.length===1?"s04.newAlertOne":"s04.newAlertMany",{n:newQueueIds.length})}>{t("s04.newBadge",{n:newQueueIds.length})}</span>
      :queueTotal>0?<span className={styles.tabBadge}>{queueTotal}</span>:null)}
@@ -157,7 +164,7 @@ function Tabs({initial}:{initial:Tab}){
    </div>
   </div>}
   <div id="m19-panel" className={styles.stack} role={strip.length>1?"tabpanel":undefined} aria-labelledby="m19-title">
-   {tab==="S01"&&<S01/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<S04/>}
+   {tab==="S01"&&<S01/>}{tab==="folios"&&<PatientFoliosScreen/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<S04/>}
    {tab==="S05"&&<S05/>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="expenses"&&<ExpensesReconciliationScreen/>}{tab==="verify"&&<VerifyPanel/>}{tab==="setup"&&<Setup/>}
   </div>
  </BillingFlow.Provider>;

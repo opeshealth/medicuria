@@ -261,6 +261,7 @@ export function WardRoundsPanel({
   setNote("");
   setEscalationNeeded(false);
   setNotice(t.saved);
+  if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
   await loadRounds();
   await onRoundRecorded?.();
  };

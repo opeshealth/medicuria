@@ -250,7 +250,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    const identity=route.includes("care-plans")?"planId":route.startsWith("tasks/")||route.endsWith("/tasks")?"taskId":"handoverId";
    const expected=route.match(/^(?:care-plans|tasks|handovers)\/([a-f0-9-]{36})(?:\/|$)/)?.[1];
    if(!UUID.test(str(r.data[identity]))||expected&&r.data[identity]!==expected||typeof r.data.status!=="string"||identity!=="handoverId"&&(typeof r.data.version!=="number"||!Number.isSafeInteger(r.data.version)||r.data.version<1)){setNotice(t.badAnswer);return;}
-   delete pending.current[key+JSON.stringify(body)];baseline.current=draftValue;setState("ready");if(after)await after(r.data);setTick(n=>n+1);setNotice(current=>current||t.ok);
+   delete pending.current[key+JSON.stringify(body)];baseline.current=draftValue;setState("ready");if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));if(after)await after(r.data);setTick(n=>n+1);setNotice(current=>current||t.ok);
   }finally{writing.current=false;setBusy(false);}
  };
  const ok=(v:string)=>UUID.test(v);

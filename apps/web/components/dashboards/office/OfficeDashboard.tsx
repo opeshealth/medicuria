@@ -110,6 +110,9 @@ function actionsForOfficeRow(boardId:string,panelId:string,row:Record<string,unk
    const inv=row.invoiceNumber?String(row.invoiceNumber):row.invoiceId?String(row.invoiceId):undefined;
    push("M19-S04","Take payment","Encaisser","primary",{invoice:inv,patientId:pid??undefined});
    push("M19-S03",row.disputeOpen?"Review dispute":"Invoice",row.disputeOpen?"Contestation":"Facture",row.disputeOpen?"urgent":"secondary",{invoice:inv});
+  }else if(panelId==="patientDebt"){
+   const aid=row.accountId?String(row.accountId):undefined;
+   push("M19-S01","Open folio","Ouvrir folio",row.isAdmitted&&!row.cleared&&Number(row.netPayableMinor??0)>0?"urgent":"primary",{tab:"folios",accountId:aid,patientId:pid??undefined});
   }else if(panelId==="claims"){
    push("M20-S05","View claims","Voir demandes","secondary",{status:row.status?String(row.status):undefined});
   }else if(panelId==="disputes"){
@@ -187,7 +190,9 @@ function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatient
  boardId:string;panel:OfficePanel;loaded:Loaded;ctx:OfficeCtx;index:number;statuses:ShellState["statuses"];resolvePatientName:(id:string)=>string|null;
 }){
  const fr=ctx.lang==="fr";
- const t=OFFICE_TEXT[ctx.lang],s=itemState(panel,loaded,{partial:panel.from.length>1}),href=route(panel.target);
+ const t=OFFICE_TEXT[ctx.lang],s=itemState(panel,loaded,{partial:panel.from.length>1}),baseHref=route(panel.target);
+ const pq=(panel as OfficePanel&{query?:string}).query;
+ const href=baseHref&&pq?`${baseHref}?${pq}`:baseHref;
  const action=href?<PanelAction href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined;
  const id="office-panel-"+panel.id;
 

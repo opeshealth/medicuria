@@ -1,0 +1,722 @@
+"use client";
+import {FormActions} from "../dashboards/kit/Form";
+import {
+  Activity,
+  Banknote,
+  BedDouble,
+  CheckCircle2,
+  CircleAlert,
+  Eye,
+  FileCheck,
+  Moon,
+  Plus,
+  Printer,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {call,newKey} from "../../lib/m19/client";
+import type {Failure} from "../../lib/m19/client";
+import {PrintPreview,type PrintedDoc} from "./PrintPreview";
+import {
+  AmountField,
+  Badge,
+  Confirm,
+  Empty,
+  FailureView,
+  Field,
+  Loading,
+  Money,
+  styles,
+  useAmount,
+  useBilling,
+  useBillingFlow,
+  useLoad,
+  useOptionLabel,
+  When,
+} from "./ui";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+type FolioFilter = "ALL" | "INPATIENTS" | "UNCLEARED" | "OVER_CREDIT";
+
+export function PatientFoliosScreen() {
+  const {t, lang} = useBilling();
+  const flow = useBillingFlow();
+  const opt = useOptionLabel();
+
+  const [filter, setFilter] = useState<FolioFilter>("ALL");
+  const [q, setQ] = useState("");
+  const [selectedId, setSelectedId] = useState<string>("");
+  const [depTender, setDepTender] = useState("CASH");
+  const [depAmount, setDepAmount] = useState("");
+  const [depExt, setDepExt] = useState("");
+  const [depNote, setDepNote] = useState("");
+
+  const [busyAction, setBusyAction] = useState(false);
+  const [actionFailure, setActionFailure] = useState<Failure | null>(null);
+  const [actionBanner, setActionBanner] = useState("");
+  const [confirmInterim, setConfirmInterim] = useState(false);
+  const [printedDoc, setPrintedDoc] = useState<PrintedDoc | null>(null);
+  const [printedTitle, setPrintedTitle] = useState("");
+  const idemKey = useRef(newKey());
+
+  const worklist = useLoad<{currency: string; summary: Row; items: Row[]}>(
+    (s) => call("GET", "worklists/patient-debt", {signal: s, query: {kind: filter, q: q.trim() || undefined}}),
+    [filter, q],
+  );
+  const tenders = useLoad<Row[]>((s) => call("GET", "config/tender-types", {signal: s}), []);
+  const detail = useLoad<Row>(
+    (s) => (selectedId ? call("GET", `folios/${selectedId}`, {signal: s}) : Promise.resolve({ok: true as const, status: 200, data: {}})),
+    [selectedId],
+  );
+
+  const reloadAll = useCallback(() => {
+    worklist.reload();
+    if (selectedId) detail.reload();
+  }, [worklist, detail, selectedId]);
+
+  useAutoRefresh(reloadAll, !busyAction && !confirmInterim, 5000);
+
+  useEffect(() => {
+    const onChanged = () => reloadAll();
+    window.addEventListener("medicuria:m19-queue-changed", onChanged);
+    return () => window.removeEventListener("medicuria:m19-queue-changed", onChanged);
+  }, [reloadAll]);
+
+  const items = worklist.data?.items ?? [];
+  const summary = worklist.data?.summary ?? {};
+  const cur = worklist.data?.currency || detail.data?.currency || "XAF";
+
+  const [urlTargetAccount, setUrlTargetAccount] = useState("");
+  const [urlTargetPatient, setUrlTargetPatient] = useState("");
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const aid = q.get("accountId")?.trim() || "";
+    const pid = q.get("patientId")?.trim().toLowerCase() || "";
+    if (aid) {
+      setUrlTargetAccount(aid);
+      setSelectedId(aid);
+    } else if (pid) {
+      setUrlTargetPatient(pid);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (urlTargetAccount && items.some((i) => String(i.accountId) === urlTargetAccount)) {
+      setSelectedId(urlTargetAccount);
+      setUrlTargetAccount("");
+      return;
+    }
+    if (urlTargetPatient) {
+      const match = items.find((i) => String(i.patientRef || "").toLowerCase() === urlTargetPatient);
+      if (match?.accountId) {
+        setSelectedId(String(match.accountId));
+        setUrlTargetPatient("");
+        return;
+      }
+    }
+    if (!selectedId && items.length > 0) {
+      const firstInpatient = items.find((i) => i.isAdmitted) ?? items[0];
+      if (firstInpatient?.accountId) setSelectedId(String(firstInpatient.accountId));
+    }
+  }, [items, selectedId, urlTargetAccount, urlTargetPatient]);
+
+  const activeTenders = useMemo(() => (tenders.data ?? []).filter((x) => x.status === "ACTIVE"), [tenders.data]);
+  const depTt = activeTenders.find((x) => x.code === depTender);
+  const depIsCash = depTt?.kind === "CASH";
+  const depAmt = useAmount(depAmount, detail.data?.currency || cur);
+  const depMinor = depAmt.minor;
+  const depInvalid =
+    !selectedId ||
+    !depTt ||
+    depMinor === null ||
+    depMinor <= 0 ||
+    (!depIsCash && !depTt.requiresGateway && depExt.trim() === "");
+
+  const runPost = async <T,>(path: string, body: Record<string, unknown>, onOk: (data: T) => void) => {
+    if (busyAction) return;
+    setBusyAction(true);
+    setActionFailure(null);
+    setActionBanner("");
+    const r = await call<T>("POST", path, {key: idemKey.current, body});
+    setBusyAction(false);
+    if (!r.ok) {
+      setActionFailure(r);
+      return;
+    }
+    idemKey.current = newKey();
+    onOk(r.data);
+    reloadAll();
+    flow.refreshQueue();
+    window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
+  };
+
+  const handleCensus = () => {
+    void runPost<{batch: number; accruedCount: number}>("folios/census-accrue", {}, (data) => {
+      setActionBanner(t("folios.censusDone", {n: data.accruedCount}));
+    });
+  };
+
+  const handlePostBedDay = () => {
+    if (!selectedId) return;
+    void runPost<Row>(`folios/${selectedId}/bed-accrual`, {quantity: 1}, () => {
+      setActionBanner(t("folios.bedDayDone"));
+    });
+  };
+
+  const handleCollectDeposit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (depInvalid || depMinor === null) return;
+    void runPost<{deposit: Row}>(
+      `folios/${selectedId}/deposits`,
+      {
+        amountMinor: depMinor,
+        tenderCode: depTender,
+        externalRef: depIsCash ? undefined : depExt.trim(),
+        note: depNote.trim() || undefined,
+      },
+      (data) => {
+        setActionBanner(t("folios.depositSaved", {receipt: String(data.deposit?.receiptNumber || "")}));
+        setDepAmount("");
+        setDepExt("");
+        setDepNote("");
+      },
+    );
+  };
+
+  const handleInterimBill = () => {
+    if (!selectedId) return;
+    void runPost<{invoice: Row}>(`folios/${selectedId}/interim-bill`, {}, (data) => {
+      setConfirmInterim(false);
+      setActionBanner(t("folios.interimDone", {number: String(data.invoice?.invoiceNumber || "")}));
+    });
+  };
+
+  const handlePrintDeposit = (depositId: string) => {
+    void runPost<PrintedDoc>(`print/deposits/${depositId}`, {locale: lang}, (doc) => {
+      setPrintedTitle(t("folios.printDeposit"));
+      setPrintedDoc(doc);
+    });
+  };
+
+  const handlePrintStatement = () => {
+    if (!selectedId) return;
+    void runPost<PrintedDoc>(`print/accounts/${selectedId}/statement`, {locale: lang}, (doc) => {
+      setPrintedTitle(t("s01.statement"));
+      setPrintedDoc(doc);
+    });
+  };
+
+  const d = detail.data ?? {};
+  const m = d.metrics ?? {};
+  const bedInfo = d.bedInfo ?? null;
+  const charges: Row[] = Array.isArray(d.charges) ? d.charges : [];
+  const deposits: Row[] = Array.isArray(d.deposits) ? d.deposits : [];
+  const invoices: Row[] = Array.isArray(d.invoices) ? d.invoices : [];
+  const latestUnpaidInv = invoices.find((i) => i.status === "ISSUED" && Number(i.patientDueMinor || 0) > 0);
+
+  return (
+    <>
+      <section className={styles.panel} aria-labelledby="folios-head">
+        <div className={styles.toolbar}>
+          <div>
+            <div className={styles.queueHeading}>
+              <h2 id="folios-head">{t("folios.title")}</h2>
+              <span className={styles.liveChip}>
+                <Activity size={13} aria-hidden="true" />
+                {t("s04.liveSync")}
+              </span>
+            </div>
+            <p className={styles.hint}>{t("folios.subtitle")}</p>
+          </div>
+          <button type="button" className={styles.btn} disabled={busyAction} onClick={handleCensus}>
+            <Moon size={16} aria-hidden="true" />
+            {t("folios.censusBtn")}
+          </button>
+        </div>
+
+        <div className={styles.kpiRow}>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiAdmitted")}</span>
+            <strong className={styles.kpiValue}>{Number(summary.admittedCount ?? 0)}</strong>
+            <span className={styles.kpiHint}>
+              {Number(summary.unclearInpatientCount ?? 0)} {t("folios.uncleared").toLowerCase()}
+            </span>
+          </div>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiWip")}</span>
+            <strong className={styles.kpiValue}>
+              <Money minor={summary.totalWipMinor ?? 0} currency={cur} />
+            </strong>
+            <span className={styles.kpiHint}>SYSCOHADA 4181</span>
+          </div>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiBilledDue")}</span>
+            <strong className={styles.kpiValue}>
+              <Money minor={summary.totalBilledDueMinor ?? 0} currency={cur} />
+            </strong>
+            <span className={styles.kpiHint}>SYSCOHADA 4111</span>
+          </div>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiDeposits")}</span>
+            <strong className={styles.kpiValue}>
+              <Money minor={summary.totalDepositsHeldMinor ?? 0} currency={cur} />
+            </strong>
+            <span className={styles.kpiHint}>SYSCOHADA 4191</span>
+          </div>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiNetDebt")}</span>
+            <strong className={styles.kpiValue}>
+              <Money minor={summary.totalNetOutstandingMinor ?? 0} currency={cur} />
+            </strong>
+            <span className={styles.kpiHint}>4181 + 4111 − 4191</span>
+          </div>
+        </div>
+
+        <div className={styles.toolbar}>
+          <div className={styles.queueTabs} role="group" aria-label={t("folios.title")}>
+            {(
+              [
+                ["ALL", t("folios.filterAll")],
+                ["INPATIENTS", t("folios.filterInpatients")],
+                ["UNCLEARED", t("folios.filterUncleared")],
+                ["OVER_CREDIT", t("folios.filterOverCredit")],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={styles.queueTab}
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className={styles.searchInput}>
+            <Field id="folios-q" label={t("s04.patient")}>
+              <input
+                id="folios-q"
+                type="search"
+                className={styles.input}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={t("common.search")}
+              />
+            </Field>
+          </div>
+        </div>
+
+        {actionFailure && <FailureView failure={actionFailure} />}
+        {actionBanner && (
+          <p role="status" className={styles.notice}>
+            {actionBanner}
+          </p>
+        )}
+
+        {worklist.loading && !worklist.data ? (
+          <Loading />
+        ) : worklist.failure ? (
+          <FailureView failure={worklist.failure} onRetry={worklist.reload} />
+        ) : items.length === 0 ? (
+          <Empty />
+        ) : (
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <caption className={styles.hint}>{t("folios.title")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("s04.patient")}</th>
+                  <th scope="col">{t("folios.wardBed")}</th>
+                  <th scope="col" className={styles.num}>
+                    {t("folios.wipShort")}
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    {t("folios.billedDue")}
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    {t("folios.deposits")}
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    {t("folios.netPayable")}
+                  </th>
+                  <th scope="col">{t("common.status")}</th>
+                  <th scope="col">{t("common.actions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((row) => {
+                  const isSelected = row.accountId === selectedId;
+                  return (
+                    <tr key={row.accountId} className={isSelected ? styles.rowSelected : undefined}>
+                      <td>
+                        <div className={styles.compactStack}>
+                          <strong>{row.patientName}</strong>
+                          {row.latestCareLabel && (
+                            <span className={styles.hint}>
+                              {row.latestCareLabel} · <When value={row.latestCareAt} />
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        {row.isAdmitted ? (
+                          <div className={styles.compactStack}>
+                            <span className={styles.statusLine}>
+                              <BedDouble size={14} aria-hidden="true" />
+                              <strong>
+                                {row.wardCode} · {row.bedCode}
+                              </strong>
+                            </span>
+                            {row.dischargeProposed && (
+                              <span className={`${styles.badge} ${styles.warn}`}>{t("folios.dischargeProposed")}</span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className={styles.hint}>{t("folios.outpatientTag")}</span>
+                        )}
+                      </td>
+                      <td className={styles.num}>
+                        <Money minor={row.unbilledWipMinor ?? 0} currency={row.currency} />
+                      </td>
+                      <td className={styles.num}>
+                        <Money minor={row.billedDueMinor ?? 0} currency={row.currency} />
+                      </td>
+                      <td className={styles.num}>
+                        <Money minor={row.depositsHeldMinor ?? 0} currency={row.currency} />
+                      </td>
+                      <td className={styles.num}>
+                        <strong>
+                          <Money minor={row.netPayableMinor ?? 0} currency={row.currency} />
+                        </strong>
+                      </td>
+                      <td>
+                        <span className={`${styles.badge} ${row.cleared ? styles.ok : styles.warn}`}>
+                          <span className={styles.statusLine}>
+                            {row.cleared ? (
+                              <CheckCircle2 size={13} aria-hidden="true" />
+                            ) : (
+                              <CircleAlert size={13} aria-hidden="true" />
+                            )}
+                            {row.cleared ? t("folios.cleared") : t("folios.uncleared")}
+                          </span>
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`${styles.btn} ${isSelected ? "" : styles.btnSecondary}`}
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            setSelectedId(row.accountId);
+                            setPrintedDoc(null);
+                            setActionFailure(null);
+                          }}
+                        >
+                          <Eye size={15} aria-hidden="true" />
+                          {t("folios.inspect")}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {selectedId && (
+        <section className={styles.panel} aria-labelledby="folio-inspector">
+          <div className={styles.toolbar}>
+            <div>
+              <h2 id="folio-inspector">
+                {t("folios.inspectorTitle")} — {d.patientName || "…"}
+              </h2>
+              <p className={styles.hint}>
+                {bedInfo
+                  ? `${bedInfo.wardCode} · ${bedInfo.bed} (${bedInfo.acuity})`
+                  : t("folios.outpatientTag")}{" "}
+                · {d.currency || cur} ·{" "}
+                <span className={m.cleared ? styles.ok : styles.warn}>
+                  {m.cleared ? t("folios.cleared") : t("folios.uncleared")}
+                </span>
+              </p>
+            </div>
+            <div className={styles.row}>
+              {bedInfo && (
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnSecondary}`}
+                  disabled={busyAction}
+                  onClick={handlePostBedDay}
+                >
+                  <Plus size={15} aria-hidden="true" />
+                  {t("folios.postBedDay")}
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.btn}
+                disabled={busyAction || Number(m.unbilledCount ?? 0) === 0}
+                onClick={() => setConfirmInterim(true)}
+              >
+                <FileCheck size={15} aria-hidden="true" />
+                {t("folios.issueInterim")}
+              </button>
+              {latestUnpaidInv && (
+                <button
+                  type="button"
+                  className={styles.btn}
+                  onClick={() => flow.go("S04", {invoiceId: String(latestUnpaidInv.invoiceId)})}
+                >
+                  <Banknote size={15} aria-hidden="true" />
+                  {t("folios.payRemaining")}
+                </button>
+              )}
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                disabled={busyAction}
+                onClick={handlePrintStatement}
+              >
+                <Printer size={15} aria-hidden="true" />
+                {t("s01.statement")}
+              </button>
+            </div>
+          </div>
+
+          <PrintPreview doc={printedDoc} title={printedTitle || t("s01.statement")} onClose={() => setPrintedDoc(null)} />
+
+          {detail.loading && !detail.data?.accountId ? (
+            <Loading />
+          ) : detail.failure ? (
+            <FailureView failure={detail.failure} onRetry={detail.reload} />
+          ) : (
+            <>
+              <div className={styles.kpiRow}>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.grossCare")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.grossCareMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.wipShort")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.unbilledWipMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.insured")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.insuredMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.deposits")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.depositsHeldMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.netPayable")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.netPayableMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+              </div>
+
+              <div className={styles.splitGrid}>
+                <div className={styles.subCard}>
+                  <h3>
+                    <Wallet size={16} aria-hidden="true" /> {t("folios.collectDeposit")}
+                  </h3>
+                  <form className={styles.grid} onSubmit={handleCollectDeposit}>
+                    <Field id="dep-tender" label={t("s04.tender")}>
+                      <select
+                        id="dep-tender"
+                        className={styles.input}
+                        value={depTender}
+                        onChange={(e) => setDepTender(e.target.value)}
+                      >
+                        {activeTenders.map((x) => (
+                          <option key={x.code} value={x.code}>
+                            {opt(String(x.code))}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <AmountField
+                      id="dep-amount"
+                      label={`${t("common.amount")} ${d.currency || cur}`}
+                      value={depAmount}
+                      onChange={setDepAmount}
+                      amount={depAmt}
+                      error={depMinor !== null && depMinor <= 0 ? t("amount.positive") : null}
+                    />
+                    {!depIsCash && (
+                      <Field id="dep-ext" label={t("s04.external")}>
+                        <input
+                          id="dep-ext"
+                          className={styles.input}
+                          value={depExt}
+                          onChange={(e) => setDepExt(e.target.value)}
+                          maxLength={100}
+                          required={!depTt?.requiresGateway}
+                        />
+                      </Field>
+                    )}
+                    <Field id="dep-note" label={t("folios.depositNote")}>
+                      <input
+                        id="dep-note"
+                        className={styles.input}
+                        value={depNote}
+                        onChange={(e) => setDepNote(e.target.value)}
+                        maxLength={140}
+                      />
+                    </Field>
+                    <FormActions
+                      primary={t("folios.depositSubmit")}
+                      disabled={depInvalid || busyAction}
+                      busy={busyAction}
+                      busyLabel={t("common.working")}
+                      primaryClassName={styles.btn}
+                    />
+                  </form>
+                </div>
+
+                <div className={styles.subCard}>
+                  <h3>
+                    <ShieldCheck size={16} aria-hidden="true" /> {t("folios.depositsList")}
+                  </h3>
+                  {deposits.length === 0 ? (
+                    <Empty />
+                  ) : (
+                    <div className={styles.tableWrap}>
+                      <table className={styles.table}>
+                        <caption className={styles.hint}>{t("folios.depositsList")}</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">{t("s05.number")}</th>
+                            <th scope="col">{t("s04.tender")}</th>
+                            <th scope="col" className={styles.num}>
+                              {t("common.amount")}
+                            </th>
+                            <th scope="col">{t("common.actions")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {deposits.map((dep) => (
+                            <tr key={dep.depositId}>
+                              <td>
+                                <strong>{dep.receiptNumber}</strong>
+                                <span className={styles.refSub}>
+                                  <When value={dep.issuedAt} />
+                                </span>
+                              </td>
+                              <td>{opt(String(dep.tenderCode))}</td>
+                              <td className={styles.num}>
+                                <Money minor={dep.amountMinor} currency={dep.currency} />
+                                {Number(dep.appliedMinor || 0) > 0 && (
+                                  <span className={styles.refSub}>
+                                    −<Money minor={dep.appliedMinor} currency={dep.currency} />
+                                  </span>
+                                )}
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className={`${styles.btn} ${styles.btnSecondary}`}
+                                  disabled={busyAction}
+                                  onClick={() => handlePrintDeposit(String(dep.depositId))}
+                                >
+                                  <Printer size={14} aria-hidden="true" />
+                                  {t("folios.printDeposit")}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <h3>{t("folios.itemization")}</h3>
+              {charges.length === 0 ? (
+                <Empty />
+              ) : (
+                <div className={styles.tableWrap}>
+                  <table className={styles.table}>
+                    <caption className={styles.hint}>{t("folios.itemization")}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("s04.origin")}</th>
+                        <th scope="col">{t("s04.item")}</th>
+                        <th scope="col" className={styles.num}>
+                          {t("s02.qty")}
+                        </th>
+                        <th scope="col" className={styles.num}>
+                          {t("s02.net")}
+                        </th>
+                        <th scope="col" className={styles.num}>
+                          {t("s02.tax")}
+                        </th>
+                        <th scope="col">{t("common.status")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {charges.map((c) => {
+                        const srcKey = `folios.src${String(c.sourceKind || "CLINICAL")}`;
+                        return (
+                          <tr key={c.chargeId}>
+                            <td>
+                              <span className={styles.folioChip}>{t(srcKey)}</span>
+                              <span className={styles.refSub}>{c.sourceRef}</span>
+                            </td>
+                            <td>
+                              <strong>{c.description || c.chargeCode}</strong>
+                              <span className={styles.refSub}>
+                                {c.createdBy || "Clinicien"} · <When value={c.createdAt} />
+                              </span>
+                            </td>
+                            <td className={styles.num}>{c.quantity}</td>
+                            <td className={styles.num}>
+                              <Money minor={c.netMinor} currency={c.currency} />
+                            </td>
+                            <td className={styles.num}>
+                              <Money minor={c.taxMinor ?? 0} currency={c.currency} />
+                            </td>
+                            <td>
+                              <Badge status={c.status} />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      <Confirm
+        open={confirmInterim}
+        title={t("folios.issueInterim")}
+        body={t("folios.issueInterimBody")}
+        confirmLabel={t("common.confirm")}
+        busy={busyAction}
+        onCancel={() => setConfirmInterim(false)}
+        onConfirm={handleInterimBill}
+      />
+    </>
+  );
+}

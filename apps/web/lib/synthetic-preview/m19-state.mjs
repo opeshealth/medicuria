@@ -132,6 +132,8 @@ function buildInitialState() {
     {code: "4011", name: "Fournisseurs d'exploitation", accountType: "LIABILITY", normalSide: "CREDIT", syscohadaClass: 4, status: "ACTIVE"},
     {code: "4111", name: "Clients — Patients", accountType: "ASSET", normalSide: "DEBIT", syscohadaClass: 4, status: "ACTIVE"},
     {code: "4118", name: "Clients — Assureurs & Tiers-payant", accountType: "ASSET", normalSide: "DEBIT", syscohadaClass: 4, status: "ACTIVE"},
+    {code: "4181", name: "Clients — Factures à établir (En-cours hospitalisation)", accountType: "ASSET", normalSide: "DEBIT", syscohadaClass: 4, status: "ACTIVE"},
+    {code: "4191", name: "Patients — Avances et acomptes reçus", accountType: "LIABILITY", normalSide: "CREDIT", syscohadaClass: 4, status: "ACTIVE"},
     {code: "422", name: "Personnel — Rémunérations dues", accountType: "LIABILITY", normalSide: "CREDIT", syscohadaClass: 4, status: "ACTIVE"},
     {code: "4432", name: "TVA facturée sur prestations", accountType: "LIABILITY", normalSide: "CREDIT", syscohadaClass: 4, status: "ACTIVE"},
     {code: "4452", name: "TVA récupérable sur achats & services", accountType: "ASSET", normalSide: "DEBIT", syscohadaClass: 4, status: "ACTIVE"},
@@ -154,6 +156,8 @@ function buildInitialState() {
   const systemAccounts = [
     {role: "PATIENT_RECEIVABLE", accountCode: "4111", status: "ACTIVE"},
     {role: "PAYER_RECEIVABLE", accountCode: "4118", status: "ACTIVE"},
+    {role: "INPATIENT_WIP", accountCode: "4181", status: "ACTIVE"},
+    {role: "PATIENT_ADVANCE", accountCode: "4191", status: "ACTIVE"},
     {role: "PAYER_SETTLEMENT_CLEARING", accountCode: "4718", status: "ACTIVE"},
     {role: "TAX_PAYABLE", accountCode: "4432", status: "ACTIVE"},
   ];
@@ -169,6 +173,15 @@ function buildInitialState() {
     {code: "LAB_BILAN", description: "Bilan hématologie & biochimie", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7062", status: "ACTIVE"},
     {code: "IMG_SCAN", description: "Scanner / Imagerie diagnostique", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7062", status: "ACTIVE"},
     {code: "HOSP_JOUR", description: "Hospitalisation standard (jour)", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7063", status: "ACTIVE"},
+    {code: "BED_STD", description: "Forfait journalier lit médecine / pédiatrie", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7063", status: "ACTIVE"},
+    {code: "BED_SURG", description: "Forfait journalier lit chirurgie post-op", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7063", status: "ACTIVE"},
+    {code: "BED_MAT", description: "Forfait journalier maternité / post-natal", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7063", status: "ACTIVE"},
+    {code: "BED_ICU", description: "Forfait journalier Réanimation / USI", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7063", status: "ACTIVE"},
+    {code: "ROUND_NURS", description: "Tour de salle infirmier & surveillance", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7061", status: "ACTIVE"},
+    {code: "ROUND_MD", description: "Visite médicale / Tour multidisciplinaire", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7061", status: "ACTIVE"},
+    {code: "NURS_PROC", description: "Acte / soin infirmier en salle", currency: "XAF", taxCode: "EXO_SOINS", revenueAccountCode: "7063", status: "ACTIVE"},
+    {code: "EMAR_IV", description: "Administration injectable eMAR (IV/IM)", currency: "XAF", taxCode: "TVA_1925", revenueAccountCode: "7071", status: "ACTIVE"},
+    {code: "EMAR_PO", description: "Administration orale eMAR (PO)", currency: "XAF", taxCode: "TVA_1925", revenueAccountCode: "7071", status: "ACTIVE"},
     {code: "PHARM_KIT", description: "Kit consommables & pharmacie (TVA)", currency: "XAF", taxCode: "TVA_1925", revenueAccountCode: "7071", status: "ACTIVE"},
   ];
 
@@ -179,13 +192,25 @@ function buildInitialState() {
     {price_id: "tp-004", charge_code: "IMG_SCAN", chargeCode: "IMG_SCAN", currency: "XAF", unitPriceMinor: 95000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
     {price_id: "tp-005", charge_code: "HOSP_JOUR", chargeCode: "HOSP_JOUR", currency: "XAF", unitPriceMinor: 45000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
     {price_id: "tp-006", charge_code: "PHARM_KIT", chargeCode: "PHARM_KIT", currency: "XAF", unitPriceMinor: 20000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
+    {price_id: "tp-007", charge_code: "BED_STD", chargeCode: "BED_STD", currency: "XAF", unitPriceMinor: 45000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
+    {price_id: "tp-008", charge_code: "BED_SURG", chargeCode: "BED_SURG", currency: "XAF", unitPriceMinor: 65000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
+    {price_id: "tp-009", charge_code: "BED_MAT", chargeCode: "BED_MAT", currency: "XAF", unitPriceMinor: 55000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
+    {price_id: "tp-010", charge_code: "BED_ICU", chargeCode: "BED_ICU", currency: "XAF", unitPriceMinor: 140000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
+    {price_id: "tp-011", charge_code: "ROUND_NURS", chargeCode: "ROUND_NURS", currency: "XAF", unitPriceMinor: 5000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
+    {price_id: "tp-012", charge_code: "ROUND_MD", chargeCode: "ROUND_MD", currency: "XAF", unitPriceMinor: 15000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
+    {price_id: "tp-013", charge_code: "NURS_PROC", chargeCode: "NURS_PROC", currency: "XAF", unitPriceMinor: 8000, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
+    {price_id: "tp-014", charge_code: "EMAR_IV", chargeCode: "EMAR_IV", currency: "XAF", unitPriceMinor: 9500, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
+    {price_id: "tp-015", charge_code: "EMAR_PO", chargeCode: "EMAR_PO", currency: "XAF", unitPriceMinor: 4500, effectiveFrom: "2026-01-01T00:00:00Z", basisRef: "TARIF-2026-V1", status: "ACTIVE"},
   ];
 
   const serviceTariffs = [
     {mapping_id: "st-001", source_kind: "CONSULTATION", source_code: "OPD-GEN", charge_code: "CONS_GEN", status: "ACTIVE"},
     {mapping_id: "st-002", source_kind: "LAB_TEST", source_code: "CBC-COMP", charge_code: "LAB_BILAN", status: "ACTIVE"},
     {mapping_id: "st-003", source_kind: "IMAGING", source_code: "CT-CHEST", charge_code: "IMG_SCAN", status: "ACTIVE"},
-    {mapping_id: "st-004", source_kind: "BED", source_code: "MED-A", charge_code: "HOSP_JOUR", status: "ACTIVE"},
+    {mapping_id: "st-004", source_kind: "BED", source_code: "MED-A", charge_code: "BED_STD", status: "ACTIVE"},
+    {mapping_id: "st-005", source_kind: "BED", source_code: "ICU", charge_code: "BED_ICU", status: "ACTIVE"},
+    {mapping_id: "st-006", source_kind: "BED", source_code: "SURG-B", charge_code: "BED_SURG", status: "ACTIVE"},
+    {mapping_id: "st-007", source_kind: "BED", source_code: "MAT-1", charge_code: "BED_MAT", status: "ACTIVE"},
   ];
 
   const tenderTypes = [
@@ -203,23 +228,83 @@ function buildInitialState() {
     {templateId: makeUuid("pt000001", 1), docCode: "P11", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF M092614482011A · RCCM CM-DLA-2021-B-412", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "RCP-26", footerText: "Merci pour votre confiance — Document comptable SYSCOHADA", legalNoticeText: "Exonéré de TVA sur actes médicaux (CGI Art. 128)", status: "ACTIVE"},
     {templateId: makeUuid("pt000002", 2), docCode: "P10", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF M092614482011A · RCCM CM-DLA-2021-B-412", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "INV-2026", footerText: "Règlement par espèces, Mobile Money ou virement BICEC", legalNoticeText: "Facture normalisée SYSCOHADA", status: "ACTIVE"},
     {templateId: makeUuid("pt000003", 3), docCode: "DOC-M19-03", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF M092614482011A", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "Z-CAISSE", footerText: "Contrôle contradictoire fin de poste", legalNoticeText: "Audit caisse SYSCOHADA", status: "ACTIVE"},
+    {templateId: makeUuid("pt000004", 4), docCode: "DOC-M19-05", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF M092614482011A · RCCM CM-DLA-2021-B-412", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "DEP-2026", footerText: "Acompte / Provision hospitalisation (Compte OHADA 4191)", legalNoticeText: "Imputable sur facture intermédiaire ou de sortie", status: "ACTIVE"},
   ];
 
   const accounts = [
-    {accountId: "ac100001-1111-4111-8111-000000000001", patientRef: P.amadou, encounterRef: E.amadou, visitRef: null, currency: "XAF", status: "OPEN", chargedMinor: 185000},
-    {accountId: "ac100002-1111-4111-8111-000000000002", patientRef: P.aminata, encounterRef: E.aminata, visitRef: null, currency: "XAF", status: "OPEN", chargedMinor: 92500},
-    {accountId: "ac100003-1111-4111-8111-000000000003", patientRef: P.chidi, encounterRef: null, visitRef: null, currency: "XAF", status: "OPEN", chargedMinor: 340000},
-    {accountId: "ac100004-1111-4111-8111-000000000004", patientRef: P.kwame, encounterRef: null, visitRef: null, currency: "XAF", status: "OPEN", chargedMinor: 75000},
+    {accountId: "ac100001-1111-4111-8111-000000000001", patientRef: P.amadou, encounterRef: E.amadou, visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "MED-A", bedCode: "A-104", admittedAt: nowIso(-2900), chargedMinor: 244500},
+    {accountId: "ac100002-1111-4111-8111-000000000002", patientRef: P.aminata, encounterRef: E.aminata, visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "MED-A", bedCode: "A-107", admittedAt: nowIso(-1500), chargedMinor: 142500},
+    {accountId: "ac100003-1111-4111-8111-000000000003", patientRef: P.chidi, encounterRef: "e0000007-2222-4222-8222-000000000007", visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "SURG-B", bedCode: "B-204", admittedAt: nowIso(-1120), chargedMinor: 410000},
+    {accountId: "ac100004-1111-4111-8111-000000000004", patientRef: P.kwame, encounterRef: "e0000005-2222-4222-8222-000000000005", visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "SURG-B", bedCode: "B-202", admittedAt: nowIso(-180), chargedMinor: 149500},
+    {accountId: "ac100005-1111-4111-8111-000000000005", patientRef: P.jean, encounterRef: "e0000003-2222-4222-8222-000000000003", visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "ICU", bedCode: "ICU-02", admittedAt: nowIso(-4300), chargedMinor: 444500},
+    {accountId: "ac100006-1111-4111-8111-000000000006", patientRef: P.ibrahim, encounterRef: "e0000009-2222-4222-8222-000000000009", visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "ICU", bedCode: "ICU-01", admittedAt: nowIso(-2100), chargedMinor: 280000},
+    {accountId: "ac100007-1111-4111-8111-000000000007", patientRef: P.fatoumata, encounterRef: "e0000004-2222-4222-8222-000000000004", visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "MAT-1", bedCode: "M-203", admittedAt: nowIso(-620), chargedMinor: 60000},
+    {accountId: "ac100008-1111-4111-8111-000000000008", patientRef: P.aissatou, encounterRef: "e0000008-2222-4222-8222-000000000008", visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "MED-A", bedCode: "A-102", admittedAt: nowIso(-940), chargedMinor: 45000},
+    {accountId: "ac100009-1111-4111-8111-000000000009", patientRef: P.mariama, encounterRef: "e0000006-2222-4222-8222-000000000006", visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "PED-1", bedCode: "P-102", admittedAt: nowIso(-420), chargedMinor: 45000},
+    {accountId: "ac100010-1111-4111-8111-000000000010", patientRef: P.nadine, encounterRef: "e0000010-2222-4222-8222-000000000010", visitRef: null, currency: "XAF", status: "OPEN", folioType: "INPATIENT_FOLIO", wardCode: "MAT-1", bedCode: "M-201", admittedAt: nowIso(-360), chargedMinor: 55000},
   ];
 
   const charges = [
-    {chargeId: "c1000001-1111-4111-8111-000000000001", accountId: accounts[0].accountId, patientRef: P.amadou, chargeCode: "IMG_SCAN", description: "Scanner / Imagerie diagnostique", quantity: 1, netMinor: 95000, taxMinor: 0, revenueAccountCode: "7062", currency: "XAF", status: "INVOICED", sourceKind: "IMAGING", sourceRef: "CT-2026-041", createdBy: "billing", version: 2},
-    {chargeId: "c1000002-1111-4111-8111-000000000002", accountId: accounts[0].accountId, patientRef: P.amadou, chargeCode: "HOSP_JOUR", description: "Hospitalisation standard (jour)", quantity: 2, netMinor: 90000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "INVOICED", sourceKind: "BED", sourceRef: "MED-A-104", createdBy: "billing", version: 2},
-    {chargeId: "c1000003-1111-4111-8111-000000000003", accountId: accounts[1].accountId, patientRef: P.aminata, chargeCode: "LAB_BILAN", description: "Bilan hématologie & biochimie", quantity: 2, netMinor: 70000, taxMinor: 0, revenueAccountCode: "7062", currency: "XAF", status: "INVOICED", sourceKind: "LAB_TEST", sourceRef: "LAB-8821", createdBy: "billing", version: 2},
-    {chargeId: "c1000004-1111-4111-8111-000000000004", accountId: accounts[1].accountId, patientRef: P.aminata, chargeCode: "PHARM_KIT", description: "Kit consommables & pharmacie (TVA)", quantity: 1, netMinor: 18868, taxMinor: 3632, revenueAccountCode: "7071", currency: "XAF", status: "INVOICED", sourceKind: "DISPENSE", sourceRef: "RX-4420", createdBy: "billing", version: 2},
-    {chargeId: "c1000005-1111-4111-8111-000000000005", accountId: accounts[2].accountId, patientRef: P.chidi, chargeCode: "HOSP_JOUR", description: "Hospitalisation standard (jour)", quantity: 7, netMinor: 315000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "INVOICED", sourceKind: "BED", sourceRef: "SURG-B-211", createdBy: "billing", version: 1},
-    {chargeId: "c1000006-1111-4111-8111-000000000006", accountId: accounts[2].accountId, patientRef: P.chidi, chargeCode: "CONS_SPEC", description: "Consultation spécialiste", quantity: 1, netMinor: 25000, taxMinor: 0, revenueAccountCode: "7061", currency: "XAF", status: "INVOICED", sourceKind: "CONSULTATION", sourceRef: "OPD-SPC-09", createdBy: "billing", version: 1},
-    {chargeId: "c1000007-1111-4111-8111-000000000007", accountId: accounts[3].accountId, patientRef: P.kwame, chargeCode: "CONS_SPEC", description: "Consultation spécialiste", quantity: 3, netMinor: 75000, taxMinor: 0, revenueAccountCode: "7061", currency: "XAF", status: "POSTED", sourceKind: "CONSULTATION", sourceRef: "OPD-SPC-14", createdBy: "billing", version: 1},
+    {chargeId: "c1000001-1111-4111-8111-000000000001", accountId: accounts[0].accountId, patientRef: P.amadou, chargeCode: "IMG_SCAN", description: "Scanner / Imagerie diagnostique", quantity: 1, netMinor: 95000, taxMinor: 0, revenueAccountCode: "7062", currency: "XAF", status: "INVOICED", wipPosted: false, sourceKind: "IMAGING", sourceRef: "CT-2026-041", createdBy: "billing", createdAt: nowIso(-2880), version: 2},
+    {chargeId: "c1000002-1111-4111-8111-000000000002", accountId: accounts[0].accountId, patientRef: P.amadou, chargeCode: "HOSP_JOUR", description: "Hospitalisation standard (jour)", quantity: 2, netMinor: 90000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "INVOICED", wipPosted: false, sourceKind: "BED", sourceRef: "MED-A-104", createdBy: "billing", createdAt: nowIso(-2880), version: 2},
+    {chargeId: "c1000003-1111-4111-8111-000000000003", accountId: accounts[1].accountId, patientRef: P.aminata, chargeCode: "LAB_BILAN", description: "Bilan hématologie & biochimie", quantity: 2, netMinor: 70000, taxMinor: 0, revenueAccountCode: "7062", currency: "XAF", status: "INVOICED", wipPosted: false, sourceKind: "LAB_TEST", sourceRef: "LAB-8821", createdBy: "billing", createdAt: nowIso(-1500), version: 2},
+    {chargeId: "c1000004-1111-4111-8111-000000000004", accountId: accounts[1].accountId, patientRef: P.aminata, chargeCode: "PHARM_KIT", description: "Kit consommables & pharmacie (TVA)", quantity: 1, netMinor: 18868, taxMinor: 3632, revenueAccountCode: "7071", currency: "XAF", status: "INVOICED", wipPosted: false, sourceKind: "DISPENSE", sourceRef: "RX-4420", createdBy: "billing", createdAt: nowIso(-1500), version: 2},
+    {chargeId: "c1000005-1111-4111-8111-000000000005", accountId: accounts[2].accountId, patientRef: P.chidi, chargeCode: "HOSP_JOUR", description: "Hospitalisation standard (jour)", quantity: 7, netMinor: 315000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "INVOICED", wipPosted: false, sourceKind: "BED", sourceRef: "SURG-B-211", createdBy: "billing", createdAt: nowIso(-1120), version: 1},
+    {chargeId: "c1000006-1111-4111-8111-000000000006", accountId: accounts[2].accountId, patientRef: P.chidi, chargeCode: "CONS_SPEC", description: "Consultation spécialiste", quantity: 1, netMinor: 25000, taxMinor: 0, revenueAccountCode: "7061", currency: "XAF", status: "INVOICED", wipPosted: false, sourceKind: "CONSULTATION", sourceRef: "OPD-SPC-09", createdBy: "billing", createdAt: nowIso(-1120), version: 1},
+    {chargeId: "c1000007-1111-4111-8111-000000000007", accountId: accounts[3].accountId, patientRef: P.kwame, chargeCode: "CONS_SPEC", description: "Consultation spécialiste", quantity: 3, netMinor: 75000, taxMinor: 0, revenueAccountCode: "7061", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "CONSULTATION", sourceRef: "OPD-SPC-14", createdBy: "billing", createdAt: nowIso(-180), version: 1},
+    // Live unbilled inpatient WIP charges (4181) across admitted patients
+    {chargeId: "c1000008-1111-4111-8111-000000000008", accountId: accounts[0].accountId, patientRef: P.amadou, chargeCode: "BED_STD", description: "Forfait journalier lit A-104 (MED-A · J3)", quantity: 1, netMinor: 45000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-AMADOU-BED3", createdBy: "ward-census", createdAt: nowIso(-240), version: 1},
+    {chargeId: "c1000009-1111-4111-8111-000000000009", accountId: accounts[0].accountId, patientRef: P.amadou, chargeCode: "ROUND_NURS", description: "Tour de salle infirmier · Clarisse Ndongo (RN)", quantity: 1, netMinor: 5000, taxMinor: 0, revenueAccountCode: "7061", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "WARD_ROUND", sourceRef: "WIP-AMADOU-RND1", createdBy: "Clarisse Ndongo (RN)", createdAt: nowIso(-135), version: 1},
+    {chargeId: "c1000010-1111-4111-8111-000000000010", accountId: accounts[0].accountId, patientRef: P.amadou, chargeCode: "EMAR_IV", description: "eMAR IV: Labetalol / Ceftriaxone 1 g IV", quantity: 1, netMinor: 7966, taxMinor: 1534, revenueAccountCode: "7071", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "EMAR_DOSE", sourceRef: "WIP-AMADOU-EMAR1", createdBy: "Clarisse Ndongo (RN)", createdAt: nowIso(-95), version: 1},
+    {chargeId: "c1000011-1111-4111-8111-000000000011", accountId: accounts[1].accountId, patientRef: P.aminata, chargeCode: "BED_STD", description: "Forfait journalier lit A-107 (MED-A · Sortie J2)", quantity: 1, netMinor: 45000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-AMINATA-BED2", createdBy: "ward-census", createdAt: nowIso(-190), version: 1},
+    {chargeId: "c1000012-1111-4111-8111-000000000012", accountId: accounts[1].accountId, patientRef: P.aminata, chargeCode: "ROUND_NURS", description: "Tour de salle & éducation sortie", quantity: 1, netMinor: 5000, taxMinor: 0, revenueAccountCode: "7061", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "WARD_ROUND", sourceRef: "WIP-AMINATA-RND1", createdBy: "Clarisse Ndongo (RN)", createdAt: nowIso(-55), version: 1},
+    {chargeId: "c1000013-1111-4111-8111-000000000013", accountId: accounts[2].accountId, patientRef: P.chidi, chargeCode: "BED_SURG", description: "Forfait journalier lit B-204 (SURG-B · Surveillance)", quantity: 1, netMinor: 65000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-CHIDI-BED8", createdBy: "ward-census", createdAt: nowIso(-150), version: 1},
+    {chargeId: "c1000014-1111-4111-8111-000000000014", accountId: accounts[2].accountId, patientRef: P.chidi, chargeCode: "ROUND_NURS", description: "Tour de salle post-opératoire B-204", quantity: 1, netMinor: 5000, taxMinor: 0, revenueAccountCode: "7061", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "WARD_ROUND", sourceRef: "WIP-CHIDI-RND1", createdBy: "Pauline Mbock (RN)", createdAt: nowIso(-50), version: 1},
+    {chargeId: "c1000015-1111-4111-8111-000000000015", accountId: accounts[3].accountId, patientRef: P.kwame, chargeCode: "BED_SURG", description: "Forfait journalier lit B-202 (SURG-B)", quantity: 1, netMinor: 65000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-KWAME-BED1", createdBy: "ward-census", createdAt: nowIso(-170), version: 1},
+    {chargeId: "c1000016-1111-4111-8111-000000000016", accountId: accounts[3].accountId, patientRef: P.kwame, chargeCode: "EMAR_IV", description: "eMAR IV: Paracetamol 1 g IV post-op", quantity: 1, netMinor: 7966, taxMinor: 1534, revenueAccountCode: "7071", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "EMAR_DOSE", sourceRef: "WIP-KWAME-EMAR1", createdBy: "Pauline Mbock (RN)", createdAt: nowIso(-140), version: 1},
+    {chargeId: "c1000017-1111-4111-8111-000000000017", accountId: accounts[4].accountId, patientRef: P.jean, chargeCode: "BED_ICU", description: "Séjour Réanimation ICU-02 (3 jours)", quantity: 3, netMinor: 420000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-JEAN-ICU3", createdBy: "ward-census", createdAt: nowIso(-430), version: 1},
+    {chargeId: "c1000018-1111-4111-8111-000000000018", accountId: accounts[4].accountId, patientRef: P.jean, chargeCode: "ROUND_MD", description: "Tour multidisciplinaire USI · Dr. M. Ndiaye", quantity: 1, netMinor: 15000, taxMinor: 0, revenueAccountCode: "7061", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "WARD_ROUND", sourceRef: "WIP-JEAN-RND1", createdBy: "Dr. M. Ndiaye", createdAt: nowIso(-75), version: 1},
+    {chargeId: "c1000019-1111-4111-8111-000000000019", accountId: accounts[4].accountId, patientRef: P.jean, chargeCode: "EMAR_IV", description: "eMAR IV: Piperacillin-Tazobactam 4.5 g IV", quantity: 1, netMinor: 7966, taxMinor: 1534, revenueAccountCode: "7071", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "EMAR_DOSE", sourceRef: "WIP-JEAN-EMAR1", createdBy: "Sonia Tchoumba (ICU RN)", createdAt: nowIso(-40), version: 1},
+    {chargeId: "c1000020-1111-4111-8111-000000000020", accountId: accounts[5].accountId, patientRef: P.ibrahim, chargeCode: "BED_ICU", description: "Séjour Réanimation ICU-01 (2 jours)", quantity: 2, netMinor: 280000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-IBRAHIM-ICU2", createdBy: "ward-census", createdAt: nowIso(-300), version: 1},
+    {chargeId: "c1000021-1111-4111-8111-000000000021", accountId: accounts[6].accountId, patientRef: P.fatoumata, chargeCode: "BED_MAT", description: "Forfait journalier Maternité M-203", quantity: 1, netMinor: 55000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-FATOUMATA-MAT1", createdBy: "ward-census", createdAt: nowIso(-220), version: 1},
+    {chargeId: "c1000022-1111-4111-8111-000000000022", accountId: accounts[6].accountId, patientRef: P.fatoumata, chargeCode: "ROUND_NURS", description: "Tour sage-femme M-203 · Hélène Foka", quantity: 1, netMinor: 5000, taxMinor: 0, revenueAccountCode: "7061", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "WARD_ROUND", sourceRef: "WIP-FATOUMATA-RND1", createdBy: "Hélène Foka (Midwife)", createdAt: nowIso(-130), version: 1},
+    {chargeId: "c1000023-1111-4111-8111-000000000023", accountId: accounts[7].accountId, patientRef: P.aissatou, chargeCode: "BED_STD", description: "Forfait journalier lit A-102 (MED-A)", quantity: 1, netMinor: 45000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-AISSATOU-BED1", createdBy: "ward-census", createdAt: nowIso(-180), version: 1},
+    {chargeId: "c1000024-1111-4111-8111-000000000024", accountId: accounts[8].accountId, patientRef: P.mariama, chargeCode: "BED_STD", description: "Forfait journalier Pédiatrie P-102", quantity: 1, netMinor: 45000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-MARIAMA-BED1", createdBy: "ward-census", createdAt: nowIso(-160), version: 1},
+    {chargeId: "c1000025-1111-4111-8111-000000000025", accountId: accounts[9].accountId, patientRef: P.nadine, chargeCode: "BED_MAT", description: "Forfait journalier Maternité M-201", quantity: 1, netMinor: 55000, taxMinor: 0, revenueAccountCode: "7063", currency: "XAF", status: "POSTED", wipPosted: true, sourceKind: "BED_DAY", sourceRef: "WIP-NADINE-MAT1", createdBy: "ward-census", createdAt: nowIso(-140), version: 1},
+  ];
+
+  // Patient Advance Deposits (4191)
+  const deposits = [
+    {
+      depositId: "dep00001-1111-4111-8111-000000000001",
+      accountId: accounts[4].accountId,
+      patientRef: P.jean,
+      receiptNumber: "DEP-2026-0401",
+      tenderCode: "MOBILE_MONEY",
+      externalRef: "MTN-CM-771029",
+      amountMinor: 250000,
+      appliedMinor: 0,
+      currency: "XAF",
+      note: "Provision admission Réanimation ICU-02",
+      status: "CONFIRMED",
+      collectedBy: "Guichet Principal 01",
+      issuedAt: nowIso(-4200),
+    },
+    {
+      depositId: "dep00002-1111-4111-8111-000000000002",
+      accountId: accounts[2].accountId,
+      patientRef: P.chidi,
+      receiptNumber: "DEP-2026-0402",
+      tenderCode: "BANK_TRANSFER",
+      externalRef: "VIR-BICEC-99102",
+      amountMinor: 150000,
+      appliedMinor: 0,
+      currency: "XAF",
+      note: "Provision bloc & séjour chirurgie SURG-B",
+      status: "CONFIRMED",
+      collectedBy: "Guichet Principal 01",
+      issuedAt: nowIso(-1100),
+    },
   ];
 
   const invoices = [
@@ -502,10 +587,10 @@ function buildInitialState() {
       accountName: "Mobile Money (MTN / Orange Money)",
       periodLabel: "2026-04",
       statementDate: nowIso(0),
-      statementEndingMinor: 120000,
-      bookBalanceMinor: 120000,
+      statementEndingMinor: 370000,
+      bookBalanceMinor: 370000,
       differenceMinor: 0,
-      clearedEntryIds: ["je-005"],
+      clearedEntryIds: ["je-006", "je-010"],
       status: "OPEN",
       closedAt: null,
     },
@@ -627,6 +712,48 @@ function buildInitialState() {
         {accountCode: "422", label: "Personnel — Rémunérations dues", debitMinor: 0, creditMinor: 980000},
       ],
     },
+    {
+      entryId: "je-009",
+      entryNumber: "VT-2026-0825",
+      journalCode: "VT",
+      postedAt: nowIso(-120),
+      reference: "WIP-HOSP-2026",
+      label: "En-cours hospitalisation patients admis (journées, tours & eMAR)",
+      currency: "XAF",
+      lines: [
+        {accountCode: "4181", label: "Clients — Factures à établir (En-cours)", debitMinor: 1258500, creditMinor: 0},
+        {accountCode: "7063", label: "Hospitalisation & séjours en cours", debitMinor: 0, creditMinor: 1120000},
+        {accountCode: "7061", label: "Consultations & tours de salle en cours", debitMinor: 0, creditMinor: 110000},
+        {accountCode: "7071", label: "Administrations eMAR HT en cours", debitMinor: 0, creditMinor: 23898},
+        {accountCode: "4432", label: "TVA facturée sur eMAR", debitMinor: 0, creditMinor: 4602},
+      ],
+    },
+    {
+      entryId: "je-010",
+      entryNumber: "BQ-2026-0412",
+      journalCode: "BQ",
+      postedAt: nowIso(-4200),
+      reference: "DEP-2026-0401",
+      label: "Avance patient hospitalisé #DEP-2026-0401 — Jean-Baptiste Kouassi",
+      currency: "XAF",
+      lines: [
+        {accountCode: "5311", label: "Mobile Money (Provision USI)", debitMinor: 250000, creditMinor: 0},
+        {accountCode: "4191", label: "Patient Kouassi — Avances reçues", debitMinor: 0, creditMinor: 250000},
+      ],
+    },
+    {
+      entryId: "je-011",
+      entryNumber: "BQ-2026-0413",
+      journalCode: "BQ",
+      postedAt: nowIso(-1100),
+      reference: "DEP-2026-0402",
+      label: "Avance patient hospitalisé #DEP-2026-0402 — Chidi Okafor",
+      currency: "XAF",
+      lines: [
+        {accountCode: "5211", label: "Banque BICEC (Provision Chirurgie)", debitMinor: 150000, creditMinor: 0},
+        {accountCode: "4191", label: "Patient Okafor — Avances reçues", debitMinor: 0, creditMinor: 150000},
+      ],
+    },
   ];
 
   const printDocuments = new Map();
@@ -648,6 +775,7 @@ function buildInitialState() {
     charges,
     invoices,
     payments,
+    deposits,
     shifts,
     disputes,
     refunds,
@@ -669,6 +797,18 @@ function buildInitialState() {
       currency: pay.currency,
       issuedAt: pay.issuedAt,
       status: pay.status === "FAILED" ? "CANCELLED" : "VALID",
+    });
+  }
+  for (const dep of deposits) {
+    registerIssuedDocument(st, {
+      docNumber: dep.receiptNumber,
+      docCode: "DOC-M19-05",
+      title: `Accusé de réception d'avance ${dep.receiptNumber}`,
+      counterparty: PATIENT_LABELS[dep.patientRef] || "Patient",
+      amountMinor: dep.amountMinor,
+      currency: dep.currency,
+      issuedAt: dep.issuedAt,
+      status: "VALID",
     });
   }
   for (const inv of invoices) {
@@ -1194,27 +1334,39 @@ export function handleM19Get(path, url, jsonRes) {
     const id = accClr[1].toLowerCase();
     const acc = st.accounts.find((a) => a.accountId === id);
     if (!acc) return jsonRes({error: "notfound"}, 404);
-    const accInvs = st.invoices.filter((i) => i.accountId === id && i.status !== "CANCELLED");
-    const obligationMinor = accInvs.reduce((s, i) => s + Number(i.totalMinor || 0), 0) || acc.chargedMinor;
-    const insuredMinor = accInvs.reduce((s, i) => s + Number(i.payerAllocatedMinor || 0), 0);
-    const outstandingMinor = accInvs.reduce((s, i) => s + Number(i.patientDueMinor || 0), 0);
-    const confirmedMinor = Math.max(0, obligationMinor - insuredMinor - outstandingMinor);
+    const m = computeAccountMetrics(st, acc);
     const unverifiedPayments = st.payments.filter((p) => p.patientRef === acc.patientRef && !p.verified);
-    const covs = st.coverages.filter((c) => c.accountId === id);
-    const hasApprovedCov = covs.some((c) => c.status === "APPROVED");
-    const state = outstandingMinor === 0 ? "PAID" : hasApprovedCov ? "CREDIT" : confirmedMinor > 0 ? "PARTIAL" : insuredMinor > 0 && outstandingMinor === 0 ? "INSURED" : "UNPAID";
+    const state =
+      m.netPayableMinor === 0 && m.grossCareMinor === 0
+        ? "NO_CHARGE"
+        : m.netPayableMinor === 0
+          ? "PAID"
+          : m.hasApprovedCoverage
+            ? "CREDIT"
+            : m.confirmedMinor > 0 || m.depositsHeldMinor > 0
+              ? "PARTIAL"
+              : m.insuredMinor > 0 && m.netPayableMinor === 0
+                ? "INSURED"
+                : "UNPAID";
     return jsonRes({
       state,
-      cleared: outstandingMinor === 0 || hasApprovedCov,
+      cleared: m.cleared,
       currency: acc.currency,
-      obligationMinor,
-      confirmedMinor,
-      insuredMinor,
+      obligationMinor: m.billedTotalMinor,
+      unbilledWipMinor: m.unbilledWipMinor,
+      grossCareMinor: m.grossCareMinor,
+      confirmedMinor: m.confirmedMinor,
+      insuredMinor: m.insuredMinor,
+      depositsTotalMinor: m.depositsTotalMinor,
+      depositsAppliedMinor: m.depositsAppliedMinor,
+      depositsHeldMinor: m.depositsHeldMinor,
       unverifiedMinor: unverifiedPayments.reduce((s, p) => s + p.amountMinor, 0),
-      outstandingMinor,
+      outstandingMinor: m.billedDueMinor,
+      netPayableMinor: m.netPayableMinor,
+      netCreditRemainingMinor: m.netCreditRemainingMinor,
       visitRef: acc.visitRef,
       unverifiedPayments,
-      coverages: covs,
+      coverages: m.coverages,
     });
   }
   const accDet = /^accounts\/([0-9a-f-]{36})$/i.exec(sub);
@@ -1222,10 +1374,17 @@ export function handleM19Get(path, url, jsonRes) {
     const id = accDet[1].toLowerCase();
     const acc = st.accounts.find((a) => a.accountId === id);
     if (!acc) return jsonRes({error: "notfound"}, 404);
+    const metrics = computeAccountMetrics(st, acc);
+    const bedInfo = findActiveBedForPatient(acc.patientRef);
     return jsonRes({
       ...acc,
+      patientName: PATIENT_LABELS[acc.patientRef] || acc.patientName || "Patient",
+      bedInfo,
+      metrics,
       charges: st.charges.filter((c) => c.accountId === id),
       invoices: st.invoices.filter((i) => i.accountId === id),
+      deposits: (st.deposits || []).filter((d) => d.accountId === id),
+      coverages: metrics.coverages,
     });
   }
 
@@ -1285,6 +1444,103 @@ export function handleM19Get(path, url, jsonRes) {
       })
       .filter((i) => !cat || cat === "ALL" || i.orderCategory === cat);
     return jsonRes({total: openInvoices.length, items: openInvoices});
+  }
+  if (sub === "worklists/patient-debt") {
+    const filter = (url.searchParams.get("kind") || "ALL").trim().toUpperCase();
+    const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+    const rows = st.accounts
+      .map((acc) => {
+        const m = computeAccountMetrics(st, acc);
+        const bedInfo = findActiveBedForPatient(acc.patientRef);
+        const patientName = PATIENT_LABELS[acc.patientRef] || acc.patientName || "Patient";
+        const isAdmitted = Boolean(bedInfo);
+        const ward = bedInfo?.wardCode || acc.wardCode || null;
+        const bed = bedInfo?.bed || acc.bedCode || null;
+        const chargesList = st.charges.filter((c) => c.accountId === acc.accountId && c.status !== "REVERSED");
+        const latestCharge = chargesList[0] || null;
+        return {
+          accountId: acc.accountId,
+          patientRef: acc.patientRef,
+          patientName,
+          encounterRef: acc.encounterRef,
+          currency: acc.currency,
+          status: acc.status,
+          folioType: acc.folioType || (isAdmitted ? "INPATIENT_FOLIO" : "OUTPATIENT"),
+          isAdmitted,
+          wardCode: ward,
+          bedCode: bed,
+          acuity: bedInfo?.acuity || null,
+          assignedAt: bedInfo?.assignedAt || acc.admittedAt || null,
+          dischargeProposed: Boolean(bedInfo?.dischargeProposed),
+          unbilledWipMinor: m.unbilledWipMinor,
+          unbilledCount: m.unbilledCount,
+          billedTotalMinor: m.billedTotalMinor,
+          billedDueMinor: m.billedDueMinor,
+          insuredMinor: m.insuredMinor,
+          depositsTotalMinor: m.depositsTotalMinor,
+          depositsHeldMinor: m.depositsHeldMinor,
+          depositsAppliedMinor: m.depositsAppliedMinor,
+          grossCareMinor: m.grossCareMinor,
+          netPayableMinor: m.netPayableMinor,
+          netCreditRemainingMinor: m.netCreditRemainingMinor,
+          cleared: m.cleared,
+          hasApprovedCoverage: m.hasApprovedCoverage,
+          latestCareAt: latestCharge?.createdAt || bedInfo?.assignedAt || null,
+          latestCareLabel: latestCharge?.description || null,
+          chargeBreakdown: {
+            BED_DAY: chargesList.filter((c) => c.sourceKind === "BED_DAY" || c.sourceKind === "BED").reduce((s, c) => s + c.netMinor + (c.taxMinor || 0), 0),
+            WARD_ROUND: chargesList.filter((c) => c.sourceKind === "WARD_ROUND").reduce((s, c) => s + c.netMinor + (c.taxMinor || 0), 0),
+            EMAR_DOSE: chargesList.filter((c) => c.sourceKind === "EMAR_DOSE").reduce((s, c) => s + c.netMinor + (c.taxMinor || 0), 0),
+            CLINICAL: chargesList.filter((c) => !["BED_DAY", "BED", "WARD_ROUND", "EMAR_DOSE"].includes(c.sourceKind)).reduce((s, c) => s + c.netMinor + (c.taxMinor || 0), 0),
+          },
+        };
+      })
+      .filter((row) => {
+        if (filter === "INPATIENTS" && !row.isAdmitted) return false;
+        if (filter === "UNCLEARED" && (row.netPayableMinor <= 0 || row.cleared)) return false;
+        if (filter === "OVER_CREDIT" && row.netCreditRemainingMinor <= 0) return false;
+        if (q && !`${row.patientName} ${row.wardCode || ""} ${row.bedCode || ""} ${row.accountId}`.toLowerCase().includes(q)) return false;
+        return true;
+      })
+      .sort((a, b) => Number(b.isAdmitted) - Number(a.isAdmitted) || b.netPayableMinor - a.netPayableMinor || b.unbilledWipMinor - a.unbilledWipMinor);
+
+    const allRows = st.accounts.map((acc) => ({
+      acc,
+      m: computeAccountMetrics(st, acc),
+      admitted: Boolean(findActiveBedForPatient(acc.patientRef)),
+    }));
+    const summary = {
+      totalAccounts: allRows.length,
+      admittedCount: allRows.filter((x) => x.admitted).length,
+      totalWipMinor: allRows.reduce((s, x) => s + x.m.unbilledWipMinor, 0),
+      totalBilledDueMinor: allRows.reduce((s, x) => s + x.m.billedDueMinor, 0),
+      totalDepositsHeldMinor: allRows.reduce((s, x) => s + x.m.depositsHeldMinor, 0),
+      totalNetOutstandingMinor: allRows.reduce((s, x) => s + x.m.netPayableMinor, 0),
+      unclearInpatientCount: allRows.filter((x) => x.admitted && !x.m.cleared).length,
+    };
+    return jsonRes({currency: "XAF", summary, items: rows});
+  }
+  const folioDet = /^folios\/([0-9a-f-]{36})$/i.exec(sub);
+  if (folioDet) {
+    const id = folioDet[1].toLowerCase();
+    const acc = st.accounts.find((a) => a.accountId === id);
+    if (!acc) return jsonRes({error: "notfound"}, 404);
+    const metrics = computeAccountMetrics(st, acc);
+    const bedInfo = findActiveBedForPatient(acc.patientRef);
+    return jsonRes({
+      ...acc,
+      patientName: PATIENT_LABELS[acc.patientRef] || acc.patientName || "Patient",
+      bedInfo,
+      metrics,
+      charges: st.charges.filter((c) => c.accountId === id),
+      invoices: st.invoices.filter((i) => i.accountId === id),
+      deposits: (st.deposits || []).filter((d) => d.accountId === id),
+      payments: st.payments.filter((p) => p.patientRef === acc.patientRef),
+      coverages: metrics.coverages,
+    });
+  }
+  if (sub === "deposits") {
+    return jsonRes(st.deposits || []);
   }
   if (sub === "worklists/uninvoiced") {
     const posted = st.charges.filter((c) => c.status === "POSTED" || c.status === "CALCULATED").map((c) => ({
@@ -1418,6 +1674,7 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
       totalMinor,
       payerAllocatedMinor: 0,
       patientDueMinor: totalMinor,
+      depositAppliedMinor: 0,
       issuedAt: nowIso(0),
       dueDate: nowIso(20160),
       createdBy: actor,
@@ -1431,6 +1688,7 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
         quantity: c.quantity,
         netMinor: c.netMinor,
         taxMinor: c.taxMinor || 0,
+        wipPosted: Boolean(c.wipPosted),
       })),
       allocations: [],
     };
@@ -1543,39 +1801,7 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
     const op = invAct[2];
     if (op === "issue") {
       if (inv.status !== "DRAFT") return jsonRes({error: "invalid_state"}, 409);
-      const n = nextSeq(st);
-      inv.status = "ISSUED";
-      inv.invoiceNumber = `INV-2026-${String(n).padStart(4, "0")}`;
-      inv.issuedAt = nowIso(0);
-      inv.version += 1;
-      registerIssuedDocument(st, {
-        docNumber: inv.invoiceNumber,
-        docCode: "P10",
-        title: `Facture normalisée ${inv.invoiceNumber}`,
-        counterparty: PATIENT_LABELS[inv.patientRef] || "Patient",
-        amountMinor: inv.totalMinor,
-        currency: inv.currency,
-        issuedAt: inv.issuedAt,
-        status: "VALID",
-      });
-      // Post SYSCOHADA VT double-entry
-      const lines = [
-        ...(inv.patientDueMinor > 0 ? [{accountCode: "4111", label: `Client ${PATIENT_LABELS[inv.patientRef] || "Patient"}`, debitMinor: inv.patientDueMinor, creditMinor: 0}] : []),
-        ...(inv.payerAllocatedMinor > 0 ? [{accountCode: "4118", label: "Part assureur tiers-payant", debitMinor: inv.payerAllocatedMinor, creditMinor: 0}] : []),
-      ];
-      for (const ln of inv.lines) {
-        lines.push({accountCode: ln.revenueAccountCode || "7061", label: ln.description, debitMinor: 0, creditMinor: ln.netMinor});
-      }
-      if (inv.taxMinor > 0) {
-        lines.push({accountCode: "4432", label: "TVA facturée", debitMinor: 0, creditMinor: inv.taxMinor});
-      }
-      postJournalEntry(st, {
-        journalCode: "VT",
-        reference: inv.invoiceNumber,
-        label: `Émission facture ${inv.invoiceNumber} — ${PATIENT_LABELS[inv.patientRef] || "Patient"}`,
-        currency: inv.currency,
-        lines,
-      });
+      issueInvoiceAndReclassify(st, inv);
       return jsonRes(inv, 200);
     }
     if (op === "cancel") {
@@ -2184,18 +2410,62 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
     return jsonRes(doc, 201);
   }
 
+  const printDeposit = /^print\/deposits\/([0-9a-f-]{36})$/i.exec(sub);
+  if (printDeposit) {
+    const dep = (st.deposits || []).find((d) => d.depositId === printDeposit[1].toLowerCase());
+    if (!dep) return jsonRes({error: "notfound"}, 404);
+    const tpl = st.printTemplates.find((t) => t.docCode === "DOC-M19-05") || st.printTemplates[0];
+    const counterparty = PATIENT_LABELS[dep.patientRef] || "Patient";
+    const doc = registerPrintDoc(
+      st,
+      `dep-${dep.depositId.slice(0, 4)}`,
+      {
+        docNumber: dep.receiptNumber,
+        docCode: "DOC-M19-05",
+        title: `Accusé de réception d'avance ${dep.receiptNumber}`,
+        counterparty,
+        amountMinor: dep.amountMinor,
+        currency: dep.currency,
+        issuedAt: dep.issuedAt,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
+        official: true,
+      },
+      ({copyNo, duplicate, issued}) =>
+        renderHtmlPrint({
+          title: `REÇU D'AVANCE / PROVISION N° ${dep.receiptNumber}`,
+          subtitle: `Dossier hospitalier : ${dep.accountId.slice(0, 13)} · Date : ${String(dep.issuedAt).slice(0, 10)}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: true,
+          issuer: tpl,
+          metaHtml: `<div><strong>Patient :</strong> ${escapeHtml(counterparty)}</div><div><strong>Mode :</strong> ${escapeHtml(dep.tenderCode)}</div><div><strong>Réf. :</strong> ${escapeHtml(dep.externalRef || dep.receiptNumber)}</div><div><strong>Compte OHADA :</strong> 4191 (Avance)</div>`,
+          rowsHtml: `<table><thead><tr><th>Libellé de la provision</th><th>Mode</th><th>Référence</th><th class="num">Montant versé</th></tr></thead>
+            <tbody><tr><td>${escapeHtml(dep.note || "Provision sur séjour hospitalier")}</td><td>${escapeHtml(dep.tenderCode)}</td><td>${escapeHtml(dep.externalRef || dep.receiptNumber)}</td><td class="num">${fmtMoney(st, dep.amountMinor, dep.currency)}</td></tr></tbody></table>`,
+          totalsHtml: `<div><span>Avance encaissée (4191)</span><span>${fmtMoney(st, dep.amountMinor, dep.currency)}</span></div>
+            <div><span>Déjà imputé sur factures</span><span>${fmtMoney(st, dep.appliedMinor || 0, dep.currency)}</span></div>
+            <div class="grand"><span>Crédit disponible sur folio</span><span>${fmtMoney(st, Math.max(0, dep.amountMinor - (dep.appliedMinor || 0)), dep.currency)}</span></div>`,
+        }),
+    );
+    return jsonRes(doc, 201);
+  }
+
   const printAccountStmt = /^print\/accounts\/([0-9a-f-]{36})\/statement$/i.exec(sub);
   if (printAccountStmt) {
     const id = printAccountStmt[1].toLowerCase();
     const acc = st.accounts.find((a) => a.accountId === id);
     if (!acc) return jsonRes({error: "notfound"}, 404);
     const tpl = st.printTemplates.find((t) => t.docCode === "P10");
+    const m = computeAccountMetrics(st, acc);
     const accInvs = st.invoices.filter((i) => i.accountId === id && i.status !== "CANCELLED");
+    const accWip = st.charges.filter((c) => c.accountId === id && (c.status === "POSTED" || c.status === "CALCULATED"));
+    const accDeps = (st.deposits || []).filter((d) => d.accountId === id && d.status === "CONFIRMED");
     const accPays = st.payments.filter((p) => p.patientRef === acc.patientRef && p.status !== "FAILED");
-    const totalBilled = accInvs.reduce((s, i) => s + Number(i.totalMinor || 0), 0) || Number(acc.chargedMinor || 0);
-    const totalInsured = accInvs.reduce((s, i) => s + Number(i.payerAllocatedMinor || 0), 0);
-    const patientBalance = accInvs.reduce((s, i) => s + Number(i.patientDueMinor || 0), 0);
-    const totalPaid = Math.max(0, totalBilled - totalInsured - patientBalance);
+    const bedInfo = findActiveBedForPatient(acc.patientRef);
     const docNumber = `REL-${acc.accountId.slice(0, 8).toUpperCase()}`;
     const counterparty = PATIENT_LABELS[acc.patientRef] || "Patient";
     const issuedAt = nowIso(0);
@@ -2207,7 +2477,7 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
         docCode: "DOC-M19-07",
         title: `Relevé de compte patient ${docNumber}`,
         counterparty,
-        amountMinor: patientBalance,
+        amountMinor: m.netPayableMinor,
         currency: acc.currency,
         issuedAt,
         issuerName: tpl?.issuerName,
@@ -2216,10 +2486,12 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
       },
       ({copyNo, duplicate, issued}) => {
         const invRows = accInvs.map((i) => `<tr><td>${escapeHtml(String(i.issuedAt || "").slice(0, 10))}</td><td>Facture ${escapeHtml(i.invoiceNumber || i.invoiceId.slice(0, 8))} (${escapeHtml(i.status)})</td><td class="num">${fmtMoney(st, i.totalMinor, i.currency)}</td><td class="num">—</td></tr>`);
+        const wipRows = accWip.map((c) => `<tr><td>${escapeHtml(String(c.createdAt || issuedAt).slice(0, 10))}</td><td>[En-cours 4181 · ${escapeHtml(c.sourceKind)}] ${escapeHtml(c.description)} (×${c.quantity})</td><td class="num">${fmtMoney(st, Number(c.netMinor) + Number(c.taxMinor || 0), c.currency)}</td><td class="num">—</td></tr>`);
+        const depRows = accDeps.map((d) => `<tr><td>${escapeHtml(String(d.issuedAt || "").slice(0, 10))}</td><td>Avance / Provision ${escapeHtml(d.receiptNumber)} (${escapeHtml(d.tenderCode)}) [4191]</td><td class="num">—</td><td class="num">${fmtMoney(st, d.amountMinor, d.currency)}</td></tr>`);
         const payRows = accPays.map((p) => `<tr><td>${escapeHtml(String(p.issuedAt || "").slice(0, 10))}</td><td>Paiement ${escapeHtml(p.receiptNumber)} (${escapeHtml(p.tenderCode)})</td><td class="num">—</td><td class="num">${fmtMoney(st, p.amountMinor, p.currency)}</td></tr>`);
         return renderHtmlPrint({
-          title: `RELEVÉ DE COMPTE PATIENT N° ${docNumber}`,
-          subtitle: `Patient : ${counterparty} · Dossier : ${acc.accountId.slice(0, 13)} · Édité le ${issuedAt.slice(0, 10)}`,
+          title: `RELEVÉ & FOLIO PATIENT N° ${docNumber}`,
+          subtitle: `Patient : ${counterparty}${bedInfo ? ` · Service ${bedInfo.wardCode} · Lit ${bedInfo.bed}` : ""} · Édité le ${issuedAt.slice(0, 10)}`,
           docNumber: issued.docNumber,
           docCode: issued.docCode,
           signature: issued.signature,
@@ -2228,13 +2500,15 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
           duplicate,
           official: true,
           issuer: tpl,
-          metaHtml: `<div><strong>Patient :</strong> ${escapeHtml(counterparty)}</div><div><strong>Statut compte :</strong> ${escapeHtml(acc.status)}</div><div><strong>Devise :</strong> ${escapeHtml(acc.currency)}</div>`,
-          rowsHtml: `<table><thead><tr><th style="width:92px">Date</th><th>Opération (Factures & Paiements)</th><th class="num">Débit</th><th class="num">Crédit</th></tr></thead>
-            <tbody>${invRows.concat(payRows).join("") || `<tr><td colspan="4">Aucune écriture sur ce compte.</td></tr>`}</tbody></table>`,
-          totalsHtml: `<div><span>Total facturé</span><span>${fmtMoney(st, totalBilled, acc.currency)}</span></div>
-            <div><span>Prise en charge assureurs</span><span>${fmtMoney(st, totalInsured, acc.currency)}</span></div>
-            <div><span>Total paiements reçus</span><span>${fmtMoney(st, totalPaid, acc.currency)}</span></div>
-            <div class="grand"><span>Solde patient restant dû</span><span>${fmtMoney(st, patientBalance, acc.currency)}</span></div>`,
+          metaHtml: `<div><strong>Patient :</strong> ${escapeHtml(counterparty)}</div><div><strong>Type dossier :</strong> ${escapeHtml(acc.folioType || "STANDARD")}</div><div><strong>Lit / Unité :</strong> ${escapeHtml(bedInfo ? `${bedInfo.wardCode} / ${bedInfo.bed}` : "Externe")}</div><div><strong>Devise :</strong> ${escapeHtml(acc.currency)}</div>`,
+          rowsHtml: `<table><thead><tr><th style="width:92px">Date</th><th>Opération (Factures, En-cours 4181, Avances 4191 & Paiements)</th><th class="num">Débit (Soins)</th><th class="num">Crédit (Reçus)</th></tr></thead>
+            <tbody>${invRows.concat(wipRows, depRows, payRows).join("") || `<tr><td colspan="4">Aucune écriture sur ce compte.</td></tr>`}</tbody></table>`,
+          totalsHtml: `<div><span>Soins facturés (4111/4118)</span><span>${fmtMoney(st, m.billedTotalMinor, acc.currency)}</span></div>
+            <div><span>Soins en cours non facturés (WIP 4181)</span><span>${fmtMoney(st, m.unbilledWipMinor, acc.currency)}</span></div>
+            <div><span>Prise en charge assureurs</span><span>- ${fmtMoney(st, m.insuredMinor, acc.currency)}</span></div>
+            <div><span>Avances disponibles (4191)</span><span>- ${fmtMoney(st, m.depositsHeldMinor, acc.currency)}</span></div>
+            <div><span>Paiements & acomptes déjà réglés</span><span>- ${fmtMoney(st, m.confirmedMinor + m.depositsAppliedMinor, acc.currency)}</span></div>
+            <div class="grand"><span>Solde net patient à régler</span><span>${fmtMoney(st, m.netPayableMinor, acc.currency)}</span></div>`,
         });
       },
     );
@@ -2568,12 +2842,449 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
     return jsonRes(row, 200);
   }
 
+  // Inpatient Folio Actions: Deposits (4191), Interim Bill (4181 -> 4111), Manual Bed-Day Accrual & Midnight Census
+  const folioDepMatch = /^folios\/([0-9a-f-]{36})\/deposits$/i.exec(sub);
+  if (folioDepMatch) {
+    const acc = st.accounts.find((a) => a.accountId === folioDepMatch[1].toLowerCase());
+    if (!acc) return jsonRes({error: "notfound"}, 404);
+    const amt = Math.round(Number(body.amountMinor || 0));
+    const tender = String(body.tenderCode || "CASH").toUpperCase();
+    if (amt <= 0) return jsonRes({error: "amount_too_large"}, 422);
+    const openShift = st.shifts.find((s) => s.status === "OPEN" && s.currency === acc.currency);
+    if (tender === "CASH" && !openShift) {
+      return jsonRes({error: "open_shift_required"}, 409);
+    }
+    if (tender === "CASH" && openShift) {
+      openShift.cashCollectedMinor = (openShift.cashCollectedMinor || 0) + amt;
+      openShift.expectedCashMinor = Number(openShift.expectedCashMinor || 0) + amt;
+    }
+    const n = nextSeq(st);
+    const dep = {
+      depositId: makeUuid("dp200000", n),
+      accountId: acc.accountId,
+      patientRef: acc.patientRef,
+      receiptNumber: `DEP-2026-${String(n).padStart(4, "0")}`,
+      tenderCode: tender,
+      externalRef: body.externalRef || undefined,
+      amountMinor: amt,
+      appliedMinor: 0,
+      currency: acc.currency,
+      note: String(body.note || "").trim() || "Avance / Provision hospitalisation",
+      status: "CONFIRMED",
+      collectedBy: actor,
+      issuedAt: nowIso(0),
+    };
+    st.deposits = st.deposits || [];
+    st.deposits.unshift(dep);
+    registerIssuedDocument(st, {
+      docNumber: dep.receiptNumber,
+      docCode: "DOC-M19-05",
+      title: `Accusé de réception d'avance ${dep.receiptNumber}`,
+      counterparty: PATIENT_LABELS[acc.patientRef] || "Patient",
+      amountMinor: dep.amountMinor,
+      currency: dep.currency,
+      issuedAt: dep.issuedAt,
+      status: "VALID",
+    });
+    const tt = st.tenderTypes.find((t) => t.code === tender);
+    const debitAcc = tt?.ledgerAccountCode || (tender === "CASH" ? "5711" : tender === "MOBILE_MONEY" ? "5311" : "5211");
+    postJournalEntry(st, {
+      journalCode: tender === "CASH" ? "CA" : "BQ",
+      reference: dep.receiptNumber,
+      label: `Avance patient #${dep.receiptNumber} (${tender}) — ${PATIENT_LABELS[acc.patientRef] || "Patient"}`,
+      currency: acc.currency,
+      lines: [
+        {accountCode: debitAcc, label: `Encaissement avance ${tender}`, debitMinor: amt, creditMinor: 0},
+        {accountCode: "4191", label: `Client ${PATIENT_LABELS[acc.patientRef] || "Patient"} — Avance reçue`, debitMinor: 0, creditMinor: amt},
+      ],
+    });
+    return jsonRes({deposit: dep, metrics: computeAccountMetrics(st, acc)}, 201);
+  }
+
+  const folioInterimMatch = /^folios\/([0-9a-f-]{36})\/interim-bill$/i.exec(sub);
+  if (folioInterimMatch) {
+    const id = folioInterimMatch[1].toLowerCase();
+    const acc = st.accounts.find((a) => a.accountId === id);
+    if (!acc) return jsonRes({error: "notfound"}, 404);
+    const postable = st.charges.filter((c) => c.accountId === id && (c.status === "POSTED" || c.status === "CALCULATED"));
+    if (postable.length === 0) return jsonRes({error: "no_postable_charges"}, 409);
+    const n = nextSeq(st);
+    const subtotalMinor = postable.reduce((s, c) => s + Number(c.netMinor), 0);
+    const taxMinor = postable.reduce((s, c) => s + Number(c.taxMinor || 0), 0);
+    const totalMinor = subtotalMinor + taxMinor;
+    const inv = {
+      invoiceId: makeUuid("in100000", n),
+      accountId: id,
+      invoiceNumber: `PROV-2026-${n}`,
+      patientRef: acc.patientRef,
+      status: "DRAFT",
+      orderCategory: "INPATIENT_INTERIM",
+      orderSummary: `Facture intermédiaire séjour (${postable.length} actes)`,
+      currency: acc.currency,
+      subtotalMinor,
+      taxMinor,
+      totalMinor,
+      payerAllocatedMinor: 0,
+      patientDueMinor: totalMinor,
+      depositAppliedMinor: 0,
+      issuedAt: nowIso(0),
+      dueDate: nowIso(1440),
+      createdBy: actor,
+      version: 1,
+      disputeOpen: false,
+      lines: postable.map((c, idx) => ({
+        lineNo: idx + 1,
+        chargeCode: c.chargeCode,
+        revenueAccountCode: c.revenueAccountCode || "7063",
+        description: c.description || c.chargeCode,
+        quantity: c.quantity,
+        netMinor: c.netMinor,
+        taxMinor: c.taxMinor || 0,
+        wipPosted: Boolean(c.wipPosted),
+      })),
+      allocations: [],
+    };
+    for (const c of postable) c.status = "INVOICED";
+    st.invoices.unshift(inv);
+    issueInvoiceAndReclassify(st, inv);
+    return jsonRes({invoice: inv, metrics: computeAccountMetrics(st, acc)}, 201);
+  }
+
+  const folioBedMatch = /^folios\/([0-9a-f-]{36})\/bed-accrual$/i.exec(sub);
+  if (folioBedMatch) {
+    const acc = st.accounts.find((a) => a.accountId === folioBedMatch[1].toLowerCase());
+    if (!acc) return jsonRes({error: "notfound"}, 404);
+    const bedInfo = findActiveBedForPatient(acc.patientRef);
+    const wardCode = String(body.wardCode || bedInfo?.wardCode || acc.wardCode || "MED-A").toUpperCase();
+    const bedCode = String(body.bedCode || bedInfo?.bed || acc.bedCode || "LIT").toUpperCase();
+    const qty = Math.max(1, Math.min(30, Number(body.quantity || 1)));
+    const chargeCode = bedChargeCodeForWard(wardCode);
+    const n = nextSeq(st);
+    const res = accrueInpatientClinicalEvent({
+      patientRef: acc.patientRef,
+      encounterRef: acc.encounterRef,
+      wardCode,
+      bedCode,
+      chargeCode,
+      sourceKind: "BED_DAY",
+      sourceRef: `BEDDAY-${acc.accountId.slice(0, 8)}-${n}`,
+      description: `Forfait journalier lit ${bedCode} (${wardCode})`,
+      quantity: qty,
+      actor,
+    });
+    return jsonRes(res, 201);
+  }
+
+  if (sub === "folios/census-accrue") {
+    const wardSt = globalThis.__medicuriaWardStateV2;
+    const occupied = (wardSt?.beds || []).filter((b) => b.status === "IN_SERVICE" && b.assignmentId && b.patientId);
+    const nBatch = nextSeq(st);
+    const posted = [];
+    for (const bed of occupied) {
+      const ward = (wardSt?.wards || []).find((w) => w.wardId === bed.wardId);
+      const wardCode = ward?.ward || "MED-A";
+      const chargeCode = bedChargeCodeForWard(wardCode);
+      const res = accrueInpatientClinicalEvent({
+        patientRef: bed.patientId,
+        encounterRef: bed.encounterId,
+        wardCode,
+        bedCode: bed.bed,
+        chargeCode,
+        sourceKind: "BED_DAY",
+        sourceRef: `CENSUS-${nBatch}-${bed.bedId.slice(0, 8)}`,
+        description: `Forfait journalier nuitée · ${bed.bed} (${wardCode})`,
+        quantity: 1,
+        actor,
+      });
+      if (res?.charge) posted.push(res.charge);
+    }
+    return jsonRes({batch: nBatch, accruedCount: posted.length}, 201);
+  }
+
   return jsonRes({ok: true, status: "ACCEPTED"}, 200);
 }
 
+function findActiveBedForPatient(patientRef) {
+  const pat = String(patientRef || "").toLowerCase();
+  const wardSt = globalThis.__medicuriaWardStateV2;
+  if (!wardSt || !pat) return null;
+  const bed = (wardSt.beds || []).find((b) => String(b.patientId || "").toLowerCase() === pat && b.assignmentId);
+  if (!bed) return null;
+  const ward = (wardSt.wards || []).find((w) => w.wardId === bed.wardId);
+  const outcome = (wardSt.outcomes || []).find((o) => o.encounterId === bed.encounterId && o.status === "PROPOSED");
+  return {
+    wardId: bed.wardId,
+    wardCode: ward?.ward || "MED-A",
+    wardName: ward?.name || "Ward",
+    bedId: bed.bedId,
+    bed: bed.bed,
+    acuity: bed.meta?.acuity || "STANDARD",
+    assignedAt: bed.assignedAt,
+    lastRoundAt: bed.lastRoundAt,
+    lastNews2: bed.lastNews2,
+    dischargeProposed: Boolean(outcome),
+  };
+}
+
+export function bedChargeCodeForWard(wardCode) {
+  const w = String(wardCode || "").toUpperCase();
+  if (w.startsWith("ICU") || w.startsWith("ISO")) return "BED_ICU";
+  if (w.startsWith("SURG")) return "BED_SURG";
+  if (w.startsWith("MAT")) return "BED_MAT";
+  return "BED_STD";
+}
+
+function computeAccountMetrics(st, acc) {
+  const id = acc.accountId;
+  const unbilled = st.charges.filter((c) => c.accountId === id && (c.status === "POSTED" || c.status === "CALCULATED"));
+  const unbilledWipMinor = unbilled.reduce((s, c) => s + Number(c.netMinor || 0) + Number(c.taxMinor || 0), 0);
+  const accInvs = st.invoices.filter((i) => i.accountId === id && i.status !== "CANCELLED");
+  const billedTotalMinor = accInvs.reduce((s, i) => s + Number(i.totalMinor || 0), 0);
+  const insuredMinor = accInvs.reduce((s, i) => s + Number(i.payerAllocatedMinor || 0), 0);
+  const billedDueMinor = accInvs.reduce((s, i) => s + Number(i.patientDueMinor || 0), 0);
+  const accDeps = (st.deposits || []).filter((d) => d.accountId === id && d.status === "CONFIRMED");
+  const depositsTotalMinor = accDeps.reduce((s, d) => s + Number(d.amountMinor || 0), 0);
+  const depositsAppliedMinor = accDeps.reduce((s, d) => s + Number(d.appliedMinor || 0), 0);
+  const depositsHeldMinor = Math.max(0, depositsTotalMinor - depositsAppliedMinor);
+  const confirmedMinor = Math.max(0, billedTotalMinor - insuredMinor - billedDueMinor - depositsAppliedMinor);
+  const grossCareMinor = billedTotalMinor + unbilledWipMinor;
+  const netPayableMinor = Math.max(0, unbilledWipMinor + billedDueMinor - depositsHeldMinor);
+  const netCreditRemainingMinor = Math.max(0, depositsHeldMinor - (unbilledWipMinor + billedDueMinor));
+  const coverages = st.coverages.filter((c) => c.accountId === id);
+  const hasApprovedCoverage = coverages.some((c) => c.status === "APPROVED");
+  return {
+    unbilledCount: unbilled.length,
+    unbilledWipMinor,
+    billedTotalMinor,
+    insuredMinor,
+    billedDueMinor,
+    confirmedMinor,
+    depositsTotalMinor,
+    depositsAppliedMinor,
+    depositsHeldMinor,
+    grossCareMinor,
+    netPayableMinor,
+    netCreditRemainingMinor,
+    coverages,
+    hasApprovedCoverage,
+    cleared: netPayableMinor === 0 || hasApprovedCoverage,
+  };
+}
+
+function issueInvoiceAndReclassify(st, inv) {
+  const n = nextSeq(st);
+  inv.status = "ISSUED";
+  inv.invoiceNumber = `INV-2026-${String(n).padStart(4, "0")}`;
+  inv.issuedAt = nowIso(0);
+  inv.version += 1;
+  registerIssuedDocument(st, {
+    docNumber: inv.invoiceNumber,
+    docCode: "P10",
+    title: `Facture normalisée ${inv.invoiceNumber}`,
+    counterparty: PATIENT_LABELS[inv.patientRef] || "Patient",
+    amountMinor: inv.totalMinor,
+    currency: inv.currency,
+    issuedAt: inv.issuedAt,
+    status: "VALID",
+  });
+
+  // Post SYSCOHADA VT double-entry: reclassify 4181 -> 4111/4118 for WIP lines, and credit Class 7/4432 for direct non-WIP lines
+  const lines = [
+    ...(inv.patientDueMinor > 0 ? [{accountCode: "4111", label: `Client ${PATIENT_LABELS[inv.patientRef] || "Patient"}`, debitMinor: inv.patientDueMinor, creditMinor: 0}] : []),
+    ...(inv.payerAllocatedMinor > 0 ? [{accountCode: "4118", label: "Part assureur tiers-payant", debitMinor: inv.payerAllocatedMinor, creditMinor: 0}] : []),
+  ];
+  let wipReclassTotal = 0;
+  let directTaxMinor = 0;
+  for (const ln of inv.lines || []) {
+    const grossLine = Number(ln.netMinor || 0) + Number(ln.taxMinor || 0);
+    if (ln.wipPosted) {
+      wipReclassTotal += grossLine;
+    } else {
+      lines.push({accountCode: ln.revenueAccountCode || "7061", label: ln.description, debitMinor: 0, creditMinor: Number(ln.netMinor || 0)});
+      directTaxMinor += Number(ln.taxMinor || 0);
+    }
+  }
+  if (wipReclassTotal > 0) {
+    lines.push({accountCode: "4181", label: `Sortie en-cours hospitalisation (${inv.invoiceNumber})`, debitMinor: 0, creditMinor: wipReclassTotal});
+  }
+  if (directTaxMinor > 0) {
+    lines.push({accountCode: "4432", label: "TVA facturée", debitMinor: 0, creditMinor: directTaxMinor});
+  }
+  postJournalEntry(st, {
+    journalCode: "VT",
+    reference: inv.invoiceNumber,
+    label: `Émission facture ${inv.invoiceNumber} — ${PATIENT_LABELS[inv.patientRef] || "Patient"}`,
+    currency: inv.currency,
+    lines,
+  });
+
+  // Automatically net any unapplied patient advance deposits (4191 -> 4111)
+  const accDeps = (st.deposits || []).filter((d) => d.accountId === inv.accountId && d.status === "CONFIRMED" && Number(d.amountMinor) > Number(d.appliedMinor || 0));
+  let remainingApply = Number(inv.patientDueMinor || 0);
+  let appliedNow = 0;
+  for (const dep of accDeps) {
+    if (remainingApply <= 0) break;
+    const avail = Number(dep.amountMinor) - Number(dep.appliedMinor || 0);
+    const take = Math.min(avail, remainingApply);
+    if (take > 0) {
+      dep.appliedMinor = Number(dep.appliedMinor || 0) + take;
+      remainingApply -= take;
+      appliedNow += take;
+    }
+  }
+  if (appliedNow > 0) {
+    inv.depositAppliedMinor = Number(inv.depositAppliedMinor || 0) + appliedNow;
+    inv.patientDueMinor = Math.max(0, Number(inv.patientDueMinor || 0) - appliedNow);
+    if (inv.patientDueMinor === 0 && Number(inv.payerAllocatedMinor || 0) === 0) {
+      inv.status = "SETTLED";
+    }
+    inv.version += 1;
+    postJournalEntry(st, {
+      journalCode: "OD",
+      reference: `IMP-${inv.invoiceNumber}`,
+      label: `Imputation avance patient (4191 -> 4111) sur ${inv.invoiceNumber}`,
+      currency: inv.currency,
+      lines: [
+        {accountCode: "4191", label: `Imputation avance ${PATIENT_LABELS[inv.patientRef] || "Patient"}`, debitMinor: appliedNow, creditMinor: 0},
+        {accountCode: "4111", label: `Apurement facture ${inv.invoiceNumber}`, debitMinor: 0, creditMinor: appliedNow},
+      ],
+    });
+  }
+}
+
+export function isPatientAdmitted(patientRef) {
+  return Boolean(findActiveBedForPatient(patientRef));
+}
+
+export function ensureInpatientFolio({
+  patientRef,
+  encounterRef = null,
+  wardCode = "MED-A",
+  bedCode = null,
+  admittedAt = null,
+  currency = "XAF",
+}) {
+  const st = getM19State();
+  const pat = String(patientRef || P.amadou).toLowerCase();
+  let acc = st.accounts.find((a) => a.patientRef === pat && a.status === "OPEN" && a.currency === currency);
+  if (!acc) {
+    const n = nextSeq(st);
+    acc = {
+      accountId: makeUuid("ac100000", n),
+      patientRef: pat,
+      encounterRef: encounterRef || null,
+      visitRef: null,
+      currency,
+      status: "OPEN",
+      folioType: "INPATIENT_FOLIO",
+      wardCode,
+      bedCode,
+      admittedAt: admittedAt || nowIso(0),
+      chargedMinor: 0,
+    };
+    st.accounts.unshift(acc);
+  } else {
+    acc.folioType = "INPATIENT_FOLIO";
+    if (encounterRef) acc.encounterRef = encounterRef;
+    if (wardCode) acc.wardCode = wardCode;
+    if (bedCode) acc.bedCode = bedCode;
+    if (admittedAt && !acc.admittedAt) acc.admittedAt = admittedAt;
+  }
+  return acc;
+}
+
+export function accrueInpatientClinicalEvent({
+  patientRef,
+  encounterRef = null,
+  wardCode = "MED-A",
+  bedCode = null,
+  chargeCode = "ROUND_NURS",
+  sourceKind = "WARD_ROUND",
+  sourceRef = "",
+  description = "",
+  quantity = 1,
+  amountMinorOverride = null,
+  currency = "XAF",
+  actor = "Clinicien",
+}) {
+  const st = getM19State();
+  const pat = String(patientRef || P.amadou).toLowerCase();
+  const acc = ensureInpatientFolio({patientRef: pat, encounterRef, wardCode, bedCode, currency});
+
+  if (sourceRef) {
+    const existing = st.charges.find((c) => c.accountId === acc.accountId && c.sourceRef === sourceRef && c.status !== "REVERSED");
+    if (existing) {
+      return {account: acc, charge: existing, metrics: computeAccountMetrics(st, acc), deduplicated: true};
+    }
+  }
+
+  const cc = st.chargeCodes.find((c) => c.code === chargeCode && c.status === "ACTIVE") || st.chargeCodes.find((c) => c.code === "ROUND_NURS");
+  const tp = st.tariffPrices.find((p) => (p.charge_code === cc?.code || p.chargeCode === cc?.code) && p.status === "ACTIVE");
+  const qty = Math.max(1, Number(quantity || 1));
+  const gross = amountMinorOverride ? Math.max(500, Math.round(Number(amountMinorOverride))) : Number(tp?.unitPriceMinor || 15000) * qty;
+  const taxRate = cc?.taxCode ? st.taxRates.find((tr) => tr.code === cc.taxCode && tr.status === "ACTIVE") : null;
+  const rateBp = taxRate ? Number(taxRate.rateBp || 0) : 0;
+  const netMinor = rateBp > 0 ? Math.round((gross * 10000) / (10000 + rateBp)) : gross;
+  const taxMinor = gross - netMinor;
+  const revAcc = cc?.revenueAccountCode || "7063";
+  const finalDesc = description || cc?.description || chargeCode;
+  const chSeq = nextSeq(st);
+  const charge = {
+    chargeId: makeUuid("ch100000", chSeq),
+    accountId: acc.accountId,
+    patientRef: pat,
+    chargeCode: cc?.code || chargeCode,
+    description: finalDesc,
+    quantity: qty,
+    netMinor,
+    taxMinor,
+    revenueAccountCode: revAcc,
+    currency: acc.currency,
+    status: "POSTED",
+    wipPosted: true,
+    sourceKind,
+    sourceRef: sourceRef || `CLIN-${chSeq}`,
+    createdBy: actor,
+    createdAt: nowIso(0),
+    version: 1,
+  };
+  st.charges.unshift(charge);
+  acc.chargedMinor = Number(acc.chargedMinor || 0) + gross;
+
+  postJournalEntry(st, {
+    journalCode: "VT",
+    reference: charge.sourceRef,
+    label: `En-cours patient (${sourceKind}) — ${finalDesc} · ${PATIENT_LABELS[pat] || "Patient"}`,
+    currency: acc.currency,
+    lines: [
+      {accountCode: "4181", label: `En-cours hospitalisation ${PATIENT_LABELS[pat] || "Patient"}`, debitMinor: gross, creditMinor: 0},
+      {accountCode: revAcc, label: finalDesc, debitMinor: 0, creditMinor: netMinor},
+      ...(taxMinor > 0 ? [{accountCode: "4432", label: "TVA facturée", debitMinor: 0, creditMinor: taxMinor}] : []),
+    ],
+  });
+
+  return {account: acc, charge, metrics: computeAccountMetrics(st, acc), deduplicated: false};
+}
+
+export function evaluatePatientDischargeClearance(patientRef) {
+  const st = getM19State();
+  const pat = String(patientRef || "").toLowerCase();
+  const acc = st.accounts.find((a) => a.patientRef === pat && a.status === "OPEN");
+  if (!acc) {
+    return {cleared: true, netPayableMinor: 0, unbilledWipMinor: 0, billedDueMinor: 0, depositsHeldMinor: 0, accountId: null, currency: "XAF", hasApprovedCoverage: false};
+  }
+  const m = computeAccountMetrics(st, acc);
+  return {
+    accountId: acc.accountId,
+    currency: acc.currency,
+    ...m,
+  };
+}
+
 /**
- * Automatically converts a prescribed Medication, Lab Order, or Imaging Request
- * into an unpaid order invoice in the Cashier Payment Queue (M19 worklists/unpaid).
+ * Routes clinical orders cleanly:
+ * - Admitted inpatients accrue automatically onto their live running inpatient folio (OHADA 4181 WIP).
+ * - Outpatients generate an immediate ISSUED pay-per-order invoice in the Cashier POS Queue (worklists/unpaid).
  */
 export function queueClinicalOrderForCashier({
   patientRef,
@@ -2585,9 +3296,38 @@ export function queueClinicalOrderForCashier({
   amountMinor = 10000,
   currency = "XAF",
   actor = "Prescripteur",
+  forceOutpatientInvoice = false,
 }) {
   const st = getM19State();
   const pat = String(patientRef || P.amadou).toLowerCase();
+  const activeBed = !forceOutpatientInvoice ? findActiveBedForPatient(pat) : null;
+
+  if (activeBed) {
+    const isMed = orderCategory === "MEDICATION" || sourceKind === "DISPENSE";
+    const chargeCode = isMed ? "PHARM_KIT" : orderCategory === "LAB_TEST" || sourceKind === "LAB_TEST" ? "LAB_BILAN" : "IMG_SCAN";
+    const accrued = accrueInpatientClinicalEvent({
+      patientRef: pat,
+      wardCode: activeBed.wardCode,
+      bedCode: activeBed.bed,
+      chargeCode,
+      sourceKind,
+      sourceRef: orderRef || `INP-${nextSeq(st)}`,
+      description,
+      quantity: 1,
+      amountMinorOverride: amountMinor,
+      currency,
+      actor,
+    });
+    return {
+      invoiceId: null,
+      invoiceNumber: null,
+      queuedToFolio: true,
+      accountId: accrued.account.accountId,
+      chargeId: accrued.charge.chargeId,
+      netPayableMinor: accrued.metrics.netPayableMinor,
+    };
+  }
+
   let acc = st.accounts.find((a) => a.patientRef === pat && a.status === "OPEN" && a.currency === currency);
   if (!acc) {
     const an = nextSeq(st);
@@ -2598,6 +3338,7 @@ export function queueClinicalOrderForCashier({
       visitRef: null,
       currency,
       status: "OPEN",
+      folioType: "OUTPATIENT",
       chargedMinor: 0,
     };
     st.accounts.unshift(acc);
@@ -2623,9 +3364,11 @@ export function queueClinicalOrderForCashier({
     revenueAccountCode: revAcc,
     currency,
     status: "INVOICED",
+    wipPosted: false,
     sourceKind,
     sourceRef: orderRef || `ORD-${chSeq}`,
     createdBy: actor,
+    createdAt: nowIso(0),
     version: 1,
   };
   st.charges.unshift(charge);
@@ -2651,12 +3394,13 @@ export function queueClinicalOrderForCashier({
     totalMinor,
     payerAllocatedMinor: 0,
     patientDueMinor: totalMinor,
+    depositAppliedMinor: 0,
     issuedAt,
     dueDate: nowIso(1440),
     createdBy: actor,
     version: 1,
     disputeOpen: false,
-    lines: [{lineNo: 1, chargeCode, revenueAccountCode: revAcc, description, quantity: 1, netMinor, taxMinor}],
+    lines: [{lineNo: 1, chargeCode, revenueAccountCode: revAcc, description, quantity: 1, netMinor, taxMinor, wipPosted: false}],
     allocations: [],
   };
   st.invoices.unshift(inv);

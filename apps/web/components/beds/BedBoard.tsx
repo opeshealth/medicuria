@@ -1,5 +1,5 @@
 "use client";
-import {Activity,ArrowRightLeft,Ban,BedDouble,BedSingle,Check,ClipboardCheck,Clock,FileText,HeartPulse,LayoutGrid,List,LogOut,Pill,Search,UserPlus} from "lucide-react";
+import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Check,ClipboardCheck,Clock,FileText,HeartPulse,LayoutGrid,List,LogOut,Pill,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -66,6 +66,15 @@ type Bed={
  lastRoundBy?:string|null;
  nextRoundDueAt?:string|null;
  lastNews2?:number|null;
+ clearance?:{
+  cleared:boolean;
+  netPayableMinor:number;
+  unbilledWipMinor:number;
+  billedDueMinor:number;
+  depositsHeldMinor:number;
+  accountId?:string|null;
+  currency:string;
+ };
 };
 
 const DEFAULT_META:BedMeta={evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""};
@@ -87,7 +96,8 @@ const dict={
   confirmReleaseTitle:"Confirm bed release",confirmReleaseAction:"Release bed",loading:"Loading…",confirmFor:"for",yes:"Confirm",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",discharge:"Discharge",openFor:"Open for this patient",
   roundsTab:"Ward rounds",floorplan:"Floor plan",table:"Table",roundOverdue:"Round overdue",roundOk:"Rounded",metaSynced:"Cleaning, isolation, cohort, acuity and discharge dates are synced across ward workstations.",
   bedPrep:"Bed preparation & safety",markClean:"Mark clean",selectForTransfer:"Select patient for transfer",transferReady:"Patient selected for transfer. Now select a free destination bed.",
-  confirmOutTitle:"Take bed out of service",confirmOutAction:"Take out of service"},
+  confirmOutTitle:"Take bed out of service",confirmOutAction:"Take out of service",
+  folioBalance:"Running hospital balance",cleared:"Cleared for discharge",balanceDue:"Balance due",wipShort:"Unbilled WIP",openFolio:"Open patient folio",overrideDischarge:"Emergency override release",clearanceBlocked:"Discharge paused pending financial clearance or approved credit."},
  fr:{language:"Langue",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant",since:"Depuis",patient:"Patient",chosen:"Lit sélectionné",noBed:"Aucun lit sélectionné. Choisissez un lit dans le plan ci-dessus.",needStay:"Choisissez le patient et le séjour.",needFree:"Sélectionnez un lit libre et en service.",needOccupied:"Sélectionnez un lit occupé.",needTarget:"Sélectionnez un lit de destination libre.",serviceTitle:"État de service du lit",free:"Libre",
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Les informations sur les lits n'ont pas pu être chargées.",denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
@@ -100,7 +110,8 @@ const dict={
   confirmReleaseTitle:"Confirmer la libération du lit",confirmReleaseAction:"Libérer le lit",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d'administration",discharge:"Sortie",openFor:"Ouvrir pour ce patient",
   roundsTab:"Tournées",floorplan:"Plan",table:"Tableau",roundOverdue:"Tournée en retard",roundOk:"Visité",metaSynced:"Les repères de nettoyage, d'isolement, de cohorte, d'acuité et de sortie sont synchronisés sur le service.",
   bedPrep:"Préparation & sécurité du lit",markClean:"Marquer propre",selectForTransfer:"Sélectionner pour transfert",transferReady:"Patient sélectionné pour le transfert. Choisissez maintenant un lit de destination libre.",
-  confirmOutTitle:"Mettre le lit hors service",confirmOutAction:"Mettre hors service"}
+  confirmOutTitle:"Mettre le lit hors service",confirmOutAction:"Mettre hors service",
+  folioBalance:"Encours hospitalier",cleared:"Quitus financier valide",balanceDue:"Solde à régler",wipShort:"En-cours 4181",openFolio:"Ouvrir le folio patient",overrideDischarge:"Libération d’urgence (dérogation)",clearanceBlocked:"Sortie suspendue en attente de règlement financier ou d’exonération."}
 } as const;
 type BedFilter="all"|"free"|"occupied"|"dirty"|"isolation"|"out";
 
@@ -118,6 +129,7 @@ export function BedBoard({screen}:{screen:Screen}){
  const [evsMeta,setEvsMeta]=useState<Record<string,BedMeta>>({});
  const [confirmRelease,setConfirmRelease]=useState(false);
  const [confirmOutOfService,setConfirmOutOfService]=useState(false);
+ const [clearanceBlocked,setClearanceBlocked]=useState<{route:string;body:Record<string,unknown>} | null>(null);
  const {ask,dialog}=useConfirmDialog(lang),chosenName=usePatientIdentities(uuid.test(f.patient)?[f.patient]:[]);
 
  const metaOf=(b:Bed):BedMeta=>{
@@ -229,11 +241,17 @@ export function BedBoard({screen}:{screen:Screen}){
  const stateOf=(b:Bed)=>b.status==="OUT_OF_SERVICE"?t.outOfService:b.assignmentId?t.occupied:t.free;
 
  const run=async(route:string,body:object)=>{
-  if(busy)return;setBusy(true);setNotice("");
+  if(busy)return;setBusy(true);setNotice("");setClearanceBlocked(null);
   try{
    const r=await bff<Record<string,unknown>>("beds","POST",route,{body});
-   if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
-   setNotice(t.success);await load();if(ward)await loadBeds(ward);
+   if(!r.ok){
+    if(r.error==="financial_clearance_required"&&route.startsWith("release/"))setClearanceBlocked({route,body:body as Record<string,unknown>});
+    setNotice(t.denied+serverMessage(r.error,lang));
+    return;
+   }
+   setNotice(t.success);
+   if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
+   await load();if(ward)await loadBeds(ward);
   }finally{setBusy(false);}
  };
 
@@ -350,6 +368,17 @@ export function BedBoard({screen}:{screen:Screen}){
      setNotice(t.transferReady);
     }}><ArrowRightLeft aria-hidden="true"/>{t.selectForTransfer}</button>}
    </nav>
+   {bed.clearance&&<div className={bb.clearanceBox} data-cleared={bed.clearance.cleared?"true":"false"}>
+    <div className={bb.clearanceMeta}>
+     {bed.clearance.cleared?<ShieldCheck size={16} aria-hidden="true"/>:<AlertTriangle size={16} aria-hidden="true"/>}
+     <strong>{t.folioBalance}: {bed.clearance.netPayableMinor.toLocaleString(lang==="fr"?"fr-FR":"en-US")} {bed.clearance.currency}</strong>
+     <span>({t.wipShort}: {bed.clearance.unbilledWipMinor.toLocaleString(lang==="fr"?"fr-FR":"en-US")} {bed.clearance.currency})</span>
+     <span>· {bed.clearance.cleared?t.cleared:t.balanceDue}</span>
+    </div>
+    <Link href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance.accountId?`&accountId=${bed.clearance.accountId}`:""}`} className={bb.bedsideChip}>
+     <Wallet size={14} aria-hidden="true"/>{t.openFolio}
+    </Link>
+   </div>}
   </>}
   {bed&&chosenBedMeta&&<div className={bb.inspectorBox}>
    <div className={bb.inspectorHead}>
@@ -577,6 +606,13 @@ export function BedBoard({screen}:{screen:Screen}){
     </FormSection>
     <div className={styles.actions}><button className={act.secondary+" button"} type="submit" disabled={busy||!bed?.assignmentId} aria-describedby={bed?.assignmentId?undefined:"bb-release-why"}><LogOut aria-hidden="true"/>{t.release}</button></div>
     {!bed?.assignmentId&&<small id="bb-release-why">{t.needOccupied}</small>}
+    {clearanceBlocked&&<div className={bb.clearanceAlert} role="alert">
+     <strong>{t.clearanceBlocked}</strong>
+     <div className={styles.actions}>
+      {bed?.patientId&&<Link className={bb.bedsideChip} href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance?.accountId?`&accountId=${bed.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
+      <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>void run(clearanceBlocked.route,{...clearanceBlocked.body,commandId:crypto.randomUUID(),forceEmergencyOverride:true})}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
+     </div>
+    </div>}
    </form>
    <h3>{t.serviceTitle}</h3>
    <div className={styles.actions}><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="IN_SERVICE"||!!bed.assignmentId} onClick={()=>service(false)}><Ban aria-hidden="true"/>{t.takeOut}</button><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="OUT_OF_SERVICE"} onClick={()=>service(true)}><Check aria-hidden="true"/>{t.putIn}</button></div>

@@ -145,4 +145,11 @@
 .readOnlyGuard{display:flex;align-items:flex-start;gap:10px;margin:var(--space-2) 0;padding:12px 14px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--subtle);color:var(--muted);font-size:.875rem;line-height:1.45}
 .readOnlyGuard svg{flex-shrink:0;margin-top:2px;color:var(--navy)}
 
-@media(forced-colors:active){.kpiTile,.bedTile,.bedSelectBtn,.bedsideChip,.wardCard,.roundBedBtn,.roundForm{border-color:CanvasText}}
+/* Financial clearance indicator & discharge gate notice */
+.clearanceBox{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:10px 14px;margin:var(--space-2) 0;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);font-size:.84rem;font-variant-numeric:tabular-nums}
+.clearanceBox[data-cleared="true"]{border-color:var(--success-fg,var(--success));background:var(--success-bg-v3,var(--subtle))}
+.clearanceBox[data-cleared="false"]{border-color:var(--warning);background:var(--warning-bg)}
+.clearanceMeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:var(--text)}
+.clearanceAlert{display:grid;gap:8px;padding:12px 14px;margin:var(--space-2) 0;border:1px solid var(--danger);border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger);font-size:.875rem}
+
+@media(forced-colors:active){.kpiTile,.bedTile,.bedSelectBtn,.bedsideChip,.wardCard,.roundBedBtn,.roundForm,.clearanceBox,.clearanceAlert{border-color:CanvasText}}
