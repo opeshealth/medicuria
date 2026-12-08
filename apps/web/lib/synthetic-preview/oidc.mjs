@@ -242,10 +242,34 @@ function grantsForPersona(persona, roleId) {
     };
   }
 
-  if (persona === "billing" || persona === "cashier" || persona === "billingapprover" || persona === "payeradmin" || persona === "payeractivator" || persona === "claimsadjudicator" || persona === "adjudicationchecker") {
+  if (persona === "cashier") {
     return {
       clinical: ["patient:read", "patient:search"],
-      operations: [...baseOps, "m19:read", "m19:write", "m19:payment", "m19:refund", "m19:dispute"],
+      operations: [...baseOps, "m19:read", "m19:payment", "m19:cashier_desk", "m19:shift_manage"],
+      hr: baseHr,
+    };
+  }
+
+  if (persona === "billing" || persona === "billingapprover") {
+    return {
+      clinical: ["patient:read", "patient:search"],
+      operations: [
+        ...baseOps,
+        "m19:read", "m19:write", "m19:payment", "m19:refund", "m19:dispute",
+        "m19:ledger", "m19:expense", "m19:reconcile",
+        ...(persona === "billingapprover" ? ["m19:approve", "m19:config_approve"] : []),
+        "m21:read", "m22:read",
+      ],
+      insurance: ["m20:read", "m20:claim_submit"],
+      analytics: ["m28:read", "m28:financial_read", "m28:report_run"],
+      hr: [...baseHr, "m24:read", "m24:comp_read"],
+    };
+  }
+
+  if (persona === "payeradmin" || persona === "payeractivator" || persona === "claimsadjudicator" || persona === "adjudicationchecker") {
+    return {
+      clinical: ["patient:read", "patient:search"],
+      operations: [...baseOps, "m19:read", "m19:write", "m19:dispute"],
       insurance: ["m20:read", "m20:claim_submit", "m20:adjudicate", "m20:payer_manage"],
       analytics: ["m28:read"],
       hr: baseHr,

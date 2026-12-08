@@ -6,12 +6,13 @@ const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  `config/${kind}`, "print/templates", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`, "worklists/(?:unpaid|uninvoiced|unpriced)",
- `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals"
+ `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals", "ledger/statements", "ledger/aging", "expenses", "reconciliations"
 ].map(re);
 const POST_ROUTES = [
  `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|post|reverse)`,
- `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/close`, "payments",
- `payments/${uuid}/(?:lookup|refunds|receipt/print|verification)`, `print/shifts/${uuid}`, `refunds/${uuid}/(?:decision|settle)`
+ `invoices/${uuid}/(?:issue|cancel|disputes|credit-note)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/close`, "payments", "payments/batch",
+ `payments/${uuid}/(?:lookup|refunds|receipt/print|verification)`, `print/shifts/${uuid}`, `print/invoices/${uuid}`, `print/refunds/${uuid}`, `refunds/${uuid}/(?:decision|settle)`,
+ "ledger/journals", "expenses", `expenses/${key}/(?:approve|pay)`, "reconciliations", `reconciliations/${key}/close`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));
@@ -22,7 +23,7 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["status", "limit", "offset", "invoiceId", "sourceType", "sourceId"]);
+const QUERY_KEYS = new Set(["status", "limit", "offset", "invoiceId", "sourceType", "sourceId", "from", "to", "journal", "accountCode", "period", "q", "kind"]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {

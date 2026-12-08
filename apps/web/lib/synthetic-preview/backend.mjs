@@ -13,6 +13,7 @@ import {
   handleSyntheticTokenPost,
 } from "./oidc.mjs";
 import {handleWardGet, handleWardPost} from "./ward-state.mjs";
+import {handleM19Get, handleM19Post} from "./m19-state.mjs";
 
 const nowIso = (offsetMin = 0) => new Date(Date.now() + offsetMin * 60000).toISOString().replace(/\.\d{3}Z$/, "Z");
 const dayOffset = (days = 0) => {
@@ -804,76 +805,10 @@ function handleOperations(path, url) {
     return jsonRes(byState[st] || []);
   }
 
-  // Billing / Cashier (M19) — matches Screens.tsx exact array/detail shapes
+  // Billing / Cashier / SYSCOHADA Accounting (M19) — stateful engine
   if (path.startsWith("/api/v1/operations/M19/billing/")) {
-    const sub = path.slice("/api/v1/operations/M19/billing/".length);
-    const ACCOUNTS = [
-      {accountId: "ac100001-1111-4111-8111-000000000001", patientRef: P.amadou, encounterRef: E.amadou, currency: "XAF", status: "OPEN", chargedMinor: 185000},
-      {accountId: "ac100002-1111-4111-8111-000000000002", patientRef: P.aminata, encounterRef: E.aminata, currency: "XAF", status: "OPEN", chargedMinor: 92500},
-      {accountId: "ac100003-1111-4111-8111-000000000003", patientRef: P.chidi, encounterRef: null, currency: "XAF", status: "OPEN", chargedMinor: 340000},
-    ];
-    const INVOICES = [
-      {invoiceId: "in100001-1111-4111-8111-000000000001", invoiceNumber: "INV-2026-0812", patientRef: P.amadou, status: "ISSUED", currency: "XAF", totalMinor: 185000, patientDueMinor: 65000, subtotalMinor: 185000, taxMinor: 0, payerAllocatedMinor: 120000, version: 2, disputeOpen: false},
-      {invoiceId: "in100002-1111-4111-8111-000000000002", invoiceNumber: "INV-2026-0815", patientRef: P.aminata, status: "ISSUED", currency: "XAF", totalMinor: 92500, patientDueMinor: 92500, subtotalMinor: 92500, taxMinor: 0, payerAllocatedMinor: 0, version: 1, disputeOpen: false},
-      {invoiceId: "in100003-1111-4111-8111-000000000003", invoiceNumber: "INV-2026-0819", patientRef: P.chidi, status: "DRAFT", currency: "XAF", totalMinor: 340000, patientDueMinor: 120000, subtotalMinor: 340000, taxMinor: 0, payerAllocatedMinor: 220000, version: 1, disputeOpen: true},
-    ];
-    const PAYMENTS = [
-      {paymentId: "pa100001-1111-4111-8111-000000000001", receiptNumber: "RCP-26-410", tenderCode: "MOBILE_MONEY", amountMinor: 120000, currency: "XAF", status: "CONFIRMED", invoiceNumber: "INV-2026-0812", balanceAfterMinor: 65000, issuedAt: nowIso(-120)},
-      {paymentId: "pa100002-1111-4111-8111-000000000002", receiptNumber: "RCP-26-411", tenderCode: "CASH", amountMinor: 45000, currency: "XAF", status: "CONFIRMED", invoiceNumber: "INV-2026-0810", balanceAfterMinor: 0, issuedAt: nowIso(-55)},
-    ];
-    if (sub === "config/currencies") return jsonRes([{code: "XAF", status: "ACTIVE", decimals: 0}]);
-    if (sub === "config/tender-types") {
-      return jsonRes([
-        {code: "CASH", kind: "CASH", status: "ACTIVE", requiresGateway: false},
-        {code: "MOBILE_MONEY", kind: "ELECTRONIC", status: "ACTIVE", requiresGateway: false},
-        {code: "CARD", kind: "CARD", status: "ACTIVE", requiresGateway: false},
-      ]);
-    }
-    if (sub === "config/charge-codes") return jsonRes([{code: "CONS_GEN", description: "General Outpatient Consultation", status: "ACTIVE"}]);
-    if (sub === "accounts") return jsonRes(ACCOUNTS);
-    const accClr = /^([0-9a-f-]{36})\/clearance$/i.exec(sub.replace(/^accounts\//, ""));
-    if (accClr) {
-      return jsonRes({
-        state: "CLEARED",
-        cleared: true,
-        currency: "XAF",
-        obligationMinor: 92500,
-        confirmedMinor: 92500,
-        insuredMinor: 0,
-        unverifiedMinor: 0,
-        outstandingMinor: 0,
-        visitRef: null,
-        unverifiedPayments: [],
-        coverages: [],
-      });
-    }
-    const accDet = /^accounts\/([0-9a-f-]{36})$/i.exec(sub);
-    if (accDet) {
-      const a = ACCOUNTS.find((x) => x.accountId === accDet[1].toLowerCase()) || ACCOUNTS[0];
-      return jsonRes({
-        ...a,
-        charges: [{chargeId: "ch100001-1111-4111-8111-000000000001", chargeCode: "CONS_GEN", quantity: 1, netMinor: a.chargedMinor, taxMinor: 0, currency: a.currency, status: "POSTED", version: 1}],
-        invoices: INVOICES.filter((i) => i.patientRef === a.patientRef),
-      });
-    }
-    if (sub === "invoices") return jsonRes(INVOICES);
-    const invDet = /^invoices\/([0-9a-f-]{36})$/i.exec(sub);
-    if (invDet) {
-      const inv = INVOICES.find((i) => i.invoiceId === invDet[1].toLowerCase()) || INVOICES[0];
-      return jsonRes({...inv, lines: [{lineNo: 1, description: "Consultation & Diagnostics", quantity: 1, netMinor: inv.totalMinor, taxMinor: 0}], allocations: []});
-    }
-    if (sub === "shifts") {
-      return jsonRes([{shiftId: "sh100001-1111-4111-8111-000000000001", openedAt: nowIso(-180), cashierId: "99999999-9999-4999-8999-999999999901", status: "OPEN", currency: "XAF", expectedCashMinor: 45000, varianceMinor: null}]);
-    }
-    if (sub === "worklists/unpaid") return jsonRes({total: 2, items: INVOICES.filter((i) => i.patientDueMinor > 0)});
-    if (sub === "worklists/uninvoiced") return jsonRes({total: 0, items: []});
-    if (sub === "worklists/unpriced") return jsonRes({total: 0, items: []});
-    if (sub === "payments") return jsonRes(PAYMENTS);
-    const recMatch = /^payments\/([0-9a-f-]{36})\/receipt$/i.exec(sub);
-    if (recMatch) return jsonRes(PAYMENTS.find((p) => p.paymentId === recMatch[1].toLowerCase()) || PAYMENTS[0]);
-    if (sub === "disputes") return jsonRes([]);
-    if (sub === "refunds") return jsonRes([]);
-    return jsonRes([]);
+    const m19Res = handleM19Get(path, url, jsonRes);
+    if (m19Res) return m19Res;
   }
 
   // Stores / Procurement / Facilities (M21, M22, M23)
@@ -2066,6 +2001,10 @@ export async function handleSyntheticFetch(input, init = {}) {
     }
     if (service === "portal") {
       return handlePortal(url.pathname, url, method, parsedBody);
+    }
+    if (service === "operations" && url.pathname.startsWith("/api/v1/operations/M19/billing/")) {
+      const m19PostRes = handleM19Post(url.pathname, parsedBody, claims, jsonRes);
+      if (m19PostRes) return m19PostRes;
     }
     if (service === "clinical") {
       const wardPostRes = handleWardPost(url.pathname, parsedBody, claims, jsonRes);

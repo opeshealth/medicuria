@@ -165,8 +165,9 @@ function UrgentStrip({board,loaded,ctx,statuses,refresh}:{board:Board;loaded:Loa
  </section>;
 }
 
-function Tile({tile,loaded,ctx}:{tile:OfficeTile;loaded:Loaded;ctx:OfficeCtx}){
- const t=OFFICE_TEXT[ctx.lang],s=itemState(tile,loaded),href=route(tile.target);
+function Tile({tile,loaded,ctx}:{tile:OfficeTile&{query?:string};loaded:Loaded;ctx:OfficeCtx}){
+ const t=OFFICE_TEXT[ctx.lang],s=itemState(tile,loaded),baseHref=route(tile.target);
+ const href=baseHref&&tile.query?`${baseHref}?${tile.query}`:baseHref;
  const label=tile.label[ctx.lang];
  if(s.phase!=="ready")return <StatTile label={label} state={{kind:STATE_KIND[s.phase],message:t[s.phase]}}/>;
  const v=derive(tile.value,s.data,ctx) as ReturnType<OfficeTile["value"]>;
@@ -339,8 +340,8 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{},when:hospitalWhen};
  const t=OFFICE_TEXT[lang];
  // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
- const actions:HomeAction[]=officeActions(board,statuses,workArea).flatMap(a=>{const href=route(a.screen);
-  return href?[{key:a.screen,href,label:a[lang],icon:(MODULE_ICONS as Record<string,LucideIcon>)[a.screen.split("-")[0]]??ClipboardList}]:[];});
+ const actions:HomeAction[]=officeActions(board,statuses,workArea).flatMap((a:{screen:string;key?:string;query?:string;en:string;fr:string})=>{const base=route(a.screen);
+  return base?[{key:a.key??a.screen,href:a.query?`${base}?${a.query}`:base,label:a[lang],icon:(MODULE_ICONS as Record<string,LucideIcon>)[a.screen.split("-")[0]]??ClipboardList}]:[];});
  const panels=board.panels.filter(x=>visible(x,board,statuses));
  // A figure that only counts a list shown on this page is left out: the list and its tab count already say it (a count appears once).
  const tiles=board.tiles.filter(x=>visible(x,board,statuses)&&!panels.some(p=>p.id===x.id));

@@ -2,14 +2,16 @@
 import {billingTabPath,billingTabForHref,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell,useSidebarRoutes} from "../app-shell/ShellControls";
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Banknote,Clock,FilePlus,FileText,Receipt,Settings,Undo2,Wallet} from "lucide-react";
+import {Banknote,BookOpen,Clock,FilePlus,FileText,Landmark,Receipt,Settings,Undo2,Wallet} from "lucide-react";
 import {BillingFlow,Frame,styles,useBilling} from "./ui";
 import type {Carry} from "./ui";
 import {S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
+import {LedgerScreen} from "./LedgerScreen";
+import {ExpensesReconciliationScreen} from "./ExpensesReconciliationScreen";
 
-const TABS=["S01","S02","S03","S04","S05","S06","S07","setup"] as const;
+const TABS=["S01","S02","S03","S04","S05","S06","S07","ledger","expenses","setup"] as const;
 export type Tab=(typeof TABS)[number];
-const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,setup:Settings};
+const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,ledger:BookOpen,expenses:Landmark,setup:Settings};
 
 // The decimal places of each approved currency are read by Frame (ui.tsx), which also records a failed read and offers a retry.
 // No number of decimal places is assumed anywhere: an amount in a currency whose decimals are not known is neither converted nor sent.
@@ -27,9 +29,13 @@ function Tabs({initial}:{initial:Tab}){
    if(!resolved||!TABS.includes(resolved as Tab))return; // Back to another workspace is not a billing tab change.
    const next=resolved as Tab;
    setTab(next);
+   const target=new URL(billingTabPath(next),window.location.origin);
    const legacy=TABS.includes(u.hash.slice(1) as Tab);
-   if(u.pathname!==billingTabPath(next)||u.searchParams.has("screen")||legacy){
-    u.pathname=billingTabPath(next);u.searchParams.delete("screen");if(legacy)u.hash="";
+   if(u.pathname!==target.pathname||(target.searchParams.get("tab")??"")!==(u.searchParams.get("tab")??"")||u.searchParams.has("screen")||legacy){
+    u.pathname=target.pathname;u.searchParams.delete("screen");
+    if(target.searchParams.has("tab"))u.searchParams.set("tab",target.searchParams.get("tab")!);
+    else u.searchParams.delete("tab");
+    if(legacy)u.hash="";
     window.history.replaceState(null,"",u.pathname+u.search+u.hash);
     window.dispatchEvent(new Event("medicuria:navigation-change"));
    }
@@ -54,8 +60,11 @@ function Tabs({initial}:{initial:Tab}){
  },[initial]);
  const show=useCallback((x:Tab,next:Carry)=>{
   setCarry(next);setTab(x);
+  const target=new URL(billingTabPath(x),window.location.origin);
   const u=new URL(window.location.href);
-  u.pathname=billingTabPath(x);u.searchParams.delete("screen");
+  u.pathname=target.pathname;u.searchParams.delete("screen");
+  if(target.searchParams.has("tab"))u.searchParams.set("tab",target.searchParams.get("tab")!);
+  else u.searchParams.delete("tab");
   u.hash="";
   window.history.pushState(null,"",u.pathname+u.search);
   window.dispatchEvent(new Event("medicuria:navigation-change"));
@@ -67,19 +76,19 @@ function Tabs({initial}:{initial:Tab}){
   const n=e.key==="ArrowRight"?(i+1)%strip.length:e.key==="ArrowLeft"?(i+strip.length-1)%strip.length:-1;
   if(n>=0){e.preventDefault();show(strip[n],{});document.getElementById("m19-tab-"+strip[n])?.focus();}
  };
- const title=tab==="setup"?t("tab.setup"):screenLabel("M19-"+tab,lang);
+ const title=(tab==="setup"||tab==="ledger"||tab==="expenses")?t("tab."+tab):screenLabel("M19-"+tab,lang);
  return <BillingFlow.Provider value={flow}>
   <header className={styles.header}>
    <h1 id="m19-title" className={styles.title}>{title}</h1>
    <OutsideShell><LanguageChoice/></OutsideShell>
   </header>
   {strip.length>1&&<div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
-   {strip.map((x,i)=>{const Icon=TAB_ICON[x];return <button key={x} data-screen-id={x==="setup"?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
-    onClick={()=>show(x,{})} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/>{x==="setup"?t("tab.setup"):t("tab."+x)}</button>;})}
+   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="ledger"||x==="expenses";return <button key={x} data-screen-id={isVirtual?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
+    onClick={()=>show(x,{})} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/>{isVirtual?t("tab."+x):t("tab."+x)}</button>;})}
   </div>}
   <div id="m19-panel" className={styles.stack} role={strip.length>1?"tabpanel":undefined} aria-labelledby="m19-title">
    {tab==="S01"&&<S01/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<S04/>}
-   {tab==="S05"&&<S05/>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="setup"&&<Setup/>}
+   {tab==="S05"&&<S05/>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="expenses"&&<ExpensesReconciliationScreen/>}{tab==="setup"&&<Setup/>}
   </div>
  </BillingFlow.Provider>;
 }

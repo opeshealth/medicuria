@@ -146,6 +146,7 @@ const FINANCE={
  id:"finance",title:L("Billing, cashier and insurance","Facturation, caisse et assurance"),
  sources:[
   {id:"currencies",module:"M19",url:()=>"/api/m19/proxy/config/currencies",quiet:true},
+  {id:"statements",module:"M19",url:()=>"/api/m19/proxy/ledger/statements",quiet:true},
   {id:"invoices",module:"M19",url:()=>"/api/m19/proxy/invoices?status=ISSUED&limit=100"},
   {id:"payments",module:"M19",url:()=>"/api/m19/proxy/payments"},
   {id:"disputes",module:"M19",url:()=>"/api/m19/proxy/disputes"},
@@ -153,16 +154,21 @@ const FINANCE={
   {id:"claims",module:"M20",url:()=>"/api/insurance/proxy/claims?limit=100"},
   {id:"auths",module:"M20",url:()=>"/api/insurance/proxy/authorizations?limit=100"},
  ],
- actions:[{screen:"M19-S04",...L("Take a payment","Encaisser un paiement")},{screen:"M19-S03",...L("Review and issue invoices","Vérifier et émettre les factures")},{screen:"M20-S04",...L("Prepare a claim","Préparer une demande de remboursement")},{screen:"M20-S02",...L("Request a prior authorisation","Demander un accord préalable")},
+ actions:[{screen:"M19-S04",...L("Take a payment","Encaisser un paiement")},{screen:"M19-S03",...L("Review and issue invoices","Vérifier et émettre les factures")},
+  {screen:"M19-S01",key:"M19-ledger",query:"tab=ledger",...L("SYSCOHADA Ledger & Reports","Comptabilité SYSCOHADA & États")},
+  {screen:"M19-S01",key:"M19-expenses",query:"tab=expenses",...L("Expenses, Aging & Bank Rec.","Dépenses, Balance âgée & Rapprochement")},
+  {screen:"M20-S04",...L("Prepare a claim","Préparer une demande de remboursement")},{screen:"M20-S02",...L("Request a prior authorisation","Demander un accord préalable")},
   {screen:"M19-S07",...L("Review unreconciled transactions","Examiner les transactions non rapprochées")},{screen:"M20-S06",...L("Review denials and settlements","Examiner les refus et règlements")},
   {screen:"M28-S04",...L("Run a report","Lancer un rapport")},{screen:"M20-S01",...L("Check eligibility","Vérifier l’éligibilité")}],
- lead:{M19:["M19-S07","M20-S06","M28-S04"],M20:["M20-S01","M20-S04","M20-S06"]},
+ lead:{M19:["M19-S04","M19-ledger","M19-expenses","M19-S07"],M20:["M20-S01","M20-S04","M20-S06"]},
  urgent:[
   {id:"lookup",from:["payments"],target:"M19-S04",text:L("{n} payments have an unknown outcome and need a lookup","{n} paiements ont un résultat inconnu et doivent être vérifiés"),one:L("1 payment has an unknown outcome and needs a lookup","1 paiement a un résultat inconnu et doit être vérifié"),count:d=>len(items(d,"payments").filter(is("UNKNOWN_PENDING_LOOKUP")))},
   {id:"disputes",from:["disputes"],target:"M19-S03",text:L("{n} invoice disputes are open","{n} contestations de facture sont ouvertes"),one:L("1 invoice dispute is open","1 contestation de facture est ouverte"),count:d=>len(items(d,"disputes").filter(is("OPEN")))},
   {id:"overdue",from:["auths"],target:"M20-S03",text:L("{n} prior authorisations are past the payer’s response time","{n} accords préalables ont dépassé le délai de réponse de l’assureur"),one:L("1 prior authorisation is past the payer’s response time","1 accord préalable a dépassé le délai de réponse de l’assureur"),count:d=>len(items(d,"auths").filter(r=>r.overdue===true))},
  ],
  tiles:[
+  {id:"treasury",from:["statements"],target:"M19-S01",query:"tab=ledger",label:L("Treasury balance (Cl. 5)","Trésorerie totale (Cl. 5)"),value:(d,ctx)=>{const s=at(d,"statements");const t=s?.treasury;const cur=s?.currency||"XAF";if(!t)return null;const txt=formatMinor(t.totalTreasuryMinor,currencyDigits(cur,ctx.digits),cur,ctx.lang);return {value:txt??String(t.totalTreasuryMinor),hint:L("Cash + Bank + MoMo","Caisse + Banque + MoMo")[ctx.lang]};}},
+  {id:"netIncome",from:["statements"],target:"M19-S01",query:"tab=ledger",label:L("Net income (SYSCOHADA 131)","Résultat net (SYSCOHADA 131)"),value:(d,ctx)=>{const s=at(d,"statements");const is=s?.incomeStatement;const cur=s?.currency||"XAF";if(!is)return null;const txt=formatMinor(is.netIncomeMinor,currencyDigits(cur,ctx.digits),cur,ctx.lang);return {value:txt??String(is.netIncomeMinor),tone:Number(is.netIncomeMinor)<0?"warning":undefined,hint:L("Revenues minus expenses","Produits moins charges")[ctx.lang]};}},
   {id:"open",from:["invoices"],target:"M19-S03",label:L("Open invoices","Factures ouvertes"),value:(d,ctx)=>{const l=items(d,"invoices");return {value:l.length,more:l.length>=100,hint:moneyText(sumByCurrency(l,"patientDueMinor"),ctx)?L("Patient balance due: ","Reste dû par les patients : ")[ctx.lang]+moneyText(sumByCurrency(l,"patientDueMinor"),ctx):undefined};}},
   {id:"paid",from:["payments"],target:"M19-S04",label:L("Payments today","Paiements du jour"),value:(d,ctx)=>{const l=items(d,"payments").filter(r=>r.status==="CONFIRMED"&&isToday(r.createdAt,ctx.now));const all=items(d,"payments");
    return {value:l.length,more:all.length>=200&&isToday(all[all.length-1]?.createdAt,ctx.now),hint:moneyText(sumByCurrency(l,"amountMinor"),ctx)?L("Collected: ","Encaissé : ")[ctx.lang]+moneyText(sumByCurrency(l,"amountMinor"),ctx):undefined};}},
@@ -508,7 +514,7 @@ export function derive(fn,data,ctx){try{const v=fn(data,ctx);return v===undefine
 
 /** Currency exponents configured in M19 (code -> minor digits). */
 export function configuredDigits(body){
- const out={};for(const r of listOf(body)??[]){const c=r?.code,d=n(r?.minor_digits??r?.minorDigits);if(typeof c==="string"&&Number.isInteger(d))out[c]=d;}return out;
+ const out={};for(const r of listOf(body)??[]){const c=r?.code,d=n(r?.minor_digits??r?.minorDigits??r?.decimals);if(typeof c==="string"&&Number.isInteger(d))out[c]=d;}return out;
 }
 
 export const OFFICE_TEXT=Object.freeze({

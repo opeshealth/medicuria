@@ -55,8 +55,18 @@ export function screenIdForHref(href){
  if(u.pathname==="/portal/patient"){const id=selector??"M18-S01";return /^M18-S(?:01|02|03|04|05|06|08|09)$/.test(id)&&byId.has(id)?id:null;}
  return null;
 }
-export function billingTabPath(tab){return tab==="setup"?billingSettingsPath:screenPath("M19-"+tab);}
-export function billingTabForHref(href){const u=new URL(href||"/",ORIGIN);if(u.pathname===billingSettingsPath||u.pathname==="/workforce/revenue/billing"&&(u.searchParams.get("screen")==="M19-setup"||u.hash==="#setup"))return "setup";const id=screenIdForHref(href);return id?.startsWith("M19-")?id.slice(4):null;}
+export function billingTabPath(tab){
+ if(tab==="setup")return billingSettingsPath;
+ if(tab==="ledger"||tab==="expenses")return screenPath("M19-S01")+"?tab="+tab;
+ return screenPath("M19-"+tab);
+}
+export function billingTabForHref(href){
+ const u=new URL(href||"/",ORIGIN);
+ const qTab=u.searchParams.get("tab");
+ if((qTab==="ledger"||qTab==="expenses")&&(u.pathname.startsWith("/workforce/billing")||u.pathname==="/workforce/revenue/billing"))return qTab;
+ if(u.pathname===billingSettingsPath||u.pathname==="/workforce/revenue/billing"&&(u.searchParams.get("screen")==="M19-setup"||u.hash==="#setup"))return "setup";
+ const id=screenIdForHref(href);return id?.startsWith("M19-")?id.slice(4):null;
+}
 export function patientTabForHref(href){const id=screenIdForHref(href);return id&&/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(id)?id.slice(4):null;}
 /** A redirect result is a local, registered route only. Never uses a URL parameter as authority. */
 export function canonicalRedirect(pathname,search){

@@ -28,7 +28,7 @@ export function decimalsFromCurrencyList(rows: unknown): DecimalsMap {
   const code = row.code, status = row.status;
   if (typeof code !== "string" || !/^[A-Z]{3}$/.test(code)) continue;
   if (status !== "ACTIVE" && status !== "RETIRED") continue;
-  const raw = row.minor_digits;
+  const raw = row.minor_digits ?? row.minorDigits ?? row.decimals;
   const d = typeof raw === "string" && /^[0-4]$/.test(raw) ? Number(raw) : raw;
   if (!validDecimals(d)) continue;
   out[code] = d;
