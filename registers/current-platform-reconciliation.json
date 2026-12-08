@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-08T07:58:55+00:00",
-  "mainShaInspected": "f67eca88093c514d85f1d7ffce77e434907b90c8",
+  "generatedAtUtc": "2026-12-08T09:58:35+00:00",
+  "mainShaInspected": "c29eeb5cb2fc3c11a71aebeab6369de7b2ac65c3",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -233,6 +233,14 @@
       "branch": "dependabot/github_actions/actions-321546ba53",
       "base": "main",
       "draft": false
+    },
+    {
+      "number": 545,
+      "title": "Repair doctor queue, nursing and diagnostic handoffs, notification details and clinical document fields",
+      "head": "c71e486272067f5d4a05842acb3c12fde32e76dc",
+      "branch": "repair/clinical-workspaces-dec08",
+      "base": "main",
+      "draft": true
     }
   ],
   "modules": [
