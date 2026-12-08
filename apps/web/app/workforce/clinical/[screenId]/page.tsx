@@ -164,7 +164,7 @@ export async function generateMetadata({params}:{params:Promise<{screenId:string
  const lang=await requestLanguage();
  return {title:screen||extendedScreens[screenId]?screenLabel(screenId,lang)+" · Medicuria":"Medicuria"};
 }
-export default async function OperationalScreen({params}:{params:Promise<{screenId:string}>}){
+export default async function OperationalScreen({params,searchParams}:{params:Promise<{screenId:string}>;searchParams?:Promise<{tab?:string|string[]}>}){
  const {screenId}=await params;
  const ext=extendedScreens[screenId];
  if(ext){
@@ -190,7 +190,12 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // M15, M17, M19, M20 and M36 (Issue #71): mounted on their canonical routes; each BFF answers 503 module_not_authorized until the flag and reference exist.
  if(screen.module==="M15")return <BloodBankWorkbench screen={screenId as BloodBankScreen}/>;
  if(specialtyScreens.has(screenId))return <SpecialtyWorkbench screen={screenId as SpecialtyScreen}/>;
- if(screen.module==="M19")return <BillingWorkbench initial={screenId.slice(4) as BillingTab}/>;
+ if(screen.module==="M19"){
+  const rawTab=searchParams?(await searchParams).tab:undefined;
+  const qTab=Array.isArray(rawTab)?rawTab[0]:rawTab;
+  const m19Initial=(screenId==="M19-S01"&&(qTab==="folios"||qTab==="ledger"||qTab==="expenses"||qTab==="verify"||qTab==="setup"))?qTab:(screenId.slice(4) as BillingTab);
+  return <BillingWorkbench initial={m19Initial}/>;
+ }
  if(screen.module==="M20")return <InsuranceWorkbench screen={screenId as InsuranceScreen}/>;
  if(screen.module==="M36")return <M36Workbench screen={screenId as DeviceScreen}/>;
  // M17 package screens (Issue #71 review pending): the M17 gate stays in the BFF and the service; no protocol content is built in.

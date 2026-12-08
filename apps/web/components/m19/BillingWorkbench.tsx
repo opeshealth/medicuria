@@ -128,13 +128,13 @@ function Tabs({initial}:{initial:Tab}){
   window.dispatchEvent(new Event("medicuria:navigation-change"));
  },[]);
  const flow=useMemo(()=>({carry,go:(x:string,next:Carry={})=>{if(TABS.includes(x as Tab))show(x as Tab,next);},queueTotal,newQueueIds,ackQueueAlerts,refreshQueue}),[carry,show,queueTotal,newQueueIds,ackQueueAlerts,refreshQueue]);
- // Pages the role menu already lists are not repeated here; the strip only offers the ones the menu does not have.
- const strip=TABS.filter(x=>x===tab||!sidebar.includes(billingTabPath(x)));
+ const isVirtualTab=tab==="setup"||tab==="folios"||tab==="ledger"||tab==="expenses"||tab==="verify";
+ const strip=TABS.filter(x=>x===tab||x==="S01"||x==="S04"||!sidebar.includes(billingTabPath(x)));
  const onKey=(e:React.KeyboardEvent,i:number)=>{
   const n=e.key==="ArrowRight"?(i+1)%strip.length:e.key==="ArrowLeft"?(i+strip.length-1)%strip.length:-1;
   if(n>=0){e.preventDefault();show(strip[n],{});document.getElementById("m19-tab-"+strip[n])?.focus();}
  };
- const title=(tab==="setup"||tab==="folios"||tab==="ledger"||tab==="expenses"||tab==="verify")?t("tab."+tab):screenLabel("M19-"+tab,lang);
+ const title=isVirtualTab?t("tab."+tab):screenLabel("M19-"+tab,lang);
  const newItems=queueItems.filter(i=>newQueueIds.includes(i.invoiceId));
  return <BillingFlow.Provider value={flow}>
   <header className={styles.header}>
@@ -142,7 +142,7 @@ function Tabs({initial}:{initial:Tab}){
    <OutsideShell><LanguageChoice/></OutsideShell>
   </header>
   {strip.length>1&&<div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
-   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="folios"||x==="ledger"||x==="expenses"||x==="verify";return <button key={x} data-screen-id={isVirtual?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
+   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="folios"||x==="ledger"||x==="expenses"||x==="verify";const screenIdAttr=!isVirtual&&(tab===x||(isVirtualTab&&x==="S01"))?"M19-"+x:undefined;return <button key={x} data-screen-id={screenIdAttr} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
     onClick={()=>show(x,{})} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/>{t("tab."+x)}
     {x==="folios"&&admittedFolioCount>0&&<span className={styles.tabBadge}>{admittedFolioCount}</span>}
     {x==="S04"&&(newQueueIds.length>0

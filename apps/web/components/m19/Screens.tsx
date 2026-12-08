@@ -77,13 +77,22 @@ export function S01(){
  const [patient,setPatient]=useState("");const [enc,setEnc]=useState("");const [visit,setVisit]=useState("");const [cur,setCur]=useState("");
  const [dlg,setDlg]=useState<""|"draft"|"close">("");
  const [statementDoc,setStatementDoc]=useState<PrintedDoc|null>(null);
- const accounts=useLoad<Row[]>(s=>call("GET","accounts",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done]);
- useAutoRefresh(accounts.reload,!act.busy&&!dlg);
+ const [statementTitle,setStatementTitle]=useState("");
+ const accounts=useLoad<Row[]>(s=>call("GET","accounts",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done,printAct.done]);
+ const debtLoad=useLoad<{items?:Row[];summary?:Row}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"ALL"}}),[status,act.done,printAct.done]);
+ useAutoRefresh(()=>{accounts.reload();debtLoad.reload();},!act.busy&&!printAct.busy&&!dlg);
  const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
- const detail=useLoad<Row>(s=>sel?call("GET","accounts/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel,act.done]);
+ const detail=useLoad<Row>(s=>sel?call("GET","accounts/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel,act.done,printAct.done]);
  const active=(currencies.data??[]).filter(c=>c.status==="ACTIVE");
  useOnlyCurrency(active,cur,setCur);
  const patientName=usePatientNames((accounts.data??[]).map(a=>a.patientRef));
+ const debtByAccount=useMemo(()=>{
+  const map=new Map<string,Row>();
+  for(const row of (debtLoad.data?.items??[])){
+   if(row.accountId)map.set(String(row.accountId),row);
+  }
+  return map;
+ },[debtLoad.data]);
  const filteredAccounts=useMemo(()=>{
   const term=q.trim().toLowerCase();
   const rows=accounts.data??[];
@@ -91,6 +100,7 @@ export function S01(){
   return rows.filter(a=>`${patientName(a.patientRef)} ${a.accountId}`.toLowerCase().includes(term));
  },[accounts.data,q,patientName]);
  const reason=!UUID_RE.test(patient)||(enc!==""&&!UUID_RE.test(enc))||(visit!==""&&!UUID_RE.test(visit))||!cur?t("state.invalid",{code:"input"}):null;
+ const selectedDebt=sel?debtByAccount.get(sel):undefined;
  return <>
   <section className={styles.panel} aria-labelledby="s01-open"><h2 id="s01-open">{t("s01.open")}</h2>
    {currencies.loading?<Loading/>:currencies.failure?<FailureView failure={currencies.failure} onRetry={currencies.reload}/>:active.length===0?<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("need.currency")}</p>:
@@ -110,22 +120,66 @@ export function S01(){
      <option value="">{t("common.any")}</option><option value="OPEN">{t("status.OPEN")}</option><option value="CLOSED">{t("status.CLOSED")}</option></select></Field>
     <div className={styles.searchInput}><Field id="s01-q" label={t("s04.patient")}><input id="s01-q" type="search" className={styles.input} value={q} onChange={e=>setQ(e.target.value)} placeholder={t("common.search")}/></Field></div>
    </div>
+   <PrintPreview doc={statementDoc} title={statementTitle||t("s01.statement")} onClose={()=>setStatementDoc(null)}/>
+   <Status a={printAct}/>
    <Listing load={accounts} empty={filteredAccounts.length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s01.list")}</caption>
-     <thead><tr><th scope="col">{t("common.patient")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("s01.charged")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
-     <tbody>{filteredAccounts.map(a=><tr key={a.accountId}><td>{patientName(a.patientRef)}</td><td><Badge status={a.status}/></td>
-      <td className={styles.num}><Money minor={a.chargedMinor} currency={a.currency}/></td>
-      <td><div className={styles.row}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===a.accountId} onClick={()=>{setSel(a.accountId);setStatementDoc(null);}}><Eye aria-hidden="true"/>{t("s01.detail")}</button>
-       {a.status==="OPEN"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("S02",{invoiceId:a.accountId})}>{t("s02.title")}</button>}</div></td></tr>)}</tbody></table></div>
+     <thead><tr>
+      <th scope="col">{t("common.patient")}</th>
+      <th scope="col">{t("common.status")}</th>
+      <th scope="col" className={styles.num}>{t("s01.charged")}</th>
+      <th scope="col" className={styles.num}>{t("folio.unbilledWip")}</th>
+      <th scope="col" className={styles.num}>{t("folio.billedDue")}</th>
+      <th scope="col" className={styles.num}>{t("s04.outstandingDebtCol")}</th>
+      <th scope="col">{t("folio.clearanceCol")}</th>
+      <th scope="col">{t("common.actions")}</th>
+     </tr></thead>
+     <tbody>{filteredAccounts.map(a=>{
+      const d=debtByAccount.get(String(a.accountId));
+      const unbilledWip=Number(d?.unbilledWipMinor??0);
+      const billedDue=Number(d?.billedDueMinor??0);
+      const outstandingDebt=Number(d?.outstandingDebtMinor??(unbilledWip+billedDue));
+      const settled4111=billedDue===0&&unbilledWip===0;
+      return <tr key={a.accountId}>
+       <td>
+        <strong>{d?.patientName||patientName(a.patientRef)}</strong>
+        {d?.admitted&&<div className={styles.hint}><Badge status="ADMITTED"/> {[d.wardName,d.bedLabel].filter(Boolean).join(" · ")}</div>}
+       </td>
+       <td><Badge status={a.status}/></td>
+       <td className={styles.num}><Money minor={a.chargedMinor} currency={a.currency}/></td>
+       <td className={styles.num}>
+        <Money minor={unbilledWip} currency={a.currency}/>
+        {unbilledWip>0&&d&&<div className={styles.hint}>Bed:{d.bedDaysCount??0} · eMAR:{d.emarCount??0} · Lab:{d.labsCount??0}</div>}
+       </td>
+       <td className={styles.num}><Money minor={billedDue} currency={a.currency}/></td>
+       <td className={styles.num}>
+        <strong><Money minor={outstandingDebt} currency={a.currency}/></strong>
+        <div className={styles.hint}>4181 + 4111</div>
+       </td>
+       <td>
+        <Badge status={settled4111?"DISCHARGE_CLEARED":"CLEARANCE_PENDING"}/>
+        {d?.dischargeReceiptNumber&&<div className={styles.hint}>{d.dischargeReceiptNumber}</div>}
+       </td>
+       <td><div className={styles.row}>
+        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===a.accountId} onClick={()=>{setSel(a.accountId);}}><Eye aria-hidden="true"/>{t("s01.detail")}</button>
+        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+a.accountId+"/preview-summary",{key:k,body:{locale:lang}}),doc=>{setStatementTitle(t("s04.previewSummary"));setStatementDoc(doc);})}><Printer aria-hidden="true"/>{t("s04.previewSummary")}</button>
+        {settled4111&&<button type="button" className={styles.btn} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+a.accountId+"/discharge-receipt",{key:k,body:{locale:lang}}),doc=>{setStatementTitle(t("s04.issueDischargeReceipt"));setStatementDoc(doc);})}><ShieldCheck aria-hidden="true"/>{t("s04.issueDischargeReceipt")}</button>}
+        {a.status==="OPEN"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("S02",{invoiceId:a.accountId})}>{t("s02.title")}</button>}
+       </div></td>
+      </tr>;
+     })}</tbody></table></div>
    </Listing>
   </section>
   {sel&&<section className={styles.panel} aria-labelledby="s01-d"><h2 id="s01-d">{t("s01.detail")}</h2>
    <Listing load={detail} empty={!detail.data?.accountId}>
     <div className={styles.toolbar}>
-     <p className={styles.hint}>{detail.data?.currency} · <Badge status={detail.data?.status}/> · {t("s01.charged")}: <Money minor={detail.data?.chargedMinor??0} currency={detail.data?.currency}/> · {t("common.balance")}: <strong><Money minor={(detail.data?.invoices??[]).reduce((s:number,i:Row)=>i.status==="CANCELLED"?s:s+Number(i.patientDueMinor??0),0)} currency={detail.data?.currency}/></strong></p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+sel+"/statement",{key:k,body:{locale:lang}}),d=>setStatementDoc(d))}><Printer aria-hidden="true"/>{t("s01.statement")}</button>
+     <p className={styles.hint}>{detail.data?.currency} · <Badge status={detail.data?.status}/> · {t("s01.charged")}: <Money minor={detail.data?.chargedMinor??0} currency={detail.data?.currency}/> · {t("folio.unbilledWip")}: <Money minor={Number(selectedDebt?.unbilledWipMinor??0)} currency={detail.data?.currency}/> · {t("s04.outstandingDebtCol")}: <strong><Money minor={Number(selectedDebt?.outstandingDebtMinor??((detail.data?.invoices??[]).reduce((s:number,i:Row)=>i.status==="CANCELLED"?s:s+Number(i.patientDueMinor??0),0)))} currency={detail.data?.currency}/></strong></p>
+     <div className={styles.row}>
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+sel+"/statement",{key:k,body:{locale:lang}}),d=>{setStatementTitle(t("s01.statement"));setStatementDoc(d);})}><Printer aria-hidden="true"/>{t("s01.statement")}</button>
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+sel+"/preview-summary",{key:k,body:{locale:lang}}),d=>{setStatementTitle(t("s04.previewSummary"));setStatementDoc(d);})}><Printer aria-hidden="true"/>{t("s04.previewSummary")}</button>
+      <button type="button" className={styles.btn} disabled={printAct.busy||Number(selectedDebt?.billedDueMinor??0)>0||Number(selectedDebt?.unbilledWipMinor??0)>0} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+sel+"/discharge-receipt",{key:k,body:{locale:lang}}),d=>{setStatementTitle(t("s04.issueDischargeReceipt"));setStatementDoc(d);})}><ShieldCheck aria-hidden="true"/>{t("s04.issueDischargeReceipt")}</button>
+     </div>
     </div>
-    <PrintPreview doc={statementDoc} title={t("s01.statement")} onClose={()=>setStatementDoc(null)}/>
     <ChargeTable rows={detail.data?.charges??[]} currency={detail.data?.currency}/>
     <h3>{t("s03.list")}</h3>
     <InvoiceTable rows={detail.data?.invoices??[]}/>
