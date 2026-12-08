@@ -1,8 +1,20 @@
 "use client";
-import {useMemo,useState} from "react";
-import {AlertTriangle,CheckCircle2,FilePlus2,Pill,Printer,ScanLine,ShieldAlert,Stethoscope,TestTube2,X} from "lucide-react";
-import {csrfHeader} from "../../lib/clinical-bff";
+import {useEffect,useRef,useState} from "react";
+import {AlertTriangle,CheckCircle2,FilePlus2,Pill,Printer,ScanLine,Stethoscope,TestTube2,X} from "lucide-react";
+import {bff,csrfHeader} from "../../lib/clinical-bff";
+import {medicationCall} from "../../lib/medication/client";
+import {imaging} from "../../lib/imaging/client";
+import {protocolQuestions,SCREEN_OUTCOMES} from "../../lib/imaging/screening";
+import {intentIds,uuidV4} from "../../lib/uuid";
+import {fromResult,idFrom,noteRevision,noteSteps,notSavedMessage,outcome,stepKey,type Outcome} from "./drawer-commands";
 import {Seal} from "../brand/Brand";
+import {useFacilityProfile} from "../../lib/facility-profile";
+import {announceQueueChanged} from "../../lib/m19/queue-events";
+import {recordNumber} from "../../lib/registry/patient-search";
+import {printElement} from "./print-document";
+import {FormularyPicker} from "../medication/FormularyPicker";
+import {TerminologyPicker} from "../medication/TerminologyPicker";
+import {OfferedImagingPicker,type OfferedExam} from "../imaging/OfferedImagingPicker";
 
 export type DrawerKind="note"|"dx"|"rx"|"lab"|"img"|"print"|null;
 
@@ -32,56 +44,13 @@ const ICD10_PRESETS=[
  {code:"R07.9",en:"Chest pain, unspecified",fr:"Douleur thoracique, sans précision"},
 ];
 
-const FORMULARY=[
- {id:"f0000001-0000-4000-8000-000000000001",code:"AMOX-500",name:"Amoxicillin 500 mg Capsule",classTag:"penicillin",defaultDose:"500",unit:"mg",route:"PO",freq:"TDS",days:"7"},
- {id:"f0000001-0000-4000-8000-000000000002",code:"COAMOX-625",name:"Co-amoxiclav (Amoxicillin/Clavulanate) 625 mg",classTag:"penicillin",defaultDose:"625",unit:"mg",route:"PO",freq:"TDS",days:"7"},
- {id:"f0000001-0000-4000-8000-000000000003",code:"AL-20-120",name:"Artemether-Lumefantrine 20/120 mg Tablet",classTag:"antimalarial",defaultDose:"4",unit:"tab",route:"PO",freq:"BD",days:"3"},
- {id:"f0000001-0000-4000-8000-000000000004",code:"AMLOD-5",name:"Amlodipine 5 mg Tablet",classTag:"ccb",defaultDose:"5",unit:"mg",route:"PO",freq:"OD",days:"30"},
- {id:"f0000001-0000-4000-8000-000000000005",code:"METF-500",name:"Metformin 500 mg Tablet",classTag:"biguanide",defaultDose:"500",unit:"mg",route:"PO",freq:"BD",days:"30"},
- {id:"f0000001-0000-4000-8000-000000000006",code:"PARA-500",name:"Paracetamol (Acetaminophen) 500 mg Tablet",classTag:"analgesic",defaultDose:"1000",unit:"mg",route:"PO",freq:"TDS",days:"5"},
- {id:"f0000001-0000-4000-8000-000000000007",code:"CEFT-1G",name:"Ceftriaxone 1 g IV Vial",classTag:"cephalosporin",defaultDose:"1",unit:"g",route:"IV",freq:"OD",days:"5"},
- {id:"f0000001-0000-4000-8000-000000000008",code:"OMEP-20",name:"Omeprazole 20 mg Capsule",classTag:"ppi",defaultDose:"20",unit:"mg",route:"PO",freq:"OD",days:"14"},
- {id:"f0000001-0000-4000-8000-000000000009",code:"SALB-100",name:"Salbutamol 100 mcg Metered-Dose Inhaler",classTag:"beta-agonist",defaultDose:"200",unit:"mcg",route:"INH",freq:"PRN",days:"30"},
- {id:"f0000001-0000-4000-8000-000000000010",code:"IBU-400",name:"Ibuprofen 400 mg Tablet",classTag:"nsaid",defaultDose:"400",unit:"mg",route:"PO",freq:"TDS",days:"5"},
-];
-
-const LAB_PANELS=[
- {code:"CBC",en:"Full Blood Count (FBC / CBC)",fr:"Numération formule sanguine (NFS)"},
- {code:"BMP",en:"Basic Metabolic Panel (U&E / Creatinine)",fr:"Ionogramme sanguin & Créatinine"},
- {code:"LFT",en:"Liver Function Tests (ALT, AST, Bilirubin)",fr:"Bilan hépatique (ALAT, ASAT, Bilirubine)"},
- {code:"MALARIA",en:"Malaria Thick/Thin Film & RDT",fr:"Goutte épaisse & TDR Paludisme"},
- {code:"HBA1C",en:"Glycated Haemoglobin (HbA1c)",fr:"Hémoglobine glyquée (HbA1c)"},
- {code:"TROP",en:"High-Sensitivity Troponin I (STAT)",fr:"Troponine I haute sensibilité (URGENT)"},
- {code:"COAG",en:"Coagulation Screen (PT / INR / aPTT)",fr:"Bilan d’hémostase (TP / INR / TCA)"},
- {code:"URINE",en:"Urinalysis, Microscopy & Culture",fr:"ECBU (Examen cytobactériologique urines)"},
- {code:"BCULT",en:"Blood Culture (Aerobic & Anaerobic)",fr:"Hémocultures (Aérobie & Anaérobie)"},
-];
-
-const IMAGING_PROCS=[
- {modality:"CR",code:"CXR-PA",en:"Chest X-Ray (PA & Lateral)",fr:"Radiographie thoracique (F+P)"},
- {modality:"CT",code:"CT-BRAIN",en:"CT Brain Non-Contrast",fr:"Scanner cérébral sans injection"},
- {modality:"US",code:"US-ABD",en:"Abdominal Ultrasound",fr:"Échographie abdominale"},
- {modality:"US",code:"US-PELV",en:"Pelvic / Obstetric Ultrasound",fr:"Échographie pelvienne / obstétricale"},
- {modality:"MRI",code:"MRI-LSPINE",en:"MRI Lumbar Spine",fr:"IRM rachis lombaire"},
- {modality:"CR",code:"XR-EXT",en:"Extremity X-Ray (2 Views)",fr:"Radiographie membre (2 incidences)"},
-];
-
-const FREQ_TEXT:Record<string,{en:string;fr:string}>={
- OD:{en:"once daily",fr:"1 fois par jour"},
- BD:{en:"twice daily",fr:"2 fois par jour"},
- TDS:{en:"three times daily",fr:"3 fois par jour"},
- QDS:{en:"four times daily",fr:"4 fois par jour"},
- PRN:{en:"as needed",fr:"si besoin"},
- STAT:{en:"immediately (single STAT dose)",fr:"immédiatement (dose unique)"},
+// Medicines, laboratory tests and imaging examinations come from the hospital's governed catalogues (M30 formulary and terminology, M11 test
+// configuration, M12 offered examinations), through the same pickers as the full workbenches. Nothing clinical is built into this drawer.
+type LabTest={testCode:string;display?:string;specimenTypeCode?:string;status?:string;requiredAnalytes?:unknown};
+const PRIORITY_WORDS:Record<string,{en:string;fr:string}>={
+ ROUTINE:{en:"Routine",fr:"Normale"},URGENT:{en:"Urgent",fr:"Urgente"},ASAP:{en:"As soon as possible",fr:"Dès que possible"},STAT:{en:"Immediate (STAT)",fr:"Immédiate"},
 };
-
-const ROUTE_TEXT:Record<string,{en:string;fr:string}>={
- PO:{en:"by mouth",fr:"par voie orale"},
- IV:{en:"intravenously",fr:"par voie intraveineuse"},
- IM:{en:"intramuscularly",fr:"par voie intramusculaire"},
- SC:{en:"subcutaneously",fr:"par voie sous-cutanée"},
- INH:{en:"by inhalation",fr:"par inhalation"},
-};
+const plain=(code:string)=>code.replaceAll("_"," ").replaceAll("-"," ").toLowerCase().replace(/^./,c=>c.toUpperCase());
 
 export function ConsultationDrawers({
  kind,locale,patient,onClose,onNoteSaved,onDxSaved,onRxSaved,onLabSaved,onImgSaved
@@ -97,11 +66,13 @@ export function ConsultationDrawers({
  onImgSaved:(req:{requestId:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;priority:string;lifecycleState:string;screeningState:string})=>void;
 }){
  const fr=locale==="fr";
+ const facility=useFacilityProfile().values;
  const [busy,setBusy]=useState(false);
  const [feedback,setFeedback]=useState<{ok:boolean;msg:string}|null>(null);
 
  // SOAP Note state
- const [noteTitle,setNoteTitle]=useState(fr?"Note de consultation clinique":"Clinical Consultation Note");
+ // The title is the author's own words; no English default is stored in the record (I18N-11).
+ const [noteTitle,setNoteTitle]=useState("");
  const [subjective,setSubjective]=useState("");
  const [objective,setObjective]=useState("");
  const [assessment,setAssessment]=useState("");
@@ -110,61 +81,62 @@ export function ConsultationDrawers({
 
  // Diagnosis state
  const [dxSearch,setDxSearch]=useState("");
- const [dxCode,setDxCode]=useState("I10");
- const [dxDisplay,setDxDisplay]=useState(fr?"Hypertension artérielle essentielle":"Essential (primary) hypertension");
+ const [dxCode,setDxCode]=useState("");
+ const [dxDisplay,setDxDisplay]=useState("");
  const [dxCertainty,setDxCertainty]=useState("CONFIRMED");
  const [dxRole,setDxRole]=useState("PRIMARY");
 
- // Prescription state
- const [rxSearch,setRxSearch]=useState("");
- const [rxMed,setRxMed]=useState(FORMULARY[0]);
- const [rxDose,setRxDose]=useState(FORMULARY[0].defaultDose);
- const [rxUnit,setRxUnit]=useState(FORMULARY[0].unit);
- const [rxRoute,setRxRoute]=useState(FORMULARY[0].route);
- const [rxFreq,setRxFreq]=useState(FORMULARY[0].freq);
- const [rxDays,setRxDays]=useState(FORMULARY[0].days);
- const [rxNotes,setRxNotes]=useState("");
+ // Prescription state: same fields and coded terminology as the prescribing workbench (M08).
+ const [rx,setRx]=useState({entry:"",version:"",priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,
+  duration:"",durationSystem:"",durationUnit:"",indication:""});
+ const setRxField=<K extends keyof typeof rx>(k:K)=>(v:(typeof rx)[K])=>setRx(x=>({...x,[k]:v}));
 
- // Lab state
- const [labSelected,setLabSelected]=useState<string[]>(["CBC"]);
- const [labPriority,setLabPriority]=useState<"ROUTINE"|"URGENT"|"STAT">("ROUTINE");
+ // Lab state: tests of the hospital's active laboratory catalogue (M11 governed configuration).
+ const [labCatalog,setLabCatalog]=useState<LabTest[]|null|"failed">(null);
+ const [labSelected,setLabSelected]=useState<string[]>([]);
+ const [labPriority,setLabPriority]=useState("ROUTINE");
  const [labIndication,setLabIndication]=useState("");
  const [labFasting,setLabFasting]=useState(false);
 
  // Imaging state
- const [imgProc,setImgProc]=useState(IMAGING_PROCS[0]);
- const [imgPriority,setImgPriority]=useState<"ROUTINE"|"URGENT"|"STAT">("ROUTINE");
+ const [imgExam,setImgExam]=useState<{exam:OfferedExam;display:string}|null>(null);
+ const [imgPriority,setImgPriority]=useState("ROUTINE");
  const [imgQuestion,setImgQuestion]=useState("");
- const [scrPregnant,setScrPregnant]=useState(false);
- const [scrContrast,setScrContrast]=useState(false);
- const [scrRenal,setScrRenal]=useState(true);
- const [scrImplant,setScrImplant]=useState(false);
+ const [imgContrast,setImgContrast]=useState(false);
+ // Safety screening comes from the approved protocol of the modality; every answer starts empty and the outcome is chosen, never defaulted (W3-02).
+ const [protocols,setProtocols]=useState<{configKey:string;content?:Record<string,unknown>}[]|null|"failed">(null);
+ const [scrAnswers,setScrAnswers]=useState<Record<string,string>>({});
+ const [scrOutcome,setScrOutcome]=useState("");
+ const [tried,setTried]=useState(false);
+
+ // One command id per intent: a retry of the same entries reuses it (the service records it once); changed entries are a new intent.
+ const intents=useRef(intentIds());
+ const noteRun=useRef<{scope:string;noteId:string;created:boolean;revision:number|null;done:Set<string>;pending:Map<string,{commandId:string;expected:number}>}|null>(null);
+ const scope=patient.patientId+"/"+patient.encounterId;
+ useEffect(()=>{
+  if(kind!=="img"||protocols!==null)return;
+  let live=true;
+  void imaging<{items?:{configKey:string;status?:string;content?:Record<string,unknown>}[]}>("GET","config/screening-protocols").then(r=>{
+   if(!live)return;
+   setProtocols(r.ok&&Array.isArray(r.data?.items)?r.data.items.filter(x=>!x.status||x.status==="ACTIVE"):"failed");
+  });
+  return()=>{live=false;};
+ },[kind,protocols]);
+ useEffect(()=>{
+  if(kind!=="lab"||labCatalog!==null)return;
+  let live=true;
+  void bff<{versions?:LabTest[]}>("lab","GET","config/TEST").then(r=>{
+   if(!live)return;
+   setLabCatalog(r.ok&&Array.isArray(r.data?.versions)?r.data.versions.filter(v=>v.status==="ACTIVE"&&Array.isArray(v.requiredAnalytes)&&v.requiredAnalytes.length>0):"failed");
+  });
+  return()=>{live=false;};
+ },[kind,labCatalog]);
+ const show=(o:Outcome<unknown>)=>setFeedback({ok:false,msg:notSavedMessage(o,locale)});
+ const printArea=useRef<HTMLElement|null>(null);
 
  // Print template state
- const [docKind,setDocKind]=useState<"summary"|"rx"|"lab"|"certificate">("summary");
-
- const allergyConflict=useMemo(()=>{
-  if(!patient.allergies.length)return null;
-  const hay=patient.allergies.join(" ").toLowerCase();
-  const medLower=rxMed.name.toLowerCase();
-  if((rxMed.classTag==="penicillin"||medLower.includes("amox"))&&(hay.includes("penicillin")||hay.includes("amox")||hay.includes("beta-lactam")||hay.includes("pénicilline"))){
-   return fr?"ALERTE ALLERGIE : Allergie connue à la Pénicilline — contre-indication aux bêta-lactamines (Amoxicilline / Augmentin)."
-    :"ALLERGY ALERT: Patient has a documented Penicillin allergy — Amoxicillin / Beta-lactam contraindicated.";
-  }
-  if(rxMed.classTag==="nsaid"&&(hay.includes("nsaid")||hay.includes("aspirin")||hay.includes("ibuprofen")||hay.includes("ains"))){
-   return fr?"ALERTE ALLERGIE : Allergie connue aux AINS."
-    :"ALLERGY ALERT: Patient has a documented NSAID / Aspirin hypersensitivity.";
-  }
-  return null;
- },[patient.allergies,rxMed,fr]);
-
- const sigPreview=useMemo(()=>{
-  const f=FREQ_TEXT[rxFreq]?.[locale]??rxFreq;
-  const r=ROUTE_TEXT[rxRoute]?.[locale]??rxRoute;
-  return fr
-   ?`Administrer ${rxDose} ${rxUnit} ${r}, ${f} (${rxFreq}) pendant ${rxDays} jours.`
-   :`Take ${rxDose} ${rxUnit} ${r}, ${f} (${rxFreq}) for ${rxDays} days.`;
- },[rxDose,rxUnit,rxRoute,rxFreq,rxDays,locale,fr]);
+ // Only documents whose content this drawer actually holds; a certificate or request form needs an approved template (M31) and is not offered here.
+ const [docKind,setDocKind]=useState<"summary"|"rx">("summary");
 
  if(!kind)return null;
 
@@ -174,139 +146,141 @@ export function ConsultationDrawers({
   return d.code.toLowerCase().includes(q)||d.en.toLowerCase().includes(q)||d.fr.toLowerCase().includes(q);
  });
 
- const filteredMeds=FORMULARY.filter(m=>{
-  const q=rxSearch.trim().toLowerCase();
-  if(!q)return true;
-  return m.name.toLowerCase().includes(q)||m.code.toLowerCase().includes(q);
- });
-
  async function submitNote(e:React.FormEvent){
   e.preventDefault();
+  if(busy)return;
+  if(!noteTitle.trim()||!subjective.trim()){setFeedback({ok:false,msg:fr?"Saisissez le titre et la partie subjective de la note.":"Enter the note title and the subjective section."});return;}
   setBusy(true);setFeedback(null);
-  const body=[
-   subjective?`S: ${subjective}`:"",
-   objective?`O: ${objective}`:"",
-   assessment?`A: ${assessment}`:"",
-   plan?`P: ${plan}`:"",
-  ].filter(Boolean).join("\n\n");
+  const base=`/api/clinical/longitudinal/${encodeURIComponent(patient.patientId)}/${encodeURIComponent(patient.encounterId)}`;
+  // The note id is chosen once per draft (the M05 contract takes it as input) and shown only after the service confirmed the draft exists.
+  if(!noteRun.current||noteRun.current.scope!==scope)noteRun.current={scope,noteId:uuidV4(),created:false,revision:null,done:new Set(),pending:new Map()};
+  const run=noteRun.current;
+  const title=noteTitle.trim();
+  const post=async(url:string,init?:RequestInit)=>{try{const r=await fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",...init});let body:unknown=null;try{body=await r.json();}catch{}return {status:r.status,body};}catch{return {status:0,body:null};}};
   try{
-   const r=await fetch(`/api/clinical/longitudinal/${encodeURIComponent(patient.patientId)}/${encodeURIComponent(patient.encounterId)}/commands`,{
-    method:"POST",credentials:"same-origin",cache:"no-store",
-    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-    body:JSON.stringify({command:"CREATE_NOTE",title:noteTitle.trim()||"Clinical Note",body,confidential,sections:{subjective,objective,assessment,plan}})
-   });
-   const id=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"70000099-7777-4777-8777-000000000099";
-   onNoteSaved({id,status:"DRAFT",title:noteTitle.trim()||"Clinical Note",confidential});
-   setFeedback({ok:r.ok||r.status<500,msg:fr?"Note SOAP enregistrée dans le dossier du patient.":"SOAP consultation note saved to patient chart."});
+   if(run.revision===null){
+    const sum=await post(base+"/summary",{headers:{Accept:"application/json"}});
+    const rev=outcome(sum.status,sum.body,b=>{const d=b.data as Record<string,unknown>|undefined;return b.patientId===patient.patientId&&b.encounterId===patient.encounterId&&Number.isSafeInteger(d?.revision)&&(d!.revision as number)>=0?d!.revision as number:null;});
+    if(rev.kind!=="saved"){show(rev);return;}
+    run.revision=rev.value;
+   }
+   for(const step of noteSteps(run.noteId,run.created,title,{subjective,objective,assessment,plan},confidential)){
+    const key=stepKey(step);
+    if(run.done.has(key))continue;
+    const pending:{commandId:string;expected:number}=run.pending.get(key)??{commandId:uuidV4(),expected:run.revision as number};
+    run.pending.set(key,pending);
+    const r=await post(base+"/commands",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
+     body:JSON.stringify({commandId:pending.commandId,expectedRevision:pending.expected,operation:step.operation,inputs:step.inputs})});
+    const o:Outcome<number>=outcome(r.status,r.body,noteRevision(pending.expected));
+    if(o.kind==="unknown"){show(o);return;} // keep the same command for the retry
+    run.pending.delete(key);
+    if(o.kind==="refused"){if(o.status===409)run.revision=null;show(o);return;}
+    run.revision=o.value;run.done.add(key);
+    if(step.operation==="note.create_draft")run.created=true;
+   }
+   onNoteSaved({id:run.noteId,status:"DRAFT",title,confidential});
+   noteRun.current=null;
+   setFeedback({ok:true,msg:fr?"Note enregistrée comme brouillon dans le dossier du patient.":"Note saved as a draft in the patient's chart."});
    setSubjective("");setObjective("");setAssessment("");setPlan("");
-  }catch{
-   setFeedback({ok:false,msg:fr?"Échec de l’enregistrement.":"Could not save note."});
   }finally{setBusy(false);}
  }
 
  async function submitDx(e:React.FormEvent){
   e.preventDefault();
-  if(!dxCode.trim()||!dxDisplay.trim())return;
+  if(busy||!dxCode.trim()||!dxDisplay.trim())return;
   setBusy(true);setFeedback(null);
+  const body={patientId:patient.patientId.toLowerCase(),codeSystem:"ICD-10",code:dxCode.trim(),display:dxDisplay.trim(),certainty:dxCertainty,role:dxRole};
+  const intent="dx "+patient.encounterId+" "+JSON.stringify(body),commandId=intents.current.id(intent);
   try{
-   await fetch(`/api/diagnoses/proxy/record/${encodeURIComponent(patient.encounterId)}`,{
-    method:"POST",credentials:"same-origin",cache:"no-store",
-    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-    body:JSON.stringify({patientId:patient.patientId,encounterId:patient.encounterId,codeSystem:"ICD-10",code:dxCode.trim(),display:dxDisplay.trim(),certainty:dxCertainty,role:dxRole})
-   });
-   const diagnosisId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"71000099-7777-4777-8777-000000000099";
-   onDxSaved({diagnosisId,code:dxCode.trim(),display:dxDisplay.trim(),certainty:dxCertainty,role:dxRole,status:"ACTIVE"});
-   setFeedback({ok:true,msg:fr?`Diagnostic ${dxCode} enregistré.`:`Diagnosis ${dxCode} recorded on encounter.`});
-  }catch{
-   setFeedback({ok:false,msg:fr?"Échec de l’enregistrement du diagnostic.":"Failed to save diagnosis."});
+   const r=await bff<unknown>("diagnoses","POST","record/"+patient.encounterId.toLowerCase(),{body:{commandId,...body},idempotencyKey:commandId});
+   intents.current.settle(intent,r.status);
+   const o=fromResult(r,idFrom("diagnosisId"));
+   if(o.kind!=="saved"){show(o);return;}
+   onDxSaved({diagnosisId:o.value,code:body.code,display:body.display,certainty:dxCertainty,role:dxRole,status:"ACTIVE"});
+   setFeedback({ok:true,msg:fr?`Diagnostic ${body.code} enregistré.`:`Diagnosis ${body.code} recorded on this visit.`});
   }finally{setBusy(false);}
  }
 
+ /** The quantity shape of the prescribing contract; undefined when empty, null when invalid. */
+ const quantity=(value:string,system:string,code:string)=>{const v=value.trim();if(!v&&!system&&!code)return undefined;
+  return /^[0-9]{1,6}([.][0-9]{1,4})?$/.test(v)&&system.trim()&&code.trim()?{value:v,unitSystem:system.trim(),unitCode:code.trim()}:null;};
  async function submitRx(e:React.FormEvent){
   e.preventDefault();
+  if(busy)return;
+  setTried(true);
+  const dose=quantity(rx.dose,rx.unitSystem,rx.unitCode),duration=quantity(rx.duration,rx.durationSystem,rx.durationUnit);
+  if(!rx.entry||!/^[1-9][0-9]*$/.test(rx.version)||!dose||duration===null||![rx.routeSystem,rx.routeCode,rx.freqSystem,rx.freqCode].every(x=>x.trim())||!rx.indication.trim()){
+   setFeedback({ok:false,msg:fr?"Complétez les champs obligatoires de la prescription.":"Complete the required prescription fields."});return;
+  }
   setBusy(true);setFeedback(null);
-  const doseLine=`${rxDose} ${rxUnit} · ${rxRoute} · ${rxFreq} × ${rxDays}d`;
-  const commandId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"81000099-8888-4888-8888-000000000099";
+  const order={patientId:patient.patientId.toLowerCase(),encounterId:patient.encounterId.toLowerCase(),formularyEntryId:rx.entry,formularyVersion:Number(rx.version),priority:rx.priority,
+   dose,route:{system:rx.routeSystem.trim(),code:rx.routeCode.trim()},frequency:{system:rx.freqSystem.trim(),code:rx.freqCode.trim()},asNeeded:rx.asNeeded,
+   ...(duration?{duration}:{}),indicationText:rx.indication.trim().slice(0,390)};
+  const intent="rx "+JSON.stringify(order),commandId=intents.current.id(intent);
   try{
-   const res=await fetch("/api/medication/proxy/draft",{
-    method:"POST",credentials:"same-origin",cache:"no-store",
-    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-    body:JSON.stringify({
-     commandId,
-     patientId:patient.patientId.toLowerCase(),
-     encounterId:patient.encounterId.toLowerCase(),
-     formularyEntryId:rxMed.id,
-     formularyVersion:1,
-     priority:rxFreq==="STAT"?"stat":"routine",
-     dose:{value:String(Number(rxDose)||1),unitSystem:"http://unitsofmeasure.org",unitCode:rxUnit},
-     route:{system:"http://snomed.info/sct",code:rxRoute},
-     frequency:{system:"http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",code:rxFreq},
-     asNeeded:rxFreq==="PRN",
-     duration:{value:String(Number(rxDays)||7),unitSystem:"http://unitsofmeasure.org",unitCode:"d"},
-     indicationText:`${rxMed.name}${rxNotes?" — "+rxNotes:""} | ${sigPreview}`.slice(0,390),
-    })
-   });
-   const body=res.ok?await res.json().catch(()=>null):null;
-   if(!res.ok){
-    setFeedback({ok:false,msg:fr?"Échec de la prescription.":"Failed to submit prescription."});
-    return;
-   }
-   const orderId=(body&&typeof body.orderId==="string"?body.orderId:null)??commandId;
-   onRxSaved({orderId,medication:rxMed.name,doseLine,status:"ACTIVE",priority:rxFreq==="STAT"?"stat":"routine",openStop:false,reviewRequired:Boolean(allergyConflict),updatedAt:new Date().toISOString()});
-   if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
-   setFeedback({ok:true,msg:fr?"Ordonnance envoyée à la pharmacie et à la file caisse.":"Prescription transmitted to Pharmacy & Cashier payment queue."});
-  }catch{
-   setFeedback({ok:false,msg:fr?"Échec de la prescription.":"Failed to submit prescription."});
+   const r=await medicationCall<unknown>("POST","draft",{commandId,...order});
+   intents.current.settle(intent,r.status);
+   const o=fromResult(r,b=>{const id=idFrom("orderId")(b);return id?{orderId:id,status:typeof b.status==="string"?b.status:""}:null;});
+   if(o.kind!=="saved"){show(o);return;}
+   // The medicine's name and the review flag are the service's: read back, never composed here.
+   const d=await medicationCall<Record<string,unknown>>("GET","detail/"+o.value.orderId);
+   const text=(k:string)=>d.ok&&typeof d.data?.[k]==="string"?d.data[k] as string:"";
+   onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${order.route.code} · ${order.frequency.code}`,status:o.value.status,priority:rx.priority,
+    openStop:false,reviewRequired:d.ok&&d.data?.reviewRequired===true,updatedAt:new Date().toISOString()});
+   announceQueueChanged(); // this tab and other open billing tabs
+   setTried(false);
+   setFeedback({ok:true,msg:fr?"Prescription enregistrée par le service des médicaments.":"Prescription order recorded by the medication service."});
   }finally{setBusy(false);}
  }
 
  async function submitLab(e:React.FormEvent){
   e.preventDefault();
-  if(!labSelected.length)return;
+  if(busy)return;
+  if(!labSelected.length){setFeedback({ok:false,msg:fr?"Choisissez au moins une analyse.":"Choose at least one test."});return;}
   setBusy(true);setFeedback(null);
-  const idemKey=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"c1000099-cccc-4ccc-8ccc-000000000099";
+  const order={patientId:patient.patientId.toLowerCase(),encounterId:patient.encounterId.toLowerCase(),priority:labPriority,tests:[...labSelected],
+   ...(labIndication.trim()?{indication:labIndication.trim().slice(0,500)}:{}),...(labFasting?{collectionConstraints:fr?"À jeun":"Fasting"}:{})};
+  const intent="lab "+JSON.stringify(order),commandId=intents.current.id(intent);
   try{
-   const res=await fetch("/api/lab/proxy/orders",{
-    method:"POST",credentials:"same-origin",cache:"no-store",
-    headers:{"Content-Type":"application/json",Accept:"application/json","Idempotency-Key":idemKey,...csrfHeader()},
-    body:JSON.stringify({patientId:patient.patientId,encounterId:patient.encounterId,priority:labPriority,testCode:labSelected[0],tests:labSelected,panelName:labSelected.join(", "),clinicalIndication:labIndication,fasting:labFasting})
-   });
-   const body=res.ok?await res.json().catch(()=>null):null;
-   if(!res.ok){
-    setFeedback({ok:false,msg:fr?"Échec de la demande de laboratoire.":"Failed to transmit lab order."});
-    return;
-   }
-   const orderId=(body&&typeof body.orderId==="string"?body.orderId:null)??idemKey;
-   onLabSaved({orderId,status:"REQUESTED",priority:labPriority,tests:labSelected,specimenStatus:"AWAITING_COLLECTION",requestedAt:new Date().toISOString()});
-   if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
-   setFeedback({ok:true,msg:fr?"Demande d’analyses envoyée au laboratoire et à la file caisse.":"Laboratory order transmitted to LIS & Cashier payment queue."});
-  }catch{
-   setFeedback({ok:false,msg:fr?"Échec de la demande de laboratoire.":"Failed to transmit lab order."});
+   const r=await bff<unknown>("lab","POST","orders",{body:{commandId,...order},idempotencyKey:commandId});
+   intents.current.settle(intent,r.status);
+   const o=fromResult(r,idFrom("id"));
+   if(o.kind!=="saved"){show(o);return;}
+   // A new order is REQUESTED; specimens exist only once the laboratory accepts it.
+   onLabSaved({orderId:o.value,status:"REQUESTED",priority:labPriority,tests:order.tests,specimenStatus:null,requestedAt:new Date().toISOString()});
+   announceQueueChanged(); // this tab and other open billing tabs
+   setFeedback({ok:true,msg:fr?"Demande d’analyses envoyée au laboratoire.":"Laboratory order sent to the laboratory."});
   }finally{setBusy(false);}
  }
 
  async function submitImg(e:React.FormEvent){
   e.preventDefault();
+  if(busy)return;
+  setTried(true);
+  if(!imgExam){setFeedback({ok:false,msg:fr?"Choisissez un examen proposé par l’hôpital.":"Choose an examination offered by the hospital."});return;}
+  const protocol=Array.isArray(protocols)?protocols.find(p=>p.configKey===imgExam.exam.modalityCode):undefined;
+  const questions=protocol?protocolQuestions(protocol.content,locale):[];
+  if(!protocol||!imgQuestion.trim()||questions.some(q=>!(scrAnswers[q.code]??"").trim())||!(SCREEN_OUTCOMES as readonly string[]).includes(scrOutcome)){
+   setFeedback({ok:false,msg:notSavedMessage({kind:"refused",status:422,code:"screening_incomplete"},locale)});return;
+  }
   setBusy(true);setFeedback(null);
-  const commandId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"d0100099-dddd-4ddd-8ddd-000000000099";
+  const request={patientId:patient.patientId.toLowerCase(),encounterId:patient.encounterId.toLowerCase(),procedureSystem:"LOCAL",procedureCode:imgExam.exam.refCode,procedureDisplay:imgExam.display.slice(0,200),
+   modalityCode:imgExam.exam.modalityCode,priority:imgPriority,indication:imgQuestion.trim(),contrastRequired:imgContrast,screeningOutcome:scrOutcome,
+   screeningAnswers:Object.fromEntries(questions.map(q=>[q.code,(scrAnswers[q.code]??"").trim()]))};
+  const intent="img "+JSON.stringify(request),commandId=intents.current.id(intent);
   try{
-   const res=await fetch("/api/imaging/proxy/requests",{
-    method:"POST",credentials:"same-origin",cache:"no-store",
-    headers:{"Content-Type":"application/json",Accept:"application/json","Idempotency-Key":commandId,...csrfHeader()},
-    body:JSON.stringify({commandId,patientId:patient.patientId,encounterId:patient.encounterId,modalityCode:imgProc.modality,procedureCode:imgProc.code,procedureDisplay:fr?imgProc.fr:imgProc.en,priority:imgPriority,clinicalQuestion:imgQuestion,safetyScreening:{pregnant:scrPregnant,contrastAllergy:scrContrast,renalChecked:scrRenal,implants:scrImplant}})
-   });
-   const body=res.ok?await res.json().catch(()=>null):null;
-   if(!res.ok){
-    setFeedback({ok:false,msg:fr?"Échec de la demande d’imagerie.":"Failed to send imaging request."});
-    return;
-   }
-   const requestId=(body&&typeof body.requestId==="string"?body.requestId:null)??commandId;
-   const accessionNumber=(body&&typeof body.accessionNumber==="string"?body.accessionNumber:null)??`IMG-${String(Date.now()).slice(-6)}`;
-   onImgSaved({requestId,accessionNumber,procedureDisplay:fr?imgProc.fr:imgProc.en,modalityCode:imgProc.modality,priority:imgPriority,lifecycleState:"REQUESTED",screeningState:scrPregnant||scrContrast||scrImplant?"FLAGGED":"CLEARED"});
-   if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
-   setFeedback({ok:true,msg:fr?"Demande d’imagerie envoyée à la radiologie et à la file caisse.":"Imaging request sent to Radiology & Cashier payment queue."});
-  }catch{
-   setFeedback({ok:false,msg:fr?"Échec de la demande d’imagerie.":"Failed to send imaging request."});
+   const r=await imaging<unknown>("POST","requests",{commandId,...request});
+   intents.current.settle(intent,r.status);
+   const o=fromResult(r,idFrom("requestId"));
+   if(o.kind!=="saved"){show(o);return;}
+   // The accession number and the states are the service's: read back, never made up here.
+   const d=await imaging<Record<string,unknown>>("GET","requests/"+o.value);
+   const read=(k:string)=>d.ok&&typeof d.data?.[k]==="string"?d.data[k] as string:"";
+   onImgSaved({requestId:o.value,accessionNumber:read("accessionNumber"),procedureDisplay:request.procedureDisplay,modalityCode:imgExam.exam.modalityCode,priority:imgPriority,lifecycleState:read("lifecycleState"),screeningState:read("screeningState")});
+   announceQueueChanged(); // this tab and other open billing tabs
+   setScrAnswers({});setScrOutcome("");setTried(false);
+   setFeedback({ok:true,msg:scrOutcome==="CLEARED"?(fr?"Demande d’imagerie envoyée à la radiologie.":"Imaging request sent to radiology.")
+    :(fr?"Demande d’imagerie envoyée ; la sécurité doit être revue avant la programmation.":"Imaging request sent; the safety screening must be reviewed before it can be scheduled.")});
   }finally{setBusy(false);}
  }
 
@@ -343,8 +317,8 @@ export function ConsultationDrawers({
      <label>{fr?"Plan (Examens, traitement, suivi)":"Plan (Workup, therapy, follow-up)"}<textarea rows={3} value={plan} onChange={e=>setPlan(e.target.value)} placeholder={fr?"Traitement prescrit, surveillance, consignes de retour…":"Orders, medications, discharge or admission plan…"}/></label>
      <label className="cvw-check"><input type="checkbox" checked={confidential} onChange={e=>setConfidential(e.target.checked)}/>{fr?"Marquer comme note confidentielle (accès restreint)":"Mark as confidential clinical note (restricted access)"}</label>
      <div className="cvw-drawer-foot">
-      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}>{fr?"Fermer":"Close"}</button>
-      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}>{busy?(fr?"Enregistrement…":"Saving…"):(fr?"Enregistrer la note SOAP":"Save SOAP Note")}</button>
+      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
+      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}><FilePlus2 size={18} aria-hidden="true"/>{busy?(fr?"Enregistrement…":"Saving…"):(fr?"Enregistrer la note SOAP":"Save SOAP Note")}</button>
      </div>
     </form>}
 
@@ -361,163 +335,148 @@ export function ConsultationDrawers({
       <label>{fr?"Code CIM-10":"ICD-10 Code"}<input type="text" value={dxCode} onChange={e=>setDxCode(e.target.value)} required/></label>
       <label>{fr?"Certitude":"Certainty"}<select value={dxCertainty} onChange={e=>setDxCertainty(e.target.value)}>
        <option value="CONFIRMED">{fr?"Confirmé":"Confirmed"}</option>
-       <option value="WORKING">{fr?"Hypothèse principale":"Working"}</option>
-       <option value="DIFFERENTIAL">{fr?"Différentiel":"Differential"}</option>
+       <option value="PROVISIONAL">{fr?"Provisoire":"Provisional"}</option>
+       <option value="SUSPECTED">{fr?"Suspecté":"Suspected"}</option>
       </select></label>
       <label>{fr?"Rôle":"Role"}<select value={dxRole} onChange={e=>setDxRole(e.target.value)}>
        <option value="PRIMARY">{fr?"Principal":"Primary"}</option>
        <option value="SECONDARY">{fr?"Associé":"Secondary"}</option>
+       <option value="COMPLICATION">{fr?"Complication":"Complication"}</option>
       </select></label>
      </div>
      <label>{fr?"Libellé clinique":"Clinical diagnosis display"}<input type="text" value={dxDisplay} onChange={e=>setDxDisplay(e.target.value)} required/></label>
      <div className="cvw-drawer-foot">
-      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}>{fr?"Fermer":"Close"}</button>
-      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}>{busy?(fr?"Enregistrement…":"Recording…"):(fr?"Enregistrer le diagnostic":"Record Diagnosis")}</button>
+      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
+      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}><Stethoscope size={18} aria-hidden="true"/>{busy?(fr?"Enregistrement…":"Recording…"):(fr?"Enregistrer le diagnostic":"Record Diagnosis")}</button>
      </div>
     </form>}
 
-    {kind==="rx"&&<form className="cvw-form" onSubmit={submitRx}>
-     {allergyConflict&&<div className="cvw-allergy-stop" role="alert"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{allergyConflict}</p></div></div>}
-     <label>{fr?"Formulaire hospitalier (rechercher)":"Hospital Formulary Search"}
-      <input type="search" value={rxSearch} onChange={e=>setRxSearch(e.target.value)} placeholder={fr?"Ex: Amoxicilline, Amlodipine, Paracétamol…":"e.g. Amoxicillin, Amlodipine, Paracetamol…"}/>
-     </label>
-     <div className="cvw-preset-list">
-      {filteredMeds.map(m=><button key={m.code} type="button" className={rxMed.code===m.code?"cvw-preset cvw-preset-active":"cvw-preset"} onClick={()=>{setRxMed(m);setRxDose(m.defaultDose);setRxUnit(m.unit);setRxRoute(m.route);setRxFreq(m.freq);setRxDays(m.days);}}>
-       <strong>{m.name}</strong><small>{m.defaultDose} {m.unit} {m.route} {m.freq}</small>
-      </button>)}
-     </div>
-     <div className="cvw-form-row">
-      <label>{fr?"Dose":"Dose"}<input type="number" step="any" min="0.1" value={rxDose} onChange={e=>setRxDose(e.target.value)} required/></label>
-      <label>{fr?"Unité":"Unit"}<select value={rxUnit} onChange={e=>setRxUnit(e.target.value)}>
-       {["mg","g","mcg","mL","tab","IU"].map(u=><option key={u} value={u}>{u}</option>)}
-      </select></label>
-      <label>{fr?"Voie":"Route"}<select value={rxRoute} onChange={e=>setRxRoute(e.target.value)}>
-       <option value="PO">PO ({fr?"Orale":"Oral"})</option>
-       <option value="IV">IV ({fr?"Intraveineuse":"Intravenous"})</option>
-       <option value="IM">IM ({fr?"Intramusculaire":"Intramuscular"})</option>
-       <option value="SC">SC ({fr?"Sous-cutanée":"Subcutaneous"})</option>
-       <option value="INH">INH ({fr?"Inhalation":"Inhaled"})</option>
-      </select></label>
-     </div>
-     <div className="cvw-form-row">
-      <label>{fr?"Fréquence":"Frequency"}<select value={rxFreq} onChange={e=>setRxFreq(e.target.value)}>
-       <option value="OD">OD — {FREQ_TEXT.OD[locale]}</option>
-       <option value="BD">BD — {FREQ_TEXT.BD[locale]}</option>
-       <option value="TDS">TDS — {FREQ_TEXT.TDS[locale]}</option>
-       <option value="QDS">QDS — {FREQ_TEXT.QDS[locale]}</option>
-       <option value="PRN">PRN — {FREQ_TEXT.PRN[locale]}</option>
-       <option value="STAT">STAT — {FREQ_TEXT.STAT[locale]}</option>
-      </select></label>
-      <label>{fr?"Durée (jours)":"Duration (days)"}<input type="number" min="1" max="180" value={rxDays} onChange={e=>setRxDays(e.target.value)} required/></label>
-     </div>
-     <div className="cvw-sig-box"><strong>{fr?"Posologie lisible (Sig)":"Live Patient Sig Preview"}:</strong> {sigPreview}</div>
-     <label>{fr?"Instructions pharmacien / patient":"Counseling / pharmacist notes"}<input type="text" value={rxNotes} onChange={e=>setRxNotes(e.target.value)} placeholder={fr?"Ex: Prendre au milieu des repas…":"e.g. Take with meals, complete full course…"}/></label>
+    {kind==="rx"&&<form className="cvw-form" noValidate onSubmit={submitRx}>
+     {patient.allergies.length>0&&<p className="cvw-drawer-err" role="note"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Allergies documentées":"Documented allergies"}: {patient.allergies.join(", ")}. {fr?"Le service des médicaments vérifie allergies et interactions avant l’autorisation.":"The medication service checks allergies and interactions before authorisation."}</span></p>}
+     <FormularyPicker id="cvw-rx-f" lang={locale} required entry={rx.entry} version={rx.version} onChange={(entry,version)=>setRx(x=>({...x,entry,version}))}/>
+     <label>{fr?"Priorité":"Priority"}<select value={rx.priority} onChange={e=>setRxField("priority")(e.target.value)}>
+      {["routine","urgent","asap","stat"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v.toUpperCase()][locale]}</option>)}</select></label>
+     <label>{fr?"Dose":"Dose"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.dose.trim())||undefined} value={rx.dose} maxLength={12} onChange={e=>setRxField("dose")(e.target.value)}/></label>
+     <TerminologyPicker id="cvw-rx-u" lang={locale} required systemLabel={fr?"Système d’unité":"Unit system"} codeLabel={fr?"Unité":"Unit"} system={rx.unitSystem} code={rx.unitCode} onChange={(sys,c)=>setRx(x=>({...x,unitSystem:sys,unitCode:c}))}/>
+     <TerminologyPicker id="cvw-rx-r" lang={locale} required systemLabel={fr?"Système de voie":"Route system"} codeLabel={fr?"Voie":"Route"} system={rx.routeSystem} code={rx.routeCode} onChange={(sys,c)=>setRx(x=>({...x,routeSystem:sys,routeCode:c}))}/>
+     <TerminologyPicker id="cvw-rx-q" lang={locale} required systemLabel={fr?"Système de fréquence":"Frequency system"} codeLabel={fr?"Fréquence":"Frequency"} system={rx.freqSystem} code={rx.freqCode} onChange={(sys,c)=>setRx(x=>({...x,freqSystem:sys,freqCode:c}))}/>
+     <label className="cvw-check"><input type="checkbox" checked={rx.asNeeded} onChange={e=>setRxField("asNeeded")(e.target.checked)}/>{fr?"Si besoin":"As needed"}</label>
+     <label>{fr?"Durée":"Duration"}<input type="text" inputMode="decimal" value={rx.duration} maxLength={12} onChange={e=>setRxField("duration")(e.target.value)}/></label>
+     <TerminologyPicker id="cvw-rx-d" lang={locale} systemLabel={fr?"Système d’unité de durée":"Duration unit system"} codeLabel={fr?"Unité de durée":"Duration unit"} system={rx.durationSystem} code={rx.durationUnit} onChange={(sys,c)=>setRx(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
+     <label>{fr?"Indication":"Indication"} <span aria-hidden="true">*</span><input type="text" required aria-required="true" aria-invalid={tried&&!rx.indication.trim()||undefined} value={rx.indication} maxLength={390} onChange={e=>setRxField("indication")(e.target.value)}/></label>
      <div className="cvw-drawer-foot">
-      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}>{fr?"Fermer":"Close"}</button>
-      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}>{busy?(fr?"Envoi…":"Sending…"):(fr?"Transmettre l’ordonnance":"Sign & Send to Pharmacy")}</button>
+      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
+      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}><Pill size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Sending…"):(fr?"Enregistrer la prescription":"Record prescription")}</button>
      </div>
     </form>}
 
     {kind==="lab"&&<form className="cvw-form" onSubmit={submitLab}>
      <div className="cvw-form-row">
-      <label>{fr?"Priorité":"Priority"}<select value={labPriority} onChange={e=>setLabPriority(e.target.value as "ROUTINE"|"URGENT"|"STAT")}>
-       <option value="ROUTINE">{fr?"Routine":"Routine"}</option>
-       <option value="URGENT">{fr?"Urgent (< 2h)":"Urgent (< 2h)"}</option>
-       <option value="STAT">{fr?"STAT (Immédiat < 45 min)":"STAT (Immediate < 45 min)"}</option>
+      <label>{fr?"Priorité":"Priority"}<select value={labPriority} onChange={e=>setLabPriority(e.target.value)}>
+       {["ROUTINE","URGENT","ASAP","STAT"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v][locale]}</option>)}
       </select></label>
-      <label className="cvw-check" style={{alignSelf:"end",paddingBottom:10}}><input type="checkbox" checked={labFasting} onChange={e=>setLabFasting(e.target.checked)}/>{fr?"Patient à jeun requis":"Fasting specimen required"}</label>
+      <label className="cvw-check"><input type="checkbox" checked={labFasting} onChange={e=>setLabFasting(e.target.checked)}/>{fr?"Patient à jeun requis":"Fasting specimen required"}</label>
      </div>
-     <fieldset className="cvw-panel-checks">
-      <legend>{fr?"Sélectionner les bilans biologiques":"Select laboratory panels"}</legend>
-      {LAB_PANELS.map(p=>{
-       const checked=labSelected.includes(p.code);
-       return <label key={p.code} className={checked?"cvw-check-card cvw-check-card-on":"cvw-check-card"}>
-        <input type="checkbox" checked={checked} onChange={()=>setLabSelected(prev=>checked?prev.filter(x=>x!==p.code):[...prev,p.code])}/>
-        <span><strong>{p.code}</strong> · {fr?p.fr:p.en}</span>
-       </label>;
-      })}
-     </fieldset>
+     {labCatalog===null?<p role="status">{fr?"Chargement du catalogue d’analyses…":"Loading the test catalogue…"}</p>
+      :labCatalog==="failed"?<p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Le catalogue d’analyses n’a pas pu être lu ; cela ne signifie pas qu’il est vide.":"The test catalogue could not be read; this does not mean it is empty."}</span></p>
+      :!labCatalog.length?<p className="cvw-drawer-err" role="note"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Aucune analyse n’est encore approuvée dans le catalogue du laboratoire.":"No test has been approved in the laboratory catalogue yet."}</span></p>
+      :<fieldset className="cvw-panel-checks">
+       <legend>{fr?"Analyses du catalogue de l’hôpital":"Tests from the hospital catalogue"}</legend>
+       {labCatalog.map(p=>{
+        const checked=labSelected.includes(p.testCode);
+        return <label key={p.testCode} className={checked?"cvw-check-card cvw-check-card-on":"cvw-check-card"}>
+         <input type="checkbox" checked={checked} onChange={()=>setLabSelected(prev=>checked?prev.filter(x=>x!==p.testCode):[...prev,p.testCode])}/>
+         <span><strong>{p.display||plain(p.testCode)}</strong>{p.specimenTypeCode?" · "+plain(p.specimenTypeCode):""}</span>
+        </label>;
+       })}
+      </fieldset>}
      <label>{fr?"Indication clinique":"Clinical indication"}<input type="text" value={labIndication} onChange={e=>setLabIndication(e.target.value)} placeholder={fr?"Ex: Fièvre persistante 72h, suspicion paludisme…":"e.g. Persistent fever 72h, rule out anaemia/infection…"}/></label>
      <div className="cvw-drawer-foot">
-      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}>{fr?"Fermer":"Close"}</button>
-      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy||!labSelected.length}>{busy?(fr?"Envoi…":"Ordering…"):(fr?`Envoyer au laboratoire (${labSelected.length})`:`Transmit Lab Order (${labSelected.length})`)}</button>
+      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
+      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy||!labSelected.length}><TestTube2 size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Ordering…"):(fr?`Envoyer au laboratoire (${labSelected.length})`:`Send to the laboratory (${labSelected.length})`)}</button>
      </div>
     </form>}
 
     {kind==="img"&&<form className="cvw-form" onSubmit={submitImg}>
-     <label>{fr?"Examen d’imagerie":"Imaging Procedure"}
-      <select value={imgProc.code} onChange={e=>setImgProc(IMAGING_PROCS.find(x=>x.code===e.target.value)??IMAGING_PROCS[0])}>
-       {IMAGING_PROCS.map(p=><option key={p.code} value={p.code}>[{p.modality}] {fr?p.fr:p.en}</option>)}
-      </select>
-     </label>
+     <OfferedImagingPicker lang={locale} value={imgExam?.exam.refCode??""} onPick={(exam,display)=>{setImgExam({exam,display});setScrAnswers({});setScrOutcome("");}}/>
      <label>{fr?"Priorité":"Priority"}
-      <select value={imgPriority} onChange={e=>setImgPriority(e.target.value as "ROUTINE"|"URGENT"|"STAT")}>
-       <option value="ROUTINE">{fr?"Routine":"Routine"}</option>
-       <option value="URGENT">{fr?"Urgent":"Urgent"}</option>
-       <option value="STAT">STAT</option>
+      <select value={imgPriority} onChange={e=>setImgPriority(e.target.value)}>
+       {["ROUTINE","URGENT","STAT"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v][locale]}</option>)}
       </select>
      </label>
-     <fieldset className="cvw-panel-checks">
-      <legend>{fr?"Liste de contrôle sécurité radiologie":"Radiology Safety Screening Checklist"}</legend>
-      <label className="cvw-check"><input type="checkbox" checked={scrPregnant} onChange={e=>setScrPregnant(e.target.checked)}/>{fr?"Grossesse confirmée ou suspectée":"Confirmed or suspected pregnancy"}</label>
-      <label className="cvw-check"><input type="checkbox" checked={scrContrast} onChange={e=>setScrContrast(e.target.checked)}/>{fr?"Antécédent d’allergie aux produits de contraste iodés":"History of iodinated contrast allergy"}</label>
-      <label className="cvw-check"><input type="checkbox" checked={scrRenal} onChange={e=>setScrRenal(e.target.checked)}/>{fr?"Fonction rénale (DFG / Créatinine) vérifiée":"Renal function (eGFR / Creatinine) verified"}</label>
-      <label className="cvw-check"><input type="checkbox" checked={scrImplant} onChange={e=>setScrImplant(e.target.checked)}/>{fr?"Pacemaker / implant métallique (IRM)":"Pacemaker / ferromagnetic metallic implant (MRI)"}</label>
-     </fieldset>
-     <label>{fr?"Question clinique au radiologue":"Clinical question for radiologist"}<textarea rows={2} value={imgQuestion} onChange={e=>setImgQuestion(e.target.value)} placeholder={fr?"Ex: Recherche foyer infectieux basal droit…":"e.g. Rule out right lower lobe consolidation or pleural effusion…"}/></label>
+     <label className="cvw-check"><input type="checkbox" checked={imgContrast} onChange={e=>setImgContrast(e.target.checked)}/>{fr?"Produit de contraste demandé":"Contrast requested"}</label>
+     {(()=>{
+      if(protocols===null)return <p role="status">{fr?"Chargement des questions de sécurité…":"Loading the safety-screening questions…"}</p>;
+      if(protocols==="failed")return <p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Les questions de sécurité n’ont pas pu être chargées. La demande ne peut pas être envoyée sans elles.":"The safety-screening questions could not be loaded. The request cannot be sent without them."}</span></p>;
+      if(!imgExam)return <p className="form-note">{fr?"Choisissez d’abord l’examen : ses questions de sécurité s’afficheront.":"Choose the examination first: its safety questions will appear."}</p>;
+      const protocol=protocols.find(p=>p.configKey===imgExam.exam.modalityCode);
+      if(!protocol)return <p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Aucun questionnaire de sécurité approuvé pour cette modalité. Le responsable d’imagerie doit en approuver un avant toute demande.":"No approved safety-screening questionnaire for this modality. The imaging lead must approve one before it can be requested."}</span></p>;
+      const questions=protocolQuestions(protocol.content,locale);
+      return <fieldset className="cvw-panel-checks">
+       <legend>{fr?"Sécurité radiologie : répondez à chaque question":"Radiology safety screening: answer every question"}</legend>
+       {questions.map((q,i)=>{const missing=tried&&!(scrAnswers[q.code]??"").trim();return <label key={q.code}>{q.label} <span aria-hidden="true">*</span>
+        <input id={"cvw-scr-"+i} type="text" required aria-required="true" aria-invalid={missing||undefined} maxLength={1000} value={scrAnswers[q.code]??""} onChange={e=>setScrAnswers(prev=>({...prev,[q.code]:e.target.value}))}/>
+        {missing&&<small role="alert">{fr?"Réponse requise.":"Answer required."}</small>}</label>;})}
+       <label>{fr?"Résultat du dépistage":"Screening result"} <span aria-hidden="true">*</span>
+        <select required aria-required="true" aria-invalid={tried&&!scrOutcome||undefined} value={scrOutcome} onChange={e=>setScrOutcome(e.target.value)}>
+         <option value="">{fr?"Choisir…":"Choose…"}</option>
+         <option value="CLEARED">{fr?"Autorisé":"Cleared"}</option>
+         <option value="NOT_CLEARED">{fr?"Non autorisé":"Not cleared"}</option>
+         <option value="UNKNOWN">{fr?"Inconnu":"Unknown"}</option>
+         <option value="REFERRED_TO_REVIEWER">{fr?"Adressé pour revue":"Referred for review"}</option>
+        </select>
+        <small>{fr?"Tout résultat autre que « Autorisé » envoie la demande en revue de sécurité.":"Any result other than Cleared sends the request to safety review."}</small></label>
+      </fieldset>;
+     })()}
+     <label>{fr?"Question clinique au radiologue":"Clinical question for radiologist"} <span aria-hidden="true">*</span><textarea rows={2} required aria-required="true" value={imgQuestion} onChange={e=>setImgQuestion(e.target.value)} placeholder={fr?"Ex: Recherche foyer infectieux basal droit…":"e.g. Rule out right lower lobe consolidation or pleural effusion…"}/></label>
      <div className="cvw-drawer-foot">
-      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}>{fr?"Fermer":"Close"}</button>
-      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}>{busy?(fr?"Envoi…":"Submitting…"):(fr?"Envoyer à la radiologie":"Send to Radiology RIS")}</button>
+      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
+      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy||!Array.isArray(protocols)}><ScanLine size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Submitting…"):(fr?"Envoyer à la radiologie":"Send to radiology")}</button>
      </div>
     </form>}
 
     {kind==="print"&&<div className="cvw-form">
      <div className="cvw-form-row">
       <label>{fr?"Modèle de document hospitalier":"Hospital Document Template"}
-       <select value={docKind} onChange={e=>setDocKind(e.target.value as "summary"|"rx"|"lab"|"certificate")}>
-        <option value="summary">{fr?"Compte rendu de consultation":"Clinical Consultation Summary"}</option>
-        <option value="rx">{fr?"Ordonnance médicale ambulatoire":"Outpatient Medical Prescription"}</option>
-        <option value="lab">{fr?"Bon de demande d’analyses biologiques":"Laboratory Request Form"}</option>
-        <option value="certificate">{fr?"Certificat médical / Arrêt de travail":"Medical Certificate / Sick Leave"}</option>
+       <select value={docKind} onChange={e=>setDocKind(e.target.value as "summary"|"rx")}>
+        <option value="summary">{fr?"Compte rendu de consultation":"Consultation summary"}</option>
+        <option value="rx">{fr?"Liste des prescriptions":"Prescription list"}</option>
        </select>
       </label>
      </div>
-     <article className="cvw-doc-sheet">
+     <article className="cvw-doc-sheet" ref={printArea}>
       <header className="cvw-doc-head">
        <div className="cvw-doc-seal"><Seal size={64} color="#0F2C3D" id="chart-doc-seal"/></div>
        <div className="cvw-doc-inst">
-        <strong>MEDICURIA TEACHING HOSPITAL — DOUALA</strong>
-        <span>{fr?"Département de Médecine Clinique · Dossier Patient Officiel":"Department of Clinical Medicine · Official Patient Record"}</span>
+        <strong>{facility.hospitalName??(fr?"Coordonnées de l’hôpital non configurées":"Hospital details not configured")}</strong>
+        {facility.address&&<span>{facility.address}</span>}
         <span>{new Date().toLocaleDateString(fr?"fr-FR":"en-GB",{day:"numeric",month:"long",year:"numeric"})}</span>
        </div>
       </header>
       <h4 className="cvw-doc-title">
-       {docKind==="summary"?(fr?"COMPTE RENDU DE CONSULTATION":"CLINICAL CONSULTATION SUMMARY")
-        :docKind==="rx"?(fr?"ORDONNANCE MÉDICALE":"MEDICAL PRESCRIPTION")
-        :docKind==="lab"?(fr?"DEMANDE D’EXAMENS DE LABORATOIRE":"LABORATORY INVESTIGATION REQUEST")
-        :(fr?"CERTIFICAT MÉDICAL":"OFFICIAL MEDICAL CERTIFICATE")}
+       {docKind==="summary"?(fr?"Compte rendu de consultation":"Consultation summary"):(fr?"Liste des prescriptions":"Prescription list")}
       </h4>
       <dl className="cvw-doc-meta">
        <div><dt>{fr?"Patient":"Patient"}</dt><dd>{patient.name}</dd></div>
-       <div><dt>{fr?"Référence":"MRN / Ref"}</dt><dd>{patient.patientId.slice(0,8).toUpperCase()}</dd></div>
+       <div><dt>{fr?"N° de dossier":"Record no."}</dt><dd>{recordNumber(patient.patientId)}</dd></div>
        <div><dt>{fr?"Âge / Sexe":"Age / Sex"}</dt><dd>{patient.age!=null?`${patient.age} ${fr?"ans":"yrs"}`:"—"} {patient.sex&&patient.sex!=="—"?`· ${patient.sex}`:""}</dd></div>
        <div><dt>{fr?"Localisation":"Location"}</dt><dd>{patient.wardBed}</dd></div>
       </dl>
       {patient.allergies.length>0&&<p className="cvw-doc-allergy"><strong>{fr?"Allergies documentées":"Documented Allergies"}:</strong> {patient.allergies.join(", ")}</p>}
       <div className="cvw-doc-body">
-       <strong>{fr?"Diagnostics actifs":"Active Diagnoses"}</strong>
-       {patient.activeDx.length?<ul>{patient.activeDx.map((d,i)=><li key={i}><code>{d.code}</code> — {d.display}</li>)}</ul>:<p>{fr?"En cours d’évaluation clinique.":"Under active clinical evaluation."}</p>}
+       {docKind==="summary"&&<><strong>{fr?"Diagnostics actifs":"Active diagnoses"}</strong>
+       {patient.activeDx.length?<ul>{patient.activeDx.map((d,i)=><li key={i}><code>{d.code}</code> — {d.display}</li>)}</ul>:<p>{fr?"Aucun diagnostic actif enregistré.":"No active diagnosis recorded."}</p>}</>}
        <strong>{fr?"Traitements en cours / prescrits":"Active / Prescribed Medications"}</strong>
        {patient.activeMeds.length?<ul>{patient.activeMeds.map((m,i)=><li key={i}><strong>{m.medication}</strong> — {m.doseLine}</li>)}</ul>:<p>{fr?"Aucune prescription active enregistrée.":"No active medication orders recorded."}</p>}
       </div>
       <footer className="cvw-doc-foot">
-       <span>{fr?"Document officiel scellé · Medicuria HIS":"Official Sealed Hospital Document · Medicuria HIS"}</span>
+       <span>{fr?"Imprimé depuis le dossier électronique ; non valable sans signature.":"Printed from the electronic record; not valid without a signature."}</span>
        <span>{fr?"Signature du médecin praticien":"Attending Physician Signature"}: _______________________</span>
       </footer>
      </article>
      <div className="cvw-drawer-foot">
-      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}>{fr?"Fermer":"Close"}</button>
-      <button type="button" className="cvw-primary cvw-inline-btn" onClick={()=>window.print()}><Printer size={18} aria-hidden="true"/>{fr?"Imprimer / Exporter PDF":"Print / Export PDF"}</button>
+      <button type="button" className="cvw-secondary cvw-inline-btn" onClick={onClose}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
+      <button type="button" className="cvw-primary cvw-inline-btn" onClick={()=>{if(printArea.current)printElement(printArea.current,docKind==="summary"?(fr?"Compte rendu de consultation":"Consultation summary"):(fr?"Liste des prescriptions":"Prescription list"),locale);}}><Printer size={18} aria-hidden="true"/>{fr?"Imprimer":"Print"}</button>
      </div>
     </div>}
    </div>

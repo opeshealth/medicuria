@@ -28,7 +28,15 @@ export const VERBS=Object.freeze({
  outcome:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:dose:outcome",bindDose:true,path:()=>P+"/medication-dose-outcomes"},
  correct:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:correct",ifMatch:true,path:id=>A+"/"+id+"/corrections"},
  // Staff role home: due and overdue doses in the caller's care scope. No subject; only page and size cross, each at most once.
- worklist:{method:"GET",subject:"none",cap:"medication:read",paged:true,path:()=>P+"/medication-administration-worklist"}
+ worklist:{method:"GET",subject:"none",cap:"medication:read",paged:true,path:()=>P+"/medication-administration-worklist"},
+ // "Doses awaiting my witness": other people's valid bedside checks that need a second person. The witness picks one; no identifier is typed.
+ witnessRequests:{method:"GET",subject:"none",cap:"medication:witness",path:()=>P+"/medication-witness-requests"},
+ // The checker's own check: has a second person witnessed it yet (the attestation is handed over, never copied).
+ checkWitness:{method:"GET",subject:"check",cap:"medication:check",path:id=>P+"/medication-dose-checks/"+id+"/witness"},
+ // Unused CORRECTION attestations by other people for one dose, picked by the witness's name.
+ correctionWitnesses:{method:"GET",subject:"dose",cap:"medication:correct",path:id=>A+"/"+id+"/correction-witnesses"},
+ // Identity methods and reason codes of the ACTIVE governed policy, with their reviewed wording.
+ pickLists:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/medication-administration-pick-lists"}
 });
 
 const OUTCOMES=["OMITTED","REFUSED","HELD"],ENTRY_MODES=["REALTIME","LATE","DOWNTIME"],PURPOSES=["ADMINISTRATION","CORRECTION"],KINDS=["AMEND","ENTERED_IN_ERROR"];

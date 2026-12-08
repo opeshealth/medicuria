@@ -5,11 +5,13 @@ const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  "facility-settings",
  "worklist", `worklist/${uuid}`, "orders", `orders/${uuid}`, `orders/${uuid}/history`,
- "batches", `batches/${uuid}`, "trays", "trays/awaiting", `trays/${uuid}`, "incidents"
+ "batches", `batches/${uuid}`, "trays", "trays/awaiting", `trays/${uuid}`, "incidents",
+ // PA-15 / R-W6-02: print data models (sample only: the templates are not approved, the service marks them not issuable).
+ `print/orders/${uuid}`, `print/trays/${uuid}`
 ].map(re);
 const POST_ROUTES = [
- "facility-settings/[a-z][a-z0-9_]{2,59}",
- "orders", `orders/${uuid}/(?:approve|amend|cancel|revoke)`,
+ "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
+ "orders", `orders/${uuid}/(?:approve|amend|cancel|revoke)`, "orders/expiry-sweep",
  "batches", `batches/${uuid}/(?:release|prepared|dispatch-approval|cancel)`,
  "substitutions", `substitutions/${uuid}/decision`,
  "trays", `trays/${uuid}/(?:dispatch|deliver|acknowledge|return|exceptions)`,

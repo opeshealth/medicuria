@@ -1,3 +1,4 @@
+import {uuidV4} from "../uuid.ts";
 export type Failure={ok:false;status:number;code:string;details:string[]};
 export type Result<T>={ok:true;status:number;data:T}|Failure;
 function csrf(){
@@ -10,7 +11,7 @@ export async function call<T>(method:"GET"|"POST",path:string,body?:object,key?:
  if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,code:"offline",details:[]};
  try{
   const r=await fetch("/api/programmes/proxy/"+path,{method,cache:"no-store",credentials:"same-origin",
-   headers:method==="POST"?{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key??crypto.randomUUID(),"x-synq-ops-csrf":csrf()}:{Accept:"application/json"},
+   headers:method==="POST"?{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key??uuidV4(),"x-synq-ops-csrf":csrf()}:{Accept:"application/json"},
    body:method==="POST"?JSON.stringify(body??{}):undefined});
   const data=await r.json() as {error?:unknown;details?:unknown};
   if(r.ok)return {ok:true,status:r.status,data:data as T};

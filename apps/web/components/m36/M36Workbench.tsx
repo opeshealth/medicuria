@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -426,7 +427,7 @@ function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayI
    const ok=await ask({title:t.runDiagnostic,message:gatewayName+". "+t.confirmDiagnostic,confirmLabel:t.runDiagnostic,tone:"primary"});
    if(!ok)return;
   }
-  const commandId=pending??crypto.randomUUID();
+  const commandId=pending??uuidV4();
   setBusy(true);setNotice("");setFailed(false);setPending(commandId);
   try{
    const r=await api<Row>("POST","gateways/"+gatewayId+"/diagnostics",{commandId});

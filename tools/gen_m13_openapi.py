@@ -83,6 +83,9 @@ def build():
         if method == "sweep":
             op["description"] = ("Escalate governed timers and retry at most five locally reconciled stops in this scope. "
                                  "Return stopConfirmationsAttempted and stopConfirmationsConfirmed.")
+        if method == "lastSweep":
+            op["description"] = ("Read-only: when the exceptions sweep last ran in this facility, from the audit chain (EXCEPTION_SWEEP/RUN). "
+                                 "ran=false when it never ran; otherwise lastRunAt, ranBy, configured, opened and escalated.")
         body = BODY.search(params)
         if body:
             type_prefix = re.search(r"@RequestBody (\w+)\.", params).group(1)

@@ -1,6 +1,8 @@
 # apps/patient-mobile
 
-Expo app. M18 patient portal: home, released records, appointments, messages, proxy subject switch, bills, preferences and corrections.
+Expo app. M18 patient portal on the phone: home, shared (released) documents, appointments with a booking request, messages with replies, and a switch to the people the patient was granted access to (no typed reference).
+
+Not in this app (on the web portal only, and said so in the app's More tab): bills and payments, preferences, correction requests.
 
 Sign-in is OIDC authorization code with PKCE against the issuer in `EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER`. With no configuration the app stays on its locked shell.
 
@@ -16,6 +18,7 @@ Set before `expo start` or `expo export`:
 | `EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE` | `medicuria-synthetic-offline` |
 | `EXPO_PUBLIC_MEDICURIA_PORTAL_API` | `https://portal-api-synthetic.test:13443/api/v1/portal` (patient app) |
 | `EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE` | `medicuria-synthetic-portal` (patient app) |
+| `EXPO_PUBLIC_MEDICURIA_WEB_ORIGIN` | optional, `https://<web host>`: the offline panel links to the web conflict review page; without it the panel names the page in words |
 
 The device must resolve those `.test` names, reach the issuer on port 443 and trust the stack's throw-away CA. Start the stack with `MEDICURIA_E2E_BFF_BACKENDS=1 deploy/synthetic/e2e/up-e2e.sh`.
 

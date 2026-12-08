@@ -369,12 +369,17 @@ public final class DoseAdministrationJdbc {
     manualCheck="MANUAL".equals(ck[5]);
    }
    boolean witness=witnessRequired(o,p)||manualCheck;
-   if(witness&&in.witnessAttestationId()==null)throw new SafetyRefused("witness_required");
-   UUID witnessId=in.witnessAttestationId()==null?null:witnessOf(c,a,in.witnessAttestationId(),in.doseId(),"ADMINISTRATION");
+   // W1-01: the witness attested THIS check under their own session; the attestation is found here, so nobody copies an identifier from one screen to another.
+   UUID attestation=in.witnessAttestationId();
+   if(attestation==null&&witness&&in.checkId()!=null)
+    attestation=SafetySql.one(c,"SELECT w.attestation_id FROM medication_dose_witness_attestations w WHERE w.tenant_id=? AND w.facility_id=? AND w.check_id=? AND w.dose_id=? AND w.purpose='ADMINISTRATION' AND w.witness_id<>? ORDER BY w.attested_at DESC LIMIT 1",
+     r->r.getObject(1,UUID.class),a.tenantId(),a.facilityId(),in.checkId(),in.doseId(),a.actorId()).orElse(null);
+   if(witness&&attestation==null)throw new SafetyRefused("witness_required");
+   UUID witnessId=attestation==null?null:witnessOf(c,a,attestation,in.doseId(),"ADMINISTRATION");
    long committed=advanceIfRegistered(c,a,l,in.doseId(),1,"ADMINISTERED",command,auth,now);
    SafetySql.exec(c,"INSERT INTO medication_dose_records (tenant_id,facility_id,dose_id,command_id,request_hash,patient_id,order_id,order_version,outcome,check_id,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,late_reason_code,downtime_ref,witness_attestation_id,witness_id,actor_id,recorded_at,safety_snapshot_state,safety_inputs,checked_safety_revision,committed_safety_revision,policy_version,authorization_ref) VALUES (?,?,?,?,?,?,?,?,'ADMINISTERED',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?)",
     a.tenantId(),a.facilityId(),in.doseId(),command,h,in.patientId(),o.orderId(),o.orderVersion(),in.checkId(),in.entryMode(),o.medication().system(),o.medication().code(),o.medicationVersion(),o.medicationDisplay(),in.doseValue(),in.unit().system(),in.unit().code(),in.route().system(),in.route().code(),
-    in.site()==null?null:in.site().system(),in.site()==null?null:in.site().code(),in.occurredAt(),in.lateReasonCode(),in.downtimeRef(),in.witnessAttestationId(),witnessId,a.actorId(),now,downtime?"NOT_EVALUATED":"COMPLETE",downtime?"[]":inputsJson(s),l.revision(),committed,p.version(),auth);
+    in.site()==null?null:in.site().system(),in.site()==null?null:in.site().code(),in.occurredAt(),in.lateReasonCode(),in.downtimeRef(),attestation,witnessId,a.actorId(),now,downtime?"NOT_EVALUATED":"COMPLETE",downtime?"[]":inputsJson(s),l.revision(),committed,p.version(),auth);
    ContentPin.record(c,a,ContentPin.DOSE_RECORD,in.doseId(),pins,now,auth);
    fault.at("after_effect");
    Map<String,Object> ev=new LinkedHashMap<>();ev.put("doseId",in.doseId().toString());ev.put("patientId",in.patientId().toString());ev.put("orderId",o.orderId().toString());ev.put("orderVersion",o.orderVersion());ev.put("entryMode",in.entryMode());ev.put("safetyRevision",committed);
@@ -538,6 +543,99 @@ public final class DoseAdministrationJdbc {
    out.put("items",new ArrayList<Object>(due.subList(from,to)));out.put("page",(long)page);out.put("size",(long)size);out.put("total",(long)due.size());
    out.put("overdue",due.stream().filter(m->Boolean.TRUE.equals(m.get("overdue"))).count());out.put("truncated",truncated);
    SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.read.worklist",null,auth,"OK",null);
+   return out;
+  });
+ }
+
+ // ------------------------------------------------------------------------------------------------ the independent double-check, from the witness's side (W1-01)
+ static final int WITNESS_CAP=200;
+ /**
+  * "Doses awaiting my witness": bedside checks made by SOMEONE ELSE that need a second person, are still valid, have no administration witness yet and whose dose is not recorded.
+  * Same scope rule as the worklist. Display only: the witness command repeats every check under the lock, and the database refuses a witness who is the checker.
+  * The order owner's description of each dose is shown when it answers; a dose it cannot describe is still listed, never hidden.
+  */
+ public Map<String,Object> witnessRequests(TrustedAccessContext a,Instant now){
+  String auth=gate.authorizationRef();
+  return guarded(a,null,"medication.read.witness_requests",null,auth,DoseAdministrationModel.CAP_WITNESS,c->{
+   boolean facilityWide=a.capabilities().contains(MedicationModel.FACILITY);
+   List<Map<String,Object>> items=new ArrayList<>();
+   if(facilityWide||!a.permittedPatientIds().isEmpty()){
+    var rows=SafetySql.query(c,"SELECT k.check_id,k.dose_id,k.patient_id,k.order_version,k.checked_by,k.checked_at,k.valid_until,k.verification_source,k.scan_unavailable_reason FROM medication_dose_checks k"
+     +" WHERE k.tenant_id=? AND k.facility_id=? AND k.witness_required AND k.valid_until>? AND k.checked_by<>?"
+     +" AND NOT EXISTS (SELECT 1 FROM medication_dose_witness_attestations w WHERE w.tenant_id=k.tenant_id AND w.facility_id=k.facility_id AND w.check_id=k.check_id AND w.purpose='ADMINISTRATION')"
+     +" AND NOT EXISTS (SELECT 1 FROM medication_dose_records d WHERE d.tenant_id=k.tenant_id AND d.dose_id=k.dose_id)"
+     +" ORDER BY k.valid_until LIMIT ?",
+     r->{Map<String,Object> m=new LinkedHashMap<>();m.put("checkId",r.getString(1));m.put("doseId",r.getString(2));m.put("patientId",r.getString(3));m.put("orderVersion",r.getLong(4));m.put("checkedBy",r.getString(5));
+      m.put("checkedAt",r.getTimestamp(6).toInstant().toString());m.put("validUntil",r.getTimestamp(7).toInstant().toString());m.put("verificationSource",r.getString(8));m.put("scanUnavailableReason",r.getString(9));return m;},
+     a.tenantId(),a.facilityId(),now,a.actorId(),WITNESS_CAP+1);
+    for(var m:rows){
+     if(items.size()>=WITNESS_CAP)break;
+     if(!MedicationModel.inScope(a,UUID.fromString((String)m.get("patientId"))))continue;
+     DoseOrder o=null;
+     try{o=ports.orders().readDose(c,a,UUID.fromString((String)m.get("doseId"))).orElse(null);}catch(SafetyRefused ignored){}
+     boolean described=o!=null&&o.patientId().toString().equals(m.get("patientId"));
+     m.put("medicationDisplay",described?o.medicationDisplay():null);
+     m.put("doseValue",described&&o.doseValue()!=null?plain(o.doseValue()).toPlainString():null);
+     m.put("unit",described&&o.unit()!=null?coded(o.unit().system(),o.unit().code()):null);
+     m.put("route",described&&o.route()!=null?coded(o.route().system(),o.route().code()):null);
+     m.put("scheduledAt",described&&o.scheduledAt()!=null?o.scheduledAt().toString():null);
+     m.put("orderDescribed",described);
+     items.add(m);
+    }
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("items",new ArrayList<Object>(items));out.put("total",(long)items.size());out.put("more",items.size()>=WITNESS_CAP);
+   SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.read.witness_requests",null,auth,"OK",null);
+   return out;
+  });
+ }
+ /** For the person who made the check: whether a second person has witnessed it yet, so the attestation is handed over without anyone copying an identifier. Only the checker may read it. */
+ public Map<String,Object> checkWitness(TrustedAccessContext a,UUID check,Instant now){
+  String auth=gate.authorizationRef();
+  UUID patient=tx(c->SafetySql.one(c,"SELECT patient_id FROM medication_dose_checks WHERE tenant_id=? AND facility_id=? AND check_id=? AND checked_by=?",r->r.getObject(1,UUID.class),a.tenantId(),a.facilityId(),check,a.actorId()).orElse(null),NONE);
+  if(patient==null||!MedicationModel.inScope(a,patient))throw new SafetyRefused("not_found");
+  return guarded(a,patient,"medication.read.check_witness",null,auth,DoseAdministrationModel.CAP_CHECK,c->{
+   var k=SafetySql.one(c,"SELECT dose_id,witness_required,valid_until FROM medication_dose_checks WHERE tenant_id=? AND facility_id=? AND check_id=? AND checked_by=?",r->new Object[]{r.getString(1),r.getBoolean(2),r.getTimestamp(3).toInstant()},a.tenantId(),a.facilityId(),check,a.actorId()).orElseThrow(()->new SafetyRefused("not_found"));
+   var w=SafetySql.one(c,"SELECT w.attestation_id,w.witness_id,w.attested_at FROM medication_dose_witness_attestations w WHERE w.tenant_id=? AND w.facility_id=? AND w.check_id=? AND w.purpose='ADMINISTRATION' AND w.witness_id<>?"
+     +" AND NOT EXISTS (SELECT 1 FROM medication_dose_records d WHERE d.tenant_id=w.tenant_id AND d.witness_attestation_id=w.attestation_id) ORDER BY w.attested_at DESC LIMIT 1",
+    r->{Map<String,Object> m=new LinkedHashMap<>();m.put("attestationId",r.getString(1));m.put("witnessId",r.getString(2));m.put("attestedAt",r.getTimestamp(3).toInstant().toString());return m;},a.tenantId(),a.facilityId(),check,a.actorId());
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("checkId",check.toString());out.put("doseId",k[0]);out.put("witnessRequired",k[1]);out.put("validUntil",((Instant)k[2]).toString());out.put("expired",now.isAfter((Instant)k[2]));
+   out.put("attestation",w.orElse(null));
+   SafetyAudit.record(c,a,patient,DoseAdministrationModel.MODULE,"medication.read.check_witness",null,auth,"OK",null);
+   return out;
+  });
+ }
+ /** For a correction: the CORRECTION attestations other people made for this dose that no correction has used yet. The corrector picks one by the witness's name. */
+ public Map<String,Object> correctionWitnesses(TrustedAccessContext a,UUID dose,Instant now){
+  String auth=gate.authorizationRef();
+  UUID patient=patientOf(a,dose);
+  return guarded(a,patient,"medication.read.correction_witnesses",null,auth,DoseAdministrationModel.CAP_CORRECT,c->{
+   var items=SafetySql.query(c,"SELECT w.attestation_id,w.witness_id,w.attested_at FROM medication_dose_witness_attestations w WHERE w.tenant_id=? AND w.facility_id=? AND w.dose_id=? AND w.purpose='CORRECTION' AND w.witness_id<>?"
+     +" AND NOT EXISTS (SELECT 1 FROM medication_dose_corrections k WHERE k.tenant_id=w.tenant_id AND k.facility_id=w.facility_id AND k.witness_attestation_id=w.attestation_id) ORDER BY w.attested_at DESC LIMIT 20",
+    r->{Map<String,Object> m=new LinkedHashMap<>();m.put("attestationId",r.getString(1));m.put("witnessId",r.getString(2));m.put("attestedAt",r.getTimestamp(3).toInstant().toString());return m;},a.tenantId(),a.facilityId(),dose,a.actorId());
+   Map<String,Object> out=new LinkedHashMap<>();out.put("doseId",dose.toString());out.put("items",new ArrayList<Object>(items));
+   SafetyAudit.record(c,a,patient,DoseAdministrationModel.MODULE,"medication.read.correction_witnesses",null,auth,"OK",null);
+   return out;
+  });
+ }
+ /** W1-04: the governed pick lists of the ACTIVE policy (identity methods, reasons), with their reviewed wording. Nothing is listed when no policy is active: the screens then say so. */
+ public Map<String,Object> pickLists(TrustedAccessContext a,Instant now){
+  String auth=gate.authorizationRef();
+  return guarded(a,null,"medication.read.pick_lists",null,auth,DoseAdministrationModel.CAP_READ,c->{
+   Policy p=policy(c,a);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("policyVersion",(long)p.version());
+   List<Object> ids=new ArrayList<>();
+   for(String m:p.identityMethods()){Map<String,Object> x=new LinkedHashMap<>();x.put("code",m);x.put("manual",p.manualIdentityMethods().contains(m));ids.add(x);}
+   out.put("identityMethods",ids);
+   Map<String,Object> reasons=new LinkedHashMap<>();
+   for(String k:List.of("OMITTED","REFUSED","HELD","LATE","CORRECTION"))reasons.put(k,new ArrayList<Object>(p.reasonCodes().get(k)));
+   out.put("reasonCodes",reasons);
+   out.put("escalationRequiredOutcomes",new ArrayList<Object>(p.escalationRequiredOutcomes()));
+   out.put("correctionWitnessRequired",p.correctionWitnessRequired());
+   out.put("downtimeProcedureConfigured",p.downtimeProcedureRef()!=null);
+   Map<String,Object> labels=new LinkedHashMap<>();for(var e:p.labels().entrySet())labels.put(e.getKey(),new LinkedHashMap<String,Object>(e.getValue()));
+   out.put("labels",labels);
    return out;
   });
  }

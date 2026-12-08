@@ -15,7 +15,7 @@ test("the button appears only when the list was read and is empty, and no visit 
 });
 test("starting a visit uses the provisioning route once per attempt and checks the receipt",()=>{
  assert.match(start,/\/provision/);
- assert.match(start,/retry\.current=\{patient:chosen,encounter:crypto\.randomUUID\(\)\}/);
+ assert.match(start,/retry\.current=\{patient:chosen,encounter:uuidV4\(\)\}/);
  assert.match(start,/receipt\.encounterId===encounter/);
  assert.match(start,/if\(pending\.current\)return/);
 });

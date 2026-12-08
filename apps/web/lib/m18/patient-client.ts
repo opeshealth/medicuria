@@ -1,3 +1,4 @@
+import {clientIntents,requestIntent} from "../uuid.ts";
 export type Failure={ok:false;status:number;code:string};
 export type Success<T>={ok:true;status:number;data:T};
 export type Result<T>=Failure|Success<T>;
@@ -12,12 +13,13 @@ export async function pcall<T>(method:"GET"|"POST",route:string,opts?:{
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){
   headers["Content-Type"]="application/json";
-  headers["Idempotency-Key"]=opts?.key||crypto.randomUUID();
+  headers["Idempotency-Key"]=opts?.key||clientIntents.id(requestIntent(method,route,opts?.body));
   headers["X-Requested-With"]="synq-m18-patient";
  }
  try{
   const response=await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin",
    body:method==="POST"?JSON.stringify(opts?.body||{}):undefined});
+  if(method==="POST"&&!opts?.key)clientIntents.settle(requestIntent(method,route,opts?.body),response.status);
   let data:unknown;
   try{data=await response.json();}catch{return {ok:false,status:503,code:"invalid_response"};}
   if(response.ok)return {ok:true,status:response.status,data:data as T};

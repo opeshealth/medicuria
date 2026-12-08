@@ -1,4 +1,6 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {Check,Printer,RotateCcw,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -80,7 +82,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
   {outage}
   <dl className={styles.opsDetails}>
    <div><dt>{t.version}</dt><dd>{detail.documentVersion??"—"}</dd></div>
-   <div><dt>{t.status}</dt><dd>{t[detail.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(detail.status??"").replace(/_/g," ").toLowerCase())}</dd></div>
+   <div><dt>{t.status}</dt><dd>{t[detail.status]||stateLabel(detail.status,locale)}</dd></div>
    <div><dt>{t.language}</dt><dd>{detail.language==="fr"?"Français":detail.language==="en"?"English":"—"}</dd></div>
    <div><dt>{t.access}</dt><dd>{t.accessText} {detail.accessScope.canPrint?t.canPrint:t.cannotPrint}</dd></div>
    <div><dt>{t.retention}</dt><dd>{detail.retentionCode||"—"}{detail.retentionPeriodMonths?" · "+detail.retentionPeriodMonths+" "+t.months:""}{detail.retentionBasisRef?" · "+t.basis+" "+detail.retentionBasisRef:""}</dd></div>
@@ -107,7 +109,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
     <strong id="m31-print-confirm-title">{t.confirmTitle}</strong>
     <p id="m31-print-confirm-body">{fill(t.confirmBody,{v:String(detail.documentVersion),lang:detail.language==="fr"?"français":"English",kind:t[kind]})}</p>
     <button type="button" ref={confirmRef} disabled={busy} onClick={()=>send({documentVersion:detail.documentVersion!,expectedVersion:detail.itemVersion,
-     printPurpose:purpose.trim(),printKind:kind,commandId:crypto.randomUUID()})}><Check aria-hidden="true"/>{busy?t.busy:t.confirm}</button>{" "}
+     printPurpose:purpose.trim(),printKind:kind,commandId:uuidV4()})}><Check aria-hidden="true"/>{busy?t.busy:t.confirm}</button>{" "}
     <button type="button" disabled={busy} onClick={()=>setConfirming(false)}><X aria-hidden="true"/>{t.cancel}</button>
    </div>}
   </form>}

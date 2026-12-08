@@ -1,4 +1,5 @@
 /** M31-S06 document archive and print: bilingual strings and pure helpers (no I/O). Every decision shown here is made by the server. */
+import {serverMessage} from "../clinical/server-message.ts";
 export type Locale="en"|"fr";
 export type PrintKind="ORIGINAL"|"COPY"|"REPRINT";
 export type ArchiveRow={itemId:string;title:string;status:string;itemVersion:number;documentVersion:number|null;language:Locale|null;
@@ -97,7 +98,7 @@ export function validPurpose(p:string):boolean{
  const t=p.trim();return t.length>=1&&t.length<=2048&&![...t].some(c=>c.charCodeAt(0)<32);
 }
 /** Staff wording for a server code; an unknown code is shown as it is rather than hidden. */
-export function reason(code:string,t:Record<string,string>):string{return t[code]||code.replaceAll("_"," ");}
+export function reason(code:string,t:Record<string,string>):string{return t[code]||serverMessage(code,t===STRINGS.fr?"fr":"en");}
 /** Kinds the server accepts next: the first print of a version is always the original, later ones never are. */
 export function printKinds(printedBefore:boolean):PrintKind[]{return printedBefore?["COPY","REPRINT"]:["ORIGINAL"];}
 /** A refusal (4xx) is final. Anything else leaves the outcome unknown, so the same command must be retried. */

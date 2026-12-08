@@ -29,6 +29,12 @@ public final class MortuaryModels {
  /** Pick-list rows. A receiver is an on-shift custody officer other than the caller; a candidate has current intake proofs and no case. */
  public record CustodyReceiverView(UUID staffId,Instant shiftUntil){}
  public record IntakeCandidateView(UUID decedentRef,long currentProofs){}
+ /**
+  * An independently issued, current proof the next step can use: the officer picks it instead of retyping its reference. The bound
+  * bay, receiver, witness and recipient come with it because the step must name exactly those. Every step re-checks the proof.
+  */
+ public record EvidenceOptionView(String forAction,String proofKind,String externalRef,String authorityIssuer,Instant validUntil,
+  String storageCode,UUID receivingStaffId,UUID witnessStaffId,String recipientRef){}
  public record ApprovalView(String stage,UUID actorId,long caseVersion,Instant createdAt){}
  public record HoldView(UUID holdId,String authorityRef,String reasonCode,boolean active,
   Instant orderedAt,Instant rescindedAt){}

@@ -32,12 +32,12 @@ type PackageDef = {
 export const SPECIALTY_PACKAGES: PackageDef[] = [
   {
     prefix: "M17-P01",
-    code: "OBSTETRICS",
+    code: "OBGYN",
     en: "Obstetrics and gynecology",
     fr: "Obstétrique et gynécologie",
     assessmentGroups: [
       { en: "Obstetric history, GPAL & gestational age", fr: "Antécédents obstétricaux, GPAL et âge gestationnel" },
-      { en: "Antenatal / partogram examination & fetal status", fr: "Examen prénatal / partogramme et état fœtal" },
+      { en: "Antenatal / labour examination & fetal status", fr: "Examen prénatal / du travail et état fœtal" },
       { en: "Risk factors & maternal screening", fr: "Facteurs de risque et dépistage maternel" },
       { en: "Clinical impression & birth plan", fr: "Impression clinique et projet de naissance" },
     ],
@@ -54,7 +54,7 @@ export const SPECIALTY_PACKAGES: PackageDef[] = [
   },
   {
     prefix: "M17-P02",
-    code: "PEDIATRICS",
+    code: "PEDIATRICS_NEONATOLOGY",
     en: "Pediatrics and neonatology",
     fr: "Pédiatrie et néonatologie",
     assessmentGroups: [
@@ -135,7 +135,7 @@ export const SPECIALTY_PACKAGES: PackageDef[] = [
   },
   {
     prefix: "M17-P06",
-    code: "ENDOCRINOLOGY",
+    code: "ENDOCRINOLOGY_CHRONIC",
     en: "Endocrinology and chronic disease",
     fr: "Endocrinologie et maladies chroniques",
     assessmentGroups: [
@@ -194,8 +194,20 @@ export const SPECIALTY_PACKAGES: PackageDef[] = [
   },
 ];
 
+/** Names of every code the specialty service knows (registers/m17-specialty-registry-v1.json), plus older
+ * spellings, so staff never see a raw service code such as "OBGYN" or "ENT_AUDIOLOGY". */
 const EXTRA_PACKAGE_LABELS: Record<string, GroupLabel> = {
-  obstetrics: { en: "Obstetrics and gynecology", fr: "Obstétrique et gynécologie" },
+  obgyn: { en: "Obstetrics and gynecology", fr: "Obstétrique et gynécologie" },
+  pediatrics_neonatology: { en: "Pediatrics and neonatology", fr: "Pédiatrie et néonatologie" },
+  endocrinology_chronic: { en: "Endocrinology and chronic disease", fr: "Endocrinologie et maladies chroniques" },
+  ent_audiology: { en: "ENT and audiology", fr: "ORL et audiologie" },
+  nephrology_dialysis: { en: "Nephrology and dialysis", fr: "Néphrologie et dialyse" },
+  psychiatry: { en: "Psychiatry", fr: "Psychiatrie" },
+  rheumatology: { en: "Rheumatology", fr: "Rhumatologie" },
+  hematology: { en: "Hematology", fr: "Hématologie" },
+  infectious_disease: { en: "Infectious disease medicine", fr: "Maladies infectieuses" },
+  palliative_medicine: { en: "Palliative medicine", fr: "Médecine palliative" },
+  obstetrics:{ en: "Obstetrics and gynecology", fr: "Obstétrique et gynécologie" },
   pediatrics: { en: "Pediatrics and neonatology", fr: "Pédiatrie et néonatologie" },
   cardiology: { en: "Cardiology", fr: "Cardiologie" },
   dentistry: { en: "Dentistry", fr: "Dentisterie" },
@@ -246,19 +258,45 @@ for (const def of SPECIALTY_PACKAGES) {
 }
 
 export const ALL_PACKAGE_SCREENS: PackageScreen[] = Object.values(ALL_SCREENS);
+/** Older name still imported by tests and fixtures. */
+export const PACKAGE_SCREENS = ALL_PACKAGE_SCREENS;
+
+/** Fixed map of the retired sequential addresses to package screens. */
+export const LEGACY_SCREEN_ALIASES: Record<string, string> = {
+  "M17-S05": "M17-P01-S01",
+  "M17-S06": "M17-P01-S02",
+  "M17-S07": "M17-P01-S03",
+  "M17-S08": "M17-P02-S01",
+  "M17-S09": "M17-P02-S02",
+  "M17-S10": "M17-P02-S03",
+  "M17-S11": "M17-P03-S01",
+  "M17-S12": "M17-P03-S02",
+  "M17-S13": "M17-P03-S03",
+  "M17-S14": "M17-P04-S01",
+  "M17-S15": "M17-P04-S02",
+  "M17-S16": "M17-P04-S03",
+  "M17-S17": "M17-P05-S01",
+  "M17-S18": "M17-P05-S02",
+  "M17-S19": "M17-P05-S03",
+  "M17-S20": "M17-P06-S01",
+  "M17-S21": "M17-P06-S02",
+  "M17-S22": "M17-P06-S03",
+  "M17-S23": "M17-P07-S01",
+  "M17-S24": "M17-P07-S02",
+  "M17-S25": "M17-P07-S03",
+  "M17-S26": "M17-P08-S01",
+  "M17-S27": "M17-P08-S02",
+  "M17-S28": "M17-P08-S03",
+};
 
 export function packageScreen(id: string): PackageScreen | null {
   if (!id) return null;
   const upper = id.toUpperCase();
   if (ALL_SCREENS[upper]) return ALL_SCREENS[upper];
-  // Support legacy M17-S05..M17-S28 sequential aliases mapped deterministically onto the 24 package screens
-  const legacyMatch = /^M17-S(0[5-9]|1[0-9]|2[0-8])$/.exec(upper);
-  if (legacyMatch) {
-    const idx = Number(legacyMatch[1]) - 5;
-    if (idx >= 0 && idx < ALL_PACKAGE_SCREENS.length) {
-      return ALL_PACKAGE_SCREENS[idx];
-    }
-  }
+  // Older addresses M17-S05 … M17-S28 name one package screen each. The table is written out by key so a
+  // change in the order of SPECIALTY_PACKAGES can never send an old address to another programme (SP-16).
+  const legacy = Object.hasOwn(LEGACY_SCREEN_ALIASES, upper) ? LEGACY_SCREEN_ALIASES[upper] : null;
+  if (legacy && ALL_SCREENS[legacy]) return ALL_SCREENS[legacy];
   return null;
 }
 
@@ -268,7 +306,9 @@ export function packageName(pkg: string, lang: Locale = "en"): string {
   if (byUpper) return byUpper[lang];
   const byLower = EXTRA_PACKAGE_LABELS[pkg.toLowerCase()];
   if (byLower) return byLower[lang];
-  return pkg.replace(/_/g, " ");
+  // An unknown code is shown as plain words ("Sports medicine"), never as the raw upper-case code.
+  const words = pkg.replace(/_+/g, " ").trim().toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "—";
 }
 
 export function composeRecord(
@@ -296,7 +336,7 @@ export function refusal(
   if (!active) return "no_package";
   if (!status) return "no_episode";
   if (status === "CLOSED" || status === "CANCELLED" || status === "COMPLETED") return "closed";
-  if ((stage === "TREATMENT" || stage === "FOLLOWUP") && (status === "REGISTERED" || status === "DRAFT")) {
+  if ((stage === "TREATMENT" || stage === "FOLLOWUP") && (status === "REGISTERED" || status === "ASSESSED" || status === "DRAFT")) {
     return "treatment_not_started";
   }
   return null;

@@ -1,3 +1,4 @@
+import {clientIntents,requestIntent} from "../uuid.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export const hex=/^[0-9a-f]{64}$/;
@@ -25,12 +26,13 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){
   headers["Content-Type"]="application/json";
-  headers["Idempotency-Key"]=crypto.randomUUID();
+  headers["Idempotency-Key"]=clientIntents.id(requestIntent(method,route,opts?.body));
   headers["x-synq-ops-csrf"]=csrf();
  }
  try{
   const r=await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin",
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
+  if(method==="POST")clientIntents.settle(requestIntent(method,route,opts?.body),r.status);
   let data:unknown;
   try{data=await r.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
   if(r.ok)return {ok:true,status:r.status,data:data as T};

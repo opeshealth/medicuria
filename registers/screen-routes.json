@@ -1379,6 +1379,15 @@
       "legacyRoute": "/workforce/clinical/M19-S07"
     },
     {
+      "screen_id": "M19-S08",
+      "module": "M19",
+      "route": "/workforce/billing/prices-and-billing-setup",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M19-S08"
+    },
+    {
       "screen_id": "M20-S01",
       "module": "M20",
       "route": "/workforce/insurance/payer-eligibility-review",
@@ -1431,6 +1440,15 @@
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
       "legacyRoute": "/workforce/clinical/M20-S06"
+    },
+    {
+      "screen_id": "M20-S07",
+      "module": "M20",
+      "route": "/workforce/insurance/payers-and-plans",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M20-S07"
     },
     {
       "screen_id": "M21-S01",
@@ -2451,12 +2469,12 @@
     }
   ],
   "route_summary": {
-    "registered": 270,
+    "registered": 272,
     "apiReadSubsets": 16,
     "nonclinicalFunctional": 3,
     "domainLocked": 156,
     "sourceApiCiVerified": 16,
-    "existingModuleSourceIntegrated": 79,
+    "existingModuleSourceIntegrated": 81,
     "clinicallyAccepted": 0,
     "clinicallyCertifiedModules": 0
   }

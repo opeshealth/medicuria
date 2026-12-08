@@ -1,4 +1,6 @@
 /** Same-origin BFF client shared by the M01 registry and M04 bed screens. Never builds scope; the server derives it from the session. */
+import {invalidateRequests} from "./request-cache.mjs";
+import {uuidV4} from "./uuid";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const reason=/^[A-Z][A-Z0-9_]{2,63}$/;
 export const evidence=/^[A-Za-z0-9:._/-]{8,200}$/;
@@ -10,18 +12,30 @@ function csrf(){
 }
 /** The double-submit header for state-changing same-origin clinical calls. */
 export function csrfHeader():Record<string,string>{return {"x-synq-ops-csrf":csrf()};}
-export async function bff<T>(base:"registry"|"beds"|"diagnoses"|"lab"|"pharmacy",method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
+const intentKeyShape=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+/** A new command id for one user intent. Create it when the person starts the action (opens the form, presses the button the first time). */
+export function newIntentKey():string{return uuidV4();}
+/**
+ * Same-origin call to a clinical BFF proxy.
+ *
+ * POST is a command. Pass `idempotencyKey` so that one intent keeps ONE key: keep it while the person retries after a timeout, offline answer or 5xx,
+ * and make a new one (newIntentKey) only after a success or when the inputs change. The server then applies the command at most once.
+ * Without a key a new one is made for this call, which is the old behaviour: safe for one-shot calls, but a retry becomes a second command.
+ * A successful POST forgets remembered patient reads (request-cache) so the next screen reads the change.
+ */
+export async function bff<T>(base:"registry"|"beds"|"diagnoses"|"lab"|"pharmacy",method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>;idempotencyKey?:string}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));
  const headers:Record<string,string>={"Accept":"application/json"};
- if(method==="POST"){headers["Content-Type"]="application/json";headers["Idempotency-Key"]=crypto.randomUUID();headers["x-synq-ops-csrf"]=csrf();}
+ if(method==="POST"){headers["Content-Type"]="application/json";if(opts?.idempotencyKey!==undefined&&!intentKeyShape.test(opts.idempotencyKey))return {ok:false,error:"invalid_idempotency_key",status:0};
+  headers["Idempotency-Key"]=opts?.idempotencyKey??uuidV4();headers["x-synq-ops-csrf"]=csrf();}
  try{
   const res=await fetch("/api/"+base+"/proxy/"+route+(qs.size?"?"+qs.toString():""),{method,headers,cache:"no-store",credentials:"same-origin",
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let value:unknown;
   try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
-  if(res.ok)return {ok:true,data:value as T,status:res.status};
+  if(res.ok){if(method==="POST")invalidateRequests();return {ok:true,data:value as T,status:res.status};}
   const err=value as {error?:unknown;code?:unknown};
   return {ok:false,error:typeof err?.code==="string"?err.code:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
  }catch{return {ok:false,error:base+"_unavailable",status:0};}

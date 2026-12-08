@@ -267,7 +267,7 @@ public final class MaintenanceService {
  public List<Map<String,Object>> plans(OperationWorkflow.Actor a,int limit){
   a.require("m23:read");limit(limit,100);
   return store.scoped(a,()->jdbc.queryForList("SELECT p.plan_id,p.asset_ref,v.version,v.service_type,v.safety_class,v.interval_days,v.calibration_interval_days,v.timezone,v.anchor_date,v.local_time,v.calendar_rule,"+
-   "v.grace_hours,v.escalate_after_hours,v.decision,v.proposed_at,v.decided_at FROM medicuria_operations.pm_plans p JOIN medicuria_operations.pm_plan_versions v ON v.plan_id=p.plan_id "+
+   "v.grace_hours,v.escalate_after_hours,v.decision,v.proposed_by,v.proposed_at,v.decided_at FROM medicuria_operations.pm_plans p JOIN medicuria_operations.pm_plan_versions v ON v.plan_id=p.plan_id "+
    "WHERE p.cell_id=? AND p.facility_id=? AND p.retired_at IS NULL AND v.version=(SELECT max(version) FROM medicuria_operations.pm_plan_versions x WHERE x.plan_id=p.plan_id) ORDER BY v.proposed_at DESC,p.plan_id LIMIT ?",
    a.cell(),a.facility(),limit).stream().map(MaintenanceService::clean).toList());
  }

@@ -1,3 +1,4 @@
+import {uuidV4} from "./uuid.ts";
 /**
  * M03-S03 triage vital signs: field definitions, plausible-range checks and mapping to the existing OBSERVATION_RECORD
  * command shape {id,code,value,unit,takenAt}. Ranges only catch typing errors; they are not clinical thresholds and
@@ -36,7 +37,7 @@ const NUM=/^\d{1,3}(?:[.,]\d{1,2})?$/;
 
 /** Returns {errors:{key:code}, observations:[...]} . Error codes: range, integer, number, pair, oxygen, flow, time, arrival, empty. */
 /** @param {Record<string,string>} form @param {Date} [now] @param {() => string} [makeId] @param {string|null} [arrivedAt] */
-export function buildObservations(form,now=new Date(),makeId=()=>crypto.randomUUID(),arrivedAt=null){
+export function buildObservations(form,now=new Date(),makeId=()=>uuidV4(),arrivedAt=null){
  const errors={};const obs=[];
  let takenAt;
  if(!form.takenAt||!String(form.takenAt).trim())takenAt=now.toISOString();

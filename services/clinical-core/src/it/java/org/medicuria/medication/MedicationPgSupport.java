@@ -67,7 +67,9 @@ final class MedicationPgSupport {
  record Authorized(UUID order,int version,long revision){}
  Authorized authorized(TrustedAccessContext a,UUID p)throws Exception{
   var d=svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),fx.now);UUID o=id(d,"orderId");
-  long r=rev(p);var z=svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,fx.now);
+  long r=rev(p);var z=svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,fx.now);
+  // Pharmacy interaction review (V471): with no interaction content installed the pharmacist acknowledges "not checked" before any release ticket.
+  var ph=pharmacy();svc(ph).reviewInteractions(ph,UUID.randomUUID(),o,ver(z),MedicationInteractions.ACK_NOT_CONFIGURED,null,fx.now);
   return new Authorized(o,ver(z),(Long)z.get("postRevision"));
  }
  /** Delays a commit until released, to hold the patient lock across a chosen barrier. commitsToPass skips earlier read transactions of the same command. */

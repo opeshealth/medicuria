@@ -3,7 +3,7 @@ import {ArrowUp,Check,CheckCheck,MousePointerClick,Plus,ShieldCheck,Siren,UserPl
 import {stateWord} from "./state-words";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
-import {call,newKey,UUID_RE} from "../../lib/reliability/client";
+import {call,UUID_RE} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -30,7 +30,7 @@ function Body(){
  const i=detail.data;
  const body=(extra:Record<string,unknown>)=>({expectedVersion:i!.version,...extra});
  const st=(...allowed:string[])=>!i?t("disabled.select"):!allowed.includes(i.status)?t("disabled.status",{status:enumLabel(lang,"inc",i.status)}):null;
- const post=(path:string,extra:Record<string,unknown>)=>i&&act(call("POST",`incidents/${i.id}/${path}`,{body:body(extra),key:newKey()}));
+ const post=(path:string,extra:Record<string,unknown>)=>i&&act(call("POST",`incidents/${i.id}/${path}`,{body:body(extra)}));
  return <>
   <section className={styles.panel} aria-labelledby="d-h">
    <h2 id="d-h">{t("in.declare")}</h2>
@@ -40,7 +40,7 @@ function Body(){
     <Field id="in-v" label={t("in.service")}><select id="in-v" className={styles.input} value={svc} onChange={e=>setSvc(e.target.value)}><option value="">{t("common.none")}</option>{(board.data?.services??[]).map(x=><option key={x.serviceKey} value={x.serviceKey}>{x.name}</option>)}</select></Field>
     <Field id="in-i" label={t("in.impact")} wide><input id="in-i" className={styles.input} maxLength={500} value={impact} onChange={e=>setImpact(e.target.value)}/></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("in.declareAction")} icon={Siren} busy={busy} reason={!title.trim()||!impact.trim()?t("disabled.input"):null} onClick={()=>act(call("POST","incidents",{body:{title:title.trim(),severity:sev,serviceKey:svc||null,impact:impact.trim()},key:newKey()}),t("in.declared"))}/></div>
+   <div className={styles.actions}><ActionButton label={t("in.declareAction")} icon={Siren} busy={busy} reason={!title.trim()||!impact.trim()?t("disabled.input"):null} onClick={()=>act(call("POST","incidents",{body:{title:title.trim(),severity:sev,serviceKey:svc||null,impact:impact.trim()}}),t("in.declared"))}/></div>
    <ActionError failure={fail} onReload={()=>{list.reload();detail.reload();}}/>
    {msg&&<Notice>{msg}</Notice>}
   </section>
@@ -73,7 +73,7 @@ function Body(){
     <div className={styles.actions}>
      <ActionButton label={t("in.ack")} icon={Check} busy={busy} reason={st("OPEN")} onClick={()=>post("acknowledgement",{})}/>
      <ActionButton label={t("in.assignAction")} icon={UserPlus} tone="secondary" busy={busy} reason={st("OPEN","ACKNOWLEDGED","MITIGATING","MITIGATED")??(UUID_RE.test(owner)?null:t("disabled.input"))} onClick={()=>post("assignment",{ownerId:owner})}/>
-     <ActionButton label={t("in.add")} icon={Plus} tone="secondary" busy={busy} reason={st("OPEN","ACKNOWLEDGED","MITIGATING","MITIGATED")??(text.trim()?null:t("disabled.input"))} onClick={()=>i&&act(call("POST",`incidents/${i.id}/notes`,{body:{kind,text:text.trim()},key:newKey()}))}/>
+     <ActionButton label={t("in.add")} icon={Plus} tone="secondary" busy={busy} reason={st("OPEN","ACKNOWLEDGED","MITIGATING","MITIGATED")??(text.trim()?null:t("disabled.input"))} onClick={()=>i&&act(call("POST",`incidents/${i.id}/notes`,{body:{kind,text:text.trim()}}))}/>
      <ActionButton label={t("in.escalate")} icon={ArrowUp} tone="secondary" busy={busy} reason={st("OPEN","ACKNOWLEDGED","MITIGATING","MITIGATED")??(text.trim().length<5?t("disabled.input"):null)} onClick={()=>post("escalation",{reason:text.trim()})}/>
      <ActionButton label={t("in.mitigating")} icon={Wrench} tone="secondary" busy={busy} reason={st("ACKNOWLEDGED")??(text.trim().length<5?t("disabled.input"):null)} onClick={()=>post("status",{to:"MITIGATING",text:text.trim()})}/>
      <ActionButton label={t("in.mitigated")} icon={ShieldCheck} tone="secondary" busy={busy} reason={st("ACKNOWLEDGED","MITIGATING")??(text.trim().length<5?t("disabled.input"):null)} onClick={()=>post("status",{to:"MITIGATED",text:text.trim()})}/>

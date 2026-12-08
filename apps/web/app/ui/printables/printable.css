@@ -129,3 +129,7 @@
 /* Icons beside labels (flat UI rules). */
 .syn-doc-toolbar button,.syn-doc-toolbar a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
 .syn-doc-toolbar svg{flex:none}
+/* Letterhead row and the "not configured" mark when the facility settings hold no hospital name or address. */
+.syn-doc-brand-row{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.syn-doc-not-configured{font-style:italic;color:var(--warning);border-bottom:1px dashed currentColor}
+.syn-doc-footer-verify>.syn-doc-signature-grid{flex:1 1 360px}

@@ -4,7 +4,7 @@ import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {KEY_REASONS,SIGNATURE_REASONS,STRINGS,say} from "../../lib/signing/strings";
+import {KEY_REASONS,SIGNATURE_REASONS,STRINGS,refusal,say} from "../../lib/signing/strings";
 import type {SignatureRow,SignerKey} from "../../lib/signing/strings";
 import {Commands,SigningError,clinical,operations} from "../../lib/signing/client";
 import actions from "../shared-pickers/actions.module.css";
@@ -22,7 +22,7 @@ export function useSigning(){
   try{await work(commands.current.id(key));commands.current.answered();setNotice(done);return true;}
   catch(e){
    const status=e instanceof SigningError?e.status:0;
-   if(status>=400&&status<500){commands.current.answered();setNotice(t.failed+say(t,(e as Error).message));}
+   if(status>=400&&status<500){commands.current.answered();setNotice(t.failed+refusal(t,(e as Error).message));}
    else setNotice(t[(e as Error).message]?t.failed+t[(e as Error).message]:t.uncertain);
    return false;
   }finally{setBusy(false);}

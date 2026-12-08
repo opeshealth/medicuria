@@ -13,6 +13,17 @@ const copy={
  en:{context:'Staff · Facility not selected',intro:'Secure access requires verified identity, facility, role and shift. No patient or work queue data can be displayed.',status:'ACCESS STATUS',notConnected:'Not connected',content:'No clinical data, work queues or offline drafts have been loaded.',unavailable:'Requires verified sign-in and authorization',language:'Language',prototype:'Engineering foundation — not ready for clinical use.'},
  fr:{context:'Personnel · Établissement non sélectionné',intro:'L’accès exige une identité, un établissement, un rôle et un service vérifiés. Aucune donnée patient ou file de travail n’est accessible.',status:'ÉTAT DE L’ACCÈS',notConnected:'Non connecté',content:'Aucune donnée clinique, file de travail ou brouillon hors ligne n’a été chargé.',unavailable:'Authentification et autorisation vérifiées nécessaires',language:'Langue',prototype:'Fondation technique — non prête pour un usage clinique.'}
 } as const;
+/** Plain words for the lock reasons of the shell; a reason code is never shown to the user. */
+const LOCK_REASONS:Record<string,{en:string;fr:string}>={
+ PUBLIC_SHELL:{en:'Only this start screen is available',fr:'Seul cet écran d’accueil est disponible'},
+ UNVERIFIED_CACHE_POLICY:{en:'Saved data cannot be shown yet',fr:'Les données enregistrées ne peuvent pas encore être affichées'},
+ CLINICAL_RELEASE_LOCKED:{en:'Clinical actions are not yet approved on this device',fr:'Les actions cliniques ne sont pas encore approuvées sur cet appareil'},
+ AUTHORITY_OR_CONNECTIVITY_MISSING:{en:'Sign in and a connection are needed before any clinical action',fr:'Il faut être connecté à son compte et au réseau avant toute action clinique'},
+ SHELL_ONLY_NO_CLINICAL_DATA:{en:'No clinical data on this screen',fr:'Aucune donnée clinique sur cet écran'},
+ OFFLINE_WRITE_DENIED:{en:'Changes cannot be saved offline',fr:'Les modifications ne peuvent pas être enregistrées hors ligne'},
+ NAVIGATION_LOCKED:{en:'Navigation opens after sign-in',fr:'La navigation s’ouvre après la connexion'}
+};
+function lockReason(locale:'en'|'fr',code:string):string{const r=LOCK_REASONS[code];return r?r[locale]:(locale==='fr'?'Accès verrouillé':'Access locked');}
 export default function App({gate,initialLocale,onLocale}:{gate?:(locale:'en'|'fr')=>React.ReactNode;initialLocale?:'en'|'fr';onLocale?:(locale:'en'|'fr')=>void}){
  const [active,setActive]=useState<Tab>(tabs[0].id);
  const [visibility]=useState(()=>new MobileVisibilityFence());
@@ -62,7 +73,7 @@ export default function App({gate,initialLocale,onLocale}:{gate?:(locale:'en'|'f
 
    <OfflinePanel locale={locale}/>
    <Text accessibilityRole={privateStatus.accessibilityRole} accessibilityLiveRegion={privateStatus.accessibilityLiveRegion} allowFontScaling={privateStatus.allowFontScaling} maxFontSizeMultiplier={privateStatus.maxFontSizeMultiplier} style={s.prototype}>{privateStatus.text}</Text>
-   <RegistrationPreview locale={locale}/><Text accessibilityRole={lockedAnnouncement.accessibilityRole} accessibilityLiveRegion={lockedAnnouncement.accessibilityLiveRegion} allowFontScaling={lockedAnnouncement.allowFontScaling} maxFontSizeMultiplier={lockedAnnouncement.maxFontSizeMultiplier} style={s.prototype}>{lockedAnnouncement.text}</Text><Text style={s.prototype}>{t.prototype} · {clinicalAction.reason} · {queueStatus.reason} · {deepLink.allowed?"":"NAVIGATION_LOCKED"}</Text>
+   <RegistrationPreview locale={locale}/><Text accessibilityRole={lockedAnnouncement.accessibilityRole} accessibilityLiveRegion={lockedAnnouncement.accessibilityLiveRegion} allowFontScaling={lockedAnnouncement.allowFontScaling} maxFontSizeMultiplier={lockedAnnouncement.maxFontSizeMultiplier} style={s.prototype}>{lockedAnnouncement.text}</Text><Text style={s.prototype}>{[t.prototype,lockReason(locale,clinicalAction.reason),lockReason(locale,queueStatus.reason),deepLink.allowed?"":lockReason(locale,"NAVIGATION_LOCKED")].filter(Boolean).join(" · ")}</Text>
   </ScrollView>
   <View accessibilityRole="tablist" style={s.tabs}>{tabs.map(tab=><Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={lockedTabA11y.find((_,i)=>tabs[i].id===tab.id)?.accessibilityLabel ?? (locale==='en'?tab.en:tab.fr)} accessibilityState={{selected:tab.id===active,disabled:!nativeMoreCanOpen(tab.id,false)}} accessibilityHint={safeTabLabels.find(t=>t.id===tab.id)?.reason ?? t.unavailable} disabled={!nativeMoreCanOpen(tab.id,false)} onPress={()=>{if(nativeMoreCanOpen(tab.id,false))setActive('more');}} style={[s.tab,tab.id===active&&s.active]}>
    <Text style={[s.tabLabel,tab.id===active&&s.selected]}>{locale==='en'?tab.en:tab.fr}</Text></Pressable>)}</View>

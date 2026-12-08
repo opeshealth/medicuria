@@ -2,7 +2,7 @@ import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
-import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/m19/proxy-policy";
+import {isAllowed,isSafeSegments,safeQuery,upstreamPath,isSettingsChange} from "../../../../../lib/m19/proxy-policy";
 
 /**
  * Same-origin proxy for the M19 billing screens. Adds the bearer token from the HttpOnly operations session cookie,
@@ -27,7 +27,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))return send("csrf_denied",403);
  const query=safeQuery(request.nextUrl.searchParams);
  if(!query)return send("unsupported_filter",400);
- const url=new URL("/api/v1/operations/M19/billing/"+path,config.apiOrigin);
+ const url=new URL(upstreamPath(path),config.apiOrigin);
  query.forEach((v,k)=>url.searchParams.append(k,v));
  const headers:Record<string,string>={"Authorization":"Bearer "+token,"Accept":"application/json"};
  let body:string|undefined;
@@ -38,8 +38,13 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
   body=await request.text();
   if(body.length>16384)return send("payload_too_large",413);
-  try{const parsed=JSON.parse(body);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();}
+  let parsed:Record<string,unknown>={};
+  try{parsed=JSON.parse(body);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();}
   catch{return send("malformed_request",400);}
+  if(isSettingsChange(method,path)){
+   if(parsed.commandId!==undefined&&String(parsed.commandId).toLowerCase()!==key.toLowerCase())return send("idempotency_key_mismatch",422);
+   body=JSON.stringify({...parsed,commandId:key});
+  }
  }
  try{
   const upstream=await fetch(url,{method,headers,body,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});

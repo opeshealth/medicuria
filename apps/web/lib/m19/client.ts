@@ -1,5 +1,7 @@
 // Typed browser client for the M19 proxy. Expected failures are classified, never thrown, so every screen can render
 // loading / empty / error / offline / forbidden / not-configured states explicitly.
+import {uuidV4} from "../uuid.ts";
+import { IntentKeys, intentOf } from "./intent-key.ts";
 export type FailureKind = "unauthorized" | "forbidden" | "notfound" | "conflict" | "invalid" | "notconfigured" | "offline" | "unavailable";
 export type Failure = { ok: false; kind: FailureKind; status: number; code: string };
 export type Success<T> = { ok: true; status: number; data: T };
@@ -21,7 +23,8 @@ function csrf(): string {
  const pair = document.cookie.split("; ").find(x => x.startsWith(CSRF_COOKIE + "="));
  return pair ? decodeURIComponent(pair.slice(CSRF_COOKIE.length + 1)) : "";
 }
-export function newKey(): string { return globalThis.crypto.randomUUID(); }
+export function newKey(): string { return uuidV4(); }
+const intents = new IntentKeys(newKey);
 export function buildPath(path: string, query?: Record<string, string | number | undefined | null>): string {
  const q = new URLSearchParams();
  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
@@ -34,9 +37,13 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
  if (typeof navigator !== "undefined" && navigator.onLine === false) return { ok: false, kind: "offline", status: 0, code: "offline" };
  try {
   const headers: Record<string, string> = { Accept: "application/json" };
+  let intent = "";
   if (method === "POST") {
    headers["Content-Type"] = "application/json";
-   headers["Idempotency-Key"] = opts?.key ?? newKey();
+   // One key per intent (this address and these inputs): a retry reuses it until the server confirms it, so a lost response
+   // never runs the command twice; changed inputs or another row are a new intent with a new key.
+   intent = intentOf(method, path, opts?.body);
+   headers["Idempotency-Key"] = opts?.key ?? intents.keyFor(intent);
    headers["x-synq-ops-csrf"] = csrf();
   }
   const res = await fetch(buildPath(path, opts?.query), {
@@ -45,7 +52,7 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
   });
   let json: any = null;
   try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
-  if (res.ok) return { ok: true, status: res.status, data: json as T };
+  if (res.ok) { if (intent && !opts?.key) intents.settle(intent); return { ok: true, status: res.status, data: json as T }; }
   const code = typeof json?.error === "string" ? json.error : "billing_unavailable";
   return { ok: false, kind: classify(res.status), status: res.status, code };
  } catch (e) {

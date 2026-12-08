@@ -16,7 +16,8 @@ const patient=(over={})=>({patientId:P,identityStatus:"VERIFIED",revision:3,merg
 const REG="/api/registry/proxy/read/";
 
 test("an invalid reference and every main-source refusal stop the whole document without reading further",async()=>{
- const main={P01:REG+R,P02:"/api/scheduling/proxy/appointments/"+R,P08:"/api/beds/proxy/outcome/"+R,P09:"/api/referrals/proxy/detail/"+R,P13:"/api/operations/proxy/M14/cases/"+R,P14:"/api/m15/proxy/unit/"+R};
+ const main={P01:REG+R,P02:"/api/scheduling/proxy/appointments/"+R,P08:"/api/beds/proxy/outcome/"+R,P09:"/api/referrals/proxy/detail/"+R,P13:"/api/operations/proxy/M14/cases/"+R,P14:"/api/m15/proxy/unit/"+R,
+  P03:"/api/lab/proxy/orders/"+R,P04:"/api/lab/proxy/orders/"+R,P05:"/api/imaging/proxy/requests/"+R,"HT-BLO-005":"/api/m15/proxy/unit/"+R,"HT-BLO-006":"/api/m15/proxy/unit/"+R,"HT-BLO-008":"/api/m15/proxy/unit/"+R};
  for(const code of BOUND_CODES){
   for(const bad of [null,"","x","../"+R]){const s=server({});assert.equal((await load(code,bad,s)).reason,"badRef");assert.deepEqual(s.seen,[]);}
   for(const [reply,want] of [[no(401),"signin"],[no(403),"forbidden"],[no(404),code==="P08"?"noDischarge":"notFound"],[no(503,"module_not_authorized"),"dark"],[no(503),"unavailable"]]){

@@ -15,8 +15,18 @@ import static org.medicuria.longitudinal.ClinicalCaseCore.*;
  * This class deliberately does not create a production database, OIDC verifier, or clinical policy.
  */
 public final class LongitudinalAuthenticatedGateway {
+  /** Closed workflow flags and identifiers only (no free text): which ADT step is waiting, the requested transfer ward and the ward of a recorded transfer. */
   public record CaseSummary(UUID encounterId,long revision,Stage stage,boolean onLeave,
-                            boolean admissionRequested,boolean dischargeAuthorized,int notes,int observations,String auditHead) {}
+                            boolean admissionRequested,boolean dischargeAuthorized,int notes,int observations,String auditHead,
+                            boolean admissionApproved,boolean bedProposed,boolean transferRequested,boolean transferAccepted,
+                            UUID transferDestination,UUID recordedTransferWard) {}
+  private static final String TRANSFER_PREFIX="transfer-accepted:";
+  /** The ward of the last recorded transfer, read from the stored location marker; anything else (free text) is never returned. */
+  static UUID recordedTransferWard(String location){
+    if(location==null||!location.startsWith(TRANSFER_PREFIX))return null;
+    try{UUID id=UUID.fromString(location.substring(TRANSFER_PREFIX.length()));return id.toString().equals(location.substring(TRANSFER_PREFIX.length()))?id:null;}
+    catch(IllegalArgumentException e){return null;}
+  }
   public record AuditPage(List<AuditRow> rows,Long nextRevision) {}
   public record AuditRow(long revision,String operation,Instant at,String digest) {}
  public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,UUID signer,Instant signedAt,boolean cosignPending,Map<String,String> sections) {}
@@ -180,7 +190,8 @@ public final class LongitudinalAuthenticatedGateway {
   public CaseSummary summary(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,Instant now){
     State s=read(caller,proof,scope,"encounter.read",now);
     return new CaseSummary(scope.encounter(),s.revision,s.stage,s.onLeave,s.admissionRequested,s.dischargeAuthorized,
-      s.notes.size(),s.observations.size(),s.events.isEmpty()?"0".repeat(64):s.events.get(s.events.size()-1).hash());
+      s.notes.size(),s.observations.size(),s.events.isEmpty()?"0".repeat(64):s.events.get(s.events.size()-1).hash(),
+      s.admissionApproved,s.bedReservation!=null,s.transferRequested,s.transferAccepted,s.transferDestination,recordedTransferWard(s.location));
   }
   public AuditPage history(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
                            long afterRevision,int limit,Instant now){

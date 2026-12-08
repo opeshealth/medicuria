@@ -7,9 +7,12 @@
  * come only from the hospital's laboratory settings, and a result that matches no range is shown as not checked, never as normal.
  */
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {ArrowLeft,Check,CircleAlert,CircleCheck,ClipboardCheck,Eye,FileText,FlaskConical,PackageCheck,RotateCw,Send,Settings,TestTube,X} from "lucide-react";
+import {useSearchParams} from "next/navigation";
+import {announceQueueChanged} from "../../lib/m19/queue-events";
+import {Check,CircleAlert,CircleCheck,ClipboardCheck,Eye,FileText,FlaskConical,PackageCheck,RotateCw,Send,Settings,TestTube,X} from "lucide-react";
 import {CheckField,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
+import {uuidV4} from "../../lib/uuid";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
@@ -24,6 +27,9 @@ import {LAB_TEXT,asCode,plainCode,type Lang} from "./lab-text";
 import {LabContext,LabPatient,ListState,OrderList,PriorityBadge,StatusBadge,TaskLink,rows,s,useLab,useOrders,usePatientLabel,useTestNames,when,words,type Lab,type LabIcon,type QueueTab,type Row} from "./lab-kit";
 import {BenchWorklist,Collection,Entry,Receipt} from "./LabSpecimenSteps";
 import {Critical,ReportScreen,Verification} from "./LabResultSteps";
+import {RecordLink} from "../record-detail/RecordDetail";
+import {DETAIL_TEXT} from "../record-detail/record-detail-text";
+import {recordPath} from "../record-detail/detail-routes.mjs";
 import css from "./lab-workspace.module.css";
 
 export type Screen=LabTask;
@@ -32,7 +38,10 @@ type Notice={kind:"saved"|"problem";text:string}|null;
 const PRIORITIES=["ROUTINE","URGENT","ASAP","STAT"] as const;
 
 /** `view="settings"` mounts the laboratory settings on their own, for an administrator page. */
-export function LabWorkbench({screen,view}:{screen:Screen;view?:"settings"}){
+export function LabWorkbench({screen,view:given}:{screen:Screen;view?:"settings"}){
+ // The menu opens the settings at ?view=settings (audit W5-10); the page itself has no Settings button, so it never repeats the sidebar.
+ const address=useSearchParams();
+ const view:"settings"|undefined=given??(address?.get("view")==="settings"?"settings":undefined);
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=LAB_TEXT[lang];
  const [notice,setNotice]=useState<Notice>(null),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<Blocked>("");
@@ -53,13 +62,17 @@ export function LabWorkbench({screen,view}:{screen:Screen;view?:"settings"}){
   if(!(optional&&r.status===403))refuse(r.status,r.error);
   return null;
  },[refuse]);
+ // One command id per user intent (route + body): a retry after a lost answer reuses it, so the service cannot act twice. A definite answer frees it.
+ const commands=useRef<Record<string,string>>({});
  const post=useCallback(async(route:string,body:Record<string,unknown>={}):Promise<boolean>=>{
   if(pending.current)return false;
   pending.current=true;setBusy(true);setNotice(null);
+  const intent=route+" "+JSON.stringify(body),commandId=commands.current[intent]??=uuidV4();
   try{
-   const r=await bff<unknown>("lab","POST",route,{body:{commandId:crypto.randomUUID(),...body}});
+   const r=await bff<unknown>("lab","POST",route,{body:{commandId,...body},idempotencyKey:commandId});
+   if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];
    if(r.ok){setNotice({kind:"saved",text:t.saved});return true;}
-   if(!refuse(r.status,r.error))setNotice({kind:"problem",text:t.notSaved+" "+serverMessage(r.error,lang)});
+   if(!refuse(r.status,r.error))setNotice({kind:"problem",text:t.notSaved+" "+(t.errors[r.error]??serverMessage(r.error,lang))});
    return false;
   }finally{pending.current=false;setBusy(false);}
  },[refuse,t,lang]);
@@ -77,9 +90,6 @@ export function LabWorkbench({screen,view}:{screen:Screen;view?:"settings"}){
   <section className={css.root} lang={lang} data-testid={"lab-"+screen} data-real-screen-id={screen}>
    <header className={css.head}><h1>{settings?t.settingsTitle:t.names[screen]}</h1>
     <div className={css.headActions}>
-     {onOrders&&!blocked&&!view&&(settings
-      ?<button type="button" className={css.secondary} onClick={()=>{setNotice(null);setSettings(false);}}><ArrowLeft aria-hidden="true"/>{t.backToOrders}</button>
-      :<button type="button" className={css.quiet} onClick={openSettings}><Settings aria-hidden="true"/>{t.settingsTitle}</button>)}
      <OutsideShell><label className={css.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
     </div>
    </header>
@@ -124,7 +134,7 @@ function useRangesMissing(){
  return missing;
 }
 function Orders(){
- const {t,post,busy,openSettings}=useLab();
+ const {t,lang,post,busy,openSettings}=useLab();
  const orders=useOrders();
  const rangesMissing=useRangesMissing();
  const [onlyPatient,setOnlyPatient]=useState(""),[openId,setOpenId]=useState("");
@@ -153,13 +163,14 @@ function Orders(){
   {key:"verified",label:t.tabs.verified,statuses:["VERIFIED"]},
   {key:"cancelled",label:t.tabs.cancelled,statuses:["CANCELLED"]},
  ];
- const accept=async(order:Row)=>{if(await post("orders/"+s(order.orderId)+"/accept"))void orders.load();};
+ const accept=async(order:Row)=>{if(await post("orders/"+s(order.orderId)+"/accept",{...(Number.isSafeInteger(order.version)?{expectedVersion:order.version as number}:{})}))void orders.load();};
  const action=(order:Row)=>{
   const id=s(order.orderId),next=NEXT_STEP[s(order.status)];
   return <>
    {order.status==="REQUESTED"&&<button type="button" className={css.secondary} disabled={busy} onClick={()=>void accept(order)}><Check aria-hidden="true"/>{t.accept}</button>}
    {next&&<TaskLink screen={next.screen} context={{order:id}} icon={next.icon}>{t[next.label]}</TaskLink>}
    <button type="button" className={css.quiet} aria-expanded={openId===id} onClick={()=>setOpenId(openId===id?"":id)}><Eye aria-hidden="true"/>{t.details}</button>
+   <RecordLink href={recordPath("labOrder",id)} label={DETAIL_TEXT[lang].openRecord}/>
   </>;
  };
  return <>
@@ -184,7 +195,7 @@ function OrderDetails({orderId,close,changed}:{orderId:string;close:()=>void;cha
   if(!reason.test(code)){setError(t.needReason);return;}
   setError("");
   if(!order||!await confirm({title:t.cancelOrder,message:`${patient} · ${testNames(order.tests)} · ${why.trim()}`,confirmLabel:t.cancelConfirm,cancelLabel:t.keepOrder,tone:"danger"}))return;
-  if(await post("orders/"+orderId+"/cancel",{reasonCode:code})){changed();close();}
+  if(await post("orders/"+orderId+"/cancel",{reasonCode:code,...(Number.isSafeInteger(order.version)?{expectedVersion:order.version as number}:{})})){changed();close();}
  };
  const specimens=rows(order?.specimens);
  return <Panel title={t.orderDetails} action={<button type="button" className={css.quiet} onClick={close}><X aria-hidden="true"/>{t.closeDetails}</button>}>
@@ -199,7 +210,7 @@ function OrderDetails({orderId,close,changed}:{orderId:string;close:()=>void;cha
    </dl>
    {specimens.length?<WorklistTable caption={t.specimens} rows={specimens} rowKey={x=>s(x.specimenId)} clinical columns={[
      {key:"accession",label:t.accession,render:x=><span className={css.accession}>{s(x.accessionNo)}</span>},
-     {key:"type",label:t.specimenType,render:x=>plainCode(s(x.specimenTypeCode))||"—"},
+     {key:"type",label:t.specimenType,render:x=>plainCode(s(x.specimenTypeCode),lang)||"—"},
      {key:"status",label:t.status,render:x=><StatusBadge code={x.status}/>}]}/>
     :<StateMessage kind="empty" message={t.noSpecimens}/>}
    {["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED","COLLECTED"].includes(s(order.status))&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void cancel();}}>
@@ -238,16 +249,16 @@ function Request(){
  },[get]);
  useEffect(()=>{void loadCatalog();},[loadCatalog]);
  const patient=usePatientLabel(f.patient);
- const name=(c:Row)=>s(c.display)||plainCode(s(c.testCode));
+ const name=(c:Row)=>s(c.display)||plainCode(s(c.testCode),lang);
  const needle=testQuery.trim().toLowerCase();
- const shown=(catalog??[]).filter(c=>!needle||(name(c)+" "+plainCode(s(c.specimenTypeCode))).toLowerCase().includes(needle));
+ const shown=(catalog??[]).filter(c=>!needle||(name(c)+" "+plainCode(s(c.specimenTypeCode),lang)).toLowerCase().includes(needle));
  const submit=async()=>{
   const found={patient:uuid.test(f.patient)?undefined:t.needPatient,encounter:uuid.test(f.encounter)?undefined:t.needEncounter,tests:f.tests.length?undefined:t.needTest};
   setErrors(found);
   if(found.patient||found.encounter||found.tests)return;
   const chosen=(catalog??[]).filter(c=>f.tests.includes(s(c.testCode))).map(name).join(", ");
   if(!await confirm({title:t.send,message:`${t.sendConfirm} ${patient} · ${chosen} · ${stateLabel(f.priority,lang)}`,confirmLabel:t.send,tone:"primary"}))return;
-  if(await post("orders",{patientId:f.patient.toLowerCase(),encounterId:f.encounter.toLowerCase(),priority:f.priority,tests:f.tests,...(f.indication.trim()?{indication:f.indication.trim()}:{}),...(f.constraints.trim()?{collectionConstraints:f.constraints.trim()}:{})})){setF(blank);setTestQuery("");}
+  if(await post("orders",{patientId:f.patient.toLowerCase(),encounterId:f.encounter.toLowerCase(),priority:f.priority,tests:f.tests,...(f.indication.trim()?{indication:f.indication.trim()}:{}),...(f.constraints.trim()?{collectionConstraints:f.constraints.trim()}:{})})){setF(blank);setTestQuery("");announceQueueChanged();}
  };
  const summary=[errors.patient,errors.encounter,errors.tests].filter(Boolean).join(" ");
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
@@ -261,7 +272,7 @@ function Request(){
    {!catalog?<ListState failed={catalogFailed} reload={()=>void loadCatalog()}/>:!catalog.length?<StateMessage kind="empty" message={t.noCatalogue}/>:<>
     <Field label={t.filterTests} lang={lang} hint={t.filterTestsHint} wide><input id="lr-search" type="search" value={testQuery} autoComplete="off" spellCheck={false} onChange={e=>setTestQuery(e.target.value)}/></Field>
     {!shown.length&&<StateMessage kind="empty" message={t.noMatch}/>}
-    {shown.map(c=>{const code=s(c.testCode);return <CheckField key={s(c.configId)} lang={lang} label={name(c)+(s(c.specimenTypeCode)?" · "+plainCode(s(c.specimenTypeCode)):"")} checked={f.tests.includes(code)} onChange={on=>setF(x=>({...x,tests:on?[...x.tests,code]:x.tests.filter(y=>y!==code)}))}/>;})}
+    {shown.map(c=>{const code=s(c.testCode);return <CheckField key={s(c.configId)} lang={lang} label={name(c)+(s(c.specimenTypeCode)?" · "+plainCode(s(c.specimenTypeCode),lang):"")} checked={f.tests.includes(code)} onChange={on=>setF(x=>({...x,tests:on?[...x.tests,code]:x.tests.filter(y=>y!==code)}))}/>;})}
    </>}
   </FormSection>
   <FormSection legend={t.requestDetails} columns={2}>

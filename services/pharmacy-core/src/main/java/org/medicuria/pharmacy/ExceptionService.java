@@ -100,6 +100,8 @@ public class ExceptionService {
     "(SELECT 1 FROM "+S+"dispense_exceptions e WHERE e.cell_id=d.cell_id AND e.facility_id=d.facility_id AND e.dispense_id=d.dispense_id AND e.kind='STOP_REQUESTED' AND e.status='RESOLVED') "+
     "ORDER BY d.m08_stop_attempted_at NULLS FIRST,d.dispense_id LIMIT 5");
    result.put("stopConfirmationIds",pending.stream().map(d->d.get("dispenseId").toString()).toList());
+   // W6-04: the run itself is on the audit chain, so the exceptions screen can show when the sweep last ran and who ran it.
+   db.audit(a,key,"EXCEPTION_SWEEP",a.facility(),"RUN",null,null,m("configured",result.get("configured"),"opened",result.get("opened"),"escalated",result.get("escalated")));
    return new Reply(200,result);
   });
   // Only completed human decisions may be retried. M08 independently authorizes this caller.
@@ -134,6 +136,19 @@ public class ExceptionService {
    db.audit(a,key,"EXCEPTION",ex,"ESCALATED",(String)e.get("status"),(String)e.get("status"),m());escalated++;
   }
   return m("configured",true,"opened",opened,"escalated",escalated);
+ }
+
+ /** When the exceptions sweep last ran in this facility (from the audit chain), or ran=false. Read-only. */
+ public Map<String,Object> lastSweep(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->{
+   var rows=db.rows("SELECT recorded_at,actor_id,details FROM "+S+"audit_events WHERE cell_id=? AND facility_id=? AND aggregate_type='EXCEPTION_SWEEP' AND action='RUN' ORDER BY seq DESC LIMIT 1",a.cell(),a.facility());
+   if(rows.isEmpty())return m("ran",false);
+   Map<String,Object> r=rows.getFirst();Map<String,Object> out=new LinkedHashMap<>();
+   out.put("ran",true);out.put("lastRunAt",r.get("recordedAt"));out.put("ranBy",r.get("actorId"));
+   Map<String,Object> d=db.map(r.get("details"));out.put("configured",d.get("configured"));out.put("opened",d.get("opened"));out.put("escalated",d.get("escalated"));
+   return out;
+  });
  }
 
  public List<Map<String,Object>> list(Actor a){

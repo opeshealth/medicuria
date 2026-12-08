@@ -24,14 +24,14 @@ const text={
   maxQty:"Largest quantity per dispense",unit:"Unit",unconfirmed:"Seconds before an unconfirmed release becomes an exception",escalation:"Seconds before the exception is escalated",
   propose:"Propose",approve:"Approve",reject:"Reject",retire:"Retire",note:"Reason for rejecting",version:"Version",status:"Status",proposedBy:"Proposed by",value:"Value",actions:"Decision",none:"Nothing has been proposed for this group yet.",
   invalid:"Check the values: list entries in capital letters without spaces, numbers of at least 1, and a source of at least 3 characters.",
-  kinds:{PRODUCT_CONTROL:"Controlled medicines and limits",MOVEMENT_REASONS:"Stock movement reasons",RECIPIENT_CHECKS:"Recipient checks",PREPARATION_CHECKS:"Preparation checks",RELEASE_TIMING:"Release timing"} as Record<Kind,string>,
+  kinds:{PRODUCT_CONTROL:"Controlled medicines and limits",MOVEMENT_REASONS:"Stock movement reasons",RECIPIENT_CHECKS:"Recipient checks",PREPARATION_CHECKS:"Preparation checks",RELEASE_TIMING:"Release timing",STATISTICS:"Statistics definitions"} as Record<Kind,string>,statKey:"Definition",statKeys:{TRACER_MEDICINES:"Tracer medicines (medicine codes)",LOSS_REASONS:"Adjustment reasons that are losses",RELEASE_WAIT_HOURS:"Hours before a dispense counts as stuck in release (1 to 720; 24 until set)",MOVEMENT_WAIT_HOURS:"Hours before a stock movement request counts as waiting too long (1 to 720; 168 until set)"} as Record<string,string>,hours:"Hours",
   states:{PROPOSED:"Waiting for review",ACTIVE:"In use",REJECTED:"Rejected",RETIRED:"Retired"} as Record<string,string>},
  fr:{title:"Paramètres de la pharmacie",intro:"Une nouvelle valeur est une proposition. Elle s'applique seulement après l'approbation d'une autre personne autorisée. Les valeurs cliniques viennent de la source approuvée de l'hôpital.",
   kind:"Groupe de paramètres",key:"S'applique à",product:"Code du médicament",movement:"Type de mouvement",movements:{RECEIPT:"Réception",RETURN:"Retour",ADJUST_IN:"Ajustement positif",ADJUST_OUT:"Ajustement négatif"} as Record<string,string>,source:"Source de la valeur (document, décision du comité)",codes:"Éléments de la liste, séparés par des virgules",controlled:"Médicament contrôlé",witness:"Témoin requis",
   maxQty:"Quantité maximale par dispensation",unit:"Unité",unconfirmed:"Secondes avant qu'une libération non confirmée devienne une exception",escalation:"Secondes avant l'escalade de l'exception",
   propose:"Proposer",approve:"Approuver",reject:"Rejeter",retire:"Retirer",note:"Motif du rejet",version:"Version",status:"État",proposedBy:"Proposé par",value:"Valeur",actions:"Décision",none:"Rien n'a encore été proposé pour ce groupe.",
   invalid:"Vérifiez les valeurs : éléments de liste en majuscules sans espace, nombres d'au moins 1 et une source d'au moins 3 caractères.",
-  kinds:{PRODUCT_CONTROL:"Médicaments contrôlés et limites",MOVEMENT_REASONS:"Motifs de mouvement de stock",RECIPIENT_CHECKS:"Contrôles du destinataire",PREPARATION_CHECKS:"Contrôles de préparation",RELEASE_TIMING:"Délais de libération"} as Record<Kind,string>,
+  kinds:{PRODUCT_CONTROL:"Médicaments contrôlés et limites",MOVEMENT_REASONS:"Motifs de mouvement de stock",RECIPIENT_CHECKS:"Contrôles du destinataire",PREPARATION_CHECKS:"Contrôles de préparation",RELEASE_TIMING:"Délais de libération",STATISTICS:"Définitions statistiques"} as Record<Kind,string>,statKey:"Définition",statKeys:{TRACER_MEDICINES:"Médicaments traceurs (codes des médicaments)",LOSS_REASONS:"Motifs d'ajustement qui sont des pertes",RELEASE_WAIT_HOURS:"Heures avant qu'une délivrance soit comptée bloquée en libération (1 à 720 ; 24 tant que non défini)",MOVEMENT_WAIT_HOURS:"Heures avant qu'une demande de mouvement de stock soit comptée en attente trop longue (1 à 720 ; 168 tant que non défini)"} as Record<string,string>,hours:"Heures",
   states:{PROPOSED:"En attente de revue",ACTIVE:"En vigueur",REJECTED:"Rejetée",RETIRED:"Retirée"} as Record<string,string>},
 };
 const s=(v:unknown)=>v==null?"":typeof v==="object"?JSON.stringify(v):String(v);
@@ -43,12 +43,13 @@ export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get
  const load=useCallback(async()=>{setRows(null);setRows(await get<Row[]>("config/"+kind));},[get,kind]);
  useEffect(()=>{void load();},[load]);
  // The service reads checks and timers under DEFAULT and movement reasons under the movement type, so those keys are not typed.
- const keyOf=()=>kind==="PRODUCT_CONTROL"?(f.key??"").trim():kind==="MOVEMENT_REASONS"?(f.key||"RECEIPT"):"DEFAULT";
+ const keyOf=()=>kind==="PRODUCT_CONTROL"?(f.key??"").trim():kind==="MOVEMENT_REASONS"?(f.key||"RECEIPT"):kind==="STATISTICS"?(f.key||"TRACER_MEDICINES"):"DEFAULT";
  const shown=(v:unknown)=>{let o=v;if(typeof o==="string")try{o=JSON.parse(o);}catch{return s(v);}if(!o||typeof o!=="object")return s(o);const b=o as Row,yes=(x:unknown)=>x?(lang==="fr"?"Oui":"Yes"):(lang==="fr"?"Non":"No");
   if(Array.isArray(b.codes))return b.codes.map(c=>stateLabel(String(c),lang)).join(", ");
+  if("hours" in b)return t.hours+": "+s(b.hours);
   if("controlled" in b)return t.controlled+": "+yes(b.controlled)+" · "+t.witness+": "+yes(b.witnessRequired)+" · "+t.maxQty+": "+s(b.maxDispenseQuantity)+" "+s(b.unit);
   return t.unconfirmed+": "+s(b.unconfirmedExceptionSeconds)+" · "+t.escalation+": "+s(b.escalationSeconds);};
- const keyText=(v:unknown)=>t.movements[s(v)]??(s(v)==="DEFAULT"?"—":s(v));
+ const keyText=(v:unknown)=>t.movements[s(v)]??t.statKeys[s(v)]??(s(v)==="DEFAULT"?"—":s(v));
  const propose=()=>{
   const body=pharmacySettingBody(kind,f),key=keyOf(),source=(f.source??"").trim();
   if(!body||!CODE.test(key)||source.length<3||source.length>400){setNotice(t.invalid);return;}
@@ -68,7 +69,9 @@ export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get
     <Field lang={lang} label={t.kind}><select id="m13set-kind" value={kind} onChange={e=>{setKind(e.target.value as Kind);setF({});}}>{KINDS.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></Field>
     {kind==="PRODUCT_CONTROL"&&field("key",t.product)}
     {kind==="MOVEMENT_REASONS"&&<Field lang={lang} label={t.movement} required><select id="m13set-key" value={f.key||"RECEIPT"} onChange={set("key")}>{Object.entries(t.movements).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>}
-    {kind==="RELEASE_TIMING"?<>{field("unconfirmed",t.unconfirmed,"number")}{field("escalation",t.escalation,"number")}</>
+    {kind==="STATISTICS"&&<Field lang={lang} label={t.statKey} required><select id="m13set-key" value={f.key||"TRACER_MEDICINES"} onChange={set("key")}>{Object.entries(t.statKeys).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>}
+    {kind==="STATISTICS"&&(f.key==="RELEASE_WAIT_HOURS"||f.key==="MOVEMENT_WAIT_HOURS")?field("hours",t.hours,"number")
+     :kind==="RELEASE_TIMING"?<>{field("unconfirmed",t.unconfirmed,"number")}{field("escalation",t.escalation,"number")}</>
      :kind==="PRODUCT_CONTROL"?<>{yesNo("controlled",t.controlled)}{yesNo("witness",t.witness)}{field("maxQty",t.maxQty)}{field("unit",t.unit)}</>
      :field("codes",t.codes)}
     {field("source",t.source)}

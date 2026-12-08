@@ -1,7 +1,7 @@
 "use client";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {imaging,uuid} from "../../lib/imaging/client";
+import {commandIds,imaging,uuid} from "../../lib/imaging/client";
 import {Badge,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,useConfirmDialog} from "../dashboards/kit";
 import type {StateProps} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -12,13 +12,14 @@ const I={size:20,"aria-hidden":true};
 /** Imaging parts outside the request flow: the examinations a scanner has not confirmed (shown to radiographers on S03 and S04)
  * and the administrator settings (PACS patient numbers and the PACS connection), which are kept apart from the clinical screens. */
 type Waiting={requestId:string;accessionNumber:string;procedureDisplay:string;wanted:string;attempts:number;lastReason:string|null;updatedAt:string};
-type Mapping={mappingId:string;patientId:string;issuer:string;externalId:string;status:string;proposedBy:string;approvedBy:string|null};
+type Mapping={mappingId:string;patientId:string;issuer:string;externalId:string;status:string;proposedBy:string;approvedBy:string|null;proposedByMe?:boolean};
 const dict={
  en:{worklist:"Not yet confirmed on the scanner",worklistNote:"The booking is saved. Until the scanner confirms these examinations, check the patient by hand at the scanner.",
   sync:"Send again",show:"To show on the scanner",remove:"To remove from the scanner",attempts:"Attempts",noReason:"Waiting",
   denied:"Not done: ",confirmed:"Confirmed on the scanner: ",stopped:"Stopped: ",loading:"Loading…",retry:"Try again",notRead:"This list could not be read. This does not mean it is empty.",noAccess:"Your role cannot open this list.",
   ids:"Patient numbers in the PACS",idsNote:"The hospital patient number stays the reference. A PACS number is used only after a second person has approved it.",
   patient:"Patient",issuer:"Issuer of the number",number:"Patient number in the PACS",propose:"Propose number",approve:"Approve",retire:"Retire",none:"No numbers recorded.",invalid:"Check the marked fields.",ok:"Saved.",
+  ownProposal:"Your proposal: another person approves it.",proposedBy:"Proposed by",you:"you",staff:"another staff member",
   retireTitle:"Retire this PACS number?",retireBody:"The number {number} of {patient} will no longer be used.",
   status:{PROPOSED:"Proposed",ACTIVE:"Active",RETIRED:"Retired"},
   reasons:{worklist_adapter_not_configured:"The scanner worklist link is not set up",worklist_unavailable:"The scanner worklist did not answer",worklist_credential_refused:"The scanner worklist refused the access key of this hospital",worklist_credential_unavailable:"The access key of this hospital is missing"}},
@@ -27,12 +28,15 @@ const dict={
   denied:"Non effectué : ",confirmed:"Confirmés sur le scanner : ",stopped:"Arrêt : ",loading:"Chargement…",retry:"Réessayer",notRead:"Cette liste n'a pas pu être lue. Cela ne signifie pas qu'elle est vide.",noAccess:"Votre rôle ne permet pas d'ouvrir cette liste.",
   ids:"Numéros du patient dans le PACS",idsNote:"Le numéro patient de l'hôpital reste la référence. Un numéro PACS n'est utilisé qu'après l'approbation d'une deuxième personne.",
   patient:"Patient",issuer:"Émetteur du numéro",number:"Numéro du patient dans le PACS",propose:"Proposer le numéro",approve:"Approuver",retire:"Retirer",none:"Aucun numéro enregistré.",invalid:"Vérifiez les champs signalés.",ok:"Enregistré.",
+  ownProposal:"Votre proposition : une autre personne l'approuve.",proposedBy:"Proposé par",you:"vous",staff:"un autre membre du personnel",
   retireTitle:"Retirer ce numéro PACS ?",retireBody:"Le numéro {number} de {patient} ne sera plus utilisé.",
   status:{PROPOSED:"Proposé",ACTIVE:"Actif",RETIRED:"Retiré"},
   reasons:{worklist_adapter_not_configured:"La liaison avec la liste de travail du scanner n'est pas configurée",worklist_unavailable:"La liste de travail du scanner n'a pas répondu",worklist_credential_refused:"La liste de travail du scanner a refusé la clé d'accès de cet hôpital",worklist_credential_unavailable:"La clé d'accès de cet hôpital est absente"}}
 } as const;
 type Lang=keyof typeof dict;
-const text=(map:Record<string,string>,code:string)=>map[code]??code.replaceAll("_"," ");
+/** A label the screen knows, else the shared plain wording: refusals through serverMessage, states and settings through stateLabel. */
+const text=(map:Record<string,string>,code:string,lang:Lang)=>map[code]??stateLabel(code,lang);
+const reason=(map:Record<string,string>,code:string,lang:Lang)=>map[code]??serverMessage(code,lang);
 const refused=(failure:ReadFailure|null)=>!!failure&&(failure.status===401||failure.status===403||failure.status===404||failure.code==="module_not_authorized");
 function useList<T>(name:string){
  const [items,setItems]=useState<T[]|null>(null),[failure,setFailure]=useState<ReadFailure|null>(null),[busy,setBusy]=useState(false);
@@ -53,23 +57,25 @@ export function ScannerWorklist({lang}:{lang:Lang}){
  const t=dict[lang],list=useList<Waiting>("modality-worklist"),[notice,setNotice]=useState("");
  const sync=async()=>{if(list.busy)return;list.setBusy(true);setNotice("");
   const r=await imaging<{confirmed:number;reason:string|null}>("POST","modality-worklist/sync",{});list.setBusy(false);
-  if(!r.ok){setNotice(t.denied+text(t.reasons,r.error));return;}
-  setNotice(t.confirmed+r.data.confirmed+(r.data.reason?". "+t.stopped+text(t.reasons,r.data.reason):""));await list.load();};
+  if(!r.ok){setNotice(t.denied+reason(t.reasons,r.error,lang));return;}
+  setNotice(t.confirmed+r.data.confirmed+(r.data.reason?". "+t.stopped+reason(t.reasons,r.data.reason,lang):""));await list.load();};
  if(refused(list.failure)||(!list.failure&&!list.items)||(list.items&&!list.items.length&&!notice))return null;
  return <Panel title={t.worklist} description={t.worklistNote} action={list.items?.length?<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void sync()}><Send {...I}/>{t.sync}</button>:undefined}>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!list.items?<StateMessage {...unread(lang,list.failure,list.load)}/>:<ul className={styles.list}>{list.items.map(x=><li key={x.requestId}><span>{x.accessionNumber} · {x.procedureDisplay}</span>
-   <span><Badge tone="warning">{x.wanted==="ABSENT"?t.remove:t.show}</Badge>{t.attempts}: {x.attempts} · {x.lastReason?text(t.reasons,x.lastReason):t.noReason}</span></li>)}</ul>}</Panel>;
+   <span><Badge tone="warning">{x.wanted==="ABSENT"?t.remove:t.show}</Badge>{t.attempts}: {x.attempts} · {x.lastReason?reason(t.reasons,x.lastReason,lang):t.noReason}</span></li>)}</ul>}</Panel>;
 }
 function PacsPatientNumbers({lang}:{lang:Lang}){
  const t=dict[lang],list=useList<Mapping>("patient-identifiers"),[notice,setNotice]=useState(""),[patient,setPatient]=useState(""),[issuer,setIssuer]=useState(""),[number,setNumber]=useState(""),[tried,setTried]=useState(false);
  const identities=usePatientIdentities(list.items?.map(x=>x.patientId)??[]);
  const {ask,dialog}=useConfirmDialog(lang);
+ const intents=useRef(commandIds());
  const send=async(route:string,body:Record<string,unknown>)=>{if(list.busy)return;list.setBusy(true);setNotice("");
-  const r=await imaging<Record<string,unknown>>("POST",route,body);list.setBusy(false);
+  const intent=route+" "+JSON.stringify(body);
+  const r=await imaging<Record<string,unknown>>("POST",route,{commandId:intents.current.id(intent),...body});intents.current.settle(intent,r.status);list.setBusy(false);
   setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await list.load();};
  const propose=()=>{setTried(true);if(!uuid.test(patient.trim())||!issuer.trim()||!number.trim()){setNotice(t.invalid);return;}
-  setTried(false);void send("patient-identifiers",{commandId:crypto.randomUUID(),patientId:patient.trim().toLowerCase(),issuer:issuer.trim(),externalId:number.trim()});};
+  setTried(false);void send("patient-identifiers",{patientId:patient.trim().toLowerCase(),issuer:issuer.trim(),externalId:number.trim()});};
  const retire=async(x:Mapping)=>{if(await ask({title:t.retireTitle,message:t.retireBody.replace("{number}",x.externalId).replace("{patient}",patientLabel(identities[x.patientId],lang)),confirmLabel:t.retire,tone:"danger"}))void send("patient-identifiers/"+x.mappingId+"/retire",{});};
  return <Panel title={t.ids} description={t.idsNote}>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}><RequiredNote lang={lang}/>
@@ -80,12 +86,12 @@ function PacsPatientNumbers({lang}:{lang:Lang}){
    <FormActions primary={t.propose} icon={<Send {...I}/>} busy={list.busy}/></form>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!list.items?<StateMessage {...unread(lang,list.failure,list.load)}/>:!list.items.length?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{list.items.map(x=><li key={x.mappingId}>
-   <span>{patientLabel(identities[x.patientId],lang)} · {x.issuer} · {x.externalId}<Badge tone={x.status==="ACTIVE"?"good":x.status==="PROPOSED"?"info":undefined}>{text(t.status,x.status)}</Badge></span>
-   <span className={styles.actions}>{x.status==="PROPOSED"&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
+   <span>{patientLabel(identities[x.patientId],lang)} · {x.issuer} · {x.externalId}<Badge tone={x.status==="ACTIVE"?"good":x.status==="PROPOSED"?"info":undefined}>{text(t.status,x.status,lang)}</Badge> · {t.proposedBy} {x.proposedByMe?t.you:t.staff}</span>
+   <span className={styles.actions}>{x.status==="PROPOSED"&&x.proposedByMe&&<span className={styles.helper}>{t.ownProposal}</span>}{x.status==="PROPOSED"&&!x.proposedByMe&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
    {x.status!=="RETIRED"&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void retire(x)}><Archive {...I}/>{t.retire}</button>}</span></li>)}</ul>}
   {dialog}</Panel>;
 }
-type Version={configId:string;version:number;status:string;content:Record<string,string|number>};
+type Version={configId:string;version:number;status:string;content:Record<string,string|number>;draftedByMe?:boolean};
 type Connections={items:Version[];credentials:Record<string,boolean>};
 const GROUPS={viewer:["viewerUrl","dicomwebUrl","patientIdIssuer","launchSeconds","sessionSeconds"],worklist:["worklistUrl","worklistZone"]} as const;
 const FIELDS=[...GROUPS.viewer,...GROUPS.worklist];
@@ -94,12 +100,14 @@ const connection={
  en:{title:"PACS and scanner connection",note:"A second person approves each change, which then applies at once. An approved version replaces all connection settings; a field left empty is off.",
   viewer:"Image viewer",worklist:"Scanner worklist",keys:"Access keys",versions:"Saved versions",
   draft:"Save as draft",approve:"Approve",retire:"Retire",none:"No version is saved: the installation settings apply.",invalid:"Check the entered values.",ok:"Saved.",denied:"Not done: ",set:"Set",missing:"Not set",
+  ownDraft:"Your draft: another person approves it.",draftedBy:"Drafted by",you:"you",staff:"another staff member",
   retireTitle:"Retire this version?",retireBody:"Version {version} of the PACS and scanner connection will stop applying.",
   fields:{viewerUrl:"Viewer address (https)",dicomwebUrl:"Image archive address (https)",patientIdIssuer:"Issuer of patient numbers",launchSeconds:"Time to open the viewer, seconds (30 to 300, default 120)",sessionSeconds:"Viewer session, seconds (60 to 900, default 900)",worklistUrl:"Scanner worklist address (https)",worklistZone:"Time zone of the scanners (for example Africa/Douala)"},
   status:{DRAFT:"Draft",ACTIVE:"Active",RETIRED:"Retired"},credentials:{archiveToken:"Image archive access key",launchKey:"Viewer signing key",worklistToken:"Scanner worklist access key"}},
  fr:{title:"Connexion au PACS et au scanner",note:"Une deuxième personne approuve chaque changement, qui s'applique alors aussitôt. Une version approuvée remplace tous les réglages de connexion ; un champ vide est désactivé.",
   viewer:"Visionneuse d'images",worklist:"Liste de travail du scanner",keys:"Clés d'accès",versions:"Versions enregistrées",
   draft:"Enregistrer le brouillon",approve:"Approuver",retire:"Retirer",none:"Aucune version enregistrée : les réglages de l'installation s'appliquent.",invalid:"Vérifiez les valeurs saisies.",ok:"Enregistré.",denied:"Non effectué : ",set:"Définie",missing:"Non définie",
+  ownDraft:"Votre brouillon : une autre personne l'approuve.",draftedBy:"Rédigé par",you:"vous",staff:"un autre membre du personnel",
   retireTitle:"Retirer cette version ?",retireBody:"La version {version} de la connexion au PACS et au scanner ne s'appliquera plus.",
   fields:{viewerUrl:"Adresse de la visionneuse (https)",dicomwebUrl:"Adresse de l'archive d'images (https)",patientIdIssuer:"Émetteur des numéros de patient",launchSeconds:"Délai d'ouverture de la visionneuse, secondes (30 à 300, 120 par défaut)",sessionSeconds:"Session de la visionneuse, secondes (60 à 900, 900 par défaut)",worklistUrl:"Adresse de la liste de travail du scanner (https)",worklistZone:"Fuseau horaire des scanners (par exemple Africa/Douala)"},
   status:{DRAFT:"Brouillon",ACTIVE:"Active",RETIRED:"Retirée"},credentials:{archiveToken:"Clé d'accès à l'archive d'images",launchKey:"Clé de signature de la visionneuse",worklistToken:"Clé d'accès à la liste de travail du scanner"}}
@@ -119,12 +127,13 @@ function PacsConnection({lang}:{lang:Lang}){
   setData(r.data);setFailure(null);const active=r.data.items.find(x=>x.status==="ACTIVE");if(active)setValues(Object.fromEntries(Object.entries(active.content).map(([k,v])=>[k,String(v)])));};
  // eslint-disable-next-line react-hooks/exhaustive-deps -- saved versions are shown when the screen opens
  useEffect(()=>{void load();},[]);
- const send=async(route:string,body:Record<string,unknown>)=>{if(busy)return;setBusy(true);setNotice("");const r=await imaging<Record<string,unknown>>("POST",route,body);setBusy(false);setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await load();};
+ const intents=useRef(commandIds());
+ const send=async(route:string,body:Record<string,unknown>)=>{if(busy)return;setBusy(true);setNotice("");const intent=route+" "+JSON.stringify(body);const r=await imaging<Record<string,unknown>>("POST",route,{commandId:intents.current.id(intent),...body});intents.current.settle(intent,r.status);setBusy(false);setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await load();};
  const draft=()=>{const content:Record<string,string|number>={};
   for(const f of FIELDS){const v=(values[f]??"").trim(),range=NUMBERS[f];if(!v)continue;const n=Number(v);
    if(range?!Number.isInteger(n)||n<range[0]||n>range[1]:f.endsWith("Url")&&!v.startsWith("https://")){setNotice(t.invalid);return;}content[f]=range?n:v;}
   if(!Object.keys(content).length||!content.viewerUrl!==!content.dicomwebUrl||!content.worklistUrl!==!content.worklistZone){setNotice(t.invalid);return;}
-  void send("config",{commandId:crypto.randomUUID(),kind:"PACS_CONNECTION",key:"default",content});};
+  void send("config",{kind:"PACS_CONNECTION",key:"default",content});};
  const retire=async(x:Version)=>{if(await ask({title:t.retireTitle,message:t.retireBody.replace("{version}",String(x.version)),confirmLabel:t.retire,tone:"danger"}))void send("config/"+x.configId+"/retire",{});};
  const input=(f:(typeof FIELDS)[number])=><Field key={f} label={t.fields[f]} lang={lang}><input id={"im-c-"+f} type={NUMBERS[f]?"number":f.endsWith("Url")?"url":"text"} value={values[f]??""} maxLength={500} spellCheck={false} autoComplete="off" onChange={e=>setValues({...values,[f]:e.target.value})}/></Field>;
  return <Panel title={t.title} description={t.note}>
@@ -135,11 +144,11 @@ function PacsConnection({lang}:{lang:Lang}){
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!data?<StateMessage {...unread(lang,failure,load)}/>:<>
    <h3>{t.keys}</h3>
-   <ul className={styles.list}>{Object.entries(data.credentials).map(([k,v])=><li key={k}><span>{text(t.credentials,k)}</span><Badge tone={v?"good":"warning"}>{v?t.set:t.missing}</Badge></li>)}</ul>
+   <ul className={styles.list}>{Object.entries(data.credentials).map(([k,v])=><li key={k}><span>{text(t.credentials,k,lang)}</span><Badge tone={v?"good":"warning"}>{v?t.set:t.missing}</Badge></li>)}</ul>
    <h3>{t.versions}</h3>
    {!data.items.length?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{data.items.map(x=><li key={x.configId}>
-    <span><Badge tone={x.status==="ACTIVE"?"good":x.status==="DRAFT"?"info":undefined}>{x.version} · {text(t.status,x.status)}</Badge>{Object.entries(x.content).map(([k,v])=>text(t.fields,k)+": "+v).join(" · ")}</span>
-    <span className={styles.actions}>{x.status==="DRAFT"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void send("config/"+x.configId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
+    <span><Badge tone={x.status==="ACTIVE"?"good":x.status==="DRAFT"?"info":undefined}>{x.version} · {text(t.status,x.status,lang)}</Badge>{Object.entries(x.content).map(([k,v])=>text(t.fields,k,lang)+": "+v).join(" · ")} · {t.draftedBy} {x.draftedByMe?t.you:t.staff}</span>
+    <span className={styles.actions}>{x.status==="DRAFT"&&x.draftedByMe&&<span className={styles.helper}>{t.ownDraft}</span>}{x.status==="DRAFT"&&!x.draftedByMe&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void send("config/"+x.configId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
     {x.status!=="RETIRED"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void retire(x)}><Archive {...I}/>{t.retire}</button>}</span></li>)}</ul>}</>}
   {dialog}</Panel>;
 }

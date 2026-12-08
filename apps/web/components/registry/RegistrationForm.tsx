@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import Link from "next/link";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {CalendarPlus,FolderOpen,Link2,ScanSearch,UserCheck,UserPlus,X} from "lucide-react";
@@ -113,7 +114,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
    birthInformation:v.birth,language,administrativeSex:v.sex,duplicateReviewCleared:v.cleared};
   // The same values keep the same command id, so a retry after a lost answer cannot register the patient twice.
   const key=JSON.stringify(payload);
-  if(command.current?.key!==key)command.current={key,id:crypto.randomUUID()};
+  if(command.current?.key!==key)command.current={key,id:uuidV4()};
   const details=extras();
   pending.current=true;setBusy(true);setFailure("");setDone(null);
   try{
@@ -123,7 +124,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
    if(!id||!uuid.test(id)){setFailure(t.unconfirmed);return;}
    const missed:string[]=[];
    for(const extra of details){
-    const saved=await bff("registry","POST","attributes/"+id,{body:{...extra.body,commandId:crypto.randomUUID()}});
+    const saved=await bff("registry","POST","attributes/"+id,{body:{...extra.body,commandId:uuidV4()}});
     if(!saved.ok)missed.push(extra.label+": "+extra.shown+" ("+serverMessage(saved.error,lang)+")");
    }
    command.current=null;dupRun.current++;setDup(null);setV(EMPTY);setErrors({});

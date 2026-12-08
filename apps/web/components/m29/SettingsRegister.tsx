@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {ArrowRight,Pencil,RefreshCw,Send,X} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -130,7 +131,7 @@ function ProposalForm({s,locale,onSent,onClose}:{s:Setting;locale:Locale;onSent:
  const submit=(e:FormEvent)=>{
   e.preventDefault();
   const content=JSON.stringify(input);
-  if(command.current.content!==content)command.current={content,id:crypto.randomUUID()};
+  if(command.current.content!==content)command.current={content,id:uuidV4()};
   const made=proposal(write,input,command.current.id);
   if("bad" in made){setBad(made.bad);setError(fill(t.badField,{name:label(made.bad)}));return;}
   setBad("");setError("");setBody(made.body);

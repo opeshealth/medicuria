@@ -111,3 +111,33 @@ test("other services keep their existing cache without a login-age limit",async(
  await c.run();c.advance(839);await c.run();assert.equal(c.calls(),1);
  c.advance(41);await c.run();assert.equal(c.calls(),2);
 });
+test("concurrent requests for one session and audience share a single exchange",async()=>{
+ let calls=0,release;
+ const gate=new Promise(r=>{release=r;});
+ const exchange=createServiceTokenExchanger({fetcher:async(url,init)=>{calls++;await gate;return issued("t".repeat(39)+new URLSearchParams(init.body).get("audience").length);}});
+ const burst=Array.from({length:15},()=>exchange(SESSION,"scheduling",config));
+ const other=exchange(SESSION,"clinical",config);
+ const otherSession=exchange("u".repeat(40),"scheduling",config);
+ release();
+ const results=await Promise.all(burst);
+ await other;await otherSession;
+ assert.equal(calls,3,"one exchange per session and audience, not one per request");
+ assert.ok(results.every(r=>r.ok&&r.token===results[0].token));
+});
+test("a failed shared exchange is not remembered: the next request asks again",async()=>{
+ let calls=0;
+ const exchange=createServiceTokenExchanger({fetcher:async()=>{calls++;if(calls===1)throw new Error("down");return issued("t".repeat(40));}});
+ const [a,b]=await Promise.all([exchange(SESSION,"scheduling",config),exchange(SESSION,"scheduling",config)]);
+ assert.deepEqual({...a},{ok:false,status:503,error:"service_token_unavailable"});
+ assert.equal(a,b,"both concurrent callers receive the same refusal");
+ assert.equal(calls,1);
+ assert.equal((await exchange(SESSION,"scheduling",config)).ok,true);
+ assert.equal(calls,2);
+});
+test("an uncacheable clinical token is shared by concurrent callers but exchanged again afterwards",async()=>{
+ const c=cached("clinical",clinicalToken(0),{limit:undefined});
+ await Promise.all([c.run(),c.run(),c.run()]);
+ assert.equal(c.calls(),1);
+ await c.run();
+ assert.equal(c.calls(),2);
+});

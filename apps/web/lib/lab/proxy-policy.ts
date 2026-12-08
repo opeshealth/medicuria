@@ -19,6 +19,7 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^expected-results(?:/(?:overdue|assigned|offered))?(?:/after/"+U+")?$"),
  new RegExp("^critical$"),
  new RegExp("^critical/open$"),
+ new RegExp("^critical/sweep/last$"),
 ];
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
@@ -26,12 +27,12 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^orders$"),
  new RegExp("^orders/"+U+"/(accept|cancel|report)$"),
  new RegExp("^specimens/"+U+"/(collect|receive|reject|results)$"),
- new RegExp("^results/submissions$"),
+ // results/submissions is the analyser/LIS server-to-server contract: never reachable from a browser (audit PA-14).
  new RegExp("^results/"+U+"/(supersede|verifications|amendments)$"),
  new RegExp("^critical/"+U+"/(attempts|acknowledge)$"),
  new RegExp("^critical/sweep$"),
  new RegExp("^expected-results/"+U+"/(plan|offer|accept|decline|chase)$"),
- new RegExp("^reports/"+U+"/amendments$"),
+ new RegExp("^reports/"+U+"/(amendments|acknowledge)$"),
 ];
 export const LAB_UPSTREAM_BASE="/api/v1/clinical/lab/";
 export const LAB_GET_ROUTE_COUNT=GET_ROUTES.length;

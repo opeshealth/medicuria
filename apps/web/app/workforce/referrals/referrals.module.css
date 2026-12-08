@@ -30,7 +30,7 @@
 .details dt{color:var(--muted);font-size:.875rem;font-weight:700}
 .details dd{margin:4px 0;font-size:1rem;overflow-wrap:anywhere}
 .footer{margin-top:30px;font-size:14px;color:var(--muted)}
-.skip{position:absolute;top:-200px;left:12px;padding:10px;background:#fff;z-index:10}
+.skip{position:absolute;top:-200px;left:12px;padding:10px;background:#fff;z-index:var(--layer-skip)}
 .skip:focus-visible{top:12px}
 /* A checkbox sits beside its wrapped label, never stretched like a text box. */
 .field>span:has(>input[type="checkbox"]){display:flex;align-items:flex-start;gap:8px;min-height:44px;padding:10px 0;overflow-wrap:anywhere}

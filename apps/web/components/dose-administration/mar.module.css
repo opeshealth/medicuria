@@ -32,3 +32,5 @@
 .bcmaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--space-3);align-items:end}
 
 @media(forced-colors:active){.allergyAlert,.kpiCard,.doseCard,.bcmaBox{border-color:CanvasText}}
+/* A grouping that only disables its controls while a chart is loading: no border, no spacing of its own. */
+.bare{border:0;padding:0;margin:0;min-width:0}

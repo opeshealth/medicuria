@@ -6,7 +6,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import QueueVisibility from "./QueueVisibility";
 import ConnectionIndicator from "./ConnectionIndicator";
 import {ActionButton,Badge,Empty,Field,Notice,fmtTime,styles,toneFor,useOf} from "./ui";
-import {call,newKey} from "../../lib/offline/client";
+import {call} from "../../lib/offline/client";
 import {bindDevice,forgetBinding,openDevice,readSession,savedBinding} from "../../lib/offline/device";
 import type {Device} from "../../lib/offline/device";
 import {errorKey,enumLabel} from "../../lib/offline/i18n";
@@ -81,13 +81,13 @@ export default function DevicePanel(){
  const [vf,setVf]=useState({id:"",code:""});
  const vfWhy=!UUID.test(vf.id)||vf.code.replace(/[-\s]/g,"").length!==10?t("disabled.input"):null;
  const doVerify=()=>run(async()=>{
-  const r=await call("POST",`devices/${vf.id}/enrollment-verification`,{body:{verificationCode:vf.code},key:newKey()});
+  const r=await call("POST",`devices/${vf.id}/enrollment-verification`,{body:{verificationCode:vf.code}});
   if(!r.ok)throw new Error(r.code);
   setVf({id:"",code:""});setMsg(t("dv.verified"));
  });
  const doReissue=()=>run(async()=>{
   if(!enrolled)return;
-  const r=await call<{enrollment:{verificationCode:string;expiresAt:string|null};version:number}>("POST",`devices/${enrolled.id}/enrollment-reissue`,{body:{expectedVersion:enrolled.version},key:newKey()});
+  const r=await call<{enrollment:{verificationCode:string;expiresAt:string|null};version:number}>("POST",`devices/${enrolled.id}/enrollment-reissue`,{body:{expectedVersion:enrolled.version}});
   if(!r.ok)throw new Error(r.code);
   setEnrolled({...enrolled,code:r.data.enrollment.verificationCode,expires:r.data.enrollment.expiresAt,version:r.data.version});setMsg(t("dv.reissued"));
  });
@@ -95,7 +95,7 @@ export default function DevicePanel(){
  const enrollUser=enroll.user||session?.userId||"";
  const enrollWhy=!session?t("dv.noSession"):!/^[A-Za-z0-9][A-Za-z0-9_.-]{5,63}$/.test(enroll.key)||!enroll.label.trim()||!UUID.test(enrollUser)||!(Number(enrollMinutes)>=5&&Number(enrollMinutes)<=1440)||!(Number(enroll.limit)>=1&&Number(enroll.limit)<=5000)||!enroll.confirm?t("disabled.input"):null;
  const doEnroll=()=>run(async()=>{
-  const r=await call<{id:string;version:number;enrollment:{verificationCode:string;expiresAt:string|null}}>("POST","devices",{body:{deviceKey:enroll.key,label:enroll.label.trim(),boundUser:enrollUser,sessionMinutes:Number(enrollMinutes),queueLimit:Number(enroll.limit)},key:newKey()});
+  const r=await call<{id:string;version:number;enrollment:{verificationCode:string;expiresAt:string|null}}>("POST","devices",{body:{deviceKey:enroll.key,label:enroll.label.trim(),boundUser:enrollUser,sessionMinutes:Number(enrollMinutes),queueLimit:Number(enroll.limit)}});
   if(!r.ok)throw new Error(r.code);
   setEnrolled({id:r.data.id,code:r.data.enrollment.verificationCode,expires:r.data.enrollment.expiresAt,version:r.data.version});setEnroll(v=>({...v,key:"",label:"",confirm:false}));setMsg(t("dv.enrolled"));
  });

@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
 
 import {usePortalLocale} from "./use-portal-locale";
@@ -10,8 +11,9 @@ import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
 import {Badge,CheckField,ConfirmDialog,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,StructuredInspector,TabList,TabPanel,isoToFacilityInput,type StateKind} from "../dashboards/kit";
-import {humanize,statusWord,toCode} from "../../lib/m18/words";
-import {ArrowRight,Ban,CalendarClock,CalendarDays,CalendarPlus,Check,CheckCheck,ChevronDown,CreditCard,Eye,FileText,Home as HomeIcon,LogOut,MailOpen,Menu,MessagesSquare,Printer,Save,Search,Send,Settings,UserCheck,Users,Wallet,X} from "lucide-react";
+import {humanize,portalMoney,statusWord,toCode,type CurrencyName} from "../../lib/m18/words";
+import {serverMessage} from "../../lib/clinical/server-message";
+import {ArrowRight,Ban,FilePenLine,Receipt,CalendarClock,CalendarDays,CalendarPlus,Check,CheckCheck,CreditCard,Eye,FileText,Home as HomeIcon,LogOut,MailOpen,Menu,MessagesSquare,Printer,Save,Search,Send,Settings,UserCheck,Users,Wallet,X} from "lucide-react";
 
 type T=(typeof pdict)[Locale];
 type Phase="loading"|"ready"|"signin"|"forbidden"|"unavailable"|"external"|"error";
@@ -29,8 +31,9 @@ const WORDS={
   appointmentsEmpty:"You have no appointments.",noMatch:"Nothing matches your search.",searchAppointments:"Search your appointments",searchThreads:"Search your conversations",
   all:"All",upcoming:"Upcoming",past:"Past",unreadTab:"Unread",filter:"Show",reschedule:"Change the time",
   threadsEmpty:"You have no conversations yet.",billsEmpty:"You have no invoices.",invoice:"Invoice",amount:"Amount",yourShare:"Your share",noAmount:"Amount not available",
-  printReceipt:"Print receipt",paymentStarted:"Payment started for {ref}. You can print a receipt.",correctionsEmpty:"You have not asked for any correction.",
-  proxySwitch:"See the records of someone you care for",otherPerson:"Another person (name not available)",
+  paymentStarted:"Payment started for {ref}. The receipt is issued once the hospital confirms the payment; this invoice then shows as paid.",receiptRef:"Receipt",receiptDesk:"Ask the hospital cashier for a printed copy of this receipt.",correctionsEmpty:"You have not asked for any correction.",
+  otherPerson:"Another person (name not available)",
+  askCorrection:"Ask for a correction",noItems:"Nothing has been shared with you yet, so there is nothing to correct.",needItem:"Choose the item from your record.",needStatement:"Say in a few words (at least 3 characters) what is wrong.",recordItem:"Record item",
   unsentTitle:"Unsent changes",unsentBody:"Leave this page and lose what you have not sent?",discard:"Leave and discard",keep:"Keep editing"},
  fr:{menu:"Menu",open:"Ouvrir",nothingWaiting:"Rien en attente",summaryEmpty:"Il n’y a encore rien à afficher sur votre page d’accueil.",
   recordEmpty:"Aucun résultat ni document ne vous a encore été communiqué.",labResult:"Résultat de laboratoire",prescription:"Ordonnance",visitSummary:"Compte rendu de visite",document:"Document",
@@ -39,8 +42,9 @@ const WORDS={
   appointmentsEmpty:"Vous n’avez aucun rendez-vous.",noMatch:"Rien ne correspond à votre recherche.",searchAppointments:"Rechercher dans vos rendez-vous",searchThreads:"Rechercher dans vos conversations",
   all:"Tous",upcoming:"À venir",past:"Passés",unreadTab:"Non lus",filter:"Afficher",reschedule:"Changer l’horaire",
   threadsEmpty:"Vous n’avez encore aucune conversation.",billsEmpty:"Vous n’avez aucune facture.",invoice:"Facture",amount:"Montant",yourShare:"Votre part",noAmount:"Montant non disponible",
-  printReceipt:"Imprimer le reçu",paymentStarted:"Paiement démarré pour {ref}. Vous pouvez imprimer un reçu.",correctionsEmpty:"Vous n’avez demandé aucune correction.",
-  proxySwitch:"Voir le dossier d’une personne dont vous vous occupez",otherPerson:"Une autre personne (nom non disponible)",
+  paymentStarted:"Paiement démarré pour {ref}. Le reçu est émis lorsque l’hôpital confirme le paiement ; la facture apparaît alors comme payée.",receiptRef:"Reçu",receiptDesk:"Demandez une copie imprimée de ce reçu à la caisse de l’hôpital.",correctionsEmpty:"Vous n’avez demandé aucune correction.",
+  otherPerson:"Une autre personne (nom non disponible)",
+  askCorrection:"Demander une correction",noItems:"Rien ne vous a encore été communiqué : il n’y a rien à corriger.",needItem:"Choisissez l’élément de votre dossier.",needStatement:"Expliquez en quelques mots (au moins 3 caractères) ce qui est inexact.",recordItem:"Élément du dossier",
   unsentTitle:"Modifications non envoyées",unsentBody:"Quitter cette page et perdre ce que vous n’avez pas envoyé ?",discard:"Quitter sans envoyer",keep:"Continuer la saisie"}
 } as const;
 type W=(typeof WORDS)[Locale];
@@ -86,13 +90,14 @@ function StateView({phase,code,t,onRetry}:{phase:Phase;code:string;t:T;onRetry:(
  if(phase==="ready")return null;
  if(phase==="loading")return <StateMessage kind="loading" message={slow?t.slow:t.loading}/>;
  const msg=phase==="signin"?t.signin:phase==="forbidden"?t.forbidden:phase==="external"?t.external:phase==="error"?t.error:t.unavailable;
- return <div data-state={phase}><StateMessage kind={STATE_KIND[phase]} lang={t===pdict.fr?"fr":"en"} message={code?msg+" "+t.detail+": "+code.replaceAll("_"," ")+".":msg} onRetry={onRetry}/></div>;
+ return <div data-state={phase}><StateMessage kind={STATE_KIND[phase]} lang={t===pdict.fr?"fr":"en"} message={code?msg+" ("+t.detail+": "+code+")":msg} onRetry={onRetry}/></div>;
 }
 function csv(v:string){return v.split(",").map(s=>s.trim()).filter(Boolean);}
 
 type RescheduleDraft={serviceCode:string;locationRef:string;startsAt:string|null};
-type ProxySubject={patientId:string;displayName:string;relationship?:string};
+type ProxySubject={patientId:string;displayName?:string;relationship?:string};
 type Ctx={t:T;w:W;lang:Locale;zone:string|null;subject:string;busy:boolean;offline:boolean;reschedule:RescheduleDraft|null;setReschedule:(v:RescheduleDraft|null)=>void;
+ correctionTarget:string;setCorrectionTarget:(resourceRef:string)=>void;
  act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;guardLeave:(action:()=>void)=>void;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void};
 type Errors=Record<string,string>;
 
@@ -160,7 +165,7 @@ function S02({c}:{c:Ctx}){
     summary:typeof payload.summary==="string"?payload.summary:typeof payload.text==="string"?payload.text:item.summary,
     details:payload,
    });
-  }else{if([401,403,404].includes(x.status))c.scopeLost(x.status);setMsg(t.failure+x.code.replaceAll("_"," "));}
+  }else{if([401,403,404].includes(x.status))c.scopeLost(x.status);setMsg(serverMessage(x.code,lang));}
  };
  return <div className={styles.stack}>
   <p role="note" className={styles.note}>{t.limits}</p>
@@ -171,7 +176,10 @@ function S02({c}:{c:Ctx}){
      <span className={styles.rowTitle}>{titleOf(i)}<Badge tone={catTone(i.category)}>{catLabel(i.category)}</Badge></span>
      <span className={styles.rowMeta}>{t.provenance} {portalTime(i.releasedAt,lang,c.zone)}</span>
     </div>
-    <button type="button" aria-label={w.open+": "+titleOf(i)} onClick={()=>void open(i)}><Eye aria-hidden="true"/>{w.open}</button>
+    <div className={styles.buttons}>
+     <button type="button" aria-label={w.open+": "+titleOf(i)} onClick={()=>void open(i)}><Eye aria-hidden="true"/>{w.open}</button>
+     <button type="button" aria-label={w.askCorrection+": "+titleOf(i)} onClick={()=>{c.setCorrectionTarget(i.resourceRef);c.go("S09");}}><FilePenLine aria-hidden="true"/>{w.askCorrection}</button>
+    </div>
    </li>)}</ul>)}
   <FormError message={msg}/>
   {opened&&<section ref={viewer} tabIndex={-1} className={styles.panel} data-quiet aria-label={w.viewer}>
@@ -476,12 +484,18 @@ function S06({c}:{c:Ctx}){
 }
 
 /* ---------- S08 ---------- */
-type Invoice={ref:string;description?:string;amount?:string;payerShare?:string;patientShare?:string;currency?:string;status?:string;issuedAt?:string};
+/** receiptRef is set by the billing service only once the payment is confirmed (status PAID). */
+type Invoice={ref:string;description?:string;amount?:string;payerShare?:string;patientShare?:string;currency?:string;status?:string;issuedAt?:string;receiptRef?:string};
 type Bills={invoices?:Invoice[]};
+type CurrencyNames={currencyDisplayNames?:CurrencyName[]};
 function S08({c}:{c:Ctx}){
  const {t,w,lang}=c;const b=useLoad<Bills>("bills",c.subject);const [inv,setInv]=useState("");const [paidRef,setPaidRef]=useState("");
+ // The hospital's currency names (M19 setting, read through the portal); while unknown or unavailable, the ISO code is shown.
+ // A failed read only means codes are shown: it never signs the patient out or hides the bills.
+ const [names,setNames]=useState<CurrencyName[]|undefined>(undefined);
+ useEffect(()=>{let live=true;void pcall<CurrencyNames>("GET","bills/currency-names",{query:{subject:c.subject||undefined}}).then(r=>{if(live)setNames(r.ok?r.data?.currencyDisplayNames:undefined);});return()=>{live=false;};},[c.subject]);
  useAutoRefresh(()=>b.reload(true));
- const money=(amount:string|undefined,currency:string|undefined)=>[amount,currency].filter(Boolean).join(" ");
+ const money=(amount:string|undefined,currency:string|undefined)=>portalMoney(amount,currency,lang,names);
  const nameOf=(i:Invoice)=>i.description||w.invoice+" "+i.ref;
  const describe=(i:Invoice)=>[nameOf(i),money(i.amount,i.currency),i.status?statusWord(i.status,lang):""].filter(Boolean).join(" · ");
  const invoices=b.data?.invoices||[],unpaid=invoices.filter(i=>i.status!=="PAID");
@@ -494,6 +508,7 @@ function S08({c}:{c:Ctx}){
      <span className={styles.rowTitle}>{nameOf(i)}<Badge tone={i.status==="PAID"?"good":"warning"}>{i.status?statusWord(i.status,lang):"—"}</Badge></span>
      <span>{w.amount}: {money(i.amount,i.currency)||w.noAmount}{i.patientShare?" · "+w.yourShare+": "+money(i.patientShare,i.currency):""}</span>
      {(i.description||i.issuedAt)&&<span className={styles.rowMeta}>{[i.description?w.invoice+" "+i.ref:"",i.issuedAt?portalTime(i.issuedAt,lang,c.zone):""].filter(Boolean).join(" · ")}</span>}
+     {i.status==="PAID"&&i.receiptRef&&<span className={styles.rowMeta}><Receipt aria-hidden="true"/> {w.receiptRef} {i.receiptRef} · {w.receiptDesk}</span>}
     </div>
    </li>)}</ul>
    {unpaid.length>0&&<div className={styles.panel}>
@@ -504,15 +519,14 @@ function S08({c}:{c:Ctx}){
       if(await c.act("bills/pay",{},{invoice:inv,subject:c.subject||undefined})){setPaidRef(inv);setInv("");void b.reload(true);}}}><CreditCard aria-hidden="true"/>{t.startPayment}</button>
     </div>
    </div>}
-   {paidRef&&<div role="status" className={styles.note}><span>{w.paymentStarted.replace("{ref}",paidRef)}</span>
-    <button type="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{w.printReceipt}</button></div>}
+   {paidRef&&<p role="status" className={styles.note}>{w.paymentStarted.replace("{ref}",paidRef)}</p>}
   </>)}
  </div>;
 }
 
 /* ---------- S09 ---------- */
 type Prefs={subject:string;preferences:{languageCode:string;channels:string[];privacyFlags:string[];version:number}|null};
-type Corr={id:string;targetRef:string;status:string;resolutionCode:string|null};
+type Corr={id:string;targetRef:string;statementText?:string|null;status:string;resolutionCode:string|null};
 const CHANNEL_OPTIONS=[
  {code:"PORTAL_INBOX",en:"Messages in this portal",fr:"Messages dans ce portail"},
  {code:"SMS",en:"Text messages (SMS)",fr:"SMS"},
@@ -527,14 +541,18 @@ const PRIVACY_OPTIONS=[
 ];
 function S09({c}:{c:Ctx}){
  const {t,w,lang}=c;const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
+ // A correction starts from an item the patient was shown: the released record items are the only choices.
+ const rec=useLoad<RecordView>("record",c.subject);
+ const items=rec.data?.items??[];
+ const itemTitle=(ref:string)=>{const i=items.find(x=>x.resourceRef===ref);return i?(i.title||humanize(i.category||"")||w.recordItem)+" · "+portalTime(i.releasedAt,lang,c.zone):w.recordItem;};
  const [prefLang,setPrefLang]=useState("");
  const [channels,setChannels]=useState<string[]>([]);
  const [privacyFlags,setPrivacyFlags]=useState<string[]>([]);
- const [g,setG]=useState({target:"",statement:""});const [errors,setErrors]=useState<Errors>({});
+ const [g,setG]=useState({target:c.correctionTarget,statement:""});const [errors,setErrors]=useState<Errors>({});
  const baseline=p.data?.preferences;
  const sameList=(a:string[],b:string[])=>a.length===b.length&&a.every((v,i)=>v===b[i]);
  const preferenceDirty=!!p.data&&(prefLang!==(baseline?.languageCode??"")||!sameList(channels,baseline?.channels??[])||!sameList(privacyFlags,baseline?.privacyFlags??[]));
- usePortalDraft(c,preferenceDirty||!!(g.target||g.statement));
+ usePortalDraft(c,preferenceDirty||!!g.statement);
  useAutoRefresh(()=>cl.reload(true));
  useEffect(()=>{
   const x=p.data?.preferences;
@@ -578,22 +596,27 @@ function S09({c}:{c:Ctx}){
   <div className={styles.stack}>
    <form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
     const bad:Errors={};
-    if(g.target.trim().length<3||g.target.trim().length>160)bad.target=t.needReference;
-    if(g.statement.trim().length<3||g.statement.trim().length>160)bad.statement=t.needReference;
+    if(!items.some(i=>i.resourceRef===g.target))bad.target=w.needItem;
+    if(g.statement.trim().length<3||g.statement.length>2000)bad.statement=w.needStatement;
     setErrors(bad);if(Object.keys(bad).length)return;
-    if(await c.act("corrections",{subject:c.subject||null,targetRef:g.target.trim(),statementRef:g.statement.trim()})){setG({target:"",statement:""});void cl.reload(true);}}}>
+    if(await c.act("corrections",{subject:c.subject||null,targetRef:g.target,statementText:g.statement.trim()})){setG({target:"",statement:""});c.setCorrectionTarget("");void cl.reload(true);}}}>
     <FormSection legend={t.correction} note={t.correctionNote}>
-     <Field label={t.target} lang={lang} required error={errors.target}><input maxLength={160} autoComplete="off" value={g.target} onChange={e=>setG(x=>({...x,target:e.target.value}))}/></Field>
-     <Field label={t.statement} lang={lang} required error={errors.statement}><input maxLength={160} autoComplete="off" value={g.statement} onChange={e=>setG(x=>({...x,statement:e.target.value}))}/></Field>
+     <StateView phase={rec.phase} code={rec.code} t={t} onRetry={()=>void rec.reload()}/>
+     {rec.phase==="ready"&&items.length===0&&<StateMessage kind="empty" message={w.noItems}/>}
+     <Field label={t.target} lang={lang} required error={errors.target}><select value={g.target} disabled={rec.phase!=="ready"||items.length===0} onChange={e=>setG(x=>({...x,target:e.target.value}))}>
+      <option value="">{t.choose}</option>
+      {items.map(i=><option key={i.releaseId} value={i.resourceRef}>{itemTitle(i.resourceRef)}</option>)}</select></Field>
+     <Field label={t.statement} lang={lang} required error={errors.statement}><textarea rows={5} maxLength={2000} value={g.statement} onChange={e=>setG(x=>({...x,statement:e.target.value}))}/></Field>
     </FormSection>
-    <FormActions primary={t.submitCorrection} primaryClassName="button-secondary" icon={<Send aria-hidden="true"/>} busy={c.busy} busyLabel={t.busy} disabled={c.offline}/>
+    <FormActions primary={t.submitCorrection} primaryClassName="button-secondary" icon={<Send aria-hidden="true"/>} busy={c.busy} busyLabel={t.busy} disabled={c.offline||rec.phase!=="ready"||items.length===0}/>
    </form>
    <section className={styles.stack} aria-labelledby="pp-corrections">
     <h2 id="pp-corrections">{t.corrections}</h2>
     <StateView phase={cl.phase} code={cl.code} t={t} onRetry={()=>void cl.reload()}/>
     {cl.phase==="ready"&&cl.data&&(cl.data.length===0?<StateMessage kind="empty" message={w.correctionsEmpty}/>:
      <ul className={styles.rows}>{cl.data.map(x=><li key={x.id} className={styles.row}><div className={styles.rowMain}>
-      <span className={styles.rowTitle}>{x.targetRef}<Badge tone={x.status==="ACCEPTED"?"good":x.status==="REJECTED"?"warning":"info"}>{statusWord(x.status,lang)}</Badge></span>
+      <span className={styles.rowTitle}>{itemTitle(x.targetRef)}<Badge tone={x.status==="ACCEPTED"?"good":x.status==="DECLINED"?"warning":"info"}>{statusWord(x.status,lang)}</Badge></span>
+      {x.statementText&&<span className={styles.pre}>{x.statementText}</span>}
       {x.resolutionCode&&<span className={styles.rowMeta}>{humanize(x.resolutionCode)}</span>}</div></li>)}</ul>)}
    </section>
   </div>
@@ -655,32 +678,38 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
    window.dispatchEvent(new Event("medicuria:navigation-change"));
   });
  },[guardLeave]);
- const [draft,setDraft]=useState("");const [subject,setSubject]=useState("");
+ const [subject,setSubject]=useState("");
  const [reschedule,setReschedule]=useState<RescheduleDraft|null>(null);
+ const [correctionTarget,setCorrectionTarget]=useState("");
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState<ReactNode>("");
  const [offline,setOffline]=useState(false);
  const [epoch,setEpoch]=useState(0),[scopeLoss,setScopeLoss]=useState<number|null>(null);const lost=useRef(false);
- const scopeLost=useCallback((status:number)=>{if(lost.current)return;lost.current=true;commandEpoch.current++;forms.current.clear();setDraft("");setSubject("");setMessage("");setScopeLoss(status);setEpoch(value=>value+1);},[]);
+ const scopeLost=useCallback((status:number)=>{if(lost.current)return;lost.current=true;commandEpoch.current++;forms.current.clear();setSubject("");setMessage("");setScopeLoss(status);setEpoch(value=>value+1);},[]);
  useEffect(()=>{
   const sync=()=>setOffline(typeof navigator!=="undefined"&&navigator.onLine===false);
   sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);
   return ()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};
  },[]);
+ const intent=useRef<{sig:string;key:string}|null>(null);
  const act=useCallback(async(route:string,body:object,query?:Record<string,string|undefined>)=>{
   if(pending.current||lost.current)return false;const ticket=commandEpoch.current;pending.current=true;
   setBusy(true);setMessage("");
   try{
-   const r=await pcall<{status?:string}>("POST",route,{body,query});
+   // One Idempotency-Key per intent (audit SY-12): a retry of the same route, query and body after a lost answer reuses it.
+   const sig=route+"|"+JSON.stringify(query??{})+"|"+JSON.stringify(body);
+   if(!intent.current||intent.current.sig!==sig)intent.current={sig,key:uuidV4()};
+   const r=await pcall<{status?:string}>("POST",route,{body,query,key:intent.current.key});
    if(!alive.current||ticket!==commandEpoch.current)return false;
-   if(!r.ok){if([401,403,404].includes(r.status)){scopeLost(r.status);return false;}const f:Failure=r;setMessage(f.code==="thread_team_mismatch"?t.teamMismatch:t.failure+f.code.replaceAll("_"," "));return false;}
-   setMessage(t.ok);return true;
+   if(!r.ok){if([401,403,404].includes(r.status)){scopeLost(r.status);return false;}const f:Failure=r;setMessage(f.code==="thread_team_mismatch"?t.teamMismatch:serverMessage(f.code,lang));return false;}
+   intent.current=null;setMessage(t.ok);return true;
   }finally{pending.current=false;if(alive.current)setBusy(false);}
- },[t,scopeLost]);
- const applySubject=(nextValue=draft)=>{
+ },[t,lang,scopeLost]);
+ /** Only a person the hospital granted access to (listed by the portal service) can be chosen; there is no typed reference. */
+ const applySubject=(nextValue:string)=>{
   const v=nextValue.trim();
-  if(v&&!UUID.test(v)){setMessage(t.invalid);return;}
+  if(v&&(!UUID.test(v)||!proxyList.some(p=>p.patientId.toLowerCase()===v.toLowerCase()))){setMessage(t.invalid);return;}
   if(v===subject)return;
-  guardLeave(()=>{forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);setSubject(v);setDraft(v);setMessage("");});
+  guardLeave(()=>{forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);setSubject(v);setCorrectionTarget("");setMessage("");});
  };
  // Sign-out expires the patient cookie on the server side of this site, then leaves the portal. Unsent work is asked about first.
  const [leaving,setLeaving]=useState(false);
@@ -705,7 +734,9 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  const proxyHome=useLoad<Home>("home","");
  const proxyList=Array.isArray(proxyHome.data?.proxySubjects)?proxyHome.data.proxySubjects:[];
  const activeProxy=proxyList.find(p=>p.patientId.toLowerCase()===subject.toLowerCase());
- const c:Ctx={t,w,lang,zone,subject,busy,offline,reschedule,setReschedule,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure};
+ // The portal service names only the relationship; a name is shown when the hospital supplies one.
+ const proxyName=(p:ProxySubject)=>p.displayName||(p.relationship?humanize(p.relationship):w.otherPerson);
+ const c:Ctx={t,w,lang,zone,subject,busy,offline,reschedule,setReschedule,correctionTarget,setCorrectionTarget,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure};
  const body=screen==="S01"?<S01 c={c}/>:screen==="S02"?<S02 c={c}/>:screen==="S03"?<S03 c={c}/>:
   screen==="S04"?<S04 c={c}/>:screen==="S05"?<S05 c={c}/>:screen==="S06"?<S06 c={c}/>:
   screen==="S08"?<S08 c={c}/>:<S09 c={c}/>;
@@ -725,20 +756,15 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   <nav id="pp-menu" aria-label={t.title} data-open={menuOpen}><ul className={styles.nav}>{SCREENS.map(s=>{const Icon=NAV_ICON[s];return <li key={s}>
    <button type="button" className={styles.navItem} aria-current={s===screen?"page":undefined} disabled={busy} onClick={()=>navigate(s)}><Icon aria-hidden="true"/><span>{t.nav[s]}</span></button></li>;})}</ul></nav>
   <h1>{t.nav[screen]}</h1>
-  <form className={styles.subject} onSubmit={e=>{e.preventDefault();applySubject();}}>
+  <div className={styles.subject}>
    <div className={styles.subjectRow}>
-    <p role="status" className={styles.who}><UserCheck aria-hidden="true"/><span>{t.actingFor}: <strong>{subject?(activeProxy?activeProxy.displayName:w.otherPerson):t.myself}</strong>{subject?" — "+t.actingBanner:""}</span></p>
+    <p role="status" className={styles.who}><UserCheck aria-hidden="true"/><span>{t.actingFor}: <strong>{subject?(activeProxy?proxyName(activeProxy):w.otherPerson):t.myself}</strong>{subject?" — "+t.actingBanner:""}</span></p>
     {(proxyList.length>0||subject)&&<div className={styles.buttons}>
      <button type="button" aria-pressed={!subject} disabled={busy} onClick={()=>applySubject("")}><UserCheck aria-hidden="true"/>{t.myself}</button>
-     {proxyList.map(p=><button key={p.patientId} type="button" aria-pressed={subject.toLowerCase()===p.patientId.toLowerCase()} disabled={busy} onClick={()=>applySubject(p.patientId)}><Users aria-hidden="true"/>{p.displayName}{p.relationship?" · "+humanize(p.relationship):""}</button>)}
+     {proxyList.map(p=><button key={p.patientId} type="button" aria-pressed={subject.toLowerCase()===p.patientId.toLowerCase()} disabled={busy} onClick={()=>applySubject(p.patientId)}><Users aria-hidden="true"/>{proxyName(p)}{p.displayName&&p.relationship?" · "+humanize(p.relationship):""}</button>)}
     </div>}
    </div>
-   <details className={styles.proxyDetails}>
-    <summary className={styles.proxySummary}><ChevronDown aria-hidden="true"/>{w.proxySwitch}</summary>
-    <fieldset disabled={busy} className={styles.proxyFieldset}><Field label={t.actingLabel} lang={lang} hint={t.subjectHint}><input value={draft} spellCheck={false} autoComplete="off" autoCapitalize="none" autoCorrect="off" onChange={e=>setDraft(e.target.value)}/></Field>
-    <button type="submit" className="button-secondary" disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{t.apply}</button></fieldset>
-   </details>
-  </form>
+  </div>
   {offline&&<p role="alert" className={styles.banner} data-tone="danger">{t.offline}</p>}
   {message&&<p role={message===t.ok?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message===t.ok?"good":"danger"}>{message}</p>}
   {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code="" t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} className={styles.body}><div key={screen+subject+epoch}>{body}</div></fieldset></ScopeLossContext.Provider>}

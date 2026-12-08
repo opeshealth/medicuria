@@ -5,11 +5,12 @@ import {containDialogFocus} from "../../lib/ui/dialog";
 
 import {StaffBadge} from "./StaffBadge";
 import {StaffProfileView} from "../profile/StaffProfileView";
+import {ProfileReviews} from "../profile/ProfileReviews";
 import {useEffect,useRef,useState} from "react";
 import {call,newKey,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 type Staff={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionId:string;positionTitle:string;hireDate:string;terminationDate:string|null;
  lastEffectiveDate:string;version:number;changes:any[];history:any[];contracts?:any[];canManageBadge?:boolean};
@@ -223,13 +224,13 @@ function Inner(){
       <div className={styles.hint}>{fmtDay(c.effectiveDate)} · {c.reason}</div>
       <div className={styles.actions}>
        <button type="button" className="button-secondary" onClick={()=>selectStaff(c.staffId)}><FolderOpen aria-hidden="true" className="icon-md"/>{t("dir.open")}</button>
-       <ActionButton icon={Check} label={t("common.approve")} confirmFor={`${c.familyName} · ${enumLabel(lang,"kind",c.kind)}`} busy={busy} onClick={()=>void run(()=>decision(`changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("common.approve")))}/>
-       <ActionButton icon={X} label={t("common.reject")} onClick={()=>{setRej({id:c.id,version:c.version,kind:"change"});setRejNote("");}}/>
+       <ActionButton need={M24.staffApprove} icon={Check} label={t("common.approve")} confirmFor={`${c.familyName} · ${enumLabel(lang,"kind",c.kind)}`} busy={busy} onClick={()=>void run(()=>decision(`changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("common.approve")))}/>
+       <ActionButton need={M24.staffApprove} icon={X} label={t("common.reject")} onClick={()=>{setRej({id:c.id,version:c.version,kind:"change"});setRejNote("");}}/>
       </div></li>)}</ul>}
-     <div className={styles.actions}><ActionButton icon={CalendarCheck} label={t("emp.applyDue")} busy={busy} onClick={()=>void run(()=>decision("changes/apply-due",{}),()=>setDone(t("emp.applyDue")),undefined,"applied")}/></div>
+     <div className={styles.actions}><ActionButton need={M24.staffApprove} icon={CalendarCheck} label={t("emp.applyDue")} busy={busy} onClick={()=>void run(()=>decision("changes/apply-due",{}),()=>setDone(t("emp.applyDue")),undefined,"applied")}/></div>
      {rej&&<div className={styles.formGrid}>
       <Field id="rj-n" required label={t("common.reason")} wide><input id="rj-n" autoFocus maxLength={300} value={rejNote} onChange={e=>setRejNote(e.target.value)}/></Field>
-      <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={rejNote.trim()?null:t("err.reason_required")}
+      <div className={styles.actions}><ActionButton need={rej.kind==="change"?M24.staffApprove:M24.contractApprove} icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={rejNote.trim()?null:t("err.reason_required")}
        onClick={()=>void run(()=>decision(rej.kind==="change"?`changes/${rej.id}/decision`:`contracts/${rej.id}/decision`,{expectedVersion:rej.version,approve:false,note:rejNote.trim()}),()=>{setRej(null);setRejNote("");setDone(t("common.reject"));},rej.staffId)}/>
        <button type="button" className="button-secondary" onClick={()=>setRej(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
     </section>
@@ -265,7 +266,7 @@ function Inner(){
        <Field id="ch-tp" required label={t("emp.toPos")}><select id="ch-tp" value={ch.pos} onChange={e=>editChange({...ch,pos:e.target.value})}><option value="">—</option>{posForDept.map((p:any)=><option key={p.id} value={p.id}>{p.title}</option>)}</select></Field></>}
       <Field id="ch-r" required label={t("common.reason")} wide><input id="ch-r" maxLength={300} value={ch.reason} onChange={e=>{editChange({...ch,reason:e.target.value});key.current=newKey();}}/></Field>
      </FormSection>
-     <div className={styles.actions}><ActionButton icon={Send} tone="primary" label={t("emp.requestAction")} confirmFor={s?`${s.familyName}, ${s.givenName} · ${enumLabel(lang,"kind",ch.kind)}`:undefined} reason={changeReason} busy={busy}
+     <div className={styles.actions}><ActionButton need={M24.staffManage} icon={Send} tone="primary" label={t("emp.requestAction")} confirmFor={s?`${s.familyName}, ${s.givenName} · ${enumLabel(lang,"kind",ch.kind)}`:undefined} reason={changeReason} busy={busy}
       onClick={()=>void run(()=>call("POST",`staff/${s.id}/changes`,{key:key.current,body:{expectedVersion:s.version,kind:ch.kind,effectiveDate:ch.date,reason:ch.reason.trim(),toDepartmentId:ch.kind==="TRANSFER"?ch.dept:null,toPositionId:ch.kind==="TRANSFER"?ch.pos:null}}),()=>{key.current=newKey();const next={...ch,reason:""};original.current.ch=next;setCh(next);setDone(t("emp.requestAction"));},s.id)}/></div></form>
      <h3>{t("emp.changes")}</h3>
      {s.changes.length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{s.changes.map(c=><li key={c.id} className={styles.card}>
@@ -281,8 +282,8 @@ function Inner(){
        <Badge tone={toneFor(c.status)}>{enumLabel(lang,"contract",c.status)}</Badge> {t("emp.contractVersion",{v:c.contractVersion})} · {c.employerCode} · {c.countryCode}
        <div><strong>{showMoney(c.baseAmount,lang)} {String(c.currency).trim()}</strong> · {enumLabel(lang,"basis",c.payBasis)} · {fmtDay(c.effectiveFrom)}{c.effectiveTo?` → ${fmtDay(c.effectiveTo)}`:""}</div>
        <div className={styles.actions}>
-        <ActionButton icon={Check} label={t("common.approve")} confirmFor={`${s.familyName}, ${s.givenName} · ${t("emp.contractVersion",{v:c.contractVersion})}`} busy={busy} reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>void run(()=>decision(`contracts/${c.id}/decision`,{expectedVersion:c.version??1,approve:true}),()=>setDone(t("common.approve")),s.id)}/>
-        <ActionButton icon={X} label={t("common.reject")} reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>{setRej({id:c.id,version:c.version??1,kind:"contract",staffId:s.id});setRejNote("");}}/>
+        <ActionButton need={M24.contractApprove} icon={Check} label={t("common.approve")} confirmFor={`${s.familyName}, ${s.givenName} · ${t("emp.contractVersion",{v:c.contractVersion})}`} busy={busy} reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>void run(()=>decision(`contracts/${c.id}/decision`,{expectedVersion:c.version??1,approve:true}),()=>setDone(t("common.approve")),s.id)}/>
+        <ActionButton need={M24.contractApprove} icon={X} label={t("common.reject")} reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>{setRej({id:c.id,version:c.version??1,kind:"contract",staffId:s.id});setRejNote("");}}/>
        </div></li>)}</ul>}
       <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("emp.draftContract")} columns={2}>
        <Field id="ct-e" required label={t("emp.employer")}><input id="ct-e" value={ct.employer} maxLength={32} onChange={e=>editContract({...ct,employer:e.target.value.trim().toUpperCase()})}/></Field>
@@ -293,27 +294,29 @@ function Inner(){
        <Field id="ct-f" required label={t("emp.contractFrom")}><input id="ct-f" type="date" value={ct.from} onChange={e=>editContract({...ct,from:e.target.value})}/></Field>
        <Field id="ct-t" label={t("emp.contractTo")}><input id="ct-t" type="date" value={ct.to} onChange={e=>editContract({...ct,to:e.target.value})}/></Field>
       </FormSection>
-      <div className={styles.actions}><ActionButton icon={Save} label={t("emp.draftAction")} reason={contractReason} busy={busy}
+      <div className={styles.actions}><ActionButton need={M24.contractManage} icon={Save} label={t("emp.draftAction")} reason={contractReason} busy={busy}
        onClick={()=>void run(()=>call("POST",`staff/${s.id}/contracts`,{key:contractKey.current,body:{employerCode:ct.employer,countryCode:ct.country,currency:ct.currency,payBasis:ct.basis,baseAmount:ct.base,positionId:s.positionId,effectiveFrom:ct.from,effectiveTo:ct.to||null}}),()=>{contractKey.current=newKey();const next={...ct,base:""};original.current.ct=next;setCt(next);setDone(t("emp.draftAction"));},s.id)}/></div></form></>}
      
      <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("emp.account")} note={t("emp.accountHint")} columns={2}>
       <Field id="ac-t" required label={t("emp.accountToken")}><input id="ac-t" autoComplete="off" className={styles.mono} value={acct.token} onChange={e=>editAccount({...acct,token:e.target.value.trim()})}/></Field>
       <Field id="ac-m" required label={t("emp.accountMask")}><input id="ac-m" autoComplete="off" value={acct.mask} maxLength={20} onChange={e=>editAccount({...acct,mask:e.target.value.trim()})}/></Field>
      </FormSection>
-     <div className={styles.actions}><ActionButton icon={Send} label={t("emp.accountAction")} reason={accountReason} busy={busy} onClick={()=>void run(()=>call("POST",`staff/${s.id}/payment-account`,{key:accountKey.current,body:{accountToken:acct.token,accountMask:acct.mask}}),()=>{accountKey.current=newKey();original.current.acct={token:"",mask:""};setAcct(original.current.acct);setDone(t("emp.accountRequested"));},s.id)}/></div></form>
+     <div className={styles.actions}><ActionButton need={M24.contractManage} icon={Send} label={t("emp.accountAction")} reason={accountReason} busy={busy} onClick={()=>void run(()=>call("POST",`staff/${s.id}/payment-account`,{key:accountKey.current,body:{accountToken:acct.token,accountMask:acct.mask}}),()=>{accountKey.current=newKey();original.current.acct={token:"",mask:""};setAcct(original.current.acct);setDone(t("emp.accountRequested"));},s.id)}/></div></form>
      <h4>{t("emp.accountHistory")}</h4>
      {acctChanges.phase==="loading"?<Loading/>:acctChanges.phase==="failed"&&acctChanges.failure?<p className={styles.hint}>{t("emp.compHidden")}</p>
       :accountHistory.length>0?<ul className={styles.list}>{accountHistory.map((c:any)=><li key={c.id} className={styles.card}>
        <Badge tone={toneFor(c.status)}>{enumLabel(lang,"acct",c.status)}</Badge> <span className={styles.mono}>{c.accountMask}</span> · {fmtTime(lang,c.createdAt)}
        <div className={styles.hint}>{t("emp.requestedBy")}: <span>{who(c.requestedBy)}</span>{c.decidedBy?<> · {t("pa.auth.decidedBy")}: <span>{who(c.decidedBy)}</span></>:null}{c.decisionNote?` · ${c.decisionNote}`:""}</div>
        {c.status==="REQUESTED"&&<div className={styles.actions}>
-        <ActionButton icon={Check} label={t("common.approve")} confirmFor={`${s.familyName}, ${s.givenName} · ${t("emp.account")}`} busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("emp.accountApproved")),s.id)}/>
-        <ActionButton icon={X} label={t("common.reject")} tone="danger" confirmFor={`${s.familyName}, ${s.givenName} · ${t("emp.account")}`} busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:false,note:t("emp.accountRejectedNote")}),()=>setDone(t("common.reject")),s.id)}/></div>}
+        <ActionButton need={M24.contractApprove} icon={Check} label={t("common.approve")} confirmFor={`${s.familyName}, ${s.givenName} · ${t("emp.account")}`} busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("emp.accountApproved")),s.id)}/>
+        <ActionButton need={M24.contractApprove} icon={X} label={t("common.reject")} tone="danger" confirmFor={`${s.familyName}, ${s.givenName} · ${t("emp.account")}`} busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:false,note:t("emp.accountRejectedNote")}),()=>setDone(t("common.reject")),s.id)}/></div>}
       </li>)}</ul>:<p className={styles.hint}>{t("common.none")}</p>}
     </section>}
    </div>
   </div>
   </fieldset>
+  {/* The HR checker's queue of staff self-service entries (account links, credentials), also shown on My profile. Hidden for roles the service refuses. */}
+  <ProfileReviews lang={lang}/>
  </>;
 }
 export function Employment(){return <HrFrame screen="M24-S02" intro="emp.intro"><Inner/></HrFrame>;}

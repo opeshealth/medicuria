@@ -122,8 +122,9 @@ public final class LabHttpHandler implements HttpHandler {
   get("/orders/status/([A-Z_]{4,30})", x -> new Out(200, Map.of("orders", new LabOrderService(x.k()).listOrders(x.a(), x.m().group(1), null))));
   get("/patients/(" + U + ")/orders", x -> new Out(200, Map.of("orders", new LabOrderService(x.k()).listOrders(x.a(), null, x.id(1)))));
   get("/orders/(" + U + ")", x -> new Out(200, new LabOrderService(x.k()).orderDetail(x.a(), x.id(1))));
-  post("/orders/(" + U + ")/accept", s(), s(), x -> created(res(new LabOrderService(x.k()).accept(x.a(), command(x.body()), x.id(1), x.now()))));
-  post("/orders/(" + U + ")/cancel", s("reasonCode"), s(), x -> created(res(new LabOrderService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), x.now()))));
+  // expectedVersion (optional): the version of the order / specimen the user acted on; a row changed since is refused with stale_version (409).
+  post("/orders/(" + U + ")/accept", s(), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).accept(x.a(), command(x.body()), x.id(1), optInt(x.body(), "expectedVersion"), x.now()))));
+  post("/orders/(" + U + ")/cancel", s("reasonCode"), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), optInt(x.body(), "expectedVersion"), x.now()))));
 
   // Clinical follow-up is owned by an individual. Each GET returns up to 100 rows ordered by itemId.
   get("/expected-results", x -> expectedWork(x, LabExpectedResultService.View.ALL, null));
@@ -141,15 +142,15 @@ public final class LabHttpHandler implements HttpHandler {
   post("/expected-results/(" + U + ")/chase", s("revision","outcome"), s(), x -> expectedChange(x, LabExpectedResultService.Action.CHASE));
 
   // ---- slice 2: collection, receipt, rejection
-  post("/specimens/(" + U + ")/collect", s("identifiersVerified", "labelReadback", "containerCode", "collectedAt"), s(), x -> {
+  post("/specimens/(" + U + ")/collect", s("identifiersVerified", "labelReadback", "containerCode", "collectedAt"), s("expectedVersion"), x -> {
    Map<String, Object> b = x.body();
    var col = new LabOrderService.Collection(list(b, "identifiersVerified"), text(b, "labelReadback"), text(b, "containerCode"), instant(b, "collectedAt"));
-   return created(res(new LabOrderService(x.k()).collect(x.a(), command(b), x.id(1), col, x.now())));
+   return created(res(new LabOrderService(x.k()).collect(x.a(), command(b), x.id(1), col, optInt(b, "expectedVersion"), x.now())));
   });
-  post("/specimens/(" + U + ")/receive", s("labelReadback", "conditionAcceptable"), s(), x ->
-   created(res(new LabOrderService(x.k()).receive(x.a(), command(x.body()), x.id(1), text(x.body(), "labelReadback"), bool(x.body(), "conditionAcceptable"), x.now()))));
-  post("/specimens/(" + U + ")/reject", s("reasonCode"), s("note"), x ->
-   created(res(new LabOrderService(x.k()).reject(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), optText(x.body(), "note"), x.now()))));
+  post("/specimens/(" + U + ")/receive", s("labelReadback", "conditionAcceptable"), s("expectedVersion"), x ->
+   created(res(new LabOrderService(x.k()).receive(x.a(), command(x.body()), x.id(1), text(x.body(), "labelReadback"), bool(x.body(), "conditionAcceptable"), optInt(x.body(), "expectedVersion"), x.now()))));
+  post("/specimens/(" + U + ")/reject", s("reasonCode"), s("note", "expectedVersion"), x ->
+   created(res(new LabOrderService(x.k()).reject(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), optText(x.body(), "note"), optInt(x.body(), "expectedVersion"), x.now()))));
   get("/worklist", x -> new Out(200, Map.of("specimens", new LabOrderService(x.k()).worklist(x.a()))));
 
   // ---- slice 3: result entry, inbound submission contract, verification
@@ -173,11 +174,12 @@ public final class LabHttpHandler implements HttpHandler {
   // ---- slice 4: critical results (H05); delivery and escalation are M37's
   get("/critical", x -> new Out(200, Map.of("notifications", new LabCriticalService(x.k()).list(x.a(), false))));
   get("/critical/open", x -> new Out(200, Map.of("notifications", new LabCriticalService(x.k()).list(x.a(), true))));
-  post("/critical/(" + U + ")/attempts", s("methodCode", "outcomeCode"), s(), x ->
-   created(res(new LabCriticalService(x.k()).recordAttempt(x.a(), command(x.body()), x.id(1), text(x.body(), "methodCode"), text(x.body(), "outcomeCode"), x.now()))));
+  post("/critical/(" + U + ")/attempts", s("methodCode", "outcomeCode"), s("reachedStaffId"), x ->
+   created(res(new LabCriticalService(x.k()).recordAttempt(x.a(), command(x.body()), x.id(1), text(x.body(), "methodCode"), text(x.body(), "outcomeCode"), optUuid(x.body(), "reachedStaffId"), x.now()))));
   post("/critical/(" + U + ")/acknowledge", s("readBackConfirmed"), s("note"), x ->
    created(res(new LabCriticalService(x.k()).acknowledge(x.a(), command(x.body()), x.id(1), bool(x.body(), "readBackConfirmed"), optText(x.body(), "note"), x.now()))));
   routes.add(new Route("POST", Pattern.compile("^" + BASE + "/critical/sweep$"), s("commandId"), s(), x -> created(res(new LabCriticalService(x.k()).sweep(x.a(), command(x.body()), x.now())))));
+  get("/critical/sweep/last", x -> new Out(200, new LabCriticalService(x.k()).lastSweep(x.a())));
 
   // ---- slice 5: report release and amendment (M31 lineage by reference)
   Set<String> m31 = s("m31DocumentId", "m31DocumentVersion", "m31ContentDigest");
@@ -187,6 +189,9 @@ public final class LabHttpHandler implements HttpHandler {
   amendReportOpt.add("note");
   post("/reports/(" + U + ")/amendments", s("reasonCode"), amendReportOpt, x ->
    created(res(new LabReportService(x.k()).amend(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), optText(x.body(), "note"), lineage(x.body()), x.now()))));
+  // Closed-loop: the clinician records that they read this released report version (W5-02). Never inferred from opening the screen.
+  post("/reports/(" + U + ")/acknowledge", s(), s("note"), x ->
+   created(res(new LabReportService(x.k()).acknowledge(x.a(), command(x.body()), x.id(1), optText(x.body(), "note"), x.now()))));
  }
 
  // ------------------------------------------------------------------ JSON rendering
@@ -232,9 +237,9 @@ public final class LabHttpHandler implements HttpHandler {
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state":
    case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "config_not_proposed": case "config_not_active":
-   case "self_review_refused": case "results_incomplete": case "no_verified_amendment": return 409;
+   case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "report_superseded": case "stale_version": return 409;
    case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
-   case "read_back_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch": return 422;
+   case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch": return 422;
    default: return code.startsWith("invalid_") ? 422 : 503;
   }
  }

@@ -524,6 +524,44 @@ public final class MortuaryStore {
    (rs,i)->new IntakeCandidateView(rs.getObject("decedent_ref",UUID.class),rs.getLong("n")),
    actor.cell(),actor.facility(),actor.actor()));
  }
+ private static final String EVIDENCE_OPTION_COLUMNS="SELECT for_action,proof_kind,external_ref,authority_issuer,valid_until,storage_code,"+
+  "receiving_staff_id,witness_staff_id,recipient_ref FROM medicuria_operations.mortuary_authority_evidence ";
+ private static EvidenceOptionView evidenceOption(java.sql.ResultSet rs)throws java.sql.SQLException{
+  return new EvidenceOptionView(rs.getString("for_action"),rs.getString("proof_kind"),rs.getString("external_ref"),
+   rs.getString("authority_issuer"),rs.getTimestamp("valid_until").toInstant(),rs.getString("storage_code"),
+   rs.getObject("receiving_staff_id",UUID.class),rs.getObject("witness_staff_id",UUID.class),rs.getString("recipient_ref"));
+ }
+ /**
+  * Current, unrevoked proofs issued for the next step of this case (its present version), plus the release authorization the
+  * handover must repeat. Proofs this person approved are left out because they could not use them. Read only: picking a proof
+  * changes nothing, and the step still re-checks it against the exact bay, receiver, witness and recipient.
+  */
+ public List<EvidenceOptionView> evidenceOptions(OperationWorkflow.Actor actor,UUID caseId){
+  actor.require("m27:read");
+  if(Collections.disjoint(actor.permissions(),List.of("m27:identify","m27:store","m27:transfer","m27:review","m27:authorize","m27:handover")))
+   throw new WorkflowViolation("capability_denied");
+  nonNull(caseId);
+  return scoped(actor,()->{
+   var current=load(actor,caseId,false);
+   return jdbc.query(EVIDENCE_OPTION_COLUMNS+
+    "WHERE cell_id=? AND facility_id=? AND decedent_ref=? AND case_id=? "+
+    "AND (expected_version=? OR (for_action='AUTHORIZE_RELEASE' AND proof_kind='RELEASE_AUTHORIZATION')) "+
+    "AND approved_by<>? AND revoked_at IS NULL AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp() "+
+    "ORDER BY proof_kind,valid_until DESC,external_ref LIMIT 100",
+    (rs,i)->evidenceOption(rs),actor.cell(),actor.facility(),current.decedentRef(),caseId,current.version(),actor.actor());
+  });
+ }
+ /** Current intake proofs of one decedent who has no case yet, for the intake form. Same exclusions as the step options. */
+ public List<EvidenceOptionView> intakeEvidence(OperationWorkflow.Actor actor,UUID decedentRef){
+  actor.require("m27:intake");
+  nonNull(decedentRef);
+  return scoped(actor,()->jdbc.query(EVIDENCE_OPTION_COLUMNS+
+   "WHERE cell_id=? AND facility_id=? AND decedent_ref=? AND case_id IS NULL AND for_action='RECEIVE' AND expected_version=0 "+
+   "AND approved_by<>? AND revoked_at IS NULL AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp() "+
+   "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.mortuary_cases c WHERE c.cell_id=? AND c.facility_id=? AND c.decedent_ref=?) "+
+   "ORDER BY proof_kind,valid_until DESC,external_ref LIMIT 100",
+   (rs,i)->evidenceOption(rs),actor.cell(),actor.facility(),decedentRef,actor.actor(),actor.cell(),actor.facility(),decedentRef));
+ }
  public List<CustodyView> custodyHistory(OperationWorkflow.Actor actor,UUID id){
   actor.require("m27:read");
   return scoped(actor,()->{

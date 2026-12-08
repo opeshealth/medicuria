@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
+import {cachedGetJson,setRequestCacheScope} from "../../../lib/request-cache.mjs";
 import {LIMITS,SOURCES,navigable,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,selectSources,sourceUrl,
  type Allergy,type Data,type PatientName,type Phase,type Placement,type SourceId} from "../../../lib/dashboards/doctor.mjs";
 
@@ -26,6 +27,9 @@ export async function getJson(url:string,signal:AbortSignal):Promise<{status:num
   try{return {status:res.status,body:await res.json()};}catch{return {status:0,body:null};}
  }catch{return {status:0,body:null};}
 }
+/** Patient details shared across panels and quick revisits: names change rarely; a bed may change, so it is kept shorter than the 30-second refresh.
+ * Allergy flags are safety data and are never kept: identical reads on the way are only shared. */
+const NAME_TTL_MS=30_000,PLACEMENT_TTL_MS=25_000,ALLERGY_TTL_MS=0;
 const failed=(status:number)=>status===401||status===403||status===404?"denied" as const:"unavailable" as const;
 
 /**
@@ -46,9 +50,13 @@ export function useDoctorData(state:ShellState):DoctorData{
  const [tick,setTick]=useState(0);
  const namesConnected=navigable(state.statuses.M01),allergiesConnected=navigable(state.statuses.M07);
  const shown=useRef("");
+ /** True when the person pressed Refresh: patient details are then read again instead of coming from memory. */
+ const forced=useRef(false);
  useAutoRefresh(()=>setTick(n=>n+1));
  useEffect(()=>{
-  const controller=new AbortController(),signal=controller.signal,now=new Date();
+  const controller=new AbortController(),signal=controller.signal,now=new Date(),fresh=forced.current;
+  forced.current=false;
+  setRequestCacheScope([state.scopeKey,state.user,state.facility].join("|"));
   // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
   if(shown.current!==key){shown.current=key;setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});setSettled(false);}
   void (async()=>{
@@ -66,13 +74,13 @@ export function useDoctorData(state:ShellState):DoctorData{
    const jobs:Promise<unknown>[]=[];
    // Beds: one placement read per active encounter in care scope. 404 = no active bed; any other failure is unknown, never "no bed".
    jobs.push(pool(active,LIMITS.concurrency,async e=>{
-    const r=await getJson("/api/beds/proxy/placement/"+e.encounterId,signal);
+    const r=await cachedGetJson("/api/beds/proxy/placement/"+e.encounterId,{signal,ttlMs:PLACEMENT_TTL_MS,fresh});
     if(!signal.aborted)setPlacements(p=>({...p,[e.encounterId]:r.status===200?parsePlacement(r.body):r.status===404?null:"unavailable"}));
    }));
    if(allergiesConnected){
     const ids=[...new Set(active.map(e=>e.patientId))];
     jobs.push(pool(ids,LIMITS.concurrency,async id=>{
-     const r=await getJson("/api/allergies/proxy/summary/"+id,signal);
+     const r=await cachedGetJson("/api/allergies/proxy/summary/"+id,{signal,ttlMs:ALLERGY_TTL_MS,fresh});
      const v=r.status===200?parseAllergies(r.body)??"unavailable":failed(r.status);
      if(!signal.aborted)setAllergies(a=>({...a,[id]:v}));
     }));
@@ -80,7 +88,7 @@ export function useDoctorData(state:ShellState):DoctorData{
    if(namesConnected){
     const ids=patientsToName([active,got.labCritical,got.imagingResults,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
     jobs.push(pool(ids,LIMITS.concurrency,async id=>{
-     const r=await getJson("/api/registry/proxy/read/"+id,signal);
+     const r=await cachedGetJson("/api/registry/proxy/read/"+id,{signal,ttlMs:NAME_TTL_MS,fresh});
      const v=r.status===200?parseName(r.body)??"unavailable":failed(r.status);
      if(!signal.aborted)setNames(n=>({...n,[id]:v}));
     }));
@@ -91,5 +99,5 @@ export function useDoctorData(state:ShellState):DoctorData{
   return ()=>controller.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[key,tick]);
- return {phases,data,names,namesConnected,placements,allergies,allergiesConnected,settled,updatedAt,refresh:()=>setTick(n=>n+1)};
+ return {phases,data,names,namesConnected,placements,allergies,allergiesConnected,settled,updatedAt,refresh:()=>{forced.current=true;setTick(n=>n+1);}};
 }

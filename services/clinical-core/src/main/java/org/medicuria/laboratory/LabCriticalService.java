@@ -54,9 +54,14 @@ public final class LabCriticalService {
 
  /** Manual communication attempt (call, page, in person) by laboratory staff; append-only. */
  public Result recordAttempt(TrustedAccessContext a, UUID command, UUID notificationId, String methodCode, String outcomeCode, Instant now) {
+  return recordAttempt(a, command, notificationId, methodCode, outcomeCode, null, now);
+ }
+ /** A call that reached someone names the clinician who received the result (AC-05); any other outcome names nobody. */
+ public Result recordAttempt(TrustedAccessContext a, UUID command, UUID notificationId, String methodCode, String outcomeCode, UUID reachedStaffId, Instant now) {
   String ref = k.guard(a, "lab:critical_ack");
   if (methodCode == null || !REASON.matcher(methodCode).matches() || outcomeCode == null || !REASON.matcher(outcomeCode).matches()) throw new Refused("invalid_attempt");
-  String d = digest("lab.critical.attempt", notificationId.toString(), methodCode, outcomeCode);
+  if ("REACHED".equals(outcomeCode) != (reachedStaffId != null)) throw new Refused("receiver_required");
+  String d = digest("lab.critical.attempt", notificationId.toString(), methodCode, outcomeCode, String.valueOf(reachedStaffId));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.critical.attempt", d);
    if (done != null) return new Result(done, true);
@@ -64,8 +69,8 @@ public final class LabCriticalService {
    if (n == null || !visible(a, (UUID) n[1], (UUID) n[2], n[3] != null)) throw new Refused("not_found");
    if (!"OPEN".equals(n[0])) throw new Refused("notification_closed");
    UUID id = UUID.randomUUID();
-   exec(c, "INSERT INTO lab_critical_attempts (tenant_id,facility_id,attempt_id,command_id,notification_id,method_code,outcome_code,attempted_by,attempted_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), id, command, notificationId, methodCode, outcomeCode, a.actorId(), now);
+   exec(c, "INSERT INTO lab_critical_attempts (tenant_id,facility_id,attempt_id,command_id,notification_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, notificationId, methodCode, outcomeCode, a.actorId(), now, reachedStaffId);
    k.outbox(c, a, "lab_critical", id, 1, "lab.critical.attempted", command, Map.of("notificationId", notificationId.toString()));
    k.audit(c, a, ref, command, "lab.critical.attempt", "lab_critical", notificationId, id, d);
    return new Result(id, false);
@@ -111,6 +116,22 @@ public final class LabCriticalService {
    UUID id = UUID.nameUUIDFromBytes(("sweep|" + command).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    k.audit(c, a, ref, command, "lab.critical.sweep", "lab_critical", id, id, d);
    return new Result(id, false);
+  });
+ }
+
+ /**
+  * When the overdue sweep last ran in this facility (by the scheduled service identity or by a person), from the hash-chained command audit. Null fields
+  * mean it has never run here. Staff see it next to the manual button so a stopped scheduler is visible.
+  */
+ public Map<String, Object> lastSweep(TrustedAccessContext a) {
+  k.guard(a, "lab:read");
+  return k.tx(c -> {
+   Object[] row = one(c, "SELECT occurred_at, actor_id FROM lab_command_audit WHERE operation = 'lab.critical.sweep' ORDER BY audit_seq DESC LIMIT 1",
+    r -> new Object[]{r.getTimestamp(1), r.getObject(2, UUID.class)});
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("lastRunAt", row == null ? null : iso((java.sql.Timestamp) row[0]));
+   out.put("lastRunBy", row == null ? null : row[1].toString());
+   return out;
   });
  }
 

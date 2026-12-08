@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {containsInlineSecret, exampleDeployment, findConfigurationMatches, isActiveOperationState, navigation, operationLogsPayload, parseConfiguration, sectionPayload, summarizeValidationResult, visiblePayload, wizardSteps} from "../src/model.ts";
+import {containsInlineSecret, exampleDeployment, findConfigurationMatches, isActiveOperationState, navigation, operationLogsPayload, parseConfiguration, sectionFacts, sectionPayload, summarizeValidationResult, visiblePayload, wizardSteps} from "../src/model.ts";
 import {dictionaries} from "../src/i18n.ts";
 
 test("every navigation destination and all 20 wizard stages have EN/FR labels", () => {
@@ -113,4 +113,31 @@ test("configuration keyword search locates case-insensitive matches with exact l
   assert.equal(matches.length, 2);
   assert.ok(matches.every(m => m.line > 0 && m.preview.toLowerCase().includes("tls")));
   assert.equal(sample.slice(matches[0].index, matches[0].index + matches[0].length).toLowerCase(), "tls");
+});
+
+test("W10-08: every dashboard section after the overview has spec headline facts, never guessed", () => {
+  for (const section of navigation.filter(item => item !== "overview" && item !== "installation")) {
+    const facts = sectionFacts(section, null, null, null);
+    assert.ok(facts.length > 0, section);
+    for (const fact of facts) {
+      assert.ok(dictionaries.en[fact.key] && dictionaries.fr[fact.key], fact.key);
+      if (!["factOperations", "factOperationsFailed"].includes(fact.key)) assert.equal(fact.value, null, section + " " + fact.key + " must say not reported");
+    }
+  }
+  const inventory = {deployableServices: [{name: "a", database: {}, migrations: ["V1", "V2"], networkPorts: [8080], sourceDependencies: [{type: "oidc"}]}, {name: "b", networkPorts: []}],
+    missingDeploymentComponents: [{id: "x"}], productionReleaseGates: {gates: [{status: "PASS"}, {status: "OPEN"}]}};
+  const by = section => Object.fromEntries(sectionFacts(section, null, inventory, null).map(f => [f.key, f]));
+  assert.equal(by("database").factMigrations.value, 2);
+  assert.equal(by("database").factDatabases.value, 1);
+  assert.equal(by("network").factServicesWithPorts.value, 1);
+  assert.equal(by("identity").factOidcServices.value, 1);
+  assert.equal(by("security").factGatesOpen.value, 1);
+  assert.equal(by("security").factGatesOpen.tone, "warning");
+  assert.equal(by("infrastructure").factMissing.value, 1);
+  const audit = Object.fromEntries(sectionFacts("audit", {operations: [{id: "1", state: "FAILED"}, {id: "2", state: "COMPLETED"}]}, null, null).map(f => [f.key, f]));
+  assert.equal(audit.factOperationsFailed.value, 1);
+  assert.equal(audit.factOperationsFailed.tone, "danger");
+  const nodes = Object.fromEntries(sectionFacts("nodes", null, null, {logicalCPUs: 8, MemTotalBytes: 17179869184}).map(f => [f.key, f]));
+  assert.equal(nodes.factCpus.value, 8);
+  assert.equal(nodes.factMemoryTotal.value, "16.0 GiB");
 });

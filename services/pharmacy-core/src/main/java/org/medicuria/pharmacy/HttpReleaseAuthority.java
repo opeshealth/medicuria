@@ -82,7 +82,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   this.exchange=new ServiceTokenExchange(client,config.tokenEndpoint(),config.audience(),config.clientId(),config.clientSecret(),config.maxLoginAgeSeconds(),exchangedTokenDecoder,clock,json);
  }
 
- private record Reply(int status,JsonNode body){}
+ record Reply(int status,JsonNode body){}
  private static OutcomeUnknown malformed(){return new OutcomeUnknown("malformed_response");}
 
  private Reply send(Actor actor,String method,String path,Map<String,Object> body){
@@ -106,8 +106,12 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   return new Reply(status,parsed);
  }
 
- /** Turns a non-success into a refusal or an unknown. Any code outside the contract's shape is still "no release". */
- private static RuntimeException failure(Reply r){
+ /**
+  * Turns a non-success into a refusal or an unknown. Any code outside the contract's shape is still "no release".
+  * M08's own refusal codes pass through unchanged, including interaction_review_required (the pharmacy has not reviewed the drug interaction screening of this order version)
+  * and interaction_contraindicated (an interaction in the approved list stops the order): the pharmacy screen explains each in EN/FR.
+  */
+ static RuntimeException failure(Reply r){
   String code=r.body()==null?"":r.body().path("code").asString("");
   if(r.status()>=400&&r.status()<500){
    if(r.status()==401)return new Violation("identity_denied");

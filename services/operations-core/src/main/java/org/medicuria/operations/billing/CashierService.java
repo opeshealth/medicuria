@@ -61,7 +61,28 @@ public class CashierService {
   if(!s.get("currency").equals(currency))throw BillingException.conflict("shift_currency_mismatch");
   return (UUID)s.get("shift_id");
  }
- /** Independent approver closes the shift against the counted cash; a non-zero variance needs a recorded reason. */
+ /**
+  * The cashier who owns an OPEN drawer hands it over for close-out (V442). No cash moves in or out of a SUBMITTED drawer, so the expected cash the
+  * approver counts against no longer changes. The cashier does not enter a count: the independent approver counts the cash at close.
+  */
+ public Map<String,Object> submitShift(Cmd c,UUID shiftId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  Body b=Body.of(raw==null?Map.of():raw,"expectedVersion");
+  return core.command(c,BillingCore.fingerprint("shift.submit","id",shiftId,"body",new TreeMap<>(raw==null?Map.of():raw)),()->{
+   Map<String,Object> s;
+   try{s=core.jdbc.queryForMap("SELECT * FROM medicuria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND shift_id=? FOR UPDATE",a.cell(),a.facility(),shiftId);}
+   catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
+   if(b.optMinor("expectedVersion")!=null&&b.optMinor("expectedVersion")!=((Number)s.get("version")).longValue())throw BillingException.conflict("stale_version");
+   if(!a.actor().equals(s.get("cashier_id")))throw BillingException.denied("not_shift_owner");
+   if(!"OPEN".equals(s.get("status")))throw BillingException.conflict("invalid_state");
+   long expected=expectedCash(a,shiftId,((Number)s.get("opening_float_minor")).longValue());
+   core.jdbc.update("UPDATE medicuria_operations.m19_shifts SET status='SUBMITTED',submitted_by=?,submitted_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND shift_id=?",
+    a.actor(),a.cell(),a.facility(),shiftId);
+   core.event(c,"SHIFT",shiftId,"SUBMITTED","OPEN","SUBMITTED","m19.shift.submitted",Map.of("expectedCashMinor",expected,"currency",s.get("currency").toString().trim()));
+   return Map.of("shiftId",shiftId.toString(),"status","SUBMITTED","expectedCashMinor",expected,"version",((Number)s.get("version")).longValue()+1);
+  });
+ }
+ /** Independent approver counts the cash and closes the drawer (OPEN or SUBMITTED); a non-zero variance needs a recorded reason. */
  public Map<String,Object> closeShift(Cmd c,UUID shiftId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:shift_approve");
   Body b=Body.of(raw,"countedCashMinor","varianceReason","expectedVersion");
@@ -70,14 +91,15 @@ public class CashierService {
    try{s=core.jdbc.queryForMap("SELECT * FROM medicuria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND shift_id=? FOR UPDATE",a.cell(),a.facility(),shiftId);}
    catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
    if(b.optMinor("expectedVersion")!=null&&b.optMinor("expectedVersion")!=((Number)s.get("version")).longValue())throw BillingException.conflict("stale_version");
-   if(!"OPEN".equals(s.get("status")))throw BillingException.conflict("invalid_state");
+   String from=(String)s.get("status");
+   if(!"OPEN".equals(from)&&!"SUBMITTED".equals(from))throw BillingException.conflict("invalid_state");
    if(a.actor().equals(s.get("cashier_id")))throw BillingException.denied("maker_checker_violation");
    long expected=expectedCash(a,shiftId,((Number)s.get("opening_float_minor")).longValue()),counted=b.minor("countedCashMinor"),variance=counted-expected;
    String reason=b.optText("varianceReason",240);
    if(variance!=0&&reason==null)throw BillingException.conflict("variance_reason_required");
    core.jdbc.update("UPDATE medicuria_operations.m19_shifts SET status='CLOSED',counted_cash_minor=?,expected_cash_minor=?,variance_minor=?,variance_reason=?,closed_by=?,closed_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND shift_id=?",
     counted,expected,variance,variance==0?null:reason,a.actor(),a.cell(),a.facility(),shiftId);
-   core.event(c,"SHIFT",shiftId,"CLOSED","OPEN","CLOSED","m19.shift.closed",Map.of("expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance));
+   core.event(c,"SHIFT",shiftId,"CLOSED",from,"CLOSED","m19.shift.closed",Map.of("expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance));
    return Map.of("shiftId",shiftId.toString(),"status","CLOSED","expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance);
   });
  }
@@ -85,12 +107,20 @@ public class CashierService {
   a.require("m19:read");
   return core.scoped(a,()->{
    List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT shift_id AS \"shiftId\",cashier_id AS \"cashierId\",currency,opening_float_minor AS \"openingFloatMinor\",status,opened_at AS \"openedAt\","+
-    "counted_cash_minor AS \"countedCashMinor\",expected_cash_minor AS \"expectedCashMinor\",variance_minor AS \"varianceMinor\",variance_reason AS \"varianceReason\",closed_at AS \"closedAt\",version "+
+    "counted_cash_minor AS \"countedCashMinor\",expected_cash_minor AS \"expectedCashMinor\",variance_minor AS \"varianceMinor\",variance_reason AS \"varianceReason\",closed_at AS \"closedAt\","+
+    "submitted_at AS \"submittedAt\",version "+
     "FROM medicuria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY opened_at DESC LIMIT 100",a.cell(),a.facility(),status,status);
    List<Map<String,Object>> out=new ArrayList<>();
    for(Map<String,Object> r:rows){
     Map<String,Object> m=new LinkedHashMap<>(r);
-    if("OPEN".equals(r.get("status")))m.put("expectedCashMinor",expectedCash(a,(UUID)r.get("shiftId"),((Number)r.get("openingFloatMinor")).longValue()));
+    String st=(String)r.get("status");
+    if(!"CLOSED".equals(st))m.put("expectedCashMinor",expectedCash(a,(UUID)r.get("shiftId"),((Number)r.get("openingFloatMinor")).longValue()));
+    // What this person may do with the row, so the screen offers only the step the service will accept: the owner hands the drawer over,
+    // a different person with the approval grant counts it and closes it.
+    boolean mine=a.actor().equals(r.get("cashierId"));
+    m.put("mine",mine);
+    m.put("canSubmit",mine&&"OPEN".equals(st)&&a.permissions().contains("m19:cashier"));
+    m.put("canClose",!mine&&!"CLOSED".equals(st)&&a.permissions().contains("m19:shift_approve"));
     out.add(m);
    }
    return out;
@@ -149,6 +179,63 @@ public class CashierService {
    core.scoped(a,()->{record(c,p1.paymentId(),"CHARGE",result,p1.request().amountMinor());return 0;});
   }
   return payment(a,p1.paymentId());
+ }
+ /**
+  * Split tender: one invoice paid with 2 to 4 tenders in one cashier intent. Each part is an ordinary {@link #pay} with its own business key
+  * derived from the intent's business key ({@code <businessKey>#1}, {@code #2}, ...), so a retry of the same intent never takes a part twice and a
+  * part already recorded is returned as it is. The sum of the parts is checked against the patient balance before any part is taken; each part
+  * is then checked again by {@link #pay}. A part that fails (for example a declined card) does not undo a part already confirmed: the answer
+  * lists every part with its own status and the cashier collects the rest as a new intent.
+  */
+ public Map<String,Object> payBatch(Cmd c,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  Body b=Body.of(raw,"invoiceId","businessKey","legs");
+  UUID invoiceId=b.uuid("invoiceId");String key=b.text("businessKey",100);
+  if(!(raw.get("legs") instanceof List<?> legs)||legs.size()<2||legs.size()>4)throw BillingException.bad("invalid_legs");
+  List<Map<String,Object>> parts=new ArrayList<>();long sum=0;
+  for(Object o:legs){
+   if(!(o instanceof Map<?,?> m))throw BillingException.bad("invalid_legs");
+   Map<String,Object> leg=new LinkedHashMap<>();
+   for(Map.Entry<?,?> e:m.entrySet()){if(!(e.getKey() instanceof String k))throw BillingException.bad("invalid_legs");leg.put(k,e.getValue());}
+   Body lb=Body.of(leg,"tenderCode","amountMinor","externalRef","receivedMinor");
+   lb.code("tenderCode");long amt=lb.minor("amountMinor");
+   if(amt<=0)throw BillingException.bad("invalid_amountMinor");
+   try{sum=Math.addExact(sum,amt);}catch(ArithmeticException e){throw BillingException.bad("invalid_amountMinor");}
+   parts.add(leg);
+  }
+  final long total=sum;
+  core.scoped(a,()->{
+   Map<String,Object> inv=billing.lockInvoice(a,invoiceId);
+   long recorded=0;
+   for(int n=1;n<=parts.size();n++)recorded+=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND business_key=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP','CONFIRMED')",
+    Long.class,a.cell(),a.facility(),key+"#"+n);
+   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-billing.pending(a,invoiceId);
+   // Parts of this intent already recorded are inside paid/pending: only a first attempt has to fit in the balance as a whole.
+   if(recorded==0&&total>due)throw BillingException.conflict("amount_exceeds_balance");
+   return 0;
+  });
+  List<Map<String,Object>> results=new ArrayList<>();String stopped=null;
+  for(int i=0;i<parts.size();i++){
+   Map<String,Object> leg=new LinkedHashMap<>(parts.get(i));
+   leg.put("invoiceId",invoiceId.toString());leg.put("businessKey",key+"#"+(i+1));
+   if(stopped==null){
+    UUID partCommand=UUID.nameUUIDFromBytes((c.id()+"#"+(i+1)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    try{results.add(pay(new Cmd(a,partCommand),leg));continue;}
+    catch(BillingException e){
+     if(i==0)throw e;                      // nothing was taken: the cashier sees the plain refusal
+     stopped=e.getMessage();
+    }
+   }
+   // After a refused part the remaining parts are not attempted, so the cashier never takes more than the plan they confirmed.
+   Map<String,Object> failed=new LinkedHashMap<>();
+   failed.put("tenderCode",leg.get("tenderCode"));failed.put("amountMinor",leg.get("amountMinor"));failed.put("status","NOT_TAKEN");
+   failed.put("failureCode",results.size()==i?stopped:"previous_part_refused");
+   results.add(failed);
+  }
+  Map<String,Object> out=new LinkedHashMap<>();
+  out.put("invoiceId",invoiceId.toString());out.put("legs",results);out.put("primary",results.getFirst());
+  out.put("complete",results.stream().allMatch(r->"CONFIRMED".equals(r.get("status"))));
+  return out;
  }
  /** Resolve an INITIATED / UNKNOWN_PENDING_LOOKUP payment by asking the provider; never creates a new charge. */
  public Map<String,Object> lookup(Cmd c,UUID paymentId){

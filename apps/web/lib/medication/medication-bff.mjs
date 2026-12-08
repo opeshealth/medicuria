@@ -36,19 +36,28 @@ export const VERBS=Object.freeze({
  contentReview:{method:"POST",subject:"none",cap:"medication:lifecycle",path:()=>P+"/content-review"},
  prepare:{method:"POST",subject:"patient",cap:"medication:reconcile",path:id=>P+"/patients/"+id+"/reconciliations"},
  decide:{method:"POST",subject:"reconciliation",cap:"medication:reconcile:check",path:id=>P+"/reconciliations/"+id+"/decision"},
+ // Drug-drug interaction screening (mechanism only; the content is the hospital's governed M08_INTERACTION_CONTENT). The screen is display; authorize and the pharmacy review repeat it under the lock.
+ interactionScreen:{method:"GET",subject:"order",cap:"medication:read",path:id=>P+"/orders/"+id+"/interaction-screen"},
+ // Pharmacy verification before a release ticket: acknowledge "not configured" or record a reviewed override reason. Same capability M13 uses to ask for a ticket.
+ interactionReview:{method:"POST",subject:"order",cap:"medication:release:request",path:id=>P+"/orders/"+id+"/interaction-reviews"},
  // M08-S04 settings (governed configuration): versions are proposed with an evidence reference and used only after a DIFFERENT person approves them (service maker-checker).
  configList:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/config"},
  configPropose:{method:"POST",subject:"none",cap:"medication:config:propose",path:()=>P+"/config"},
  configApprove:{method:"POST",subject:"configVersion",cap:"medication:config:approve",path:id=>P+"/config/"+configVersionPath(id)+"/approve"},
  configRetire:{method:"POST",subject:"configVersion",cap:"medication:config:approve",path:id=>P+"/config/"+configVersionPath(id)+"/retire"}
 });
-/** Browser subject "rules-3" or "policy-3" (segments allow only letters, digits and dashes) to the service path "M08_RULE_PACKAGE/3". */
-const CONFIG_SUBJECT=/^(rules|policy)-([1-9][0-9]{0,8})$/;
-const CONFIG_KINDS={rules:"M08_RULE_PACKAGE",policy:"M08_RELEASE_POLICY"};
+/** Browser subject "rules-3", "policy-3" or "interactions-3" (segments allow only letters, digits and dashes) to the service path "M08_RULE_PACKAGE/3". */
+const CONFIG_SUBJECT=/^(rules|policy|interactions)-([1-9][0-9]{0,8})$/;
+const CONFIG_KINDS={rules:"M08_RULE_PACKAGE",policy:"M08_RELEASE_POLICY",interactions:"M08_INTERACTION_CONTENT"};
 function configVersionPath(id){const m=CONFIG_SUBJECT.exec(id);return m?CONFIG_KINDS[m[1]]+"/"+m[2]:id;}
 
 const PRIORITIES=["routine","urgent","asap","stat"],ACTIONS=["HOLD","COMPLETE","DISCONTINUE","CANCEL"],SOURCES=["REPORTED","PRESCRIBED","EXTERNAL"],DISPOSITIONS=["CONTINUE","CHANGE","STOP","UNRESOLVED"],DECISIONS=["CONFIRM","REJECT"];
+/** The words a person sends to say "interaction screening is not configured: nothing was checked, I acknowledge it". */
+export const INTERACTION_ACK="SCREENING_NOT_CONFIGURED";
+const INTERACTION_SEVERITIES=["CONTRAINDICATED","MAJOR","MODERATE","MINOR"],INTERACTION_ACTIONS=["BLOCK","OVERRIDE_REQUIRED","INFORM"];
 export const VOCABULARY=Object.freeze({PRIORITIES,ACTIONS,SOURCES,DISPOSITIONS,DECISIONS});
+/** The interaction list's closed values (kept apart from VOCABULARY, whose values are single words). */
+export const INTERACTION_VOCABULARY=Object.freeze({SEVERITIES:INTERACTION_SEVERITIES,ACTIONS:INTERACTION_ACTIONS});
 const SYSTEM=/^[A-Za-z0-9][A-Za-z0-9:/_.\-]{0,199}$/,CODE=/^[A-Za-z0-9][A-Za-z0-9._\-/%{}\[\]]{0,63}$/,REASON=/^[A-Z][A-Z0-9_]{2,63}$/,DECIMAL=/^[0-9]{1,12}(\.[0-9]{1,6})?$/,INSTANT=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?Z$/;
 
 function closed(v,required,optional=[]){
@@ -85,7 +94,8 @@ export function parseBody(verb,v){
   case "draft":{const b=closed(v,ORDER_REQ,ORDER_OPT);return b&&order(b)?Object.freeze(clean(b)):null;}
   case "revise":{const b=closed(v,[...ORDER_REQ,"ifVersion"],ORDER_OPT);return b&&order(b)&&count(b.ifVersion)?Object.freeze(clean(b)):null;}
   case "assess":case "check":{const b=closed(v,["commandId","ifVersion"]);return b&&cmd(b.commandId)&&count(b.ifVersion)?Object.freeze(b):null;}
-  case "authorize":{const b=closed(v,["commandId","ifVersion","basisRevision"],["overrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&count(b.basisRevision)&&opt(b,"overrideReasonCode",reason)?Object.freeze(clean(b)):null;}
+  case "authorize":{const b=closed(v,["commandId","ifVersion","basisRevision"],["overrideReasonCode","interactionAcknowledgement","interactionOverrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&count(b.basisRevision)&&opt(b,"overrideReasonCode",reason)&&opt(b,"interactionAcknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"interactionOverrideReasonCode",reason)?Object.freeze(clean(b)):null;}
+  case "interactionReview":{const b=closed(v,["commandId","ifVersion"],["acknowledgement","overrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&opt(b,"acknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"overrideReasonCode",reason)?Object.freeze(clean(b)):null;}
   case "doses":{
    const b=closed(v,["commandId","ifVersion","scheduledTimes"]);
    if(!b||!cmd(b.commandId)||!count(b.ifVersion)||!Array.isArray(b.scheduledTimes)||b.scheduledTimes.length<1||b.scheduledTimes.length>100)return null;
@@ -111,6 +121,14 @@ export function parseBody(verb,v){
    const b=closed(v,["kind","payload","evidenceRef"]);
    if(!b||typeof b.evidenceRef!=="string"||!REF.test(b.evidenceRef))return null;
    if(b.kind==="M08_RELEASE_POLICY"){const p=closed(b.payload,["ticketTtlSeconds"]);return p&&Number.isInteger(p.ticketTtlSeconds)&&p.ticketTtlSeconds>=1&&p.ticketTtlSeconds<=86400?Object.freeze(b):null;}
+   if(b.kind==="M08_INTERACTION_CONTENT"){
+    // Shape only; the service validates again. The pairs are the hospital's reviewed interaction source: nothing is suggested or filled in here.
+    const p=closed(b.payload,["pairs","overrideReasonCodes"]);
+    if(!p||!Array.isArray(p.pairs)||p.pairs.length<1||p.pairs.length>5000||!Array.isArray(p.overrideReasonCodes)||p.overrideReasonCodes.length>64||!p.overrideReasonCodes.every(reason))return null;
+    const ids=x=>Array.isArray(x)&&x.length>=1&&x.length<=500&&x.every(cmd);
+    if(!p.pairs.every(x=>{const q=closed(x,["a","b","severity","code","action"]);return !!q&&ids(q.a)&&ids(q.b)&&INTERACTION_SEVERITIES.includes(q.severity)&&INTERACTION_ACTIONS.includes(q.action)&&reason(q.code);}))return null;
+    return Object.freeze(b);
+   }
    if(b.kind==="M08_RULE_PACKAGE"){
     const p=closed(b.payload,["requiredInputIds","rules","overrideReasonCodes"]);
     if(!p||!Array.isArray(p.requiredInputIds)||p.requiredInputIds.length<1||p.requiredInputIds.length>32||new Set(p.requiredInputIds).size!==p.requiredInputIds.length||!p.requiredInputIds.every(x=>typeof x==="string"&&/^[a-z][a-z0-9_.]{2,63}$/.test(x)))return null;

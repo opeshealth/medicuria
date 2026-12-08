@@ -33,8 +33,20 @@ test("binding endpoints exist in the M26 OpenAPI contract and are GET-only data 
   assert.match(spec, /watermark: \{type: string, enum: \[SAMPLE_ONLY\]\}/);
 });
 
-test("the nutrition BFF proxy does not expose print or sweep routes (server-to-server only)", () => {
+// PA-15 / R-W6-02: the order and tray screens show the SAMPLE ONLY print data model, so the two GET print routes are proxied. The service
+// still decides: m26:order_read or m26:delivery_read, the patient's consent purpose and the cell scope, and every model is issuable:false.
+// The expiry sweep is proxied for one permission-checked action on the orders screen (m26:order_expire, checked by the service); there is
+// no server scheduler for it yet. Nothing else print- or sweep-shaped may be added.
+test("the nutrition BFF proxy exposes exactly the two GET print models and the permission-checked expiry sweep", async () => {
   const policy = read("apps/web/lib/nutrition/proxy-policy.ts");
-  assert.ok(!/expiry-sweep/.test(policy));
-  assert.ok(!/print/.test(policy));
+  const {isAllowed} = await import("../apps/web/lib/nutrition/proxy-policy.ts");
+  const U = "11111111-1111-4111-8111-111111111111";
+  assert.equal((policy.match(/print\//g) ?? []).length, 2);
+  assert.equal((policy.match(/expiry-sweep/g) ?? []).length, 1);
+  for (const r of ["print/orders/" + U, "print/trays/" + U]) { assert.ok(isAllowed("GET", r), r); assert.ok(!isAllowed("POST", r), r); }
+  assert.ok(isAllowed("POST", "orders/expiry-sweep") && !isAllowed("GET", "orders/expiry-sweep"));
+  for (const r of ["print/orders/x", "print/labels/" + U, "print/orders/" + U + "/issue"]) assert.ok(!isAllowed("GET", r) && !isAllowed("POST", r), r);
+  const orders = read("apps/web/components/nutrition/Orders.tsx");
+  assert.match(orders, /need=\{M26\.orderExpire\}[\s\S]{0,400}"orders\/expiry-sweep"/);
+  assert.match(read("services/nutrition-core/src/main/java/org/medicuria/nutrition/OrderService.java"), /a\.require\(Perm\.ORDER_EXPIRE\)/);
 });

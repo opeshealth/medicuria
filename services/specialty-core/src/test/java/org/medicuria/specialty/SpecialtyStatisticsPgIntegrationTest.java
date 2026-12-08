@@ -26,7 +26,7 @@ class SpecialtyStatisticsPgIntegrationTest{
  static final UUID CLIN=UUID.fromString("17400000-0000-4000-8000-000000000012");
  static final UUID NURSE=UUID.fromString("17400000-0000-4000-8000-000000000013");
  static final UUID STATISTICIAN=UUID.fromString("17400000-0000-4000-8000-000000000014");
- JdbcTemplate admin;SpecialtyStore store;SpecialtyStatistics statistics;
+ JdbcTemplate admin,runtimeJdbc;SpecialtyStore store;SpecialtyStatistics statistics;
  static UUID key(){return UUID.randomUUID();}
  @SuppressWarnings("unchecked") static UUID id(Reply r){return UUID.fromString((String)((Map<String,Object>)r.body()).get("id"));}
  static Actor actor(UUID id,String...p){return new Actor(id,CELL,FAC,Set.of(p));}
@@ -45,6 +45,7 @@ class SpecialtyStatisticsPgIntegrationTest{
   var jdbc=new JdbcTemplate(rt);
   store=new SpecialtyStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(rt),(actor,patient)->true,"medicuria_specialty_runtime");
   statistics=new SpecialtyStatistics(store,jdbc,Clock.systemUTC());
+  runtimeJdbc=jdbc;
  }
  UUID configure(String pkg){
   var mk=actor(MAKER,"m17:configure");var ck=actor(CHECKER,"m17:approve_config");
@@ -184,5 +185,53 @@ class SpecialtyStatisticsPgIntegrationTest{
   assertEquals("1",value(read(statistician),"specialty.episodes_started",Map.of()));
   var elsewhere=read(new Actor(STATISTICIAN,CELL,FAC_OTHER,Set.of(SpecialtyStatistics.PERMISSION)));
   assertEquals("0",value(elsewhere,"specialty.episodes_started",Map.of()));assertEquals("0",value(elsewhere,"specialty.episodes_open",Map.of()));
+ }
+
+ // ------------------------------------------------------------------ the hospital's antenatal contact purposes (V107)
+ static SpecialtyStatisticsSettings.Change change(Object value,long version){
+  return new SpecialtyStatisticsSettings.Change(value,version,"Synthetic board decision",UUID.randomUUID());
+ }
+ static String problem(Runnable r){return assertThrows(Problem.class,r::run).code;}
+ @Test void antenatalContactsAreNumberedOnceTheHospitalListsWhichPurposesTheyAre(){
+  UUID obgyn=configure("OBGYN");
+  LocalDate today=LocalDate.now(ZoneOffset.UTC);
+  var clin=actor(CLIN,"m17:followup");
+  UUID episode=enrol(obgyn,"OBGYN",today.minusDays(3));treat(episode);
+  for(String purpose:List.of("SYNTH_CONTACT","SYNTH_VISIT","REVIEW","SYNTH_CONTACT")){
+   UUID f=id(store.scheduleFollowup(clin,key(),episode,new FollowupRequest(today.minusDays(2),purpose)));
+   store.resolveFollowup(clin,key(),f,new ResolveRequest("COMPLETED"));
+  }
+  UUID missed=id(store.scheduleFollowup(clin,key(),episode,new FollowupRequest(today.minusDays(1),"SYNTH_CONTACT")));
+  store.resolveFollowup(clin,key(),missed,new ResolveRequest("MISSED"));
+  var statistician=actor(STATISTICIAN,SpecialtyStatistics.PERMISSION);
+  var before=read(statistician);
+  assertTrue(list(before,"notCaptured").stream().anyMatch(g->"specialty.antenatal_contact_number".equals(g.get("key"))&&"NEEDS_HOSPITAL_DEFINITION".equals(g.get("reason"))));
+  assertTrue(list(before,"indicators").stream().noneMatch(i->"specialty.antenatal_contacts_by_number".equals(i.get("key"))));
+
+  var s=new SpecialtyStatisticsSettings(store,runtimeJdbc,JsonMapper.builder().build());
+  var configurer=actor(MAKER,SpecialtyStatisticsSettings.EDIT);
+  assertEquals(0L,s.view(statistician,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES).get("version"));
+  assertEquals(Boolean.FALSE,s.view(statistician,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES).get("canEdit"));
+  assertEquals("permission_denied",problem(()->s.view(actor(CLIN,"m17:read"),SpecialtyStatisticsSettings.ANTENATAL_PURPOSES)));
+  assertEquals("permission_denied",problem(()->s.change(statistician,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES,change(List.of("SYNTH_CONTACT"),0))));
+  assertEquals("permission_denied",problem(()->s.change(actor(CHECKER,"m17:approve_config"),SpecialtyStatisticsSettings.ANTENATAL_PURPOSES,change(List.of("SYNTH_CONTACT"),0))));
+  assertEquals("invalid_setting_value",problem(()->s.change(configurer,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES,change(List.of("not a code"),0))));
+  assertEquals("stale_version",problem(()->s.change(configurer,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES,change(List.of("SYNTH_CONTACT"),2))));
+  assertEquals(1L,s.change(configurer,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES,change(List.of("SYNTH_CONTACT"),0)).get("version"));
+  assertEquals(2L,s.change(configurer,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES,change(List.of("SYNTH_CONTACT","SYNTH_VISIT"),1)).get("version"));
+
+  var after=read(statistician);
+  assertTrue(list(after,"notCaptured").stream().noneMatch(g->"specialty.antenatal_contact_number".equals(g.get("key"))));
+  assertEquals("3",value(after,"specialty.antenatal_contacts_by_number",Map.of()),"REVIEW is not listed and the missed contact is not a contact");
+  assertEquals("3",value(after,"specialty.antenatal_contacts_by_number",Map.of("service","OBGYN")));
+  for(String rank:List.of("1","2","3"))assertEquals("1",value(after,"specialty.antenatal_contacts_by_number",Map.of("rank",rank)),"listed purposes are numbered together: "+rank);
+  assertTrue(list(after,"rows").stream().noneMatch(r->"specialty.antenatal_contacts_by_number".equals(r.get("indicator"))&&Map.of("rank","4").equals(r.get("breakdown"))));
+  assertEquals("4",value(after,"specialty.followups_completed_by_rank",Map.of()),"the rank figure is unchanged");
+
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("UPDATE medicuria_specialty.statistics_settings SET reason='changed later' WHERE cell_id=?",CELL));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_specialty.statistics_settings WHERE cell_id=?",CELL));
+  assertEquals(Boolean.FALSE,runtimeJdbc.queryForObject("SELECT has_table_privilege('medicuria_specialty.statistics_settings','UPDATE') OR has_table_privilege('medicuria_specialty.statistics_settings','DELETE')",Boolean.class));
+  var elsewhere=read(new Actor(STATISTICIAN,CELL,FAC_OTHER,Set.of(SpecialtyStatistics.PERMISSION)));
+  assertTrue(list(elsewhere,"notCaptured").stream().anyMatch(g->"specialty.antenatal_contact_number".equals(g.get("key"))),"another facility keeps its own (unset) list");
  }
 }

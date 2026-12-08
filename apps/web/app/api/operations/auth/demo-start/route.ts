@@ -27,7 +27,7 @@ export async function POST(request:NextRequest){
    response.cookies.set(OPS_COOKIE.demoRole,role.id,opsCookieOptions({maxAge:300}));
    return response;
   }
-  const response=await opsBeginLogin(role.persona);
+  const response=await opsBeginLogin(role.persona,role.id);
   response.cookies.set(OPS_COOKIE.demoRole,role.id,opsCookieOptions({maxAge:300}));
   return response;
  }catch{return operationsSignInError(request,503,"operations_identity_unavailable");}

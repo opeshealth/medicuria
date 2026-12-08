@@ -49,6 +49,8 @@ Inside one transaction clinical-core locks the safety row, then the order, reads
 
 Quantity accounting is per order: consumed tickets plus live unexpired tickets plus this request must not exceed the order's dispense quantity. Expired tickets and denied tickets release their share.
 
+Drug interaction review (added 2026-12-08, additive): before a ticket is issued, the order version as it is now is screened against the patient's other AUTHORIZED or HELD orders using only the hospital's ACTIVE `M08_INTERACTION_CONTENT` (maker/checker governed; ships empty). A CLEAR screening needs nothing more. Otherwise the pharmacy must have recorded a review of this exact order version, against the same content version and the same findings, through `POST /orders/{orderId}/interaction-reviews` (capability `medication:release:request`; body `commandId`, `ifVersion`, optional `acknowledgement` = `SCREENING_NOT_CONFIGURED` when no list is approved, optional `overrideReasonCode` from the list's approved reasons). Without it issue refuses `409 interaction_review_required`. A finding whose action is BLOCK refuses `409 interaction_contraindicated` and can never be released. `GET /orders/{orderId}/interaction-screen` (capability `medication:read`) shows the current screening and the latest pharmacy review. M13 passes both codes through unchanged.
+
 ### 4.2 Consume (22.2 step 4, the serialization point)
 `POST /release-tickets/{ticketId}/consume`, capability `medication:release:consume`
 ```
@@ -118,7 +120,7 @@ M13 consumes these through an inbox with dedup atomic with local effects. `stop_
 | 401 | `authentication_required` |
 | 403 | `permission_denied`, `forbidden` |
 | 404 | `not_found` |
-| 409 | `command_id_reused`, `patient_merged`, `dispense_already_ticketed`, `order_not_active`, `order_version_changed`, `order_review_required`, `safety_inputs_incomplete`, `release_quantity_exceeded`, `ticket_binding_mismatch`, `ticket_already_decided`, `no_authorized_decision`, `no_open_stop` |
+| 409 | `command_id_reused`, `patient_merged`, `dispense_already_ticketed`, `order_not_active`, `order_version_changed`, `order_review_required`, `safety_inputs_incomplete`, `release_quantity_exceeded`, `ticket_binding_mismatch`, `ticket_already_decided`, `no_authorized_decision`, `no_open_stop`, `interaction_review_required`, `interaction_contraindicated` |
 | 422 | `invalid_quantity`, `unit_mismatch`, `quantity_exceeds_ticket` |
 | 503 | `module_not_authorized`, `release_policy_unconfigured`, `rule_package_unconfigured`, `safety_registry_unconfigured`, `lock_timeout`, `serialization_conflict`, `unavailable` |
 
@@ -130,6 +132,7 @@ Any code not listed must be treated as "no release".
 | Ticket lifetime (`M08_RELEASE_POLICY.ticketTtlSeconds`). The 60 seconds in architecture 22.2 is a proposal for clinical review and is not shipped | clinical safety lead | `503 release_policy_unconfigured` |
 | Rule package | prescribing lead | `503 rule_package_unconfigured` |
 | Safety input registry | safety platform content owner | `503 safety_registry_unconfigured` |
+| Drug interaction list (`M08_INTERACTION_CONTENT`) | prescribing lead and pharmacy lead | Screening is NOT_CONFIGURED: nothing is checked, the prescriber and the pharmacist must acknowledge that, and issue needs the pharmacy's acknowledged review (`409 interaction_review_required`) |
 
 The unconfirmed-consumption exception and its escalation (architecture 22.2, proposed 60 seconds and 5 minutes) are M13 operational behaviour on configuration M13 owns; they are not in this contract.
 

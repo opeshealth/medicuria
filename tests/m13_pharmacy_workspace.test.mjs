@@ -15,7 +15,7 @@ function load(relative){
  if(name==="react"||name.startsWith("react/"))return appRequire(name);
  if(name==="next/link")return {__esModule:true,default:({children,...props})=>React.createElement("a",props,children)};
  if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
- if(name.startsWith(".")&&!path.extname(name)){const target=path.resolve(path.dirname(file),name);return load(path.relative(repository,target+(existsSync(target+".ts")?".ts":".tsx")));}
+ if(name.startsWith(".")&&!path.extname(name)){const target=path.resolve(path.dirname(file),name);const found=[".ts",".tsx","/index.ts","/index.tsx"].map(x=>target+x).find(x=>existsSync(x))??target+".tsx";return load(path.relative(repository,found));}
  return from(name);};
  const expose=relative.endsWith("PharmacyWorkbench.tsx")?";module.exports.fixtureNavigation={stashDispense,takeDispense};":"";
  new Function("require","module","exports",compiled+expose)(localRequire,module,module.exports);return module.exports;
@@ -50,6 +50,7 @@ test("release uncertainty and backend authorisation remain the action authority"
 });
 test("pharmacy typography and responsive controls use v2.2 clinical typography",()=>{
  assert.match(css,/var\(--type-page-title\)/);assert.match(css,/var\(--type-label\)/);assert.match(css,/@media\(max-width:767px\)/);assert.match(css,/var\(--control-height-touch\)/);assert.match(css,/content:attr\(data-label\)/);
- assert.doesNotMatch(css,/box-shadow|gradient|glow|#[0-9a-fA-F]{3,8}\b|[0-9]rem|[3-9]px|[0-9]{2}px(?!\))/,"flat, and sizes and colours only from the shared tokens");
+ // Breakpoints in @media conditions are layout widths, not sizes or colours: they are left out of the token check.
+ assert.doesNotMatch(css.replace(/@media\([^)]*\)/g,""),/box-shadow|gradient|glow|#[0-9a-fA-F]{3,8}\b|[0-9]rem|[3-9]px|[0-9]{2}px(?!\))/,"flat, and sizes and colours only from the shared tokens");
  assert.match(source,/File de dispensation/);assert.match(source,/Continuer vers la remise/);
 });

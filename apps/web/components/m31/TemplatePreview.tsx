@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {Check,Monitor,Printer,Smartphone,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
@@ -11,7 +12,7 @@ import {CheckField,FacilityDateTimeInput,Field} from "../dashboards/kit";
 import {UnreadList} from "../app-shell/ListRead";
 import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} from "../../lib/m31/template-designer";
 import type {Item,PreviewMode,Strings,StoredDefinition,TemplateField} from "../../lib/m31/template-designer";
-import {OperationsError,TemplateFrame,TemplateList,call,message,useLocale,useTemplates} from "./TemplateFrame";
+import {OperationsError,TemplateFrame,TemplateList,call,callOnce,message,useLocale,useTemplates} from "./TemplateFrame";
 
 export function PreviewField({field,lang,value,onChange,idPrefix}:{field:TemplateField;lang:"en"|"fr";value:string;onChange:(v:string)=>void;idPrefix:string}){
  const id=idPrefix+field.key,label=field.label[lang],required=!!field.required;
@@ -42,7 +43,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
  const open=async(item:Item)=>{
   setSelected(item);setStored(null);setSample({});setSeen(new Set(["desktop"]));setMode("desktop");setNotice("");setDefinitionState("reading");
   try{setStored(await call<StoredDefinition>("M31/templates/"+item.id+"/definition"));setDefinitionState("ok");}
-  catch(e){if(e instanceof OperationsError&&e.status===404)setDefinitionState("ok");else{setDefinitionState({status:e instanceof OperationsError?e.status:0,code:message(e)});setNotice(message(e));}}
+  catch(e){if(e instanceof OperationsError&&e.status===404)setDefinitionState("ok");else{setDefinitionState({status:e instanceof OperationsError?e.status:0,code:e instanceof Error?e.message:""});setNotice(message(e));}}
  };
  const show=(m:PreviewMode)=>{setMode(m);setSeen(old=>new Set([...old,m]));};
  const action=selected?nextAction(selected.status):null;
@@ -50,7 +51,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
  const decide=async()=>{
   if(!selected||!action)return;
   setBusy(true);setNotice("");
-  try{await call("M31/items/"+selected.id+"/transitions",{method:"POST",body:{action,expectedVersion:selected.version,commandId:crypto.randomUUID(),fields:{}}});
+  try{await callOnce("M31/items/"+selected.id+"/transitions",{method:"POST",body:{action,expectedVersion:selected.version,commandId:uuidV4(),fields:{}}});
    setPending(false);setNotice(t.done);await load();}
   catch(e){setPending(false);setNotice(t.failed+message(e));}finally{setBusy(false);}
  };

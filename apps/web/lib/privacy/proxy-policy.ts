@@ -15,16 +15,19 @@ const transitions:Record<string,string[]>={
  "legal-holds":["release"],
  "erasure-requests":["review","fulfil"]
 };
-// M32-S03 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. Settings are not proxied here.
+// M32-S03 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. The evidence
+// settings are read, proposed, and approved or rejected by a different person (PA-05/PA-07; the service refuses the proposer).
 const evidenceAction=new RegExp("^evidence/requests/"+id+"/(?:decision|revocation)$");
+const evidenceSettingWrite=/^evidence\/settings\/(?:issuers|max_validity_days)(?:\/[1-9][0-9]{0,8}\/decision)?$/;
 export const EVIDENCE_STATES=["PENDING","ISSUED","REJECTED","REVOKED"];
 export function safeSegments(parts:unknown):parts is string[]{
- return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length===4&&parts[0]==="evidence"))&&
+ return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length<=5&&parts[0]==="evidence"))&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function isAllowed(method:"GET"|"POST",path:string){
  if(path==="evidence/requests")return true;
- if(method==="POST"&&evidenceAction.test(path))return true;
+ if(method==="GET"&&path==="evidence/settings")return true;
+ if(method==="POST"&&(evidenceAction.test(path)||evidenceSettingWrite.test(path)))return true;
  if(method==="GET")return (COLLECTIONS as readonly string[]).includes(path)||
   path==="authorization/evaluate"||path==="disclosure-accounting";
  if(creatable.includes(path)||path==="directives/expire-due")return true;

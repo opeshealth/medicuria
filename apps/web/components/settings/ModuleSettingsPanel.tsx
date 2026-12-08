@@ -1,28 +1,38 @@
 "use client";
-import {Plus,RefreshCw,Save,Trash2} from "lucide-react";
+import {uuidV4} from "../../lib/uuid";
+import {Plus,RefreshCw,Save,Trash2,UsersRound} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {checkedValue,codeRule,parseCodes,readSettings,saveSetting,showCodes,type Code,type Setting,type SettingsView,type Value} from "../../lib/settings/client";
+import {checkedPayers,checkedValue,codeRule,parseAmounts,parseCodes,parseWholeNumbers,payerProblem,readSettings,saveSetting,showCodes,showPayers,showWholeNumbers,
+ type Code,type PayerCategory,type Setting,type SettingsView,type Value} from "../../lib/settings/client";
 import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,StateMessage} from "../dashboards/kit";
 import styles from "./settings.module.css";
 
 type Lang="en"|"fr";
 const TEXT={
- en:{title:"Hospital settings",intro:"Each change applies to this hospital at once and is recorded with your name and reason.",loading:"Loading settings",
+ en:{title:"Hospital settings",intro:"Each change is recorded with your name and reason. Most settings apply to this hospital at once; a setting marked “Needs a second person” applies only after a second, independent person approves it.",governed:"Needs a second person",proposed:"Proposed. It applies after a second, independent person approves it.",confirmGoverned:"{name}: {from} → {to}. This is a proposal: it applies to this hospital only after a second, independent person approves it. It is recorded with your name and reason.",loading:"Loading settings",
   retry:"Try again",unavailable:"Settings are not available now.",denied:"Your role cannot view these settings.",readOnly:"Your role can view these settings, not change them.",
   shipped:"Default",range:"Allowed",list:"Codes use capital letters, digits and underscores. Both names are required.",locked:"These codes must stay",code:"Code",en:"Name in English",fr:"Name in French",add:"Add entry",remove:"Remove",entry:"Entry",
   badCode:"Use capital letters, digits or underscores, starting with a letter, with no duplicate.",badName:"Enter a name without the | sign.",badNumber:"Enter a whole number in the allowed range.",badReason:"Give a reason of at least 5 characters.",reason:"Reason for the change (5 to 300 characters)",
   save:"Save",saved:"Saved.",changed:"Changed, not saved",confirm:"Save this change?",confirmBody:"{name}: {from} → {to}. It applies to this hospital at once and is recorded with your name and reason.",cancel:"Cancel",invalid:"Check the value and the reason.",stale:"Another person changed this setting. The latest value is shown; check it and save again.",
   order:"The warning or first value must not be higher than the critical or longest value.",failed:"Not saved. You can try again.",
   ownCodes:"Codes as the hospital writes them: letters, digits, dots, underscores or hyphens. Both names are required.",badOwnCode:"Use the allowed characters only, with no duplicate.",
-  badText:"Use at most {max} characters, in the form shown.",textRule:"At most {max} characters. Leave empty if not used.",badChoice:"Choose one of the options.",choose:"Choose",empty:"Not set"},
- fr:{title:"Paramètres de l'hôpital",intro:"Chaque modification s'applique aussitôt à cet hôpital et est enregistrée avec votre nom et le motif.",loading:"Chargement des paramètres",
+  badText:"Use at most {max} characters, in the form shown.",textRule:"At most {max} characters. Leave empty if not used.",badChoice:"Choose one of the options.",choose:"Choose",empty:"Not set",
+  numbersRule:"1 to {n} whole numbers from {min} to {max}, each larger than the one before, separated by commas.",
+  amountsRule:"1 to {n} different amounts in the smallest currency unit (for example cents), from {min} to {max}, separated by commas. Not set until the hospital enters its own.",badAmounts:"Enter 1 to {n} different whole amounts in the allowed range, separated by commas.",badNumbers:"Enter 1 to {n} whole numbers in the allowed range, each larger than the one before.",
+  payersRule:"One entry per third-party payer: the payer reference and the hospital's category code (capital letters, digits and underscores). Not allowed as a category: {reserved}. With no entry, every payer is shown as not mapped.",
+  payer:"Payer reference",category:"Category code",badPayer:"Enter the payer reference once, without the | sign (at most 120 characters).",badCategory:"Use capital letters, digits or underscores, starting with a letter, not a reserved name."},
+ fr:{title:"Paramètres de l'hôpital",intro:"Chaque modification est enregistrée avec votre nom et le motif. La plupart des paramètres s'appliquent aussitôt à cet hôpital ; un paramètre marqué « Nécessite une seconde personne » ne s'applique qu'après l'approbation d'une seconde personne, indépendante.",governed:"Nécessite une seconde personne",proposed:"Proposé. Il s'applique après l'approbation d'une seconde personne, indépendante.",confirmGoverned:"{name} : {from} → {to}. Il s'agit d'une proposition : elle ne s'applique à cet hôpital qu'après l'approbation d'une seconde personne, indépendante. Elle est enregistrée avec votre nom et le motif.",loading:"Chargement des paramètres",
   retry:"Réessayer",unavailable:"Les paramètres ne sont pas disponibles.",denied:"Votre rôle ne permet pas de voir ces paramètres.",readOnly:"Votre rôle permet de voir ces paramètres, pas de les modifier.",
   shipped:"Valeur par défaut",range:"Autorisé",list:"Les codes utilisent des majuscules, des chiffres et le tiret bas. Les deux noms sont obligatoires.",locked:"Ces codes doivent rester",code:"Code",en:"Nom en anglais",fr:"Nom en français",add:"Ajouter une entrée",remove:"Retirer",entry:"Entrée",
   badCode:"Utilisez des majuscules, des chiffres ou le tiret bas, en commençant par une lettre, sans doublon.",badName:"Saisissez un nom sans le signe |.",badNumber:"Saisissez un nombre entier dans la plage autorisée.",badReason:"Indiquez un motif d’au moins 5 caractères.",reason:"Motif de la modification (5 à 300 caractères)",
   save:"Enregistrer",saved:"Enregistré.",changed:"Modifié, non enregistré",confirm:"Enregistrer cette modification ?",confirmBody:"{name} : {from} → {to}. Elle s'applique aussitôt à cet hôpital et est enregistrée avec votre nom et le motif.",cancel:"Annuler",invalid:"Vérifiez la valeur et le motif.",stale:"Une autre personne a modifié ce paramètre. La dernière valeur est affichée ; vérifiez-la puis enregistrez.",
   order:"La valeur d'alerte ou la première valeur ne doit pas dépasser la valeur critique ou maximale.",failed:"Non enregistré. Vous pouvez réessayer.",
   ownCodes:"Codes tels que l'hôpital les écrit : lettres, chiffres, points, tirets bas ou tirets. Les deux noms sont obligatoires.",badOwnCode:"Utilisez uniquement les caractères autorisés, sans doublon.",
-  badText:"Utilisez au plus {max} caractères, dans la forme indiquée.",textRule:"Au plus {max} caractères. Laissez vide si non utilisé.",badChoice:"Choisissez une des options.",choose:"Choisir",empty:"Non défini"}
+  badText:"Utilisez au plus {max} caractères, dans la forme indiquée.",textRule:"Au plus {max} caractères. Laissez vide si non utilisé.",badChoice:"Choisissez une des options.",choose:"Choisir",empty:"Non défini",
+  numbersRule:"De 1 à {n} nombres entiers de {min} à {max}, chacun plus grand que le précédent, séparés par des virgules.",
+  amountsRule:"De 1 à {n} montants différents dans la plus petite unité monétaire (par exemple les centimes), de {min} à {max}, séparés par des virgules. Non défini tant que l'hôpital n'a pas saisi les siens.",badAmounts:"Saisissez de 1 à {n} montants entiers différents dans la plage autorisée, séparés par des virgules.",badNumbers:"Saisissez de 1 à {n} nombres entiers dans la plage autorisée, chacun plus grand que le précédent.",
+  payersRule:"Une entrée par tiers payant : la référence du payeur et le code de catégorie de l'hôpital (majuscules, chiffres et tiret bas). Interdits comme catégorie : {reserved}. Sans entrée, chaque payeur est affiché comme non classé.",
+  payer:"Référence du payeur",category:"Code de catégorie",badPayer:"Saisissez la référence du payeur une seule fois, sans le signe | (au plus 120 caractères).",badCategory:"Utilisez des majuscules, des chiffres ou le tiret bas, en commençant par une lettre, sans nom réservé."}
 } as const;
 
 /** Settings of one module inside its own screen. The service decides who may read or change them. */
@@ -50,26 +60,40 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
   </>}
  </details>;
 }
-function shown(value:Value,lang:Lang){return typeof value==="number"?String(value):typeof value==="string"?(value||TEXT[lang].empty):value.length?value.map(x=>x[lang]).join(", "):TEXT[lang].empty;}
+function shown(value:Value,lang:Lang){
+ if(value===null||value===undefined)return TEXT[lang].empty;
+ if(typeof value==="number")return String(value);
+ if(typeof value==="string")return value||TEXT[lang].empty;
+ if(!value.length)return TEXT[lang].empty;
+ const first=value[0];
+ if(typeof first==="number")return showWholeNumbers(value as number[]);
+ return "payer" in first?showPayers(value as PayerCategory[]):(value as Code[]).map(x=>x[lang]).join(", ");
+}
 function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:string;lang:Lang;setting:Setting;canEdit:boolean;onView:(v:SettingsView)=>void;reload:()=>Promise<void>;notice:string;setNotice:(n:string)=>void}){
  const t=TEXT[lang];
- const list=s.type==="CODES";
+ const list=s.type==="CODES",payers=s.type==="PAYER_CATEGORIES",amounts=s.type==="AMOUNTS",numbers=s.type==="WHOLE_NUMBERS"||amounts;
  // A hospital's own list (its ward codes, for example) is written as the hospital writes it; a list of capital-letter codes is typed in capitals.
  const rule=codeRule(s),own=Boolean(s.pattern)&&s.pattern!.replace(/^\^|\$$/g,"")!=="[A-Z][A-Z0-9_]+",fewest=s.minEntries??1;
- const [number,setNumber]=useState(list?"":String(s.value));
+ const [number,setNumber]=useState(list||payers?"":numbers?showWholeNumbers(s.value as number[]|null):String(s.value));
  const [entries,setEntries]=useState<Code[]>(list?s.value as Code[]:[]);
+ const [pairs,setPairs]=useState<PayerCategory[]>(payers?s.value as PayerCategory[]:[]);
  const [reason,setReason]=useState("");
  const [busy,setBusy]=useState(false);const [tried,setTried]=useState(false);const [asking,setAsking]=useState(false);
  const attempt=useRef<{content:string;id:string}|null>(null);
  const label=lang==="fr"?s.labelFr:s.labelEn;
- const dirty=list?showCodes(entries)!==showCodes(s.value as Code[]):number!==String(s.value);
- const value=list?parseCodes(showCodes(entries),rule,fewest===0):checkedValue(s,number);
+ // A governed setting (two-person rule) carries its open proposal, or null: saving only proposes the change.
+ const governed="proposal" in s;
+ const reserved=s.reserved??[],most=s.maxEntries??6;
+ const dirty=list?showCodes(entries)!==showCodes(s.value as Code[]):payers?JSON.stringify(pairs)!==JSON.stringify(s.value):
+  numbers?number!==showWholeNumbers(s.value as number[]|null):number!==String(s.value);
+ const value:Value|null=list?parseCodes(showCodes(entries),rule,fewest===0):payers?checkedPayers(s,pairs):amounts?parseAmounts(s,number):numbers?parseWholeNumbers(s,number):checkedValue(s,number);
  const codeError=(x:Code,i:number)=>!rule.test(x.code)||x.code.length<s.min||x.code.length>s.max||entries.findIndex(y=>y.code===x.code)!==i?(own?t.badOwnCode:t.badCode):null;
  const nameError=(name:string)=>!name.trim()||name.includes("|")||name.trim().length>80?t.badName:null;
- const valueOk=value!==null&&(!Array.isArray(value)||
-  entries.every((x,i)=>!codeError(x,i)&&!nameError(x.en)&&!nameError(x.fr))&&s.locked.every(c=>value.some(x=>x.code===c)));
+ const valueOk=value!==null&&(!list||
+  entries.every((x,i)=>!codeError(x,i)&&!nameError(x.en)&&!nameError(x.fr))&&s.locked.every(c=>(value as Code[]).some(x=>x.code===c)));
  const reasonOk=reason.trim().length>=5;
  const change=(i:number,part:Partial<Code>)=>setEntries(old=>old.map((x,n)=>n===i?{...x,...part}:x));
+ const changePair=(i:number,part:Partial<PayerCategory>)=>setPairs(old=>old.map((x,n)=>n===i?{...x,...part}:x));
  const ask=()=>{
   setTried(true);
   if(value===null||!valueOk||!reasonOk){setNotice(t.invalid);return;}
@@ -79,23 +103,34 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
   setAsking(false);
   if(value===null||!valueOk||!reasonOk)return;
   const content=JSON.stringify([value,s.version,reason.trim()]);
-  if(attempt.current?.content!==content)attempt.current={content,id:crypto.randomUUID()};
+  if(attempt.current?.content!==content)attempt.current={content,id:uuidV4()};
   setBusy(true);setNotice("");
   const r=await saveSetting(base,s.key,value,s.version,reason.trim(),attempt.current.id);
   setBusy(false);
-  if(r.ok){setNotice(t.saved);onView(r.view);return;}
+  if(r.ok){setNotice(governed?t.proposed:t.saved);onView(r.view);return;}
   if(r.code==="stale_version"){setNotice(t.stale);await reload();return;}
   setNotice(r.code==="setting_order_invalid"?t.order:r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:t.failed);
  };
  const off=!canEdit||busy;
  const textRule=t.textRule.replace("{max}",String(s.max));
- const rules=list?(own?t.ownCodes:t.list)+(s.locked.length?" "+t.locked+": "+s.locked.join(", ")+".":""):s.type==="TEXT"?textRule:s.type==="CHOICE"?t.range+": "+(s.options??[]).join(", ")+".":t.range+": "+s.min+" – "+s.max+".";
+ const numbersRule=(amounts?t.amountsRule:t.numbersRule).replace("{n}",String(most)).replace("{min}",String(s.min)).replace("{max}",String(s.max));
+ const rules=list?(own?t.ownCodes:t.list)+(s.locked.length?" "+t.locked+": "+s.locked.join(", ")+".":""):s.type==="TEXT"?textRule:s.type==="CHOICE"?t.range+": "+(s.options??[]).join(", ")+".":
+  numbers?numbersRule:payers?t.payersRule.replace("{reserved}",reserved.join(", ")):t.range+": "+s.min+" – "+s.max+".";
  const standard=t.shipped+": "+shown(s.default,lang)+". "+rules;
- const saved=notice===t.saved||notice===t.stale;
+ const saved=notice===t.saved||notice===t.proposed||notice===t.stale;
  return <form className={"form-stack "+styles.row} noValidate onSubmit={e=>{e.preventDefault();ask();}}>
   <FormSection legend={label} note={standard}>
+   {governed&&<Badge tone="info" icon={UsersRound}>{t.governed}</Badge>}
    {s.type==="INTEGER"&&<Field label={label} lang={lang} required hint={t.range+": "+s.min+" – "+s.max} error={tried&&!valueOk?t.badNumber:null}>
     <input type="text" inputMode="numeric" autoComplete="off" value={number} disabled={off} onChange={e=>setNumber(e.target.value)}/></Field>}
+   {numbers&&<Field label={label} lang={lang} required hint={numbersRule} error={tried&&!valueOk?(amounts?t.badAmounts:t.badNumbers).replace("{n}",String(most)):null}>
+    <input type="text" inputMode="numeric" autoComplete="off" spellCheck={false} value={number} disabled={off} onChange={e=>setNumber(e.target.value)}/></Field>}
+   {payers&&pairs.map((x,i)=>{const p=tried?payerProblem(pairs,i,reserved):null;return <div key={i} className={styles.entry} role="group" aria-label={t.entry+" "+(i+1)}>
+    <Field label={t.payer} lang={lang} required error={p==="payer"?t.badPayer:null}><input value={x.payer} maxLength={120} disabled={off} autoComplete="off" spellCheck={false} onChange={e=>changePair(i,{payer:e.target.value})}/></Field>
+    <Field label={t.category} lang={lang} required error={p==="category"?t.badCategory:null}><input value={x.category} maxLength={40} disabled={off} autoComplete="off" spellCheck={false} onChange={e=>changePair(i,{category:e.target.value.toUpperCase()})}/></Field>
+    {canEdit&&<button type="button" className={"button-secondary "+styles.remove} disabled={busy} aria-label={t.remove+": "+(x.payer||t.entry+" "+(i+1))} onClick={()=>setPairs(old=>old.filter((_,n)=>n!==i))}><Trash2 aria-hidden="true"/>{t.remove}</button>}
+   </div>;})}
+   {payers&&canEdit&&pairs.length<s.max&&<button type="button" className={"button-secondary "+styles.add} disabled={busy} onClick={()=>setPairs(old=>[...old,{payer:"",category:""}])}><Plus aria-hidden="true"/>{t.add}</button>}
    {s.type==="TEXT"&&<Field label={label} lang={lang} hint={textRule} error={tried&&!valueOk?t.badText.replace("{max}",String(s.max)):null}>
     <input type="text" autoComplete="off" spellCheck={false} maxLength={s.max} value={number} disabled={off} onChange={e=>setNumber(e.target.value)}/></Field>}
    {s.type==="CHOICE"&&<Field label={label} lang={lang} required error={tried&&!valueOk?t.badChoice:null}>
@@ -115,7 +150,7 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
   {canEdit&&dirty&&<Badge tone="warning">{t.changed}</Badge>}
   {canEdit&&dirty&&<FormActions primary={t.save} icon={<Save aria-hidden="true"/>} busy={busy}/>}
   <ConfirmDialog open={asking} lang={lang} tone="primary" title={t.confirm} confirmLabel={t.save} cancelLabel={t.cancel}
-   message={t.confirmBody.replace("{name}",label).replace("{from}",shown(s.value,lang)).replace("{to}",list?shown(entries,lang):value===null||Array.isArray(value)?number:shown(value,lang))}
+   message={(governed?t.confirmGoverned:t.confirmBody).replace("{name}",label).replace("{from}",shown(s.value,lang)).replace("{to}",list?shown(entries,lang):payers?shown(pairs,lang):value===null||(Array.isArray(value)&&!numbers)?number:shown(value,lang))}
    onConfirm={()=>void save()} onCancel={()=>setAsking(false)}/>
   <p className={styles.notice} role="status" aria-live="polite">{saved?notice:""}</p>
  </form>;

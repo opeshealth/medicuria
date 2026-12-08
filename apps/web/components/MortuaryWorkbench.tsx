@@ -1,4 +1,8 @@
 "use client";
+import {uuidV4} from "../lib/uuid";
+import {stateLabel} from "../lib/clinical/server-message";
+import {RecordLink} from "./record-detail/RecordDetail";
+import {recordPath} from "./record-detail/detail-routes.mjs";
 import {screenPath} from "../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "./evidence/EvidencePanel";
 
@@ -14,6 +18,8 @@ import styles from "../app/workforce/mortuary/mortuary.module.css";
 import {ArrowRightLeft,Check,ClipboardPlus,PackageCheck,Printer,RefreshCw,ShieldCheck,UserCheck,type LucideIcon} from "lucide-react";
 import {Field as FormField,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
 import {usePatientNames} from "../lib/app-shell/patient-names";
+import {useStaffDirectory} from "../lib/hr/staff-directory";
+import {useStaffNames} from "./notes/use-staff-names";
 import actions from "./shared-pickers/actions.module.css";
 import {PrintMark} from "./print-marks/PrintMark";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
@@ -38,6 +44,10 @@ type ReleaseRecord={printId:string;documentStatus:string;watermark:string;issuab
  signatureStatus:string;caseId:string;state:string;version:number;receivedAt:string;releasedAt:string|null;
  custody:Custody[];approvals:Approval[];activeLegalHolds:number;contentSha256:string;generatedAt:string};
 type Receiver={staffId:string;shiftUntil:string};
+type EvidenceOption={forAction:string;proofKind:string;externalRef:string;authorityIssuer:string;validUntil:string;
+ storageCode:string|null;receivingStaffId:string|null;witnessStaffId:string|null;recipientRef:string|null};
+type MortalityReference={decedentRef:string;caseId:string;state:string;version:number;receivedAt:string;releasedAt:string|null;
+ deathProofCurrent:boolean;identityProofCurrent:boolean};
 type Candidate={decedentRef:string;currentProofs:number};
 type Pick<T>={rows:T[]|null;failure:ReadFailure|null};
 type Screen="M27-S01"|"M27-S02"|"M27-S03"|"M27-S04"|"M27-S05";
@@ -57,6 +67,15 @@ const taskLabelsFr:Record<Screen,string>={
 const pendingStates:Record<Screen,string[]|null>={
  "M27-S01":null,"M27-S02":["RECEIVED"],"M27-S03":["IDENTIFIED","STORED"],
  "M27-S04":["STORED","RELEASE_REVIEWED"],"M27-S05":["RELEASE_AUTHORIZED"]
+};
+/** The independently issued proof each reference field names, by step. The officer picks the issued evidence instead of retyping it. */
+const EVIDENCE_FOR:Record<string,{kind:string;forAction?:string}>={
+ "RECEIVE|intakeRef":{kind:"IDENTITY_ATTESTED"},"RECEIVE|deathRef":{kind:"DEATH_CONFIRMED"},"RECEIVE|authorizationRef":{kind:"INTAKE_AUTHORIZED"},
+ "RECEIVE|belongingsSealRef":{kind:"BELONGINGS_SEALED"},"IDENTIFY|evidenceRef":{kind:"IDENTITY_VERIFIED"},"STORE|evidenceRef":{kind:"STORAGE_SAFE"},
+ "TRANSFER|evidenceRef":{kind:"CUSTODY_ACCEPTED"},"REVIEW_RELEASE|authorityRef":{kind:"LEGAL_RELEASE"},"REVIEW_RELEASE|recipientRef":{kind:"RECIPIENT_VERIFIED"},
+ "AUTHORIZE_RELEASE|authorityRef":{kind:"RELEASE_AUTHORIZATION"},"AUTHORIZE_RELEASE|recipientRef":{kind:"RECIPIENT_VERIFIED"},
+ "HANDOVER|authorityRef":{kind:"RELEASE_AUTHORIZATION",forAction:"AUTHORIZE_RELEASE"},"HANDOVER|recipientRef":{kind:"RECIPIENT_VERIFIED"},
+ "HANDOVER|evidenceRef":{kind:"HANDOVER_RECEIPT"},"HANDOVER|belongingsReleaseRef":{kind:"BELONGINGS_RELEASED"}
 };
 const actionIcons:Record<Action,LucideIcon>={IDENTIFY:UserCheck,STORE:PackageCheck,TRANSFER:ArrowRightLeft,REVIEW_RELEASE:ShieldCheck,AUTHORIZE_RELEASE:Check,HANDOVER:Check};
 const intakeKeys=["decedentRef","receivingStaffId","intakeRef","deathRef","authorizationRef","originatingUnitRef","belongingsSealRef"];
@@ -277,12 +296,19 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const [showAll,setShowAll]=useState(false);
  const [receivers,setReceivers]=useState<Pick<Receiver>>({rows:null,failure:null});
  const [candidates,setCandidates]=useState<Pick<Candidate>>({rows:null,failure:null});
+ const [evidence,setEvidence]=useState<Pick<EvidenceOption>>({rows:null,failure:null});
+ const [intakeEvidence,setIntakeEvidence]=useState<Pick<EvidenceOption>>({rows:null,failure:null});
+ const [mortality,setMortality]=useState<MortalityReference|null|"unavailable">(null);
+ const directory=useStaffDirectory(),practitioners=useStaffNames();
+ /** A person by name from the staff directory or the practitioner registry; null when neither knows them. Never an identifier. */
+ const personName=(id:string|null|undefined)=>!id?null:directory.find(id)?.displayName??
+  practitioners.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??null;
  const [summaryFailure,setSummaryFailure]=useState<ReadFailure|null>(null);
  const [recordFailure,setRecordFailure]=useState<ReadFailure|null>(null);
  const selected=records.find(x=>x.caseId===selectedId)||null;
  const available=selected?(applicable[screen][selected.state]||[]):[];
  const say=(en:string,fr:string)=>language==="fr"?fr:en;
- const codeText=(code:string)=>{const key="code."+code;return hasKey(key)?lookup(language,key).text:code.replaceAll("_"," ");};
+ const codeText=(code:string)=>{const key="code."+code;return hasKey(key)?lookup(language,key).text:stateLabel(code,language);};
  const load=useCallback(async()=>{
   const data=await request<CaseView[]>("cases?limit=100");
   setRecords(data);setState("authorized");
@@ -349,6 +375,37 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   }
   return ()=>{active=false;};
  },[selectedId,screen,selected?.version]);
+ // Issued evidence the next step of the open case can use, and for the decedent chosen on the intake form.
+ useEffect(()=>{
+  if(state!=="authorized"||!selectedId||screen==="M27-S01"){setEvidence({rows:null,failure:null});return;}
+  let alive=true;
+  setEvidence({rows:null,failure:null});
+  request<EvidenceOption[]>(`cases/${selectedId}/evidence-options`)
+   .then(rows=>{if(!Array.isArray(rows))throw new Error("invalid_server_response");if(alive)setEvidence({rows,failure:null});})
+   .catch(err=>{if(alive)setEvidence({rows:null,failure:failureOf(err)});});
+  return ()=>{alive=false;};
+ },[state,selectedId,screen,selected?.version]);
+ const intakeDecedent=screen==="M27-S02"&&uuid.test(form.decedentRef||"")?form.decedentRef:"";
+ useEffect(()=>{
+  if(state!=="authorized"||!intakeDecedent){setIntakeEvidence({rows:null,failure:null});return;}
+  let alive=true;
+  setIntakeEvidence({rows:null,failure:null});
+  request<EvidenceOption[]>(`decedents/${intakeDecedent}/intake-evidence`)
+   .then(rows=>{if(!Array.isArray(rows))throw new Error("invalid_server_response");if(alive)setIntakeEvidence({rows,failure:null});})
+   .catch(err=>{if(alive)setIntakeEvidence({rows:null,failure:failureOf(err)});});
+  return ()=>{alive=false;};
+ },[state,intakeDecedent]);
+ // The non-clinical mortality reference of the open case's decedent (whether the death and identity proofs are still current).
+ const openDecedent=selected?.decedentRef??"";
+ useEffect(()=>{
+  setMortality(null);
+  if(state!=="authorized"||!openDecedent)return;
+  let alive=true;
+  request<MortalityReference>(`decedents/${openDecedent}/mortality-reference`)
+   .then(row=>{if(alive)setMortality(row);})
+   .catch(()=>{if(alive)setMortality("unavailable");});
+  return ()=>{alive=false;};
+ },[state,openDecedent,selected?.version]);
  const nameOf=usePatientNames([...records.map(c=>c.decedentRef),...(candidates.rows??[]).map(c=>c.decedentRef)]);
  const pending=pendingStates[screen];
  const needle=query.trim().toLowerCase();
@@ -374,7 +431,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    }
    if(action!=="RECEIVE"&&!selected)throw new Error("select_a_case");
    setBusy(true);setNotice("");
-   const cmd=pendingCommand||crypto.randomUUID();
+   const cmd=pendingCommand||uuidV4();
    setPendingCommand(cmd);
    let updated:CaseView;
    if(action==="RECEIVE"){
@@ -412,8 +469,18 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   finally{setBusy(false);}
  }
  const errorFor=(key:string)=>invalid&&invalid.slice(invalid.indexOf("_")+1)===key?message(new Error(invalid),language):null;
- const staffLabel=(row:Receiver,index:number)=>say("Custody officer ","Agent de garde ")+(index+1)+
-  " · "+say("shift until ","garde jusqu'au ")+readableDate(row.shiftUntil);
+ const staffLabel=(row:Receiver,index:number)=>(personName(row.staffId)??say("Custody officer ","Agent de garde ")+(index+1))+
+  " · "+say("on shift until ","en service jusqu'au ")+readableDate(row.shiftUntil);
+ const person=(id:string|null|undefined)=>personName(id)??say("Staff member","Membre du personnel");
+ const kindText=(kind:string)=>codeText(kind);
+ /** Picking an issued proof also fills what it is bound to: the bay, the receiver, the witness and the recipient. */
+ const chooseEvidence=(key:string,value:string,options:EvidenceOption[])=>{
+  const o=options.find(x=>x.externalRef===value);
+  setForm(current=>({...current,[key]:value,
+   ...(o?.storageCode?{storageCode:o.storageCode}:{}),...(o?.receivingStaffId?{receivingStaffId:o.receivingStaffId}:{}),
+   ...(o?.witnessStaffId?{witnessStaffId:o.witnessStaffId}:{}),...(o?.recipientRef&&key!=="recipientRef"?{recipientRef:o.recipientRef}:{})}));
+  setPendingCommand(null);setInvalid("");
+ };
  const picker=(key:string,label:string,hint:string,source:Pick<unknown>,options:{value:string;text:string}[],empty:string)=>
   <div key={key}>
    <FormField label={label} lang={language} required hint={hint} error={errorFor(key)}>
@@ -424,7 +491,23 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    </FormField>
    {!source.rows?<UnreadList failure={source.failure} reading={!source.failure}/>:options.length===0&&<p role="status" className={styles.hint}>{empty}</p>}
   </div>;
- const fieldInput=(key:string,label:string,hint:string)=>{
+ const fieldInput=(key:string,label:string,hint:string,action:Action|"RECEIVE"="RECEIVE")=>{
+  const need=EVIDENCE_FOR[action+"|"+key];
+  const source=action==="RECEIVE"?intakeEvidence:evidence;
+  if(need&&source.rows){
+   const options=source.rows.filter(o=>o.proofKind===need.kind&&o.forAction===(need.forAction??action));
+   return <div key={key}>
+    <FormField label={label} lang={language} required hint={hint} error={errorFor(key)}>
+     <select name={key} value={options.some(o=>o.externalRef===form[key])?form[key]:""} onChange={e=>chooseEvidence(key,e.target.value,options)}>
+      <option value="">{say("Select issued evidence","Choisir une preuve délivrée")}</option>
+      {[...new Map(options.map(o=>[o.externalRef,o])).values()].map(o=><option key={o.externalRef} value={o.externalRef}>
+       {o.externalRef} · {o.authorityIssuer} · {say("valid until ","valable jusqu'au ")}{readableDate(o.validUntil)}</option>)}
+     </select>
+    </FormField>
+    {options.length===0&&<p role="status" className={styles.hint}>{say("No current evidence of this kind has been issued for this step. Ask for it to be issued (register screen), then refresh.",
+     "Aucune preuve en cours de ce type n'a été délivrée pour cette étape. Demandez sa délivrance (écran du registre), puis actualisez.")} · {kindText(need.kind)}</p>}
+   </div>;
+  }
   if(key==="receivingStaffId"||key==="witnessStaffId")return picker(key,label,hint,receivers,
    (receivers.rows??[]).map((row,i)=>({value:row.staffId,text:staffLabel(row,i)})),
    say("No other custody officer is on shift.","Aucun autre agent de garde n'est en service."));
@@ -444,7 +527,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   originatingUnitRef:[say("Originating clinical unit","Service d'origine"),say("Verified origin unit code","Code vérifié du service d'origine")],
   belongingsSealRef:[say("Sealed belongings reference","Référence des effets personnels scellés"),say("Independent sealed-belongings inventory","Inventaire indépendant des effets scellés")]
  };
- const intakeFields=(keys:string[])=>keys.map(key=>fieldInput(key,intakeText[key][0],intakeText[key][1]));
+ const intakeFields=(keys:string[])=>keys.map(key=>fieldInput(key,intakeText[key][0],intakeText[key][1],"RECEIVE"));
  const invalidText=invalid?message(new Error(invalid),language):null;
  const activeAction=available[0]||null;
  // The first failed read stored its message before the language was known here: show it in the current language.
@@ -507,6 +590,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        <small>{say("Received","Reçu")} {readableDate(c.receivedAt)} · {c.currentStorage||say("Not in storage","Hors stockage")}</small>
        <small>{c.state==="RECEIVED"?say("Identification: pending","Identification : en attente"):say("Identification: recorded","Identification : enregistrée")} · {c.state==="RELEASED"?say("Released","Remis"):c.state==="RELEASE_AUTHORIZED"?say("Release: authorized","Remise : autorisée"):c.state==="RELEASE_REVIEWED"?say("Release: reviewed","Remise : examinée"):say("Not released","Non remis")}</small>
       </button>
+      <RecordLink href={recordPath("mortuaryCase",c.caseId)} label={say("Open record","Ouvrir la fiche")}/>
      </li>)}</ul>}
    </section>
    <div className={styles.mainColumn}>
@@ -546,14 +630,26 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        <div><dt>{say("Decedent","Défunt")}</dt><dd>{nameOf(selected.decedentRef)}</dd></div>
        <div><dt>{say("Originating unit","Service d'origine")}</dt><dd>{selected.originatingUnitRef}</dd></div>
        <div><dt>{say("Sealed belongings","Effets personnels scellés")}</dt><dd>{selected.belongingsSealRef}</dd></div>
-       <div><dt>{say("Receiving officer","Agent réceptionnaire")}</dt><dd>{selected.intakeReceivingStaff?say("Staff member","Membre du personnel"):"—"}</dd></div>
+       <div><dt>{say("Receiving officer","Agent réceptionnaire")}</dt><dd>{selected.intakeReceivingStaff?person(selected.intakeReceivingStaff):"—"}</dd></div>
        <div><dt>{say("Current storage","Emplacement actuel")}</dt><dd>{selected.currentStorage||"—"}</dd></div>
        <div><dt>{say("Version","Version")}</dt><dd>{selected.version}</dd></div>
        <div><dt>{say("Received","Date de réception")}</dt><dd>{readableDate(selected.receivedAt)}</dd></div>
        <div><dt>{say("Released","Date de remise")}</dt><dd>{readableDate(selected.releasedAt)}</dd></div>
       </dl>
+      {mortality&&<section aria-labelledby="mortality-reference">
+       <h3 id="mortality-reference">{say("Mortality reference","Référence de décès")}</h3>
+       {mortality==="unavailable"?<p className={styles.hint}>{say("The mortality reference is not available to your role.","La référence de décès n'est pas accessible à votre rôle.")}</p>:
+        <><dl className={styles.facts}>
+         <div><dt>{say("Death confirmation evidence","Preuve de constat de décès")}</dt><dd>{mortality.deathProofCurrent?say("Current","En cours de validité"):say("Not current — withdrawn or expired","Non valide — retirée ou expirée")}</dd></div>
+         <div><dt>{say("Identity attestation evidence","Attestation d'identité")}</dt><dd>{mortality.identityProofCurrent?say("Current","En cours de validité"):say("Not current — withdrawn or expired","Non valide — retirée ou expirée")}</dd></div>
+         <div><dt>{say("Case state","État du dossier")}</dt><dd>{codeText(mortality.state)}</dd></div>
+        </dl>
+        <p className={styles.hint}>{say("This reference does not confirm a death; it only says whether the independently issued proofs are still current.",
+         "Cette référence ne confirme pas un décès ; elle indique seulement si les preuves délivrées de façon indépendante sont toujours valides.")}</p></>}
+      </section>}
       <details className={styles.refs}>
-       <summary>{say("Full references for evidence requests","Références complètes pour les demandes de preuve")}</summary>
+       <summary>{say("Technical details","Détails techniques")}</summary>
+       <p className={styles.hint}>{say("Only needed when the issuing authority or support asks for the system reference of this case.","Utile seulement si l'autorité émettrice ou le support demande la référence système de ce dossier.")}</p>
        <p>{say("Case","Dossier")}: <code>{selected.caseId}</code></p>
        <p>{say("Decedent","Défunt")}: <code>{selected.decedentRef}</code></p>
       </details>
@@ -567,7 +663,9 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        }}>
         <RequiredNote lang={language}/>
         <FormSection legend={say("Details to record","Informations à enregistrer")} columns={2}>
-         {fields[activeAction].map(f=>fieldInput(f.key,say(f.label,f.labelFr),say(f.hint,f.hintFr)))}
+         {fields[activeAction].map(f=>fieldInput(f.key,say(f.label,f.labelFr),say(f.hint,f.hintFr),activeAction))}
+         {evidence.failure&&<p role="status" className={styles.hint}>{say("Issued evidence could not be listed for your role: type each reference exactly as it appears on the issued document.",
+          "Les preuves délivrées n'ont pas pu être listées pour votre rôle : saisissez chaque référence exactement comme sur le document délivré.")}</p>}
         </FormSection>
         <FormError message={invalidText}/>
         <FormActions primary={title} icon={<Icon size={18} aria-hidden="true"/>} primaryClassName={styles.primary}
@@ -590,7 +688,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
          <td>{codeText(e.eventType)}</td><td>{e.fromStorage||"—"}</td><td>{e.toStorage||"—"}</td>
          <td>{e.sealRef||e.belongingsRef||"—"}</td>
          <td>{e.conditionCode?codeText(e.conditionCode):"—"}</td>
-         <td>{say("Staff member","Membre du personnel")}</td><td>{(e.receivingStaffId||e.witnessStaffId)?say("Staff member","Membre du personnel"):"—"}</td>
+         <td>{person(e.actorId)}</td><td>{(e.receivingStaffId||e.witnessStaffId)?person(e.receivingStaffId||e.witnessStaffId):"—"}</td>
          <td>{readableDate(e.occurredAt)}</td></tr>)}</tbody></table></div>}
       {(screen==="M27-S04"||screen==="M27-S05")&&<>
        <h3>{say("Legal release holds","Oppositions légales à la remise")}</h3>
@@ -624,7 +722,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        {unread.approvals?unreadList(unread.approvals):approvals.length===0?<p className={styles.hint}>
         {say("No approved release reviews visible to this role.","Aucune approbation accessible à ce rôle.")}</p>:
         <ul className={styles.eventList}>{approvals.map(x=><li key={x.stage}>
-         {codeText(x.stage)} · {say("Staff member","Membre du personnel")} · v{x.caseVersion} · {readableDate(x.createdAt)}</li>)}</ul>}
+         {codeText(x.stage)} · {person(x.actorId)} · v{x.caseVersion} · {readableDate(x.createdAt)}</li>)}</ul>}
       </>}
       {screen==="M27-S05"&&<>
        <h3>{say("Authorized audit history","Historique d'audit autorisé")}</h3>

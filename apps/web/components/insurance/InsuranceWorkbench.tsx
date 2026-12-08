@@ -13,7 +13,6 @@ import {api,type Row} from "../../lib/insurance/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import styles from "./insurance.module.css";
 import actions from "../shared-pickers/actions.module.css";
-import {PayerSettings} from "./PayerSettings";
 import {ListNote,useInsuranceList} from "./InsuranceShared";
 import {InsuranceRecord} from "./InsuranceRecord";
 import {AdjudicationForm,AppealDecisionForm,AppealForm,AuthorizationDecisionForm,AuthorizationForm,ClaimForm,ConfirmAdjudicationForm,CoverageForm,EligibilityForm,EndCoverageForm,ReviseClaimForm,SettlementForm,StepButtons,type FormContext,type Run,type Step} from "./InsuranceForms";
@@ -29,12 +28,14 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M20-S05",en:"Claim submission and adjudication",fr:"Soumission et décision sur la demande"},
  {id:"M20-S06",en:"Claim appeal and settlement",fr:"Appel et règlement de la demande"}
 ];
+/** The page strip: the six workflow pages plus the payer and plan set-up page (M20-S07, rendered by PayersAndPlans). */
+export const insuranceStrip:{id:string;en:string;fr:string}[]=[...screens,{id:"M20-S07",en:"Insurance payers and plans",fr:"Assureurs et régimes d'assurance"}];
 const dictionary={
  en:{choose:"Select",cover:"Cover",payerAnswer:"Payer answer",supportGroup:"Clinical support",documents:"Supporting documents",authorizations:"Approved authorizations",appealGroup:"Appeal",paymentGroup:"Payment",
   required:"Enter this value.",pickPatient:"Select the patient.",pickVisit:"Select the visit.",dateOrder:"Enter a date that is not before the start date.",future:"Enter a date and time in the future.",
-  badSha:"Enter the 64-character SHA-256 value (digits and letters a to f).",shaHint:"SHA-256: the 64-character fingerprint of the document received or attached.",badAmount:"Enter a whole number.",badCode:"Use letters, digits, dot, dash or underscore.",codeHint:"The code exactly as the payer states it.",
+  badSha:"Choose the document file so its fingerprint can be computed.",shaHint:"Choose each document file: its fingerprint (SHA-256) is computed on the server from the file. The hospital keeps the document itself.",badAmount:"Enter a whole number.",badCode:"Use letters, digits, dot, dash or underscore.",codeHint:"The code exactly as the payer states it.",
   badServices:"Each line needs a service, a quantity of at least 1 and a whole-number estimate, and no service twice.",badDocuments:"Each document needs a reference without commas and its 64-character SHA-256 value.",
-  service:"Service",quantity:"Quantity",estimate:"Estimate (smallest currency unit)",addService:"Add a service",removeLine:"Remove line",addDocument:"Add a document",docRef:"Document reference",docSha:"Document SHA-256",
+  service:"Service",quantity:"Quantity",estimate:"Estimate (smallest currency unit)",addService:"Add a service",removeLine:"Remove line",addDocument:"Add a document",docRef:"Document reference",docSha:"Document file",
   noActivePayer:"No payer is in use. Set one up in Payer settings.",noCoverage:"No cover is registered. Register it on the eligibility screen.",noEligibility:"No current eligible decision for this cover. Record one on the eligibility screen.",
   noCodes:"This payer has no accepted service codes. Add them in Payer settings.",noAuthorization:"No approved authorization for this cover.",pickCoverFirst:"Select the cover first.",noGrounds:"This payer has no appeal grounds. Add them in Payer settings.",
   ended:"Ended",endCover:"End this cover",endDate:"Last covered day",confirmEnd:"End this cover? This cannot be undone.",estimateTotal:"Estimate",selectCover:"Open a cover in the list to record an eligibility decision or to end it.",
@@ -48,24 +49,24 @@ const dictionary={
   confirmSubmit:"Send this version to the payer? It cannot be changed or undone afterwards.",confirmSettle:"Record this settlement in billing? This cannot be undone.",
   confirmCancel:"Cancel this record? This cannot be undone.",confirmAppeal:"Submit this appeal to the payer?",
   patient:"Patient",payer:"Payer",policy:"Policy reference",member:"Member reference",holder:"Policy holder reference",from:"Coverage from",to:"Coverage to",
-  coverageCreate:"Register coverage",coverage:"Cover",responseRef:"Payer response reference",responseSha:"Payer response SHA-256",decision:"Eligibility decision",
+  coverageCreate:"Register coverage",coverage:"Cover",responseRef:"Payer response reference",responseSha:"Payer response file",decision:"Eligibility decision",
   confirmedFrom:"Confirmed from",confirmedTo:"Confirmed to",exclusions:"Exclusions noted",validUntil:"Decision valid until",recordElig:"Record eligibility decision",
   history:"Eligibility checks",eligibility:"Eligibility decision used",encounter:"Visit",serviceDate:"Date of service",reqFrom:"Requested from",reqTo:"Requested to",
-  services:"Requested services",support:"Clinical support reference",supportSha:"Clinical support SHA-256",due:"Payer response due (if communicated)",
+  services:"Requested services",support:"Clinical support reference",supportSha:"Clinical support file",due:"Payer response due (if communicated)",
   createAuth:"Save authorization draft",submitAuth:"Submit authorization request",openAuth:"Open authorization",overdue:"Overdue",
-  outcome:"Outcome",decisionRef:"Payer decision reference",decisionSha:"Payer decision SHA-256",approved:"Approved amount (whole number, smallest currency unit)",limitUnits:"Approved limit (units)",
+  outcome:"Outcome",decisionRef:"Payer decision reference",decisionSha:"Payer decision file",approved:"Approved amount (whole number, smallest currency unit)",limitUnits:"Approved limit (units)",
   denialReason:"Denial reason code",recordDecision:"Record payer decision",expire:"Mark expired",cancel:"Cancel",
   authIds:"Authorization IDs (separated by commas)",evidence:"Supporting documents (one per line: reference, SHA-256 value)",prepare:"Prepare claim from billing",
   validate:"Validate claim",revise:"Revise (new version)",findings:"Validation findings",versions:"Retained versions",
-  submitClaim:"Submit validated claim",adjudication:"Record adjudication",remittance:"Remittance reference",responseDigest:"Response SHA-256",deniedLines:"Denied lines (one code per line)",
+  submitClaim:"Submit validated claim",adjudication:"Record adjudication",remittance:"Remittance reference",responseDigest:"Payer response file",deniedLines:"Denied lines (one code per line)",
   confirmAdj:"Confirm adjudication (second person)",appealGround:"Appeal ground code",adjId:"Payer decision",submitAppeal:"Submit appeal",
   appealOutcome:"Appeal outcome",recordAppeal:"Record appeal decision",appealId:"Appeal",payment:"Payment reference",amount:"Settlement amount (whole number, smallest currency unit)",
   settle:"Reconcile and settle",total:"Total (smallest currency unit)",approvedCol:"Approved",version:"Version",detail:"Selected record",full:"Claim detail"},
  fr:{choose:"Choisir",cover:"Couverture",payerAnswer:"Réponse du payeur",supportGroup:"Justificatif clinique",documents:"Pièces justificatives",authorizations:"Autorisations approuvées",appealGroup:"Recours",paymentGroup:"Paiement",
   required:"Saisissez cette valeur.",pickPatient:"Choisissez le patient.",pickVisit:"Choisissez la consultation.",dateOrder:"Saisissez une date qui ne précède pas la date de début.",future:"Saisissez une date et une heure à venir.",
-  badSha:"Saisissez la valeur SHA-256 de 64 caractères (chiffres et lettres de a à f).",shaHint:"SHA-256 : l'empreinte de 64 caractères du document reçu ou joint.",badAmount:"Saisissez un nombre entier.",badCode:"Utilisez des lettres, chiffres, point, tiret ou soulignement.",codeHint:"Le code tel que le payeur l'indique.",
+  badSha:"Choisissez le fichier du document pour en calculer l'empreinte.",shaHint:"Choisissez le fichier de chaque document : son empreinte (SHA-256) est calculée sur le serveur à partir du fichier. L'hôpital conserve le document lui-même.",badAmount:"Saisissez un nombre entier.",badCode:"Utilisez des lettres, chiffres, point, tiret ou soulignement.",codeHint:"Le code tel que le payeur l'indique.",
   badServices:"Chaque ligne exige un service, une quantité d'au moins 1 et une estimation en nombre entier, sans service répété.",badDocuments:"Chaque pièce exige une référence sans virgule et sa valeur SHA-256 de 64 caractères.",
-  service:"Service",quantity:"Quantité",estimate:"Estimation (plus petite unité de la devise)",addService:"Ajouter un service",removeLine:"Retirer la ligne",addDocument:"Ajouter une pièce",docRef:"Référence de la pièce",docSha:"SHA-256 de la pièce",
+  service:"Service",quantity:"Quantité",estimate:"Estimation (plus petite unité de la devise)",addService:"Ajouter un service",removeLine:"Retirer la ligne",addDocument:"Ajouter une pièce",docRef:"Référence de la pièce",docSha:"Fichier de la pièce",
   noActivePayer:"Aucun payeur en service. Paramétrez-en un dans Paramètres des payeurs.",noCoverage:"Aucune couverture enregistrée. Enregistrez-la sur l'écran d'éligibilité.",noEligibility:"Aucune décision d'éligibilité en cours pour cette couverture. Enregistrez-en une sur l'écran d'éligibilité.",
   noCodes:"Ce payeur n'a aucun code de service accepté. Ajoutez-les dans Paramètres des payeurs.",noAuthorization:"Aucune autorisation approuvée pour cette couverture.",pickCoverFirst:"Choisissez d'abord la couverture.",noGrounds:"Ce payeur n'a aucun motif de recours. Ajoutez-les dans Paramètres des payeurs.",
   ended:"Terminée",endCover:"Terminer cette couverture",endDate:"Dernier jour couvert",confirmEnd:"Terminer cette couverture ? Action irréversible.",estimateTotal:"Estimation",selectCover:"Ouvrez une couverture dans la liste pour enregistrer une décision d'éligibilité ou la terminer.",
@@ -79,16 +80,16 @@ const dictionary={
   confirmSubmit:"Envoyer cette version au payeur ? Elle ne pourra plus être modifiée ni annulée.",confirmSettle:"Enregistrer ce règlement dans la facturation ? Action irréversible.",
   confirmCancel:"Annuler ce dossier ? Action irréversible.",confirmAppeal:"Soumettre cet appel au payeur ?",
   patient:"Patient",payer:"Payeur",policy:"Référence de la police",member:"Référence du membre",holder:"Référence du titulaire",from:"Couverture du",to:"Couverture au",
-  coverageCreate:"Enregistrer la couverture",coverage:"Couverture",responseRef:"Référence de la réponse du payeur",responseSha:"SHA-256 de la réponse du payeur",decision:"Décision d'éligibilité",
+  coverageCreate:"Enregistrer la couverture",coverage:"Couverture",responseRef:"Référence de la réponse du payeur",responseSha:"Fichier de la réponse du payeur",decision:"Décision d'éligibilité",
   confirmedFrom:"Confirmée du",confirmedTo:"Confirmée au",exclusions:"Exclusions relevées",validUntil:"Décision valide jusqu'à",recordElig:"Enregistrer la décision d'éligibilité",
   history:"Vérifications d'éligibilité",eligibility:"Décision d'éligibilité utilisée",encounter:"Consultation",serviceDate:"Date de service",reqFrom:"Demandée du",reqTo:"Demandée au",
-  services:"Services demandés",support:"Référence du justificatif clinique",supportSha:"SHA-256 du justificatif clinique",due:"Réponse du payeur attendue (si communiquée)",
+  services:"Services demandés",support:"Référence du justificatif clinique",supportSha:"Fichier du justificatif clinique",due:"Réponse du payeur attendue (si communiquée)",
   createAuth:"Enregistrer le brouillon",submitAuth:"Soumettre la demande d'autorisation",openAuth:"Ouvrir l'autorisation",overdue:"En retard",
-  outcome:"Résultat",decisionRef:"Référence de la décision du payeur",decisionSha:"SHA-256 de la décision",approved:"Montant approuvé (nombre entier, plus petite unité de la devise)",limitUnits:"Limite approuvée (unités)",
+  outcome:"Résultat",decisionRef:"Référence de la décision du payeur",decisionSha:"Fichier de la décision",approved:"Montant approuvé (nombre entier, plus petite unité de la devise)",limitUnits:"Limite approuvée (unités)",
   denialReason:"Code du motif de refus",recordDecision:"Enregistrer la décision du payeur",expire:"Marquer expirée",cancel:"Annuler",
   authIds:"Identifiants des autorisations (séparés par des virgules)",evidence:"Pièces justificatives (une par ligne : référence, valeur SHA-256)",prepare:"Préparer depuis la facturation",
   validate:"Valider la demande",revise:"Réviser (nouvelle version)",findings:"Constats de validation",versions:"Versions conservées",
-  submitClaim:"Soumettre la demande validée",adjudication:"Enregistrer la décision",remittance:"Référence de remise",responseDigest:"SHA-256 de la réponse",deniedLines:"Lignes refusées (un code par ligne)",
+  submitClaim:"Soumettre la demande validée",adjudication:"Enregistrer la décision",remittance:"Référence de remise",responseDigest:"Fichier de la réponse du payeur",deniedLines:"Lignes refusées (un code par ligne)",
   confirmAdj:"Confirmer la décision (seconde personne)",appealGround:"Code du motif d'appel",adjId:"Décision du payeur",submitAppeal:"Soumettre l'appel",
   appealOutcome:"Résultat de l'appel",recordAppeal:"Enregistrer la décision d'appel",appealId:"Appel",payment:"Référence du paiement",amount:"Montant du règlement (nombre entier, plus petite unité de la devise)",
   settle:"Rapprocher et régler",total:"Total (plus petite unité de la devise)",approvedCol:"Approuvé",version:"Version",detail:"Dossier sélectionné",full:"Détail de la demande"}
@@ -182,7 +183,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {/* The role menu already lists these pages; the strip is only for a page opened outside the menu frame. */}
   <OutsideShell><nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’assurance":"Insurance tasks"}>
-   {screens.map(s=><Link key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}
+   {insuranceStrip.map(s=><Link key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}
   </nav></OutsideShell>
   <div className={styles.head}><h2>{t.work}{state==="ready"&&first.length>0?" · "+t.waiting+(lang==="fr"?" : ":": ")+waiting:""}</h2><PanelAction onClick={()=>{if(!busy){void refresh();setStamp(s=>s+1);}}} icon={RefreshCw}>{t.refresh}</PanelAction></div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -221,9 +222,11 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    {screen==="M20-S01"&&<>
     {selected&&status==="ACTIVE"&&<div key={selected.id}><EligibilityForm x={x} coverage={selected}/><EndCoverageForm x={x} coverage={selected}/></div>}
     <CoverageForm x={x}/>
-    <PayerSettings lang={lang} busy={busy} setBusy={setBusy} setNotice={setNotice} onChanged={()=>setStamp(s=>s+1)}/></>}
+    <p className={styles.notice}><Link href={screenPath("M20-S07")}>{lang==="fr"?"Les assureurs et leurs règles se paramètrent sur la page Assureurs et régimes d'assurance.":"Payers and their rules are set up on the Insurance payers and plans page."}</Link></p></>}
    {screen==="M20-S02"&&<AuthorizationForm x={x}/>}
-   {screen==="M20-S03"&&selected&&status==="SUBMITTED"&&<AuthorizationDecisionForm key={selected.id} x={x} record={selected}/>}
+   {screen==="M20-S03"&&selected&&status==="SUBMITTED"&&(full?.requestedByMe===true
+    ?<p className={styles.notice}>{lang==="fr"?"Vous avez préparé ou envoyé cette demande : la décision du payeur est enregistrée par un autre collègue.":"You prepared or sent this request, so a colleague records the payer's decision."}</p>
+    :<AuthorizationDecisionForm key={selected.id} x={x} record={selected}/>)}
    {screen==="M20-S04"&&<>
     {selected&&full&&(status==="DRAFT"||status==="VALIDATED")&&<ReviseClaimForm key={selected.id+String(selected.version)} x={x} claim={selected} versions={(full.versions as Row[]|undefined)??[]}/>}
     <ClaimForm x={x}/></>}

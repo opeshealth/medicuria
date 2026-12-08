@@ -3,22 +3,25 @@ import {FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {Calculator,CalendarPlus,Check,FileText,Save,Send,SlidersHorizontal,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {StaffPicker} from "./StaffPicker";
+import {TabList,TabPanel} from "../dashboards/kit";
 import {call,newKey,parseJsonObject,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
-export const EXAMPLE_RULES=JSON.stringify({schemaVersion:1,currency:"XAF",rounding:{mode:"HALF_UP",scale:0},monthlyHours:"173.33",components:[
+/** A starting point for a new rule set, in the currency entered on the form (no currency is assumed). */
+export const exampleRules=(currency:string)=>JSON.stringify({schemaVersion:1,currency,rounding:{mode:"HALF_UP",scale:0},monthlyHours:"173.33",components:[
  {code:"HOUSING",kind:"EARNING",type:"FIXED",amount:"0"},{code:"OT",kind:"EARNING",type:"OVERTIME",multiplier:"1.5"}]},null,1);
 
 function Inner(){
  const {t,lang}=useHr();
- const [rf,setRf]=useState({country:"",employer:"",currency:"",from:new Date().toISOString().slice(0,10),source:"",json:EXAMPLE_RULES});
+ const [rf,setRf]=useState({country:"",employer:"",currency:"",from:new Date().toISOString().slice(0,10),source:"",json:""});
  const [pf,setPf]=useState({employer:"",country:"",currency:"",start:"",end:""});
  const [af,setAf]=useState({corrects:"",period:"",staff:"",kind:"ARREARS",amount:"",reason:""});
  const [sel,setSel]=useState<string|null>(null);const [page,setPage]=useState(0);
  const [rej,setRej]=useState<{kind:"rules"|"adj";id:string;version:number}|null>(null);const [rejNote,setRejNote]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
+ const [view,setView]=useState<"prep"|"rules">("prep");
  const k1=useRef(newKey());const k2=useRef(newKey());const k3=useRef(newKey());
  const rules=useLoad<any[]>(s=>call("GET","rule-sets",{signal:s}),[done]);
  const periods=useLoad<{items:any[]}>(s=>call("GET","periods",{signal:s}),[done]);
@@ -46,15 +49,19 @@ function Inner(){
  const adjustments=(list:any[])=>list.length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{list.map((a:any)=><li key={a.id} className={styles.card}>
       <Badge tone={toneFor(a.status)}>{enumLabel(lang,"adjst",a.status)}</Badge> {enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)}{a.currency?` ${String(a.currency).trim()}`:""} <span className={styles.hint}>{a.staffNumber?`${a.familyName} ${a.staffNumber} · `:""}{a.reason}{a.correctsRunId?` · ${t("pp.correctsLinked")} ${runName(a.correctsRunId)}`:""}</span>
       <div className={styles.actions}>
-       <ActionButton icon={Check} label={t("common.approve")} confirmFor={`${a.familyName?a.familyName+" · ":""}${enumLabel(lang,"adj",a.kind)} · ${showMoney(a.amount,lang)}`} busy={busy} reason={a.status==="REQUESTED"?null:t("disabled.status",{status:enumLabel(lang,"adjst",a.status)})} onClick={()=>void run(()=>call("POST",`adjustments/${a.id}/decision`,{body:{expectedVersion:a.version??1,approve:true}}),()=>setDone(t("common.approve")))}/>
-       <ActionButton icon={X} label={t("common.reject")} reason={a.status==="REQUESTED"?null:t("disabled.status",{status:enumLabel(lang,"adjst",a.status)})} onClick={()=>{setRej({kind:"adj",id:a.id,version:a.version??1});setRejNote("");}}/>
+       <ActionButton need={M24.payrollApprove} icon={Check} label={t("common.approve")} confirmFor={`${a.familyName?a.familyName+" · ":""}${enumLabel(lang,"adj",a.kind)} · ${showMoney(a.amount,lang)}`} busy={busy} reason={a.status==="REQUESTED"?null:t("disabled.status",{status:enumLabel(lang,"adjst",a.status)})} onClick={()=>void run(()=>call("POST",`adjustments/${a.id}/decision`,{body:{expectedVersion:a.version??1,approve:true}}),()=>setDone(t("common.approve")))}/>
+       <ActionButton need={M24.payrollApprove} icon={X} label={t("common.reject")} reason={a.status==="REQUESTED"?null:t("disabled.status",{status:enumLabel(lang,"adjst",a.status)})} onClick={()=>{setRej({kind:"adj",id:a.id,version:a.version??1});setRejNote("");}}/>
       </div></li>)}</ul>;
 
- return <div className={styles.cols}>
-  <div>
-   <ActionError failure={failure?.code==="invalid_rule_set"?null:failure} onReload={()=>{detail.reload();setFailure(null);}}/>
-   {problems.length>0&&<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert"><strong>{t("err.invalid_rule_set")}</strong><p>{t("pp.problemsNote")}</p><ul lang="en">{problems.slice(0,30).map((p,i)=><li key={i} className={styles.mono}>{p}</li>)}</ul></div>}
-   {done&&<Notice>{done}</Notice>}
+ const draftRules=(rules.data??[]).filter((x:any)=>x.status==="DRAFT").length;
+ return <>
+  {/* Labour (pay) rules are their own section: they are approved by a second person and change rarely, apart from period and run work. */}
+  <TabList idPrefix="pp-view" label={t("pp.views")} active={view} onChange={x=>{if(!busy)setView(x as "prep"|"rules");}}
+   tabs={[{key:"prep",label:t("pp.runs")},{key:"rules",label:t("pp.rules"),count:rules.data?draftRules:undefined,urgent:draftRules>0}]}/>
+  <ActionError failure={failure?.code==="invalid_rule_set"?null:failure} onReload={()=>{detail.reload();setFailure(null);}}/>
+  {problems.length>0&&<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert"><strong>{t("err.invalid_rule_set")}</strong><p>{t("pp.problemsNote")}</p><ul lang="en">{problems.slice(0,30).map((p,i)=><li key={i} className={styles.mono}>{p}</li>)}</ul></div>}
+  {done&&<Notice>{done}</Notice>}
+  <TabPanel idPrefix="pp-view" tabKey="rules" active={view==="rules"}>
    <section className={styles.panel} aria-label={t("pp.rules")}>
     <h2>{t("pp.rules")}</h2><p className={styles.hint}>{t("pp.ruleNote")}</p>
     {rules.phase==="loading"&&!rules.data&&<Loading/>}
@@ -64,8 +71,8 @@ function Inner(){
      <Badge tone={toneFor(x.status)}>{enumLabel(lang,"rules",x.status)}</Badge> <strong>{x.countryCode} · {x.employerCode}</strong> {t("emp.contractVersion",{v:x.ruleVersion})} · {String(x.currency).trim()} · {fmtDay(x.effectiveFrom)}
      <div className={styles.hint}>{x.sourceReference}</div>
      <div className={styles.actions}>
-      <ActionButton icon={Check} label={t("common.approve")} confirmFor={`${t("pp.rules")} · ${x.countryCode} · ${x.employerCode} · ${fmtDay(x.effectiveFrom)}`} busy={busy} reason={x.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"rules",x.status)})} onClick={()=>void run(()=>call("POST",`rule-sets/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
-      <ActionButton icon={X} label={t("common.reject")} reason={x.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"rules",x.status)})} onClick={()=>{setRej({kind:"rules",id:x.id,version:x.version});setRejNote("");}}/>
+      <ActionButton need={M24.rulesApprove} icon={Check} label={t("common.approve")} confirmFor={`${t("pp.rules")} · ${x.countryCode} · ${x.employerCode} · ${fmtDay(x.effectiveFrom)}`} busy={busy} reason={x.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"rules",x.status)})} onClick={()=>void run(()=>call("POST",`rule-sets/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
+      <ActionButton need={M24.rulesApprove} icon={X} label={t("common.reject")} reason={x.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"rules",x.status)})} onClick={()=>{setRej({kind:"rules",id:x.id,version:x.version});setRejNote("");}}/>
      </div></li>)}</ul>}
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("pp.ruleNew")} columns={2}>
      <Field id="rs-c" required label={t("pp.country")} hint={t("pp.codeHint")}><input id="rs-c" maxLength={2} value={rf.country} onChange={e=>{setRf({...rf,country:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
@@ -76,16 +83,18 @@ function Inner(){
      <Field id="rs-j" required label={t("pp.json")} wide><textarea id="rs-j" className={styles.mono} rows={10} value={rf.json} onChange={e=>{setRf({...rf,json:e.target.value});k1.current=newKey();}}/></Field>
     </FormSection>
     <div className={styles.actions}>
-     <button type="button" className="button-secondary" onClick={()=>setRf({...rf,json:EXAMPLE_RULES})}><FileText aria-hidden="true" className="icon-md"/>{t("pp.template")}</button>
-     <ActionButton icon={Save} label={t("pp.ruleCreate")} reason={ruleReason} busy={busy} onClick={()=>void run(()=>call("POST","rule-sets",{key:k1.current,body:{countryCode:rf.country,employerCode:rf.employer,currency:rf.currency,effectiveFrom:rf.from,rules:parsed.value,sourceReference:rf.source.trim()}}),()=>{k1.current=newKey();setDone(t("pp.ruleCreate"));})}/>
+     <button type="button" className="button-secondary" onClick={()=>setRf({...rf,json:exampleRules(rf.currency)})}><FileText aria-hidden="true" className="icon-md"/>{t("pp.template")}</button>
+     <ActionButton need={M24.rulesManage} icon={Save} label={t("pp.ruleCreate")} reason={ruleReason} busy={busy} onClick={()=>void run(()=>call("POST","rule-sets",{key:k1.current,body:{countryCode:rf.country,employerCode:rf.employer,currency:rf.currency,effectiveFrom:rf.from,rules:parsed.value,sourceReference:rf.source.trim()}}),()=>{k1.current=newKey();setDone(t("pp.ruleCreate"));})}/>
     </div></form>
     {rej&&<div className={styles.formGrid}>
      <Field id="pr-n" required label={t("common.reason")} wide><input id="pr-n" autoFocus maxLength={300} value={rejNote} onChange={e=>setRejNote(e.target.value)}/></Field>
-     <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={rejNote.trim()?null:t("err.reason_required")}
+     <div className={styles.actions}><ActionButton need={rej.kind==="rules"?M24.rulesApprove:M24.payrollApprove} icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={rejNote.trim()?null:t("err.reason_required")}
       onClick={()=>void run(()=>call("POST",rej.kind==="rules"?`rule-sets/${rej.id}/decision`:`adjustments/${rej.id}/decision`,{body:{expectedVersion:rej.version,approve:false,note:rejNote.trim()}}),()=>{setRej(null);setDone(t("common.reject"));})}/>
       <button type="button" className="button-secondary" onClick={()=>setRej(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>
-
+  </TabPanel>
+  <TabPanel idPrefix="pp-view" tabKey="prep" active={view==="prep"}><div className={styles.cols}>
+  <div>
    <section className={styles.panel} aria-label={t("pp.periods")}>
     <h2>{t("pp.periods")}</h2>
     {periods.phase==="loading"&&!periods.data&&<Loading/>}
@@ -94,7 +103,7 @@ function Inner(){
     {finals.phase==="failed"&&finals.failure&&<FailureView failure={finals.failure} onRetry={finals.reload}/>}
     {periods.data&&periods.data.items.length>0&&<ul className={styles.list}>{periods.data.items.map((p:any)=><li key={p.id} className={styles.card}>
      <Badge tone={toneFor(p.status)}>{enumLabel(lang,"period",p.status)}</Badge> <strong>{p.employerCode} · {p.countryCode}</strong> {fmtDay(p.periodStart)} → {fmtDay(p.periodEnd)}
-     <div className={styles.actions}><ActionButton icon={Calculator} label={t("pp.calculate")} confirmFor={`${p.employerCode} · ${fmtDay(p.periodStart)} → ${fmtDay(p.periodEnd)}`} busy={busy} reason={p.status==="OPEN"?null:t("disabled.status",{status:enumLabel(lang,"period",p.status)})}
+     <div className={styles.actions}><ActionButton need={M24.payrollPrepare} icon={Calculator} label={t("pp.calculate")} confirmFor={`${p.employerCode} · ${fmtDay(p.periodStart)} → ${fmtDay(p.periodEnd)}`} busy={busy} reason={p.status==="OPEN"?null:t("disabled.status",{status:enumLabel(lang,"period",p.status)})}
       onClick={()=>void run<any>(()=>call("POST",`periods/${p.id}/runs`,{body:{}}),d=>{setSel(d.id);setDone(t("pp.calculate"));})}/>
       <button type="button" className="button-secondary" onClick={()=>setAf({...af,period:p.id,corrects:""})}><SlidersHorizontal aria-hidden="true" className="icon-md"/>{t("pp.adjust")}</button></div></li>)}</ul>}
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("pp.periodNew")} columns={2}>
@@ -104,7 +113,7 @@ function Inner(){
      <Field id="pd-s" required label={t("pp.periodStart")}><input id="pd-s" type="date" value={pf.start} onChange={e=>{setPf({...pf,start:e.target.value});k2.current=newKey();}}/></Field>
      <Field id="pd-n" required label={t("pp.periodEnd")}><input id="pd-n" type="date" value={pf.end} onChange={e=>{setPf({...pf,end:e.target.value});k2.current=newKey();}}/></Field>
     </FormSection>
-    <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("pp.periodCreate")} reason={periodReason} busy={busy} onClick={()=>void run(()=>call("POST","periods",{key:k2.current,body:{employerCode:pf.employer,countryCode:pf.country,currency:pf.currency,periodStart:pf.start,periodEnd:pf.end}}),()=>{k2.current=newKey();setDone(t("pp.periodCreate"));})}/></div></form>
+    <div className={styles.actions}><ActionButton need={M24.payrollPrepare} icon={CalendarPlus} label={t("pp.periodCreate")} reason={periodReason} busy={busy} onClick={()=>void run(()=>call("POST","periods",{key:k2.current,body:{employerCode:pf.employer,countryCode:pf.country,currency:pf.currency,periodStart:pf.start,periodEnd:pf.end}}),()=>{k2.current=newKey();setDone(t("pp.periodCreate"));})}/></div></form>
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("pp.adjustNew")} columns={2}>
      <StaffPicker id="aj-q" label={t("common.staff")} required value={af.staff} onQuery={()=>setAf(x=>({...x,staff:""}))} onPick={x=>{setAf(v=>({...v,staff:x.id}));k3.current=newKey();}}/>
      <Field id="aj-p" required label={t("pp.periods")}><select id="aj-p" value={af.period} onChange={e=>setAf({...af,period:e.target.value,corrects:""})}><option value="">—</option>{(periods.data?.items??[]).map((p:any)=><option key={p.id} value={p.id}>{fmtDay(p.periodStart)} → {fmtDay(p.periodEnd)}</option>)}</select></Field>
@@ -113,7 +122,7 @@ function Inner(){
      <Field id="aj-a" required label={target?.currency?t("pp.amountIn",{currency:String(target.currency).trim()}):t("pp.amount")} hint={t("pp.amountHint")}><input id="aj-a" inputMode="decimal" aria-describedby="aj-a-hint" className={styles.mono} value={af.amount} onChange={e=>{setAf({...af,amount:e.target.value.trim()});k3.current=newKey();}}/></Field>
      <Field id="aj-r" required label={t("common.reason")}><input id="aj-r" maxLength={300} value={af.reason} onChange={e=>{setAf({...af,reason:e.target.value});k3.current=newKey();}}/></Field>
     </FormSection>
-    <div className={styles.actions}><ActionButton icon={Send} label={t("pp.adjustRequest")} reason={adjReason} busy={busy} onClick={()=>void run(()=>call("POST","adjustments",{key:k3.current,body:{periodId:af.period,staffId:af.staff,kind:af.kind,amount:af.amount,reason:af.reason.trim(),...(af.corrects?{correctsRunId:af.corrects}:{})}}),()=>{k3.current=newKey();setAf({...af,amount:"",reason:""});setDone(t("pp.adjustRequest"));})}/></div></form>
+    <div className={styles.actions}><ActionButton need={M24.payrollPrepare} icon={Send} label={t("pp.adjustRequest")} reason={adjReason} busy={busy} onClick={()=>void run(()=>call("POST","adjustments",{key:k3.current,body:{periodId:af.period,staffId:af.staff,kind:af.kind,amount:af.amount,reason:af.reason.trim(),...(af.corrects?{correctsRunId:af.corrects}:{})}}),()=>{k3.current=newKey();setAf({...af,amount:"",reason:""});setDone(t("pp.adjustRequest"));})}/></div></form>
     {af.period&&posted.phase==="failed"&&posted.failure&&<FailureView failure={posted.failure} onRetry={posted.reload}/>}
     {af.period&&posted.data&&posted.phase!=="failed"&&<><h3>{t("pp.adjustPosted")}</h3>{adjustments(posted.data.items)}</>}
    </section>
@@ -139,7 +148,7 @@ function Inner(){
     {run0&&<>
      <h2><Badge tone={toneFor(run0.status)}>{enumLabel(lang,"run",run0.status)}</Badge> {t("pp.runNo",{n:run0.runNo})}</h2>
      <dl className={styles.kv}><dt>{t("pp.totalNet")}</dt><dd><strong>{showMoney(run0.totalNet,lang)} {String(run0.currency).trim()}</strong></dd><dt>{t("pp.hash")}</dt><dd className={styles.mono}>{String(run0.batchHash).trim()}</dd></dl>
-     <div className={styles.actions}><ActionButton icon={Send} tone="primary" label={t("pp.submit")} confirmFor={`${t("pp.runNo",{n:run0.runNo})} · ${showMoney(run0.totalNet,lang)} ${String(run0.currency).trim()}`} busy={busy} reason={why(["CALCULATED"])} onClick={()=>void run(()=>call("POST",`runs/${run0.id}/submit`,{body:{expectedVersion:run0.version}}),()=>setDone(t("pp.submit")))}/></div>
+     <div className={styles.actions}><ActionButton need={M24.payrollPrepare} icon={Send} tone="primary" label={t("pp.submit")} confirmFor={`${t("pp.runNo",{n:run0.runNo})} · ${showMoney(run0.totalNet,lang)} ${String(run0.currency).trim()}`} busy={busy} reason={why(["CALCULATED"])} onClick={()=>void run(()=>call("POST",`runs/${run0.id}/submit`,{body:{expectedVersion:run0.version}}),()=>setDone(t("pp.submit")))}/></div>
      <h3>{t("pp.adjust")}</h3>
      {adjustments(run0.adjustments??[])}
      <h3>{t("pp.lines")}</h3>
@@ -151,6 +160,7 @@ function Inner(){
     </>}
    </section>
   </div>
- </div>;
+ </div></TabPanel>
+ </>;
 }
 export function Preparation(){return <HrFrame screen="M24-S05" intro="pp.intro"><Inner/></HrFrame>;}

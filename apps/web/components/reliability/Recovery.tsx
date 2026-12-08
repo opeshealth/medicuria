@@ -3,7 +3,7 @@ import {Ban,KeyRound,MousePointerClick,Play,Plus} from "lucide-react";
 import {useState} from "react";
 import {FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
-import {call,newKey} from "../../lib/reliability/client";
+import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 
@@ -30,7 +30,7 @@ function Body(){
   if(x.ok){setLastTx("");if(done)setMsg(done);list.reload();detail.reload();}else setFail(x);
  };
  const planWhy=!base||!/^[0-9]{1,18}$/.test(lsn)||!outage?t("disabled.input"):null;
- const plan=()=>act(call("POST","recoveries",{body:{scenario,exercise,baseBackupId:base,targetLsn:Number(lsn),targetTime:tt?new Date(tt).toISOString():null,outageStartedAt:new Date(outage).toISOString(),incidentId:null},key:newKey()}),t("rc.planned"));
+ const plan=()=>act(call("POST","recoveries",{body:{scenario,exercise,baseBackupId:base,targetLsn:Number(lsn),targetTime:tt?new Date(tt).toISOString():null,outageStartedAt:new Date(outage).toISOString(),incidentId:null}}),t("rc.planned"));
  const next=r?NEXT[r.state]:undefined;
  const stepWhy=!r?t("disabled.select"):!next?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):
   (["FENCE","RESTORE_DB","RECONCILE_OBJECTS","RECONCILE_EFFECTS"].includes(next)&&!ev.trim())?t("disabled.input"):
@@ -38,7 +38,7 @@ function Body(){
   next==="RECOVER_AUDIT"&&!HEX.test(digest)?t("disabled.input"):next==="RECONCILE_EFFECTS"&&!/^[0-9]+$/.test(pending)?t("disabled.input"):null;
  const runStep=()=>r&&next&&act(call("POST",`recoveries/${r.id}/steps`,{body:{expectedVersion:r.version,step:next,evidenceRef:ev.trim()||null,egressDisabled:egress,writersStopped:writers,restoredLsn:rl?Number(rl):null,
   objectsMissing:missing?Number(missing):null,auditChainDigest:digest||null,effectsPending:pending?Number(pending):null,
-  lastRecoveredTransactionAt:next==="RESTORE_DB"&&lastTx?new Date(lastTx).toISOString():null},key:newKey()}),t("rc.done"));
+  lastRecoveredTransactionAt:next==="RESTORE_DB"&&lastTx?new Date(lastTx).toISOString():null}}),t("rc.done"));
  const final=r&&["REOPENED","ABORTED"].includes(r.state);
  return <>
   <section className={styles.panel} aria-labelledby="p-h">
@@ -85,9 +85,9 @@ function Body(){
      <Field id="rc-ab" label={t("rc.abortReason")} wide><input id="rc-ab" className={styles.input} maxLength={300} value={why} onChange={e=>setWhy(e.target.value)}/></Field>
     </div>
     <div className={styles.actions}>
-     <ActionButton label={t("rc.authorize")} icon={KeyRound} busy={busy} reason={r.state!=="PLANNED"?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):null} onClick={()=>act(call("POST",`recoveries/${r.id}/authorization`,{body:{expectedVersion:r.version},key:newKey()}))}/>
+     <ActionButton label={t("rc.authorize")} icon={KeyRound} busy={busy} reason={r.state!=="PLANNED"?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):null} onClick={()=>act(call("POST",`recoveries/${r.id}/authorization`,{body:{expectedVersion:r.version}}))}/>
      <ActionButton label={next?enumLabel(lang,"step",next):t("rc.next")} icon={Play} busy={busy} reason={stepWhy} onClick={runStep}/>
-     <ActionButton label={t("rc.abort")} icon={Ban} tone="danger" busy={busy} reason={final?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):why.trim().length<5?t("disabled.input"):null} onClick={()=>act(call("POST",`recoveries/${r.id}/abort`,{body:{expectedVersion:r.version,reason:why.trim()},key:newKey()}))}/>
+     <ActionButton label={t("rc.abort")} icon={Ban} tone="danger" busy={busy} reason={final?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):why.trim().length<5?t("disabled.input"):null} onClick={()=>act(call("POST",`recoveries/${r.id}/abort`,{body:{expectedVersion:r.version,reason:why.trim()}}))}/>
     </div>
    </>}
   </section>

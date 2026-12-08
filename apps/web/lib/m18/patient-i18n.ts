@@ -42,8 +42,8 @@ export const pdict={
   bills:"Invoices and payments",startPayment:"Start payment",invoice:"Invoice to pay",
   billsNote:"Payments are completed through the billing authority. Outcomes appear here after confirmation.",
   lang:"Preferred language",channels:"Contact channels",privacy:"Privacy preferences",
-  save:"Save preferences",correction:"Request a correction",target:"Record item reference",statement:"Correction statement reference",
-  submitCorrection:"Submit correction request",corrections:"Your correction requests",correctionNote:"A staff member independent of the request reviews each correction."
+  save:"Save preferences",correction:"Request a correction",target:"Which item of your record is wrong",statement:"What is wrong, in your own words",
+  submitCorrection:"Submit correction request",corrections:"Your correction requests",correctionNote:"Choose the item from your record, then say what is wrong. A member of staff reviews each request and you see the outcome here."
  },
  fr:{
   title:"Portail patient",language:"Langue",
@@ -87,7 +87,7 @@ export const pdict={
   bills:"Factures et paiements",startPayment:"Démarrer le paiement",invoice:"Facture à payer",
   billsNote:"Les paiements sont finalisés auprès de l'autorité de facturation. Les résultats apparaissent ici après confirmation.",
   lang:"Langue préférée",channels:"Canaux de contact",privacy:"Préférences de confidentialité",
-  save:"Enregistrer les préférences",correction:"Demander une correction",target:"Référence de l'élément du dossier",statement:"Référence de l'énoncé de correction",
-  submitCorrection:"Soumettre la demande de correction",corrections:"Vos demandes de correction",correctionNote:"Un membre du personnel indépendant de la demande examine chaque correction."
+  save:"Enregistrer les préférences",correction:"Demander une correction",target:"Quel élément de votre dossier est inexact",statement:"Ce qui est inexact, avec vos propres mots",
+  submitCorrection:"Soumettre la demande de correction",corrections:"Vos demandes de correction",correctionNote:"Choisissez l’élément de votre dossier, puis expliquez ce qui est inexact. Un membre du personnel examine chaque demande et vous voyez le résultat ici."
  }
 } as const;

@@ -24,9 +24,12 @@ test("P17 remains SAMPLE_ONLY in the template catalogue, which is what the recor
  const p17=catalog.templates.find(t=>t.id==="P17");
  assert.equal(p17.module,"M27");
  assert.equal(p17.release.mode,"SAMPLE_ONLY");
- assert.equal(p17.release.signatures,"UNVERIFIED");
- assert.equal(p17.release.legal,"UNREVIEWED");
- assert.equal(p17.release.retention,"POLICY_REQUIRED");
+ // Since 1f9568815 every catalogue template uses the shared release vocabulary of document-runtime.mjs (DOCUMENT_RELEASE); the meaning is unchanged: not signed, not legally approved, no retention policy.
+ assert.equal(p17.release.clinical,"DENIED");
+ assert.equal(p17.release.signatures,"NOT_LEGALLY_VALID");
+ assert.equal(p17.release.legal,"NOT_AUTHORIZED");
+ assert.equal(p17.release.retention,"POLICY_PENDING");
+ assert.equal(p17.release.dataSource,"NO_LIVE_DATA");
  const model=read("services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryStore.java");
  for(const b of ["TEMPLATE_SAMPLE_ONLY","LEGAL_REVIEW_PENDING","SIGNATURES_UNVERIFIED","RETENTION_POLICY_REQUIRED"])assert.ok(model.includes(b),b);
  assert.ok(model.includes('"P17","SAMPLE_ONLY","SAMPLE_ONLY",false'),"never issuable");

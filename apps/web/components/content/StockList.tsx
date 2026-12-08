@@ -4,7 +4,7 @@
 // "Prepare formulary drafts" only creates DRAFT entries that still need independent approval and activation.
 import {CheckSquare,FileUp,FilePlus2,RefreshCw,Square,X} from "lucide-react";
 import {useRef,useState} from "react";
-import {call,newKey} from "../../lib/content/client";
+import {call} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {readStockFile} from "../../lib/content/stock-upload";
 import type {StockLine} from "../../lib/content/stock-upload";
@@ -47,7 +47,7 @@ export function StockList(){
 
  async function select(add:{refCode:string;source:string;uploadLine?:string}[],remove:string[]){
   for(let i=0;i<Math.max(add.length,remove.length);i+=CHUNK){
-   const r=await call<{added:number;removed:number}>("POST","stock-list/selections",{key:newKey(),body:{add:add.slice(i,i+CHUNK),remove:remove.slice(i,i+CHUNK)}});
+   const r=await call<{added:number;removed:number}>("POST","stock-list/selections",{body:{add:add.slice(i,i+CHUNK),remove:remove.slice(i,i+CHUNK)}});
    if(!r.ok)return r;
   }
   return null;
@@ -83,7 +83,7 @@ export function StockList(){
  }
  async function drafts(){
   if(busy)return;setBusy(true);setFailure(null);setDone(null);
-  const r=await call<{drafted:number;linked:number}>("POST","stock-list/formulary-drafts",{key:newKey(),body:{limit:200}});
+  const r=await call<{drafted:number;linked:number}>("POST","stock-list/formulary-drafts",{body:{limit:200}});
   setBusy(false);if(!r.ok){setFailure(r);return;}
   setDone(t("sl.draftsDone",{n:r.data.drafted,l:r.data.linked}));list.reload();
  }

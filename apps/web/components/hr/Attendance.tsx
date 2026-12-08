@@ -5,11 +5,12 @@ import {TabList,TabPanel} from "../dashboards/kit";
 import {CalendarPlus,Check,Clock,MessageSquareWarning,Pencil,Plus,Send,Undo2,X} from "lucide-react";
 import {StaffPicker} from "./StaffPicker";
 import {WorkforceAttendance} from "./WorkforceAttendance";
+import {AttendanceImport} from "./AttendanceImport";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
 type Tab="attendance"|"leave"|"balances";
 const ATT_STATUSES=["CAPTURED","DISPUTED","CORRECTED","APPROVED"] as const;
@@ -110,10 +111,10 @@ function Inner(){
        <div>{fmtTime(lang,x.clockIn)} → {x.clockOut?fmtTime(lang,x.clockOut):"…"}</div>{x.correctsId&&<div className={styles.hint}>{t("at.original")}</div>}{x.note&&<div className={styles.hint}>{x.note}</div>}
        <div className={styles.hint}>{t("at.capturedBy")}: <span>{who(x.capturedBy)}</span> · {t("at.approver")}: <span>{who(x.decidedBy)??t("pa.auth.pending")}</span>{x.decidedAt?` · ${fmtTime(lang,x.decidedAt)}`:""}</div>
        <div className={styles.actions}>
-        <ActionButton icon={Check} label={t("at.approveRec")} confirmFor={`${x.familyName} · ${fmtDay(x.workDate)}`} busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>void run(()=>call("POST",`attendance/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("at.approveRec")))}/>
-        <ActionButton icon={Undo2} label={t("at.return")} busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"return"});setFixNote("");}}/>
-        <ActionButton icon={MessageSquareWarning} label={t("at.dispute")} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"dispute"});setFixNote("");}}/>
-        <ActionButton icon={Pencil} label={t("at.correct")} reason={["CAPTURED","DISPUTED"].includes(x.status)?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"correct"});setFixNote("");setFixIn("");setFixOut("");}}/>
+        <ActionButton need={M24.attendanceReview} icon={Check} label={t("at.approveRec")} confirmFor={`${x.familyName} · ${fmtDay(x.workDate)}`} busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>void run(()=>call("POST",`attendance/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("at.approveRec")))}/>
+        <ActionButton need={M24.attendanceReview} icon={Undo2} label={t("at.return")} busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"return"});setFixNote("");}}/>
+        <ActionButton need={M24.attendanceCapture} icon={MessageSquareWarning} label={t("at.dispute")} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"dispute"});setFixNote("");}}/>
+        <ActionButton need={M24.attendanceCapture} icon={Pencil} label={t("at.correct")} reason={["CAPTURED","DISPUTED"].includes(x.status)?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"correct"});setFixNote("");setFixIn("");setFixOut("");}}/>
        </div></li>)}</ul>
       <Pager page={att.data.page} size={att.data.size} total={att.data.total} onPage={setPage}/></>}
     </div>
@@ -122,7 +123,7 @@ function Inner(){
      {fix.mode==="correct"&&<><Field id="fx-i" required label={t("at.in")}><FacilityDateTimeInput id="fx-i" required lang={lang} value={fixIn} onChange={setFixIn}/></Field>
       <Field id="fx-o" required label={t("at.out")}><FacilityDateTimeInput id="fx-o" required lang={lang} value={fixOut} onChange={setFixOut}/></Field></>}
      <div className={styles.actions}>
-      <ActionButton icon={fix.mode==="return"?Undo2:fix.mode==="dispute"?MessageSquareWarning:Pencil} label={fix.mode==="return"?t("at.return"):fix.mode==="dispute"?t("at.dispute"):t("at.correct")} busy={busy} reason={!fixNote.trim()?t("err.reason_required"):fix.mode==="correct"&&(!fixIn||!fixOut||fixOut<=fixIn)?t("disabled.input"):null}
+      <ActionButton need={fix.mode==="return"?M24.attendanceReview:M24.attendanceCapture} icon={fix.mode==="return"?Undo2:fix.mode==="dispute"?MessageSquareWarning:Pencil} label={fix.mode==="return"?t("at.return"):fix.mode==="dispute"?t("at.dispute"):t("at.correct")} busy={busy} reason={!fixNote.trim()?t("err.reason_required"):fix.mode==="correct"&&(!fixIn||!fixOut||fixOut<=fixIn)?t("disabled.input"):null}
        onClick={()=>void run(()=>fix.mode==="return"?call("POST",`attendance/${fix.id}/decision`,{body:{expectedVersion:fix.version,approve:false,note:fixNote.trim()}}):fix.mode==="dispute"?call("POST",`attendance/${fix.id}/dispute`,{body:{expectedVersion:fix.version,note:fixNote.trim()}}):call("POST",`attendance/${fix.id}/correction`,{body:{expectedVersion:fix.version,clockIn:iso(fixIn),clockOut:iso(fixOut),note:fixNote.trim()}}),()=>{setFix(null);setDone(t("common.updated"));})}/>
       <button type="button" className="button-secondary" onClick={()=>setFix(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>
@@ -133,10 +134,11 @@ function Inner(){
      <Field id="ca-i" required label={t("at.in")}><FacilityDateTimeInput id="ca-i" disabled={busy} required lang={lang} value={cap.inn} onChange={val=>{if(capturePending.current)return;setCap({...cap,inn:val});k1.current=newKey();}}/></Field>
      <Field id="ca-o" label={t("at.out")}><FacilityDateTimeInput id="ca-o" disabled={busy} lang={lang} value={cap.out} onChange={val=>{if(capturePending.current)return;setCap({...cap,out:val});k1.current=newKey();}}/></Field>
     </FormSection>
-    <div className={styles.actions}><ActionButton icon={Clock} tone="primary" label={t("at.capture")} reason={capReason} busy={busy}
+    <div className={styles.actions}><ActionButton need={M24.attendanceCapture} icon={Clock} tone="primary" label={t("at.capture")} reason={capReason} busy={busy}
      onClick={()=>void capture()}/></div></form>
    </section>
-  </div></TabPanel>
+  </div>
+  <AttendanceImport/></TabPanel>
 
   <TabPanel idPrefix="at" tabKey="leave" active={tab==="leave"}><div className={styles.cols}>
    <section className={styles.panel} aria-label={t("at.tab.leave")}>
@@ -151,14 +153,14 @@ function Inner(){
        <Badge tone={toneFor(x.status)}>{enumLabel(lang,"leave",x.status)}</Badge> <strong>{x.familyName}</strong> · {x.leaveType}{x.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}
        <div>{fmtDay(x.fromDate)} → {fmtDay(x.toDate)} · {t("at.days",{n:x.days})}</div>{x.decisionNote&&<div className={styles.hint}>{x.decisionNote}</div>}
        <div className={styles.actions}>
-        <ActionButton icon={Check} label={t("common.approve")} confirmFor={`${x.familyName} · ${fmtDay(x.fromDate)} → ${fmtDay(x.toDate)}`} busy={busy} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>void run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
-        <ActionButton icon={X} label={t("common.reject")} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>{setLrej({id:x.id,version:x.version});setLnote("");}}/>
+        <ActionButton need={M24.leaveDecide} icon={Check} label={t("common.approve")} confirmFor={`${x.familyName} · ${fmtDay(x.fromDate)} → ${fmtDay(x.toDate)}`} busy={busy} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>void run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
+        <ActionButton need={M24.leaveDecide} icon={X} label={t("common.reject")} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>{setLrej({id:x.id,version:x.version});setLnote("");}}/>
        </div></li>)}</ul>
       <Pager page={leaves.data.page} size={leaves.data.size} total={leaves.data.total} onPage={setLpage}/></>}
     </div>
     {lrej&&<div className={styles.formGrid}>
      <Field id="lr-n" required label={t("common.reason")} wide><input id="lr-n" autoFocus maxLength={300} value={lnote} onChange={e=>setLnote(e.target.value)}/></Field>
-     <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={lnote.trim()?null:t("err.reason_required")}
+     <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={lnote.trim()?null:t("err.reason_required")}
       onClick={()=>void run(()=>call("POST",`leave-requests/${lrej.id}/decision`,{body:{expectedVersion:lrej.version,approve:false,note:lnote.trim()}}),()=>{setLrej(null);setDone(t("common.reject"));})}/>
       <button type="button" className="button-secondary" onClick={()=>setLrej(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>
@@ -171,7 +173,7 @@ function Inner(){
      <Field id="lv-f" required label={t("at.leaveFrom")}><input id="lv-f" type="date" value={lv.from} onChange={e=>{setLv({...lv,from:e.target.value});k2.current=newKey();}}/></Field>
      <Field id="lv-e" required label={t("at.leaveTo")}><input id="lv-e" type="date" value={lv.to} onChange={e=>{setLv({...lv,to:e.target.value});k2.current=newKey();}}/></Field>
     </FormSection>
-    <div className={styles.actions}><ActionButton icon={Send} label={t("at.leaveRequest")} reason={leaveReason} busy={busy}
+    <div className={styles.actions}><ActionButton need={M24.leaveRequest} icon={Send} label={t("at.leaveRequest")} reason={leaveReason} busy={busy}
      onClick={()=>void run(()=>call("POST","leave-requests",{key:k2.current,body:{staffId:lv.staff,leaveTypeId:lv.type,fromDate:lv.from,toDate:lv.to}}),()=>{k2.current=newKey();setDone(t("at.leaveRequest"));})}/></div></form>
    </section>
   </div></TabPanel>
@@ -187,7 +189,7 @@ function Inner(){
      <Field id="hd-d" required label={t("common.date")}><input id="hd-d" type="date" value={hol.date} onChange={e=>setHol({...hol,date:e.target.value})}/></Field>
      <Field id="hd-n" required label={t("at.holidayName")}><input id="hd-n" maxLength={120} value={hol.name} onChange={e=>setHol({...hol,name:e.target.value})}/></Field>
     </FormSection>
-    <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("at.addHoliday")} busy={busy} reason={hol.date&&hol.name.trim()?null:t("disabled.input")} onClick={()=>void run(()=>call("POST","holidays",{body:{date:hol.date,name:hol.name.trim()}}),()=>{setHol({date:"",name:""});setDone(t("at.addHoliday"));})}/></div></form>
+    <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={CalendarPlus} label={t("at.addHoliday")} busy={busy} reason={hol.date&&hol.name.trim()?null:t("disabled.input")} onClick={()=>void run(()=>call("POST","holidays",{body:{date:hol.date,name:hol.name.trim()}}),()=>{setHol({date:"",name:""});setDone(t("at.addHoliday"));})}/></div></form>
    </section>
    <section className={styles.panel} aria-label={t("at.types")}>
     <h2>{t("at.types")}</h2>
@@ -198,7 +200,7 @@ function Inner(){
      <Field id="lt-a" required label={t("at.accrual")}><input id="lt-a" inputMode="decimal" value={lt.accrual} onChange={e=>setLt({...lt,accrual:e.target.value.trim()})}/></Field>
      <Field id="lt-m" required label={t("at.max")}><input id="lt-m" inputMode="decimal" value={lt.max} onChange={e=>setLt({...lt,max:e.target.value.trim()})}/></Field>
     </FormSection>
-    <div className={styles.actions}><ActionButton icon={Plus} label={t("at.addType")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(lt.code)&&/^\d{1,4}(\.\d{1,4})?$/.test(lt.accrual)&&/^\d{1,6}(\.\d{1,2})?$/.test(lt.max)?null:t("disabled.input")}
+    <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={Plus} label={t("at.addType")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(lt.code)&&/^\d{1,4}(\.\d{1,4})?$/.test(lt.accrual)&&/^\d{1,6}(\.\d{1,2})?$/.test(lt.max)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","leave-types",{body:{code:lt.code,paid:lt.paid,accrualPerMonth:lt.accrual,maxBalance:lt.max}}),()=>{setLt({...lt,code:""});setDone(t("at.addType"));})}/></div></form>
    </section>
   </div></TabPanel>

@@ -4,7 +4,7 @@ import {Ban,Eye,MonitorSmartphone,RefreshCw} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";
 import DevicePanel from "./DevicePanel";
 import OfflineAdmin from "./OfflineAdmin";
-import {call,newKey} from "../../lib/offline/client";
+import {call} from "../../lib/offline/client";
 import type {Failure} from "../../lib/offline/client";
 import {enumLabel} from "../../lib/offline/i18n";
 
@@ -25,7 +25,7 @@ function Body(){
  const revoke=async()=>{
   const dev=d.devices.find(x=>x.id===target);if(!dev)return;
   setBusy(true);setFail(null);setMsg(null);
-  const r=await call("POST",`devices/${dev.id}/revocation`,{body:{expectedVersion:dev.version,reason:reason.trim()},key:newKey()});
+  const r=await call("POST",`devices/${dev.id}/revocation`,{body:{expectedVersion:dev.version,reason:reason.trim()}});
   setBusy(false);
   if(r.ok){setMsg(t("st.revoked"));setTarget("");setReason("");s.reload();}else setFail(r);
  };

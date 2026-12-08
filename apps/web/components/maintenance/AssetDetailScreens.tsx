@@ -1,13 +1,16 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import {Archive,Gauge,PackagePlus,Receipt,FileText,Power,RotateCcw,ShieldAlert,ShieldCheck,ClipboardCheck,Send,Unlock,type LucideIcon} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {codeLabel,useLabels,useT,type TFn} from "../OpsLang";
+import {codeLabel,langOf,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 import {FacilityDateTimeInput,Field as KitField,RequiredNote} from "../dashboards/kit";
+import {useIntentCall} from "../../lib/operations/use-intent-call";
 
 /**
  * Dedicated EN/FR detail screens for the EXISTING canonical screens M23-S02 (asset detail and commissioning),
@@ -60,7 +63,7 @@ export function failure(e:unknown,t:TFn){
  if(!(e instanceof Error))return t("asset.requestFailed");
  const bad=/^invalid_date_(.+)$/.exec(e.message);
  if(bad)return t("asset.invalidDate",{field:bad[1]});
- return e.message.replaceAll("_"," ");
+ return serverMessage(e.message,langOf(t));
 }
 /** Trimmed non-empty values only; instants are normalised to UTC ISO so the server never parses a local string. */
 export function compact(values:Record<string,string>,instants:string[]=[]){
@@ -129,8 +132,9 @@ function Live({notice}:{notice:string}){return <p role="status" aria-live="polit
 
 type Spec={key:string;label:string;options?:Choice[];type?:string;optional?:boolean;hint?:string};
 /** One lifecycle decision wired to the item transition endpoint. Renders nothing actionable when the server offers no such step. */
-function Decision({item,steps,action,icon:Icon,label,specs,defaults,call,onChanged}:{item:M23Item;steps:M23Step[];action:string;icon:LucideIcon;label:string;specs:Spec[];
+function Decision({item,steps,action,icon:Icon,label,specs,defaults,call:rawCall,onChanged}:{item:M23Item;steps:M23Step[];action:string;icon:LucideIcon;label:string;specs:Spec[];
  defaults?:Record<string,string>;call:Call;onChanged:()=>void}){
+ const call=useIntentCall(rawCall);
  const {t}=useT();const T=useLabels(T_K);
  const step=steps.find(s=>s.action===action);
  const [v,setV]=useState<Record<string,string>>({});
@@ -141,7 +145,7 @@ function Decision({item,steps,action,icon:Icon,label,specs,defaults,call,onChang
  return <form className="form-stack" noValidate aria-label={label} onSubmit={e=>{e.preventDefault();
   run(async()=>{
    const fields=compact(Object.fromEntries(specs.map(s=>[s.key,val(s.key)])));
-   await call("M23/items/"+item.id+"/transitions",{method:"POST",body:{action,expectedVersion:item.version,commandId:crypto.randomUUID(),fields}});
+   await call("M23/items/"+item.id+"/transitions",{method:"POST",body:{action,expectedVersion:item.version,commandId:uuidV4(),fields}});
   },t("asset.decisionRecorded",{label}));}}>
   <div className={styles.opsFields}>{specs.map(s=><Field key={s.key} id={"m23d-"+action+"-"+s.key} label={s.label} value={val(s.key)}
    onChange={x=>setV(o=>({...o,[s.key]:x}))} options={s.options} type={s.type} hint={s.hint} required={!s.optional}/>)}</div>
@@ -152,7 +156,8 @@ function Decision({item,steps,action,icon:Icon,label,specs,defaults,call,onChang
 }
 
 type HoldsResult=Row[];
-function Holds({assetId,call,onChanged}:{assetId:string;call:Call;onChanged:()=>void}){
+function Holds({assetId,call:rawCall,onChanged}:{assetId:string;call:Call;onChanged:()=>void}){
+ const call=useIntentCall(rawCall);
  const {lang,t}=useT();const x=EXTRA[lang==="fr"?"fr":"en"];
  const holdReasons=useFacilityCodes(SETTINGS,"hold_reasons",HOLD_REASONS,lang,c=>codeLabel(t,c));
  const [tick,setTick]=useState(0);
@@ -169,14 +174,14 @@ function Holds({assetId,call,onChanged}:{assetId:string;call:Call;onChanged:()=>
    <ul>{mine.map(h=>{const id=String(h.holdId);return <li key={id}>
     <strong>{codeLabel(t,show(h.kind))}</strong> · {codeLabel(t,show(h.reasonCode))} · {show(h.noticeRef)} · {stamp(h.placedAt)}
     <form className="form-stack" noValidate aria-label={t("asset.releaseHoldAria",{id:show(h.noticeRef)})} onSubmit={e=>{e.preventDefault();releasing.run(async()=>{
-      await call(base+"holds/"+id+"/release",{method:"POST",body:{releaseRef:(rel[id]||"").trim(),commandId:crypto.randomUUID()}});
+      await call(base+"holds/"+id+"/release",{method:"POST",body:{releaseRef:(rel[id]||"").trim(),commandId:uuidV4()}});
      },t("asset.holdReleased"));}}>
      <Field id={"m23d-rel-"+id} label={t("asset.releaseReference")} value={rel[id]||""} onChange={x=>setRel(o=>({...o,[id]:x}))} required/>
      <button type="submit" className="button" disabled={releasing.busy||!(rel[id]||"").trim()}><Unlock aria-hidden="true"/>{t("asset.releaseHold")}</button>
     </form></li>;})}</ul>)}
   <Live notice={releasing.notice}/>
   <form className="form-stack" noValidate aria-label={t("asset.placeHoldAria")} onSubmit={e=>{e.preventDefault();placing.run(async()=>{
-    await call(base+"assets/"+assetId+"/holds",{method:"POST",body:{...place,noticeRef:place.noticeRef.trim(),commandId:crypto.randomUUID()}});
+    await call(base+"assets/"+assetId+"/holds",{method:"POST",body:{...place,noticeRef:place.noticeRef.trim(),commandId:uuidV4()}});
     setPlace({kind:"",reasonCode:"",noticeRef:""});
    },t("asset.holdPlaced"));}}>
    <div className={styles.opsFields}>
@@ -246,7 +251,8 @@ export function AssetCommissioning({item,steps,call,onChanged}:Omit<Props,"scree
 }
 
 type Parts=Row[];
-export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"screenId">){
+export function MaintenanceExecution({item,steps,call:rawCall,onChanged}:Omit<Props,"screenId">){
+ const call=useIntentCall(rawCall);
  const {lang,t}=useT();const T=useLabels(T_K);
  const serviceKinds=useFacilityCodes(SETTINGS,"service_document_kinds",SERVICE_KINDS,lang,c=>codeLabel(t,c));
  const [tick,setTick]=useState(0);
@@ -279,7 +285,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
     <thead><tr><th scope="col">{t("asset.part")}</th><th scope="col">{t("asset.lot")}</th><th scope="col">{t("asset.qty")}</th><th scope="col">{t("asset.unit")}</th><th scope="col">{t("asset.recorded")}</th></tr></thead>
     <tbody>{(parts.data||[]).map(r=><tr key={show(r.usageId)}><td>{show(r.partRef)}</td><td>{show(r.lotRef)}</td><td>{show(r.quantity)}</td><td>{show(r.unit)}</td><td>{stamp(r.recordedAt)}</td></tr>)}</tbody></table></div>)}
    <form className="form-stack" noValidate aria-label={t("asset.recordPartAria")} onSubmit={e=>{e.preventDefault();pa.run(async()=>{
-     await call(base+"work-orders/"+item.id+"/parts",{method:"POST",body:{...compact(p),quantity:qty,commandId:crypto.randomUUID()}});
+     await call(base+"work-orders/"+item.id+"/parts",{method:"POST",body:{...compact(p),quantity:qty,commandId:uuidV4()}});
      setP({partRef:"",lotRef:"",quantity:"",unit:"",stockMovementRef:""});
     },t("asset.partUsageRecorded"));}}>
     <div className={styles.opsFields}>
@@ -296,7 +302,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
   </Section>
   <Section id="m23x-calib" title={t("asset.calibration")}>
    {UUID.test(assetRef)?<form className="form-stack" noValidate aria-label={t("asset.recordCalibAria")} onSubmit={e=>{e.preventDefault();ka.run(async()=>{
-     await call(base+"assets/"+assetRef+"/calibrations",{method:"POST",body:{...compact(k,["performedAt","nextDueAt"]),commandId:crypto.randomUUID()}});
+     await call(base+"assets/"+assetRef+"/calibrations",{method:"POST",body:{...compact(k,["performedAt","nextDueAt"]),commandId:uuidV4()}});
      setK({performedAt:"",nextDueAt:"",evidenceRef:""});
     },t("asset.calibrationRecorded"));}}>
     <div className={styles.opsFields}>
@@ -311,7 +317,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
   </Section>
   <Section id="m23x-cost" title={t("asset.repairCostAndServiceDocuments")}>
    <form className="form-stack" noValidate aria-label={t("asset.recordCostAria")} onSubmit={e=>{e.preventDefault();ca.run(async()=>{
-     await call(base+"work-orders/"+item.id+"/costs",{method:"POST",body:{...compact(c),amountMinor:amount,commandId:crypto.randomUUID()}});
+     await call(base+"work-orders/"+item.id+"/costs",{method:"POST",body:{...compact(c),amountMinor:amount,commandId:uuidV4()}});
      setC({amountMinor:"",currency:hospitalCurrency,costCentreRef:"",noteRef:""});
     },t("asset.costReferenceRecorded"));}}>
     <div className={styles.opsFields}>
@@ -325,7 +331,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
     <Live notice={ca.notice}/>
    </form>
    <form className="form-stack" noValidate aria-label={t("asset.recordServiceAria")} onSubmit={e=>{e.preventDefault();sa.run(async()=>{
-     await call(base+"work-orders/"+item.id+"/service-references",{method:"POST",body:{...compact(s),commandId:crypto.randomUUID()}});
+     await call(base+"work-orders/"+item.id+"/service-references",{method:"POST",body:{...compact(s),commandId:uuidV4()}});
      setS({kind:"",externalRef:"",issuerName:""});
     },t("asset.documentReferenceRecorded"));}}>
     <div className={styles.opsFields}>

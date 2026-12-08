@@ -11,6 +11,8 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {reason,uuid} from "../../lib/clinical-bff";
 import {setEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff} from "../encounters/patient-handoff";
+import {useStaffNames} from "../notes/use-staff-names";
+import {LAB_RESULTS_CHANGED,labPrintPath} from "../../lib/lab/events";
 import {asCode,plainCode} from "./lab-text";
 import {FlagBadge,LabPatient,ListState,OrderList,Retry,StatusBadge,TaskFrame,TaskLink,rows,s,useLab,useLabList,useOrders,useOrderTask,usePatientLabel,useTestNames,when,words,type LabIcon,type OrderTask,type QueueTab,type Row} from "./lab-kit";
 import css from "./lab-workspace.module.css";
@@ -22,8 +24,8 @@ function useResultColumns():Column<Row>[]{
  const testNames=useTestNames();
  return [
   {key:"test",label:t.test,render:r=>testNames(r.testCode)},
-  {key:"analyte",label:t.analyte,render:r=>s(r.analyteCode)},
-  {key:"value",label:t.value,render:r=><span className={css.value}>{r.valueKind==="NOT_PERFORMED"?t.kinds.NOT_PERFORMED+": "+plainCode(shownValue(r)):withUnit(r)}</span>},
+  {key:"analyte",label:t.analyte,render:r=>plainCode(s(r.analyteCode),lang)},
+  {key:"value",label:t.value,render:r=><span className={css.value}>{r.valueKind==="NOT_PERFORMED"?t.kinds.NOT_PERFORMED+": "+plainCode(shownValue(r),lang):withUnit(r)}</span>},
   {key:"range",label:t.range,render:r=>r.referenceLower==null&&r.referenceUpper==null?t.rangeNotSet:s(r.referenceLower??"…")+" – "+s(r.referenceUpper??"…")},
   {key:"flag",label:t.flag,render:r=><FlagBadge code={r.interpretation}/>},
   {key:"source",label:t.source,render:r=>stateLabel(r.sourceSystem||r.source,lang)},
@@ -50,7 +52,7 @@ function VerificationForm({order,task,done}:{order:Row;task:OrderTask;done:()=>v
  const canRelease=order.status==="VERIFIED"&&complete&&!entered.length;
  const [back,setBack]=useState(""),[why,setWhy]=useState(""),[error,setError]=useState("");
  const describe=(r:Row)=>`${testNames(r.testCode)}, ${s(r.analyteCode)}: ${withUnit(r)}`;
- const after=()=>{done();void task.reload();window.dispatchEvent(new Event("medicuria:m19-queue-changed"));};
+ const after=()=>{done();void task.reload();window.dispatchEvent(new Event(LAB_RESULTS_CHANGED));};
  const verify=async(r:Row)=>{
   if(!await confirm({title:t.verify,message:`${t.verifyConfirm} ${patient} · ${describe(r)}`,confirmLabel:t.verify,tone:"primary"}))return;
   if(await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED",patientId:s(order.patientId),testCode:s(r.testCode),analyteCode:s(r.analyteCode)}))after();
@@ -67,7 +69,7 @@ function VerificationForm({order,task,done}:{order:Row;task:OrderTask;done:()=>v
  };
  const release=async()=>{
   if(!await confirm({title:t.release,message:`${t.releaseConfirm} ${patient} · ${testNames(order.tests)}`,confirmLabel:t.release,tone:"primary"}))return;
-  if(await post("orders/"+orderId+"/report",{patientId:s(order.patientId),testDisplay:testNames(order.tests)})){window.dispatchEvent(new Event("medicuria:m19-queue-changed"));done();task.close();}
+  if(await post("orders/"+orderId+"/report",{patientId:s(order.patientId),testDisplay:testNames(order.tests)})){window.dispatchEvent(new Event(LAB_RESULTS_CHANGED));done();task.close();}
  };
  const columns:Column<Row>[]=[...base,
   {key:"entered",label:t.enteredAt,render:r=>when(r.enteredAt)},
@@ -110,20 +112,34 @@ function PatientNextSteps({patientId,encounterId}:{patientId:string;encounterId?
  return <Panel title={t.followUp}><div className={css.rowActions}>{items.map(([target,label,Icon])=><Link key={target} className={css.secondary} href={href(target)} onClick={carry}><Icon aria-hidden="true"/>{label}</Link>)}</div></Panel>;
 }
 
+/** When the overdue check last ran (server scheduler or a person). Unknown is said as unknown, never as "never". */
+function useLastSweep(){
+ const {get}=useLab();
+ const [last,setLast]=useState<{at:string|null}|null|"failed">(null);
+ const load=useCallback(async()=>{
+  const r=await get<{lastRunAt:string|null}>("critical/sweep/last",true);
+  setLast(r&&("lastRunAt" in r)?{at:r.lastRunAt??null}:"failed");
+ },[get]);
+ useEffect(()=>{void load();},[load]);
+ return {last,load};
+}
 export function Critical(){
- const {t,post,busy,confirm}=useLab();
+ const {t,lang,post,busy,confirm}=useLab();
  const list=useLabList("critical/open","notifications");
+ const sweepRun=useLastSweep();
  const testNames=useTestNames();
  const [openId,setOpenId]=useState("");
  const all=[...(list.rows??[])].sort((a,b)=>s(a.dueAt).localeCompare(s(b.dueAt)));
  const patientName=usePatientNames(all.map(r=>s(r.patientId)));
- const finding=(r:Row)=>[testNames(r.testCode),s(r.analyteCode),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
+ const finding=(r:Row)=>[testNames(r.testCode),plainCode(s(r.analyteCode),lang),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
  const late=(r:Row)=>{const due=Date.parse(s(r.dueAt));return Number.isFinite(due)&&due<Date.now();};
  const open=all.find(r=>s(r.notificationId)===openId);
  const sweep=async()=>{
   if(!await confirm({title:t.sweep,message:t.sweepConfirm,confirmLabel:t.sweep,tone:"primary"}))return;
-  if(await post("critical/sweep"))void list.load();
+  if(await post("critical/sweep")){void list.load();void sweepRun.load();}
  };
+ const last=sweepRun.last;
+ const lastLine=last===null?t.loading:last==="failed"?t.sweepUnknown:last.at?t.lastSweep+": "+when(last.at):t.neverSwept;
  if(!list.rows)return <ListState failed={list.failed} reload={()=>void list.load()}/>;
  if(open)return <div className={css.stack}>
   <div><button type="button" className={css.quiet} onClick={()=>setOpenId("")}><ArrowLeft aria-hidden="true"/>{t.backToList}</button></div>
@@ -144,18 +160,22 @@ export function Critical(){
   {all.length?<WorklistTable caption={t.critical} columns={columns} rows={all} rowKey={r=>s(r.notificationId)} rowTone={r=>late(r)?"urgent":undefined} clinical/>
    :<StateMessage kind="empty" message={t.nothingWaiting}/>}
   <p className={css.helper}>{t.noTimeout}</p>
+  <p className={css.helper} role="status">{t.sweepAuto} {lastLine}</p>
  </Panel>;
 }
 function CriticalForm({row,finding,done,reload}:{row:Row;finding:string;done:()=>void;reload:()=>void}){
  const {t,lang,post,busy,confirm}=useLab();
  const patient=usePatientLabel(row.patientId),id=s(row.notificationId);
- const [how,setHow]=useState(""),[outcome,setOutcome]=useState(""),[readBack,setReadBack]=useState(false),[note,setNote]=useState("");
+ const [how,setHow]=useState(""),[outcome,setOutcome]=useState(""),[reached,setReached]=useState(""),[readBack,setReadBack]=useState(false),[note,setNote]=useState("");
+ // A call that reached someone names the clinician who took the result (AC-05), from the facility's practitioner register.
+ const staff=useStaffNames();
  const [errors,setErrors]=useState<{attempt?:string;ack?:string}>({});
  const attempt=async()=>{
-  const methodCode=asCode(how),outcomeCode=asCode(outcome);
-  if(!reason.test(methodCode)||!reason.test(outcomeCode)){setErrors({attempt:t.needAttempt});return;}
+  const methodCode=how,outcomeCode=outcome;
+  if(!(methodCode in t.attemptMethods)||!(outcomeCode in t.attemptOutcomes)){setErrors({attempt:t.needAttempt});return;}
+  if(outcomeCode==="REACHED"&&!reached){setErrors({attempt:t.needReceiver});return;}
   setErrors({});
-  if(await post("critical/"+id+"/attempts",{methodCode,outcomeCode})){setHow("");setOutcome("");reload();}
+  if(await post("critical/"+id+"/attempts",{methodCode,outcomeCode,...(outcomeCode==="REACHED"?{reachedStaffId:reached}:{})})){setHow("");setOutcome("");setReached("");reload();}
  };
  const acknowledge=async()=>{
   if(!readBack){setErrors({ack:t.needReadback});return;}
@@ -181,8 +201,11 @@ function CriticalForm({row,finding,done,reload}:{row:Row;finding:string;done:()=
   </form>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void attempt();}}>
    <FormSection legend={t.attemptSection} columns={2} note={t.notify}>
-    <Field label={t.attemptHow} lang={lang} required hint={t.reasonHint}><input id="lk-m" value={how} maxLength={64} autoComplete="off" onChange={e=>setHow(e.target.value)}/></Field>
-    <Field label={t.attemptOutcome} lang={lang} required hint={t.reasonHint}><input id="lk-o" value={outcome} maxLength={64} autoComplete="off" onChange={e=>setOutcome(e.target.value)}/></Field>
+    <Field label={t.attemptHow} lang={lang} required><select id="lk-m" value={how} onChange={e=>setHow(e.target.value)}><option value="">{t.choose}</option>{Object.entries(t.attemptMethods).map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></Field>
+    <Field label={t.attemptOutcome} lang={lang} required><select id="lk-o" value={outcome} onChange={e=>{setOutcome(e.target.value);if(e.target.value!=="REACHED")setReached("");}}><option value="">{t.choose}</option>{Object.entries(t.attemptOutcomes).map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></Field>
+    {outcome==="REACHED"&&<Field label={t.receiver} lang={lang} required wide hint={staff.state==="unavailable"?t.receiverUnavailable:undefined}>
+     <select id="lk-who" value={reached} disabled={staff.state!=="ok"} onChange={e=>setReached(e.target.value)}><option value="">{staff.state==="loading"?t.loadingStaff:t.choose}</option>
+      {staff.people.map(p=><option key={p.practitionerId} value={p.practitionerId.toLowerCase()}>{p.displayName}</option>)}</select></Field>}
     <FormError message={errors.attempt}/>
     <div className="form-actions"><button type="submit" className={css.secondary} disabled={busy}><PhoneCall aria-hidden="true"/>{t.attempt}</button></div>
    </FormSection>
@@ -219,7 +242,10 @@ function ReportForm({order,task}:{order:Row;task:OrderTask}){
  const latest=reports?.length?reports[reports.length-1]:null;
  const [fixId,setFixId]=useState(""),[value,setValue]=useState(""),[unit,setUnit]=useState(""),[why,setWhy]=useState(""),[fixError,setFixError]=useState("");
  const [amendWhy,setAmendWhy]=useState(""),[amendNote,setAmendNote]=useState(""),[amendError,setAmendError]=useState("");
- const [signedOffAt,setSignedOffAt]=useState<string|null>(null);
+ const [signNote,setSignNote]=useState("");
+ const staffNames=useStaffNames();
+ const staffName=(id:unknown)=>staffNames.people.find(p=>p.practitionerId.toLowerCase()===s(id).toLowerCase())?.displayName??"";
+ const signedOff=latest&&s(latest.acknowledgedAt)?latest:null;
  const fixing=verified.find(r=>s(r.resultId)===fixId);
  const startFix=(r:Row)=>{setFixId(s(r.resultId));setValue("");setUnit(s(r.unit));setWhy("");setFixError("");};
  const after=()=>{void task.reload();void loadReports();};
@@ -260,40 +286,40 @@ function ReportForm({order,task}:{order:Row;task:OrderTask}){
   if(hasPatient)setPatientHandoff(patientId);
   if(hasPatient&&uuid.test(encounterId))setEncounterContext({patient:patientId,encounter:encounterId});
  };
- const signOff=()=>{setSignedOffAt(new Date().toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit"}));};
+ // Closed-loop sign-off is saved by the laboratory service against the latest released report version; until the service confirms, nothing says "signed off".
+ const signOff=async()=>{
+  if(!latest||signedOff)return;
+  if(signNote.trim().length>300)return;
+  if(!await confirm({title:t.signOff,message:`${t.signOffConfirm} ${patient} · ${testNames(order.tests)} · ${t.version} ${s(latest.reportVersion)}`,confirmLabel:t.signOff,tone:"primary"}))return;
+  if(await post("reports/"+s(latest.reportId)+"/acknowledge",signNote.trim()?{note:signNote.trim()}:{})){setSignNote("");void loadReports();}
+ };
+ const signedLine=signedOff?`${t.signedOff} · ${t.version} ${s(signedOff.reportVersion)} · ${when(signedOff.acknowledgedAt)}${staffName(signedOff.acknowledgedBy)?" · "+t.signedOffBy+" "+staffName(signedOff.acknowledgedBy):""}`:"";
+ const printHref=labPrintPath(orderId);
  const resultColumns:Column<Row>[]=[...base,
   {key:"verified",label:t.verifiedAt,render:r=>when(r.verifiedAt)},
   {key:"action",label:t.action,render:r=><button type="button" className={css.secondary} aria-pressed={fixId===s(r.resultId)} onClick={()=>startFix(r)}><Pencil aria-hidden="true"/>{t.correct}</button>},
  ];
  return <>
   <LabPatient patientId={order.patientId} detail={testNames(order.tests)} place={stateLabel(order.priority,lang)}/>
-  <Panel
-   title={lang==="fr"?"Décision clinique sur le résultat":"Doctor Closed-Loop Result Actions"}
-   description={signedOffAt
-    ?(lang==="fr"?`Lu et validé par le médecin à ${signedOffAt}. Poursuivez avec un nouveau test, une ordonnance ou le dossier patient.`:`Reviewed & signed off at ${signedOffAt}. Continue with a retest, prescription, or patient chart.`)
-    :(lang==="fr"?"Validez la lecture du résultat puis prescrivez, demandez un contrôle ou ouvrez le dossier du patient en un clic.":"Sign off on this result and act immediately — order a retest, prescribe treatment, or return to the patient chart.")}
-   action={signedOffAt?<Badge tone="good">{lang==="fr"?"Validé":"Signed Off"} · {signedOffAt}</Badge>:undefined}
-  >
-   <div className={css.rowActions} data-doctor-result-actions="true">
-    <button type="button" className={css.primary} onClick={signOff}>
-     <CheckCheck aria-hidden="true"/>
-     {signedOffAt?(lang==="fr"?"Résultat validé":"Reviewed & Signed Off"):(lang==="fr"?"Acquitter et valider":"Acknowledge & Sign Off")}
-    </button>
-    {hasPatient&&<>
-     <Link className={css.secondary} href={clinicalHref("M11-S02",{retest:"1"})} onClick={carryClinical}><FlaskConical aria-hidden="true"/>{lang==="fr"?"Demander un contrôle":"Order Retest"}</Link>
-     <Link className={css.secondary} href={clinicalHref("M08-S03")} onClick={carryClinical}><Pill aria-hidden="true"/>{lang==="fr"?"Prescrire selon le résultat":"Prescribe Based on Result"}</Link>
-     <Link className={css.secondary} href={clinicalHref("M05-S01")} onClick={carryClinical}><UserRound aria-hidden="true"/>{lang==="fr"?"Ouvrir le dossier patient":"Open Patient Chart"}</Link>
-     <Link className={css.secondary} href={clinicalHref("M05-S02")} onClick={carryClinical}><NotebookPen aria-hidden="true"/>{lang==="fr"?"Rédiger une note":"Write Note"}</Link>
-    </>}
-    <button type="button" className={css.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.printReport}</button>
-   </div>
+  <Panel title={t.signOffTitle} description={t.signOffIntro}
+   action={signedOff?<Badge tone="good">{t.signedOff}</Badge>:latest?<Badge tone="warning">{t.notSignedOff}</Badge>:undefined}>
+   {signedOff?<p className={css.helper} role="status">{signedLine}</p>
+    :!reports?<ListState failed={reportsFailed} reload={()=>void loadReports()}/>
+    :!latest?<StateMessage kind="empty" message={t.signOffNeedsReport}/>
+    :<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void signOff();}}>
+     <Field label={t.signOffNote} lang={lang}><input id="lr-sign-note" value={signNote} maxLength={300} onChange={e=>setSignNote(e.target.value)}/></Field>
+     <div className="form-actions"><button type="submit" className={css.primary} disabled={busy}><CheckCheck aria-hidden="true"/>{t.signOff}</button></div>
+    </form>}
+   {hasPatient&&<div className={css.rowActions} data-doctor-result-actions="true">
+    <Link className={css.secondary} href={clinicalHref("M11-S02",{retest:"1"})} onClick={carryClinical}><FlaskConical aria-hidden="true"/>{t.retest}</Link>
+   </div>}
   </Panel>
-  <Panel title={t.reports} description={t.original} action={reports?.length?<button type="button" className={css.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.printReport}</button>:undefined}>
+  <Panel title={t.reports} description={t.original} action={reports?.length?<a className={css.secondary} href={printHref} target="_blank" rel="noopener" title={t.printOpens}><Printer aria-hidden="true"/>{t.printReport}</a>:undefined}>
    {!reports?<ListState failed={reportsFailed} reload={()=>void loadReports()}/>:!reports.length?<StateMessage kind="empty" message={t.noReports}/>
     :<WorklistTable caption={t.reports} rows={reports} rowKey={r=>s(r.reportId)||s(r.reportVersion)} columns={[
       {key:"version",label:t.version,numeric:true,render:r=>s(r.reportVersion)},
       {key:"released",label:t.released,render:r=>when(r.releasedAt)},
-      {key:"reason",label:t.reason,render:r=>plainCode(s(r.amendmentReasonCode))||"—"},
+      {key:"reason",label:t.reason,render:r=>plainCode(s(r.amendmentReasonCode),lang)||"—"},
       {key:"note",label:t.note,render:r=>s(r.amendmentNote)||"—"},
       {key:"count",label:t.resultCount,numeric:true,render:r=>Array.isArray(r.resultIds)?String(r.resultIds.length):"—"}]}/>}
   </Panel>

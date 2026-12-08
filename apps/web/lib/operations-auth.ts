@@ -86,8 +86,9 @@ export function opsCookieOptions(extra:Record<string,unknown>={}){
  }
  return {...opsCookieDefaults,...extra};
 }
-/** Sets the state and PKCE cookies and redirects to the issuer. loginHint is added only by the gated demo route. */
-export async function opsBeginLogin(loginHint?:string):Promise<NextResponse>{
+/** Sets the state and PKCE cookies and redirects to the issuer. loginHint and demoRole are added only by the gated demo route;
+ * demoRole is sent only alongside a login hint and only as a plain slug (the issuer checks the same shape again). */
+export async function opsBeginLogin(loginHint?:string,demoRole?:string):Promise<NextResponse>{
  const config=opsConfig(),discovery=await opsDiscovery(config);
  const state=opsRandom(),verifier=opsRandom(),nonce=opsRandom();
  const url=new URL(discovery.authorization_endpoint);
@@ -97,6 +98,7 @@ export async function opsBeginLogin(loginHint?:string):Promise<NextResponse>{
   code_challenge_method:"S256",prompt:"login"
  };
  if(loginHint)entries.login_hint=loginHint;
+ if(loginHint&&demoRole&&/^[a-z][a-z-]{0,47}$/.test(demoRole))entries.demo_role=demoRole;
  for(const [name,value] of Object.entries(entries))url.searchParams.set(name,value);
  const response=NextResponse.redirect(url,loginHint?303:302);
  response.cookies.set(OPS_COOKIE.state,state,opsCookieOptions({maxAge:300}));

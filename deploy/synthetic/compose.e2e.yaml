@@ -367,6 +367,9 @@ services:
       MEDICURIA_OPS_OIDC_AUDIENCE: medicuria-synthetic-operations
       # One audience per service: the BFF exchanges the session token for each (RFC 8693); the session token itself is accepted by no service.
       MEDICURIA_CLINICAL_OIDC_AUDIENCE: medicuria-synthetic-clinical
+      # Lets the BFF keep an exchanged clinical token in memory. It must equal what clinical-core accepts: the synthetic verifier
+      # (SyntheticTestIdentityVerifier) applies OidcTemporalFence's recent-authentication limit of 300 seconds. Unset, no clinical token is cached.
+      MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS: "300"
       MEDICURIA_SCHEDULING_OIDC_AUDIENCE: medicuria-synthetic-scheduling
       MEDICURIA_HR_OIDC_AUDIENCE: medicuria-synthetic-hr
       MEDICURIA_NUTRITION_OIDC_AUDIENCE: medicuria-synthetic-nutrition

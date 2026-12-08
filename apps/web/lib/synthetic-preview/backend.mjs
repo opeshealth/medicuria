@@ -1143,7 +1143,8 @@ function handleHr(path) {
   if (path.includes("/attendance/overlaps")) {
     return jsonRes({items: []});
   }
-  if (path.includes("/payroll-runs")) {
+  // The M24 service serves payroll runs at /hr/runs (proxied as /api/hr/proxy/runs); "payroll-runs" never existed (audit PA-10).
+  if (/\/runs(?:\/|$)/.test(path)) {
     return jsonRes({
       items: [
         {id: "pr-001", periodLabel: "December 2026 — Mid-Month", status: "DRAFT", employeeCount: 284, updatedAt: nowIso(-220)},
@@ -1370,7 +1371,7 @@ function handleM31(path, url, method, body) {
     const seq = doc.prints.length + 1;
     const printId = `d30000${String(seq + 10).padStart(2, "0")}-3100-4100-8100-000000000001`;
     const kind = body?.printKind || (seq === 1 ? "ORIGINAL" : "COPY");
-    const html = `<!doctype html><html lang="${doc.language || "en"}"><head><meta charset="utf-8"><title>${doc.title}</title><style>body{font-family:system-ui,sans-serif;margin:24px;color:#0f172a}header{border-bottom:2px solid #0f766e;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between}code{font-family:monospace;font-size:12px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0;padding:12px;border:1px solid #cbd5e1}</style></head><body data-print-release="${printId}"><header><div><strong>${st.branding.nameEn}</strong><div>${st.branding.address}</div></div><div><strong>Print #${seq} (${kind})</strong><div>Digest: <code>${doc.contentDigest?.slice(0, 16)}</code></div></div></header><h1>${doc.title}</h1><div class="meta"><div><strong>Version:</strong> v${doc.documentVersion}</div><div><strong>Signature:</strong> ${doc.signatureRef || "Pending"}</div><div><strong>Retention:</strong> ${doc.retentionCode}</div><div><strong>Purpose:</strong> ${body?.printPurpose || "Clinical copy"}</div></div><p>Verified institutional rendition released via Medicuria M31 controlled print pipeline.</p></body></html>`;
+    const html = `<!doctype html><html lang="${doc.language || "en"}"><head><meta charset="utf-8"><title>${doc.title}</title><style>body{font-family:system-ui,sans-serif;margin:24px;color:#0f172a}header{border-bottom:2px solid #0f766e;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between}code{font-family:monospace;font-size:12px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0;padding:12px;border:1px solid #cbd5e1}</style></head><body data-print-release="${printId}"><header><div><strong>${st.branding.nameEn}</strong><div>${st.branding.address}</div></div><div><strong>Print #${seq} (${kind})</strong><div>Digest: <code>${doc.contentDigest?.slice(0, 16)}</code></div></div></header><h1>${doc.title}</h1><div class="meta"><div><strong>Version:</strong> v${doc.documentVersion}</div><div><strong>Signature:</strong> ${doc.signatureRef || "Pending"}</div><div><strong>Retention:</strong> ${doc.retentionCode}</div><div><strong>Purpose:</strong> ${body?.printPurpose || "Clinical copy"}</div></div><p>Verified institutional rendition released via the Medicuria controlled print pipeline.</p></body></html>`;
     const row = {printId, printSequence: seq, documentVersion: doc.documentVersion || 1, printKind: kind, copyNumber: seq, purpose: body?.printPurpose || "Clinical copy", printedBy: "Authorized Staff", printedAt: nowIso(0)};
     doc.prints.unshift(row);
     doc.printCount = doc.prints.length;

@@ -1,6 +1,7 @@
 "use client";
 import {ArrowRight,Check,Clock,CreditCard,Landmark,Plus,Printer,Receipt} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {call,newKey} from "../../lib/m19/client";
 import type {Failure} from "../../lib/m19/client";
 import {decimalsFor} from "../../lib/m19/amount";
@@ -204,7 +205,9 @@ export function ExpensesReconciliationScreen() {
     [recAccount, savedMsg],
   );
 
-  const currency = String(aging.data?.currency ?? expenses.data?.currency ?? "XAF");
+  // No currency is assumed: the account's own, else the hospital's default currency (M29 facility profile). Empty is refused by the service.
+  const facilityProfile = useFacilityProfile();
+  const currency = String(aging.data?.currency ?? expenses.data?.currency ?? facilityProfile.values.defaultCurrency ?? "");
   const dec = decimalsFor(digits, currency) ?? 0;
   const netAmt = useAmount(netStr, currency);
   const taxAmt = useAmount(taxStr, currency);
@@ -263,7 +266,7 @@ export function ExpensesReconciliationScreen() {
       setFailure(r);
       return;
     }
-    setSavedMsg(tx.saved + " (" + new Date().toLocaleTimeString() + ")");
+    setSavedMsg(tx.saved + " (" + showTime(new Date()) + ")");
     onSuccess?.(r.data);
   };
 

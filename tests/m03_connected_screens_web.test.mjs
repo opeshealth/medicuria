@@ -145,7 +145,7 @@ test("routes are method-limited and the screens are wired on the existing canoni
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register;
  for(const [id,name] of [["M03-S03","Triage assessment"],["M03-S04","Triage reassessment"],["M03-S05","Queue assignment and handover"]])assert.ok(canon.some(s=>s.id===id&&s.name===name),id);
  const ui=read("apps/web/components/triage/TriageCommandPanel.tsx");
- for(const m of ["Français",'aria-live="polite"','role="status"',"htmlFor=","lang={lang}","Record reassessment","Assign and request handover","crypto.randomUUID()","/api/clinical/triage/commands/","/api/clinical/triage/annotations/"])assert.ok(ui.includes(m),m);
+ for(const m of ["Français",'aria-live="polite"','role="status"',"htmlFor=","lang={lang}","Record reassessment","Assign and request handover","uuidV4()","/api/clinical/triage/commands/","/api/clinical/triage/annotations/"])assert.ok(ui.includes(m),m);
  assert.ok(!/tenantId|facilityId|actorId|localStorage|sessionStorage/.test(ui),"no scope sent or stored by the browser");
  assert.ok(!/["'`](red|orange|yellow|green|blue|immediate|emergent|urgent)["'`]/i.test(ui),"no hard-coded acuity label");
  const q=read("apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx");

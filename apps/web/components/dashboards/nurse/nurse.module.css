@@ -22,30 +22,29 @@
 .censusHeader h2{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:1rem;font-weight:700;color:var(--navy)}
 .censusHeader h2 svg{width:18px;height:18px;flex-shrink:0}
 .censusSummary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0;font-size:.875rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.censusGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.censusGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px}
 .censusCard{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);text-align:start;cursor:pointer;font:inherit;transition:background-color .15s ease,border-color .15s ease}
 .censusCard:hover{background:var(--surface-hover);border-color:var(--navy)}
-.censusCard[aria-pressed="true"]{border-color:var(--navy);background:var(--subtle);box-shadow:inset 0 0 0 1px var(--navy)}
+.censusCard[aria-pressed="true"]{border-color:var(--navy);background:var(--subtle);outline:1px solid var(--navy);outline-offset:-2px}
 .censusCardTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .censusWardIdent{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .censusIconBox{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--canvas,var(--subtle));color:var(--navy);flex-shrink:0}
 .censusWardCode{font-weight:700;font-size:.9375rem;color:var(--navy)}
 .censusWardNum{font-family:var(--font-mono,ui-monospace,monospace);font-size:.75rem;color:var(--muted);font-weight:700}
 .censusPct{font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--navy)}
-.censusPct[data-pressure="high"]{color:var(--warning,#92400E)}
+.censusPct[data-pressure="high"]{color:var(--warning)}
 .censusPct[data-pressure="full"]{color:var(--danger)}
-.censusWardName{font-size:.8125rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.censusMeter{height:6px;width:100%;border-radius:999px;background:var(--border);overflow:hidden}
-.censusMeter span{display:block;height:100%;background:var(--navy);border-radius:999px}
-.censusMeter span[data-pressure="high"]{background:var(--warning,#B45309)}
-.censusMeter span[data-pressure="full"]{background:var(--danger)}
+.censusWardName{font-size:.8125rem;color:var(--muted);overflow-wrap:anywhere;min-width:0}
 .censusMeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* Quick actions: real existing routes, never inferred grants. The first is the primary action. */
 
-/* One tabbed card for the ward lists (two thirds), the short lists stacked beside it (one third). */
-.board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
-@media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
+/* One tabbed card for the ward lists (two thirds), the short lists stacked beside it (one third).
+   The split follows the width the board actually has (the sidebar is already subtracted), not the window width:
+   the lists take two parts and need 640px, the side column takes one part and needs 300px; below that the side column wraps underneath. */
+.board{display:flex;flex-wrap:wrap;gap:var(--space-5);align-items:flex-start;min-width:0;max-width:100%}
+.board>.queue{flex:2 1 640px;min-width:0;max-width:100%}
+.board>.side{flex:1 1 300px;min-width:0;max-width:100%}
 .queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px var(--card-padding) var(--card-padding);min-width:0}
 .queue section,.queue section[data-tone]{border:0;padding:16px 0 0;border-radius:0}
 .queue section h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -80,14 +79,14 @@
 .news2Title{font-size:.9375rem;color:var(--navy)}
 .news2Badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .news2TargetRow{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
-.news2TargetLabel{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;min-width:220px;flex:1 1 220px}
+.news2TargetLabel{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;min-width:min(100%,220px);flex:1 1 220px}
 .news2Select{min-height:44px;padding:6px 10px;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit}
 .news2Allergy{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border:1px solid var(--danger);border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger);font-size:.8125rem;font-weight:600}
 .news2Grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;font-size:.8125rem}
 .news2Field{display:flex;flex-direction:column;gap:4px}
-.news2Field input,.news2Field select{min-height:40px;padding:4px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
+.news2Field input,.news2Field select{min-height:var(--control-height);padding:4px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
 .news2ChecksRow{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
-.news2Check{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:.84rem;color:var(--navy);font-weight:500;cursor:pointer}
+.news2Check{display:inline-flex;align-items:center;gap:8px;min-height:var(--control-height);font-size:.84rem;color:var(--navy);font-weight:500;cursor:pointer}
 .news2Check input{width:18px;height:18px;flex-shrink:0}
 .news2Alert{margin:0;padding:10px 12px;border-radius:var(--radius-control);border:1px solid var(--danger);background:var(--danger-bg);color:var(--danger);font-size:.84rem;font-weight:600}
 .news2Status{margin:0;font-size:.84rem;font-weight:600;color:var(--danger)}
@@ -103,24 +102,24 @@
 .boardSearch svg{width:18px;height:18px;color:var(--muted);flex-shrink:0}
 .boardSearch input{border:0;background:transparent;font:inherit;font-size:.9375rem;color:var(--text);width:100%;min-width:0;outline:none}
 .boardFilters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.filterBtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
+.filterBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
 .filterBtn:hover{background:var(--surface-hover)}
 .filterBtn[data-current-shift]{border-color:var(--link)}
 .filterBtn[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .filterBtn:focus-visible,.viewBtn:focus-visible,.quickChip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .boardViewToggle{display:inline-flex;border:1px solid var(--border-strong);border-radius:var(--radius-control);overflow:hidden;background:var(--surface)}
-.viewBtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:0;background:transparent;color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.viewBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:6px 12px;border:0;background:transparent;color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .viewBtn+.viewBtn{border-left:1px solid var(--border-strong)}
 .viewBtn[aria-pressed="true"]{background:var(--navy);color:var(--surface)}
 
 .quickRowActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.quickChip{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:5px 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.quickChip{display:inline-flex;align-items:center;gap:5px;min-height:var(--control-height);padding:5px 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
 .quickChip svg{width:15px;height:15px;flex-shrink:0}
 .quickChip:hover{background:var(--surface-hover);border-color:var(--navy)}
 .quickChipPrimary{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .quickChipPrimary:hover{background:var(--nav-hover);color:var(--surface)}
 
-.bedGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.bedGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
 .bedCard{display:grid;gap:10px;padding:14px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);align-content:start}
 .bedCard[data-tone="urgent"]{border-color:var(--danger);background:var(--danger-bg)}
 .bedCard[data-tone="free"]{background:var(--subtle)}
@@ -137,7 +136,7 @@
 .bedOpLine{display:flex;flex-wrap:wrap;gap:6px;font-size:.75rem;font-weight:600}
 .bedOpFlag{padding:2px 7px;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface);color:var(--navy)}
 .bedOpFlag[data-kind="acuity"]{border-color:var(--danger);background:var(--danger-bg);color:var(--danger)}
-.bedOpFlag[data-kind="iso"]{border-color:var(--warning,#B45309);background:var(--warning-bg,#FFF4D8);color:var(--warning,#92400E)}
+.bedOpFlag[data-kind="iso"]{border-color:var(--warning);background:var(--warning-bg);color:var(--warning)}
 .bedCardCounts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .bedCardActions{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;border-top:1px solid var(--border)}
 
@@ -150,18 +149,18 @@
 .marMatrix th,.marMatrix td{padding:10px 12px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);vertical-align:top;text-align:start}
 .marMatrix th:last-child,.marMatrix td:last-child{border-right:0}
 .marMatrix thead th{background:var(--subtle);color:var(--navy);font-weight:700}
-.marMatrix thead th[data-current-shift]{background:var(--surface-hover);box-shadow:inset 0 -2px 0 var(--link)}
+.marMatrix thead th[data-current-shift]{background:var(--surface-hover);border-bottom:2px solid var(--link)}
 .marMatrix td[data-current-shift]{background:rgba(22,100,212,.03)}
 .marSlotTitle{display:block;font-size:.8125rem;color:var(--navy)}
 .marSlotHours{display:block;font-size:.75rem;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 .marPatientCell{background:var(--surface);min-width:170px}
 .marPatientStack{display:grid;gap:6px;justify-items:start}
-.marPatientMeta{font-size:.75rem;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.marPatientMeta{font-size:var(--type-helper);font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 .marDoseCard{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);margin-bottom:6px}
 .marDoseCard:last-child{margin-bottom:0}
 .marDoseCard[data-overdue]{border-color:var(--danger);background:var(--danger-bg)}
 .marDoseTop{display:flex;align-items:center;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}
-.marDoseMed{font-weight:600;color:var(--navy);font-size:.84rem}
+.marDoseMed{font-weight:600;color:var(--navy);font-size:var(--type-helper);overflow-wrap:anywhere}
 .marDoseDue{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .marDoseLinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 
@@ -170,7 +169,7 @@
 .handoverCard{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--subtle)}
 .handoverTop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .handoverMeta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:2px;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.handoverSituation{margin:0;font-size:.84rem;color:var(--text);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.handoverSituation{margin:0;font-size:.84rem;color:var(--text);line-height:1.45;overflow-wrap:anywhere}
 .handoverActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .panelFooterAction{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;align-items:center}
 .expandBtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--navy);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
@@ -186,3 +185,5 @@
  .boardSearch{max-width:none;width:100%}
 }
 
+/* Touch targets: 44px everywhere (--control-height), 48px on phones and touch screens at the bedside. */
+@media(max-width:767px),(pointer:coarse){.filterBtn,.viewBtn,.quickChip,.news2Check,.news2Field input,.news2Field select,.rowLink{min-height:48px}}

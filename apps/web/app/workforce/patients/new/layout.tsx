@@ -1,3 +1,4 @@
 import type {ReactNode} from "react";
-export const metadata={title:"New patient registration · Medicuria"};
+import {bilingualTitle} from "../../../../lib/app-shell/page-title";
+export const generateMetadata=bilingualTitle("New patient registration · Medicuria","Enregistrement d’un nouveau patient · Medicuria");
 export default function NewPatientLayout({children}:{children:ReactNode}){return <>{children}</>;}

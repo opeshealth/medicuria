@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {Check,RefreshCw} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {moduleLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -63,7 +64,7 @@ export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
   if(!impact||!pending)return;
   setBusy(true);setNotice(null);
   try{
-   await call("M29/items/"+impact.itemId+"/transitions",{method:"POST",body:transitionBody(pending,impact,crypto.randomUUID())});
+   await call("M29/items/"+impact.itemId+"/transitions",{method:"POST",body:transitionBody(pending,impact,uuidV4())});
    setNotice({ok:true,text:t.done});
    await loadItems();await loadImpact(impact.itemId);
   }catch(e){setNotice({ok:false,text:e instanceof OperationsError&&(e.status===401||e.status===403)?w.notAllowed:w.notDone});}

@@ -1,16 +1,19 @@
-/** M15 browser BFF allow-list. Every route and query key is explicit; nothing is passed through. No evidence route is reachable from the browser. Authority rows
- * (storage, screening, compatibility) are reachable only as proposals and decisions for the M15 settings form: the service needs a second person (V210). */
+/** M15 browser BFF allow-list. Every route and query key is explicit; nothing is passed through. No direct evidence or authority write is reachable from the browser:
+ * authority rows (storage, screening, compatibility) are reachable only as proposals and decisions for the M15 settings form (V210), and a patient's grouping or
+ * crossmatch only as a laboratory result that a second person must verify before the service writes the evidence row (V443). */
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 export const STATES=["RECEIVED","QUARANTINED","AVAILABLE","RESERVED","ISSUED","ADMINISTERED","RETURNED","DISCARDED"];
 const reads=new RegExp("^(unit|screening|transfusion|trace)/"+uuid+"$");
 const writes=new RegExp("^action/"+uuid+"$");
 const decision=new RegExp("^policy-decision/"+uuid+"$");
+const labDecision=new RegExp("^lab-decision/"+uuid+"$");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=2&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||route==="custody-receivers"||reads.test(route):route==="receive"||route==="policy-proposals"||writes.test(route)||decision.test(route);
+ return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||route==="custody-receivers"||route==="lab-results"||route==="open-reactions"||reads.test(route)
+  :route==="receive"||route==="policy-proposals"||route==="lab-results"||writes.test(route)||decision.test(route)||labDecision.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/operations/M15";
@@ -20,6 +23,10 @@ export function upstreamRoute(route:string){
  if(route==="policy-proposals")return base+"/policy-proposals";
  if(route==="policy-rows")return base+"/policies";
  if(route==="custody-receivers")return base+"/custody-receivers";
+ if(route==="lab-results")return base+"/lab-results";
+ if(route==="open-reactions")return base+"/open-reactions";
+ const l=route.match(new RegExp("^lab-decision/("+uuid+")$"));
+ if(l)return base+"/lab-results/"+l[1]+"/decision";
  const d=route.match(new RegExp("^policy-decision/("+uuid+")$"));
  if(d)return base+"/policy-proposals/"+d[1]+"/decision";
  let m=route.match(new RegExp("^(unit|screening|transfusion|trace)/("+uuid+")$"));

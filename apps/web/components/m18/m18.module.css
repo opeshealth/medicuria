@@ -11,3 +11,10 @@
 .banner[data-tone="good"]{border-color:var(--success-border);background:var(--success-bg);color:var(--success)}
 .tools{display:grid;gap:var(--space-3);min-width:0}
 .tools :where(.field){max-width:var(--content-reading-max)}
+/* Care-team desk: one conversation, oldest message first. The sender is said in words, never by colour alone. */
+.messages{display:grid;gap:var(--space-3);margin:0;padding:0;list-style:none}
+.message{display:grid;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-control)}
+.message[data-from="team"]{border-color:var(--info-border);background:var(--info-bg)}
+.message p{margin:0}
+.messageMeta{color:var(--text-muted)}
+.messageBody{white-space:pre-wrap;overflow-wrap:anywhere}

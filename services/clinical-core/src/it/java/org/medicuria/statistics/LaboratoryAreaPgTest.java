@@ -136,7 +136,8 @@ final class LaboratoryAreaPgTest {
   UUID patient=patient();
   UUID order=order(patient,"SYN-T1","SYN-T2","SYN-T3");
   String[] sp=collected(order);UUID specimen=UUID.fromString(sp[0]);
-  orders(tech).receive(ctx(tech),UUID.randomUUID(),specimen,sp[1],true,Instant.now());
+  UUID bench=UUID.randomUUID(); // receipt is a second technician (the collector cannot receive their own specimen)
+  orders(bench).receive(ctx(bench),UUID.randomUUID(),specimen,sp[1],true,Instant.now());
   // two of the three tests are resulted and verified; the third stays pending
   UUID first=enter(specimen,"SYN-T1","5.0");verify(verifier,first);
   UUID second=enter(specimen,"SYN-T2","7.0");verify(verifier,second);

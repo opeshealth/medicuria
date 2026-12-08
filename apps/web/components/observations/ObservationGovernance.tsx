@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {History,Archive,Check,ChevronDown,ClipboardCheck,Languages,RotateCcw,Save,Send,Trash2,TriangleAlert,X} from "lucide-react";
 import {stateLabel,observationStep} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -165,7 +166,7 @@ export function PolicyReview(){
  },[]);
  const stal=kind==="STALENESS";
  const propose=useCallback(async()=>{
-  const body:Record<string,unknown>={commandId:crypto.randomUUID(),kind,code:code.trim(),unit:unit.trim(),sourceRef:sourceRef.trim()};
+  const body:Record<string,unknown>={commandId:uuidV4(),kind,code:code.trim(),unit:unit.trim(),sourceRef:sourceRef.trim()};
   if(stal){
    if(!/^\d+$/.test(maxAge)||!/^\d+$/.test(maxFuture)){setPhase("invalid");return;}
    body.maxAgeSeconds=Number(maxAge);body.maxFutureSkewSeconds=Number(maxFuture);
@@ -271,7 +272,7 @@ export function AlertWorklist(){
  const change=useCallback(async(a:Alert,verb:"acknowledge"|"action"|"escalate")=>{
   const actionCode=act[a.alertId]??"",noteId=(note[a.alertId]??"").trim().toLowerCase();
   if(verb==="action"&&(!actionCode||(noteId!==""&&!uuid.test(noteId)))){setPhase("invalid");return;}
-  const key=[a.alertId,verb,a.version,actionCode,noteId].join("|"),commandId=commands.get(key)??crypto.randomUUID();commands.set(key,commandId);
+  const key=[a.alertId,verb,a.version,actionCode,noteId].join("|"),commandId=commands.get(key)??uuidV4();commands.set(key,commandId);
   setPhase("saving");setMsg("");
   try{
    const r=await post("/api/clinical/observation-governance/alerts/"+a.alertId+"/"+verb,{commandId,version:a.version,...(verb==="action"?{actionCode,...(noteId?{noteId}:{})}:{})});
@@ -336,7 +337,7 @@ export function FacilityAlertSettings(){
  useEffect(()=>{void load();},[load]);useFacilityProfile();
  const save=async()=>{
   if(!current)return;
-  const n=(k:string)=>/^[0-9]{1,3}$/.test((draft[k]??"").trim())?Number(draft[k]):null,key=JSON.stringify([current.version,draft]),commandId=commands.get(key)??crypto.randomUUID();
+  const n=(k:string)=>/^[0-9]{1,3}$/.test((draft[k]??"").trim())?Number(draft[k]):null,key=JSON.stringify([current.version,draft]),commandId=commands.get(key)??uuidV4();
   if(n("reminderMinutes")===null||n("retryMaxSeconds")===null||((draft.scanMaxAgeSeconds??"").trim()!==""&&n("scanMaxAgeSeconds")===null)){setPhase("invalid");return;}
   commands.set(key,commandId);setPhase("saving");setMsg("");
   try{

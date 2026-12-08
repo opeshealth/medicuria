@@ -43,7 +43,7 @@ final class ImagingHttpPgIntegrationTest {
  private static String field(String json,String key){var m=Pattern.compile("\""+key+"\":\"?([^\",}]*)").matcher(json);return m.find()?m.group(1):null;}
  private static String id(){return UUID.randomUUID().toString();}
  private String activate(String kind,String key)throws Exception{
-  var d=call("POST","/api/v1/imaging/config",tok("MAKER"),"{\"commandId\":\""+id()+"\",\"kind\":\""+kind+"\",\"key\":\""+key+"\",\"content\":{\"synthetic\":\"fixture-only\",\"nested\":{\"a\":[1,2]}}}");
+  var d=call("POST","/api/v1/imaging/config",tok("MAKER"),"{\"commandId\":\""+id()+"\",\"kind\":\""+kind+"\",\"key\":\""+key+"\",\"content\":"+("SCREENING_PROTOCOL".equals(kind)?"{\"questions\":[\"q1\"]}}":"{\"synthetic\":\"fixture-only\",\"nested\":{\"a\":[1,2]}}}"));
   assertEquals(201,d.statusCode(),d.body());String cid=field(d.body(),"configId");
   assertEquals(403,call("POST","/api/v1/imaging/config/"+cid+"/approve",tok("MAKER"),"{}").statusCode(),"the drafter has no approval capability");
   assertEquals(201,call("POST","/api/v1/imaging/config/"+cid+"/approve",tok("CHECKER"),"{}").statusCode());

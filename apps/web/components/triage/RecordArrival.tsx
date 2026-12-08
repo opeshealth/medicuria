@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {useRef,useState} from "react";
 import {LogIn} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -23,7 +24,7 @@ export function RecordArrival({patientId,lang,onRecorded}:{patientId:string;lang
  async function record(){
   if(sending.current)return;
   sending.current=true;setBusy(true);setResult("");
-  ids.current??={caseId:crypto.randomUUID(),commandId:crypto.randomUUID()};
+  ids.current??={caseId:uuidV4(),commandId:uuidV4()};
   try{
    const r=await fetch("/api/clinical/triage/intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
     body:JSON.stringify({patientId,...ids.current})});

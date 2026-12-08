@@ -47,14 +47,15 @@ export function parseSubmit(body,key){
  return out;
 }
 
-const AUDIENCES=["clinical","operations","pharmacy","nutrition","audit","integration","offline","reliability"];
+// Kept in step with role_profiles_audiences_allowed (services/identity/db/hospital_role_profiles_v2.sql).
+const AUDIENCES=["clinical","operations","pharmacy","nutrition","audit","integration","offline","reliability","analytics","scheduling","referrals","programmes","specialty"];
 export function parseProfile(body){
  const b=strictBody(body,["code","expectedVersion","category","nameEn","nameFr","audiences","permissions","active"]);
  const text=v=>typeof v==="string"&&v.trim().length>0&&v.length<=120;
  const list=(v,max,ok)=>Array.isArray(v)&&v.length>0&&v.length<=max&&v.every(ok)&&new Set(v).size===v.length;
  if(typeof b.code!=="string"||!/^[A-Z][A-Z0-9_]{2,47}$/.test(b.code)||!Number.isSafeInteger(b.expectedVersion)||b.expectedVersion<0||
   !["CLINICAL","OPERATIONS","ADMINISTRATION"].includes(b.category)||!text(b.nameEn)||!text(b.nameFr)||typeof b.active!=="boolean"||
-  !list(b.audiences,8,a=>AUDIENCES.includes(a))||!list(b.permissions,128,p=>typeof p==="string"&&PERM.test(p)))throw bad();
+  !list(b.audiences,16,a=>AUDIENCES.includes(a))||!list(b.permissions,128,p=>typeof p==="string"&&PERM.test(p)))throw bad();
  return {...b,nameEn:b.nameEn.trim(),nameFr:b.nameFr.trim()};
 }
 /** @returns {Promise<{status:number,body:object}>} */

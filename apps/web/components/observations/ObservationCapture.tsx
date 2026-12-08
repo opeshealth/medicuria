@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {ClipboardList,Eraser,FileText,Languages,Pill,Save} from "lucide-react";
 import Link from "next/link";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -189,14 +190,14 @@ export default function ObservationCapture(){
   let rev=revision,recorded=0;
   try{
    for(const [obsCode,obsVal,obsUnit] of entries){
-    const observationId=crypto.randomUUID();
+    const observationId=uuidV4();
     const steps:Step[]=[
      {operation:"observation.capture_numeric",inputs:{observationId,code:obsCode,unit:obsUnit,value:obsVal,measuredAt:iso}},
      {operation:"observation.attach_source",inputs:{observationId,source:detail.trim()?source+":"+detail.trim():source}},
      {operation:"observation.request_verification",inputs:{observationId}}
     ];
     for(const st of steps){
-     const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({...st,commandId:crypto.randomUUID(),expectedRevision:rev})});
+     const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({...st,commandId:uuidV4(),expectedRevision:rev})});
      if([401,403,404].includes(r.status)){deny(r.status);return;}
      if(r.status!==200){const why=await observationReason(r,lang);setMessage(why);setPhase(recorded>0?"partial":r.status===409?"held":"refused");return;}
      const j=await r.json();
@@ -215,7 +216,7 @@ export default function ObservationCapture(){
   const measuredIso=facilityInputToIso(at);
   if(!measuredIso){setPhase("invalid");return;}
   if(!attempt.current){
-   const observationId=crypto.randomUUID();
+   const observationId=uuidV4();
    const op=kind==="numeric"?"observation.capture_numeric":kind==="text"?"observation.capture_text":"observation.capture_categorical";
    const steps:Step[]=[{operation:op,inputs:{observationId,code:code.trim(),unit:unit.trim(),value:value.trim(),measuredAt:measuredIso}}];
    if(source==="DEVICE_VERIFIED")steps.push({operation:"observation.attach_device",inputs:{observationId,device:device.trim()}});
@@ -223,7 +224,7 @@ export default function ObservationCapture(){
    if(method.trim())steps.push({operation:"observation.record_context",inputs:{observationId,context:method.trim()}});
    steps.push({operation:"observation.request_verification",inputs:{observationId}});
    // Each accepted action advances the encounter by one revision. Replays must use the original request.
-   const commands=steps.map((step,index)=>({...step,commandId:crypto.randomUUID(),expectedRevision:revision+index}));
+   const commands=steps.map((step,index)=>({...step,commandId:uuidV4(),expectedRevision:revision+index}));
    attempt.current={scope,boundary:continuityBoundary(),next:0,commands};
   }
   const draft=attempt.current,ticket=epoch.current;

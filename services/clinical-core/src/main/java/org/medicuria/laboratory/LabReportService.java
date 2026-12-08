@@ -92,14 +92,41 @@ public final class LabReportService {
   });
  }
 
- /** Whole lineage of an order's reports, oldest first, each with its result ids. */
+ /**
+  * Closed-loop acknowledgement of one released report version by a clinician who orders laboratory work (lab:order) and has the patient in scope: the
+  * clinician records that they have read it. One acknowledgement per version; an amended report is a new version and needs its own. A second command for a
+  * version that is already acknowledged answers as a replay with the existing record (the acknowledgement is not repeated or overwritten).
+  * Only the LATEST version of an order can be acknowledged: an older version was replaced and is not what the clinician must act on.
+  */
+ public Result acknowledge(TrustedAccessContext a, UUID command, UUID reportId, String note, Instant now) {
+  String ref = k.guard(a, "lab:order");
+  if (note != null && (note.isBlank() || note.length() > 300)) throw new Refused("invalid_note");
+  String d = digest("lab.report.acknowledge", reportId.toString(), String.valueOf(note));
+  Instant at = now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+  return k.tx(c -> {
+   UUID done = k.replay(c, command, "lab.report.acknowledge", d);
+   if (done != null) return new Result(done, true);
+   Object[] p = one(c, "SELECT order_id, patient_id FROM lab_reports WHERE report_id = ?", r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, reportId);
+   if (p == null) throw new Refused("not_found");
+   k.checkPatient(c, a, (UUID) p[1]);
+   if (one(c, "SELECT 1 FROM lab_reports WHERE amends_report_id = ?", r -> 1, reportId) != null) throw new Refused("report_superseded");
+   if (one(c, "SELECT 1 FROM lab_report_acknowledgements WHERE report_id = ?", r -> 1, reportId) != null) return new Result(reportId, true);
+   exec(c, "INSERT INTO lab_report_acknowledgements (tenant_id,facility_id,report_id,command_id,patient_id,acknowledged_by,acknowledged_at,note) VALUES (?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), reportId, command, p[1], a.actorId(), at, note == null ? null : note.strip());
+   k.audit(c, a, ref, command, "lab.report.acknowledge", "lab_report", reportId, reportId, d);
+   return new Result(reportId, false);
+  });
+ }
+
+ /** Whole lineage of an order's reports, oldest first, each with its result ids and its acknowledgement (null until a clinician records one). */
  public List<Map<String, Object>> forOrder(TrustedAccessContext a, UUID orderId) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
    UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
    if (patient == null || !inScope(a, patient)) throw new Refused("not_found");
-   List<Map<String, Object>> reports = query(c, "SELECT report_id,report_version,amends_report_id,amendment_reason_code,amendment_note,m31_document_id,m31_document_version,m31_content_digest,released_by,released_at FROM lab_reports WHERE order_id = ? ORDER BY report_version",
-    LabRows.map("reportId", "reportVersion", "amendsReportId", "amendmentReasonCode", "amendmentNote", "m31DocumentId", "m31DocumentVersion", "m31ContentDigest", "releasedBy", "releasedAt"), orderId);
+   List<Map<String, Object>> reports = query(c, "SELECT p.report_id,p.report_version,p.amends_report_id,p.amendment_reason_code,p.amendment_note,p.m31_document_id,p.m31_document_version,p.m31_content_digest,p.released_by,p.released_at,"
+    + "k.acknowledged_by,k.acknowledged_at,k.note FROM lab_reports p LEFT JOIN lab_report_acknowledgements k ON k.tenant_id = p.tenant_id AND k.facility_id = p.facility_id AND k.report_id = p.report_id WHERE p.order_id = ? ORDER BY p.report_version",
+    LabRows.map("reportId", "reportVersion", "amendsReportId", "amendmentReasonCode", "amendmentNote", "m31DocumentId", "m31DocumentVersion", "m31ContentDigest", "releasedBy", "releasedAt", "acknowledgedBy", "acknowledgedAt", "acknowledgementNote"), orderId);
    for (var rep : reports)
     rep.put("resultIds", query(c, "SELECT result_id FROM lab_report_results WHERE report_id = ? ORDER BY result_id", r -> r.getObject(1).toString(), UUID.fromString((String) rep.get("reportId"))));
    return reports;

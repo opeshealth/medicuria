@@ -19,7 +19,7 @@ const common=(issuerKey:string):FieldSpec[]=>[
  {key:issuerKey,kind:"code",en:"Issuing authority code",fr:"Code de l'autorité émettrice"},
  {key:"valid_from",kind:"instant",...window_.valid_from},
  {key:"valid_until",kind:"instant",...window_.valid_until},
- {key:"digest_sha256",kind:"sha256",en:"SHA-256 of the source document",fr:"SHA-256 du document source"}];
+ {key:"digest_sha256",kind:"sha256",en:"Source document",fr:"Document source"}];
 
 /** The claim fields of each issuer, exactly the keys its service accepts. */
 export const SPECS:Record<Module,{base:string;fields:FieldSpec[]}>={
@@ -106,4 +106,38 @@ export function decideEvidence(module:Module,id:string,decision:"ISSUE"|"REJECT"
 }
 export function revokeEvidence(module:Module,id:string,reason:string,attempt:string){
  return post(module,"/requests/"+id+"/revocation",{decision:"REVOKE",reason:reason.trim()},attempt);
+}
+
+/**
+ * Fingerprint (SHA-256) of the chosen source document, computed by the server from the file's bytes (/api/evidence/digest).
+ * The browser never makes one up: no fingerprint is recorded unless the server read the actual file. The file is not kept.
+ */
+export async function digestFile(module:Module|"M21"|"M22"|"M23"|"M25"|"M29"|"M31",file:File):Promise<Outcome<{sha256:string;size:number}>>{
+ const body=new FormData();body.append("file",file);
+ return send("/api/evidence/digest?module="+module,{method:"POST",body,headers:{Accept:"application/json","x-synq-ops-csrf":csrf()}},
+  (b:unknown):b is {sha256:string;size:number}=>!!b&&typeof b==="object"&&SHA.test(String((b as {sha256?:unknown}).sha256))&&Number.isInteger((b as {size?:unknown}).size));
+}
+
+/** PA-05: the module's evidence settings. Each key has the approved version in force and at most one open proposal. */
+export type EvidenceSettingRow={key:"issuers"|"max_validity_days";
+ approved:{version:number;value:unknown;proposed_by:string;decided_by:string;decided_at:string}|null;
+ proposal:{version:number;value:unknown;reason:string;proposed_by:string;proposed_at:string}|null};
+export type EvidenceSettings={module:Module;settings:EvidenceSettingRow[];canPropose:boolean};
+const isSettings=(b:unknown):b is EvidenceSettings=>!!b&&typeof b==="object"&&Array.isArray((b as EvidenceSettings).settings);
+export function readEvidenceSettings(module:Module){return send(SPECS[module].base+"/settings",{headers:{Accept:"application/json"}},isSettings);}
+function postSettings(module:Module,path:string,body:Record<string,unknown>,attempt:string){
+ return send(SPECS[module].base+path,{method:"POST",body:JSON.stringify({...body,commandId:attempt}),
+  headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf(),"Idempotency-Key":attempt}},isSettings);
+}
+/** Issuer codes as the service accepts them: 1 to 50 distinct codes. Returns null when the list is not acceptable. */
+export function parseIssuers(text:string):string[]|null{
+ const list=text.split(/[\n,]/).map(x=>x.trim()).filter(Boolean);
+ if(!list.length||list.length>50||new Set(list).size!==list.length||!list.every(x=>CODE.test(x)))return null;
+ return list;
+}
+export function proposeEvidenceSetting(module:Module,key:EvidenceSettingRow["key"],value:unknown,reason:string,attempt:string){
+ return postSettings(module,"/settings/"+key,{value,reason:reason.trim()},attempt);
+}
+export function decideEvidenceSetting(module:Module,key:EvidenceSettingRow["key"],version:number,decision:"APPROVE"|"REJECT",reason:string,attempt:string){
+ return postSettings(module,"/settings/"+key+"/"+version+"/decision",{decision,reason:reason.trim()||null},attempt);
 }

@@ -1,13 +1,14 @@
 "use client";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
+import {SettingProposals} from "../operations/SettingProposals";
 import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
 import {useRef,useState} from "react";
 import {call,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {Batch,Failure,Page} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
-import {Check,CookingPot,Play,Plus,Repeat,ShieldCheck,X} from "lucide-react";
+import {Check,CookingPot,Play,Plus,Printer,Repeat,ShieldCheck,X} from "lucide-react";
 import {FacilityDateTimeInput,isoToFacilityInput} from "../dashboards/kit";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useWardPatients} from "./ui";
+import {ActionButton,M26,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useWardPatients} from "./ui";
 
 const MEALS=["BREAKFAST","LUNCH","DINNER","SNACK"];
 const today=()=>new Date().toISOString().slice(0,10);
@@ -50,7 +51,7 @@ function Inner(){
  async function step(path:string){
   if(!b||busy)return;
   setBusy(true);setFailure(null);setDone(null);
-  const r=await call<Batch>("POST",`batches/${b.id}/${path}`,{body:{expectedVersion:b.version},key:newKey()});
+  const r=await call<Batch>("POST",`batches/${b.id}/${path}`,{body:{expectedVersion:b.version}});
   setBusy(false);
   if(!r.ok){setFailure(r);detail.reload();return;}
   setDone(t("pr.done"));detail.reload();list.reload();
@@ -67,7 +68,7 @@ function Inner(){
  async function decide(id:string,version:number,approve:boolean){
   if(busy)return;
   setBusy(true);setFailure(null);setDone(null);
-  const r=await call("POST",`substitutions/${id}/decision`,{body:{expectedVersion:version,approve},key:newKey()});
+  const r=await call("POST",`substitutions/${id}/decision`,{body:{expectedVersion:version,approve}});
   setBusy(false);
   if(!r.ok){setFailure(r);detail.reload();return;}
   setDone(t("pr.done"));detail.reload();
@@ -89,7 +90,7 @@ function Inner(){
       <Field id="pr-date" label={t("pr.date")}><input id="pr-date" type="date" className={styles.input} value={form.date} onChange={e=>editForm({date:e.target.value})}/></Field>
       <Field id="pr-cutoff" label={t("pr.cutoff")}><FacilityDateTimeInput id="pr-cutoff" lang={lang} value={cutoff} onChange={val=>editForm({cutoff:val})}/></Field>
      </div>
-     <div className={styles.actions}><ActionButton icon={Plus} label={t("pr.create")} onClick={()=>void create()} reason={createReason} busy={busy}/></div>
+     <div className={styles.actions}><ActionButton icon={Plus} label={t("pr.create")} need={M26.planManage} onClick={()=>void create()} reason={createReason} busy={busy}/></div>
     </form>
    </section>
    <section className={styles.panel} aria-label={t("pr.batches")}>
@@ -122,11 +123,11 @@ function Inner(){
     <h2><Badge tone={toneFor(b.status)}>{enumLabel(lang,"batch",b.status)}</Badge> {b.wardCode} · {enumLabel(lang,"meal",b.mealType)} · {b.mealDate}</h2>
     <dl className={styles.kv}><dt>{t("pr.cutoff")}</dt><dd>{fmtTime(lang,b.cutoffAt)}</dd><dt>{t("common.version")}</dt><dd>{b.version}</dd></dl>
     <div className={styles.actions}>
-     <ActionButton icon={Play} label={t("pr.release")} onClick={()=>void step("release")} reason={need(["DRAFT"])} busy={busy}/>
-     <ActionButton icon={CookingPot} label={t("pr.prepared")} tone="secondary" onClick={()=>void step("prepared")} reason={need(["RELEASED"])} busy={busy}/>
-     <ActionButton icon={ShieldCheck} label={t("pr.dispatch")} tone="secondary" onClick={()=>void step("dispatch-approval")} reason={need(["PREPARED"])} busy={busy}/>
-     <ActionButton icon={X} label={t("pr.cancel")} tone="danger" onClick={()=>void step("cancel")} reason={need(["DRAFT","RELEASED","PREPARED"])} busy={busy}/>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}>{lang==="fr"?"Imprimer la fiche cuisine":"Print kitchen sheet"}</button>
+     <ActionButton icon={Play} label={t("pr.release")} need={M26.planRelease} onClick={()=>void step("release")} reason={need(["DRAFT"])} busy={busy}/>
+     <ActionButton icon={CookingPot} label={t("pr.prepared")} tone="secondary" need={M26.prepRecord} onClick={()=>void step("prepared")} reason={need(["RELEASED"])} busy={busy}/>
+     <ActionButton icon={ShieldCheck} label={t("pr.dispatch")} tone="secondary" need={M26.dispatchApprove} onClick={()=>void step("dispatch-approval")} reason={need(["PREPARED"])} busy={busy}/>
+     <ActionButton icon={X} label={t("pr.cancel")} tone="danger" need={M26.planManage} onClick={()=>void step("cancel")} reason={need(["DRAFT","RELEASED","PREPARED"])} busy={busy}/>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer la fiche cuisine":"Print kitchen sheet"}</button>
     </div>
     {b.status==="PREPARED"&&<p className={styles.actionNote}>{t("pr.independent")}</p>}
     <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>
@@ -147,8 +148,8 @@ function Inner(){
      <Badge tone={toneFor(s.status)}>{enumLabel(lang,"subst",s.status)}</Badge> <span className={styles.mono}>{s.originalItemCode} → {s.substituteItemCode}</span>
      {s.substituteAllergens.length>0&&<div className={styles.badges}>{s.substituteAllergens.map(a=><Badge key={a} tone="danger">{a}</Badge>)}</div>}
      <div className={styles.actions}>
-      <ActionButton icon={Check} label={t("pr.subst.approve")} onClick={()=>void decide(s.id,s.version,true)} reason={s.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"subst",s.status)})} busy={busy}/>
-      <ActionButton icon={X} label={t("pr.subst.reject")} tone="secondary" onClick={()=>void decide(s.id,s.version,false)} reason={s.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"subst",s.status)})} busy={busy}/>
+      <ActionButton icon={Check} label={t("pr.subst.approve")} need={M26.substDecide} onClick={()=>void decide(s.id,s.version,true)} reason={s.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"subst",s.status)})} busy={busy}/>
+      <ActionButton icon={X} label={t("pr.subst.reject")} tone="secondary" need={M26.substDecide} onClick={()=>void decide(s.id,s.version,false)} reason={s.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"subst",s.status)})} busy={busy}/>
      </div></li>)}</ul>}
     <h3>{t("pr.propose")}</h3>
     <form onSubmit={e=>{e.preventDefault();void propose();}} noValidate>
@@ -160,12 +161,12 @@ function Inner(){
       <Field id="ps-all" label={t("pr.subst.allergens")} hint={t("or.form.codesHint")}><input id="ps-all" className={styles.input} value={sub.allergens} onChange={e=>{setSub({...sub,allergens:e.target.value});subKey.current=newKey();}}/></Field>
       <Field id="ps-reason" label={t("pr.subst.reason")}><input id="ps-reason" className={styles.input} value={sub.reason} onChange={e=>{setSub({...sub,reason:e.target.value});subKey.current=newKey();}}/></Field>
      </div>
-     <div className={styles.actions}><ActionButton icon={Repeat} label={t("pr.propose")} onClick={()=>void propose()} busy={busy}
+     <div className={styles.actions}><ActionButton icon={Repeat} label={t("pr.propose")} need={M26.substPropose} onClick={()=>void propose()} busy={busy}
       reason={!canSubstitute?t("disabled.status",{status:enumLabel(lang,"batch",b.status)}):subReason}/></div>
     </form>
    </>}
   </section>
  </div>;
 }
-function Settings(){const {lang}=useNutrition();return <ModuleSettingsPanel base="/api/nutrition/proxy/facility-settings" lang={lang}/>;}
+function Settings(){const {lang}=useNutrition();return <><ModuleSettingsPanel base="/api/nutrition/proxy/facility-settings" lang={lang}/><SettingProposals base="/api/nutrition/proxy/facility-settings" lang={lang}/></>;}
 export function Production(){return <NutritionFrame active="production" title="pr.title" intro="pr.intro"><Inner/><Settings/></NutritionFrame>;}

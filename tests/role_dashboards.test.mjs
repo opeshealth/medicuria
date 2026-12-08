@@ -24,7 +24,7 @@ function load(relative){
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("role-dashboard.mjs"))return dash;
   if(name.includes("facility-profile"))return {useFacilityProfile(){},showTime:String};
-  if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);return load(path.relative(root,t+(existsSync(t+".ts")?".ts":".tsx")));}
+  if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);const f=[".ts",".tsx","/index.ts","/index.tsx"].map(x=>t+x).find(x=>existsSync(x));return load(path.relative(root,f??t+".tsx"));}
   return from(name);
  },module,module.exports);return module.exports;
 }
@@ -38,13 +38,14 @@ const area=role=>homeArea(DEMO_ROLES.find(r=>r.id===role).home);
 test("every staff role lands on the role home, ordered by its own work area",()=>{
  for(const role of DEMO_ROLES){
   if(role.portal){assert.match(role.home,/^\/portal\//);continue;}
-  assert.match(role.home,/^\/workforce\/[a-z][a-z-]*$/,role.id);assert.ok(modules.has(area(role.id))||area(role.id)==="programmes",role.id);
+  assert.match(role.home,/^\/workforce\/[a-z][a-z-]*$/,role.id);assert.ok(modules.has(area(role.id))||["programmes","management"].includes(area(role.id)),role.id);
   assert.equal(role.home,homePath(area(role.id)),role.id);
-  assert.ok(ROLE_MODULES[role.id],"role covered by dashboard test: "+role.id);
  }
 });
 test("each role's dashboard shows its own work first and only modules it may open",()=>{
- for(const [role,granted] of Object.entries(ROLE_MODULES)){
+ // Roles without a listed module set are checked with their home area alone, when that area has work-list cards.
+ const every={...Object.fromEntries(DEMO_ROLES.filter(r=>!r.portal).map(r=>[r.id,[area(r.id)]]).filter(([,[m]])=>dash.DASHBOARD_CARDS.some(c=>c.module===m))),...ROLE_MODULES};
+ for(const [role,granted] of Object.entries(every)){
   const statuses=Object.fromEntries([...modules].map(m=>[m,granted.includes(m)?"available":"role"]));
   const cards=dash.selectCards(statuses,area(role));
   const own=cards.filter(c=>c.module!=="probe");
@@ -156,14 +157,14 @@ test("card endpoints follow the service contracts: list keys, no stray query key
  assert.equal(dash.dayIn("Not/AZone"),null);
  for(const [id,m] of [["theatre-today","M14"],["blood-available","M15"],["duty-alerts","M37"]])assert.equal(by(id).module,m);
 });
-test("role home order follows UIUX v1.1: urgent exceptions, quick actions, work lists, then statistics",()=>{
+test("role home order follows UIUX v1.1: urgent exceptions, then the work lists; figures are not repeated in a second block",()=>{
  const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
  const statuses={M11:"available",M01:"available",M28:"available"};
  const out=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M28",state:{signedIn:true,identityReady:true,user:"u",facility:null,statuses}}));
  const at=re=>out.search(re);
- assert.ok(at(/data-role-alerts/)>=0&&at(/data-role-alerts/)<at(/Start a task/),"alerts before quick actions");
- assert.ok(at(/Start a task/)<at(/data-role-dashboard/),"work lists after quick actions");
- assert.ok(at(/data-role-dashboard/)<at(/At a glance/),"statistics last");
+ // The page actions sit in the page head (at most three, never a repeat of the sidebar); the main list follows the urgent strip.
+ assert.ok(at(/data-role-alerts/)>=0&&at(/data-role-alerts/)<at(/id="role-worklist"|data-role-dashboard/),"alerts before the work lists");
+ assert.doesNotMatch(out,/At a glance/,"no second block of figures (UI rules 2.2)");
  assert.match(out,/Needs attention now/);
  const platform=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"platform",state:{signedIn:true,identityReady:true,user:"u",facility:null,statuses:{M40:"available"}}}));
  assert.doesNotMatch(platform,/data-role-alerts|data-role-dashboard/,"platform home stays a platform home");

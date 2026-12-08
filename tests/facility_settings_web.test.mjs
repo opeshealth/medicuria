@@ -81,3 +81,14 @@ test("each module shows its settings in its own screen",()=>{
  assert.doesNotMatch(read("components/StoresControlPanel.tsx"),/withinDays=30/);
  assert.doesNotMatch(read("components/transport/TransportBoardPanel.tsx"),/staleAfterMinutes=15/);
 });
+
+test("governed (two-person) settings say they apply after a second person approves, in EN and FR", () => {
+ const panel = readFileSync(new URL("../apps/web/components/settings/ModuleSettingsPanel.tsx", import.meta.url), "utf8");
+ assert.match(panel, /const governed="proposal" in s;/);
+ assert.match(panel, /setNotice\(governed\?t\.proposed:t\.saved\)/);
+ assert.match(panel, /\(governed\?t\.confirmGoverned:t\.confirmBody\)/);
+ assert.match(panel, /proposed:"Proposed\. It applies after a second, independent person approves it\."/);
+ assert.match(panel, /proposed:"Proposé\. Il s'applique après l'approbation d'une seconde personne, indépendante\."/);
+ assert.ok(!/Each change applies to this hospital at once/.test(panel));
+ assert.ok(!/Chaque modification s'applique aussitôt/.test(panel));
+});

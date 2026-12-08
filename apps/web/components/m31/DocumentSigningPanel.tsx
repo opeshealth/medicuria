@@ -1,4 +1,6 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {FileSearch,PenLine} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -6,7 +8,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS,reason,renditionSrc,sha256Hex,uncertainOutcome} from "../../lib/m31/document-print";
 import type {ArchiveDetail,ArchiveRow} from "../../lib/m31/document-print";
-import {OperationsError,call} from "./TemplateFrame";
+import {OperationsError,call,callOnce} from "./TemplateFrame";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit";
 import {UnreadList} from "../app-shell/ListRead";
 import {SignatureTable,SignerKeys} from "../signing/Signatures";
@@ -73,8 +75,8 @@ export function DocumentSigningPanel(){
     if(mine!==epoch.current)return;
     if(!c.contentDigest||c.contentDigest===detail.contentDigest)setNotice(t.document_amendment_not_stored);
     else await show(mine,c);
-   }else await show(mine,await call<Stored>("M31/documents/"+detail.itemId+"/signing-reviews",{method:"POST",
-    body:{expectedVersion:detail.itemVersion,commandId:crypto.randomUUID()}}));
+   }else await show(mine,await callOnce<Stored>("M31/documents/"+detail.itemId+"/signing-reviews",{method:"POST",
+    body:{expectedVersion:detail.itemVersion,commandId:uuidV4()}}));
   }catch(e){if(mine===epoch.current)setNotice(t.notOpened+failure(e));}
   finally{setBusy(false);}
  };
@@ -82,7 +84,7 @@ export function DocumentSigningPanel(){
   if(!detail)return;
   const mine=epoch.current;setBusy(true);setNotice("");clear();
   try{
-   const d=await call<Stored>("M31/documents/"+detail.itemId+"/countersigning-reviews",{method:"POST",body:{expectedVersion:detail.itemVersion,commandId:crypto.randomUUID()}});
+   const d=await callOnce<Stored>("M31/documents/"+detail.itemId+"/countersigning-reviews",{method:"POST",body:{expectedVersion:detail.itemVersion,commandId:uuidV4()}});
    if(mine===epoch.current)setCountersigning(true);
    await show(mine,d);
   }catch(e){if(mine===epoch.current)setNotice(t.notOpened+failure(e));}
@@ -99,7 +101,7 @@ export function DocumentSigningPanel(){
  const send=async(path:string,fields:Record<string,unknown>,done:string,fresh:Record<string,unknown>={})=>{
   if(!stored)return;
   const mine=epoch.current,key=JSON.stringify(fields);
-  if(pending.current?.path!==path||pending.current.key!==key)pending.current={path,key,commandId:crypto.randomUUID()};
+  if(pending.current?.path!==path||pending.current.key!==key)pending.current={path,key,commandId:uuidV4()};
   setBusy(true);setNotice("");
   try{
    await call("M31/documents/"+stored.itemId+path,{method:"POST",body:{...fields,...fresh,commandId:pending.current.commandId}});
@@ -123,7 +125,7 @@ export function DocumentSigningPanel(){
   <div className={styles.opsToolbar}>
    <label className={styles.opsField}><span>{t.documents}</span>
     <select value={selected} disabled={busy} onFocus={list} onChange={e=>{setNotice("");open(e.target.value);}}><option value="">{t.select}</option>
-     {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(r.status??"").replace(/_/g," ").toLowerCase())}</option>)}</select></label>
+     {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||stateLabel(r.status,locale)}</option>)}</select></label>
    {detail&&<button type="button" disabled={busy} onClick={review}><FileSearch aria-hidden="true"/>{busy?t.busy:detail.status==="DOCUMENT_SIGNED"?t.openAmendment:t.openForSignature}</button>}
    {detail?.status==="DOCUMENT_SIGNED"&&<button type="button" disabled={busy} onClick={reviewCounter}><FileSearch aria-hidden="true"/>{n.openCountersign}</button>}
   </div>

@@ -72,7 +72,7 @@ final class MaintenancePgIntegrationTest {
  private OperationWorkflow.Item verifiedWork(OperationsStore s,OperationWorkflow.Item asset){
   var w=assignedWork(s,asset);
   evidence(w.id(),"COMPLETE_WORK",w.version(),"biomed_inspection","WORK-INSPECT-1");
-  w=next(s,w,"COMPLETE_WORK",checker(),Map.of("inspectionRef","WORK-INSPECT-1"));
+  w=next(s,w,"COMPLETE_WORK",actor(TECH,"m23:maintenance"),Map.of("inspectionRef","WORK-INSPECT-1"));
   evidence(w.id(),"VERIFY_WORK",w.version(),"calibration_safe","CAL-WO-1");
   return next(s,w,"VERIFY_WORK",checker(),Map.of("workOrderRef","WO-1"));
  }
@@ -292,7 +292,7 @@ final class MaintenancePgIntegrationTest {
   ready();var s=store();var asset=offlineAsset(s,"HIGH");
   var w=assignedWork(s,asset);
   evidence(w.id(),"COMPLETE_WORK",w.version(),"biomed_inspection","WORK-INSPECT-1");
-  w=next(s,w,"COMPLETE_WORK",checker(),Map.of("inspectionRef","WORK-INSPECT-1"));
+  w=next(s,w,"COMPLETE_WORK",actor(TECH,"m23:maintenance"),Map.of("inspectionRef","WORK-INSPECT-1"));
   evidence(w.id(),"VERIFY_WORK",w.version(),"calibration_safe","CAL-WO-1");
   var tech=actor(TECH,"m23:return","m23:maintenance");
   var item=w;
@@ -367,7 +367,7 @@ final class MaintenancePgIntegrationTest {
   var completer=actor(UUID.randomUUID(),"m23:pm_complete");
   denied("work_order_not_verified",()->m.completeOccurrence(completer,occ,new MaintenanceService.CompleteRequest(UUID.randomUUID())));
   evidence(w.id(),"COMPLETE_WORK",w.version(),"biomed_inspection","WORK-INSPECT-1");
-  w=next(s,w,"COMPLETE_WORK",checker(),Map.of("inspectionRef","WORK-INSPECT-1"));
+  w=next(s,w,"COMPLETE_WORK",actor(TECH,"m23:maintenance"),Map.of("inspectionRef","WORK-INSPECT-1"));
   evidence(w.id(),"VERIFY_WORK",w.version(),"calibration_safe","CAL-WO-1");
   next(s,w,"VERIFY_WORK",checker(),Map.of("workOrderRef","WO-1"));
   denied("calibration_evidence_required",()->m.completeOccurrence(completer,occ,new MaintenanceService.CompleteRequest(UUID.randomUUID())));

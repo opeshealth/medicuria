@@ -307,6 +307,9 @@ public final class ProductionCompositionRoot {
 
   // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
   var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get));
+  // M11 overdue critical-result escalation runs on a schedule when MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID and _FACILITIES are set; otherwise a warning says it is manual only.
+  var labSweep=org.medicuria.laboratory.LabCriticalSweepWorker.configured(env::get,cfg.tenant(),a->()->scoped.open(a),new LabModuleGate(env::get),clock,warnings);
+  if(labSweep!=null)labSweep.start(org.medicuria.laboratory.LabCriticalSweepWorker.period(env::get));
 
   HttpHandler health=x->{
    String path=x.getRequestURI().getRawPath();

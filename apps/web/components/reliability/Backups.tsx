@@ -2,7 +2,7 @@
 import {MousePointerClick,RefreshCw,Search,ShieldCheck} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
-import {call,newKey} from "../../lib/reliability/client";
+import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 import {BackupRuns} from "./BackupRuns";
@@ -30,7 +30,7 @@ function Body(){
  const verify=async()=>{
   if(!b)return;setBusy(true);setFail(null);setMsg(null);
   const checks=CHECKS.map(c=>({checkKey:c,result:res[c],evidenceRef:evid[c].trim(),observedDigest:c==="INTEGRITY"?observed:null}));
-  const r=await call("POST",`backups/${b.id}/verification`,{body:{checks},key:newKey()});
+  const r=await call("POST",`backups/${b.id}/verification`,{body:{checks}});
   setBusy(false);
   if(r.ok){setMsg(t("bk.verified"));list.reload();detail.reload();fulls.reload();}else setFail(r);
  };

@@ -1,10 +1,11 @@
 "use client";
+import {uuidV4} from "../../../lib/uuid";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import Link from "next/link";
 import {Activity,ArrowLeftRight,ArrowRight,BedDouble,BellRing,Building2,ClipboardCheck,ClipboardList,Clock,FileText,HeartPulse,Info,LayoutGrid,List,ListChecks,Lock,MessagesSquare,Pill,Plus,RotateCcw,Search,ShieldAlert,TriangleAlert,Users} from "lucide-react";
-import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
+import {Badge,Meter,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
 import {calculateNews2} from "../kit/clinical-scores";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {isEncounterNavigation,setEncounterContext} from "../../encounters/encounter-context";
@@ -81,6 +82,14 @@ async function readList(key:string,url:string,signal:AbortSignal):Promise<Read<a
   return readPhase(res.status,body,parserFor(key));
  }catch{return {phase:"unavailable"};}
 }
+/** L-07: the ward is shown by its name only ("Surgical Ward 03"); the code appears only when the ward has no name of its own. The code
+ *  stays on the option (data-ward-code) for matching. */
+const wardTitle=(w:{ward:string;name?:string},lang:Lang)=>{
+ const name=w.name?.trim();
+ if(name)return name;
+ const number=resolveWardInfo(w,lang).wardNumber?.trim();
+ return number||w.ward;
+};
 const storedWard=()=>{try{return window.localStorage.getItem(WARD_KEY);}catch{return null;}};
 const storeWard=(id:string)=>{try{window.localStorage.setItem(WARD_KEY,id);}catch{/* private mode: the choice lasts for this page only */}};
 
@@ -375,12 +384,13 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   .map(({key,screen,label,Icon})=>({key,label,icon:Icon,href:screen===SCREENS.board&&currentWard?`${screenRoute(screen)}?ward=${encodeURIComponent(currentWard.wardId)}`:screenRoute(screen)}));
  // A list this role may not read is left out of the top row; a failed, loading or switched-off list always stays in it.
  const view=urgentView(figures);
- const wardTiles=wardFigures(currentWard);
+ // Bed capacity figures belong to the charge (ward manager) view only.
+ const wardTiles=charge?wardFigures(currentWard):null;
  const hot=figures.some(f=>(f.count??0)>0);
  const tabs:Record<Tab,{label:string;count:string|null;late:boolean}>={
   board:{label:t.board,count:tally(home.board,boardRows.filter(r=>r.occupied).length),late:boardRows.some(needsAttention)},
   rounds:{label:lang==="fr"?"Tournées du service":"Ward rounds",count:tally(home.board,boardRows.filter(r=>r.occupied).length),late:overdueRoundsCount>0},
-  doses:{label:lang==="fr"?"MAR 24 h / Tour":"24-Hr MAR Round",count:tally(loaded.doses,doses.length,true),late:hasRows(loaded.doses)&&doses.some(d=>d.overdue)},
+  doses:{label:t.medRound,count:tally(loaded.doses,doses.length,true),late:hasRows(loaded.doses)&&doses.some(d=>d.overdue)},
   obs:{label:lang==="fr"?"Constantes & NEWS2":"Vitals & NEWS2",count:tally(loaded.observations,obs.length),late:obs.some(a=>a.kind==="CRITICAL")},
   tasks:{label:t.myTasks,count:tally(taskRead,tasks.length),late:tasks.some(x=>x.overdue)},
   verify:{label:t.verify,count:tally(loaded.verify,verifyRows.length,true),late:false},
@@ -426,7 +436,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   attributes={{"data-nurse-home":charge?"charge":"ward"}}
   controls={home.wards.length>0?<div className={styles.wardPick}><label htmlFor="nurse-ward">{t.ward}</label>
    <select id="nurse-ward" value={home.ward??""} onChange={e=>home.choose(e.target.value)}>
-    {home.wards.map(w=>{const info=resolveWardInfo(w,lang);return <option key={w.wardId} value={w.wardId}>{info.wardNumber} · {w.ward}{w.name?" — "+w.name:""}</option>;})}
+    {home.wards.map(w=><option key={w.wardId} value={w.wardId} data-ward-code={w.ward}>{wardTitle(w,lang)}</option>)}
    </select></div>:undefined}>
   {urgentStrip}
 
@@ -463,7 +473,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
        <span aria-hidden="true">·</span>
        <span>{info.wing}</span>
       </div>
-      <div className={styles.censusMeter} aria-hidden="true"><span style={{width:`${Math.min(100,pct)}%`}} data-pressure={pressure}/></div>
+      <Meter now={w.occupied} max={w.bedsInService} tone={pressure==="full"?"urgent":pressure==="high"?"warning":"info"}/>
       <div className={styles.censusMeta}>
        <span>{w.occupied}/{w.bedsInService} {t.occupied.toLowerCase()}</span>
        <span aria-hidden="true">·</span>
@@ -540,7 +550,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      :!home.board||!hasRows(home.board)?<StateMessage {...stateOf(home.board?.phase,t)}/>
      :<WardRoundsPanel
        wardId={home.ward}
-       wardLabel={`${resolveWardInfo(currentWard,lang).wardNumber} · ${currentWard.ward}${currentWard.name?" — "+currentWard.name:""}`}
+       wardLabel={wardTitle(currentWard,lang)}
        beds={boardRows}
        lang={lang}
        onRoundRecorded={home.refresh}
@@ -912,7 +922,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
    const measuredAt=new Date().toISOString();
    let savedCount=0;
    for(const [code,value,unit] of entries){
-    const observationId=crypto.randomUUID();
+    const observationId=uuidV4();
     const steps=[
      {operation:"observation.capture_numeric",inputs:{observationId,code,unit,value,measuredAt}},
      {operation:"observation.attach_source",inputs:{observationId,source:`MANUAL_ENTRY:NEWS2=${res.total}${spo2Scale2?":SCALE2":""}`}},
@@ -922,7 +932,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
      const r=await fetch(`${base}/observation-commands`,{
       method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
       headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-      body:JSON.stringify({...st,commandId:crypto.randomUUID(),expectedRevision:rev}),
+      body:JSON.stringify({...st,commandId:uuidV4(),expectedRevision:rev}),
      });
      if(!r.ok){setSaveMsg({kind:"err",text:lang==="fr"?`Échec d’enregistrement après ${savedCount} constante(s) (HTTP ${r.status}).`:`Save refused after ${savedCount} vital(s) (HTTP ${r.status}).`});return;}
      const j=await r.json();

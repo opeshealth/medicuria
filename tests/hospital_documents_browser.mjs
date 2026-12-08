@@ -14,7 +14,7 @@ const fields=JSON.parse(readFileSync(new URL("../registers/hospital-document-fie
 const templates=catalog.templates;
 const widths=[320,1440];
 const report={
- title:"Medicuria 304 blank document sample browser/print audit",sourceVersion:catalog.schemaVersion,
+ title:"Medicuria 307 blank document sample browser/print audit",sourceVersion:catalog.schemaVersion,
  model:"UNISSUED / SAMPLE ONLY / NO PHI",checkedRoutes:0,layoutChecks:0,expectedLayoutChecks:templates.length*widths.length,
  printedPdfCount:0,pdfEvidence:[],screenshotCount:0,moduleScreenshotCount:0,
  checkTypes:["Route 200","exact field/group count","sample watermark","blank-only content","no body overflow","no interactive overlap/glow","user-initiated browser print","PDF signature"],
@@ -25,7 +25,7 @@ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1,acceptDownloads:false});
 const note=(template,width,kind,data)=>report.findings.push({id:template.id,width,kind,data});
 try{
- // Routes are real HTTP responses. All 304 are present before reviewing rendering.
+ // Routes are real HTTP responses. All 307 are present before reviewing rendering.
  for(const item of templates){
   const response=await fetch(base+"/documents/"+encodeURIComponent(item.id),{signal:AbortSignal.timeout(12000)});
   if(response.status!==200)note(item,0,"route",response.status);
@@ -118,8 +118,8 @@ report.moduleScreenshotCount=screenshotModules.size;
 writeFileSync(resolve(evidence,"audit.json"),JSON.stringify({...report,findings:report.findings.slice(0,250)},null,2)+"\n");
 writeFileSync(resolve(evidence,"pdf-manifest.json"),JSON.stringify({templateCount:report.printedPdfCount,clinicalStatus:"SAMPLE_NOT_VALID",pdfs:report.pdfEvidence},null,2)+"\n");
 console.log(JSON.stringify({routes:report.checkedRoutes,viewportChecks:report.layoutChecks,expectedViewportChecks:report.expectedLayoutChecks,generatedSamplePdfs:report.printedPdfCount,modulesWithScreenshots:report.moduleScreenshotCount,totalScreenshots:report.screenshotCount,failures:report.findings.length,examples:report.findings.slice(0,5)},null,2));
-assert.equal(report.checkedRoutes,304);
+assert.equal(report.checkedRoutes,307);
 assert.equal(report.layoutChecks,608);
-assert.equal(report.printedPdfCount,304);
+assert.equal(report.printedPdfCount,307);
 assert.equal(report.moduleScreenshotCount,40);
 assert.equal(report.findings.length,0,"Document samples have missing fields or unsafe print/layout findings");

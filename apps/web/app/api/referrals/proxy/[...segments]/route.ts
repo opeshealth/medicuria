@@ -4,6 +4,8 @@ import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
 import {validSegments,policy,upstreamRoute,scopedQuery} from "../../../../../lib/referrals/proxy-policy";
+import {resolveClose,resolveCreate} from "../../../../../lib/referrals/summary-digest.mjs";
+import {readLongitudinal} from "../../../../../lib/longitudinal-cell.mjs";
 type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
@@ -53,8 +55,22 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   const read=await readBoundedBody(request,32768);
   if(!read.ok)return fail(read.status===413?"payload_too_large":"malformed_request",read.status);
   body=read.text;
-  try{const x=JSON.parse(body);if(x===null||typeof x!=="object"||Array.isArray(x))throw Error();}
+  let parsed:unknown;
+  try{parsed=JSON.parse(body);if(parsed===null||typeof parsed!=="object"||Array.isArray(parsed))throw Error();}
   catch{return fail("invalid_json",400);}
+  // W2-02: the clinical summary, documents and returned advice are chosen notes; their digests are computed here from the authorized
+  // record read (the caller's session and care scope), never typed or computed in the browser.
+  const close=/^action\/[0-9a-fA-F-]{36}\/close$/.test(route);
+  if(route==="create"||close){
+   const readNote=async(patientId:string,encounterId:string,noteId:string)=>{
+    const res=await readLongitudinal(request,patientId,encounterId,"note",noteId);
+    let json:unknown=null;try{json=await res.json();}catch{json=null;}
+    return {status:res.status,body:json};
+   };
+   const resolved=route==="create"?await resolveCreate(parsed,readNote):await resolveClose(parsed,readNote);
+   if(resolved.error!==undefined)return fail(resolved.error,resolved.status);
+   body=JSON.stringify(resolved.body);
+  }
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
  }
  try{

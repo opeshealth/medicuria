@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {ChevronLeft,ChevronRight} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -7,6 +8,7 @@ import type {ArchiveRow,PrintBody} from "../../lib/m31/document-print";
 import {DocumentPrintPanel} from "./DocumentPrintPanel";
 import {OperationsError,TemplateFrame,call,message,useLocale} from "./TemplateFrame";
 import {RetentionCatalogueForm} from "./RetentionCatalogueForm";
+import {RetentionReviewDue} from "./RetentionReviewDue";
 import type {LoadState} from "./TemplateFrame";
 
 const PAGE=50;
@@ -42,7 +44,7 @@ export function DocumentArchive({name,nameFr}:{name:string;nameFr:string}){
     <label><input type="checkbox" checked={signedOnly} onChange={e=>{setOffset(0);setSignedOnly(e.target.checked);}}/> {t.onlySigned}</label>
     {rows.length===0?<p>{t.none}</p>:<ul className={styles.opsRecords}>{rows.map(r=><li key={r.itemId}>
      <button type="button" className={styles.opsRecord} aria-pressed={selected===r.itemId} onClick={()=>setSelected(r.itemId)}>
-      <strong>{r.title}</strong><small>{t[r.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(r.status??"").replace(/_/g," ").toLowerCase())}{r.documentVersion?" · "+t.version+" "+r.documentVersion:""}</small></button></li>)}</ul>}
+      <strong>{r.title}</strong><small>{t[r.status]||stateLabel(r.status,locale)}{r.documentVersion?" · "+t.version+" "+r.documentVersion:""}</small></button></li>)}</ul>}
     <div className={styles.opsActions}>
      {offset>0&&<button type="button" onClick={()=>setOffset(Math.max(0,offset-PAGE))}><ChevronLeft aria-hidden="true"/>{t.previous}</button>}
      {rows.length===PAGE&&<button type="button" onClick={()=>setOffset(offset+PAGE)}><ChevronRight aria-hidden="true"/>{t.next}</button>}
@@ -53,5 +55,6 @@ export function DocumentArchive({name,nameFr}:{name:string;nameFr:string}){
    </div>
   </div>
   <RetentionCatalogueForm lang={locale==="fr"?"fr":"en"}/>
+  <RetentionReviewDue lang={locale==="fr"?"fr":"en"} titles={Object.fromEntries(rows.map(r=>[r.itemId,r.title]))}/>
  </TemplateFrame>;
 }

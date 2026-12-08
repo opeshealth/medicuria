@@ -43,11 +43,18 @@ public class ReferralStatistics{
   if(!AREAS.contains(area))throw new StatisticsReport.Refused("unknown_area",404);
   StatisticsReport.Period p=StatisticsReport.period(from,to,zone);
   Instant cutoff=clock.instant();
-  StatisticsReport report=declare(new StatisticsReport("referrals",p,cutoff));
-  return store.scoped(a,()->{fill(a,report,p,cutoff);return report.build();});
+  return store.scoped(a,()->{
+   Map<String,String> groups=ReferralStatisticsSettings.reasonGroups(jdbc);
+   StatisticsReport report=declare(new StatisticsReport("referrals",p,cutoff),groups!=null);
+   fill(a,report,p,cutoff);
+   if(groups!=null)byReasonGroup(a,report,p,groups);
+   return report.build();
+  });
  }
 
- static StatisticsReport declare(StatisticsReport r){
+ static StatisticsReport declare(StatisticsReport r){return declare(r,false);}
+ /** {@code grouped}: the hospital has set its reason groups (V007), so referrals.by_reason_group is an indicator instead of not captured. */
+ static StatisticsReport declare(StatisticsReport r,boolean grouped){
   r.indicator("referrals.initiated","Outgoing referrals started","Références sortantes initiées","COUNT","EVENTS")
    .indicator("referrals.authorised","Referrals authorised","Références autorisées","COUNT","EVENTS")
    .indicator("referrals.sent","Referrals sent","Références envoyées","COUNT","EVENTS")
@@ -84,10 +91,12 @@ public class ReferralStatistics{
   r.notCaptured("referrals.incoming","Incoming referrals received from other facilities (only referrals this facility sends are recorded here)",
     "Références entrantes reçues d'autres établissements (seules les références envoyées par cet établissement sont enregistrées ici)","NO_SOURCE_FIELD")
    .notCaptured("referrals.by_service_referred_to","Referrals by service or specialty referred to (a referral names the receiving facility, not a service)",
-    "Références par service ou spécialité de destination (une référence désigne l'établissement d'accueil, pas un service)","NO_SOURCE_FIELD")
-   .notCaptured("referrals.by_reason_group","Referrals by reason group (each reason code is counted under category; the hospital has not said which codes form a group)",
-    "Références par groupe de motifs (chaque code de motif est compté sous catégorie ; l'hôpital n'a pas indiqué quels codes forment un groupe)","NEEDS_HOSPITAL_DEFINITION")
-   .notCaptured("referrals.counter_referral_content","Counter-referral and returned advice content (only its fingerprint is kept here; the text stays with the documents service)",
+    "Références par service ou spécialité de destination (une référence désigne l'établissement d'accueil, pas un service)","NO_SOURCE_FIELD");
+  if(grouped)r.indicator("referrals.by_reason_group","Outgoing referrals started, by the hospital's reason group (category: group code; UNMAPPED for a reason code the hospital has not grouped)",
+    "Références sortantes initiées, par groupe de motifs de l'hôpital (catégorie : code du groupe ; UNMAPPED pour un code de motif que l'hôpital n'a pas groupé)","COUNT","EVENTS");
+  else r.notCaptured("referrals.by_reason_group","Referrals by reason group (each reason code is counted under category; the hospital has not said which codes form a group)",
+    "Références par groupe de motifs (chaque code de motif est compté sous catégorie ; l'hôpital n'a pas indiqué quels codes forment un groupe)","NEEDS_HOSPITAL_DEFINITION");
+  r.notCaptured("referrals.counter_referral_content","Counter-referral and returned advice content (only its fingerprint is kept here; the text stays with the documents service)",
     "Contenu de la contre-référence et de l'avis de retour (seule son empreinte est conservée ici ; le texte reste dans le service des documents)","NO_SOURCE_FIELD");
   return r;
  }
@@ -168,6 +177,25 @@ public class ReferralStatistics{
    "Références honorées depuis plus de 30 jours et non clôturées",sum(open,"stale_attended"));
   r.quality("referrals.escalations_unacknowledged","Escalations not yet acknowledged","Escalades non encore prises en compte",
    jdbc.queryForObject("SELECT count(*) FROM "+S+"referral_escalations WHERE cell_id=? AND facility_id=? AND acknowledged_at IS NULL",Long.class,a.cell(),a.facility()));
+ }
+
+ /**
+  * Outgoing referrals started in the period, counted under the hospital's group of their reason code. A code the hospital has not grouped is
+  * counted under UNMAPPED, never dropped, and the number of such codes is a data-quality figure.
+  */
+ private void byReasonGroup(Actor a,StatisticsReport r,StatisticsReport.Period p,Map<String,String> groups){
+  List<Map<String,Object>> codes=jdbc.queryForList("SELECT r.reason_code AS code,count(*) AS n FROM "+S+"referrals r "+
+   "WHERE r.cell_id=? AND r.facility_id=? AND r.created_at>=? AND r.created_at<? GROUP BY 1",a.cell(),a.facility(),Timestamp.from(p.start()),Timestamp.from(p.end()));
+  List<Map<String,Object>> cells=new ArrayList<>();
+  long ungrouped=0;
+  for(Map<String,Object> c:codes){
+   String group=groups.get(String.valueOf(c.get("code")));
+   if(group==null){group=ReferralStatisticsSettings.UNMAPPED;ungrouped++;}
+   cells.add(Map.of("category",group,"n",c.get("n")));
+  }
+  r.spread("referrals.by_reason_group",cells,"n","category");
+  r.quality("referrals.reason_codes_without_group","Referral reason codes used in the period that the hospital has not put in a reason group",
+   "Codes de motif de référence utilisés pendant la période que l'hôpital n'a placés dans aucun groupe de motifs",ungrouped);
  }
 
  /**

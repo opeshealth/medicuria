@@ -7,14 +7,18 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useStaffNames} from "../notes/use-staff-names";
 import workstationCatalog from "../../lib/app-shell/catalog.json";
-import {useCallback,useEffect,useState} from "react";
-import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FolderOpen,Play,Send,ShieldAlert,ShieldCheck,X} from "lucide-react";
+import {Fragment,useCallback,useEffect,useRef,useState} from "react";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {recordNumber} from "../../lib/registry/patient-search";
+import {identityShown,usePatientCards} from "./usePatientCards";
+import {M14ConfigPanel} from "./M14ConfigPanel";
+import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FolderOpen,Play,Printer,Send,ShieldAlert,ShieldCheck,X} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
 import {Badge,CheckField,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,Panel,PatientBanner,RequiredNote,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {STRINGS,SBAR,LATERALITY,PRIORITY,STATES,activeOf,errorKind,errorText,itemsForPhase,missingConfig,pendingItems,toInstant,validBookingInput}
+import {STRINGS,SBAR,LATERALITY,PRIORITY,STATES,LoadFence,activeOf,configKindLabel,detailMatches,errorKind,errorText,intentKeys,itemsForPhase,missingConfig,operativeSummaryPrintPath,pendingItems,toInstant,validBookingInput}
  from "../../lib/m14/m14";
 import type {CaseRow,ConfigRow,Details,Locale,Row,ScreenId} from "../../lib/m14/m14";
 
@@ -34,13 +38,15 @@ const WORDS={
   setup:"This screen is not ready yet. An administrator must set up and approve:",all:"All",nameMissing:"Name not available",
   surgeon:"Surgeon",staffMember:"Staff member",receiverOn:"Receiver on shift",close:"Close case",phases:"Safety checks",
   countBad:"The count does not match",countBadBody:"Check swabs, needles and instruments, then record a matching count before you close the case.",
-  countOk:"Counts match. Items checked: "},
+  countOk:"Counts match. Items checked: ",idUnavailable:"Patient details unavailable — cannot confirm identity. Ask for access to the patient record, or check the patient's identity another way before going on.",
+  idLoading:"Loading patient details…",configure:"Theatre configuration",recordPhase:"Record the answered items",waitingTitle:"Emergency exceptions waiting for a second person",notYet:"Not checked yet",pickOne:"Answer at least one item.",naNote:"Add a note for every item marked not applicable.",born:"Born",ageRecorded:"Recorded age",years:"yrs",record:"Record",external:"External reference"},
  fr:{signIn:"Connectez-vous pour continuer.",signInLink:"Se connecter",denied:"Vous n’avez pas accès à cet écran. Adressez-vous à votre administrateur.",
   unavailable:"La liste du bloc opératoire n’a pas pu être chargée. Rien n’a été modifié.",notAllowed:"Vous n’êtes pas autorisé à effectuer cette étape.",
   setup:"Cet écran n’est pas encore prêt. Un administrateur doit définir et faire approuver :",all:"Tous",nameMissing:"Nom non disponible",
   surgeon:"Chirurgien",staffMember:"Membre du personnel",receiverOn:"Destinataire en poste",close:"Fermer le dossier",phases:"Contrôles de sécurité",
   countBad:"Le comptage ne concorde pas",countBadBody:"Vérifiez les compresses, les aiguilles et les instruments, puis enregistrez un comptage concordant avant de clôturer le dossier.",
-  countOk:"Comptages concordants. Éléments vérifiés : "},
+  countOk:"Comptages concordants. Éléments vérifiés : ",idUnavailable:"Coordonnées du patient indisponibles — identité impossible à confirmer. Demandez l’accès au dossier du patient, ou vérifiez son identité autrement avant de continuer.",
+  idLoading:"Chargement des coordonnées du patient…",configure:"Configuration du bloc opératoire",recordPhase:"Enregistrer les éléments renseignés",waitingTitle:"Exceptions d’urgence en attente d’une seconde personne",notYet:"Pas encore vérifié",pickOne:"Renseignez au moins un élément.",naNote:"Ajoutez une note pour chaque élément non applicable.",born:"Né(e) le",ageRecorded:"Âge enregistré",years:"ans",record:"Dossier",external:"Référence externe"},
 } as const;
 /** The case opened on one theatre screen stays open on the next one. Kept in memory only, never in the address. */
 let carried:{id:string;expires:number}|null=null;
@@ -51,8 +57,8 @@ function csrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.slice("__Host-synq_ops_csrf=".length)):"";
 }
-async function call<T>(path:string,body?:unknown):Promise<T>{
- const res=await fetch(base+path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",
+async function call<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>{
+ const res=await fetch(base+path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",signal,
   headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json","x-synq-ops-csrf":csrf()})},
   ...(body===undefined?{}:{body:JSON.stringify(body)})});
  let value:unknown=null;
@@ -83,7 +89,10 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const [cases,setCases]=useState<CaseRow[]>([]);
  const [tab,setTab]=useState("all");
  const [selected,setSelectedId]=useState(()=>carried&&carried.expires>=Date.now()?carried.id:"");
- const setSelected=(id:string)=>{carried=id?{id,expires:Date.now()+300_000}:null;setSelectedId(id);};
+ // SY-03: a changed selection clears the detail at once; only the reply for the case selected now is shown.
+ const selectedRef=useRef(selected);
+ const detailFence=useRef(new LoadFence());
+ const setSelected=(id:string)=>{carried=id?{id,expires:Date.now()+300_000}:null;if(id!==selectedRef.current){detailFence.current.cancel();setDetails(null);}selectedRef.current=id;setSelectedId(id);};
  const [details,setDetails]=useState<Details|null>(null);
  const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const [busy,setBusy]=useState(false);
@@ -121,16 +130,54 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    setPhase(k==="forbidden"?"forbidden":k==="unauthenticated"?"unauth":"unavailable");}
  },[screen]);
  const loadDetails=useCallback(async(id:string)=>{
+  const read=detailFence.current.begin();
   if(!id){setDetails(null);return;}
-  try{setDetails(await call<Details>("cases/"+id));}catch(e){setDetails(null);fail(e);}
+  try{
+   const found=await call<Details>("cases/"+id,undefined,read.signal);
+   // A reply for another case, or one that arrives after the selection changed, is dropped.
+   if(!read.current()||id!==selectedRef.current)return;
+   setDetails(detailMatches(found,id)?found:null);
+  }catch(e){if(!read.current()||id!==selectedRef.current)return;setDetails(null);fail(e);}
  },[fail]);
  useEffect(()=>{loadAll();},[loadAll]);
  useEffect(()=>{setIdentity({});},[selected]);
- useEffect(()=>{loadDetails(selected);},[selected,loadDetails]);
- useAutoRefresh(()=>{if(!busy)void loadAll(true);},phase==="ready");
+ useEffect(()=>{selectedRef.current=selected;void loadDetails(selected);},[selected,loadDetails]);
+ useEffect(()=>()=>detailFence.current.cancel(),[]);
+ // R-W3-06: exceptions waiting for a second person, across the open emergency cases (no list route exists, so each case is read).
+ const [waiting,setWaiting]=useState<{caseId:string;patientRef:string;procedureCode:string;exceptions:Row[]}[]|null>(null);
+ const emergencyKey=screen==="M14-S03"?cases.filter(c=>c.priority==="EMERGENCY"&&["BOOKED","PRE_OP_VERIFIED"].includes(c.state)).map(c=>c.caseId+":"+c.version).sort().join(","):"";
+ useEffect(()=>{
+  if(!emergencyKey){setWaiting(screen==="M14-S03"?[]:null);return;}
+  const controller=new AbortController();
+  void (async()=>{
+   const out:{caseId:string;patientRef:string;procedureCode:string;exceptions:Row[]}[]=[];
+   for(const entry of emergencyKey.split(",").slice(0,25)){
+    const id=entry.split(":")[0];
+    try{const d=await call<Details>("cases/"+id,undefined,controller.signal);if(!detailMatches(d,id))continue;
+     const pending=(d.exceptions||[]).filter(e=>!e.approvedBy);
+     if(pending.length)out.push({caseId:id,patientRef:String(d.case.patientRef??""),procedureCode:String(d.case.procedureCode??""),exceptions:pending});}
+    catch{if(controller.signal.aborted)return;}
+   }
+   if(!controller.signal.aborted)setWaiting(out);
+  })();
+  return()=>controller.abort();
+ },[emergencyKey,screen,cases]);
+ // R-W3-08: the open case is refreshed too, so checklist and counts recorded by others appear.
+ useAutoRefresh(()=>{if(!busy){void loadAll(true);if(selectedRef.current)void loadDetails(selectedRef.current);}},phase==="ready");
 
  const identities=usePatientIdentities([...cases.map(c=>c.patientRef),...incoming.map(h=>String(h.patientRef??""))]);
  const caseRow=details?details.case as unknown as CaseRow:null;
+ const cards=usePatientCards([...(caseRow?[String(caseRow.patientRef)]:[]),...incoming.map(h=>String(h.patientRef??""))]);
+ const caseRef=caseRow?String(caseRow.patientRef):"";
+ const caseAllergy=usePatientAllergyStatus(uuid.test(caseRef)?caseRef:null,locale);
+ // One command id per user intent: a retry of the same step with the same inputs reuses it (W3-08).
+ const intents=useRef(intentKeys());
+ // The "Theatre configuration" menu entry links here with #theatre-configuration: open that section and bring it into view.
+ const [configOpen,setConfigOpen]=useState(false);
+ useEffect(()=>{
+  const check=()=>{if(window.location.hash==="#theatre-configuration"){setConfigOpen(true);window.requestAnimationFrame(()=>document.getElementById("theatre-configuration")?.scrollIntoView({block:"start"}));}};
+  check();window.addEventListener("hashchange",check);return()=>window.removeEventListener("hashchange",check);
+ },[phase]);
  const who=(ref:unknown)=>{const id=String(ref??"");if(!uuid.test(id))return s(ref);return identities[id]?.name?patientLabel(identities[id],locale):x.nameMissing;};
  const staff=(id:unknown)=>typeof id==="string"&&id?staffList.people.find(person=>person.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??x.nameMissing:"—";
  const opt=(c:ConfigRow)=>locale==="fr"?c.labelFr:c.labelEn;
@@ -144,11 +191,22 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const disabled=busy||missing.length>0;
  const act=async(path:string,body:Record<string,unknown>,after?:()=>void)=>{
   setBusy(true);setNotice(null);
+  const intent=intents.current.key(path,body);
   try{
-   await call(path,{...body,commandId:crypto.randomUUID()});
+   await call(path,{...body,commandId:intent.key});
+   intents.current.done(intent.sig);
    setNotice({kind:"ok",text:t.done});after?.();
-   await loadAll(true);await loadDetails(selected);
+   await loadAll(true);await loadDetails(selectedRef.current);
   }catch(e){fail(e);}finally{setBusy(false);}
+ };
+ /** Records several checklist answers in order; stops at the first refusal so nothing after it is sent. Each keeps its own intent id. */
+ const recordMany=async(path:string,bodies:Record<string,unknown>[],after?:()=>void)=>{
+  setBusy(true);setNotice(null);
+  try{
+   for(const body of bodies){const intent=intents.current.key(path,body);await call(path,{...body,commandId:intent.key});intents.current.done(intent.sig);}
+   setNotice({kind:"ok",text:t.done});after?.();
+  }catch(e){fail(e);}
+  finally{await loadAll(true);await loadDetails(selectedRef.current);setBusy(false);}
  };
  const form=(handler:(f:FormData,reset:()=>void)=>void)=>(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();const el=e.currentTarget;if(!el.reportValidity())return;handler(new FormData(el),()=>el.reset());
@@ -180,7 +238,15 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
      ]}/>
    </TabPanel></Panel>;
  };
- const caseHead=caseRow&&<PatientBanner name={who(caseRow.patientRef)} demographics={label("PROCEDURE",caseRow.procedureCode)+" · "+t.laterality+": "+state(caseRow.laterality)+" · "+state(caseRow.state)}
+ /** Name, date of birth or recorded age and record number, or a blocking message when they cannot be shown. */
+ const idDetails=(ref:unknown)=>{
+  const card=cards[String(ref??"")];
+  if(identityShown(card))return <p className={styles.caption}><strong>{card.name}</strong> · {card.dob?x.born+" "+card.dob:x.ageRecorded+": "+card.age+" "+x.years} · {x.record} {card.record}</p>;
+  if(card?.state==="loading")return <StateMessage kind="loading" message={x.idLoading}/>;
+  return <div role="alert"><StateMessage kind="error" message={x.idUnavailable}/></div>;
+ };
+ const idOk=(ref:unknown)=>identityShown(cards[String(ref??"")]);
+ const caseHead=caseRow&&<PatientBanner name={who(caseRow.patientRef)} identifier={uuid.test(caseRef)?x.record+" "+recordNumber(caseRef):x.external+" "+s(caseRow.patientRef)} allergy={caseAllergy} demographics={label("PROCEDURE",caseRow.procedureCode)+" · "+t.laterality+": "+state(caseRow.laterality)+" · "+state(caseRow.state)}
   location={caseRow.roomCode?label("ROOM",caseRow.roomCode):undefined} lang={locale}
   action={<button className={secondary} type="button" onClick={()=>setSelected("")}><X aria-hidden="true"/>{x.close}</button>}/>;
  // checklist block for one phase: items come ONLY from approved configuration
@@ -192,13 +258,19 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    <h3 id={"ph-"+ph}>{t["phase"+ph]} — {t.phaseStatus}: {t["status"+st]||state(st)}</h3>
    {all.length===0&&<StateMessage kind="unavailable" message={t.statusNOT_CONFIGURED}/>}
    <Table empty={t.none} head={[t.item,t.result,t.note,""]} rows={details.checklist.filter(r=>r.phase===ph).map(r=>[label("CHECKLIST_ITEM",r.itemCode),state(r.result),s(r.note),when(r.recordedAt)])}/>
-   {todo.length>0&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/checklist",{phase:ph,itemCode:f.get("item"),result:f.get("result"),note:f.get("note")||undefined},reset))}>
+   {/* AC-03: the whole phase on one page; every item answered here is recorded with one action, in the configured order. */}
+   {todo.length>0&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>{
+     const bodies=todo.map(c=>({phase:ph,itemCode:c.code,result:String(f.get("r-"+c.code)||""),note:String(f.get("n-"+c.code)||"").trim()||undefined})).filter(b=>b.result);
+     if(bodies.length===0){setNotice({kind:"error",text:x.pickOne});return;}
+     if(bodies.some(b=>b.result==="NOT_APPLICABLE"&&!b.note)){setNotice({kind:"error",text:x.naNote});return;}
+     void recordMany("cases/"+selected+"/checklist",bodies,reset);})}>
     <FormSection legend={t["phase"+ph]} columns={2}>
-     {field(t.item,<select name="item" required>{choose}{todo.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
-     {field(t.result,<select name="result" required>{choose}<option value="CONFIRMED">{t.confirmed}</option><option value="NOT_APPLICABLE">{t.notApplicable}</option></select>)}
-     {field(t.note,<input name="note" type="text" maxLength={500} autoComplete="off"/>,undefined,true)}
+     {todo.map(c=><Fragment key={c.code}>
+      {field(opt(c),<select name={"r-"+c.code}><option value="">{x.notYet}</option><option value="CONFIRMED">{t.confirmed}</option><option value="NOT_APPLICABLE">{t.notApplicable}</option></select>)}
+      {field(t.note+" — "+opt(c),<input name={"n-"+c.code} type="text" maxLength={500} autoComplete="off"/>)}
+     </Fragment>)}
     </FormSection>
-    {submit(t.record,<Check aria-hidden="true"/>,disabled,true)}</form>}
+    {submit(x.recordPhase,<Check aria-hidden="true"/>,disabled,true)}</form>}
   </section>;
  };
 
@@ -218,7 +290,8 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   <div className={styles.opsHeader}>{heading}
    <OutsideShell><label className={styles.opsField}><span>{t.lang}</span>
     <select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  {missing.length>0&&<div role="alert" className={styles.opsAlert}><p>{x.setup}</p><ul>{missing.map(m=><li key={m}>{state(m)}</li>)}</ul></div>}
+  {missing.length>0&&<div role="alert" className={styles.opsAlert}><p>{x.setup}</p><ul>{missing.map(m=><li key={m}>{configKindLabel(m,locale)}</li>)}</ul></div>}
+  {missing.length>0&&<section id="theatre-configuration" aria-label={x.configure}><M14ConfigPanel lang={locale} onChanged={()=>void loadAll(true)}/></section>}
   <div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<p className={styles.caption}>{notice.text}</p>)}</div>
 
   {screen==="M14-S02"&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>{
@@ -264,6 +337,10 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    </>}
   </>}
 
+  {screen==="M14-S03"&&waiting&&waiting.length>0&&<Panel title={x.waitingTitle} tone="urgent">
+   <Table empty={t.none} head={[t.patient,t.procedure,t.exceptionScope,t.reason,t.action]} rows={waiting.flatMap(w=>w.exceptions.map(e=>[who(w.patientRef),label("PROCEDURE",w.procedureCode),state(e.scope),label("EMERGENCY_REASON",e.reasonCode),
+    <button key={String(e.exceptionId)} className={secondary} type="button" onClick={()=>setSelected(w.caseId)}><FolderOpen aria-hidden="true"/>{t.openCase}</button>]))}/>
+  </Panel>}
   {screen==="M14-S03"&&<>
    {worklist(["BOOKED","PRE_OP_VERIFIED"])}
    {caseRow&&details&&<>
@@ -280,18 +357,20 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
         ...(proof?{consentProofId:proof}:{}),...(exc?{consentExceptionId:exc}:{}),investigationsNote:f.get("inv")||undefined,equipmentNote:f.get("eq")||undefined,expectedVersion:V},reset));})}>
       <RequiredNote lang={locale}/>
       <FormSection legend={t.confirmReadiness} columns={2} note={proofs.length===0?<span role="status">{t.noProof}</span>:undefined}>
-       <CheckField label={t.identity} lang={locale} required checked={identity.readiness===true} onChange={v=>setIdentity(x=>({...x,readiness:v}))}/>
+       {idDetails(caseRow.patientRef)}
+       {idOk(caseRow.patientRef)&&<CheckField label={t.identity} lang={locale} required checked={identity.readiness===true} onChange={v=>setIdentity(x=>({...x,readiness:v}))}/>}
        {field(t.confirmedSite,<select name="site" required>{choose}{LATERALITY.map(l=><option key={l} value={l}>{state(l)}</option>)}</select>)}
        {field(t.consentProof,<select name="proof"><option value="">—</option>{proofs.map(p=><option key={String(p.proofId)} value={String(p.proofId)}>{s(p.externalRef)}</option>)}</select>)}
        {approvedConsentExc.length>0&&field(t.useException,<select name="exc"><option value="">—</option>{approvedConsentExc.map(e=><option key={String(e.exceptionId)} value={String(e.exceptionId)}>{label("EMERGENCY_REASON",e.reasonCode)}</option>)}</select>)}
        {field(t.investigations,<input name="inv" type="text" maxLength={1000} autoComplete="off"/>,undefined,true)}
        {field(t.equipment,<input name="eq" type="text" maxLength={1000} autoComplete="off"/>,undefined,true)}
       </FormSection>
-      {submit(t.confirmReadiness,<ClipboardCheck aria-hidden="true"/>,disabled||identity.readiness!==true)}</form></>}
+      {submit(t.confirmReadiness,<ClipboardCheck aria-hidden="true"/>,disabled||identity.readiness!==true||!idOk(caseRow.patientRef))}</form></>}
     {caseRow.priority==="EMERGENCY"&&["BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<section aria-labelledby="m14-exc">
      <h3 id="m14-exc">{t.emergency}</h3>
+     {idDetails(caseRow.patientRef)}
      <Table empty={t.none} head={[t.exceptionScope,t.phase,t.reason,t.rationale,t.state,""]} rows={details.exceptions.map(e=>[state(e.scope),state(e.phase),label("EMERGENCY_REASON",e.reasonCode),s(e.rationale),e.approvedBy?t.exceptionApproved:t.exceptionPending,
-      e.approvedBy?"":<button className={secondary} key={String(e.exceptionId)} type="button" disabled={busy} onClick={()=>act("cases/"+selected+"/exception-approvals",{exceptionId:String(e.exceptionId)})}><ShieldCheck aria-hidden="true"/>{t.approveException}</button>])}/>
+      e.approvedBy?"":<button className={secondary} key={String(e.exceptionId)} type="button" disabled={busy||!idOk(caseRow.patientRef)} onClick={()=>act("cases/"+selected+"/exception-approvals",{exceptionId:String(e.exceptionId)})}><ShieldCheck aria-hidden="true"/>{t.approveException}</button>])}/>
      <form className="form-stack" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/exceptions",{scope:f.get("scope"),...(f.get("scope")==="CHECKLIST"?{phase:f.get("phase")}:{}),reasonCode:f.get("reason"),rationale:f.get("why")},()=>{reset();setScope("CONSENT");}))}>
       <FormSection legend={t.recordException} columns={2}>
        {field(t.exceptionScope,<select name="scope" value={scope} onChange={e=>setScope(e.target.value)}><option value="CONSENT">{t.scopeCONSENT}</option><option value="CHECKLIST">{t.scopeCHECKLIST}</option></select>)}
@@ -367,7 +446,8 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       </FormSection>
       {submit(t.recordOutcome,<ClipboardCheck aria-hidden="true"/>,disabled||mismatches.length>0)}</form></>}
     {details.outcome&&<p>{t.outcome}: {when(details.outcome.completedAt)} — {s(details.outcome.summary)}</p>}
-    {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}</>;
+    {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}
+    {(()=>{const href=operativeSummaryPrintPath(selected,String(details.case.state??""),Boolean(details.outcome));return href?<p><a className={secondary} href={href}><Printer aria-hidden="true"/>{t.printOperativeSummary}</a></p>:null;})()}</>;
    })()}</>}
 
   {screen==="M14-S06"&&incoming.length===0&&receiverOnly&&<StateMessage kind="empty" message={t.noIncoming}/>}
@@ -375,12 +455,13 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    {incoming.map(h=>{const key=String(h.requestId);return <form key={key} className="form-stack" noValidate onSubmit={form((f,reset)=>ask(t.acceptTitle,t.acceptBody,()=>act("cases/"+String(h.caseId)+"/handover/acknowledge",
      {requestId:h.requestId,identityConfirmed:identity[key]===true,readBack:f.get("readBack"),expectedVersion:Number(h.version)},reset),h))}>
     <p>{who(h.patientRef)} · {label("PROCEDURE",h.procedureCode)} · {state(h.laterality)} · {label("DESTINATION",h.destinationCode)} · {s(h.receiverName)} · {when(h.submittedAt)}</p>
+    {idDetails(h.patientRef)}
     <dl>{SBAR.map(p=><div key={p}><dt>{t[p]}</dt><dd>{s(h[p])}</dd></div>)}</dl>
-    <FormSection legend={t.completeHandover}>
+    {idOk(h.patientRef)&&<FormSection legend={t.completeHandover}>
      <CheckField label={t.receiptIdentity} lang={locale} required checked={identity[key]===true} onChange={v=>setIdentity(x=>({...x,[key]:v}))}/>
      {field(t.readBack,<textarea name="readBack" required maxLength={1000} rows={3}/>)}
-    </FormSection>
-    {submit(t.completeHandover,<CheckCheck aria-hidden="true"/>,busy||identity[key]!==true)}</form>;})}</section>}
+    </FormSection>}
+    {submit(t.completeHandover,<CheckCheck aria-hidden="true"/>,busy||identity[key]!==true||!idOk(h.patientRef))}</form>;})}</section>}
   {screen==="M14-S06"&&!receiverOnly&&<>
    {worklist(["RECOVERY","COMPLETED"])}
    {caseRow&&details&&<>
@@ -413,6 +494,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     {details.handover&&<p>{t.handover}: {label("DESTINATION",details.handover.destinationCode)} · {s(details.handover.receiverName)} · {when(details.handover.completedAt)} · {details.handover.acknowledgedBy?staff(details.handover.acknowledgedBy):t.legacyReceipt}</p>}
     {details.handover?.readBack!=null&&<p>{t.readBack}: {s(details.handover.readBack)}</p>}</>}</>}
 
+  {screen==="M14-S01"&&missing.length===0&&!receiverOnly&&<section id="theatre-configuration" aria-label={x.configure}><details open={configOpen} onToggle={e=>setConfigOpen(e.currentTarget.open)}><summary>{x.configure}</summary><M14ConfigPanel lang={locale} onChanged={()=>void loadAll(true)}/></details></section>}
   {dialog}
  </section>;
 }

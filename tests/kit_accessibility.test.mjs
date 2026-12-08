@@ -14,3 +14,46 @@ test('interactive targets are at least 44px and focus is visible',()=>{assert.ma
 test('flat tone tokens meet 4.5:1 on their backgrounds',()=>{
  for(const[fg,bg]of[['danger','danger-bg'],['warning','warning-bg'],['info','info-bg'],['success','success-bg'],['muted','surface-subtle'],['danger','surface'],['link','surface']])assert.ok(ratio(token(fg),token(bg))>=4.5,fg+' on '+bg);
 });
+
+// Report v2 section 10 and 12 (CSS-01..18, L-01..06): stylesheet-wide guards.
+import {readdirSync,statSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const webRoot=fileURLToPath(new URL('../apps/web/',import.meta.url));
+const sheets=[];
+const walk=d=>{for(const n of readdirSync(d)){if(n==='node_modules'||n==='.next')continue;const p=join(d,n);if(statSync(p).isDirectory())walk(p);else if(n.endsWith('.css'))sheets.push(p);}};
+walk(join(webRoot,'app'));walk(join(webRoot,'components'));
+const screenSheets=sheets.filter(p=>!/print/i.test(p)).map(p=>({p,css:readFileSync(p,'utf8')}));
+test('CSS-01/03/06/13, L-06: no screen control is drawn between 24 and 43 px tall',()=>{
+ const bad=screenSheets.flatMap(({p,css})=>[...css.matchAll(/([^{}]*)\{[^{}]*(?:min-height|min-block-size):\s*(2[4-9]|3\d|4[0-3])px/g)].filter(m=>/(button|btn|chip|tab|toggle|clear|input|select|close)/i.test(m[1])).map(m=>p+': '+m[1].trim()));
+ assert.deepEqual(bad,[]);
+});
+test('bedside and touch controls are 48px: the touch alias points at the bedside height',()=>{
+ assert.match(globals,/--control-height-bedside:48px/);assert.match(globals,/--control-height-touch:var\(--control-height-bedside\)/);
+});
+test('CSS-02/07/17, CSS-04, CSS-09: flat, no clamped clinical text, no pulsing',()=>{
+ for(const {p,css} of screenSheets){
+  assert.doesNotMatch(css,/backdrop-filter|filter:\s*blur|(?:linear|radial)-gradient\(/,p);
+  assert.doesNotMatch(css,/line-clamp/,p);
+  assert.doesNotMatch(css,/@keyframes\s+\w*pulse/i,p);
+ }
+});
+test('one layering scale: every z-index comes from the --layer-* tokens',()=>{
+ const raw=screenSheets.flatMap(({p,css})=>[...css.matchAll(/z-index:\s*-?\d+/g)].map(m=>p+': '+m[0]));
+ assert.deepEqual(raw,[]);
+});
+test('L-01, CSS-05, CSS-16: the top bar keeps one row and offline always shows its words',()=>{
+ const shell=read('components/app-shell/app-shell.module.css');
+ assert.match(shell,/--side-width:248px/);
+ assert.doesNotMatch(shell,/\.search\{order:6;flex-basis:100%/,'search no longer takes its own phone row');
+ assert.match(shell,/@media\(max-width:767px\)\{[\s\S]*?\.search\{flex:none;width:var\(--control-height-bedside\)/);
+ assert.match(shell,/@media\(min-width:768px\) and \(max-width:1023px\)\{[\s\S]*?\.search\{flex:none;width:var\(--control-height\)/);
+ assert.match(shell,/\.online\[data-online="false"\]\{font-size:var\(--type-small\)/);
+ assert.match(shell,/\.online:not\(\[data-online="false"\]\)/);
+});
+test('CSS-14, L-02/03: names and tab labels wrap instead of being cut off',()=>{
+ const nurse=read('components/dashboards/nurse/nurse.module.css'),office=read('components/dashboards/office/office.module.css'),billing=read('components/m19/billing.module.css');
+ assert.match(nurse,/\.censusWardName\{[^}]*overflow-wrap:anywhere/);assert.doesNotMatch(nurse,/\.censusWardName\{[^}]*ellipsis/);
+ assert.match(office,/\.tabs button\{[^}]*white-space:normal/);
+ assert.match(billing,/\.queueTab\{[^}]*overflow-wrap:anywhere/);
+});

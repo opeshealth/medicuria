@@ -152,7 +152,7 @@ test("M06-S03 and M06-S05 mount the lifecycle panels on the existing canonical r
  const workspace=readFileSync("apps/web/components/observations/ObservationWorkspace.tsx","utf8");
  assert.ok(workspace.includes("<ObservationVerification {...pane}/>")&&workspace.includes("<ObservationCorrection {...pane}/>"));
  const src=readFileSync("apps/web/components/observations/ObservationLifecycle.tsx","utf8");
- for(const m of ['aria-live="polite"','role="status"',"Français","lang={lang}","crypto.randomUUID()","expectedRevision:rev","observation-lifecycle","data-real-screen-id=\"M06-S03\"","data-real-screen-id=\"M06-S05\""])assert.ok(src.includes(m),m);
+ for(const m of ['aria-live="polite"','role="status"',"Français","lang={lang}","uuidV4()","expectedRevision:rev","observation-lifecycle","data-real-screen-id=\"M06-S03\"","data-real-screen-id=\"M06-S05\""])assert.ok(src.includes(m),m);
  assert.ok(!/tenantId|facilityId|actorId|localStorage|sessionStorage|authorId|verifierId/.test(src));
  assert.ok(!/(?:lower|upper|min|max|threshold)\s*[:=]\s*-?\d/i.test(src.replace(/maxLength=\{\d+\}/g,"")),"no hardcoded numeric clinical bound");
  assert.ok(src.includes("observation.verify")&&src.includes("observation.reject")&&src.includes("observation.capture_correction")&&src.includes("observation.verify_correction")&&src.includes("observation.invalidate"));

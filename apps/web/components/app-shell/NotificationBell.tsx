@@ -299,7 +299,7 @@ export function NotificationBell({
        <dl className={styles.alertDrawerGrid}>
         <div>
          <dt>{t.patient}</dt>
-         <dd>{selected.patientName || "Hospital Clinical Alert"}</dd>
+         <dd>{selected.patientName || (lang === "fr" ? "Alerte non liée à un patient" : "Alert not linked to a patient")}</dd>
         </div>
         <div>
          <dt>{t.department}</dt>

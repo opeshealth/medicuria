@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -15,6 +16,7 @@ import {Activity,BedDouble,CircleAlert,CircleCheck,ClipboardList,FileText,HeartP
 import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
 import {ConsultationAssignStep} from "./ConsultationAssignStep";
+import {AcuityPolicyGovernance} from "./AcuityPolicyGovernance";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "./TriageAssessmentWorkspace.module.css";
 
@@ -179,7 +181,7 @@ export function TriageAssessmentWorkspace(){
   for(const s of steps){
    const body={screen:SCREEN,expectedRevision:rev,action:s.action,...(s.extra??{})};
    const key=JSON.stringify([row.caseId,s.action,s.extra??null]);
-   const commandId=ids.current.get(key)??crypto.randomUUID();ids.current.set(key,commandId);
+   const commandId=ids.current.get(key)??uuidV4();ids.current.set(key,commandId);
    let status=503,v:{revision?:number}|null=null;
    try{
     const res=await fetch("/api/clinical/triage/commands/"+encodeURIComponent(row.patientId)+"/"+encodeURIComponent(row.caseId),{method:"POST",
@@ -196,7 +198,7 @@ export function TriageAssessmentWorkspace(){
  async function begin(){if(busy)return;setBusy("begin");setNotice(null);try{await run([{action:"ASSESSMENT_BEGIN"}]);}finally{setBusy("");}}
  async function save(e:React.FormEvent){
   e.preventDefault();if(busy)return;setNotice(null);
-  const built=buildObservations(form,new Date(),()=>crypto.randomUUID(),row?.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const built=buildObservations(form,new Date(),()=>uuidV4(),row?.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
   const complaint=form.complaint.trim(),flags=form.redFlags.trim();
   const narrative=flags?complaint+"\n"+t.redFlagsPrefix+flags:complaint;
   const errs={...built.errors};
@@ -323,6 +325,8 @@ export function TriageAssessmentWorkspace(){
   </>}
   <SecondClinicianStep lang={locale} refreshKey={signedCount} onChanged={()=>setSignedCount(n=>n+1)}/>
   <ConsultationAssignStep lang={locale} refreshKey={signedCount}/>
+  {/* Governed acuity policy (maker/checker). Hidden for roles that cannot read the policy history. */}
+  <AcuityPolicyGovernance lang={locale}/>
   {dialog}
  </section>;
 }

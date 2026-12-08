@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../lib/uuid";
 import {useState} from "react";
 import {ArrowLeftRight,Check,ClipboardCheck,FileText,ListChecks,PackagePlus,Printer,RotateCw,Save,Send,X} from "lucide-react";
 import styles from "../app/workforce/operations/operations.module.css";
@@ -9,6 +10,7 @@ import {Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards
 import {isWhole,Table,useItems,useRead,whole,type Row} from "./ProcurementExtPanel";
 import {useFacilityCodes} from "../lib/settings/use-facility-codes";
 import type {Lang} from "../lib/ops-lang/i18n";
+import {useIntentCall} from "../lib/operations/use-intent-call";
 
 /**
  * M22 stores controls inside the existing M22 workstation screens (no new route):
@@ -23,7 +25,7 @@ function csrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
-async function call<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise<T>{
+async function rawCall<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise<T>{
  const res=await fetch(endpoint+path,{
   method:init?.method||"GET",credentials:"same-origin",cache:"no-store",
   headers:{"Accept":"application/json",...(init?{"Content-Type":"application/json","x-synq-ops-csrf":csrf()}:{})},
@@ -53,6 +55,7 @@ const COPY={
   destination:"Destination",lotRule:"Obligatoire"},
 } as const;
 export function StoresControlPanel({screenId,selectedItemId}:Props){
+ const call=useIntentCall(rawCall);
  const {lang,t}=useT();
  const L=COPY[lang];
  const reasons=useFacilityCodes("/api/operations/proxy/M22/facility-settings","adjustment_reasons",REASONS,lang,c=>codeLabel(t,c));
@@ -148,7 +151,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
     <p><strong>{t("stores.reference")}</strong> {note.referenceCode} · <strong>{t("stores.total")}</strong> {note.totalQuantity}</p>
     <Table rows={note.lines} hide={["movementId","itemId","issuedBy"]} label={t("stores.lblNoteLines")}/>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{await call("M22/stores/movements/"+val("movementId")+"/custody",{method:"POST",
-       body:{unitRef:val("unitRef").trim(),conditionCode:null,note:null,commandId:crypto.randomUUID()}});
+       body:{unitRef:val("unitRef").trim(),conditionCode:null,note:null,commandId:uuidV4()}});
        setNote(await call<Note>("M22/stores/issue-notes/"+encodeURIComponent(note.referenceCode)));},t("stores.destRecorded"));}}>
      <FormSection legend={t("stores.recordDestinationUnit")} columns={2}>
       {pick("movementId",L.issueLine,note.lines.filter(l=>!l.destinationUnit).map(l=>({value:String(l.movementId),label:[l.title,l.lot,l.bin,"× "+l.quantity].filter(Boolean).join(" · ")})))}
@@ -165,7 +168,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
   {on("M22-S04")&&<>
    {need}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!slot)return;run(async()=>{await call("M22/stores/items/"+selectedItemId+"/transfers",{method:"POST",
-      body:{lot:slot.lot,fromBin:slot.bin,toBin:val("toBin").trim(),quantity:whole(val("quantity")),referenceCode:val("referenceCode").trim(),commandId:crypto.randomUUID()}});
+      body:{lot:slot.lot,fromBin:slot.bin,toBin:val("toBin").trim(),quantity:whole(val("quantity")),referenceCode:val("referenceCode").trim(),commandId:uuidV4()}});
       await balances.load();},t("stores.transferRecorded"));}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t("stores.binTransfer")} columns={2}>
@@ -178,7 +181,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    <button type="button" className={actions.secondary} disabled={busy} onClick={()=>run(returns.load,t("stores.returnsLoaded"))}>{icon(ListChecks)} {t("stores.listReturns")}</button>
    <Table rows={returns.data} failure={returns.failure} reading={returns.reading} names={names} hide={["movementId"]} label={t("stores.lblReturnsReview")}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{await call("M22/stores/movements/"+val("rMovementId")+"/custody",{method:"POST",
-      body:{unitRef:val("rUnit").trim(),conditionCode:val("rCond"),note:null,commandId:crypto.randomUUID()}});await returns.load();},t("stores.returnCondRecorded"));}}>
+      body:{unitRef:val("rUnit").trim(),conditionCode:val("rCond"),note:null,commandId:uuidV4()}});await returns.load();},t("stores.returnCondRecorded"));}}>
     <FormSection legend={L.custody} columns={2}>
      {pick("rMovementId",L.returnLine,returnOptions,!!returns.failure)}{text("rUnit",t("stores.returningUnit"))}
      {pick("rCond",t("stores.condition"),CONDITIONS.map(c=>({value:c,label:codeLabel(t,c)})))}
@@ -187,7 +190,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    </form>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
      await call("M22/stores/returns/"+val("dMovementId")+"/disposition",{method:"POST",
-      body:{outcome:val("dOutcome"),referenceCode:val("dRef").trim(),narrative:val("dNarrative"),commandId:crypto.randomUUID()}});
+      body:{outcome:val("dOutcome"),referenceCode:val("dRef").trim(),narrative:val("dNarrative"),commandId:uuidV4()}});
      await returns.load();await balances.load();},t("stores.dispositionRecorded"));}}>
     <FormSection legend={t("stores.dispositionTitle")} columns={2} note={t("stores.dispositionNote")}>
      {pick("dMovementId",L.returnLine,returnOptions,!!returns.failure)}
@@ -202,7 +205,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    {need}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!slot)return;run(async()=>{
      await call("integrations/M22/stock-counts/"+selectedItemId,{method:"POST",
-      body:{lot:slot.lot,bin:slot.bin,countedOnHand:whole(val("counted")),commandId:crypto.randomUUID()}});
+      body:{lot:slot.lot,bin:slot.bin,countedOnHand:whole(val("counted")),commandId:uuidV4()}});
      await counts.load();},t("stores.countCaptured"));}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t("stores.step1")} columns={2}>
@@ -218,7 +221,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>review(row,true)}>{icon(Check)} {t("stores.acceptReview")}</button>
      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>review(row,false)}>{icon(X)} {L.rejectReview}</button></div>:null}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
-      await call("M22/stores/stock-counts/"+val("countId")+"/adjustment",{method:"POST",body:{reasonCode:val("reason"),narrative:val("narrative"),commandId:crypto.randomUUID()}});
+      await call("M22/stores/stock-counts/"+val("countId")+"/adjustment",{method:"POST",body:{reasonCode:val("reason"),narrative:val("narrative"),commandId:uuidV4()}});
       await counts.load();await pending.load();},t("stores.adjRequested"));}}>
     <FormSection legend={t("stores.step3")} columns={2}>
      {pick("countId",L.countToAdjust,adjustable,!!counts.failure)}

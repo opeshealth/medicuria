@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {Check,CircleAlert,MousePointerClick,Play,Send,Undo2,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,Pager,styles,toneFor,useFl,useLoad} from "./ui";
-import {call,newKey} from "../../lib/fleet/client";
+import {call} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
 import {enumLabel} from "../../lib/fleet/i18n";
 import type {Key} from "../../lib/fleet/i18n";
@@ -31,10 +31,10 @@ function Body(){
   if(r.ok){if(done)setMsg(done);list.reload();}else setFail(r);
  };
  const submit=()=>act(call("POST","provisioning-requests",{body:{requestKey:f.requestKey,tenantKey:f.tenantKey,tenantName:f.tenantName.trim(),region:f.region.trim(),tier:f.tier,capacityUnits:cap,serviceProfile:services,
-  storageIsolation:f.storageIsolation,residencyPolicy:f.residencyPolicy,rollbackMetadata:{note:f.rollbackNote.trim()}},key:newKey()}),t("pr.submitted"));
+  storageIsolation:f.storageIsolation,residencyPolicy:f.residencyPolicy,rollbackMetadata:{note:f.rollbackNote.trim()}}}),t("pr.submitted"));
  const r=list.data?.items.find(x=>x.id===sel);
  const st=(wanted:string)=>!r?t("disabled.select"):r.status!==wanted?t("disabled.status",{status:enumLabel(lang,"prov",r.status)}):null;
- const step=(path:string,body:Record<string,unknown>)=>r&&act(call("POST",`provisioning-requests/${r.id}/${path}`,{body:{expectedVersion:r.version,...body},key:newKey()}));
+ const step=(path:string,body:Record<string,unknown>)=>r&&act(call("POST",`provisioning-requests/${r.id}/${path}`,{body:{expectedVersion:r.version,...body}}));
  const code=note.trim().toLowerCase().replace(/[^a-z0-9_]+/g,"_");
  return <>
   <section className={styles.panel} aria-labelledby="pq-h">

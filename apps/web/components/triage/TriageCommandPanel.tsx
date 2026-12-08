@@ -1,4 +1,6 @@
 "use client";
+import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
+import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -31,7 +33,7 @@ const dict={
   state:"Where this patient is",stage:"Step",wait:"Waiting since arrival",minutes:"min",priority:"Recorded priority",due:"Reassessment due",overdue:"Reassessment overdue",none:"Not recorded",
   notSet:"Not set",yes:"Yes",no:"No",busy:"Working…",retry:"Try again",confirm:"{action} for {name}?",pickHint:"Choose a patient from the triage queue to see the steps.",
   priorityLabel:"Priority",noPolicy:"The hospital has not published its priority levels yet, so no priority can be recorded. Ask the administrator.",loadingLabels:"Loading the priority levels…",
-  e401:"Hospital sign-in required.",e404:"Your role cannot perform this step, or this patient is not in your care area.",e409:"This step is not possible at the patient's current triage step.",eMaker:"A second clinician must set the priority. The nurse who signed the assessment cannot set it too.",e412:"Someone else updated this patient's triage record. It has been reloaded; review before retrying.",e422:"The values entered were refused. Check them and try again.",e503:"The step could not be recorded just now. Nothing was saved; try again.",
+  e401:"Hospital sign-in required.",e403:"Your role cannot perform this step.",e404:"This patient or triage case was not found in your care area. Check the patient, or ask the charge nurse to check the care-area assignment.",e409:"This step is not possible at the patient's current triage step.",eMaker:"A second clinician must set the priority. The nurse who signed the assessment cannot set it too.",e412:"Someone else updated this patient's triage record. It has been reloaded; review before retrying.",e422:"The values entered were refused. Check them and try again.",e503:"The step could not be recorded just now. Nothing was saved; try again.",
   invalid:"Check the entered values.",done:"Recorded.",replay:"Already processed; the original result stands.",
   needCase:"Choose a patient first.",
   s04:{title:"Triage reassessment",previous:"Previous assessment",reason:"Reason for reassessment",request:"Request reassessment",start:"Start reassessment",changed:"Changed observations and findings (clinician free text)",record:"Record reassessment",
@@ -52,7 +54,7 @@ const dict={
   state:"Où en est ce patient",stage:"Étape",wait:"Attente depuis l'arrivée",minutes:"min",priority:"Priorité enregistrée",due:"Réévaluation due",overdue:"Réévaluation en retard",none:"Non enregistrée",
   notSet:"Non définie",yes:"Oui",no:"Non",busy:"En cours…",retry:"Réessayer",confirm:"{action} pour {name} ?",pickHint:"Choisissez un patient dans la file de triage pour voir les étapes.",
   priorityLabel:"Priorité",noPolicy:"L'hôpital n'a pas encore publié ses niveaux de priorité ; aucune priorité ne peut être enregistrée. Contactez l'administrateur.",loadingLabels:"Chargement des niveaux de priorité…",
-  e401:"Connexion hospitalière requise.",e404:"Votre rôle ne permet pas cette étape, ou ce patient n'est pas dans votre secteur de soins.",e409:"Cette étape n'est pas possible à l'étape de triage actuelle du patient.",eMaker:"Un second clinicien doit fixer la priorité. La personne qui a signé l'évaluation ne peut pas aussi la fixer.",e412:"Quelqu'un d'autre a modifié le dossier de triage de ce patient. Il a été rechargé ; vérifiez avant de réessayer.",e422:"Les valeurs saisies ont été refusées. Vérifiez-les et réessayez.",e503:"L'étape n'a pas pu être enregistrée pour le moment. Rien n'a été enregistré ; réessayez.",
+  e401:"Connexion hospitalière requise.",e403:"Votre rôle ne permet pas cette étape.",e404:"Ce patient ou ce dossier de triage est introuvable dans votre secteur de soins. Vérifiez le patient ou demandez à l'infirmier responsable de vérifier l'affectation du secteur.",e409:"Cette étape n'est pas possible à l'étape de triage actuelle du patient.",eMaker:"Un second clinicien doit fixer la priorité. La personne qui a signé l'évaluation ne peut pas aussi la fixer.",e412:"Quelqu'un d'autre a modifié le dossier de triage de ce patient. Il a été rechargé ; vérifiez avant de réessayer.",e422:"Les valeurs saisies ont été refusées. Vérifiez-les et réessayez.",e503:"L'étape n'a pas pu être enregistrée pour le moment. Rien n'a été enregistré ; réessayez.",
   invalid:"Vérifiez les valeurs saisies.",done:"Enregistré.",replay:"Déjà traité ; le résultat initial est conservé.",
   needCase:"Choisissez d'abord un patient.",
   s04:{title:"Réévaluation de triage",previous:"Évaluation précédente",reason:"Motif de la réévaluation",request:"Demander la réévaluation",start:"Commencer la réévaluation",changed:"Observations et constats modifiés (texte libre du clinicien)",record:"Enregistrer la réévaluation",
@@ -110,6 +112,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const [patient,setPatient]=useState(""),[kase,setKase]=useState("");
  const [info,setInfo]=useState<Info|null>(null),[labels,setLabels]=useState<Label[]|null|undefined>(undefined);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [stale,setStale]=useState(false);
  const [f,setF]=useState({priority:"",reason:"",findings:"",reviseReason:"",clinician:"",destination:"",note:"",declineReason:"",absentReason:""});
  const ids=useRef(new Map<string,string>());
  const autoLoaded=useRef(false);
@@ -129,7 +132,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
   const fail=(state:ListState)=>{if(listLoaded.current)setListStale(true);else{setQueue([]);setListState(state);}};
   try{
    const res=await fetch("/api/clinical/triage/facility-queue?view=PENDING_HANDOVERS",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
-   if(res.status!==200){fail(res.status===401?"signin":res.status===403||res.status===404?"denied":"failed");return;}
+   if(res.status!==200){fail(res.status===401?"signin":res.status===403?"denied":"failed");return;}
    const v=await res.json() as {items?:unknown};
    const items=Array.isArray(v?.items)?(v.items as Record<string,unknown>[]).filter(x=>x&&UUID.test(String(x.patientId))&&UUID.test(String(x.caseId))&&typeof x.stage==="string"&&typeof x.arrivedAt==="string").map(x=>({patientId:String(x.patientId),caseId:String(x.caseId),stage:String(x.stage),arrivedAt:String(x.arrivedAt)})):null;
    if(!items){fail("failed");return;}
@@ -151,7 +154,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  useEffect(()=>{if(UUID.test(patient)&&UUID.test(kase)&&!info)void load();},[patient,kase]);// eslint-disable-line react-hooks/exhaustive-deps
  const pick=(row:{patientId:string;caseId:string}|null)=>{setPatient(row?.patientId??"");setKase(row?.caseId??"");setInfo(null);setEvents(null);setBefore(null);setReceiverName("");setNotice("");};
  const set=(k:keyof typeof f)=>(v:string)=>setF(s=>({...s,[k]:v}));
- const fail=(s:number,code?:unknown)=>s===409&&code==="maker_checker_required"?t.eMaker:s===401?t.e401:s===404||s===403?t.e404:s===409?t.e409:s===412?t.e412:s===422?t.e422:t.e503;
+ const fail=(s:number,code?:unknown)=>s===409&&code==="maker_checker_required"?t.eMaker:s===401?t.e401:s===403?t.e403:s===404?t.e404:s===409?t.e409:s===412?t.e412:s===422?t.e422:t.e503;
  async function post(url:string,body:unknown){
   const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",body:JSON.stringify(body)});
   let value:unknown=null;try{value=await res.json();}catch{value=null;}
@@ -202,19 +205,22 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  async function run(steps:Step[]){
   if(busy)return;
   if(!info){setNotice(t.needCase);return;}
-  setBusy(true);setNotice("");
+  setBusy(true);setNotice("");setStale(false);
   const snapshot=info;
   let rev=info.revision,replayed=true;
   try{
    for(const s of steps){
     const body:Record<string,unknown>={screen,expectedRevision:rev,action:s.action,...(s.extra??{})};
     const key=JSON.stringify([patient,kase,body]);
-    const commandId=ids.current.get(key)??crypto.randomUUID();ids.current.set(key,commandId);
+    const commandId=ids.current.get(key)??uuidV4();ids.current.set(key,commandId);
     const r=await post("/api/clinical/triage/commands/"+patient+"/"+kase,{commandId,...body});
     const v=r.value as {revision?:number;replay?:boolean}|null;
     if(r.status!==200||!v||typeof v.revision!=="number"){
-     if((r.status===403||r.status===404)&&CAP[s.action])setDenied(d=>new Set(d).add(CAP[s.action]));
-     setNotice(fail(r.status,(r.value as {code?:unknown;error?:unknown}|null)?.code??(r.value as {error?:unknown}|null)?.error));await refresh();return;}
+     if(r.status===403&&CAP[s.action])setDenied(d=>new Set(d).add(CAP[s.action]));
+     const code=(r.value as {code?:unknown;error?:unknown}|null)?.code??(r.value as {error?:unknown}|null)?.error;
+     // SY-14: the case changed after it was opened. Show the latest version with the shared banner, never a generic refusal.
+     if(isStale(r.status,typeof code==="string"?code:null)){ids.current.delete(key);await refresh();setStale(true);return;}
+     setNotice(fail(r.status,code));await refresh();return;}
     ids.current.delete(key);rev=v.revision;replayed=replayed&&v.replay===true;
    }
    await refresh();
@@ -260,6 +266,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
    <TriageCasePicker id={screen+"-case"} lang={lang} value={kase} onChange={pick}/>
    {!info&&!busy&&!notice&&<p className={cx.note}>{t.pickHint}</p>}
   </div>}
+  <StaleBanner lang={lang} show={stale}/>
   <div aria-live="polite" ref={statusRef} tabIndex={-1}>{busy&&<p className={styles.notice}>{t.busy}</p>}{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {info&&UUID.test(patient)&&(
    <div className={styles.panel}>

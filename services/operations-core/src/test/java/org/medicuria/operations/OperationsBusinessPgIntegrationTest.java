@@ -140,7 +140,7 @@ final class OperationsBusinessPgIntegrationTest {
    "clock_timestamp()+interval '2 hours',?,'trusted-biomed-roster-synthetic')",CELL,FAC,technician,B);
   work=next(s,"M23",work,"ASSIGN_WORK",inspector,Map.of("technicianRef",technician.toString()));
   evidence(work.id(),"COMPLETE_WORK",3,"biomed_inspection","WORK-INSPECT-41");
-  work=next(s,"M23",work,"COMPLETE_WORK",inspector,Map.of("inspectionRef","WORK-INSPECT-41"));
+  work=next(s,"M23",work,"COMPLETE_WORK",actor(technician,"m23:maintenance"),Map.of("inspectionRef","WORK-INSPECT-41"));
   evidence(work.id(),"VERIFY_WORK",4,"calibration_safe","CAL-41");
   work=next(s,"M23",work,"VERIFY_WORK",inspector,Map.of("workOrderRef","WO-41"));
   assertEquals("WORK_VERIFIED",work.status());

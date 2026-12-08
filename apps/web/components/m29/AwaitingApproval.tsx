@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {ArrowRight,Check,RefreshCw} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
@@ -51,7 +52,7 @@ export function useApprovals(locale:Locale){
     const before=keys.length?all.find(r=>r!==row&&r[d.statusField]!==d.statusValue&&keys.every(k=>r[k]===row[k])):undefined;
     out.push({key:s.key+":"+String(row[d.idField]),what:settingName(s,locale),who:person(changedBy(row),t)||t.notSaid,when:when(changedAt(row))||t.notSaid,state:t.awaitingSecond,blockers:[],
      changes:[{field:"",old:before?plain(before,locale):t.nothingBefore,next:plain(row,locale)}],
-     approve:async()=>{const status=await post(d.path.replace("{id}",encodeURIComponent(String(row[d.idField]))),{},crypto.randomUUID()).catch(()=>0);return status>=200&&status<300;}});
+     approve:async()=>{const status=await post(d.path.replace("{id}",encodeURIComponent(String(row[d.idField]))),{},uuidV4()).catch(()=>0);return status>=200&&status<300;}});
    }
   }
   for(const i of items??[]){
@@ -63,7 +64,7 @@ export function useApprovals(locale:Locale){
     blockers:impact?impact.publishBlockers.map(b=>blockerWord(locale,b)):[],
     reviewHref:draft||!impact?screenPath(draft?"M29-S02":"M29-S04"):undefined,
     approve:!draft&&impact&&action&&!actionBlocked(action,impact)?async()=>{
-     try{await call("M29/items/"+impact.itemId+"/transitions",{method:"POST",body:transitionBody(action,impact,crypto.randomUUID())});return true;}catch{return false;}
+     try{await call("M29/items/"+impact.itemId+"/transitions",{method:"POST",body:transitionBody(action,impact,uuidV4())});return true;}catch{return false;}
     }:undefined});
   }
   return out;

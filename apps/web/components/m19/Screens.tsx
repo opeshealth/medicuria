@@ -1,7 +1,11 @@
 "use client";
+import {announceQueueChanged,onQueueChanged} from "../../lib/m19/queue-events";
+import {RecordLink} from "../record-detail/RecordDetail";
+import {DETAIL_TEXT} from "../record-detail/record-detail-text";
+import {recordPath} from "../record-detail/detail-routes.mjs";
 import {FormActions} from "../dashboards/kit/Form";
 import {FacilityDateTimeInput} from "../dashboards/kit";
-import {Ban,Banknote,BellRing,Check,ChevronLeft,ChevronRight,CircleCheck,Clock,Eye,FileCheck,Flag,Lock,Percent,Printer,Search,Send,ShieldCheck,Trash2,Undo2,X} from "lucide-react";
+import {Ban,Banknote,BellRing,Check,ChevronLeft,ChevronRight,CircleCheck,Clock,Eye,FileCheck,Flag,Inbox,Lock,Percent,Printer,Search,Send,ShieldCheck,Trash2,Undo2,X} from "lucide-react";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -13,25 +17,29 @@ import {EncounterPicker,PatientPicker,TriageCasePicker} from "../shared-pickers/
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {buildConfigBody,CONFIG_FIELDS} from "../../lib/m19/i18n";
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
+import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,useOptionLabel,When} from "./ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row=Record<string,any>;
 
-/** One in-flight server action at a time; every POST gets ONE idempotency key per user attempt (retry reuses it). */
+/**
+ * One in-flight server action at a time. The idempotency key belongs to the intent, not to the click: the client gives the
+ * same key to the same address and inputs until the server confirms it, so a retry after a lost response is the same command,
+ * changed inputs or another row get a new key, and a confirmed action is never reused.
+ */
 function useAction(){
  const [busy,setBusy]=useState(false);
  const [failure,setFailure]=useState<Failure|null>(null);
  const [done,setDone]=useState("");
- const key=useRef(newKey());
  const {t}=useBilling();
- async function run<T>(fn:(k:string)=>Promise<Result<T>>,ok?:(d:T)=>void){
+ async function run<T>(fn:()=>Promise<Result<T>>,ok?:(d:T)=>void){
   if(busy)return;setBusy(true);setFailure(null);setDone("");
-  const r=await fn(key.current);setBusy(false);
-  if(!r.ok){setFailure(r);return;}   // keep the key: a retry after a lost response is the same command
-  key.current=newKey();setDone(t("common.saved"));ok?.(r.data);
+  const r=await fn();setBusy(false);
+  if(!r.ok){setFailure(r);return;}
+  setDone(t("common.saved"));ok?.(r.data);
  }
- const fresh=()=>{key.current=newKey();setFailure(null);setDone("");};
+ const fresh=()=>{setFailure(null);setDone("");};
  return {busy,failure,done,run,fresh};
 }
 function Status({a,retry}:{a:ReturnType<typeof useAction>;retry?:()=>void}){
@@ -66,8 +74,8 @@ function Picker({children}:{children:React.ReactNode}){
 }
 /** One confirmed payment as a cashier recognises it: receipt number, tender and amount. */
 function usePaymentLabel(){
- const {lang,digits}=useBilling();
- return (p:Row)=>{const d=decimalsFor(digits,p.currency);return `#${p.receiptNumber} · ${p.tenderCode}${d===null?"":" · "+formatMinor(p.amountMinor,d,p.currency,lang)}`;};
+ const {lang,digits,currencyName}=useBilling();
+ return (p:Row)=>{const d=decimalsFor(digits,p.currency);return `#${p.receiptNumber} · ${p.tenderCode}${d===null?"":" · "+formatMinor(p.amountMinor,d,currencyName(p.currency),lang)}`;};
 }
 
 /* ------------------------------------------------------------------ S01 billing account */
@@ -79,7 +87,7 @@ export function S01(){
  const [statementDoc,setStatementDoc]=useState<PrintedDoc|null>(null);
  const [statementTitle,setStatementTitle]=useState("");
  const accounts=useLoad<Row[]>(s=>call("GET","accounts",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done,printAct.done]);
- const debtLoad=useLoad<{items?:Row[];summary?:Row}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"ALL"}}),[status,act.done,printAct.done]);
+ const debtLoad=useLoad<{items?:Row[];total?:number}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"ALL",limit:200}}),[status,act.done,printAct.done]);
  useAutoRefresh(()=>{accounts.reload();debtLoad.reload();},!act.busy&&!printAct.busy&&!dlg);
  const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
  const detail=useLoad<Row>(s=>sel?call("GET","accounts/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel,act.done,printAct.done]);
@@ -105,17 +113,11 @@ export function S01(){
   <section className={styles.panel} aria-labelledby="s01-list">
    <div className={styles.toolbar}>
     <div>
-     <div className={styles.queueHeading}>
-      <h2 id="s01-list">{t("s01.list")}</h2>
-      {Number(debtLoad.data?.summary?.admittedCount??0)>0&&<span className={styles.liveChip}>{t("s04.liveSync")} · {Number(debtLoad.data?.summary?.admittedCount??0)} {t("folios.admitted")}</span>}
-     </div>
-     <p className={styles.hint}>{t("folios.dischargeModuleSub")}</p>
+     <h2 id="s01-list">{t("s01.list")}</h2>
+     <p className={styles.hint}>{t("folios.note")}</p>
     </div>
     <div className={styles.row}>
-     <button type="button" className={styles.btn} onClick={()=>flow.go("folios")}>{t("folios.openFolios")} ({Number(debtLoad.data?.summary?.admittedCount??0)})</button>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("S04")}><Banknote aria-hidden="true"/>{t("tab.S04")} ({flow.queueTotal})</button>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("ledger")}>{t("tab.ledger")}</button>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("expenses")}>{t("tab.expenses")}</button>
+     <button type="button" className={styles.btn} onClick={()=>flow.go("S04")}><Banknote aria-hidden="true"/>{t("tab.S04")} ({flow.queueTotal})</button>
     </div>
    </div>
    <div className={styles.toolbar}>
@@ -143,36 +145,23 @@ export function S01(){
       const billedDue=Number(d?.billedDueMinor??0);
       const outstandingDebt=Number(d?.outstandingDebtMinor??(unbilledWip+billedDue));
       const isCleared=d?Boolean(d.cleared):(billedDue===0&&unbilledWip===0);
-      const bd=(d?.chargeBreakdown&&typeof d.chargeBreakdown==="object")?(d.chargeBreakdown as Record<string,number>):{};
       return <tr key={a.accountId}>
-       <td>
-        <strong>{d?.patientName||patientName(a.patientRef)}</strong>
-        {d?.isAdmitted&&<div className={styles.hint}><strong>{[d.wardCode,d.bedCode].filter(Boolean).join(" · ")}</strong>{d.latestCareLabel?` · ${d.latestCareLabel}`:""}</div>}
-       </td>
+       <td><strong>{d?.patientName||patientName(a.patientRef)}</strong></td>
        <td><Badge status={a.status}/></td>
        <td className={styles.num}><Money minor={a.chargedMinor} currency={a.currency}/></td>
-       <td className={styles.num}>
-        <Money minor={unbilledWip} currency={a.currency}/>
-        {unbilledWip>0&&<div className={styles.hint}>Bed: <Money minor={bd.BED_DAY??0} currency={a.currency}/> · eMAR: <Money minor={bd.EMAR_DOSE??0} currency={a.currency}/> · Lab: <Money minor={bd.LAB_TEST??0} currency={a.currency}/></div>}
-       </td>
+       <td className={styles.num}><Money minor={unbilledWip} currency={a.currency}/></td>
        <td className={styles.num}><Money minor={billedDue} currency={a.currency}/></td>
-       <td className={styles.num}>
-        <strong><Money minor={outstandingDebt} currency={a.currency}/></strong>
-        <div className={styles.hint}>4181 + 4111</div>
-       </td>
+       <td className={styles.num}><strong><Money minor={outstandingDebt} currency={a.currency}/></strong></td>
        <td>
         <span className={`${styles.badge} ${isCleared?styles.ok:styles.warn}`}>{isCleared?t("folios.cleared"):t("folios.uncleared")}</span>
        </td>
        <td><div className={styles.row}>
         <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===a.accountId} onClick={()=>{setSel(a.accountId);}}><Eye aria-hidden="true"/>{t("s01.detail")}</button>
-        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+a.accountId+"/preview-summary",{key:k,body:{locale:lang}}),doc=>{setStatementTitle(t("folios.previewSummary"));setStatementDoc(doc);})}><Printer aria-hidden="true"/>{t("folios.previewSummary")}</button>
-        {isCleared?(
-         <button type="button" className={styles.btn} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+a.accountId+"/discharge-receipt",{key:k,body:{locale:lang}}),doc=>{setStatementTitle(t("folios.dischargeReceipt"));setStatementDoc(doc);})}><ShieldCheck aria-hidden="true"/>{t("folios.dischargeReceipt")}</button>
-        ):unbilledWip>0?(
-         <button type="button" className={styles.btn} disabled={act.busy} onClick={()=>void act.run(k=>call("POST",`folios/${a.accountId}/interim-bill`,{key:k,body:{}}),()=>{accounts.reload();debtLoad.reload();flow.refreshQueue();})}><FileCheck aria-hidden="true"/>{t("folios.settleInterim")}</button>
-        ):(
+        {billedDue>0?(
          <button type="button" className={styles.btn} onClick={()=>flow.go("S04")}><Banknote aria-hidden="true"/>{t("s04.choose")}</button>
-        )}
+        ):unbilledWip>0&&a.status==="OPEN"?(
+         <button type="button" className={styles.btn} disabled={act.busy} onClick={()=>{act.fresh();setSel(a.accountId);setDlg("draft");}}><FileCheck aria-hidden="true"/>{t("folios.draftInvoice")}</button>
+        ):null}
         {a.status==="OPEN"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("S02",{invoiceId:a.accountId})}>{t("s02.title")}</button>}
        </div></td>
       </tr>;
@@ -184,9 +173,8 @@ export function S01(){
     <div className={styles.toolbar}>
      <p className={styles.hint}>{detail.data?.currency} · <Badge status={detail.data?.status}/> · {t("s01.charged")}: <Money minor={detail.data?.chargedMinor??0} currency={detail.data?.currency}/> · {t("s01.unbilledWip")}: <Money minor={Number(selectedDebt?.unbilledWipMinor??0)} currency={detail.data?.currency}/> · {t("folios.outstandingDebt")}: <strong><Money minor={Number(selectedDebt?.outstandingDebtMinor??((detail.data?.invoices??[]).reduce((s:number,i:Row)=>i.status==="CANCELLED"?s:s+Number(i.patientDueMinor??0),0)))} currency={detail.data?.currency}/></strong></p>
      <div className={styles.row}>
-      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+sel+"/statement",{key:k,body:{locale:lang}}),d=>{setStatementTitle(t("s01.statement"));setStatementDoc(d);})}><Printer aria-hidden="true"/>{t("s01.statement")}</button>
-      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+sel+"/preview-summary",{key:k,body:{locale:lang}}),d=>{setStatementTitle(t("folios.previewSummary"));setStatementDoc(d);})}><Printer aria-hidden="true"/>{t("folios.previewSummary")}</button>
-      <button type="button" className={styles.btn} disabled={printAct.busy||Number(selectedDebt?.billedDueMinor??0)>0||Number(selectedDebt?.unbilledWipMinor??0)>0} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/accounts/"+sel+"/discharge-receipt",{key:k,body:{locale:lang}}),d=>{setStatementTitle(t("folios.dischargeReceipt"));setStatementDoc(d);})}><ShieldCheck aria-hidden="true"/>{t("folios.dischargeReceipt")}</button>
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/statements",{body:{accountId:sel,locale:lang}}),d=>{setStatementTitle(t("s01.statement"));setStatementDoc(d);})}><Printer aria-hidden="true"/>{t("s01.statement")}</button>
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/charge-requests",{body:{accountId:sel,locale:lang}}),d=>{setStatementTitle(t("print.chargeRequest"));setStatementDoc(d);})}><Printer aria-hidden="true"/>{t("print.chargeRequest")}</button>
      </div>
     </div>
     <ChargeTable rows={detail.data?.charges??[]} currency={detail.data?.currency}/>
@@ -201,7 +189,7 @@ export function S01(){
   {sel&&<Clearance key={sel} account={sel} patient={String(detail.data?.patientRef??"")} open={detail.data?.status==="OPEN"}/>}
   <section className={styles.panel} aria-labelledby="s01-open"><h2 id="s01-open">{t("s01.open")}</h2>
    {currencies.loading?<Loading/>:currencies.failure?<FailureView failure={currencies.failure} onRetry={currencies.reload}/>:active.length===0?<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("need.currency")}</p>:
-   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(reason)return;void act.run(k=>call("POST","accounts",{key:k,body:{patientRef:patient,encounterRef:enc||undefined,visitRef:visit||undefined,currency:cur}}),()=>{setPatient("");setEnc("");setVisit("");});}}>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(reason)return;void act.run(()=>call("POST","accounts",{body:{patientRef:patient,encounterRef:enc||undefined,visitRef:visit||undefined,currency:cur}}),()=>{setPatient("");setEnc("");setVisit("");});}}>
     <Picker><PatientPicker id="s01-p" lang={lang} label={t("s04.patient")} value={patient} onChange={v=>{setPatient(v);setEnc("");setVisit("");act.fresh();}}/></Picker>
     <Picker><EncounterPicker id="s01-e" lang={lang} label={t("s01.encounter")} patient={patient} value={enc} onChange={v=>{setEnc(v);act.fresh();}}/></Picker>
     <CaseChoice id="s01-v" patient={patient} value={visit} onChange={v=>{setVisit(v);act.fresh();}}/>
@@ -212,9 +200,9 @@ export function S01(){
    <Status a={act}/>
   </section>
   <Confirm open={dlg==="draft"} title={t("s01.review")} body={t("s01.reviewBody")} confirmLabel={t("common.confirm")} busy={act.busy} onCancel={()=>setDlg("")}
-   onConfirm={()=>void act.run(k=>call("POST","accounts/"+sel+"/invoices",{key:k}),()=>setDlg(""))}/>
+   onConfirm={()=>void act.run(()=>call("POST","accounts/"+sel+"/invoices"),()=>setDlg(""))}/>
   <Confirm open={dlg==="close"} title={t("s01.close")} body={t("s01.closeBody")} confirmLabel={t("s01.close")} danger busy={act.busy} onCancel={()=>setDlg("")}
-   onConfirm={()=>void act.run(k=>call("POST","accounts/"+sel+"/close",{key:k}),()=>setDlg(""))}/>
+   onConfirm={()=>void act.run(()=>call("POST","accounts/"+sel+"/close"),()=>setDlg(""))}/>
  </>;
 }
 /** Decision 1: the routine payment state of one account. It informs the routine queue only; emergency care never waits for it and the debt stays. */
@@ -230,13 +218,13 @@ function Clearance({account,patient,open}:{account:string;patient:string;open:bo
  const ask=(k:"APPROVE"|"REJECT"|"REVOKE"|"VERIFY",id:string,version?:number)=>{setNote("");act.fresh();setDlg({kind:k,id,version});};
  const confirm=()=>{const x=dlg!;const n=note.trim();
   const [path,body]:[string,Row]=x.kind==="VERIFY"?["payments/"+x.id+"/verification",{evidenceRef:n}]:x.kind==="REVOKE"?["coverages/"+x.id+"/revoke",{reason:n,expectedVersion:x.version}]:["coverages/"+x.id+"/decision",{decision:x.kind,note:n||undefined,expectedVersion:x.version}];
-  void act.run(k=>call("POST",path,{key:k,body}),()=>setDlg(null));};
+  void act.run(()=>call("POST",path,{body}),()=>setDlg(null));};
  return <section className={styles.panel} aria-labelledby="s01-cl"><h2 id="s01-cl">{t("clr.title")}</h2>
   <p className={styles.hint}>{t("clr.note")}</p>
   <Listing load={load} empty={!d.state}>
    <p className={`${styles.notice} ${d.cleared?"":styles.noticeWarn}`} role="status"><strong>{d.cleared?t("clr.cleared"):t("clr.notCleared")}</strong> · {t("clr.state."+d.state)}</p>
    <p>{t("common.total")}: <Money minor={d.obligationMinor??0} currency={cur}/> · {t("s01.unbilledWip")}: <Money minor={d.unbilledWipMinor??0} currency={cur}/> · {t("clr.confirmed")}: <Money minor={d.confirmedMinor??0} currency={cur}/> · {t("clr.insured")}: <Money minor={d.insuredMinor??0} currency={cur}/> · {t("s01.depositsHeld")}: <Money minor={d.depositsHeldMinor??0} currency={cur}/> · {t("s01.netPayable")}: <strong><Money minor={d.netPayableMinor??d.outstandingMinor??0} currency={cur}/></strong></p>
-   {d.visitRef?<p className={styles.hint}>{t("clr.linked")}</p>:open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(UUID_RE.test(visit))void act.run(k=>call("POST","accounts/"+account+"/visit",{key:k,body:{visitRef:visit}}),()=>setVisit(""));}}>
+   {d.visitRef?<p className={styles.hint}>{t("clr.linked")}</p>:open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(UUID_RE.test(visit))void act.run(()=>call("POST","accounts/"+account+"/visit",{body:{visitRef:visit}}),()=>setVisit(""));}}>
     <CaseChoice id="clr-v" patient={patient} value={visit} onChange={v=>{setVisit(v);act.fresh();}}/>
     <FormActions primary={t("clr.link")} disabled={!UUID_RE.test(visit)||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form>}
    {(d.unverifiedPayments??[]).length>0&&<><h3>{t("clr.toVerify")}</h3><ul>{(d.unverifiedPayments as Row[]).map(p=><li key={p.paymentId}>#{p.receiptNumber} · {p.tenderCode} · <Money minor={p.amountMinor} currency={cur}/> · {p.externalRef??"—"} <button type="button" className={styles.btn} onClick={()=>ask("VERIFY",p.paymentId)}><ShieldCheck aria-hidden="true"/>{t("clr.verify")}</button></li>)}</ul></>}
@@ -244,11 +232,11 @@ function Clearance({account,patient,open}:{account:string;patient:string;open:bo
    {(d.coverages??[]).length===0?<Empty/>:<ul>{(d.coverages as Row[]).map(c=><li key={c.coverageId}>{t("clr.kind."+c.kind)} {c.limitMinor!=null&&<Money minor={c.limitMinor} currency={cur}/>} · <Badge status={c.status}/> · {c.basisRef} · {t("clr.until")} <When value={c.validUntil}/>{" "}
     {c.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>ask("APPROVE",c.coverageId,c.version)}><Check aria-hidden="true"/>{t("s06.approve")}</button> <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>ask("REJECT",c.coverageId,c.version)}><X aria-hidden="true"/>{t("s06.reject")}</button></>}
     {c.status==="APPROVED"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>ask("REVOKE",c.coverageId,c.version)}><Ban aria-hidden="true"/>{t("clr.revoke")}</button>}</li>)}</ul>}
-   {open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(k=>call("POST","accounts/"+account+"/coverages",{key:k,body:{kind,limitMinor:kind==="CREDIT"?minor:undefined,basisRef:basis.trim(),validUntil:new Date(until).toISOString()}}),()=>{setLimit("");setBasis("");setUntil("");});}}>
+   {open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(()=>call("POST","accounts/"+account+"/coverages",{body:{kind,limitMinor:kind==="CREDIT"?minor:undefined,basisRef:basis.trim(),validUntil:new Date(until).toISOString()}}),()=>{setLimit("");setBasis("");setUntil("");});}}>
     <Field id="clr-k" label={t("clr.kind")}><select id="clr-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);act.fresh();}}><option value="CREDIT">{t("clr.kind.CREDIT")}</option><option value="EXEMPTION">{t("clr.kind.EXEMPTION")}</option></select></Field>
     {kind==="CREDIT"&&<AmountField id="clr-l" label={`${t("clr.limit")} ${cur}`.trim()} value={limit} onChange={v=>{setLimit(v);act.fresh();}} amount={lim} error={minor!==null&&minor<=0?t("amount.positive"):null}/>}
     <Field id="clr-b" label={t("clr.basis")} hint={n.need(basis)}><input id="clr-b" className={styles.input} value={basis} maxLength={160} onChange={e=>{setBasis(e.target.value);act.fresh();}} required/></Field>
-    <FacilityDateTimeInput id="clr-u" label={t("clr.until")} lang={lang} required value={until} onChange={v=>{setUntil(v);act.fresh();}}/>
+    <FacilityDateTimeInput id="clr-u" mode="iso" label={t("clr.until")} lang={lang} required value={until} onChange={v=>{setUntil(v);act.fresh();}}/>
     <FormActions primary={t("clr.request")} disabled={bad||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form>}
   </Listing>
   {!dlg&&<Status a={act}/>}
@@ -286,7 +274,8 @@ function InvoiceTable({rows}:{rows:Row[]}){
 /* ------------------------------------------------------------------ S02 charge capture */
 const SOURCE_KINDS=["CONSULTATION","LAB_TEST","IMAGING","DISPENSE","BED","REGISTRATION","OTHER"];
 export function S02(){
- const {t,lang,digits}=useBilling();const act=useAction();const rowAct=useAction();const n=useNotes();const opt=useOptionLabel();
+ const {t,lang,digits,currencyName}=useBilling();const act=useAction();const rowAct=useAction();const n=useNotes();const opt=useOptionLabel();
+ const {can,go}=useBillingFlow();
  const [acct,setAcct]=useState("");const [code,setCode]=useState("");const [qty,setQty]=useState("1");const [kind,setKind]=useState("CONSULTATION");const [ref,setRef]=useState("OPD-2026");const [notes,setNotes]=useState("");
  const [dlg,setDlg]=useState<{kind:"post"|"reverse"|"discount";id:string;version:number;currency:string}|null>(null);
  const [reason,setReason]=useState("");const [disc,setDisc]=useState("");const [basis,setBasis]=useState("");
@@ -306,10 +295,10 @@ export function S02(){
   <section className={styles.panel} aria-labelledby="s02-t"><h2 id="s02-t">{t("s02.title")}</h2>
    {accounts.failure&&<FailureView failure={accounts.failure} onRetry={accounts.reload}/>}
    {codes.loading?<Loading/>:codes.failure?<FailureView failure={codes.failure} onRetry={codes.reload}/>:activeCodes.length===0?<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("need.chargeCode")}</p>:null}
-   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(k=>call("POST","charges",{key:k,body:{accountId:acct,chargeCode:code,quantity:q,sourceKind:kind,sourceRef:ref.trim(),notes:notes.trim()||undefined}}),()=>{setRef("ACT-"+Date.now().toString().slice(-4));setNotes("");});}}>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(()=>call("POST","charges",{body:{accountId:acct,chargeCode:code,quantity:q,sourceKind:kind,sourceRef:ref.trim(),notes:notes.trim()||undefined}}),()=>{setRef("ACT-"+Date.now().toString().slice(-4));setNotes("");});}}>
     <Field id="s02-a" label={t("s02.account")} hint={n.pick(acct)}><select id="s02-a" className={styles.input} value={acct} onChange={e=>{setAcct(e.target.value);act.fresh();}} required>
      <option value="">{t("common.select")}</option>{(accounts.data??[]).map(a=><option key={a.accountId} value={a.accountId}>{patientName(a.patientRef)} · {a.currency}</option>)}</select></Field>
-    <Field id="s02-c" label={t("s02.code")} hint={matchedTariff&&selectedAcc?`${lang==="fr"?"Tarif unitaire":"Unit price"}: ${accDec===null?matchedTariff.unitPriceMinor+" "+selectedAcc.currency:formatMinor(matchedTariff.unitPriceMinor,accDec,selectedAcc.currency,lang)}`:n.pick(code)}><select id="s02-c" className={styles.input} value={code} onChange={e=>{setCode(e.target.value);act.fresh();}} required>
+    <Field id="s02-c" label={t("s02.code")} hint={matchedTariff&&selectedAcc?`${lang==="fr"?"Tarif unitaire":"Unit price"}: ${accDec===null?matchedTariff.unitPriceMinor+" "+currencyName(selectedAcc.currency):formatMinor(matchedTariff.unitPriceMinor,accDec,currencyName(selectedAcc.currency),lang)}`:n.pick(code)}><select id="s02-c" className={styles.input} value={code} onChange={e=>{setCode(e.target.value);act.fresh();}} required>
      <option value="">{t("common.select")}</option>{activeCodes.map(c=><option key={c.code} value={c.code}>{c.code} — {c.description}</option>)}</select></Field>
     <Field id="s02-q" label={t("s02.qty")} error={qtyOk?null:t("s02.qtyRule")}><input id="s02-q" className={styles.input} type="number" min={1} max={100000} step={1} value={qty} onChange={e=>{setQty(e.target.value);act.fresh();}} required/></Field>
     <Field id="s02-k" label={t("s02.sourceKind")}><select id="s02-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);act.fresh();}}>
@@ -326,20 +315,25 @@ export function S02(){
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s02.discountNote")}</caption>
      <thead><tr><th scope="col">{t("s02.code")}</th><th scope="col" className={styles.num}>{t("s02.net")}</th><th scope="col" className={styles.num}>{t("s02.tax")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{(detail.data?.charges??[]).map((c:Row)=><tr key={c.chargeId}><td>{c.chargeCode} × {c.quantity}</td>
-      <td className={styles.num}><Money minor={c.netMinor} currency={c.currency}/></td><td className={styles.num}><Money minor={c.taxMinor} currency={c.currency}/></td><td><Badge status={c.status}/></td>
+      <td className={styles.num}><Money minor={c.netMinor} currency={c.currency}/></td><td className={styles.num}><Money minor={c.taxMinor} currency={c.currency}/></td>
+      <td><Badge status={c.status}/>
+       {c.discountRequestStatus==="PENDING"&&<p className={styles.hint}>{t("s02.discountPending")}: <Money minor={c.discountRequestedMinor} currency={c.currency}/></p>}
+       {c.discountRequestStatus==="REJECTED"&&<p className={styles.hint}>{t("s02.discountRejected")}{c.discountDecisionNote?": "+c.discountDecisionNote:""}</p>}</td>
       <td><div className={styles.row}>
-       {c.status==="CALCULATED"&&<><button type="button" className={styles.btn} onClick={()=>setDlg({kind:"post",id:c.chargeId,version:c.version,currency:c.currency})}><Send aria-hidden="true"/>{t("s02.post")}</button>
-        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setDisc("");setBasis("");setDlg({kind:"discount",id:c.chargeId,version:c.version,currency:c.currency});}}><Percent aria-hidden="true"/>{t("s02.discount")}</button></>}
-       {c.status==="POSTED"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setReason("");setDlg({kind:"reverse",id:c.chargeId,version:c.version,currency:c.currency});}}><Undo2 aria-hidden="true"/>{t("s02.reverse")}</button>}
+       {c.status==="CALCULATED"&&c.discountRequestStatus!=="PENDING"&&<>
+        {can("m19:post")&&<button type="button" className={styles.btn} onClick={()=>setDlg({kind:"post",id:c.chargeId,version:c.version,currency:c.currency})}><Send aria-hidden="true"/>{t("s02.post")}</button>}
+        {can("m19:capture")&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setDisc("");setBasis("");setDlg({kind:"discount",id:c.chargeId,version:c.version,currency:c.currency});}}><Percent aria-hidden="true"/>{t("s02.discount")}</button>}</>}
+       {c.status==="CALCULATED"&&c.discountRequestStatus==="PENDING"&&can("m19:discount_approve")&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>go("approvals")}><Inbox aria-hidden="true"/>{t("approvals.open")}</button>}
+       {c.status==="POSTED"&&can("m19:reverse_charge")&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setReason("");setDlg({kind:"reverse",id:c.chargeId,version:c.version,currency:c.currency});}}><Undo2 aria-hidden="true"/>{t("s02.reverse")}</button>}
       </div></td></tr>)}</tbody></table></div>
    </Listing><Status a={rowAct}/></section>}
   <Confirm open={dlg?.kind==="post"} title={t("s02.post")} body={t("s02.postBody")} confirmLabel={t("s02.post")} busy={rowAct.busy} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(k=>call("POST","charges/"+dlg!.id+"/post",{key:k,body:{expectedVersion:dlg!.version}}),()=>setDlg(null))}/>
+   onConfirm={()=>void rowAct.run(()=>call("POST","charges/"+dlg!.id+"/post",{body:{expectedVersion:dlg!.version}}),()=>setDlg(null))}/>
   <Confirm open={dlg?.kind==="reverse"} title={t("s02.reverse")} body={t("s02.reverseBody")} confirmLabel={t("s02.reverse")} danger busy={rowAct.busy} disabled={reason.trim()===""} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(k=>call("POST","charges/"+dlg!.id+"/reverse",{key:k,body:{reason:reason.trim(),expectedVersion:dlg!.version}}),()=>setDlg(null))}>
+   onConfirm={()=>void rowAct.run(()=>call("POST","charges/"+dlg!.id+"/reverse",{body:{reason:reason.trim(),expectedVersion:dlg!.version}}),()=>setDlg(null))}>
    <Field id="s02-rr" label={t("common.reason")} hint={n.need(reason)}><input id="s02-rr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={240} required/></Field></Confirm>
   <Confirm open={dlg?.kind==="discount"} title={t("s02.discount")} body={t("s02.discountNote")} confirmLabel={t("s02.discount")} busy={rowAct.busy} disabled={discMinor===null||basis.trim()===""} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(k=>call("POST","charges/"+dlg!.id+"/discount",{key:k,body:{discountMinor:discMinor,basisRef:basis.trim(),expectedVersion:dlg!.version}}),()=>setDlg(null))}>
+   onConfirm={()=>void rowAct.run(()=>call("POST","charges/"+dlg!.id+"/discount",{body:{discountMinor:discMinor,basisRef:basis.trim(),expectedVersion:dlg!.version}}),()=>setDlg(null))}>
    <AmountField id="s02-da" label={`${t("s02.discountAmount")} ${cur}`.trim()} value={disc} onChange={setDisc} amount={discAmt}/>
    <Field id="s02-db" label={t("s02.discountBasis")} hint={n.need(basis)}><input id="s02-db" className={styles.input} value={basis} onChange={e=>setBasis(e.target.value)} maxLength={160} required/></Field></Confirm>
  </>;
@@ -347,10 +341,11 @@ export function S02(){
 
 /* ------------------------------------------------------------------ S03 invoice review and issue */
 export function S03(){
- const {t,lang,digits}=useBilling();const act=useAction();const printAct=useAction();const n=useNotes();const flow=useBillingFlow();
+ const {t,lang}=useBilling();const act=useAction();const printAct=useAction();const n=useNotes();const flow=useBillingFlow();
  const [status,setStatus]=useState("");const [q,setQ]=useState("");const [sel,setSel]=useState("");
- const [dlg,setDlg]=useState<""|"issue"|"cancel"|"dispute"|"resolve"|"creditNote"|"alloc">("");const [reason,setReason]=useState("");const [outcome,setOutcome]=useState("REJECTED");
- const [cnAmtText,setCnAmtText]=useState("");const [payerRef,setPayerRef]=useState("");const [allocAmtText,setAllocAmtText]=useState("");const [printedInv,setPrintedInv]=useState<PrintedDoc|null>(null);
+ // A payer share is allocated by the insurance claims work (M20), and money goes back to a patient only as an approved refund (S06).
+ const [dlg,setDlg]=useState<""|"issue"|"cancel"|"dispute"|"resolve">("");const [reason,setReason]=useState("");const [outcome,setOutcome]=useState("REJECTED");
+ const [printedInv,setPrintedInv]=useState<PrintedDoc|null>(null);
  const list=useLoad<Row[]>(s=>call("GET","invoices",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done]);
  const detail=useLoad<Row>(s=>sel?call("GET","invoices/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel,act.done]);
  const disputes=useLoad<Row[]>(s=>sel?call("GET","disputes",{signal:s,query:{invoiceId:sel}}):Promise.resolve({ok:true as const,status:200,data:[]}),[sel,act.done]);
@@ -363,10 +358,7 @@ export function S03(){
   return rows.filter(i=>`${i.invoiceNumber??""} ${patientName(i.patientRef)}`.toLowerCase().includes(term));
  },[list.data,q,patientName]);
  const d=detail.data??{};const openDispute=(disputes.data??[]).find(x=>x.status==="OPEN");
- const invDec=decimalsFor(digits,d.currency)??0;
- const cnAmt=useAmount(cnAmtText,d.currency);const cnMinor=cnAmt.minor;
- const allocAmt=useAmount(allocAmtText,d.currency);const allocMinor=allocAmt.minor;
- const post=(path:string,body?:Record<string,unknown>)=>void act.run(k=>call("POST",path,{key:k,body:{...body,expectedVersion:d.version}}),()=>{setDlg("");setReason("");setCnAmtText("");setPayerRef("");setAllocAmtText("");});
+ const post=(path:string,body?:Record<string,unknown>)=>void act.run(()=>call("POST",path,{body:{...body,expectedVersion:d.version}}),()=>{setDlg("");setReason("");});
  return <>
   <section className={styles.panel} aria-labelledby="s03-l"><h2 id="s03-l">{t("s03.list")}</h2>
    <div className={styles.toolbar}>
@@ -380,7 +372,7 @@ export function S03(){
      <tbody>{filtered.map(i=><tr key={i.invoiceId}><td>{i.invoiceNumber??"—"}</td><td>{patientName(i.patientRef)}</td><td><Badge status={i.status}/>{i.disputeOpen?<> · <strong>{t("s03.disputeOpen")}</strong></>:null}</td>
       <td className={styles.num}><Money minor={i.totalMinor} currency={i.currency}/></td>
       <td className={styles.num}><Money minor={i.patientDueMinor??0} currency={i.currency}/></td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===i.invoiceId} onClick={()=>{setSel(i.invoiceId);setPrintedInv(null);}}><Eye aria-hidden="true"/>{t("s03.lines")}</button></td></tr>)}</tbody></table></div>
+      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===i.invoiceId} onClick={()=>{setSel(i.invoiceId);setPrintedInv(null);}}><Eye aria-hidden="true"/>{t("s03.lines")}</button> <RecordLink href={recordPath("invoice",i.invoiceId)} label={DETAIL_TEXT[lang].openRecord}/></td></tr>)}</tbody></table></div>
    </Listing></section>
   {sel&&<section className={styles.panel} aria-labelledby="s03-d"><div className={styles.toolbar}><h2 id="s03-d">{t("s03.number")} {d.invoiceNumber??"—"} <Badge status={d.status??"DRAFT"}/></h2>
    {d.dueDate&&<span className={styles.hint}>{t("s03.dueDate")}: <When value={d.dueDate}/></span>}</div>
@@ -401,30 +393,20 @@ export function S03(){
     <div className={styles.row}>
      {d.status==="DRAFT"&&<button type="button" className={styles.btn} onClick={()=>setDlg("issue")}><Send aria-hidden="true"/>{t("s03.issue")}</button>}
      {d.status==="ISSUED"&&Number(d.patientDueMinor)>0&&<button type="button" className={styles.btn} onClick={()=>flow.go("S04",{invoiceId:sel})}><Banknote aria-hidden="true"/>{t("s04.choose")}</button>}
-     {(d.status==="DRAFT"||d.status==="ISSUED")&&Number(d.patientDueMinor)>0&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setPayerRef("");setAllocAmtText("");setDlg("alloc");}}><ShieldCheck aria-hidden="true"/>{t("s03.allocate")}</button>}
-     {(d.status==="ISSUED"||d.status==="SETTLED")&&Number(d.patientDueMinor)>0&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setCnAmtText(minorToMajorInput(d.patientDueMinor,invDec));setReason("");setDlg("creditNote");}}><Undo2 aria-hidden="true"/>{t("s03.creditNote")}</button>}
      <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={d.status!=="DRAFT"&&d.status!=="ISSUED"} onClick={()=>{setReason("");setDlg("cancel");}}><Ban aria-hidden="true"/>{t("s03.cancel")}</button>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={(d.status!=="ISSUED"&&d.status!=="SETTLED")||!!openDispute} onClick={()=>{setReason("");setDlg("dispute");}}><Flag aria-hidden="true"/>{t("s03.dispute")}</button>
      {openDispute&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setReason("");setDlg("resolve");}}><CircleCheck aria-hidden="true"/>{t("s03.resolve")}</button>}
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/invoices/"+sel,{key:k,body:{locale:lang}}),p=>setPrintedInv(p))}><Printer aria-hidden="true"/>{t("s03.printOfficial")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/invoices/"+sel,{body:{locale:lang}}),p=>setPrintedInv(p))}><Printer aria-hidden="true"/>{t("s03.printOfficial")}</button>
     </div><Status a={act}/><Status a={printAct}/>
    </Listing></section>}
   <Confirm open={dlg==="issue"} title={t("s03.issue")} body={t("s03.issueBody")} confirmLabel={t("s03.issue")} busy={act.busy} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/issue")}/>
-  <Confirm open={dlg==="alloc"} title={t("s03.allocate")} body={t("s03.allocations")} confirmLabel={t("s03.allocate")} busy={act.busy} disabled={allocMinor===null||allocMinor<=0||allocMinor>Number(d.patientDueMinor||0)||payerRef.trim()===""} onCancel={()=>setDlg("")}
-   onConfirm={()=>post("invoices/"+sel+"/allocations",{payerRef:payerRef.trim(),amountMinor:allocMinor})}>
-   <Field id="s03-pn" label={t("s03.payerName")} hint={n.need(payerRef)}><input id="s03-pn" className={styles.input} value={payerRef} onChange={e=>setPayerRef(e.target.value)} maxLength={140} required/></Field>
-   <AmountField id="s03-pa" label={`${t("s03.allocAmount")} ${d.currency??""}`.trim()} value={allocAmtText} onChange={setAllocAmtText} amount={allocAmt} error={allocMinor!==null&&allocMinor>Number(d.patientDueMinor||0)?t("s04.overDue"):null}/>
-  </Confirm>
   <Confirm open={dlg==="cancel"} title={t("s03.cancel")} body={t("s03.cancelBody")} confirmLabel={t("s03.cancel")} danger busy={act.busy} disabled={reason.trim()===""} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/cancel",{reason:reason.trim()})}>
    <Field id="s03-cr" label={t("common.reason")} hint={n.need(reason)}><input id="s03-cr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={240} required/></Field></Confirm>
-  <Confirm open={dlg==="creditNote"} title={t("s03.creditNote")} body={t("s02.reverseBody")} confirmLabel={t("s03.creditNote")} busy={act.busy} disabled={cnMinor===null||cnMinor<=0||reason.trim()===""} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/credit-note",{amountMinor:cnMinor,reason:reason.trim()})}>
-   <AmountField id="s03-cna" label={`${t("s03.creditNoteAmount")} ${d.currency??""}`.trim()} value={cnAmtText} onChange={setCnAmtText} amount={cnAmt}/>
-   <Field id="s03-cnr" label={t("common.reason")} hint={n.need(reason)}><input id="s03-cnr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={240} required/></Field></Confirm>
   <Confirm open={dlg==="dispute"} title={t("s03.dispute")} body={t("common.reason")} confirmLabel={t("s03.dispute")} busy={act.busy} disabled={reason.trim()===""} onCancel={()=>setDlg("")}
-   onConfirm={()=>void act.run(k=>call("POST","invoices/"+sel+"/disputes",{key:k,body:{reason:reason.trim()}}),()=>{setDlg("");setReason("");})}>
+   onConfirm={()=>void act.run(()=>call("POST","invoices/"+sel+"/disputes",{body:{reason:reason.trim()}}),()=>{setDlg("");setReason("");})}>
    <Field id="s03-dr" label={t("common.reason")} hint={n.need(reason)}><input id="s03-dr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={240} required/></Field></Confirm>
   <Confirm open={dlg==="resolve"} title={t("s03.resolve")} body={t("s06.note")} confirmLabel={t("s03.resolve")} busy={act.busy} disabled={reason.trim()===""} onCancel={()=>setDlg("")}
-   onConfirm={()=>void act.run(k=>call("POST","disputes/"+openDispute?.disputeId+"/resolve",{key:k,body:{outcome,resolutionRef:reason.trim()}}),()=>{setDlg("");setReason("");})}>
+   onConfirm={()=>void act.run(()=>call("POST","disputes/"+openDispute?.disputeId+"/resolve",{body:{outcome,resolutionRef:reason.trim()}}),()=>{setDlg("");setReason("");})}>
    <Field id="s03-ro" label={t("s03.outcome")}><select id="s03-ro" className={styles.input} value={outcome} onChange={e=>setOutcome(e.target.value)}><option value="UPHELD">{t("status.UPHELD")}</option><option value="REJECTED">{t("status.REJECTED")}</option></select></Field>
    <Field id="s03-rr" label={t("s03.resolutionRef")} hint={n.need(reason)}><input id="s03-rr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={160} required/></Field></Confirm>
  </>;
@@ -472,40 +454,30 @@ function CaptureLists(){
  </>;
 }
 export function S04(){
- const {t,lang,digits}=useBilling();const act=useAction();const quickAct=useAction();const manualAct=useAction();const lookupAct=useAction();const docAct=useAction();const interimAct=useAction();const n=useNotes();const opt=useOptionLabel();const flow=useBillingFlow();
+ const {t,lang,digits,currencyName}=useBilling();const act=useAction();const quickAct=useAction();const lookupAct=useAction();const n=useNotes();const opt=useOptionLabel();const flow=useBillingFlow();
  // An invoice handed over from invoice review is already chosen: the cashier does not look for it again.
  const [inv,setInv]=useState(flow.carry.invoiceId??"");const [q,setQ]=useState("");const [catFilter,setCatFilter]=useState<"ALL"|"MEDICATION"|"LAB_TEST"|"IMAGING"|"OTHER">("ALL");
- const [payMode,setPayMode]=useState<"queued"|"manual">("queued");
- const [quickTender,setQuickTender]=useState("CASH");const [quickExt,setQuickExt]=useState("");
- const [tender,setTender]=useState("CASH");const [amount,setAmount]=useState("");const [received,setReceived]=useState("");const [ext,setExt]=useState("");
- const [split,setSplit]=useState(false);const [tender2,setTender2]=useState("MOBILE_MONEY");const [amount2,setAmount2]=useState("");const [ext2,setExt2]=useState("");
+ const [quickTender,setQuickTender]=useState("");const [quickExt,setQuickExt]=useState("");
+ const [tender,setTender]=useState("");const [amount,setAmount]=useState("");const [received,setReceived]=useState("");const [ext,setExt]=useState("");
+ const [split,setSplit]=useState(false);const [tender2,setTender2]=useState("");const [amount2,setAmount2]=useState("");const [ext2,setExt2]=useState("");
  const [confirming,setConfirming]=useState(false);const [result,setResult]=useState<Row|null>(null);
- const [clearanceDoc,setClearanceDoc]=useState<PrintedDoc|null>(null);const [clearanceDocTitle,setClearanceDocTitle]=useState("");
- // Direct manual payment state
- const [manPatient,setManPatient]=useState("");const [manPreset,setManPreset]=useState("");const [manCategory,setManCategory]=useState("CONSULTATION");
- const [manDesc,setManDesc]=useState("");const [manCur,setManCur]=useState("");const [manAmount,setManAmount]=useState("");
- const [manTender,setManTender]=useState("CASH");const [manReceived,setManReceived]=useState("");const [manExt,setManExt]=useState("");
+ // One business key per cashier intent: a retry after a lost answer sends the same key, so the service never takes the money twice.
+ // A new key is made only after success or when the cashier changes what they are paying (change()).
  const bk=useRef(newKey());
- const unpaid=useWorklist("unpaid",[act.done,quickAct.done,manualAct.done,lookupAct.done]);
+ // The one-click "mark paid" keeps its own key for the row being paid; picking another row is a new intent.
+ const quickRow=useRef("");
+ const quickBk=useRef(newKey());
+ const unpaid=useWorklist("unpaid",[act.done,quickAct.done,lookupAct.done]);
  const invoices={...unpaid.load,data:unpaid.load.data?unpaid.items:undefined};
  const tenders=useLoad<Row[]>(s=>call("GET","config/tender-types",{signal:s}),[]);
  const shifts=useLoad<Row[]>(s=>call("GET","shifts",{signal:s,query:{status:"OPEN"}}),[]);
- const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
- const chargeCodes=useLoad<Row[]>(s=>call("GET","config/charge-codes",{signal:s}),[]);
- const tariffs=useLoad<Row[]>(s=>call("GET","config/tariff-prices",{signal:s}),[]);
- const activeCurs=useMemo(()=>(currencies.data??[]).filter(c=>c.status==="ACTIVE"),[currencies.data]);
- useOnlyCurrency(activeCurs,manCur,setManCur);
- const activeCodes=useMemo(()=>(chargeCodes.data??[]).filter(c=>c.status==="ACTIVE"),[chargeCodes.data]);
- const activeTariffs=useMemo(()=>(tariffs.data??[]).filter(p=>p.status==="ACTIVE"),[tariffs.data]);
- const patientDebt=useLoad<{currency?:string;summary?:{totalWipMinor?:number;totalBilledDueMinor?:number;totalNetOutstandingMinor?:number;admittedCount?:number;unclearInpatientCount?:number};items?:Row[]}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"INPATIENTS"}}),[act.done,quickAct.done,manualAct.done,interimAct.done]);
  const invoice=(invoices.data??[]).find(i=>i.invoiceId===inv);const cur=invoice?.currency??"";
- useAutoRefresh(invoices.reload,!act.busy&&!quickAct.busy&&!manualAct.busy&&!confirming,4000);
- useAutoRefresh(patientDebt.reload,!act.busy&&!quickAct.busy&&!manualAct.busy&&!docAct.busy&&!interimAct.busy&&!confirming,4000);
+ useAutoRefresh(invoices.reload,!act.busy&&!quickAct.busy&&!confirming,4000);
+ // The open-shift list decides whether cash can be taken: it is read again like the queue, so a shift opened elsewhere shows up here.
+ useAutoRefresh(shifts.reload,!act.busy&&!quickAct.busy&&!confirming);
  useEffect(()=>{
-  const onChanged=()=>{invoices.reload();patientDebt.reload();};
-  window.addEventListener("medicuria:m19-queue-changed",onChanged);
-  return()=>window.removeEventListener("medicuria:m19-queue-changed",onChanged);
- },[invoices.reload,patientDebt.reload]);
+  return onQueueChanged(()=>{invoices.reload();shifts.reload();});
+ },[invoices.reload,shifts.reload]);
  const refName=usePatientNames(unpaid.items.filter(i=>!i.patientName).map(i=>i.patientRef));
  const catCounts=useMemo(()=>{
   const rows=invoices.data??[];
@@ -531,25 +503,23 @@ export function S04(){
   if(!term)return rows;
   return rows.filter(i=>`${i.invoiceNumber??""} ${i.orderSummary??""} ${shownName(i,refName)}`.toLowerCase().includes(term));
  },[invoices.data,catFilter,q,refName]);
- const td=(tenders.data??[]).filter(x=>x.status==="ACTIVE");const tt=td.find(x=>x.code===tender);const tt2=td.find(x=>x.code===tender2);
+ const td=(tenders.data??[]).filter(x=>x.status==="ACTIVE");
+ // The hospital's own tender list decides the choices; nothing is preselected unless the hospital has exactly one.
+ useEffect(()=>{if(td.length===1){const only=String(td[0].code);if(!tender)setTender(only);if(!quickTender)setQuickTender(only);}},[td.length]); // eslint-disable-line react-hooks/exhaustive-deps
+ const tt=td.find(x=>x.code===tender);const tt2=td.find(x=>x.code===tender2);
  const quickTt=td.find(x=>x.code===quickTender);const quickIsCash=quickTt?.kind==="CASH";
- const manTt=td.find(x=>x.code===manTender);const manIsCash=manTt?.kind==="CASH";
+ const quickNeedsRef=!!quickTt&&!quickIsCash&&!quickTt.requiresGateway;
  // Both amounts are converted only with the decimal places of the invoice's currency from the hospital's currency list; when they are not known nothing is sent.
  const amt=useAmount(amount,cur);const amt2=useAmount(amount2,cur);const rec=useAmount(received,cur);
  const minor=amt.minor;const minor2=split?amt2.minor:0;const recMinor=received===""?null:rec.minor;
  const isCash=tt?.kind==="CASH";const totalPaying=(minor??0)+(minor2??0);
- const badSplit=split&&(!tt2||minor2===null||minor2<=0||(tt2.kind!=="CASH"&&!tt2.requiresGateway&&ext2.trim()===""));
+ const badSplit=split&&(!tt2||minor2===null||minor2<=0||(tt2.kind!=="CASH"&&!tt2.requiresGateway&&ext2.trim()==="")||(tt2.kind==="CASH"&&isCash));
  const bad=!invoice||!tt||minor===null||minor<=0||badSplit||(invoice&&totalPaying>Number(invoice.patientDueMinor))||(isCash&&(recMinor===null||(minor!==null&&recMinor<minor)))||(!isCash&&!tt?.requiresGateway&&ext.trim()==="");
- // Manual payment validation
- const manAmt=useAmount(manAmount,manCur);const manRec=useAmount(manReceived,manCur);
- const manMinor=manAmt.minor;const manRecMinor=manReceived===""?null:manRec.minor;
- const manBad=!manPatient.trim()||!manCur||!manTt||manDesc.trim()===""||manMinor===null||manMinor<=0||(manIsCash&&(manRecMinor===null||manRecMinor<manMinor))||(!manIsCash&&!manTt?.requiresGateway&&manExt.trim()==="");
  const change=()=>{bk.current=newKey();act.fresh();setResult(null);};
  const pickInvoice=(row:Row)=>{
-  const rowDec=decimalsFor(digits,row.currency)??0;
-  const formatted=minorToMajorInput(row.patientDueMinor,rowDec);
+  const rowDec=decimalsFor(digits,row.currency);
+  const formatted=rowDec===null?"":minorToMajorInput(row.patientDueMinor,rowDec);
   flow.ackQueueAlerts(row.invoiceId);
-  setPayMode("queued");
   setInv(row.invoiceId);
   setAmount(formatted);
   if(isCash)setReceived(formatted);
@@ -558,85 +528,47 @@ export function S04(){
  };
  const markOrderPaid=(row:Row)=>{
   const due=Number(row.patientDueMinor||0);
-  if(due<=0||quickAct.busy)return;
-  const chosenTender=quickTt?quickTender:(td[0]?.code??"CASH");
-  const cashMode=td.find(x=>x.code===chosenTender)?.kind==="CASH";
+  if(due<=0||quickAct.busy||!quickTt)return;
+  if(quickNeedsRef&&quickExt.trim()==="")return;
+  // One business key per invoice until that payment is confirmed: a retry, even with another tender, can never take the money twice.
+  if(quickRow.current!==row.invoiceId){quickRow.current=row.invoiceId;quickBk.current=newKey();quickAct.fresh();}
+  const k=quickBk.current;
   setResult(null);
   void quickAct.run(
-   k=>call<Row>("POST","payments",{
-    key:k,
+   ()=>call<Row>("POST","payments",{
     body:{
      invoiceId:row.invoiceId,
-     tenderCode:chosenTender,
+     tenderCode:quickTender,
      amountMinor:due,
-     businessKey:newKey(),
-     externalRef:cashMode?undefined:(quickExt.trim()||`POS-${String(row.invoiceNumber||"").replace(/[^A-Z0-9-]/gi,"")}`),
-     receivedMinor:cashMode?due:undefined
+     businessKey:k,
+     externalRef:quickIsCash?undefined:(quickExt.trim()||undefined),
+     receivedMinor:quickIsCash?due:undefined
     }
    }),
    r=>{
-    setResult(r);
+    quickRow.current="";
+    setResult(r);setQuickExt("");
     flow.ackQueueAlerts(row.invoiceId);
-    flow.refreshQueue();
+    flow.refreshQueue();announceQueueChanged();
     if(inv===row.invoiceId){setInv("");setAmount("");setReceived("");}
    }
   );
- };
- const applyPreset=(code:string)=>{
-  setManPreset(code);manualAct.fresh();
-  if(!code)return;
-  const cc=activeCodes.find(c=>c.code===code);
-  if(!cc)return;
-  setManDesc(String(cc.description||code));
-  const targetCur=String(cc.currency||manCur||"XAF");
-  setManCur(targetCur);
-  if(code==="PHARM_KIT")setManCategory("DISPENSE");
-  else if(code==="LAB_BILAN")setManCategory("LAB_TEST");
-  else if(code==="IMG_SCAN")setManCategory("IMAGING");
-  else if(code==="HOSP_JOUR")setManCategory("BED");
-  else setManCategory("CONSULTATION");
-  const tp=activeTariffs.find(p=>(p.charge_code===code||p.chargeCode===code)&&p.currency===targetCur);
-  if(tp){
-   const dec=decimalsFor(digits,targetCur)??0;
-   const val=minorToMajorInput(tp.unitPriceMinor,dec);
-   setManAmount(val);
-   if(manIsCash)setManReceived(val);
-  }
  };
  const submit=()=>{
   if(bad||minor===null)return;
   if(split&&minor2&&minor2>0){
    const legs=[
-    {invoiceId:inv,tenderCode:tender,amountMinor:minor,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined},
-    {invoiceId:inv,tenderCode:tender2,amountMinor:minor2,externalRef:ext2.trim()||undefined,receivedMinor:tt2?.kind==="CASH"?minor2:undefined},
+    {tenderCode:tender,amountMinor:minor,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined},
+    {tenderCode:tender2,amountMinor:minor2,externalRef:ext2.trim()||undefined,receivedMinor:tt2?.kind==="CASH"?minor2:undefined},
    ];
-   void act.run(()=>call<Row>("POST","payments/batch",{key:newKey(),body:{invoiceId:inv,legs}}),r=>{setResult(r.primary??r);setConfirming(false);flow.ackQueueAlerts(inv);flow.refreshQueue();});
+   void act.run(()=>call<Row>("POST","payments/batch",{body:{invoiceId:inv,businessKey:bk.current,legs}}),r=>{
+    bk.current=newKey();setResult({...(r.primary??{}),legs:r.legs,complete:r.complete});setConfirming(false);flow.ackQueueAlerts(inv);flow.refreshQueue();announceQueueChanged();
+   });
    return;
   }
-  void act.run(()=>call<Row>("POST","payments",{key:newKey(),body:{invoiceId:inv,tenderCode:tender,amountMinor:minor,businessKey:bk.current,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined}}),r=>{setResult(r);setConfirming(false);flow.ackQueueAlerts(inv);flow.refreshQueue();});
- };
- const submitManual=()=>{
-  if(manBad||manMinor===null)return;
-  void manualAct.run(
-   k=>call<Row>("POST","payments/manual",{
-    key:k,
-    body:{
-     patientRef:manPatient,
-     currency:manCur,
-     amountMinor:manMinor,
-     tenderCode:manTender,
-     chargeCode:manPreset||undefined,
-     sourceKind:manCategory,
-     description:manDesc.trim(),
-     receivedMinor:manIsCash?manRecMinor:undefined,
-     externalRef:manIsCash?undefined:manExt.trim()
-    }
-   }),
-   r=>{
-    setResult(r);
-    setManPreset("");setManDesc("");setManAmount("");setManReceived("");setManExt("");
-   }
-  );
+  void act.run(()=>call<Row>("POST","payments",{body:{invoiceId:inv,tenderCode:tender,amountMinor:minor,businessKey:bk.current,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined}}),r=>{
+   bk.current=newKey();setResult(r);setConfirming(false);flow.ackQueueAlerts(inv);flow.refreshQueue();announceQueueChanged();
+  });
  };
  const catMeta=(c:unknown)=>{
   const code=String(c||"INVOICE").toUpperCase();
@@ -646,8 +578,9 @@ export function S04(){
   if(code==="CONSULTATION")return {label:t("opt.CONSULTATION"),cls:styles.catInv};
   return {label:t("s04.catOther"),cls:styles.catInv};
  };
- const noOpenShift=!shifts.loading&&!shifts.failure&&(shifts.data??[]).length===0;
+ const noOpenShift=!shifts.loading&&!shifts.failure&&(shifts.data??[]).filter(s=>s.mine!==false).length===0;
  const newArrivals=(invoices.data??[]).filter(i=>flow.newQueueIds.includes(i.invoiceId));
+ const notTaken=((result?.legs as Row[]|undefined)??[]).find(l=>l.status==="NOT_TAKEN");
  return <>
   <section className={styles.panel} aria-labelledby="s04-u">
    <div className={styles.toolbar}>
@@ -661,8 +594,9 @@ export function S04(){
     </div>
     <div className={styles.quickTenderBar}>
      <div className={styles.searchInput}><Field id="s04-q" label={t("s04.patient")}><input id="s04-q" type="search" className={styles.input} value={q} onChange={e=>setQ(e.target.value)} placeholder={t("common.search")}/></Field></div>
-     {td.length>0&&<Field id="s04-qt" label={t("s04.quickTender")}><select id="s04-qt" className={styles.input} value={quickTender} onChange={e=>setQuickTender(e.target.value)}>{td.map(x=><option key={x.code} value={x.code}>{opt(String(x.code))}</option>)}</select></Field>}
-     {quickTt&&!quickIsCash&&<Field id="s04-qe" label={t("s04.external")}><input id="s04-qe" className={styles.input} value={quickExt} onChange={e=>setQuickExt(e.target.value)} placeholder="TXN / POS" maxLength={80}/></Field>}
+     {td.length>0&&<Field id="s04-qt" label={t("s04.quickTender")} hint={n.pick(quickTender)}><select id="s04-qt" className={styles.input} value={quickTender} onChange={e=>{setQuickTender(e.target.value);quickAct.fresh();}}>
+      <option value="">{t("common.select")}</option>{td.map(x=><option key={x.code} value={x.code}>{opt(String(x.code))}</option>)}</select></Field>}
+     {quickNeedsRef&&<Field id="s04-qe" label={t("s04.external")} hint={n.need(quickExt)}><input id="s04-qe" className={styles.input} value={quickExt} onChange={e=>{setQuickExt(e.target.value);quickAct.fresh();}} maxLength={120} required/></Field>}
     </div>
    </div>
    {newArrivals.length>0&&<div role="status" aria-live="polite" className={styles.liveAlertBanner}>
@@ -674,13 +608,9 @@ export function S04(){
      </div>
     </div>
     <div className={styles.row}>
-     {newArrivals.length===1&&<button type="button" className={styles.btn} disabled={quickAct.busy||act.busy} onClick={()=>markOrderPaid(newArrivals[0])}><Check aria-hidden="true"/>{t("s04.markPaid")}</button>}
+     {newArrivals.length===1&&<button type="button" className={styles.btn} disabled={quickAct.busy||act.busy||!quickTt||(quickNeedsRef&&quickExt.trim()==="")} onClick={()=>markOrderPaid(newArrivals[0])}><Check aria-hidden="true"/>{t("s04.markPaid")}</button>}
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.ackQueueAlerts()}><X aria-hidden="true"/>{t("s04.ackAlert")}</button>
     </div>
-   </div>}
-   {Number(patientDebt.data?.summary?.totalWipMinor??0)>0&&<div className={`${styles.carried} ${styles.toolbar}`}>
-    <span>{t("folios.inpatientBanner",{wip:formatMinor(patientDebt.data?.summary?.totalWipMinor??0,decimalsFor(digits,patientDebt.data?.currency||"XAF")??0,patientDebt.data?.currency||"XAF",lang)})}</span>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("folios")}>{t("folios.openFolios")} ({Number(patientDebt.data?.summary?.admittedCount??0)})</button>
    </div>}
    <div className={styles.queueTabs} role="group" aria-label={t("s04.origin")}>
     {([
@@ -701,168 +631,70 @@ export function S04(){
      <Badge status={result.status}/>
      <span>{result.receiptNumber?t("s04.paidNotice",{receipt:String(result.receiptNumber)}):""}</span>
     </div>
+    {notTaken&&<p className={styles.noticeWarn}>{t("s04.splitNotComplete",{reason:String(notTaken.failureCode??"")})}</p>}
     <div className={styles.row}>
      {result.status==="CONFIRMED"&&result.paymentId&&<button type="button" className={styles.btn} onClick={()=>flow.go("S05",{paymentId:String(result.paymentId)})}><Printer aria-hidden="true"/>{t("s05.print")}</button>}
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setResult(null)}><X aria-hidden="true"/>{t("common.cancel")}</button>
     </div>
     {(result.status==="UNKNOWN_PENDING_LOOKUP"||result.status==="INITIATED")&&<>
      <p className={styles.noticeWarn}>{t("s04.unknown")}</p>
-     <button type="button" className={styles.btn} disabled={lookupAct.busy} onClick={()=>void lookupAct.run(k=>call<Row>("POST","payments/"+result.paymentId+"/lookup",{key:k}),r=>setResult(r))}><Search aria-hidden="true"/>{lookupAct.busy?t("common.working"):t("s04.lookup")}</button>
+     <button type="button" className={styles.btn} disabled={lookupAct.busy} onClick={()=>void lookupAct.run(()=>call<Row>("POST","payments/"+result.paymentId+"/lookup"),r=>setResult(r))}><Search aria-hidden="true"/>{lookupAct.busy?t("common.working"):t("s04.lookup")}</button>
      <Status a={lookupAct}/></>}
    </div>}
    <Listing load={invoices} empty={filteredUnpaid.length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s04.queueTitle")}</caption>
-     <thead><tr><th scope="col">{t("s04.origin")} / {t("s03.number")}</th><th scope="col">{t("s04.patient")}</th><th scope="col">{t("s04.item")}</th><th scope="col" className={styles.num}>{t("common.balance")}</th><th scope="col" className={styles.num}>{t("s04.outstandingDebt")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <thead><tr><th scope="col">{t("s04.origin")} / {t("s03.number")}</th><th scope="col">{t("s04.patient")}</th><th scope="col">{t("s04.item")}</th><th scope="col" className={styles.num}>{t("common.balance")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{filteredUnpaid.map(i=>{
       const meta=catMeta(i.orderCategory);
       const isNew=flow.newQueueIds.includes(i.invoiceId);
-      const outDebt=Number(i.outstandingDebtMinor??(Number(i.unbilledWipMinor??0)+Number(i.patientDueMinor??0)));
       return <tr key={i.invoiceId} className={isNew?styles.queueRowNew:undefined}>
        <td><span className={`${styles.badge} ${meta.cls}`}>{meta.label}</span>{isNew&&<span className={styles.newTag}>{t("s04.newTag")}</span>}<span className={styles.refSub}>{i.invoiceNumber??"—"}</span></td>
-       <td>{shownName(i,refName)}{i.isAdmitted&&i.wardCode&&<span className={styles.refSub}>{i.wardCode} · {i.bedCode}</span>}</td>
+       <td>{shownName(i,refName)}</td>
        <td>{i.orderSummary??i.invoiceNumber??"—"}</td>
        <td className={styles.num}><Money minor={i.patientDueMinor} currency={i.currency}/></td>
-       <td className={styles.num}><strong><Money minor={outDebt} currency={i.currency}/></strong>{Number(i.unbilledWipMinor??0)>0&&<span className={styles.refSub}>4181: <Money minor={i.unbilledWipMinor} currency={i.currency}/></span>}</td>
        <td><div className={styles.rowActions}>
-        <button type="button" className={styles.btn} disabled={quickAct.busy||act.busy} onClick={()=>markOrderPaid(i)}><Check aria-hidden="true"/>{t("s04.markPaid")}</button>
-        <button type="button" className={`${styles.btn} ${inv===i.invoiceId&&payMode==="queued"?"":styles.btnSecondary}`} aria-pressed={inv===i.invoiceId&&payMode==="queued"} disabled={act.busy||quickAct.busy} onClick={()=>pickInvoice(i)}><Banknote aria-hidden="true"/>{t("s04.selectDetails")}</button>
+        <button type="button" className={styles.btn} disabled={quickAct.busy||act.busy||!quickTt||(quickNeedsRef&&quickExt.trim()==="")} onClick={()=>markOrderPaid(i)}><Check aria-hidden="true"/>{t("s04.markPaid")}</button>
+        <button type="button" className={`${styles.btn} ${inv===i.invoiceId?"":styles.btnSecondary}`} aria-pressed={inv===i.invoiceId} disabled={act.busy||quickAct.busy} onClick={()=>pickInvoice(i)}><Banknote aria-hidden="true"/>{t("s04.selectDetails")}</button>
        </div></td>
       </tr>;
      })}</tbody></table></div>
    </Listing><Pager list={unpaid}/></section>
-   <section className={styles.panel} aria-labelledby="s04-dc">
-    <div className={styles.toolbar}>
-     <div>
-      <div className={styles.queueHeading}>
-       <h2 id="s04-dc">{t("folios.dischargeModuleTitle")}</h2>
-       <span className={styles.liveChip}>{t("s04.liveSync")} · {Number(patientDebt.data?.summary?.admittedCount??0)}</span>
-      </div>
-      <p className={styles.hint}>{t("folios.dischargeModuleSub")}</p>
-     </div>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("folios")}>{t("folios.openFolios")}</button>
-    </div>
-    <PrintPreview doc={clearanceDoc} title={clearanceDocTitle||t("folios.previewSummary")} onClose={()=>setClearanceDoc(null)}/>
-    <Status a={docAct}/><Status a={interimAct}/>
-    <Listing load={patientDebt} empty={(patientDebt.data?.items??[]).length===0}>
-     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("folios.dischargeModuleTitle")}</caption>
-      <thead><tr>
-       <th scope="col">{t("s04.patient")}</th>
-       <th scope="col">{t("folios.wardBed")}</th>
-       <th scope="col" className={styles.num}>{t("folios.wipShort")}</th>
-       <th scope="col" className={styles.num}>{t("folios.billedDue")}</th>
-       <th scope="col" className={styles.num}>{t("folios.outstandingDebt")}</th>
-       <th scope="col" className={styles.num}>{t("folios.deposits")}</th>
-       <th scope="col" className={styles.num}>{t("folios.netPayable")}</th>
-       <th scope="col">{t("common.status")}</th>
-       <th scope="col">{t("common.actions")}</th>
-      </tr></thead>
-      <tbody>{(patientDebt.data?.items??[]).map(r=>{
-       const outDebt=Number(r.outstandingDebtMinor??(Number(r.unbilledWipMinor??0)+Number(r.billedDueMinor??0)));
-       const isCleared=Boolean(r.cleared);
-       return <tr key={r.accountId}>
-        <td><strong>{r.patientName}</strong>{r.latestCareLabel&&<span className={styles.refSub}>{r.latestCareLabel}</span>}</td>
-        <td><strong>{r.wardCode??"—"} · {r.bedCode??"—"}</strong>{r.dischargeProposed&&<span className={`${styles.badge} ${styles.warn}`}>{t("folios.dischargeProposed")}</span>}</td>
-        <td className={styles.num}><Money minor={r.unbilledWipMinor??0} currency={r.currency}/></td>
-        <td className={styles.num}><Money minor={r.billedDueMinor??0} currency={r.currency}/></td>
-        <td className={styles.num}><strong><Money minor={outDebt} currency={r.currency}/></strong></td>
-        <td className={styles.num}><Money minor={r.depositsHeldMinor??0} currency={r.currency}/></td>
-        <td className={styles.num}><strong><Money minor={r.netPayableMinor??0} currency={r.currency}/></strong></td>
-        <td><span className={`${styles.badge} ${isCleared?styles.ok:styles.warn}`}>{isCleared?t("folios.cleared"):t("folios.uncleared")}</span></td>
-        <td><div className={styles.rowActions}>
-         <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={docAct.busy||interimAct.busy} onClick={()=>void docAct.run(k=>call<PrintedDoc>("POST",`print/accounts/${r.accountId}/preview-summary`,{key:k,body:{locale:lang}}),doc=>{setClearanceDocTitle(t("folios.previewSummary"));setClearanceDoc(doc);})}><Eye aria-hidden="true"/>{t("folios.previewSummary")}</button>
-         {isCleared?(
-          <button type="button" className={styles.btn} disabled={docAct.busy||interimAct.busy} onClick={()=>void docAct.run(k=>call<PrintedDoc>("POST",`print/accounts/${r.accountId}/discharge-receipt`,{key:k,body:{locale:lang}}),doc=>{setClearanceDocTitle(t("folios.dischargeReceipt"));setClearanceDoc(doc);})}><ShieldCheck aria-hidden="true"/>{t("folios.dischargeReceipt")}</button>
-         ):Number(r.unbilledWipMinor??0)>0?(
-          <button type="button" className={styles.btn} disabled={interimAct.busy||docAct.busy} onClick={()=>void interimAct.run(k=>call<{invoice?:Row}>("POST",`folios/${r.accountId}/interim-bill`,{key:k,body:{}}),res=>{flow.refreshQueue();invoices.reload();patientDebt.reload();if(res.invoice&&Number(res.invoice.patientDueMinor??0)>0)pickInvoice(res.invoice);})}><FileCheck aria-hidden="true"/>{t("folios.settleInterim")}</button>
-         ):(
-          <button type="button" className={styles.btn} onClick={()=>{const match=(invoices.data??[]).find(i=>i.accountId===r.accountId||i.patientRef===r.patientRef);if(match)pickInvoice(match);else flow.go("folios");}}><Banknote aria-hidden="true"/>{t("folios.payRemaining")}</button>
-         )}
-        </div></td>
-       </tr>;
-      })}</tbody></table></div>
-    </Listing>
-   </section>
   <section className={styles.panel} aria-labelledby="s04-t">
-   <div className={styles.toolbar}>
-    <h2 id="s04-t">{payMode==="manual"?t("s04.manualTitle"):t("s04.title")}</h2>
-    <div className={styles.modeSwitch} role="group" aria-label={t("s04.title")}>
-     <button type="button" className={styles.queueTab} aria-pressed={payMode==="queued"} onClick={()=>setPayMode("queued")}>{t("s04.modeQueued")}</button>
-     <button type="button" className={styles.queueTab} aria-pressed={payMode==="manual"} onClick={()=>setPayMode("manual")}>{t("s04.modeManual")}</button>
-    </div>
-   </div>
+   <h2 id="s04-t">{t("s04.title")}</h2>
    {shifts.failure&&<FailureView failure={shifts.failure} onRetry={shifts.reload}/>}
    {tenders.loading?<Loading/>:tenders.failure?<FailureView failure={tenders.failure} onRetry={tenders.reload}/>:td.length===0&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("s04.noTender")}</p>}
-   {payMode==="queued"?<>
-    {isCash&&noOpenShift&&<div role="status" className={`${styles.notice} ${styles.noticeWarn}`}><p>{t("s04.noShift")}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("S07")}><Clock aria-hidden="true"/>{t("s07.open")}</button></div>}
-    {invoice&&<div className={`${styles.carried} ${styles.toolbar}`} role="status">
-     <span><strong>{shownName(invoice,refName)}</strong> · {t("s03.number")} {invoice.invoiceNumber??"—"} · {t("common.balance")}: <Money minor={invoice.patientDueMinor} currency={cur}/></span>
-     <div className={styles.row}>
-      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{const formatted=minorToMajorInput(invoice.patientDueMinor,decimalsFor(digits,cur)??0);setAmount(formatted);if(isCash)setReceived(formatted);change();}}>{t("s04.exact")}</button>
-      <button type="button" className={`${styles.btn} ${split?"":styles.btnSecondary}`} aria-pressed={split} onClick={()=>{setSplit(s=>!s);setAmount2("");change();}}>{t("s04.splitToggle")}</button>
-     </div>
-    </div>}
-    <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!bad)setConfirming(true);}}>
-     <Field id="s04-i" label={t("s04.invoice")} hint={n.pick(inv)}><select id="s04-i" className={styles.input} value={inv} onChange={e=>{const found=(invoices.data??[]).find(x=>x.invoiceId===e.target.value);if(found)pickInvoice(found);else{setInv(e.target.value);change();}}} required>
-      <option value="">{t("common.select")}</option>{(invoices.data??[]).map(i=><option key={i.invoiceId} value={i.invoiceId}>#{i.invoiceNumber} · {shownName(i,refName)} · {i.orderSummary??i.currency}</option>)}</select></Field>
-     <Field id="s04-te" label={t("s04.tender")} hint={n.pick(tender)}><select id="s04-te" className={styles.input} value={tender} onChange={e=>{setTender(e.target.value);change();}} required>
+   {(isCash||(split&&tt2?.kind==="CASH"))&&noOpenShift&&<div role="status" className={`${styles.notice} ${styles.noticeWarn}`}><p>{t("s04.noShift")}</p>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("S07")}><Clock aria-hidden="true"/>{t("s07.open")}</button></div>}
+   {invoice&&<div className={`${styles.carried} ${styles.toolbar}`} role="status">
+    <span><strong>{shownName(invoice,refName)}</strong> · {t("s03.number")} {invoice.invoiceNumber??"—"} · {t("common.balance")}: <Money minor={invoice.patientDueMinor} currency={cur}/></span>
+    <div className={styles.row}>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={decimalsFor(digits,cur)===null} onClick={()=>{const dec=decimalsFor(digits,cur);if(dec===null)return;const formatted=minorToMajorInput(invoice.patientDueMinor,dec);setAmount(formatted);if(isCash)setReceived(formatted);change();}}><Banknote aria-hidden="true"/>{t("s04.exact")}</button>
+     <button type="button" className={`${styles.btn} ${split?"":styles.btnSecondary}`} aria-pressed={split} onClick={()=>{setSplit(s=>!s);setAmount2("");change();}}><Percent aria-hidden="true"/>{t("s04.splitToggle")}</button>
+    </div>
+   </div>}
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!bad)setConfirming(true);}}>
+    <Field id="s04-i" label={t("s04.invoice")} hint={n.pick(inv)}><select id="s04-i" className={styles.input} value={inv} onChange={e=>{const found=(invoices.data??[]).find(x=>x.invoiceId===e.target.value);if(found)pickInvoice(found);else{setInv(e.target.value);change();}}} required>
+     <option value="">{t("common.select")}</option>{(invoices.data??[]).map(i=><option key={i.invoiceId} value={i.invoiceId}>#{i.invoiceNumber} · {shownName(i,refName)} · {i.orderSummary??i.currency}</option>)}</select></Field>
+    <Field id="s04-te" label={t("s04.tender")} hint={n.pick(tender)}><select id="s04-te" className={styles.input} value={tender} onChange={e=>{setTender(e.target.value);change();}} required>
+     <option value="">{t("common.select")}</option>{td.map(x=><option key={x.code} value={x.code}>{opt(String(x.code))}</option>)}</select></Field>
+    <AmountField id="s04-a" label={`${t("s04.amount")} ${cur}`.trim()} value={amount} onChange={v=>{setAmount(v);change();}} amount={amt} describedBy="s04-due"
+     error={minor!==null&&minor<=0?t("amount.positive"):minor!==null&&invoice&&totalPaying>Number(invoice.patientDueMinor)?t("s04.overDue"):null}/>
+    {isCash&&<AmountField id="s04-r" label={`${t("s04.received")} ${cur}`.trim()} value={received} onChange={v=>{setReceived(v);change();}} amount={rec} error={minor!==null&&recMinor!==null&&recMinor<minor?t("s04.receivedLow"):null}/>}
+    {tt&&!isCash&&<Field id="s04-x" label={t("s04.external")} hint={tt.requiresGateway?undefined:n.need(ext)}><input id="s04-x" className={styles.input} value={ext} onChange={e=>{setExt(e.target.value);change();}} maxLength={120} required={!tt.requiresGateway}/></Field>}
+    {split&&<>
+     <Field id="s04-te2" label={t("s04.secondTender")} hint={n.pick(tender2)} error={isCash&&tt2?.kind==="CASH"?t("s04.splitTwoCash"):null}><select id="s04-te2" className={styles.input} value={tender2} onChange={e=>{setTender2(e.target.value);change();}}>
       <option value="">{t("common.select")}</option>{td.map(x=><option key={x.code} value={x.code}>{opt(String(x.code))}</option>)}</select></Field>
-     <AmountField id="s04-a" label={`${t("s04.amount")} ${cur}`.trim()} value={amount} onChange={v=>{setAmount(v);change();}} amount={amt} describedBy="s04-due"
-      error={minor!==null&&minor<=0?t("amount.positive"):minor!==null&&invoice&&totalPaying>Number(invoice.patientDueMinor)?t("s04.overDue"):null}/>
-     {isCash&&<AmountField id="s04-r" label={`${t("s04.received")} ${cur}`.trim()} value={received} onChange={v=>{setReceived(v);change();}} amount={rec} error={minor!==null&&recMinor!==null&&recMinor<minor?t("s04.receivedLow"):null}/>}
-     {tt&&!isCash&&<Field id="s04-x" label={t("s04.external")} hint={tt.requiresGateway?undefined:n.need(ext)}><input id="s04-x" className={styles.input} value={ext} onChange={e=>{setExt(e.target.value);change();}} maxLength={120} required={!tt.requiresGateway}/></Field>}
-     {split&&<>
-      <Field id="s04-te2" label={t("s04.secondTender")}><select id="s04-te2" className={styles.input} value={tender2} onChange={e=>{setTender2(e.target.value);change();}}>
-       {td.map(x=><option key={x.code} value={x.code}>{opt(String(x.code))}</option>)}</select></Field>
-      <AmountField id="s04-a2" label={`${t("s04.secondAmount")} ${cur}`.trim()} value={amount2} onChange={v=>{setAmount2(v);change();}} amount={amt2}
-       error={minor2!==null&&minor2<=0?t("amount.positive"):null}/>
-      {tt2&&tt2.kind!=="CASH"&&<Field id="s04-x2" label={t("s04.external")} hint={tt2.requiresGateway?undefined:n.need(ext2)}><input id="s04-x2" className={styles.input} value={ext2} onChange={e=>{setExt2(e.target.value);change();}} maxLength={120} required={!tt2.requiresGateway}/></Field>}
-     </>}
-     <FormActions primary={t("s04.submit")} disabled={bad||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
-    </form>
-    {isCash&&minor!==null&&recMinor!==null&&recMinor>=minor&&<p className={styles.hint}>{t("s04.change")}: <Money minor={recMinor-minor} currency={cur}/></p>}
-    <Status a={act} retry={submit}/>
-   </>:<>
-    {manIsCash&&noOpenShift&&<div role="status" className={`${styles.notice} ${styles.noticeWarn}`}><p>{t("s04.noShift")}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("S07")}><Clock aria-hidden="true"/>{t("s07.open")}</button></div>}
-    <form className={styles.grid} onSubmit={e=>{e.preventDefault();submitManual();}}>
-     <Picker><PatientPicker id="s04-mp" lang={lang} label={t("s04.patient")} value={manPatient} onChange={v=>{setManPatient(v);manualAct.fresh();}}/></Picker>
-     <Field id="s04-mpre" label={t("s04.manualPreset")}><select id="s04-mpre" className={styles.input} value={manPreset} onChange={e=>applyPreset(e.target.value)}>
-      <option value="">{t("s04.manualCustom")}</option>
-      {activeCodes.map(c=>{
-       const tp=activeTariffs.find(p=>(p.charge_code===c.code||p.chargeCode===c.code)&&p.currency===c.currency);
-       const dec=decimalsFor(digits,c.currency);
-       const priceStr=tp&&dec!==null?` · ${formatMinor(tp.unitPriceMinor,dec,c.currency,lang)}`:"";
-       return <option key={c.code} value={c.code}>{c.code} · {c.description}{priceStr}</option>;
-      })}
-     </select></Field>
-     <Field id="s04-mcat" label={t("s04.manualCategory")}><select id="s04-mcat" className={styles.input} value={manCategory} onChange={e=>{setManCategory(e.target.value);manualAct.fresh();}}>
-      <option value="CONSULTATION">{t("opt.CONSULTATION")}</option>
-      <option value="DISPENSE">{t("opt.DISPENSE")}</option>
-      <option value="LAB_TEST">{t("opt.LAB_TEST")}</option>
-      <option value="IMAGING">{t("opt.IMAGING")}</option>
-      <option value="BED">{t("opt.BED")}</option>
-      <option value="REGISTRATION">{t("opt.REGISTRATION")}</option>
-      <option value="OTHER">{t("opt.OTHER")}</option>
-     </select></Field>
-     <Field id="s04-mdes" label={t("s04.manualDesc")} hint={n.need(manDesc)}><input id="s04-mdes" className={styles.input} value={manDesc} onChange={e=>{setManDesc(e.target.value);manualAct.fresh();}} maxLength={160} required/></Field>
-     <Field id="s04-mcur" label={t("common.currency")} hint={n.pick(manCur)}><select id="s04-mcur" className={styles.input} value={manCur} onChange={e=>{setManCur(e.target.value);manualAct.fresh();}} required>
-      <option value="">{t("common.select")}</option>{activeCurs.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}</select></Field>
-     <AmountField id="s04-ma" label={`${t("s04.amount")} ${manCur}`.trim()} value={manAmount} onChange={v=>{setManAmount(v);if(manIsCash)setManReceived(v);manualAct.fresh();}} amount={manAmt}
-      error={manMinor!==null&&manMinor<=0?t("amount.positive"):null}/>
-     <Field id="s04-mte" label={t("s04.tender")} hint={n.pick(manTender)}><select id="s04-mte" className={styles.input} value={manTender} onChange={e=>{setManTender(e.target.value);manualAct.fresh();}} required>
-      <option value="">{t("common.select")}</option>{td.map(x=><option key={x.code} value={x.code}>{opt(String(x.code))}</option>)}</select></Field>
-     {manIsCash&&<AmountField id="s04-mr" label={`${t("s04.received")} ${manCur}`.trim()} value={manReceived} onChange={v=>{setManReceived(v);manualAct.fresh();}} amount={manRec}
-      error={manMinor!==null&&manRecMinor!==null&&manRecMinor<manMinor?t("s04.receivedLow"):null}/>}
-     {manTt&&!manIsCash&&<Field id="s04-mx" label={t("s04.external")} hint={manTt.requiresGateway?undefined:n.need(manExt)}><input id="s04-mx" className={styles.input} value={manExt} onChange={e=>{setManExt(e.target.value);manualAct.fresh();}} maxLength={120} required={!manTt.requiresGateway}/></Field>}
-     <FormActions primary={t("s04.submit")} disabled={manBad||manualAct.busy} busy={manualAct.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
-    </form>
-    {manIsCash&&manMinor!==null&&manRecMinor!==null&&manRecMinor>=manMinor&&<p className={styles.hint}>{t("s04.change")}: <Money minor={manRecMinor-manMinor} currency={manCur}/></p>}
-    <Status a={manualAct} retry={submitManual}/>
-   </>}
+     <AmountField id="s04-a2" label={`${t("s04.secondAmount")} ${cur}`.trim()} value={amount2} onChange={v=>{setAmount2(v);change();}} amount={amt2}
+      error={minor2!==null&&minor2<=0?t("amount.positive"):null}/>
+     {tt2&&tt2.kind!=="CASH"&&<Field id="s04-x2" label={t("s04.external")} hint={tt2.requiresGateway?undefined:n.need(ext2)}><input id="s04-x2" className={styles.input} value={ext2} onChange={e=>{setExt2(e.target.value);change();}} maxLength={120} required={!tt2.requiresGateway}/></Field>}
+    </>}
+    <FormActions primary={t("s04.submit")} disabled={bad||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
+   </form>
+   {isCash&&minor!==null&&recMinor!==null&&recMinor>=minor&&<p className={styles.hint}>{t("s04.change")}: <Money minor={recMinor-minor} currency={cur}/></p>}
+   <Status a={act} retry={submit}/>
   </section>
   <CaptureLists/>
-  <Confirm open={confirming} title={t("s04.submit")} body={t("s04.confirmBody",{amount:amt.decimals!==null?formatMinor(totalPaying,amt.decimals,amt.currency,lang):""})} confirmLabel={t("s04.submit")} busy={act.busy} onCancel={()=>setConfirming(false)} onConfirm={submit}/>
+  <Confirm open={confirming} title={t("s04.submit")} body={t("s04.confirmBody",{amount:amt.decimals!==null?formatMinor(totalPaying,amt.decimals,currencyName(amt.currency),lang):""})} confirmLabel={t("s04.submit")} busy={act.busy} onCancel={()=>setConfirming(false)} onConfirm={submit}/>
  </>;
 }
 
@@ -877,6 +709,7 @@ export function S05(){
  return <section className={styles.panel} aria-labelledby="s05-t"><h2 id="s05-t">{t("s05.title")}</h2>
   <Field id="s05-p" label={t("s05.pick")}><select id="s05-p" className={styles.input} value={sel} onChange={e=>{setSel(e.target.value);setPrinted(null);}}>
    <option value="">{t("common.select")}</option>{(pays.data??[]).map(p=><option key={p.paymentId} value={p.paymentId}>{paymentLabel(p)}</option>)}</select></Field>
+  {sel&&<p><RecordLink href={recordPath("payment",sel)} label={DETAIL_TEXT[lang].openRecord}/></p>}
   {pays.failure&&<FailureView failure={pays.failure} onRetry={pays.reload}/>}
   {sel&&<Listing load={rec} empty={!rec.data?.receiptNumber}>
    <PrintPreview doc={printed} title={t("s05.official")} onClose={()=>setPrinted(null)}/>
@@ -886,10 +719,12 @@ export function S05(){
     {r.changeMinor!=null&&<p>{t("s04.change")}: <Money minor={r.changeMinor} currency={r.currency}/></p>}
     <p>{t("s05.balanceAfter")}: <Money minor={r.balanceAfterMinor??0} currency={r.currency}/></p>
     <p className={styles.hint}><When value={r.issuedAt}/></p></div>
-   <div className={`${styles.row} ${styles.noPrint}`}><button type="button" className={styles.btn} onClick={()=>setDlg(true)}><Printer aria-hidden="true"/>{t("s05.print")}</button></div>
+   <div className={`${styles.row} ${styles.noPrint}`}><button type="button" className={styles.btn} onClick={()=>setDlg(true)}><Printer aria-hidden="true"/>{t("s05.print")}</button>
+    {/* A part payment (the invoice is not yet settled) also gets an acknowledgement of the amount received on account. */}
+    {Number(r.balanceAfterMinor??0)>0&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={act.busy} onClick={()=>void act.run(()=>call<PrintedDoc>("POST","print/advance-acknowledgments/"+sel,{body:{locale:lang}}),p=>setPrinted(p))}><Printer aria-hidden="true"/>{t("print.advance")}</button>}</div>
    <Status a={act}/></Listing>}
   <Confirm open={dlg} title={t("s05.print")} body={t("s05.printBody")} confirmLabel={t("s05.print")} busy={act.busy} onCancel={()=>setDlg(false)}
-   onConfirm={()=>void act.run(k=>call<PrintedDoc>("POST","payments/"+sel+"/receipt/print",{key:k,body:{locale:lang}}),p=>{setPrinted(p);setDlg(false);})}/>
+   onConfirm={()=>void act.run(()=>call<PrintedDoc>("POST","payments/"+sel+"/receipt/print",{body:{locale:lang}}),p=>{setPrinted(p);setDlg(false);})}/>
  </section>;
 }
 
@@ -907,7 +742,7 @@ export function S06(){
  return <>
   <section className={styles.panel} aria-labelledby="s06-t"><h2 id="s06-t">{t("s06.title")}</h2>
    {pays.failure&&<FailureView failure={pays.failure} onRetry={pays.reload}/>}
-   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(k=>call("POST","payments/"+pay+"/refunds",{key:k,body:{amountMinor:minor,reason:reason.trim()}}),()=>{setAmount("");setReason("");});}}>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(()=>call("POST","payments/"+pay+"/refunds",{body:{amountMinor:minor,reason:reason.trim()}}),()=>{setAmount("");setReason("");});}}>
     <Field id="s06-p" label={t("s06.payment")} hint={n.pick(pay)}><select id="s06-p" className={styles.input} value={pay} onChange={e=>{setPay(e.target.value);act.fresh();}} required>
      <option value="">{t("common.select")}</option>{(pays.data??[]).map(x=><option key={x.paymentId} value={x.paymentId}>{paymentLabel(x)}</option>)}</select></Field>
     <AmountField id="s06-a" label={`${t("common.amount")} ${amt.currency}`.trim()} value={amount} onChange={v=>{setAmount(v);act.fresh();}} amount={amt}
@@ -916,7 +751,7 @@ export function S06(){
     <FormActions primary={t("s06.request")} disabled={bad||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
    </form><p className={styles.hint}>{t("s06.note")}</p><Status a={act}/></section>
   <section className={styles.panel} aria-labelledby="s06-l"><h2 id="s06-l">{t("s06.list")}</h2>
-   <PrintPreview doc={printedRefund} title={lang==="fr"?"Avoir / Note de crédit":"Credit note & Refund"} onClose={()=>setPrintedRefund(null)}/>
+   <PrintPreview doc={printedRefund} title={t("s06.printCredit")} onClose={()=>setPrintedRefund(null)}/>
    <Listing load={refunds} empty={(refunds.data??[]).length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s06.list")}</caption>
      <thead><tr><th scope="col">{t("common.reason")}</th><th scope="col" className={styles.num}>{t("common.amount")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
@@ -925,68 +760,107 @@ export function S06(){
        {r.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>{setNote("");setDlg({kind:"approve",id:r.refundId});}}><Check aria-hidden="true"/>{t("s06.approve")}</button>
         <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setNote("");setDlg({kind:"reject",id:r.refundId});}}><X aria-hidden="true"/>{t("s06.reject")}</button></>}
        {r.status==="APPROVED"&&<button type="button" className={styles.btn} onClick={()=>{setRef("");setDlg({kind:"settle",id:r.refundId});}}><CircleCheck aria-hidden="true"/>{t("s06.settle")}</button>}
-       {(r.status==="APPROVED"||r.status==="SETTLED")&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/refunds/"+r.refundId,{key:k,body:{locale:lang}}),doc=>setPrintedRefund(doc))}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer l'avoir":"Print credit note"}</button>}
+       {r.status==="SETTLED"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/credit-notes/"+r.refundId,{body:{locale:lang}}),doc=>setPrintedRefund(doc))}><Printer aria-hidden="true"/>{t("s06.printCredit")}</button>}
+       {(r.status==="APPROVED"||r.status==="SETTLED")&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/cash-authorizations/"+r.refundId,{body:{locale:lang}}),doc=>setPrintedRefund(doc))}><Printer aria-hidden="true"/>{t("print.cashAuthorization")}</button>}
       </div></td></tr>)}</tbody></table></div>
    </Listing><Status a={rowAct}/><Status a={printAct}/></section>
   <Confirm open={dlg?.kind==="approve"||dlg?.kind==="reject"} title={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} body={t("s06.note")} confirmLabel={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} danger={dlg?.kind==="reject"} busy={rowAct.busy} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(k=>call("POST","refunds/"+dlg!.id+"/decision",{key:k,body:{decision:dlg!.kind==="approve"?"APPROVE":"REJECT",note:note.trim()||undefined}}),()=>setDlg(null))}>
+   onConfirm={()=>void rowAct.run(()=>call("POST","refunds/"+dlg!.id+"/decision",{body:{decision:dlg!.kind==="approve"?"APPROVE":"REJECT",note:note.trim()||undefined}}),()=>setDlg(null))}>
    <Field id="s06-n" label={t("s06.decisionNote")}><input id="s06-n" className={styles.input} value={note} onChange={e=>setNote(e.target.value)} maxLength={240}/></Field></Confirm>
   <Confirm open={dlg?.kind==="settle"} title={t("s06.settle")} body={t("s06.settleBody")} confirmLabel={t("s06.settle")} busy={rowAct.busy} disabled={ref.trim()===""} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(k=>call("POST","refunds/"+dlg!.id+"/settle",{key:k,body:{settlementRef:ref.trim()}}),()=>setDlg(null))}>
+   onConfirm={()=>void rowAct.run(()=>call("POST","refunds/"+dlg!.id+"/settle",{body:{settlementRef:ref.trim()}}),()=>setDlg(null))}>
    <Field id="s06-s" label={t("s06.settlementRef")} hint={n.need(ref)}><input id="s06-s" className={styles.input} value={ref} onChange={e=>setRef(e.target.value)} maxLength={160} required/></Field></Confirm>
  </>;
 }
 
 /* ------------------------------------------------------------------ S07 shifts */
-const XAF_DENOMS=[10000,5000,2000,1000,500,100,50];
+/**
+ * The note and coin values a cashier counts, in the minor unit of the hospital's cash currency, from the M19 facility setting
+ * "cash_denominations" (admin panel). Nothing is assumed: with no saved value, or more than one approved currency, the counted total is typed.
+ */
+function useDenominations(currency:string|undefined,activeCurrencies:Row[]){
+ const settings=useLoad<{settings?:Row[]}>(s=>call("GET","settings",{signal:s}),[]);
+ const row=(settings.data?.settings??[]).find(x=>x.key==="cash_denominations");
+ const raw=row&&Number(row.version)>0?row.value:null;
+ const values=Array.isArray(raw)&&raw.length>0&&raw.every(v=>Number.isSafeInteger(v)&&v>0)?[...(raw as number[])].sort((a,b)=>b-a):null;
+ const single=activeCurrencies.length===1&&String(activeCurrencies[0].code)===currency;
+ return single?values:null;
+}
 export function S07(){
- const {t,lang,digits}=useBilling();const act=useAction();const rowAct=useAction();const n=useNotes();const printAct=useAction();const [printed,setPrinted]=useState<PrintedDoc|null>(null);const [printId,setPrintId]=useState<string|null>(null);
- const [cur,setCur]=useState("");const [flt,setFlt]=useState("0");const [dlg,setDlg]=useState<{id:string;currency:string;expectedCashMinor:number}|null>(null);const [counted,setCounted]=useState("");const [why,setWhy]=useState("");
- const [denoms,setDenoms]=useState<Record<number,number>>({});const [depositBank,setDepositBank]=useState(true);
+ const {t,lang,digits,currencyName}=useBilling();const act=useAction();const rowAct=useAction();const n=useNotes();const printAct=useAction();const [printed,setPrinted]=useState<PrintedDoc|null>(null);const [printId,setPrintId]=useState<string|null>(null);
+ const [cur,setCur]=useState("");const [flt,setFlt]=useState("0");const [counted,setCounted]=useState("");const [why,setWhy]=useState("");
+ // The daily cash report covers a period the person chooses (facility time); nothing is assumed about when a hospital day starts.
+ const [from,setFrom]=useState("");const [until,setUntil]=useState("");
+ const periodOk=from!==""&&until!==""&&!Number.isNaN(Date.parse(from))&&!Number.isNaN(Date.parse(until))&&Date.parse(from)<Date.parse(until);
+ // "submit": the cashier hands their own drawer over. "close": a different person with the approval grant counts the cash and closes it.
+ const [dlg,setDlg]=useState<{kind:"submit"|"close";id:string;currency:string;expectedCashMinor:number;version:number}|null>(null);
+ const [denoms,setDenoms]=useState<Record<number,number>>({});
  const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
  const shifts=useLoad<Row[]>(s=>call("GET","shifts",{signal:s}),[act.done,rowAct.done]);
  useAutoRefresh(shifts.reload,!act.busy&&!rowAct.busy&&!dlg&&printId===null);
  const active=(currencies.data??[]).filter(c=>c.status==="ACTIVE");
  useOnlyCurrency(active,cur,setCur);
+ const denominations=useDenominations(dlg?.currency,active);
  const flAmt=useAmount(flt,cur);const fl=flAmt.minor;const cmAmt=useAmount(counted,dlg?.currency);const cm=cmAmt.minor;
- const updateDenom=(note:number,countVal:string)=>{
+ const dlgDec=decimalsFor(digits,dlg?.currency);
+ const updateDenom=(value:number,countVal:string)=>{
   const qty=Math.max(0,Number.parseInt(countVal||"0",10)||0);
-  const next={...denoms,[note]:qty};
+  const next={...denoms,[value]:qty};
   setDenoms(next);
-  const total=XAF_DENOMS.reduce((s,d)=>s+d*(next[d]??0),0);
-  setCounted(minorToMajorInput(total,decimalsFor(digits,dlg?.currency)??0));
+  if(!denominations||dlgDec===null)return;
+  const total=denominations.reduce((s,d)=>s+d*(next[d]??0),0);
+  setCounted(minorToMajorInput(total,dlgDec));
  };
+ const ask=(kind:"submit"|"close",s:Row)=>{rowAct.fresh();setCounted("");setWhy("");setDenoms({});setDlg({kind,id:s.shiftId,currency:s.currency,expectedCashMinor:Number(s.expectedCashMinor??0),version:Number(s.version)});};
+ const variance=dlg&&cm!==null?cm-dlg.expectedCashMinor:null;
  return <>
   <section className={styles.panel} aria-labelledby="s07-o"><h2 id="s07-o">{t("s07.open")}</h2>
    {currencies.failure&&<FailureView failure={currencies.failure} onRetry={currencies.reload}/>}
    {!currencies.loading&&!currencies.failure&&active.length===0&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("need.currency")}</p>}
-   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(fl===null||!cur)return;void act.run(k=>call("POST","shifts",{key:k,body:{currency:cur,openingFloatMinor:fl}}));}}>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(fl===null||!cur)return;void act.run(()=>call("POST","shifts",{body:{currency:cur,openingFloatMinor:fl}}));}}>
     <Field id="s07-c" label={t("common.currency")} hint={n.pick(cur)}><select id="s07-c" className={styles.input} value={cur} onChange={e=>{setCur(e.target.value);act.fresh();}} required><option value="">{t("common.select")}</option>{active.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}</select></Field>
     <AmountField id="s07-f" label={`${t("s07.float")} ${cur}`.trim()} value={flt} onChange={v=>{setFlt(v);act.fresh();}} amount={flAmt}/>
     <FormActions primary={t("s07.open")} disabled={fl===null||!cur||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form><Status a={act}/></section>
   <section className={styles.panel} aria-labelledby="s07-l"><h2 id="s07-l">{t("s07.title")}</h2>
+   <p className={styles.hint}>{t("s07.flowNote")}</p>
    <Listing load={shifts} empty={(shifts.data??[]).length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s07.title")}</caption>
      <thead><tr><th scope="col">{t("s07.opened")}</th><th scope="col">{t("s07.cashier")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("s07.expected")}</th><th scope="col" className={styles.num}>{t("s07.variance")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
-     <tbody>{(shifts.data??[]).map(s=><tr key={s.shiftId}><td><When value={s.openedAt}/></td><td>{s.cashierLabel||(lang==="fr"?"Caissier, réf. ":"Cashier, ref. ")+String(s.cashierId).slice(0,8)}</td><td><Badge status={s.status}/></td>
+     <tbody>{(shifts.data??[]).map(s=><tr key={s.shiftId}><td><When value={s.openedAt}/></td><td>{s.mine?t("s07.you"):(s.cashierLabel||t("s07.otherCashier"))}</td><td><Badge status={s.status}/></td>
       <td className={styles.num}><Money minor={s.expectedCashMinor??0} currency={s.currency}/></td><td className={styles.num}>{s.varianceMinor==null?"—":<Money minor={s.varianceMinor} currency={s.currency}/>}</td>
       <td><div className={styles.row}>
-       {s.status==="OPEN"&&<button type="button" className={styles.btn} onClick={()=>{setCounted(minorToMajorInput(s.expectedCashMinor??0,decimalsFor(digits,s.currency)??0));setWhy("");setDenoms({});setDlg({id:s.shiftId,currency:s.currency,expectedCashMinor:Number(s.expectedCashMinor??0)});}}><Lock aria-hidden="true"/>{t("s07.close")}</button>}
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPrintId(s.shiftId)}><Printer aria-hidden="true"/>{t("s07.print")}</button></div></td></tr>)}</tbody></table></div>
+       {s.canSubmit&&<button type="button" className={styles.btn} onClick={()=>ask("submit",s)}><Send aria-hidden="true"/>{t("s07.submit")}</button>}
+       {s.mine&&s.status==="SUBMITTED"&&<span className={styles.hint}>{t("s07.awaitingCount")}</span>}
+       {s.canClose&&<button type="button" className={styles.btn} onClick={()=>ask("close",s)}><Lock aria-hidden="true"/>{t("s07.close")}</button>}
+       {s.status==="CLOSED"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPrintId(s.shiftId)}><Printer aria-hidden="true"/>{t("s07.print")}</button>}</div></td></tr>)}</tbody></table></div>
    </Listing><Status a={rowAct}/><Status a={printAct}/>
    <PrintPreview doc={printed} title={t("s07.print")} onClose={()=>setPrinted(null)}/>
   </section>
+  <section className={styles.panel} aria-labelledby="s07-d"><h2 id="s07-d">{t("print.daily")}</h2>
+   <p className={styles.hint}>{t("print.dailyNote")}</p>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!periodOk)return;void printAct.run(()=>call<PrintedDoc>("POST","print/daily-reports",{body:{from:new Date(from).toISOString(),until:new Date(until).toISOString(),locale:lang}}),p=>setPrinted(p));}}>
+    <FacilityDateTimeInput id="s07-from" mode="iso" label={t("print.from")} lang={lang} required value={from} onChange={setFrom}/>
+    <FacilityDateTimeInput id="s07-until" mode="iso" label={t("print.until")} lang={lang} required value={until} onChange={setUntil}/>
+    {from&&until&&!periodOk&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("print.periodRule")}</p>}
+    <FormActions primary={t("print.daily")} disabled={!periodOk||printAct.busy} busy={printAct.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
+   </form>
+  </section>
   <Confirm open={printId!==null} title={t("s07.print")} body={t("s07.printBody")} confirmLabel={t("s07.print")} busy={printAct.busy} onCancel={()=>setPrintId(null)}
-   onConfirm={()=>void printAct.run(k=>call<PrintedDoc>("POST","print/shifts/"+printId,{key:k,body:{locale:lang}}),p=>{setPrinted(p);setPrintId(null);})}/>
-  <Confirm open={!!dlg} title={t("s07.close")} body={t("s07.closeBody")} confirmLabel={t("s07.close")} busy={rowAct.busy} disabled={cm===null} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(k=>call("POST","shifts/"+dlg!.id+"/close",{key:k,body:{countedCashMinor:cm,varianceReason:why.trim()||undefined,depositToBank:depositBank}}),()=>setDlg(null))}>
-   {dlg?.currency==="XAF"&&<div className={styles.subCard}><p className={styles.kpiLabel}>{t("s07.denomTitle")}</p>
-    <div className={styles.denomGrid}>{XAF_DENOMS.map(d=><label key={d} className={styles.denomRow}><span>{d.toLocaleString(lang==="fr"?"fr-FR":"en-US")}</span>
-     <input className={styles.input} type="number" min={0} value={denoms[d]??0} onChange={e=>updateDenom(d,e.target.value)}/></label>)}</div></div>}
+   onConfirm={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/shifts/"+printId,{body:{locale:lang}}),p=>{setPrinted(p);setPrintId(null);})}/>
+  <Confirm open={dlg?.kind==="submit"} title={t("s07.submit")} body={t("s07.submitBody")} confirmLabel={t("s07.submit")} busy={rowAct.busy} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(()=>call("POST","shifts/"+dlg!.id+"/submit",{body:{expectedVersion:dlg!.version}}),()=>setDlg(null))}>
+   {dlg&&<p className={styles.hint}>{t("s07.expected")}: <Money minor={dlg.expectedCashMinor} currency={dlg.currency}/></p>}
+  </Confirm>
+  <Confirm open={dlg?.kind==="close"} title={t("s07.close")} body={t("s07.closeBody")} confirmLabel={t("s07.close")} busy={rowAct.busy} disabled={cm===null||(variance!==null&&variance!==0&&why.trim()==="")} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(()=>call("POST","shifts/"+dlg!.id+"/close",{body:{countedCashMinor:cm,varianceReason:why.trim()||undefined,expectedVersion:dlg!.version}}),()=>setDlg(null))}>
+   {denominations&&dlgDec!==null?<div className={styles.subCard}><p className={styles.kpiLabel}>{t("s07.denomTitle")}</p>
+    <div className={styles.denomGrid}>{denominations.map(d=><label key={d} className={styles.denomRow}><span>{formatMinor(d,dlgDec,dlg?.currency?currencyName(dlg.currency):"",lang)}</span>
+     <input className={styles.input} type="number" min={0} inputMode="numeric" value={denoms[d]??0} onChange={e=>updateDenom(d,e.target.value)}/></label>)}</div></div>
+    :<p className={styles.hint}>{t("s07.denomNotSet")}</p>}
    <AmountField id="s07-cc" label={`${t("s07.counted")} ${cmAmt.currency}`.trim()} value={counted} onChange={setCounted} amount={cmAmt}/>
    {dlg&&cm!==null&&<p className={styles.hint}>{t("s07.expected")}: <Money minor={dlg.expectedCashMinor} currency={dlg.currency}/> · {t("s07.variance")}: <Money minor={cm-dlg.expectedCashMinor} currency={dlg.currency}/></p>}
-   <Field id="s07-vr" label={t("s07.varianceReason")}><input id="s07-vr" className={styles.input} value={why} onChange={e=>setWhy(e.target.value)} maxLength={240}/></Field>
-   <label className={styles.row}><input type="checkbox" checked={depositBank} onChange={e=>setDepositBank(e.target.checked)}/> <span>{t("s07.depositBank")}</span></label></Confirm>
+   <Field id="s07-vr" label={t("s07.varianceReason")} hint={variance!==null&&variance!==0?n.need(why):undefined}><input id="s07-vr" className={styles.input} value={why} onChange={e=>setWhy(e.target.value)} maxLength={240} required={variance!==null&&variance!==0}/></Field>
+  </Confirm>
  </>;
 }
 
@@ -997,7 +871,7 @@ const configPath=(kind:string)=>kind==="print-templates"?"print/templates":"conf
 const keyOf=(kind:string,r:Row)=>kind==="system-accounts"?r.role:kind==="tariff-prices"?r.price_id:kind==="clearance-policies"?r.policy_id:kind==="service-tariffs"?r.mapping_id:kind==="print-templates"?r.templateId:r.code;
 const nameOf=(kind:string,r:Row,opt:(code:string)=>string)=>kind==="clearance-policies"?String(r.basis_ref):kind==="service-tariffs"?`${opt(String(r.source_kind))} · ${r.source_code} → ${r.charge_code}`:kind==="print-templates"?`${opt(String(r.docCode))} · ${opt(String(r.locale))} · ${r.issuerName}`:kind==="system-accounts"?opt(String(r.role)):kind==="tariff-prices"?[r.charge_code,r.currency].filter(Boolean).join(" · ")||String(keyOf(kind,r)):String(keyOf(kind,r));
 export function Setup(){
- const {t,lang,reloadDigits}=useBilling();const act=useAction();const rowAct=useAction();const opt=useOptionLabel();
+ const {t,lang,reloadDigits}=useBilling();const act=useAction();const rowAct=useAction();const opt=useOptionLabel();const {can}=useBillingFlow();
  const [kind,setKind]=useState(KINDS[0]);const [vals,setVals]=useState<Record<string,string>>({});const [dlg,setDlg]=useState<{op:"approve"|"retire";key:string;name:string}|null>(null);
  const list=useLoad<Row[]>(s=>call("GET",configPath(kind),{signal:s}),[kind,act.done,rowAct.done]);
  const built=useMemo(()=>buildConfigBody(kind,vals),[kind,vals]);
@@ -1008,7 +882,7 @@ export function Setup(){
  return <>
   <section className={styles.panel} aria-labelledby="su-t"><h2 id="su-t">{t("setup.title")}</h2><p className={styles.hint}>{t("setup.note")}</p>
    <Field id="su-k" label={t("setup.kind")}><select id="su-k" className={styles.input} value={kind} onChange={e=>setKind(e.target.value)}>{KINDS.map(k=><option key={k} value={k}>{t("kind."+k)}</option>)}</select></Field>
-   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!built.ok)return;const body=built.body;void act.run(k=>call("POST",configPath(kind),{key:k,body}),()=>setVals({}));}}>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!built.ok)return;const body=built.body;void act.run(()=>call("POST",configPath(kind),{body}),()=>setVals({}));}}>
     {kind==="charge-codes"&&<OfferedOperationsPicker kind="FEE_LABEL" lang={lang} id="su-offered" onPick={(_x,name,code)=>{setVals(v=>({...v,code,description:name}));act.fresh();}}/>}
     {CONFIG_FIELDS[kind].map(f=>{const v=(vals[f.name]??"").trim();const wrong=!built.ok&&built.field===f.name&&v!=="";
      return <div key={f.name} className={styles.stack} style={{gap:"var(--space-1)"}}>
@@ -1018,22 +892,26 @@ export function Setup(){
        :<input id={"su-"+f.name} className={styles.input} value={vals[f.name]??""} onChange={e=>{setVals({...vals,[f.name]:e.target.value});act.fresh();}} required={!f.optional} autoComplete="off" inputMode={f.type==="int"||f.type==="minor"?"numeric":undefined}/>}
       </Field>
       {f.type==="instant"&&<div className={styles.row}>
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setVals({...vals,[f.name]:new Date().toISOString().replace(/\.\d{3}Z$/,"Z")});act.fresh();}}>{t("setup.nowUtc")}</button>
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setVals({...vals,[f.name]:"2026-01-01T00:00:00Z"});act.fresh();}}>{t("setup.start2026")}</button>
+       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setVals({...vals,[f.name]:new Date().toISOString().replace(/\.\d{3}Z$/,"Z")});act.fresh();}}><Clock aria-hidden="true"/>{t("setup.nowUtc")}</button>
       </div>}
      </div>;})}
     <FormActions primary={t("setup.create")} disabled={!built.ok||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form><Status a={act}/></section>
   <section className={styles.panel} aria-labelledby="su-l"><h2 id="su-l">{t("kind."+kind)}</h2>
    <Listing load={list} empty={(list.data??[]).length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("kind."+kind)}</caption>
-     <thead><tr><th scope="col">{t("common.reference")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
-     <tbody>{(list.data??[]).map(r=><tr key={String(keyOf(kind,r))}><td>{nameOf(kind,r,opt)}</td><td><Badge status={r.status}/></td><td>
-      {r.status==="DRAFT"&&<button type="button" className={styles.btn} onClick={()=>setDlg({op:"approve",key:String(keyOf(kind,r)),name:nameOf(kind,r,opt)})}><Check aria-hidden="true"/>{t("setup.approve")}</button>}
+     <thead><tr><th scope="col">{t("common.reference")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("setup.proposedBy")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <tbody>{(list.data??[]).map(r=><tr key={String(keyOf(kind,r))}><td>{nameOf(kind,r,opt)}</td><td><Badge status={r.status}/></td>
+      <td>{r.proposedByMe===true?t("setup.proposedByYou"):r.proposedByMe===false?t("setup.proposedByColleague"):"—"}{r.created_at||r.createdAt?<> · <When value={r.created_at??r.createdAt}/></>:null}</td><td>
+      {/* Approval is a second person's step: it is not offered on an entry this person proposed (the service refuses it too). */}
+      {r.status==="DRAFT"&&r.proposedByMe!==true&&can("m19:config_approve")&&<button type="button" className={styles.btn} onClick={()=>setDlg({op:"approve",key:String(keyOf(kind,r)),name:nameOf(kind,r,opt)})}><Check aria-hidden="true"/>{t("setup.approve")}</button>}
+      {r.status==="DRAFT"&&r.proposedByMe===true&&<span className={styles.hint}>{t("setup.awaitingColleague")}</span>}
       {r.status==="ACTIVE"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>setDlg({op:"retire",key:String(keyOf(kind,r)),name:nameOf(kind,r,opt)})}><Trash2 aria-hidden="true"/>{t("setup.retire")}</button>}</td></tr>)}</tbody></table></div>
    </Listing>
    {!list.loading&&!list.failure&&(list.data??[]).length===0&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("setup.empty")}</p>}
    <Status a={rowAct}/></section>
   <Confirm open={!!dlg} title={dlg?.op==="approve"?t("setup.approve"):t("setup.retire")} body={`${t("kind."+kind)}: ${dlg?.name??""}`} confirmLabel={dlg?.op==="approve"?t("setup.approve"):t("setup.retire")} danger={dlg?.op==="retire"} busy={rowAct.busy} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(k=>call("POST",`${configPath(kind)}/${encodeURIComponent(dlg!.key)}/${dlg!.op}`,{key:k}),()=>setDlg(null))}/>
+   onConfirm={()=>void rowAct.run(()=>call("POST",`${configPath(kind)}/${encodeURIComponent(dlg!.key)}/${dlg!.op}`),()=>setDlg(null))}/>
+  {/* The hospital's billing settings (cash denominations among them), read and changed through the M19 proxy; editing needs m19:config. */}
+  <ModuleSettingsPanel base="/api/m19/proxy/settings" lang={lang}/>
  </>;
 }

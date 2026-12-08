@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {Ban,Check,CircleCheckBig,Lock,Send,ShieldCheck,SquarePen,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,styles,toneFor,useLoad,useOf,humanize} from "./ui";
-import {call,newKey,UUID_RE} from "../../lib/offline/client";
+import {call,UUID_RE} from "../../lib/offline/client";
 import type {Failure,Page} from "../../lib/offline/client";
 import {enumLabel} from "../../lib/offline/i18n";
 import type {Key} from "../../lib/offline/i18n";
@@ -30,8 +30,8 @@ function Body(){
   const r=await p;setBusy(false);
   if(r.ok){if(done)setMsg(done);list.reload();heads.reload();}else setFail(r);
  };
- const propose=()=>act(call("POST","transfers",{body:{headId,toOwner:dest.trim(),reason:reason.trim()},key:newKey()}),t("tr.proposed"));
- const step=(x:Tr,path:string,body:Record<string,unknown>)=>act(call("POST",`transfers/${x.id}/${path}`,{body:{expectedVersion:x.version,...body},key:newKey()}));
+ const propose=()=>act(call("POST","transfers",{body:{headId,toOwner:dest.trim(),reason:reason.trim()}}),t("tr.proposed"));
+ const step=(x:Tr,path:string,body:Record<string,unknown>)=>act(call("POST",`transfers/${x.id}/${path}`,{body:{expectedVersion:x.version,...body}}));
  const proposeWhy=!headId||!UUID_RE.test(dest.trim())||reason.trim().length<5?t("disabled.input"):null;
  const st=(x:Tr,wanted:string)=>x.status!==wanted?t("disabled.status",{status:enumLabel(lang,"transfer",x.status)}):null;
  const open=list.data?.items.find(x=>x.id===sel);

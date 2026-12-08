@@ -66,7 +66,7 @@ test("dashboard and reports offer preview, print and export through the shared p
 
 test("the statistician has a demo sign-in card that opens the analytics home",()=>{
  const src=read("lib/demo-login.mjs");
- assert.match(src,/role\("statistician","analyticsviewer",home\("M28"\),"Statistician","Statisticien"\)/);
+ assert.match(src,/role\("statistician","analyticsviewer",home\("M28"\),"R38S","Statistician","Statisticien"\)/);
  const picker=read("app/login/LoginRolePicker.tsx");
  assert.ok(picker.includes("statistician:"));
 });

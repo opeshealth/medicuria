@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -7,7 +8,9 @@ import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {X,ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,LayoutGrid,Link2,List,Lock,LockOpen,PackagePlus,RefreshCw,Repeat,ShieldCheck,TimerOff,UserCheck,UserX} from "lucide-react";
+import {X,ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,LayoutGrid,Link2,List,Lock,LockOpen,PackagePlus,RefreshCw,Repeat,TimerOff,UserCheck,UserX} from "lucide-react";
+import {BLOCK_REASONS,CLOSURE_REASONS,reasonLabel} from "../../lib/scheduling/reason-codes";
+import {referralReasonLabel} from "../../lib/referrals/reason-codes";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
@@ -15,9 +18,12 @@ import act from "../shared-pickers/actions.module.css";
 import {FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
 import {EncounterPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as referralApi,type Page as ReferralPage,type Row as ReferralRow} from "../../lib/referrals/client";
 import {ResourceSelect,SlotSelect,kindName,resourceName,type ResourceList} from "./pickers";
+import {RosterPanel} from "./RosterPanel";
+import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {takeEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
@@ -62,11 +68,10 @@ const dict={
   priority:"Priority (1 = served first, 9 = last)",prefFrom:"Preferred from (optional)",prefUntil:"Preferred until (optional)",
   offerExpiry:"Offer expires at (optional, within 30 days)",expire:"Return expired offer to queue",
   expiresAt:"Offer expires",preferredWindow:"Preferred window",blockSlot:"Block slot",unblockSlot:"Reopen slot",
-  blockReason:"Block reason code (capital letters and underscores, for example MAINTENANCE)",closureReason:"Cancellation or no-show reason code (optional, capital letters and underscores)",blockedWith:"Blocked with reason",
+  blockReason:"Block reason",closureReason:"Cancellation or no-show reason (optional)",chooseReason:"Select a reason",noReason:"No reason given",blockedWith:"Blocked with reason",
   historyTitle:"Appointment history",historyEmpty:"No audit events recorded.",historyAction:"Action",historyVersion:"Version",
   historyTime:"Time",historyActor:"Staff reference",
   governance:"Overrides and reminders are disabled until clinical governance and the notification service are connected.",
-  conflict:"This record was changed by someone else. The list has been refreshed; review the record and try again.",
   unknown:"We could not confirm that this was saved. Check the list before trying again.",
   expired:"Your session has expired. Sign in again; unsaved entries on this screen are not sent.",
   leave:"You have unsaved entries on this screen. Leave without saving?",
@@ -108,11 +113,10 @@ const dict={
   priority:"Priorité (1 = servi en premier, 9 = en dernier)",prefFrom:"Souhaité à partir de (facultatif)",prefUntil:"Souhaité jusqu'à (facultatif)",
   offerExpiry:"Expiration de l'offre (facultatif, 30 jours au plus)",expire:"Remettre l'offre expirée dans la file",
   expiresAt:"Expiration de l'offre",preferredWindow:"Plage souhaitée",blockSlot:"Bloquer le créneau",unblockSlot:"Rouvrir le créneau",
-  blockReason:"Code du motif de blocage (majuscules et tirets bas, par exemple MAINTENANCE)",closureReason:"Code du motif d’annulation ou d’absence (facultatif, majuscules et tirets bas)",blockedWith:"Bloqué pour le motif",
+  blockReason:"Motif de blocage",closureReason:"Motif d’annulation ou d’absence (facultatif)",chooseReason:"Choisir un motif",noReason:"Aucun motif donné",blockedWith:"Bloqué pour le motif",
   historyTitle:"Historique du rendez-vous",historyEmpty:"Aucun événement d'audit enregistré.",historyAction:"Action",historyVersion:"Version",
   historyTime:"Heure",historyActor:"Référence du personnel",
   governance:"Les dérogations et les rappels restent désactivés tant que la gouvernance clinique et le service de notification ne sont pas connectés.",
-  conflict:"Cet enregistrement a été modifié par quelqu'un d'autre. La liste a été actualisée ; vérifiez l'enregistrement et réessayez.",
   unknown:"L'enregistrement n'a pas pu être confirmé. Vérifiez la liste avant de réessayer.",
   expired:"Votre session a expiré. Reconnectez-vous ; les saisies non enregistrées de cet écran ne sont pas envoyées.",
   leave:"Des saisies de cet écran ne sont pas enregistrées. Quitter sans enregistrer ?",
@@ -146,35 +150,29 @@ type Detail={startsAt:string;endsAt:string;resourceCode:string;resourceType:stri
 type DayItem={appointmentId:string;status:string;patientRef?:string;startsAt:string;endsAt:string;resourceCode:string;resourceType:string};
 type Day={items:DayItem[];truncated?:boolean};
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
+/**
+ * Identity proofs issued in this browser tab, kept in memory only (never in storage or the URL): reception checks a patient's identity once
+ * and later bookings for the same patient and purpose reuse it. The scheduling service still decides whether the proof is live; when it has
+ * expired the booking is refused and staff check the identity again. Nothing is remembered across a reload or another tab.
+ */
+type RememberedProof={proofId:string;patientRef:string;purpose:"BOOK"|"WAITLIST";at:number};
+const rememberedProofs:RememberedProof[]=[];
+function rememberProof(p:RememberedProof){const i=rememberedProofs.findIndex(x=>x.patientRef===p.patientRef&&x.purpose===p.purpose);if(i>=0)rememberedProofs.splice(i,1);rememberedProofs.unshift(p);rememberedProofs.splice(20);}
+export function forgetProof(proofId:string){const i=rememberedProofs.findIndex(x=>x.proofId===proofId);if(i>=0)rememberedProofs.splice(i,1);}
 function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:string;lang:Locale;purpose:"BOOK"|"WAITLIST";
  proofId:string;patientRef:string;onChange:(proof:string,patient:string)=>void}){
- const generation=useRef(0);
- const [status,setStatus]=useState<"idle"|"checking"|"denied"|"unavailable">("idle");
- useEffect(()=>()=>{generation.current++;},[]);
- const t=dict[lang],names=usePatientNames([patientRef||undefined]);
- const verify=async()=>{
-  const request=++generation.current;
-  setStatus("checking");
-  const result=await api<{patientRef:string}>("POST","patient-selection",{body:{proofId,purpose}});
-  if(request!==generation.current)return;
-  if(result.ok&&uuid.test(result.data?.patientRef)){
-   onChange(proofId,result.data.patientRef);setStatus("idle");
-  }else{
-   onChange(proofId,"");
-   setStatus(!result.ok&&(result.status===0||result.status>=500)?"unavailable":"denied");
-  }
- };
+ const [, setTick]=useState(0);
+ const earlier=rememberedProofs.filter(p=>p.purpose===purpose);
+ const t=dict[lang],names=usePatientNames([patientRef||undefined,...earlier.map(p=>p.patientRef)]);
+ const pickEarlier=(value:string)=>{const hit=earlier.find(p=>p.proofId===value);if(hit)onChange(hit.proofId,hit.patientRef);};
  return <div className={styles.field}>
-  <IdentityProofIssue id={id+"-proof"} lang={lang} purpose={purpose} initialPatient={patientRef} onProof={(proof,patient)=>{generation.current++;onChange(proof,patient);setStatus("idle");}}/>
-  <details><summary>{lang==="fr"?"J'ai déjà une preuve":"I already have a proof"}</summary>
-  <Field label={t.proof} lang={lang}><input value={proofId} autoComplete="off" spellCheck={false} onChange={e=>{generation.current++;onChange(e.target.value.trim(),"");setStatus("idle");}}/></Field>
-  <button type="button" disabled={!uuid.test(proofId)||status==="checking"} onClick={()=>void verify()}>
-   <ShieldCheck aria-hidden="true"/>{lang==="fr"?"Vérifier le patient":"Verify patient"}
-  </button></details>
-  <output id={id} aria-live="polite">{patientRef?t.subject+" · "+names(patientRef):
-   status==="checking"?(lang==="fr"?"Vérification en cours…":"Verifying…"):
-   status==="denied"?(lang==="fr"?"Cette preuve ne permet pas de sélectionner le patient pour cette action.":"This proof could not be used to select a patient for this action."):
-   status==="unavailable"?(lang==="fr"?"Le service de vérification est indisponible.":"Verification is unavailable."):""}</output>
+  <IdentityProofIssue id={id+"-proof"} lang={lang} purpose={purpose} initialPatient={patientRef} onProof={(proof,patient)=>{if(uuid.test(proof)&&uuid.test(patient)){rememberProof({proofId:proof,patientRef:patient,purpose,at:Date.now()});setTick(n=>n+1);}onChange(proof,patient);}}/>
+  {earlier.length>0&&<Field label={lang==="fr"?"Identité déjà vérifiée pendant cette session":"Identity already checked in this session"} lang={lang}>
+   <select id={id+"-earlier"} value={earlier.some(p=>p.proofId===proofId)?proofId:""} onChange={e=>pickEarlier(e.target.value)}>
+    <option value="">{lang==="fr"?"Choisir un patient":"Choose a patient"}</option>
+    {earlier.map(p=><option key={p.proofId} value={p.proofId}>{names(p.patientRef)}</option>)}
+   </select></Field>}
+  <output id={id} aria-live="polite">{patientRef?t.subject+" · "+names(patientRef):""}</output>
  </div>;
 }
 const ids=(text:string)=>text.split(",").map(x=>x.trim()).filter(Boolean);
@@ -206,6 +204,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [history,setHistory]=useState<HistoryEvent[]|null>(null);
  const [historyFailure,setHistoryFailure]=useState<ReadFailure|null>(null),[linksRead,setLinksRead]=useState<ReadFailure|"ready"|null>(null);
  const [message,setMessage]=useState("");
+ const [stale,setStale]=useState(false);
  const [errors,setErrors]=useState<Partial<Record<keyof Form,string>>>({});
  const [resources,setResources]=useState<ResourceList>({rows:[],ready:false,failure:null});
  const [slotRows,setSlotRows]=useState<Row[]>([]);
@@ -318,9 +317,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  // Queues refresh by themselves; a list extended with "load more" is left as it is.
  useAutoRefresh(()=>{if(!busy){if(rows.length<=50)void refresh();void loadDay();}},state==="ready");
  useEffect(()=>{
-  let live=true;setDetail(null);setDetailFailure(null);
-  if(screen==="M02-S03"&&selected)void api<Detail>("GET","appointments/"+selected.id).then(r=>{if(!live)return;if(r.ok)setDetail(r.data);else setDetailFailure({status:r.status,code:r.error});});
-  return ()=>{live=false;};
+  // The pane clears at once; a reply for an earlier selection is aborted and ignored.
+  let live=true;const abort=new AbortController();setDetail(null);setDetailFailure(null);
+  const wantedId=selected?.id;
+  if(screen==="M02-S03"&&wantedId)void api<Detail>("GET","appointments/"+wantedId,{signal:abort.signal}).then(r=>{if(!live||abort.signal.aborted)return;if(r.ok)setDetail(r.data);else setDetailFailure({status:r.status,code:r.error});});
+  return ()=>{live=false;abort.abort();};
  },[screen,selected]);
  useEffect(()=>{
   let live=true;setReferrals(null);setReferralsFailed(false);
@@ -329,6 +330,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    if(r.ok)setReferrals(r.data.items.filter(x=>x.patient_ref===selected.patient_ref));else setReferralsFailed(true);});
   return ()=>{live=false;};
  },[screen,selected?.patient_ref]);
+ const staff=useStaffDirectory();
  const names=usePatientNames([...rows.map(r=>r.patient_ref),...appointments.map(r=>r.patient_ref),...(day?.items??[]).map(r=>r.patientRef),handedPatient||undefined]);
  const resourceOf=(id:string|undefined)=>resources.rows.find(r=>r.id===id);
  const slotOf=(id:string|undefined)=>slotRows.find(x=>x.id===id);
@@ -377,19 +379,28 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(!reply.ok){setAltNote(t.error+serverMessage(reply.error,lang));return;}
   if(reply.data.slots.length)setAlternatives(reply.data);else setAltNote(t.noAlternatives);
  };
+ const intents=useRef<Record<string,string>>({});
  const run=async(route:string,body:object,after?:()=>Promise<void>)=>{
   if(busy)return;
   if(!online){setMessage(t.offline);return;}
-  setBusy(true);setMessage("");
+  setBusy(true);setMessage("");setStale(false);
   try{
-   const result=await api<Reply>("POST",route,{body});
+   // The same route and body is the same intent: its key is kept until the service answers definitely, so a retry is a replay.
+   const intent=route+"|"+JSON.stringify(body);
+   const idempotencyKey=(intents.current[intent]??=uuidV4());
+   const result=await api<Reply>("POST",route,{body,idempotencyKey});
+   if(result.ok||(result.status>=400&&result.status<500))delete intents.current[intent];
    if(!result.ok){
     if(result.error==="offline"){setOnline(false);setMessage(t.offline);return;}
     if(result.status===401){setState("signin");setMessage(t.expired);return;}
     if(result.error==="booking_conflict"&&route==="appointments"){setMessage(lang==="fr"?"Cette réservation est en conflit avec une réservation existante. Choisissez un autre créneau.":"This booking conflicts with an existing booking. Choose another time.");await loadAlternatives();return;}
+    // SY-14: the record changed after it was opened (412, or 409 stale_version): show the latest version and the shared banner.
+    if(isStale(result.status,result.error)){await refresh();setStale(true);return;}
     if(result.status===409){
-     if(result.error==="evidence_unavailable")setForm(f=>({...f,patientRef:""}));
-     await refresh();setMessage(t.conflict);return;
+     // A proof the service no longer accepts is forgotten, so the next booking checks the identity again.
+     if(result.error==="evidence_unavailable"||result.error==="identity_proof_expired"){forgetProof(form.proofId);setForm(f=>({...f,patientRef:"",proofId:""}));}
+     // Any other 409 is a real refusal (slot in use, offer expired ...): the list is refreshed and the reason is named.
+     await refresh();setMessage(t.error+serverMessage(result.error,lang));return;
     }
     if(result.status===0||result.status===503){await refresh();setMessage(t.unknown);return;}
     setMessage(t.error+serverMessage(result.error,lang));return;
@@ -484,14 +495,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    expiresAt=new Date(ms).toISOString();
   }
   const closing=name==="cancel"||name==="no-show";
-  if(closing&&form.closureReason&&!code.test(form.closureReason)){setMessage(t.invalid);return;}
+  if(closing&&form.closureReason&&!CLOSURE_REASONS.some(r=>r.code===form.closureReason)){setMessage(t.invalid);return;}
   void run(base,slot?{expectedVersion:selected.version,slotId:form.offeredSlotId,
    ...(expiresAt?{expiresAt}:{})}:
    {expectedVersion:selected.version,...(closing&&form.closureReason?{reasonCode:form.closureReason}:{})});
  };
  const blockAction=(name:"block"|"unblock")=>{
   if(!selected){setMessage(t.invalid);return;}
-  if(name==="block"&&!code.test(form.blockReason)){setErrors({blockReason:t.badCode});setMessage(t.invalid);return;}
+  if(name==="block"&&!BLOCK_REASONS.some(r=>r.code===form.blockReason)){setErrors({blockReason:t.chooseReason});setMessage(t.invalid);return;}
   void run("slots/"+selected.id+"/"+name,name==="block"?
    {expectedVersion:selected.version,reasonCode:form.blockReason}:{expectedVersion:selected.version});
  };
@@ -600,8 +611,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   </div>}
   {state==="ready"&&<div className={styles.panel}>
    {screen==="M02-S01"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();blockAction("block");}}>
-    <FormSection legend={t.blockSlot} note={selected?.block_reason?t.blockedWith+": "+selected.block_reason.replaceAll("_"," "):!selected?t.chooseRow:undefined}>
-     <Field label={t.blockReason} lang={lang} error={errors.blockReason}><input value={form.blockReason} autoComplete="off" onChange={e=>change("blockReason")(e.target.value.toUpperCase())}/></Field>
+    <FormSection legend={t.blockSlot} note={selected?.block_reason?t.blockedWith+": "+reasonLabel(BLOCK_REASONS,selected.block_reason,lang):!selected?t.chooseRow:undefined}>
+     <Field label={t.blockReason} lang={lang} error={errors.blockReason}><select value={form.blockReason} onChange={e=>change("blockReason")(e.target.value)}>
+      <option value="">{t.chooseReason}</option>{BLOCK_REASONS.map(r=><option key={r.code} value={r.code}>{r[lang]}</option>)}</select></Field>
     </FormSection>
     <div className="form-actions">
      <button disabled={locked||selected?.status!=="OPEN"} type="submit"><Lock aria-hidden="true"/>{t.blockSlot}</button>
@@ -637,14 +649,15 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <div><dt>{t.time}</dt><dd>{when(detail.startsAt)} – {when(detail.endsAt)}</dd></div>
       <div><dt>{t.serviceDetail}</dt><dd>{detail.resourceCode} · {kindName(detail.resourceType,lang)}</dd></div>
       <div><dt>{t.status}</dt><dd>{stateLabel(selected.status,lang)}</dd></div>
-      {detail.closureReasonCode&&<div><dt>{t.closure}</dt><dd>{detail.closureReasonCode.replaceAll("_"," ")}</dd></div>}</dl>:
+      {detail.closureReasonCode&&<div><dt>{t.closure}</dt><dd>{reasonLabel(CLOSURE_REASONS,detail.closureReasonCode,lang)}</dd></div>}</dl>:
      <UnreadList failure={detailFailure} reading={!detailFailure}/>}
     <h2>{t.actions}</h2>
     {["REQUESTED","CONFIRMED"].includes(selected.status)&&<details key={selected.id}><summary>{lang==="fr"?"La preuve de ce rendez-vous a expiré":"The proof of this appointment has expired"}</summary>
      <p className={styles.muted}>{lang==="fr"?"Contrôlez de nouveau l'identité du même patient, puis marquez l'arrivée.":"Check the same patient's identity again, then mark the arrival."}</p>
      <IdentityProofIssue id="ar-proof" lang={lang} purpose="ARRIVAL" onProof={()=>{}}/></details>}
     {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&<div className="form-stack">
-     <Field label={t.closureReason} lang={lang} error={errors.closureReason}><input value={form.closureReason} autoComplete="off" onChange={e=>change("closureReason")(e.target.value.toUpperCase())}/></Field></div>}
+     <Field label={t.closureReason} lang={lang} error={errors.closureReason}><select value={form.closureReason} onChange={e=>change("closureReason")(e.target.value)}>
+      <option value="">{t.noReason}</option>{CLOSURE_REASONS.map(r=><option key={r.code} value={r.code}>{r[lang]}</option>)}</select></Field></div>}
     <div className={styles.actions}>
      {selected.status==="REQUESTED"&&<button type="button" disabled={locked}
       onClick={()=>action("confirm")}><CircleCheck aria-hidden="true"/>{t.confirm}</button>}
@@ -667,7 +680,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <thead><tr><th>{t.historyAction}</th><th>{t.historyVersion}</th><th>{t.historyTime}</th>
       {history.some(h=>h.actor_id)&&<th>{t.historyActor}</th>}</tr></thead>
      <tbody>{history.map((h,i)=><tr key={i}><td>{stateLabel(h.action,lang)}</td><td>{h.version}</td><td>{when(h.created_at)}</td>
-      {history.some(x=>x.actor_id)&&<td>{h.actor_id?h.actor_id.slice(0,8):"—"}</td>}</tr>)}</tbody></table></div>:
+      {history.some(x=>x.actor_id)&&<td>{h.actor_id?(staff.find(h.actor_id)?.displayName??(lang==="fr"?"Membre du personnel":"Staff member")):"—"}</td>}</tr>)}</tbody></table></div>:
      history?<p className={styles.muted} role="status">{t.historyEmpty}</p>:<UnreadList failure={historyFailure} reading={!historyFailure}/>}
     <h2>{t.links}</h2>
     {linksRead!=="ready"?<UnreadList failure={linksRead} reading={!linksRead}/>:links?<dl>
@@ -683,7 +696,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
           <EncounterPicker id="ln-encounter" patient={selected.patient_ref} lang={lang} label={t.encounterRef} value={form.encounterRef} onChange={change("encounterRef")}/>}
          <div><Field label={t.referralRef} lang={lang}><select value={form.referralRef} disabled={!referrals} onChange={e=>change("referralRef")(e.target.value)}>
            <option value="">{t.none}</option>
-           {referrals?.map(x=><option key={x.id} value={x.id}>{x.reason_code.replaceAll("_"," ")} · {stateLabel(x.status,lang)} · {when(x.created_at)}</option>)}</select></Field>
+           {referrals?.map(x=><option key={x.id} value={x.id}>{referralReasonLabel(x.reason_code,lang)} · {stateLabel(x.status,lang)} · {when(x.created_at)}</option>)}</select></Field>
           {referralsFailed&&<p role="status">{t.referralsFail}</p>}</div>
         </FormSection>
         <FormActions primary={t.saveLinks} icon={<Link2 aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>}
@@ -789,6 +802,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.ruleUntil} lang={lang} required error={errors.ruleUntil}><input type="date" value={form.ruleUntil} onChange={e=>change("ruleUntil")(e.target.value)}/></Field>
      </FormSection>
      <FormActions primary={t.expand} icon={<Repeat aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    <RosterPanel lang={lang} resources={resources} staff={staff} online={online} when={when}/>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void showOpen();}}>
      <h2>{t.availability}</h2>
      <FormSection legend={t.availability} columns={2}>
@@ -810,6 +824,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {altNote&&state==="ready"&&<p className={styles.notice} role="status">{altNote}</p>}
   {alternatives&&state==="ready"&&<div className={styles.panel} data-booking-alternatives={alternatives.resourceId}><p role="status">{t.alternatives}</p>
    <ul>{alternatives.slots.map(a=><li key={a.slotId}>{when(a.startsAt)} – {when(a.endsAt)} <button type="button" onClick={()=>{change("slotId")(a.slotId);setAlternatives(null);}}><CalendarCheck aria-hidden="true"/>{t.useSlot}</button></li>)}</ul></div>}
+  {state==="ready"&&<StaleBanner lang={lang} show={stale}/>}
   {message&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
  </section>;
 }

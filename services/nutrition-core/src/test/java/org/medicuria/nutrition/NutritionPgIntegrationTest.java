@@ -670,7 +670,7 @@ class NutritionPgIntegrationTest {
   baseline();
   Map<String,Object> b=dispatchedBatch();
   UUID manual=reported(mealOf(b,p1),"TRAY-0001","LOW"),automatic=reported(mealOf(b,p2),"TRAY-0002","HIGH");
-  ok(delivery.escalate(nurse,k(),manual,new DeliveryService.EscalateRequest(1,"DIETITIAN_LEAD")));
+  ok(delivery.escalate(nurse,k(),manual,new DeliveryService.EscalateRequest(1,"DIETITIAN")));
   String facts="SELECT escalated_at,escalated_by,escalated_to_role FROM medicuria_nutrition.delivery_incidents WHERE id=?";
   for(UUID inc:List.of(manual,automatic)){
    Map<String,Object> before=admin.queryForMap(facts,inc);

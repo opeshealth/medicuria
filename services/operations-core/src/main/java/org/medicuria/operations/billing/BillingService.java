@@ -116,26 +116,76 @@ public class BillingService implements BillingLedgerPort {
    return Map.of("chargeId",id.toString(),"status","CALCULATED","unitPriceMinor",unit,"netMinor",net,"taxMinor",tax,"version",1);
   });
  }
- /** Independent approver applies a discount (with a recorded basis) to a CALCULATED charge. */
- public Map<String,Object> applyDiscount(Cmd c,UUID chargeId,Map<String,Object> raw){
-  OperationWorkflow.Actor a=c.actor();a.require("m19:discount_approve");
+ /**
+  * A billing clerk asks for a discount (amount and recorded basis) on a CALCULATED charge. Nothing is applied yet: an independent
+  * approver decides it (decideDiscount). One request may be pending per charge.
+  */
+ public Map<String,Object> requestDiscount(Cmd c,UUID chargeId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:capture");
   Body b=Body.of(raw,"discountMinor","basisRef","expectedVersion");
-  return core.command(c,BillingCore.fingerprint("charge.discount","id",chargeId,"body",new TreeMap<>(raw)),()->{
+  return core.command(c,BillingCore.fingerprint("charge.discount.request","id",chargeId,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> ch=charge(a,chargeId,true);
    expectVersion(ch,b);
    if(!"CALCULATED".equals(ch.get("status")))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(ch.get("created_by")))throw BillingException.denied("maker_checker_violation");
+   if("PENDING".equals(ch.get("discount_request_status")))throw BillingException.conflict("discount_already_requested");
    long gross=Math.multiplyExact(((Number)ch.get("quantity")).longValue(),((Number)ch.get("unit_price_minor")).longValue());
    long disc=b.minor("discountMinor");
+   if(disc<=0)throw BillingException.bad("invalid_amount");
+   if(disc>=gross)throw BillingException.conflict("discount_exceeds_charge");
+   String basis=b.text("basisRef",160);
+   core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_request_status='PENDING',discount_requested_minor=?,discount_request_basis=?,discount_requested_by=?,"+
+    "discount_requested_at=clock_timestamp(),discount_decided_by=NULL,discount_decided_at=NULL,discount_decision_note=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND charge_id=?",
+    disc,basis,a.actor(),a.cell(),a.facility(),chargeId);
+   core.event(c,"CHARGE",chargeId,"DISCOUNT_REQUESTED","CALCULATED","CALCULATED","m19.charge.discount_requested",Map.of("discountMinor",disc));
+   return Map.of("chargeId",chargeId.toString(),"status","CALCULATED","discountRequestStatus","PENDING","version",((Number)ch.get("version")).longValue()+1);
+  });
+ }
+ /**
+  * An independent approver (neither the requester nor the person who captured the charge) APPROVES the requested discount, which is
+  * applied exactly as requested, or REJECTS it. The amount cannot be changed here; a different amount is a new request.
+  */
+ public Map<String,Object> decideDiscount(Cmd c,UUID chargeId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:discount_approve");
+  Body b=Body.of(raw,"decision","note","expectedVersion");
+  String decision=b.text("decision",10);
+  if(!decision.equals("APPROVE")&&!decision.equals("REJECT"))throw BillingException.bad("invalid_decision");
+  return core.command(c,BillingCore.fingerprint("charge.discount.decide","id",chargeId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> ch=charge(a,chargeId,true);
+   expectVersion(ch,b);
+   if(!"CALCULATED".equals(ch.get("status")))throw BillingException.conflict("invalid_state");
+   if(!"PENDING".equals(ch.get("discount_request_status")))throw BillingException.conflict("no_discount_request");
+   if(a.actor().equals(ch.get("created_by"))||a.actor().equals(ch.get("discount_requested_by")))throw BillingException.denied("maker_checker_violation");
+   String note=b.optText("note",240);
+   long version=((Number)ch.get("version")).longValue()+1;
+   if(decision.equals("REJECT")){
+    if(note==null)throw BillingException.bad("reason_required");
+    core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_request_status='REJECTED',discount_decided_by=?,discount_decided_at=clock_timestamp(),discount_decision_note=?,version=version+1 "+
+     "WHERE cell_id=? AND facility_id=? AND charge_id=?",a.actor(),note,a.cell(),a.facility(),chargeId);
+    core.event(c,"CHARGE",chargeId,"DISCOUNT_REJECTED","CALCULATED","CALCULATED","m19.charge.discount_rejected",Map.of());
+    return Map.of("chargeId",chargeId.toString(),"status","CALCULATED","discountRequestStatus","REJECTED","version",version);
+   }
+   long gross=Math.multiplyExact(((Number)ch.get("quantity")).longValue(),((Number)ch.get("unit_price_minor")).longValue());
+   long disc=((Number)ch.get("discount_requested_minor")).longValue();
    if(disc>=gross)throw BillingException.conflict("discount_exceeds_charge");
    long net=gross-disc;Number rate=(Number)ch.get("tax_rate_bp");
    long tax=(net*(rate==null?0:rate.longValue())+5000L)/10000L;
-   core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_minor=?,discount_basis_ref=?,discount_approved_by=?,net_minor=?,tax_minor=?,version=version+1 "+
-    "WHERE cell_id=? AND facility_id=? AND charge_id=?",disc,disc==0?null:b.text("basisRef",160),disc==0?null:a.actor(),net,tax,a.cell(),a.facility(),chargeId);
+   core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_minor=?,discount_basis_ref=discount_request_basis,discount_approved_by=?,net_minor=?,tax_minor=?,"+
+    "discount_request_status='APPROVED',discount_decided_by=?,discount_decided_at=clock_timestamp(),discount_decision_note=?,version=version+1 "+
+    "WHERE cell_id=? AND facility_id=? AND charge_id=?",disc,a.actor(),net,tax,a.actor(),note,a.cell(),a.facility(),chargeId);
    core.event(c,"CHARGE",chargeId,"DISCOUNT_APPLIED","CALCULATED","CALCULATED",null,Map.of("discountMinor",disc));
    clearance.recalculate(c,(UUID)ch.get("account_id"));
-   return Map.of("chargeId",chargeId.toString(),"status","CALCULATED","netMinor",net,"taxMinor",tax);
+   return Map.of("chargeId",chargeId.toString(),"status","CALCULATED","discountRequestStatus","APPROVED","netMinor",net,"taxMinor",tax,"version",version);
   });
+ }
+ /** Discount requests waiting for a decision, oldest first, with whether the caller may decide each one. */
+ public List<Map<String,Object>> pendingDiscounts(OperationWorkflow.Actor a){
+  a.require("m19:read");
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",c.charge_code AS \"chargeCode\",c.description,c.quantity,c.currency,"+
+   "c.unit_price_minor AS \"unitPriceMinor\",c.discount_requested_minor AS \"discountRequestedMinor\",c.discount_request_basis AS \"discountRequestBasis\",c.discount_requested_at AS \"requestedAt\",c.version,"+
+   "(c.discount_requested_by=?) AS \"requestedByMe\",(c.created_by=?) AS \"capturedByMe\" "+
+   "FROM medicuria_operations.m19_charges c JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=c.cell_id AND ac.facility_id=c.facility_id AND ac.account_id=c.account_id "+
+   "WHERE c.cell_id=? AND c.facility_id=? AND c.status='CALCULATED' AND c.discount_request_status='PENDING' ORDER BY c.discount_requested_at,c.charge_id LIMIT 200",
+   a.actor(),a.actor(),a.cell(),a.facility()));
  }
  /** CALCULATED -> POSTED with the balanced journal (Dr patient receivable; Cr revenue and tax payable). */
  public Map<String,Object> post(Cmd c,UUID chargeId,Map<String,Object> raw){
@@ -145,6 +195,7 @@ public class BillingService implements BillingLedgerPort {
    Map<String,Object> ch=charge(a,chargeId,true);
    expectVersion(ch,b);
    if(!"CALCULATED".equals(ch.get("status")))throw BillingException.conflict("invalid_state");
+   if("PENDING".equals(ch.get("discount_request_status")))throw BillingException.conflict("discount_decision_pending");
    long net=((Number)ch.get("net_minor")).longValue(),tax=((Number)ch.get("tax_minor")).longValue();
    String recv=core.systemAccount(a,"PATIENT_RECEIVABLE");
    String rev=core.jdbc.queryForObject("SELECT revenue_account_code FROM medicuria_operations.m19_charge_codes WHERE cell_id=? AND facility_id=? AND code=?",String.class,a.cell(),a.facility(),ch.get("charge_code"));
@@ -183,8 +234,10 @@ public class BillingService implements BillingLedgerPort {
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT charge_id AS \"chargeId\",charge_code AS \"chargeCode\",description,quantity,currency,unit_price_minor AS \"unitPriceMinor\","+
    "discount_minor AS \"discountMinor\",discount_basis_ref AS \"discountBasisRef\",tax_code AS \"taxCode\",tax_rate_bp AS \"taxRateBp\",net_minor AS \"netMinor\",tax_minor AS \"taxMinor\","+
-   "source_kind AS \"sourceKind\",source_ref AS \"sourceRef\",status,invoice_id AS \"invoiceId\",version,created_at AS \"createdAt\" "+
-   "FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? ORDER BY created_at,charge_id LIMIT 1000",a.cell(),a.facility(),accountId));
+   "source_kind AS \"sourceKind\",source_ref AS \"sourceRef\",status,invoice_id AS \"invoiceId\",version,created_at AS \"createdAt\","+
+   "discount_request_status AS \"discountRequestStatus\",discount_requested_minor AS \"discountRequestedMinor\",discount_request_basis AS \"discountRequestBasis\","+
+   "discount_decision_note AS \"discountDecisionNote\",(discount_requested_by=?) AS \"discountRequestedByMe\",(created_by=?) AS \"capturedByMe\" "+
+   "FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? ORDER BY created_at,charge_id LIMIT 1000",a.actor(),a.actor(),a.cell(),a.facility(),accountId));
  }
 
  // ------------------------------------------------------------------ invoices
@@ -339,12 +392,18 @@ public class BillingService implements BillingLedgerPort {
    "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
    "WHERE l.cell_id=? AND l.facility_id=? GROUP BY l.account_code,x.name,x.account_type ORDER BY l.account_code",a.cell(),a.facility()));
  }
- public List<Map<String,Object>> journals(OperationWorkflow.Actor a,String sourceType,UUID sourceId){
+ public List<Map<String,Object>> journals(OperationWorkflow.Actor a,String sourceType,UUID sourceId){return journals(a,sourceType,sourceId,null,null);}
+ /** Journals, newest first; optionally only one kind (CHARGE_POST, PAYMENT, REFUND, ...) or only journals with a line on one ledger account. */
+ public List<Map<String,Object>> journals(OperationWorkflow.Actor a,String sourceType,UUID sourceId,String kind,String accountCode){
   a.require("m19:read");
+  if(kind!=null&&!kind.matches("[A-Z_]{1,40}"))throw BillingException.bad("invalid_kind");
+  if(accountCode!=null&&!accountCode.matches("[A-Za-z0-9_.:-]{1,40}"))throw BillingException.bad("invalid_accountCode");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT j.journal_id AS \"journalId\",j.kind,j.source_type AS \"sourceType\",j.source_id AS \"sourceId\",j.currency,j.reverses_journal_id AS \"reversesJournalId\",j.posted_at AS \"postedAt\","+
    "(SELECT json_agg(json_build_object('account',l.account_code,'debitMinor',l.debit_minor,'creditMinor',l.credit_minor) ORDER BY l.line_no)::text FROM medicuria_operations.m19_journal_lines l WHERE l.cell_id=j.cell_id AND l.facility_id=j.facility_id AND l.journal_id=j.journal_id) AS lines "+
-   "FROM medicuria_operations.m19_journals j WHERE j.cell_id=? AND j.facility_id=? AND (?::text IS NULL OR j.source_type=?) AND (?::uuid IS NULL OR j.source_id=?) ORDER BY j.posted_at DESC,j.journal_id LIMIT 200",
-   a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId));
+   "FROM medicuria_operations.m19_journals j WHERE j.cell_id=? AND j.facility_id=? AND (?::text IS NULL OR j.source_type=?) AND (?::uuid IS NULL OR j.source_id=?) "+
+   "AND (?::text IS NULL OR j.kind=?) AND (?::text IS NULL OR EXISTS(SELECT 1 FROM medicuria_operations.m19_journal_lines l WHERE l.cell_id=j.cell_id AND l.facility_id=j.facility_id AND l.journal_id=j.journal_id AND l.account_code=?)) "+
+   "ORDER BY j.posted_at DESC,j.journal_id LIMIT 200",
+   a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId,kind,kind,accountCode,accountCode));
  }
 
  // ------------------------------------------------------------------ BillingLedgerPort (M20)

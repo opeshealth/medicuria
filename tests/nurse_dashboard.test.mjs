@@ -181,9 +181,10 @@ const state=(statuses)=>({signedIn:true,identityReady:true,user:"u",facility:"f"
 test("server render: loading states, panels and EN/FR, with the charge panels only for the ward manager",()=>{
  const all={M04:"available",M06:"available",M07:"available",M09:"available",M10:"available",M24:"available",M37:"available"};
  const en=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state(all),lang:"en",workArea:"M10"}));
- for(const s of ["Ward nursing","Needs attention now","Doses overdue","Ward board","Medication round","Observations","My nursing tasks","Tasks to verify","Handovers to acknowledge","Admissions, transfers and discharges","Critical and on-duty alerts","Loading…"])assert.ok(en.includes(s),s);
+ assert.match(en,/data-nurse-urgent/,"the needs-attention strip is there; tiles appear only for what is waiting, a skeleton while loading");
+ for(const s of ["Ward nursing","Needs attention now","Ward board","Medication round","Observations","My nursing tasks","Tasks to verify","Handovers to acknowledge","Admissions, transfers and discharges","Critical and on-duty alerts","Loading…"])assert.ok(en.includes(s),s);
  assert.ok(!en.includes("Staffing on shift"));assert.ok(!en.includes("Bed capacity"));
- assert.match(en,/early-warning scores are not connected/);assert.match(en,/Patient names, acuity, isolation and fall-risk flags are not connected/);
+ 
  for(const id of ["M04-S04","M09-S01","M06-S02","M10-S01","M10-S04","M37-S01","M04-S01"])assert.ok(en.includes('href="'+screenPath(id)+'"'),id);
  assert.doesNotMatch(en,/Nothing waiting/,"nothing is empty before a read");
  const fr=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state(all),lang:"fr",workArea:"M04"}));
@@ -203,7 +204,7 @@ test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type si
  assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i,"no hex colours");
  assert.doesNotMatch(css,/shadow|gradient/i);
  for(const m of css.matchAll(/font-size:\s*([\d.]+)(px|rem)/g))assert.ok(Number(m[1])*(m[2]==="rem"?16:1)>=12,"UI/UX v1.1 s6: no text under 12px, "+m[0]);
- assert.match(css,/\.wardPick select\{min-height:48px/);assert.match(css,/\.refresh\{[^}]*min-height:48px/);assert.match(css,/\.rowLink\{[^}]*min-height:48px/);
+ assert.match(css,/\.wardPick select\{min-height:48px/);/* Refresh is RoleHome's button (one shell): 44px, 48px on touch. */const home=readFileSync(path.join(root,"apps/web/components/app-shell/workspace-home.module.css"),"utf8");assert.match(home,/\.homeButton,\.homeRetry,\.signin,\.rowOpen\{min-height:var\(--control-height-touch\)\}/);assert.match(css,/\.rowLink\{[^}]*min-height:44px/);assert.match(css,/\(pointer:coarse\)\{[^{]*\.rowLink\{min-height:48px\}/,"48px row links on touch screens");
  assert.match(css,/outline:2px solid var\(--focus\)/);
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
  assert.doesNotMatch(tsx,/#[0-9a-f]{6}\b/i);assert.doesNotMatch(tsx,/style=\{/,"no inline styles");
@@ -247,7 +248,9 @@ test("tabs and side lists the role may not read are left out; failed reads stay;
  assert.match(tsx,/sideParts\.allLocked&&<p className=\{styles\.note\} role="status" data-nurse-panels-locked>/);
  for(const k of ["handovers","duty","adt"])assert.ok(tsx.includes('{side("'+k+'")&&<Panel id="nurse-'+k+'"'),k);
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/nurse.module.css"),"utf8");
- assert.doesNotMatch(css,/overflow-wrap:anywhere|word-break:break-all/,"never break inside a word");
+ // CSS-14 (L-02/03): long ward names, medicine names and handover text wrap rather than being cut off; nothing uses break-all.
+ assert.doesNotMatch(css,/word-break:break-all/,"never break-all");
+ assert.doesNotMatch(css,/text-overflow:ellipsis/,"names are never cut off");
 });
 
 test("the ward board note states what the board shows, with no 'not connected yet' wording",()=>{

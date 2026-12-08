@@ -43,7 +43,7 @@ const en={
  labelNote:"Print the label first, stick it on the tube, then read the specimen number back from the label. Scanning the barcode is not relied on until the printer is validated on site.",
  identifiers:"Identity checked with the patient",identifiersHint:"Tick at least two.",ID_NAME:"Full name",ID_BIRTH_DATE:"Date of birth",ID_HOSPITAL_NUMBER:"Hospital number",ID_NATIONAL_ID:"National identity number",
  needTwo:"Tick at least two identity checks.",readback:"Specimen number read from the label",readbackWrong:"Type the specimen number exactly as printed on the label.",container:"Container",needContainer:"Enter the container used.",
- collectedAt:"Collection time",needTime:"Enter a valid date and time.",collect:"Confirm collection",printLabel:"Print label",labelBlocked:"The browser blocked printing. Allow printing for this site, then try again.",
+ collectedAt:"Collection time",needTime:"Enter a valid date and time.",collect:"Confirm collection",printLabel:"Print label",labelForm:"Specimen label form",labelOpens:"Opens the hospital's specimen collection label form, filled from this order's specimens, in a new tab",labelBlocked:"The browser blocked printing. Allow printing for this site, then try again.",
  recollect:"Collected again: the earlier specimen was rejected",recollectReason:"Reason",pickSpecimen:"Choose the specimen you are working on.",
  allCollected:"Nothing left to collect for this order.",allReceived:"Nothing left to receive for this order.",
  receiveSection:"Receive the specimen",condition:"The specimen is in acceptable condition",needCondition:"Confirm the condition, or reject the specimen below.",receive:"Record receipt",
@@ -68,6 +68,22 @@ const en={
  verifiedResults:"Verified results",correct:"Correct",correctSection:"Correct this result",newValue:"Correct value",correctionReason:"Reason for the correction",saveCorrection:"Save correction",correctConfirm:"Save this correction?",
  amendSection:"Amend the report",amendReason:"Reason for the new version",amendNote:"Note (optional)",amendReport:"Create amended report",amendConfirm:"Create a new version of this report?",needReason:"Give a short reason.",
  closeDetails:"Close details",noReceived:"No specimen of this order has been received yet, so results cannot be entered.",needReadback:"Tick the read-back before recording the acknowledgement.",cancelCorrection:"Cancel correction",
+ readbackHint:"Scan the label with the barcode scanner, or type the number printed on it. The laboratory service checks it against this specimen.",
+ containerHint:"Name the container you actually used, as written on it.",
+ receiver:"Clinician who received the result",needReceiver:"Choose the clinician who received the result.",receiverUnavailable:"The staff list could not be read, so the person reached cannot be named. Record the attempt with another outcome, or try again.",loadingStaff:"Loading the staff list…",
+ errors:{receiver_required:"Name the clinician who received the result when the call reached someone.",self_receipt_refused:"You collected this specimen, so another member of the laboratory team must receive it. This second check is required.",stale_version:"Someone else changed this order or specimen after you opened it. Nothing was saved. Open it again, check it and repeat the step.",label_mismatch:"The specimen number you scanned or typed does not match this specimen. Check that you hold the right tube and scan its label again.",
+  invalid_collection_time:"The collection time must be after the request and not in the future.",report_superseded:"A newer version of this report exists. Open the latest version and sign it off.",
+  invalid_note:"The note must be 1 to 300 characters."} as Record<string,string>,
+ signOffTitle:"Clinical review of this result",signOffIntro:"Read the released report, then record that you reviewed it. Your name and the time are saved with the report version.",
+ signOff:"Acknowledge and sign off",signOffConfirm:"Record that you read and reviewed this report?",signOffNote:"Note (optional)",
+ signedOff:"Reviewed and signed off",signedOffBy:"by",notSignedOff:"Not yet signed off",signOffNeedsReport:"No released report yet: sign-off becomes available once the report is released.",
+ retest:"Order retest",prescribeResult:"Prescribe based on result",openChart:"Open patient chart",
+ lastSweep:"Last check for overdue results",neverSwept:"No check has run yet in this hospital.",sweepUnknown:"The time of the last check could not be read.",
+ sweepAuto:"The server checks for overdue results automatically. You can also run the check now.",
+ printOpens:"Opens the hospital's laboratory result report form, filled from this report.",
+ attemptMethods:{PHONE:"Telephone",PAGER:"Pager",IN_PERSON:"In person",SECURE_MESSAGE:"Secure message"} as Record<string,string>,
+ attemptOutcomes:{REACHED:"Reached the clinician",NO_ANSWER:"No answer",LEFT_MESSAGE:"Left a message",WRONG_CONTACT:"Wrong contact"} as Record<string,string>,
+ attemptsLog:"Contact attempts",
 };
 const fr:typeof en={
  language:"Langue",
@@ -106,7 +122,7 @@ const fr:typeof en={
  labelNote:"Imprimez d’abord l’étiquette, collez-la sur le tube, puis relisez le numéro d’échantillon sur l’étiquette. Le code-barres n’est pas utilisé tant que l’imprimante n’est pas validée sur site.",
  identifiers:"Identité vérifiée avec le patient",identifiersHint:"Cochez-en au moins deux.",ID_NAME:"Nom complet",ID_BIRTH_DATE:"Date de naissance",ID_HOSPITAL_NUMBER:"Numéro d’hôpital",ID_NATIONAL_ID:"Numéro d’identité nationale",
  needTwo:"Cochez au moins deux vérifications d’identité.",readback:"Numéro d’échantillon relu sur l’étiquette",readbackWrong:"Saisissez le numéro d’échantillon tel qu’il est imprimé sur l’étiquette.",container:"Contenant",needContainer:"Indiquez le contenant utilisé.",
- collectedAt:"Heure du prélèvement",needTime:"Saisissez une date et une heure valides.",collect:"Confirmer le prélèvement",printLabel:"Imprimer l’étiquette",labelBlocked:"Le navigateur a bloqué l’impression. Autorisez l’impression pour ce site, puis réessayez.",
+ collectedAt:"Heure du prélèvement",needTime:"Saisissez une date et une heure valides.",collect:"Confirmer le prélèvement",printLabel:"Imprimer l’étiquette",labelForm:"Fiche d’étiquette de prélèvement",labelOpens:"Ouvre la fiche d’étiquette de prélèvement de l’hôpital, remplie à partir des échantillons de cette demande, dans un nouvel onglet",labelBlocked:"Le navigateur a bloqué l’impression. Autorisez l’impression pour ce site, puis réessayez.",
  recollect:"Nouveau prélèvement : l’échantillon précédent a été rejeté",recollectReason:"Motif",pickSpecimen:"Choisissez l’échantillon concerné.",
  allCollected:"Plus rien à prélever pour cette demande.",allReceived:"Plus rien à réceptionner pour cette demande.",
  receiveSection:"Réceptionner l’échantillon",condition:"L’échantillon est dans un état acceptable",needCondition:"Confirmez l’état, ou rejetez l’échantillon ci-dessous.",receive:"Enregistrer la réception",
@@ -131,15 +147,30 @@ const fr:typeof en={
  verifiedResults:"Résultats vérifiés",correct:"Corriger",correctSection:"Corriger ce résultat",newValue:"Valeur correcte",correctionReason:"Motif de la correction",saveCorrection:"Enregistrer la correction",correctConfirm:"Enregistrer cette correction ?",
  amendSection:"Rectifier le rapport",amendReason:"Motif de la nouvelle version",amendNote:"Note (facultatif)",amendReport:"Créer un rapport rectifié",amendConfirm:"Créer une nouvelle version de ce rapport ?",needReason:"Indiquez un motif court.",
  closeDetails:"Fermer les détails",noReceived:"Aucun échantillon de cette demande n’a encore été reçu ; les résultats ne peuvent pas être saisis.",needReadback:"Cochez la relecture avant d’enregistrer l’accusé de réception.",cancelCorrection:"Annuler la correction",
+ readbackHint:"Scannez l’étiquette avec le lecteur de code-barres, ou saisissez le numéro imprimé. Le service du laboratoire le compare à cet échantillon.",
+ containerHint:"Indiquez le contenant réellement utilisé, tel qu’il est inscrit dessus.",
+ receiver:"Clinicien ayant reçu le résultat",needReceiver:"Choisissez le clinicien qui a reçu le résultat.",receiverUnavailable:"La liste du personnel n’a pas pu être lue : la personne jointe ne peut pas être nommée. Enregistrez la tentative avec un autre résultat, ou réessayez.",loadingStaff:"Chargement de la liste du personnel…",
+ errors:{receiver_required:"Nommez le clinicien qui a reçu le résultat lorsque l’appel a abouti.",self_receipt_refused:"Vous avez prélevé cet échantillon : un autre membre du laboratoire doit le réceptionner. Ce second contrôle est obligatoire.",stale_version:"Quelqu’un a modifié cette demande ou cet échantillon après son ouverture. Rien n’a été enregistré. Rouvrez-le, vérifiez-le et refaites l’étape.",label_mismatch:"Le numéro scanné ou saisi ne correspond pas à cet échantillon. Vérifiez que vous tenez le bon tube et scannez de nouveau son étiquette.",
+  invalid_collection_time:"L’heure de prélèvement doit suivre la demande et ne pas être dans le futur.",report_superseded:"Une version plus récente de ce rapport existe. Ouvrez la dernière version pour la valider.",
+  invalid_note:"La note doit compter de 1 à 300 caractères."} as Record<string,string>,
+ signOffTitle:"Revue clinique de ce résultat",signOffIntro:"Lisez le rapport validé, puis enregistrez que vous l’avez revu. Votre nom et l’heure sont enregistrés avec la version du rapport.",
+ signOff:"Accuser réception et valider",signOffConfirm:"Enregistrer que vous avez lu et revu ce rapport ?",signOffNote:"Note (facultatif)",
+ signedOff:"Revu et validé",signedOffBy:"par",notSignedOff:"Pas encore validé",signOffNeedsReport:"Aucun rapport validé : la validation clinique sera possible après la validation du rapport.",
+ retest:"Demander un contrôle",prescribeResult:"Prescrire selon le résultat",openChart:"Ouvrir le dossier patient",
+ lastSweep:"Dernière vérification des résultats en retard",neverSwept:"Aucune vérification n’a encore eu lieu dans cet hôpital.",sweepUnknown:"L’heure de la dernière vérification n’a pas pu être lue.",
+ sweepAuto:"Le serveur vérifie automatiquement les résultats en retard. Vous pouvez aussi lancer la vérification maintenant.",
+ printOpens:"Ouvre le formulaire de compte rendu de laboratoire de l’hôpital, rempli à partir de ce rapport.",
+ attemptMethods:{PHONE:"Téléphone",PAGER:"Bipeur",IN_PERSON:"En personne",SECURE_MESSAGE:"Message sécurisé"} as Record<string,string>,
+ attemptOutcomes:{REACHED:"Clinicien joint",NO_ANSWER:"Pas de réponse",LEFT_MESSAGE:"Message laissé",WRONG_CONTACT:"Mauvais contact"} as Record<string,string>,
+ attemptsLog:"Tentatives de contact",
 };
 export const LAB_TEXT={en,fr};
 export type LabText=typeof en;
 
 /** A configured code shown to staff: a short laboratory abbreviation stays as the hospital wrote it; a code made of joined words is read as words. */
-export function plainCode(code:string):string{
+export function plainCode(code:string,lang:Lang="en"):string{
  if(!/^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(code)&&!/^[A-Z]{7,}$/.test(code))return code;
- const words=code.replaceAll("_"," ").toLowerCase();
- return words.charAt(0).toUpperCase()+words.slice(1);
+ return stateLabel(code,lang);
 }
 /** Staff type a reason in words; the record keeps the same words as a code. */
 export const asCode=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"");

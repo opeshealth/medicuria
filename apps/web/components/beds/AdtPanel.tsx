@@ -1,4 +1,6 @@
 "use client";
+import {announceQueueChanged} from "../../lib/m19/queue-events";
+import {uuidV4} from "../../lib/uuid";
 import {AlertTriangle,Check,Save,Search,Send,ShieldCheck,Undo2,Wallet} from "lucide-react";
 import Link from "next/link";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -15,6 +17,7 @@ import {bff,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
+import {useCurrencyName} from "../../lib/m19/currency-name";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent:number;longestStayHours:number;averageStayHours:number};
 type Census={asOf:string;wards:Ward[];facility:{bedsInService:number;occupied:number;free:number;occupancyPercent:number}};
@@ -117,6 +120,8 @@ export function CensusPanel({lang}:{lang:Locale}){
 export function DispositionPanel({lang}:{lang:Locale}){
  useFacilityProfile();
  const t=dict[lang];
+ // The hospital's name for the currency (M19 setting); the ISO code when the setting cannot be read.
+ const currencyName=useCurrencyName(lang);
  const [f,setF]=useState({encounter:"",patient:"",outcome:"DISCHARGED" as typeof OUTCOMES[number],reason:"",decision:"GRANTED",basis:"PATIENT",evidence:""});
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[current,setCurrent]=useState<Outcome|null>(null);
  const [clearanceBlockedOutcome,setClearanceBlockedOutcome]=useState<string | null>(null);
@@ -155,7 +160,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
     return false;
    }
    setNotice(t.success);
-   if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
+   announceQueueChanged();
    await loadPending();return true;
   }finally{setBusy(false);}
  };
@@ -165,16 +170,16 @@ export function DispositionPanel({lang}:{lang:Locale}){
  const propose=async()=>{
   if(proposeWhy){setNotice(proposeWhy);return;}
   if(!await sure(t.propose,f.outcome,f.outcome==="DECEASED"))return;
-  if(await run("outcome/"+f.encounter.toLowerCase(),{commandId:crypto.randomUUID(),patientId:f.patient.toLowerCase(),outcome:f.outcome,reason:f.reason.trim()}))await readOutcome(f.encounter);
+  if(await run("outcome/"+f.encounter.toLowerCase(),{commandId:uuidV4(),patientId:f.patient.toLowerCase(),outcome:f.outcome,reason:f.reason.trim()}))await readOutcome(f.encounter);
  };
  const settle=async(kind:"outcome-confirm"|"outcome-withdraw")=>{
   if(!current){setNotice(t.invalid);return;}
   if(kind==="outcome-confirm"&&!await sure(t.confirm,current.outcome,current.outcome==="DECEASED"))return;
-  if(await run(kind+"/"+current.outcomeId,kind==="outcome-confirm"?{commandId:crypto.randomUUID()}:{}))await readOutcome(f.encounter);
+  if(await run(kind+"/"+current.outcomeId,kind==="outcome-confirm"?{commandId:uuidV4()}:{}))await readOutcome(f.encounter);
  };
  const consent=async()=>{
   if(consentWhy){setNotice(consentWhy);return;}
-  if(await run("consent/"+f.encounter.toLowerCase(),{commandId:crypto.randomUUID(),patientId:f.patient.toLowerCase(),decision:f.decision,basis:f.basis,evidenceRef:f.evidence.trim()}))await readConsent(f.encounter);
+  if(await run("consent/"+f.encounter.toLowerCase(),{commandId:uuidV4(),patientId:f.patient.toLowerCase(),decision:f.decision,basis:f.basis,evidenceRef:f.evidence.trim()}))await readConsent(f.encounter);
  };
  return <div className={styles.panel}><h2>{t.disposition}</h2>
   <p className={styles.warning} role="note">{t.makerChecker}</p>
@@ -195,7 +200,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
    {current?.clearance&&uuid.test(f.patient)&&<div className={bb.clearanceBox} data-cleared={current.clearance.cleared?"true":"false"}>
     <div className={bb.clearanceMeta}>
      {current.clearance.cleared?<ShieldCheck size={16} aria-hidden="true"/>:<AlertTriangle size={16} aria-hidden="true"/>}
-     <strong>{current.clearance.cleared?t.cleared:`${t.folioDue}: ${current.clearance.netPayableMinor.toLocaleString(lang==="fr"?"fr-FR":"en-US")} ${current.clearance.currency}`}</strong>
+     <strong>{current.clearance.cleared?t.cleared:`${t.folioDue}: ${new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:0}).format(current.clearance.netPayableMinor)} ${currencyName(current.clearance.currency)}`}</strong>
     </div>
     <Link className={bb.bedsideChip} href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>
    </div>}
@@ -203,7 +208,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
     <strong>{t.clearanceBlocked}</strong>
     <div className={styles.actions}>
      {uuid.test(f.patient)&&<Link className={bb.bedsideChip} href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current?.clearance?.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
-     <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{void run(clearanceBlockedOutcome,{commandId:crypto.randomUUID(),forceEmergencyOverride:true}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
+     <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{void run(clearanceBlockedOutcome,{commandId:uuidV4(),forceEmergencyOverride:true}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
     </div>
    </div>}
    <FormSection legend={t.propose} columns={2}>

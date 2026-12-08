@@ -3,7 +3,7 @@ import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 import {useState} from "react";
 import {Check,Eye,RefreshCw} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,fmtTime,styles,toneFor,useLoad,useOf,humanize} from "./ui";
-import {call,newKey} from "../../lib/offline/client";
+import {call} from "../../lib/offline/client";
 import type {Failure,Page} from "../../lib/offline/client";
 import {enumLabel} from "../../lib/offline/i18n";
 import {StructuredInspector} from "../dashboards/kit";
@@ -32,7 +32,7 @@ function Body(){
   reasonCode==="OTHER"&&note.trim().length<5?t("disabled.input"):null;
  const resolve=async()=>{
   if(!c)return;setBusy(true);setFail(null);setMsg(null);
-  const r=await call("POST",`conflicts/${c.id}/resolution`,{body:{expectedVersion:c.version,resolution,reasonCode,note:note.trim()||null,expectedHeadVersion:c.currentHeadVersion},key:newKey()});
+  const r=await call("POST",`conflicts/${c.id}/resolution`,{body:{expectedVersion:c.version,resolution,reasonCode,note:note.trim()||null,expectedHeadVersion:c.currentHeadVersion}});
   setBusy(false);
   if(r.ok){setMsg(t("cf.resolved"));setReasonCode("");setNote("");list.reload();d.reload();}else setFail(r);
  };

@@ -82,14 +82,16 @@ test("M02 round-2 BFF: expire, slot block/unblock and history are allow-listed, 
 
 test("M02 round-2 workbench exposes waitlist fields, expire, block/unblock with coded reason and history, EN/FR",()=>{
  for(const needle of ["priority","preferredFrom","preferredUntil","expiresAt","action(\"expire\")","slots/\"+selected.id+\"/\"+name",
-   "reasonCode","code.test(form.blockReason)","/history","historyTitle","offer_expires_at","block_reason"])
+   "reasonCode","BLOCK_REASONS.some(r=>r.code===form.blockReason)","/history","historyTitle","offer_expires_at","block_reason"])
   assert.ok(ui.includes(needle),needle);
  assert.ok(!ui.includes("scope")||!/cell[_A-Za-z]*:|facility[_A-Za-z]*:/.test(ui.slice(ui.indexOf("const run="))),"no scope fields sent by browser");
 });
 
 test("M02 Issue 338: workbench offers the IMAGING resource kind and an optional coded cancel/no-show reason, EN/FR",()=>{
  assert.ok(ui.includes('"EQUIPMENT","IMAGING"'));
- assert.match(ui,/closureReason:"Cancellation or no-show reason code/);
- assert.match(ui,/closureReason:"Code du motif d.annulation ou d.absence/);
+ // I18N-02/W2-08: the reasons are governed pick lists (lib/scheduling/reason-codes.ts), no longer typed codes.
+ assert.match(ui,/closureReason:"Cancellation or no-show reason/);
+ assert.ok(ui.includes("CLOSURE_REASONS.map("));
+ assert.match(ui,/closureReason:"Motif d.annulation ou d.absence/);
  assert.ok(ui.includes("reasonCode:form.closureReason"));
 });

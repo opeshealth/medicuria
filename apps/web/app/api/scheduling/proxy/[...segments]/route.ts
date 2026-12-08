@@ -1,7 +1,7 @@
 import {NextRequest, NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE, opsCheckCsrf, opsCheckOrigin, opsConfig} from "../../../../../lib/operations-auth";
-import {policy, scopedQuery, upstreamRoute, validSegments} from "../../../../../lib/scheduling/proxy-policy";
+import {policy, requestQuery, upstreamRoute, validSegments} from "../../../../../lib/scheduling/proxy-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
 
 type Context = {params: Promise<{segments: string[]}>};
@@ -51,7 +51,7 @@ async function proxy(request: NextRequest, context: Context, method: "GET" | "PO
     return fail("csrf_denied", 403);
   }
 
-  const search = scopedQuery(method, request.nextUrl.searchParams);
+  const search = requestQuery(method, route, request.nextUrl.searchParams);
   if (!search) return fail("unsupported_filter", 400);
 
   const endpoint = new URL(upstreamRoute(route), source);
@@ -92,7 +92,7 @@ async function proxy(request: NextRequest, context: Context, method: "GET" | "PO
       headers,
       body,
       cache: "no-store",
-      redirect: "error",
+      redirect:"error",
       signal: AbortSignal.timeout(9000),
     });
     if (![200, 201, 400, 401, 403, 404, 409, 415, 422, 503].includes(res.status)) {

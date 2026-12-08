@@ -2,7 +2,7 @@
 import {ArchiveRestore,Check,DatabaseBackup,Layers,Play,ShieldCheck} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,Loading,Notice,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
-import {call,newKey} from "../../lib/reliability/client";
+import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 
@@ -19,14 +19,14 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
  const rrs=useLoad<Page<Rr>>(s=>call("GET","restore-requests",{query:{size:10},signal:s}),[]);
  const run=async(method:"POST",path:string,body:unknown,ok:(data:Record<string,unknown>)=>string)=>{
   setBusy(true);setFail(null);setMsg(null);
-  const r=await call<Record<string,unknown>>(method,path,{body,key:newKey()});
+  const r=await call<Record<string,unknown>>(method,path,{body});
   setBusy(false);
   if(r.ok){setMsg(ok(r.data));sched.reload();rrs.reload();onChanged();}else setFail(r);
  };
  // One encrypted backup per configured database, one after another; each is its own audited command on the server.
  const backupAll=async(targets:string[])=>{
   setBusy(true);setFail(null);setMsg(null);let done=0;let last:Failure|null=null;
-  for(const tg of targets){const r=await call("POST","backup-runs",{body:{target:tg,keyRef},key:newKey()});if(r.ok)done++;else last=r;}
+  for(const tg of targets){const r=await call("POST","backup-runs",{body:{target:tg,keyRef}});if(r.ok)done++;else last=r;}
   setBusy(false);setMsg(t("bd.backupAll",{n:done,t:targets.length}));if(last)setFail(last);
   sched.reload();onChanged();
  };

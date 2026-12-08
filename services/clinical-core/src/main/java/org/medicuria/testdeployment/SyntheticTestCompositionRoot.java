@@ -149,6 +149,13 @@ public final class SyntheticTestCompositionRoot {
     :caller->org.medicuria.nursing.ShiftAuthority.UNAVAILABLE;
   var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),nursingShifts,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var laboratory=new org.medicuria.laboratory.LabHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.laboratory.LabModuleGate(env::apply));
+  // M11 overdue critical-result escalation on a schedule, when MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID and _FACILITIES are set (synthetic tenant only).
+  if(peerTenant!=null){
+   var sweepWarnings=new java.util.ArrayList<String>();
+   var labSweep=org.medicuria.laboratory.LabCriticalSweepWorker.configured(env::apply,peerTenant,a->()->scoped.forActor(a).open(),new org.medicuria.laboratory.LabModuleGate(env::apply),moduleClock,sweepWarnings);
+   for(String w:sweepWarnings)System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,w);
+   if(labSweep!=null)labSweep.start(org.medicuria.laboratory.LabCriticalSweepWorker.period(env::apply));
+  }
   var imagingGate=org.medicuria.imaging.ImagingModuleGate.fromEnvironment(env::apply);
   // M12 appointment reader (MEDICURIA_M12_SCHEDULING_*): the refusing reader unless the complete configuration is present. No PACS viewer exists in this stack, so that port keeps refusing.
   org.medicuria.imaging.ImagingPorts.SchedulingReadContract imagingAppointments=peers

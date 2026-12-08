@@ -5,17 +5,21 @@ const reads=new RegExp("^(detail|history|links|escalations)/"+uuid+"$");
 const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|reopen|transfer|attend|close|cancel|withdraw)$");
 const reconciliation=new RegExp("^reconcile/"+uuid+"$");
 const writes=new RegExp("^(link|escalate|ack)/"+uuid+"$");
-// M16-S02 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. Settings and signing are not proxied here.
+// M16-S02 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. The evidence
+// settings are read here (PA-07), proposed, and approved or rejected by a different person (PA-05; the service refuses the proposer).
+// Signing is not proxied.
 const evidenceList="evidence/requests";
+const evidenceSettings="evidence/settings";
 const evidenceAction=new RegExp("^evidence/requests/"+uuid+"/(decision|revocation)$");
+const evidenceSettingWrite=/^evidence\/settings\/(?:issuers|max_validity_days)(?:\/[1-9][0-9]{0,8}\/decision)?$/;
 export const EVIDENCE_STATES=["PENDING","ISSUED","REJECTED","REVOKED"];
 export function validSegments(parts:unknown):parts is string[]{
- return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length===4&&parts[0]==="evidence"))&&
+ return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length<=5&&parts[0]==="evidence"))&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="list"||route==="page"||route===evidenceList||reads.test(route):
-   route==="create"||reconciliation.test(route)||route===evidenceList||evidenceAction.test(route)||action.test(route)||writes.test(route);
+ return method==="GET"?route==="list"||route==="page"||route===evidenceList||route===evidenceSettings||reads.test(route):
+   route==="create"||reconciliation.test(route)||route===evidenceList||evidenceAction.test(route)||evidenceSettingWrite.test(route)||action.test(route)||writes.test(route);
 }
 const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links",escalations:"/escalations",link:"/links",escalate:"/escalations"};
 export function upstreamRoute(route:string){
@@ -23,7 +27,7 @@ export function upstreamRoute(route:string){
  if(route==="list"||route==="create")return base;
  if(reconciliation.test(route))return base+"/commands/"+route.slice("reconcile/".length)+"/reconcile";
  if(route==="page")return base+"/page";
- if(route===evidenceList||evidenceAction.test(route))return base+"/"+route;
+ if(route===evidenceList||route===evidenceSettings||evidenceAction.test(route)||evidenceSettingWrite.test(route))return base+"/"+route;
  let m=route.match(new RegExp("^(detail|history|links|escalations|link|escalate)/("+uuid+")$"));
  if(m)return base+"/"+m[2]+suffixes[m[1]];
  m=route.match(new RegExp("^ack/("+uuid+")$"));
@@ -34,6 +38,7 @@ export function upstreamRoute(route:string){
 const ALLOWED_GET=new Set(["limit","status","after"]);
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
+ if(route===evidenceSettings)return search.size===0?new URLSearchParams():null;
  if(route===evidenceList){
   const keys=[...search.keys()];
   if(keys.some(k=>k!=="state")||keys.length>1)return null;

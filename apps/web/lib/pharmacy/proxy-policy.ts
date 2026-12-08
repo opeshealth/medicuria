@@ -15,6 +15,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^dispenses/"+U+"$"),
  new RegExp("^dispenses/"+U+"/fhir$"),
  new RegExp("^exceptions$"),
+ // Read-only: when the exceptions sweep last ran (the sweep itself stays a service route).
+ new RegExp("^exceptions/sweep-status$"),
  new RegExp("^stock$"),
  new RegExp("^batches/"+U+"$"),
  new RegExp("^movements$"),

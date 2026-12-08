@@ -178,6 +178,8 @@ public class InsuranceStore{
   return scoped(a,()->{
    var m=one("SELECT * FROM medicuria_insurance.authorizations WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
    m.put("services",rows("SELECT code_system,service_code,quantity,estimated_minor FROM medicuria_insurance.authorization_services WHERE cell_id=? AND facility_id=? AND authorization_id=? ORDER BY service_code",a.cell(),a.facility(),id));
+   // Whether the caller took part in the request: the screen then does not offer to record the payer's decision (the service refuses it).
+   m.put("requestedByMe",String.valueOf(a.id()).equals(String.valueOf(m.get("created_by")))||String.valueOf(a.id()).equals(String.valueOf(m.get("submitted_by"))));
    return m;
   });
  }
@@ -386,7 +388,8 @@ public class InsuranceStore{
   return command(a,key,"authorization.decide",payload,()->{
    var au=lock(a,"authorizations",id(authId));expect(au,expected);
    if(!"SUBMITTED".equals(au.get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(au.get("submitted_by")))throw new Problem("independent_checker_required");
+   // The payer's decision is recorded by someone who neither drafted nor submitted the request.
+   if(a.id().equals(au.get("submitted_by"))||a.id().equals(au.get("created_by")))throw new Problem("independent_checker_required");
    long v=expected+1;
    jdbc.update("UPDATE medicuria_insurance.authorizations SET status=?,version=?,decided_by=?,decided_at=clock_timestamp(),decision_ref=?,decision_sha256=?,approved_minor=?,limit_units=?,denial_reason_code=?,valid_until=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     outcome,v,a.id(),decisionRef,decisionSha,"APPROVED".equals(outcome)?approvedMinor:null,"APPROVED".equals(outcome)?limitUnits:null,

@@ -1,3 +1,4 @@
+import {IntentKeys,intentOf} from "../m19/intent-key.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const hex=/^[0-9a-f]{64}$/;
 export const ident=/^[A-Za-z0-9_.-]{1,64}$/;
@@ -33,22 +34,26 @@ function csrf(){
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
+/** Keys for writes the server has not confirmed yet: a retry of the same request reuses its key; new inputs get a new one. */
+const intents=new IntentKeys();
 export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));
  const endpoint="/api/insurance/proxy/"+route+(qs.size?"?"+qs.toString():"");
  const headers:Record<string,string>={"Accept":"application/json"};
+ let intent="";
  if(method==="POST"){
   headers["Content-Type"]="application/json";
-  headers["Idempotency-Key"]=crypto.randomUUID();
+  intent=intentOf(method,route,opts?.body);
+  headers["Idempotency-Key"]=intents.keyFor(intent);   // same intent, same key until the server confirms it
   headers["x-synq-ops-csrf"]=csrf();
  }
  try{
   const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let value:unknown;
   try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
-  if(res.ok)return {ok:true,data:value as T,status:res.status};
+  if(res.ok){if(intent)intents.settle(intent);return {ok:true,data:value as T,status:res.status};}
   const err=value as {error?:unknown};
   return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
  }catch{return {ok:false,error:"insurance_unavailable",status:0};}

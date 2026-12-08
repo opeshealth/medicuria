@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
@@ -46,7 +47,7 @@ export function ProvisionalIdentity({lang,patientId}:{lang:Locale;patientId:stri
   if(!(REASONS as readonly string[]).includes(why)||(ref&&!evidence.test(ref))){setNote(t.invalid);return;}
   setBusy(true);setNote("");
   try{
-   const r=await bff("registry","POST","provisional-reason/"+patientId,{body:{commandId:crypto.randomUUID(),reason:why,...(why==="NEWBORN"&&uuid.test(mother)?{motherPatientId:mother}:{}),...(ref?{noteRef:ref}:{})}});
+   const r=await bff("registry","POST","provisional-reason/"+patientId,{body:{commandId:uuidV4(),reason:why,...(why==="NEWBORN"&&uuid.test(mother)?{motherPatientId:mother}:{}),...(ref?{noteRef:ref}:{})}});
    if(r.ok){setNote(t.saved);await load();}else setNote(t.refused+serverMessage(r.error,lang));
   }finally{setBusy(false);}
  };

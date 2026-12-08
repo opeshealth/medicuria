@@ -3,7 +3,7 @@ import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useState} from "react";
 import {Check,Clock,Eraser,FilePlus,LogOut,Replace,Upload,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,fmtTime,styles,toneFor,useOf,useLoad,humanize} from "./ui";
-import {call,newKey,UUID_RE} from "../../lib/offline/client";
+import {call,UUID_RE} from "../../lib/offline/client";
 import type {Failure} from "../../lib/offline/client";
 import {enumLabel} from "../../lib/offline/i18n";
 
@@ -33,17 +33,17 @@ export default function OfflineAdmin(){
   if(r.ok){setMsg(done);reload();}else setFail(r);
  };
  const contractWhy=!OP.test(op)||!KEY.test(rec)||!domain.trim()?t("disabled.input"):!num(age,1,43200)?t("ad.ageBounds"):null;
- const create=()=>act(call("POST","contracts",{body:{operationType:op,recordType:rec,ownerDomain:domain.trim(),offlineAllowed:allowed,requiresSafetyGate:gate,mergeable:merge,maxQueueAgeMinutes:Number(age)},key:newKey()}),t("ad.contractDrafted"));
- const decide=(c:Contract,approve:boolean)=>act(call("POST",`contracts/${c.id}/decision`,{body:{expectedVersion:c.version,approve},key:newKey()}),approve?t("ad.contractApproved"):t("ad.contractRejected"));
+ const create=()=>act(call("POST","contracts",{body:{operationType:op,recordType:rec,ownerDomain:domain.trim(),offlineAllowed:allowed,requiresSafetyGate:gate,mergeable:merge,maxQueueAgeMinutes:Number(age)}}),t("ad.contractDrafted"));
+ const decide=(c:Contract,approve:boolean)=>act(call("POST",`contracts/${c.id}/decision`,{body:{expectedVersion:c.version,approve}}),approve?t("ad.contractApproved"):t("ad.contractRejected"));
  const headWhy=!KEY.test(hRec)||!hKey.trim()||!UUID_RE.test(hOwner)||hHash.trim().length<8?t("disabled.input"):null;
- const head=()=>act(call("POST","heads",{body:{recordType:hRec,recordKey:hKey.trim(),ownerRef:hOwner,headHash:hHash.trim()},key:newKey()}),t("ad.headPublished"));
+ const head=()=>act(call("POST","heads",{body:{recordType:hRec,recordKey:hKey.trim(),ownerRef:hOwner,headHash:hHash.trim()}}),t("ad.headPublished"));
  const needDevice=!device?t("disabled.select"):null;
  const renewWhy=needDevice??(!num(minutes,5,1440)?t("ad.minutesBounds"):null);
- const renew=()=>device&&act(call("POST",`devices/${device.id}/session-renewal`,{body:{expectedVersion:device.version,sessionMinutes:Number(minutes)},key:newKey()}),t("ad.renewed"));
- const logout=()=>device&&act(call("POST",`devices/${device.id}/logout`,{body:{},key:newKey()}),t("ad.loggedOut"));
- const erase=()=>device&&act(call("POST",`devices/${device.id}/erase-confirmation`,{body:{},key:newKey()}),t("ad.eraseConfirmed"));
+ const renew=()=>device&&act(call("POST",`devices/${device.id}/session-renewal`,{body:{expectedVersion:device.version,sessionMinutes:Number(minutes)}}),t("ad.renewed"));
+ const logout=()=>device&&act(call("POST",`devices/${device.id}/logout`,{body:{}}),t("ad.loggedOut"));
+ const erase=()=>device&&act(call("POST",`devices/${device.id}/erase-confirmation`,{body:{}}),t("ad.eraseConfirmed"));
  const replaceWhy=needDevice??(!DEVICE_KEY.test(replacementKey)||!UUID_RE.test(newUser)||!label.trim()?t("disabled.input"):!num(minutes,5,1440)||!num(queue,1,5000)?t("ad.minutesBounds"):reason.trim().length<5?t("ad.reasonNeeded"):null);
- const replace=()=>device&&act(call("POST",`devices/${device.id}/replacement`,{body:{expectedVersion:device.version,newDeviceKey:replacementKey,newUser,label:label.trim(),sessionMinutes:Number(minutes),queueLimit:Number(queue),reason:reason.trim()},key:newKey()}),t("ad.replaced"));
+ const replace=()=>device&&act(call("POST",`devices/${device.id}/replacement`,{body:{expectedVersion:device.version,newDeviceKey:replacementKey,newUser,label:label.trim(),sessionMinutes:Number(minutes),queueLimit:Number(queue),reason:reason.trim()}}),t("ad.replaced"));
  return <section className={styles.panel} aria-labelledby="ad-h">
   <h2 id="ad-h">{t("ad.title")}</h2>
   <p className={styles.hint}>{t("ad.intro")}</p>

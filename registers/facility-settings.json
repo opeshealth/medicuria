@@ -1744,6 +1744,156 @@
    "table": "medicuria_reliability.backup_policies",
    "state": "working",
    "clinical": false
+  },
+  {
+   "key": "statistics_payer_categories",
+   "module": "M19",
+   "labelEn": "Statistics category of each third-party payer",
+   "labelFr": "Catégorie statistique de chaque tiers payant",
+   "type": "PAYER_CATEGORIES",
+   "default": [],
+   "allowed": "0 to 80 entries of payer reference (up to 120 characters) and category code (A-Z, 0-9, _; 2 to 40 characters); SELF_PAY, EXEMPTION, CREDIT, UNPAID and THIRD_PARTY_UNMAPPED are reserved",
+   "scope": "facility",
+   "ownerService": "operations-core",
+   "readApi": "GET /api/v1/operations/M19/facility-settings",
+   "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+   "screenId": "M19-S01",
+   "permission": "m19:config",
+   "effect": "immediate",
+   "state": "working",
+   "clinical": false,
+   "basis": "Billing statistics: which hospital payer category each third-party payer counts under. Ships empty, so the figure shows that the hospital must define it.",
+   "web": {
+    "read": "/api/m19/proxy/settings",
+    "valuePath": "settings.key=statistics_payer_categories.value"
+   }
+  },
+  {
+   "key": "statistics_ageing_days",
+   "module": "M19",
+   "labelEn": "Upper limits, in days since issue, of the age bands of what is still owed",
+   "labelFr": "Limites supérieures, en jours depuis l'émission, des tranches d'ancienneté des montants dus",
+   "type": "WHOLE_NUMBERS",
+   "default": [
+    30,
+    60,
+    90
+   ],
+   "min": 1,
+   "max": 3650,
+   "allowed": "1 to 6 strictly increasing whole numbers of days, 1 to 3650",
+   "scope": "facility",
+   "ownerService": "operations-core",
+   "readApi": "GET /api/v1/operations/M19/facility-settings",
+   "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+   "screenId": "M19-S01",
+   "permission": "m19:config",
+   "effect": "immediate",
+   "state": "working",
+   "clinical": false,
+   "basis": "Billing statistics: debt ageing bands. Industry default 30/60/90 days, the value fixed in code before; unchanged until an administrator saves another one.",
+   "web": {
+    "read": "/api/m19/proxy/settings",
+    "valuePath": "settings.key=statistics_ageing_days.value"
+   }
+  },
+  {
+   "key": "cash_denominations",
+   "module": "M19",
+   "labelEn": "Notes and coins counted at the cash desk, in the smallest currency unit",
+   "labelFr": "Billets et pièces comptés à la caisse, dans la plus petite unité monétaire",
+   "type": "AMOUNTS",
+   "default": null,
+   "min": 1,
+   "max": 1000000000000,
+   "allowed": "1 to 12 different positive whole amounts in minor units",
+   "scope": "facility",
+   "ownerService": "operations-core",
+   "readApi": "GET /api/v1/operations/M19/facility-settings",
+   "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+   "screenId": "M19-S01",
+   "permission": "m19:config",
+   "effect": "immediate",
+   "state": "working",
+   "clinical": false,
+   "basis": "Cash counting at shift close. Ships with no value: nothing is assumed about the hospital's currency until an administrator saves its notes and coins.",
+   "web": {
+    "read": "/api/m19/proxy/settings",
+    "valuePath": "settings.key=cash_denominations.value"
+   }
+  },
+  {
+   "key": "currency_display_names",
+   "module": "M19",
+   "labelEn": "Name shown for each currency code on screens and printouts",
+   "labelFr": "Nom affiché pour chaque code de devise à l'écran et sur les impressions",
+   "type": "CODES",
+   "default": [],
+   "allowed": "1 to 40 entries of ISO 4217 currency code (3 capital letters) with an English and a French name",
+   "scope": "facility",
+   "ownerService": "operations-core",
+   "readApi": "GET /api/v1/operations/M19/facility-settings",
+   "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+   "screenId": "M19-S01",
+   "permission": "m19:config",
+   "effect": "immediate",
+   "state": "working",
+   "clinical": false,
+   "basis": "How the hospital names its money (for example the ISO code XAF shown as FCFA), on billing screens and printed invoices and receipts, in the language of the screen or print. Ships empty: a currency with no entry is shown by its ISO 4217 code.",
+   "web": {
+    "read": "/api/m19/proxy/settings",
+    "valuePath": "settings.key=currency_display_names.value"
+   }
+  },
+  {
+   "key": "charge_capture_overlap_minutes",
+   "module": "M19",
+   "labelEn": "Minutes of earlier activity re-read by each charge capture run, so a service recorded late is still billed",
+   "labelFr": "Minutes d'activité antérieure relues à chaque capture des prestations, pour facturer une prestation enregistrée en retard",
+   "type": "INTEGER",
+   "default": 15,
+   "scope": "facility",
+   "ownerService": "operations-core",
+   "readApi": "GET /api/v1/operations/M19/facility-settings",
+   "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+   "screenId": "M19-S01",
+   "permission": "m19:config",
+   "effect": "immediate",
+   "state": "working",
+   "clinical": false,
+   "basis": "Value fixed in code before (15 minutes). Capture is idempotent, so a wider window only re-reads; it can be widened, never narrowed below 15.",
+   "web": {
+    "read": "/api/m19/proxy/settings",
+    "valuePath": "settings.key=charge_capture_overlap_minutes.value"
+   },
+   "min": 15,
+   "max": 1440,
+   "allowed": "Whole number of minutes, 15 to 1440"
+  },
+  {
+   "key": "patient_name_refresh_minutes",
+   "module": "M19",
+   "labelEn": "Minutes before a patient name shown on the cashier work lists is read again from registration",
+   "labelFr": "Minutes avant qu'un nom de patient affiché sur les listes de la caisse soit relu depuis l'enregistrement",
+   "type": "INTEGER",
+   "default": 15,
+   "scope": "facility",
+   "ownerService": "operations-core",
+   "readApi": "GET /api/v1/operations/M19/facility-settings",
+   "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+   "screenId": "M19-S01",
+   "permission": "m19:config",
+   "effect": "immediate",
+   "state": "working",
+   "clinical": false,
+   "basis": "Value fixed in code before (15 minutes); unchanged until an administrator saves another one.",
+   "web": {
+    "read": "/api/m19/proxy/settings",
+    "valuePath": "settings.key=patient_name_refresh_minutes.value"
+   },
+   "min": 1,
+   "max": 1440,
+   "allowed": "Whole number of minutes, 1 to 1440"
   }
  ]
 }

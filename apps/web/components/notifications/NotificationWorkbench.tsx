@@ -1,4 +1,6 @@
 "use client";
+import {serverMessage} from "../../lib/clinical/server-message";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import {stateWord} from "../reliability/state-words";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -63,9 +65,12 @@ async function api<T>(method:"GET"|"POST"|"PUT",path:string,body?:unknown,query?
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();Object.entries(query||{}).forEach(([k,v])=>qs.set(k,String(v)));
  const headers:Record<string,string>={Accept:"application/json"};
- if(method!=="GET"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
+ // SY-12: one Idempotency-Key per intent (same method, address and content) until a definite answer; the proxy forwards it.
+ const intent=requestIntent(method,path,body??{});
+ if(method!=="GET"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();headers["Idempotency-Key"]=clientIntents.id(intent);}
  try{
   const res=await fetch("/api/operations/proxy/"+path+(qs.size?"?"+qs.toString():""),{method,headers,credentials:"same-origin",cache:"no-store",body:method!=="GET"?JSON.stringify(body??{}):undefined});
+  if(method!=="GET")clientIntents.settle(intent,res.status);
   if(res.status===204)return {ok:true,data:undefined as T,status:204};
   let v:unknown;try{v=await res.json();}catch{return {ok:false,error:"invalid_response",status:503};}
   if(res.ok)return {ok:true,data:v as T,status:res.status};
@@ -118,7 +123,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(busy)return;setBusy(true);setNotice("");
   try{
    const r=await api<T>(method,path,body);
-   if(!r.ok){setNotice(t.refused+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){setNotice(t.refused+serverMessage(r.error,lang));return;}
    setNotice(after?after(r.data):t.ok);if(screen!=="M37-S03")await load();if(sel)await pick(sel);
   }finally{setBusy(false);}
  };
@@ -135,9 +140,10 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(busy||!checkedIds.length)return;
   setBusy(true);setNotice("");
   try{
-   const res=await Promise.allSettled(checkedIds.map(id=>api("POST","connectors/M37/"+id+"/acknowledge")));
-   const okCount=res.filter(x=>x.status==="fulfilled"&&x.value.ok).length;
-   const failCount=res.length-okCount;
+   // Audit SY-12: one acknowledgement at a time, so a long selection never floods the service; acknowledging twice changes nothing.
+   let okCount=0;
+   for(const id of checkedIds){const r=await api("POST","connectors/M37/"+id+"/acknowledge");if(r.ok)okCount++;}
+   const failCount=checkedIds.length-okCount;
    setNotice(failCount===0?`${t.batchDone}: ${okCount}`:`${okCount} ${t.batchPartial}: ${failCount}`);
    if(okCount>0)await load();
   }finally{setBusy(false);}
@@ -161,7 +167,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   try{
    const r=await api<{revision:number}>("PUT","connectors/M37/settings",{internalEnabled:cfg.internal,emailEnabled:cfg.email,smsEnabled:cfg.sms,pushEnabled:cfg.push,
     defaultLocale:cfg.locale,ackWindowMinutes:cfg.ack,receiptWaitMinutes:cfg.receipt,expectedRevision:cfg.revision});
-   if(!r.ok){setNotice(t.refused+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){setNotice(t.refused+serverMessage(r.error,lang));return;}
    setNotice(t.ok);await loadSettings();
   }finally{setBusy(false);}
  };

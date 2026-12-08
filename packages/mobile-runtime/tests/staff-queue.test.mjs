@@ -218,7 +218,7 @@ test("a slow device view cannot overwrite a newer one", async () => {
  a.device.view = () => new Promise(r => { release = r; }); await a.emit();
  a.device.view = async () => ({ ...a.view, rows: [{ seq: 1, operationType: "note.add", recordType: "note", state: "QUEUED" }] }); await a.emit();
  release({ ...a.view, rows: [] }); await a.ui.settle();
- assert.ok(a.ui.text().includes("note.add · note"));
+ assert.ok(a.ui.text().includes("Note add · Note"), "the newer view is shown, in words (audit W10-06)");
 });
 
 for (const [tab, path, field] of [["S03", "conflicts", "kind"], ["S04", "transfers", "fromOwner"], ["S05", "reconciliations", "reviewer"]])

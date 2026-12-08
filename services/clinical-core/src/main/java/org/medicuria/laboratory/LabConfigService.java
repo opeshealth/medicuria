@@ -151,6 +151,8 @@ public final class LabConfigService {
    }
    var panel = r.getArray("required_analytes");
    if (panel != null) m.put("requiredAnalytes", Arrays.asList((String[]) panel.getArray()));
+   // The proposer cannot activate or reject their own proposal (enforced on review); the flag lets the screen not offer it.
+   m.put("proposedByMe", a.actorId().toString().equals(m.get("proposedBy")));
    return m;
   }, kind));
  }

@@ -6,6 +6,7 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {FileText,Search,FilterX,ChevronLeft,ChevronRight,Printer,ShieldAlert,Library,Monitor,Workflow,Blocks,LayoutGrid} from "lucide-react";
 import type {PrintTemplate} from "./registry";
 import "./library.css";
+import {DocumentsEntryPoint} from "../../documents/DocumentsEntryPoint";
 
 type Props={templates:PrintTemplate[]};
 const PER_PAGE=24;
@@ -119,6 +120,7 @@ export default function PrintLibraryClient({templates}:Props){
     <strong>{domains.length}</strong><span>{c.serviceGroups}</span>
    </div>
   </header>
+  <DocumentsEntryPoint lang={lang==="fr"?"fr":"en"}/>
   <div className="syn-library-links">
    <Link href="/hospital-documents"><Library className="icon-md" aria-hidden="true"/>{c.reconciled}</Link>
    <Link href="/ui/catalog"><Monitor className="icon-md" aria-hidden="true"/>{c.catalog}</Link>

@@ -1,9 +1,11 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {bff,reason,uuid} from "../../lib/clinical-bff";
 import {ATTRIBUTE_KINDS,EMPTY_FORM,activeCodes,attributeBody,describe,searchBody,type AttributeForm,type AttributeItem,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -58,7 +60,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
  useEffect(()=>{const guard=(event:MouseEvent)=>{if((!dirtyRef.current&&!pendingCommand.current)||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element)?.closest?.("a[href]") as HTMLAnchorElement|null;if(!anchor||anchor.target==="_blank"||anchor.hasAttribute("download"))return;const target=new URL(anchor.href,location.href),current=new URL(location.href);if(!["http:","https:"].includes(target.protocol)||target.href===current.href||(target.origin===current.origin&&target.pathname===current.pathname&&target.search===current.search))return;event.preventDefault();event.stopPropagation();requestLeave(()=>window.location.assign(target.href));};document.addEventListener("click",guard,true);return()=>document.removeEventListener("click",guard,true);},[requestLeave]);
  const set=(k:keyof AttributeForm)=>(v:string)=>{if(!ready||pendingCommand.current)return;setNotice("");setF(s=>({...s,[k]:v}));};
  const available=activeCodes(codes,f.kind),needsCode=f.kind==="IDENTIFIER"||f.kind==="CONTACT";
- const commandId=(route:string,body:object)=>{const key=JSON.stringify({route,body});if(command.current?.key!==key)command.current={key,id:crypto.randomUUID()};return command.current.id;};
+ const commandId=(route:string,body:object)=>{const key=JSON.stringify({route,body});if(command.current?.key!==key)command.current={key,id:uuidV4()};return command.current.id;};
  const add=async():Promise<boolean>=>{
   if(!editable||!ready||pendingCommand.current)return false;
   const payload=attributeBody(f,codes,"");if(!payload){setNotice(t.invalid);return false;}
@@ -134,7 +136,7 @@ export function PatientSearchForm({lang,onPick}:{lang:Lang;onPick:(id:string)=>v
   <h3>{t.searchTitle}</h3><p className={styles.muted}>{t.searchNote}</p>
   <div className={styles.grid}><Text id="sr-name" label={t.name} value={name} onChange={setName}/><Text id="sr-dob" label={t.dob} value={dob} onChange={setDob}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run()}><Search className={ps.icon} size={20} aria-hidden="true"/>{t.search}</button></div>
-  <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><code>{h.patientId.slice(0,8)}</code> · {stateLabel(h.identityStatus,lang)} · r{h.revision} <button className={act.secondary} type="button" onClick={()=>onPick(h.patientId)}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.select}</button></li>)}</ul>)}</div>
+  <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><HitName id={h.patientId} lang={lang}/> · {stateLabel(h.identityStatus,lang)} · r{h.revision} <button className={act.secondary} type="button" onClick={()=>onPick(h.patientId)}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.select}</button></li>)}</ul>)}</div>
  </div>;
 }
 export function AttributeCodeGovernance({lang}:{lang:Lang}){
@@ -146,7 +148,7 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
  const post=async(route:string,body:object)=>{
   if(!reason.test(g.reasonCode)){setNotice(t.invalid);return;}
   setBusy(true);setNotice("");
-  try{const r=await bff("registry","POST",route,{body:{commandId:crypto.randomUUID(),reasonCode:g.reasonCode,...body}});
+  try{const r=await bff("registry","POST",route,{body:{commandId:uuidV4(),reasonCode:g.reasonCode,...body}});
    setNotice(r.ok?t.saved:t.refused+serverMessage(r.error,lang));if(r.ok)await load();
   }finally{setBusy(false);}
  };
@@ -167,3 +169,6 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void post("attribute-codes",{codeKind:g.codeKind,code:g.code,labelEn:g.labelEn,labelFr:g.labelFr,issuerRequired:g.issuerRequired})}><Send className={ps.icon} size={20} aria-hidden="true"/>{t.propose}</button></div>
  </div>;
 }
+
+/** A search hit by name and record number (never an identifier fragment). */
+function HitName({id,lang}:{id:string;lang:"en"|"fr"}){const who=usePatientIdentities([id]);return <>{patientLabel(who[id],lang)}</>;}

@@ -1,5 +1,6 @@
 // Browser wiring of the M38 device SDK to the existing same-origin proxy and the existing operations sign-in (P03/OIDC).
 // No tokens are handled here: the HttpOnly cookie travels with same-origin requests; the SDK only sees fetch + the CSRF value.
+import {uuidV4} from "../uuid.ts";
 import {ContractCache,DurableQueue,Diagnostics,EncryptedStore,IdbKeyVault,IdbStore,KeyManager,LeaderElector,SyncEngine,Transport,redactedExport,applyLockPolicy,DEFAULT_DEVICE_POLICY,SyncScheduler,DEFAULT_SCHEDULER,verifyBinding} from "../../../../packages/offline-device-sdk/src/index.ts";
 import {discardEntry} from "./queue-actions";
 import type {DeviceBinding,Session} from "../../../../packages/offline-device-sdk/src/index.ts";
@@ -42,7 +43,7 @@ export async function openDevice(binding:DeviceBinding,session:()=>Session|null,
  const enc=new EncryptedStore(plain,km);
  const queue=new DurableQueue(enc,()=>Date.now());
  const diag=new Diagnostics(onLog);
- const tabId=globalThis.crypto.randomUUID();
+ const tabId=uuidV4();
  const engine=new SyncEngine({store:enc,plain,km,queue,transport:new Transport({fetch:(u,i)=>fetch(u,i),csrf}),cache:new ContractCache(),binding,session,clock:()=>Date.now(),
   rng:Math.random,diag,leader:new LeaderElector(plain,()=>Date.now(),tabId),online:()=>navigator.onLine});
  const locks=(navigator as Navigator&{locks?:{request:unknown}}).locks;

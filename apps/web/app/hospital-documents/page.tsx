@@ -4,6 +4,13 @@ import {DOCUMENT_CATALOG} from "../ui/printables/registry";
 import UnifiedHospitalDocuments from "./UnifiedHospitalDocuments";
 import fieldLibrary from "../../../../registers/hospital-document-field-library.json";
 import type {UnifiedDocumentItem} from "./UnifiedHospitalDocuments";
+import printFr from "../../components/print-marks/print-fr.json";
+
+/** The French title of a catalogue template: its own, when it really differs from the English, else the reviewed print translation; empty when neither exists. */
+function frenchTitle(en:string,fr:string|undefined):string{
+ if(fr&&fr!==en)return fr;
+ return (printFr as Record<string,string>)[en]??"";
+}
 
 function buildCombinedItems():UnifiedDocumentItem[]{
  const groups:Record<string,{title:string}>=fieldLibrary.fieldGroups;
@@ -23,7 +30,7 @@ function buildCombinedItems():UnifiedDocumentItem[]{
    byId.set(t.id,{...match,sources:["structured-form","pdf-sample"],alternateHref:link});
   }else{
    byId.set(t.id,{
-    id:t.id,title:t.title,titleFr:"",module:t.module,department:t.module,
+    id:t.id,title:t.title,titleFr:frenchTitle(t.title,t.titleFr),module:t.module,department:t.module,
     kind:groups[t.groupKeys[0]]?.title??"Document",
     sources:["pdf-sample"],href:link,
     canonical:Boolean(t.canonicalPrintCode),fields:t.groupKeys.length

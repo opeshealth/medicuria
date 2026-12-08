@@ -1,6 +1,16 @@
 import type {Language} from "./model";
 
 const en = {
+  sectionSummary: "Key facts", notReported: "Not reported", detail: "Details",
+  factComponents: "Infrastructure components", factCapabilities: "Deployment capabilities", factMissing: "Missing deployment components",
+  factCpus: "Logical CPUs", factMemoryTotal: "Memory installed", factMemoryFree: "Memory available", factOs: "Operating system", factArchitecture: "Architecture",
+  factServices: "Application services", factWithMigrations: "Services with database migrations", factDatabases: "Services with a database", factMigrations: "Database migrations",
+  factReplication: "Replication status", factReplicationLag: "Replication lag (bytes)", factHa: "High availability status", factStorage: "Disks and file systems",
+  factBackups: "Backup status", factRestoreVerified: "Last verified restoration", factPorts: "Network ports declared", factServicesWithPorts: "Services exposing ports",
+  factGates: "Release gates", factGatesOpen: "Release gates still open", factProductionRelease: "Hospital production release", factCertificates: "Certificates",
+  factOidcServices: "Services using hospital sign-in (OIDC)", factKeyCustody: "Key custody", factVersion: "Installed version", factJdk: "Production Java runtime",
+  factOperations: "Operations recorded", factOperationsFailed: "Failed operations", factChecks: "Checks run", factChecksFailed: "Failed checks",
+  factAuthorized: "Production authorized", factBlockers: "Acceptance blockers", factLimitations: "Known limitations", factProfile: "Deployment profile", factCommissioned: "Commissioned",
   advancedConfiguration: "Advanced deployment JSON",
   structuredConfigurationHelp: "Enter the approved settings below. All fields share the same versioned configuration and saved draft.",
   requiredValue: "Enter a value for this required field.",
@@ -84,6 +94,16 @@ const en = {
   cancelConfirmTitle: "Request operation cancellation?", cancelConfirmBody: "This requests cancellation of the selected infrastructure operation on the local agent. In-flight steps settle safely before halting.", cancelConfirmAction: "Confirm cancellation", openWizard: "Open installation wizard", filterSection: "Filter visible records", filterOperations: "Filter operations by ID, kind, or state", nestedEntries: "items", downloadLogs: "Download Logs", operationInProgress: "Operation in progress", validationPassed: "Validation passed", validationWarning: "Validation completed with warnings", validationFailed: "Validation failed", validationPassedCount: "passed", validationWarningCount: "warnings", validationFailedCount: "failed", configSearchLabel: "Search configuration keys or settings", configSearchPlaceholder: "Filter by key or value (e.g. hostname, postgresql, tls)", configSearchMatches: "matches", configSearchNoMatches: "No matching keys or settings found.", configSearchPrev: "Previous match", configSearchNext: "Next match", configSearchClear: "Clear search", configSearchLine: "Line"
 };
 const fr: Record<keyof typeof en, string> = {
+  sectionSummary: "Faits essentiels", notReported: "Non communiqué", detail: "Détails",
+  factComponents: "Composants d’infrastructure", factCapabilities: "Capacités de déploiement", factMissing: "Composants de déploiement manquants",
+  factCpus: "Processeurs logiques", factMemoryTotal: "Mémoire installée", factMemoryFree: "Mémoire disponible", factOs: "Système d’exploitation", factArchitecture: "Architecture",
+  factServices: "Services applicatifs", factWithMigrations: "Services avec migrations de base de données", factDatabases: "Services avec une base de données", factMigrations: "Migrations de base de données",
+  factReplication: "État de la réplication", factReplicationLag: "Retard de réplication (octets)", factHa: "État de la haute disponibilité", factStorage: "Disques et systèmes de fichiers",
+  factBackups: "État des sauvegardes", factRestoreVerified: "Dernière restauration vérifiée", factPorts: "Ports réseau déclarés", factServicesWithPorts: "Services exposant des ports",
+  factGates: "Contrôles de mise en production", factGatesOpen: "Contrôles encore ouverts", factProductionRelease: "Mise en production hospitalière", factCertificates: "Certificats",
+  factOidcServices: "Services utilisant la connexion hospitalière (OIDC)", factKeyCustody: "Garde des clés", factVersion: "Version installée", factJdk: "Environnement Java de production",
+  factOperations: "Opérations enregistrées", factOperationsFailed: "Opérations en échec", factChecks: "Vérifications exécutées", factChecksFailed: "Vérifications en échec",
+  factAuthorized: "Production autorisée", factBlockers: "Blocages d’acceptation", factLimitations: "Limites connues", factProfile: "Profil de déploiement", factCommissioned: "Mis en service",
   advancedConfiguration: "Configuration JSON avancée",
   structuredConfigurationHelp: "Saisissez les paramètres approuvés ci-dessous. Tous les champs partagent la même configuration versionnée et le même brouillon enregistré.",
   requiredValue: "Renseignez ce champ obligatoire.",

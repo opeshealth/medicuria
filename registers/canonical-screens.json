@@ -2282,6 +2282,18 @@
       "path": "/workforce/clinical/M19-S07"
     },
     {
+      "id": "M19-S08",
+      "module": "M19",
+      "name": "Prices and billing setup",
+      "en": "Prices and billing setup",
+      "fr": "Tarifs et paramètres de facturation",
+      "layout": "L",
+      "data_input_groups": "currencies, charge codes, tariff prices, tax rates, payment types, print templates",
+      "primary_action": "Propose a change",
+      "slug": "billing/prices-and-billing-setup",
+      "path": "/workforce/clinical/M19-S08"
+    },
+    {
       "id": "M20-S01",
       "module": "M20",
       "name": "Payer eligibility review",
@@ -2352,6 +2364,18 @@
       "primary_action": "Open record",
       "slug": "insurance/claim-appeal-and-settlement",
       "path": "/workforce/clinical/M20-S06"
+    },
+    {
+      "id": "M20-S07",
+      "module": "M20",
+      "name": "Insurance payers and plans",
+      "en": "Insurance payers and plans",
+      "fr": "Assureurs et régimes d'assurance",
+      "layout": "L",
+      "data_input_groups": "payers, plans, coverage rules, status",
+      "primary_action": "Add a payer",
+      "slug": "insurance/payers-and-plans",
+      "path": "/workforce/clinical/M20-S07"
     },
     {
       "id": "M24-S01",
@@ -5524,6 +5548,18 @@
       "path": "/workforce/clinical/M19-S07"
     },
     {
+      "id": "M19-S08",
+      "module": "M19",
+      "name": "Prices and billing setup",
+      "en": "Prices and billing setup",
+      "fr": "Tarifs et paramètres de facturation",
+      "layout": "L",
+      "data_input_groups": "currencies, charge codes, tariff prices, tax rates, payment types, print templates",
+      "primary_action": "Propose a change",
+      "slug": "billing/prices-and-billing-setup",
+      "path": "/workforce/clinical/M19-S08"
+    },
+    {
       "id": "M20-S01",
       "module": "M20",
       "name": "Payer eligibility review",
@@ -5594,6 +5630,18 @@
       "primary_action": "Open record",
       "slug": "insurance/claim-appeal-and-settlement",
       "path": "/workforce/clinical/M20-S06"
+    },
+    {
+      "id": "M20-S07",
+      "module": "M20",
+      "name": "Insurance payers and plans",
+      "en": "Insurance payers and plans",
+      "fr": "Assureurs et régimes d'assurance",
+      "layout": "L",
+      "data_input_groups": "payers, plans, coverage rules, status",
+      "primary_action": "Add a payer",
+      "slug": "insurance/payers-and-plans",
+      "path": "/workforce/clinical/M20-S07"
     },
     {
       "id": "M24-S01",
@@ -8765,6 +8813,18 @@
       "slug": "billing/cashier-shift-reconciliation",
       "path": "/workforce/clinical/M19-S07"
     },
+    "M19-S08": {
+      "id": "M19-S08",
+      "module": "M19",
+      "name": "Prices and billing setup",
+      "en": "Prices and billing setup",
+      "fr": "Tarifs et paramètres de facturation",
+      "layout": "L",
+      "data_input_groups": "currencies, charge codes, tariff prices, tax rates, payment types, print templates",
+      "primary_action": "Propose a change",
+      "slug": "billing/prices-and-billing-setup",
+      "path": "/workforce/clinical/M19-S08"
+    },
     "M20-S01": {
       "id": "M20-S01",
       "module": "M20",
@@ -8836,6 +8896,18 @@
       "primary_action": "Open record",
       "slug": "insurance/claim-appeal-and-settlement",
       "path": "/workforce/clinical/M20-S06"
+    },
+    "M20-S07": {
+      "id": "M20-S07",
+      "module": "M20",
+      "name": "Insurance payers and plans",
+      "en": "Insurance payers and plans",
+      "fr": "Assureurs et régimes d'assurance",
+      "layout": "L",
+      "data_input_groups": "payers, plans, coverage rules, status",
+      "primary_action": "Add a payer",
+      "slug": "insurance/payers-and-plans",
+      "path": "/workforce/clinical/M20-S07"
     },
     "M24-S01": {
       "id": "M24-S01",

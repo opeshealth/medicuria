@@ -44,7 +44,7 @@ def spec_routes():
 def java_field_sets():
     sets = set()
     for req, opt in re.findall(r'allow\((?:b|body),Set\.of\(([^)]*)\),Set\.of\(([^)]*)\)\)', JAVA):
-        f = lambda t: frozenset(re.findall(r'"([A-Za-z]+)"', t))
+        f = lambda t: frozenset(re.findall(r'"([A-Za-z][A-Za-z0-9]*)"', t))  # field names may end in a unit digit (dapGyCm2)
         sets.add((f(req), f(opt)))
     return sets
 

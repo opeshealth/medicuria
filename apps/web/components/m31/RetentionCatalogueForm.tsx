@@ -1,8 +1,10 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {Archive,Check,Save} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {OperationsError,call,message} from "./TemplateFrame";
+import {OperationsError,call,callOnce,message} from "./TemplateFrame";
 import {retentionFields} from "../../lib/m31/retention";
 import {UnreadList} from "../app-shell/ListRead";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
@@ -28,17 +30,17 @@ export function RetentionCatalogueForm({lang}:{lang:"en"|"fr"}){
  const t=text[lang];
  const [items,setItems]=useState<Item[]>([]),[f,setF]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [read,setRead]=useState<{status:number;code:string}|"reading"|"ok">("reading");
- const load=useCallback(async()=>{try{const all=await call<Item[]>("M31/items");setItems(all.filter(i=>i.recordType==="RETENTION_CODE"));setRead("ok");}catch(e){setRead({status:e instanceof OperationsError?e.status:0,code:message(e)});setNotice(message(e));}},[]);
+ const load=useCallback(async()=>{try{const all=await call<Item[]>("M31/items");setItems(all.filter(i=>i.recordType==="RETENTION_CODE"));setRead("ok");}catch(e){setRead({status:e instanceof OperationsError?e.status:0,code:e instanceof Error?e.message:""});setNotice(message(e));}},[]);
  useEffect(()=>{void load();},[load]);
- const run=async(work:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setNotice("");try{await work();setNotice(t.ok);await load();}catch(e){setNotice(message(e));}finally{setBusy(false);}};
+ const run=async(work:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setNotice("");try{await work();setNotice(t.ok);await load();}catch(e){setNotice(message(e,lang));}finally{setBusy(false);}};
  const create=()=>{
   const fields=retentionFields(f);
   if(!fields){setNotice(t.invalid);return;}
-  void run(()=>call("M31/items",{method:"POST",body:{recordType:"RETENTION_CODE",fields,commandId:crypto.randomUUID()}}));
+  void run(()=>callOnce("M31/items",{method:"POST",body:{recordType:"RETENTION_CODE",fields,commandId:uuidV4()}}));
  };
  const step=(i:Item)=>{const action=NEXT[i.status];if(!action)return;
   const keep=action==="RETIRE"?{}:{retentionCode:i.fields.retentionCode,retentionPeriodMonths:i.fields.retentionPeriodMonths,reviewBasisRef:i.fields.reviewBasisRef};
-  void run(()=>call("M31/items/"+i.id+"/transitions",{method:"POST",body:{action,expectedVersion:i.version,commandId:crypto.randomUUID(),fields:keep}}));};
+  void run(()=>callOnce("M31/items/"+i.id+"/transitions",{method:"POST",body:{action,expectedVersion:i.version,commandId:uuidV4(),fields:keep}}));};
  const set=(k:string)=>(e:{target:{value:string}})=>setF(x=>({...x,[k]:e.target.value}));
  const label={APPROVE:t.approve,PUBLISH:t.publish,RETIRE:t.retire};
  return <section className={styles.opsPanel} aria-labelledby="m31-retention-h">
@@ -57,6 +59,6 @@ export function RetentionCatalogueForm({lang}:{lang:"en"|"fr"}){
   {read!=="ok"?<UnreadList failure={read==="reading"?null:read} reading={read==="reading"}/>:items.length===0?<p>{t.none}</p>:<div className={styles.opsTableWrap}><table className={styles.opsTable}>
    <thead><tr><th scope="col">{t.code}</th><th scope="col">{t.months}</th><th scope="col">{t.basis}</th><th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
    <tbody>{items.map(i=><tr key={i.id}><td>{String(i.fields.retentionCode??"")}</td><td>{String(i.fields.retentionPeriodMonths??"")}</td><td>{String(i.fields.reviewBasisRef??"")}</td>
-    <td>{t.states[i.status]??(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(i.status??"").replace(/_/g," ").toLowerCase())}</td><td>{NEXT[i.status]&&<button type="button" className={actions.secondary} disabled={busy} onClick={()=>step(i)}>{i.status==="PUBLISHED"?<Archive aria-hidden="true"/>:<Check aria-hidden="true"/>}{label[NEXT[i.status]]}</button>}</td></tr>)}</tbody></table></div>}
+    <td>{t.states[i.status]??stateLabel(i.status,lang)}</td><td>{NEXT[i.status]&&<button type="button" className={actions.secondary} disabled={busy} onClick={()=>step(i)}>{i.status==="PUBLISHED"?<Archive aria-hidden="true"/>:<Check aria-hidden="true"/>}{label[NEXT[i.status]]}</button>}</td></tr>)}</tbody></table></div>}
  </section>;
 }

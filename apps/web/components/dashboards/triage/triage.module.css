@@ -41,7 +41,7 @@
 .queueSearch{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--control-border);border-radius:var(--radius-sm);background:var(--surface);min-width:min(100%,240px);flex:0 1 320px}
 .queueSearch:focus-within{border-color:var(--focus);outline:2px solid var(--focus);outline-offset:1px}
 .queueSearch svg{width:18px;height:18px;color:var(--muted);flex-shrink:0;fill:none}
-.queueSearch input{border:0;background:transparent;font:inherit;font-size:.9375rem;color:var(--text);width:100%;min-width:0;min-height:42px;outline:none}
+.queueSearch input{border:0;background:transparent;font:inherit;font-size:.9375rem;color:var(--text);width:100%;min-width:0;min-height:calc(var(--control-height) - 2px);outline:none}
 
 /* Worklist 8/12, side panels 4/12 on wide screens; stacked below. */
 .board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
@@ -61,7 +61,7 @@
 .waitValue[data-tone="urgent"]{color:var(--danger);font-weight:700}
 
 .expandRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:12px}
-.expandBtn{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer}
+.expandBtn{display:inline-flex;align-items:center;min-height:var(--control-height);padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer}
 .expandBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
 .expandBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
@@ -81,7 +81,7 @@
 .stagePipeline{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;margin-bottom:14px;border:1px solid var(--border);border-radius:6px;background:var(--subtle)}
 .stageHeading{font-size:.8125rem;font-weight:600;color:var(--muted)}
 .stageList{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.stageBtn,.stageBtnActive,.stageClear{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border-radius:6px;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.stageBtn,.stageBtnActive,.stageClear{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:4px 10px;border-radius:6px;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .stageBtn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text)}
 .stageBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
 .stageBtn strong,.stageBtnActive strong{font-variant-numeric:tabular-nums}
@@ -101,7 +101,7 @@
 
 /* Direct per-row clinical handoff buttons. */
 .rowActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.chipPrimary,.chipUrgent,.chipAction{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:4px 10px;border-radius:6px;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.chipPrimary,.chipUrgent,.chipAction{display:inline-flex;align-items:center;gap:5px;min-height:var(--control-height);padding:4px 10px;border-radius:6px;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap}
 .chipPrimary{border:1px solid var(--navy);background:var(--navy);color:var(--surface)}
 .chipPrimary:hover{background:var(--nav-hover)}
 .chipUrgent{border:1px solid var(--danger);background:var(--danger);color:var(--surface)}
@@ -122,5 +122,6 @@
 .edCardMeta dd{margin:2px 0 0;font-size:.875rem;font-weight:600;font-variant-numeric:tabular-nums}
 
 @media(forced-colors:active){.note,.warn,.flowMetric,.stageBtn,.stageBtnActive,.chipPrimary,.chipUrgent,.chipAction,.edCard,.strip[data-hot]{border-color:CanvasText}}
-@media(max-width:767px){.side section{padding:16px}.chipPrimary,.chipUrgent,.chipAction,.viewBtn,.viewBtnActive{min-height:48px}}
+@media(max-width:767px){.side section{padding:16px}}
+@media(max-width:767px),(pointer:coarse){.chipPrimary,.chipUrgent,.chipAction,.viewBtn,.viewBtnActive,.expandBtn,.stageBtn,.stageBtnActive,.stageClear{min-height:48px}}
 

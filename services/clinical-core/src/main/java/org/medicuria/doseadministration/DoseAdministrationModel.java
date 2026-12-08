@@ -43,9 +43,17 @@ public final class DoseAdministrationModel {
  /** The reviewed, versioned policy. Every field is required: there is no default for any of them. */
  public record Policy(int version,List<String> requiredSafetyInputIds,Set<String> identityMethods,Set<String> manualIdentityMethods,Set<String> doseUnitSystems,Set<String> routeSystems,Set<String> siteSystems,
                       long checkValidSeconds,long earlyToleranceSeconds,long lateToleranceSeconds,long lateEntryAfterSeconds,Set<String> witnessRequiredFlags,boolean correctionWitnessRequired,
-                      Set<String> requiredPrivilegeCodes,Map<String,Set<String>> reasonCodes,Set<String> escalationRequiredOutcomes,String downtimeProcedureRef){}
+                      Set<String> requiredPrivilegeCodes,Map<String,Set<String>> reasonCodes,Set<String> escalationRequiredOutcomes,String downtimeProcedureRef,Map<String,Map<String,String>> labels){
+  public Policy(int version,List<String> requiredSafetyInputIds,Set<String> identityMethods,Set<String> manualIdentityMethods,Set<String> doseUnitSystems,Set<String> routeSystems,Set<String> siteSystems,
+                long checkValidSeconds,long earlyToleranceSeconds,long lateToleranceSeconds,long lateEntryAfterSeconds,Set<String> witnessRequiredFlags,boolean correctionWitnessRequired,
+                Set<String> requiredPrivilegeCodes,Map<String,Set<String>> reasonCodes,Set<String> escalationRequiredOutcomes,String downtimeProcedureRef){
+   this(version,requiredSafetyInputIds,identityMethods,manualIdentityMethods,doseUnitSystems,routeSystems,siteSystems,checkValidSeconds,earlyToleranceSeconds,lateToleranceSeconds,lateEntryAfterSeconds,witnessRequiredFlags,correctionWitnessRequired,requiredPrivilegeCodes,reasonCodes,escalationRequiredOutcomes,downtimeProcedureRef,Map.of());
+  }
+ }
  private static final Set<String> POLICY_KEYS=Set.of("requiredSafetyInputIds","identityMethods","manualIdentityMethods","doseUnitSystems","routeSystems","siteSystems","checkValidSeconds","earlyToleranceSeconds","lateToleranceSeconds","lateEntryAfterSeconds","witnessRequiredFlags","correctionWitnessRequired","requiredPrivilegeCodes","reasonCodes","escalationRequiredOutcomes","downtimeProcedureRef");
  private static final Set<String> REASON_KEYS=Set.of("OMITTED","REFUSED","HELD","CORRECTION","LATE");
+ /** Optional, part of the reviewed policy: the staff-facing wording of each identity method and reason code, {"CODE":{"en":"...","fr":"..."}}. A code without wording is shown as its code. */
+ static final String LABELS="labels";
 
  private static SafetyRefused bad(){return new SafetyRefused("invalid_policy");}
  private static LinkedHashSet<String> strings(Object o,Pattern p,int min,int max){
@@ -57,7 +65,9 @@ public final class DoseAdministrationModel {
  private static long seconds(Object o,long min){if(!(o instanceof Long v)||v<min||v>31536000L)throw bad();return v;}
  /** Shape validation only. Meaning belongs to the clinical content owner. */
  public static Policy parsePolicy(int version,Map<String,Object> p){
-  if(p==null||!p.keySet().equals(POLICY_KEYS))throw bad();
+  if(p==null)throw bad();
+  Set<String> keys=new HashSet<>(p.keySet());keys.remove(LABELS);
+  if(!keys.equals(POLICY_KEYS))throw bad();
   var inputs=strings(p.get("requiredSafetyInputIds"),INPUT,1,64);
   var ids=strings(p.get("identityMethods"),TOKEN,1,16);
   var manual=strings(p.get("manualIdentityMethods"),TOKEN,0,16);
@@ -74,6 +84,17 @@ public final class DoseAdministrationModel {
   if(!NOT_GIVEN.containsAll(esc))throw bad();
   Object dt=p.get("downtimeProcedureRef");
   if(dt!=null&&!(dt instanceof String s&&REF.matcher(s).matches()))throw bad();
-  return new Policy(version,List.copyOf(inputs),ids,manual,units,routes,sites,valid,early,late,lateEntry,flags,cw,priv,reasons,esc,(String)dt);
+  Map<String,Map<String,String>> labels=new LinkedHashMap<>();
+  if(p.containsKey(LABELS)){
+   if(!(p.get(LABELS) instanceof Map<?,?> lm)||lm.size()>400)throw bad();
+   for(var e:lm.entrySet()){
+    if(!(e.getKey() instanceof String code)||!REASON.matcher(code).matches()&&!TOKEN.matcher(code).matches())throw bad();
+    if(!(e.getValue() instanceof Map<?,?> t)||!t.keySet().equals(Set.of("en","fr")))throw bad();
+    Map<String,String> pair=new LinkedHashMap<>();
+    for(String l:List.of("en","fr")){if(!(t.get(l) instanceof String w)||w.isBlank()||w.length()>120||w.chars().anyMatch(ch->ch<32||ch==127||ch=='<'||ch=='>'))throw bad();pair.put(l,w.strip());}
+    labels.put(code,pair);
+   }
+  }
+  return new Policy(version,List.copyOf(inputs),ids,manual,units,routes,sites,valid,early,late,lateEntry,flags,cw,priv,reasons,esc,(String)dt,Map.copyOf(labels));
  }
 }

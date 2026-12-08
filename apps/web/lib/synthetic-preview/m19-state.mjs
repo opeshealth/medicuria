@@ -106,7 +106,7 @@ function registerIssuedDocument(st, {docNumber, docCode, title, counterparty, am
     currency: currency || "XAF",
     issuedAt,
     issuerName: issuerName || "Hôpital Universitaire Saint-Raphaël",
-    issuerTaxId: issuerTaxId || "NIF M092614482011A · RCCM CM-DLA-2021-B-412",
+    issuerTaxId: issuerTaxId || "NIF P092614482011A · RCCM CM-DLA-2021-B-412",
     status,
     copyNo: Math.max(Number(copyNo || 1), Number(existing?.copyNo || 1)),
     signature,
@@ -225,10 +225,10 @@ function buildInitialState() {
   ];
 
   const printTemplates = [
-    {templateId: makeUuid("pt000001", 1), docCode: "P11", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF M092614482011A · RCCM CM-DLA-2021-B-412", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "RCP-26", footerText: "Merci pour votre confiance — Document comptable SYSCOHADA", legalNoticeText: "Exonéré de TVA sur actes médicaux (CGI Art. 128)", status: "ACTIVE"},
-    {templateId: makeUuid("pt000002", 2), docCode: "P10", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF M092614482011A · RCCM CM-DLA-2021-B-412", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "INV-2026", footerText: "Règlement par espèces, Mobile Money ou virement BICEC", legalNoticeText: "Facture normalisée SYSCOHADA", status: "ACTIVE"},
-    {templateId: makeUuid("pt000003", 3), docCode: "DOC-M19-03", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF M092614482011A", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "Z-CAISSE", footerText: "Contrôle contradictoire fin de poste", legalNoticeText: "Audit caisse SYSCOHADA", status: "ACTIVE"},
-    {templateId: makeUuid("pt000004", 4), docCode: "DOC-M19-05", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF M092614482011A · RCCM CM-DLA-2021-B-412", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "DEP-2026", footerText: "Acompte / Provision hospitalisation (Compte OHADA 4191)", legalNoticeText: "Imputable sur facture intermédiaire ou de sortie", status: "ACTIVE"},
+    {templateId: makeUuid("pt000001", 1), docCode: "P11", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF P092614482011A · RCCM CM-DLA-2021-B-412", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "RCP-26", footerText: "Merci pour votre confiance — Document comptable SYSCOHADA", legalNoticeText: "Exonéré de TVA sur actes médicaux (CGI Art. 128)", status: "ACTIVE"},
+    {templateId: makeUuid("pt000002", 2), docCode: "P10", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF P092614482011A · RCCM CM-DLA-2021-B-412", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "INV-2026", footerText: "Règlement par espèces, Mobile Money ou virement BICEC", legalNoticeText: "Facture normalisée SYSCOHADA", status: "ACTIVE"},
+    {templateId: makeUuid("pt000003", 3), docCode: "DOC-M19-03", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF P092614482011A", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "Z-CAISSE", footerText: "Contrôle contradictoire fin de poste", legalNoticeText: "Audit caisse SYSCOHADA", status: "ACTIVE"},
+    {templateId: makeUuid("pt000004", 4), docCode: "DOC-M19-05", locale: "fr", issuerName: "Hôpital Universitaire Saint-Raphaël", issuerTaxId: "NIF P092614482011A · RCCM CM-DLA-2021-B-412", issuerAddress: "Boulevard de la République, Akwa, Douala", seriesLabel: "DEP-2026", footerText: "Acompte / Provision hospitalisation (Compte OHADA 4191)", legalNoticeText: "Imputable sur facture intermédiaire ou de sortie", status: "ACTIVE"},
   ];
 
   const accounts = [
@@ -1149,7 +1149,7 @@ function renderHtmlPrint({title, subtitle, docNumber, docCode, signature, qrData
       <div class="brand">
         <h1>${escapeHtml(issuer?.issuerName || "Hôpital Universitaire Saint-Raphaël")}</h1>
         <div class="muted">${escapeHtml(issuer?.issuerAddress || "Boulevard de la République, Akwa, Douala")}</div>
-        <div class="muted">${escapeHtml(issuer?.issuerTaxId || "NIF M092614482011A · RCCM CM-DLA-2021-B-412")}</div>
+        <div class="muted">${escapeHtml(issuer?.issuerTaxId || "NIF P092614482011A · RCCM CM-DLA-2021-B-412")}</div>
       </div>
       <div class="doc-title">
         <div class="badge">${official ? "DOCUMENT OFFICIEL" : "APERÇU"}${duplicate ? ` · DUPLICATA #${copyNo}` : ` · EXEMPLAIRE #${copyNo}`}</div>
@@ -1171,7 +1171,7 @@ function renderHtmlPrint({title, subtitle, docNumber, docCode, signature, qrData
         <div>${escapeHtml(issuer?.legalNoticeText || "Vérification d'authenticité en ligne via /verify")}</div>
       </div>
       <div style="text-align:right">
-        <div><strong>N° Doc:</strong> ${escapeHtml(docNumber || "—")} (${escapeHtml(docCode || "M19")})</div>
+        <div><strong>N° Doc:</strong> ${escapeHtml(docNumber || "—")} (${escapeHtml(docCode || "—")})</div>
         ${signature ? `<div><strong>Code vérif.:</strong> ${escapeHtml(signature)}</div>` : ""}
       </div>
     </div>

@@ -71,8 +71,8 @@ public class BillingPrintService {
  public List<Map<String,Object>> templates(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT template_id AS \"templateId\",doc_code AS \"docCode\",locale,issuer_name AS \"issuerName\",issuer_tax_id AS \"issuerTaxId\",issuer_address AS \"issuerAddress\","+
-   "series_label AS \"seriesLabel\",footer_text AS \"footerText\",legal_notice_text AS \"legalNoticeText\",status,created_by AS \"createdBy\",approved_by AS \"approvedBy\" "+
-   "FROM medicuria_operations.m19_print_templates WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,template_id LIMIT 200",a.cell(),a.facility()));
+   "series_label AS \"seriesLabel\",footer_text AS \"footerText\",legal_notice_text AS \"legalNoticeText\",status,created_by AS \"createdBy\",approved_by AS \"approvedBy\",(created_by=?) AS \"proposedByMe\" "+
+   "FROM medicuria_operations.m19_print_templates WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,template_id LIMIT 200",a.actor(),a.cell(),a.facility()));
  }
  private Map<String,Object> template(OperationWorkflow.Actor a,UUID id){
   List<Map<String,Object>> r=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_print_templates WHERE cell_id=? AND facility_id=? AND template_id=? FOR UPDATE",a.cell(),a.facility(),id);
@@ -356,6 +356,36 @@ public class BillingPrintService {
    "ORDER BY generated_at DESC,document_id LIMIT 200",a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId));
  }
 
+ /**
+  * Staff check of a printed copy: the document number on the paper is the stored copy's id and the verification code is the first 16
+  * characters of its SHA-256 content digest (both are printed and carried in the QR code). With no document number, the most recent copies.
+  * Only the copy's own facts are returned (kind, copy number, when, digest); no patient detail. A code shorter than 16 characters is not accepted.
+  */
+ public Map<String,Object> verify(OperationWorkflow.Actor a,String doc,String code){
+  a.require("m19:read");
+  if(doc==null||doc.isBlank()){
+   return core.scoped(a,()->Map.of("recent",core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",source_type AS \"sourceType\",copy_no AS \"copyNo\",official,"+
+    "upper(substr(content_digest,1,16)) AS \"verificationCode\",generated_at AS \"generatedAt\" FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? "+
+    "ORDER BY generated_at DESC,document_id LIMIT 20",a.cell(),a.facility())));
+  }
+  UUID id;
+  try{id=UUID.fromString(doc.strip());}catch(IllegalArgumentException e){throw BillingException.bad("invalid_document_number");}
+  String sig=code==null||code.isBlank()?null:code.strip().toLowerCase(Locale.ROOT);
+  if(sig!=null&&!sig.matches("[0-9a-f]{16,64}"))throw BillingException.bad("invalid_signature");
+  return core.scoped(a,()->{
+   List<Map<String,Object>> r=core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",source_type AS \"sourceType\",copy_no AS \"copyNo\",official,"+
+    "content_digest AS \"contentDigest\",generated_at AS \"generatedAt\" FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? AND document_id=?",a.cell(),a.facility(),id);
+   Map<String,Object> out=new LinkedHashMap<>();
+   if(r.isEmpty()){out.put("status","NOT_FOUND");out.put("documentId",id.toString());return out;}
+   out.putAll(r.getFirst());
+   String digest=((String)out.get("contentDigest")).trim();
+   out.put("verificationCode",digest.substring(0,16).toUpperCase(Locale.ROOT));
+   out.put("duplicate",((Number)out.get("copyNo")).intValue()>1);
+   out.put("status",sig==null?"FOUND":digest.startsWith(sig)?"VALID":"MISMATCH");
+   return out;
+  });
+ }
+
  private long sumLong(String sql,OperationWorkflow.Actor a,Object key){
   Long v=core.jdbc.queryForObject(sql,Long.class,a.cell(),a.facility(),key);return v==null?0:v;
  }
@@ -368,7 +398,9 @@ public class BillingPrintService {
   boolean official=t.get("template_id")!=null;
   int copy=(int)(prior==null?0:prior)+1;
   UUID id=UUID.randomUUID();
-  String html=PrintRender.html(docCode,locale,t,snapshot,copy,digits,currency);
+  // The hospital's own name for each currency (governed setting, M19 currency_display_names), in the language of this print; the ISO code otherwise.
+  Map<String,String> names=PrintRender.currencyNames(org.medicuria.operations.FacilitySettings.stored(core.jdbc,a.cell(),a.facility(),"M19","currency_display_names"),locale);
+  String html=PrintRender.html(docCode,locale,t,snapshot,copy,digits,currency,names);
   String digest=BillingCore.sha(html);
   core.jdbc.update("INSERT INTO medicuria_operations.m19_print_documents(cell_id,facility_id,document_id,doc_code,locale,source_type,source_id,copy_no,template_id,official,period_from,period_until,snapshot,body_html,content_digest,generated_by) "+
    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?)",a.cell(),a.facility(),id,docCode,locale,sourceType,sourceId,copy,t.get("template_id"),official,from,until,core.encode(snapshot),html,digest,a.actor());
@@ -420,8 +452,19 @@ public class BillingPrintService {
    if(minor==null)return "";
    return new BigDecimal(java.math.BigInteger.valueOf(((Number)minor).longValue()),digits).toPlainString()+" "+cur;
   }
-  static String html(String code,String loc,Map<String,Object> t,Map<String,Object> s,int copy,int dg,String cur){
+  /** Code to display name in the print's language, from the stored {@code currency_display_names} value; empty when the hospital set none. */
+  static Map<String,String> currencyNames(Object stored,String loc){
+   Map<String,String> out=new HashMap<>();
+   if(!(stored instanceof List<?> l))return out;
+   String k="fr".equals(loc)?"fr":"en";
+   for(Object o:l)if(o instanceof Map<?,?> m&&m.get("code") instanceof String c&&m.get(k) instanceof String n&&!n.isBlank())out.put(c,n);
+   return out;
+  }
+  private static String shown(Map<String,String> names,Object code){String c=code==null?"":String.valueOf(code).trim();return names.getOrDefault(c,c);}
+  static String html(String code,String loc,Map<String,Object> t,Map<String,Object> s,int copy,int dg,String cur){return html(code,loc,t,s,copy,dg,cur,Map.of());}
+  static String html(String code,String loc,Map<String,Object> t,Map<String,Object> s,int copy,int dg,String cur,Map<String,String> names){
    int i="fr".equals(loc)?1:0;
+   cur=cur==null||cur.isEmpty()?cur:shown(names,cur);
    java.util.function.Function<String,String> l=k->esc(L.get(k)[i]);
    StringBuilder h=new StringBuilder();
    h.append("<!doctype html><html lang=\"").append(loc).append("\"><head><meta charset=\"utf-8\"><title>").append(l.apply(code)).append("</title></head><body>");
@@ -506,17 +549,17 @@ public class BillingPrintService {
     case "DOC-M19-09"->{
      kv(h,l,"period",s.get("periodFrom")+" / "+s.get("periodUntil"));
      h.append("<section><h2>").append(l.apply("payments")).append("</h2><table><thead><tr><th>Cur.</th><th>").append(l.apply("tender")).append("</th><th>").append(l.apply("count")).append("</th><th>").append(l.apply("amount")).append("</th></tr></thead><tbody>");
-     for(Map<String,Object> r:rows(s.get("paymentsByTender")))h.append("<tr><td>").append(esc(r.get("currency"))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(r,"total_minor"))).append("</td></tr>");
+     for(Map<String,Object> r:rows(s.get("paymentsByTender")))h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(names,r,"total_minor"))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("refunds")).append("</h2><table><tbody>");
-     for(Map<String,Object> r:rows(s.get("refunds")))h.append("<tr><td>").append(esc(r.get("currency"))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(r,"total_minor"))).append("</td></tr>");
+     for(Map<String,Object> r:rows(s.get("refunds")))h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(names,r,"total_minor"))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("invoicesIssued")).append("</h2><table><tbody>");
-     for(Map<String,Object> r:rows(s.get("invoicesIssued")))h.append("<tr><td>").append(esc(r.get("currency"))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(r,"total_minor"))).append("</td></tr>");
+     for(Map<String,Object> r:rows(s.get("invoicesIssued")))h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(rowMoney(names,r,"total_minor"))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("netByCurrency")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("netByCurrency")))
-      h.append("<tr><td>").append(esc(r.get("currency"))).append("</td><td>").append(esc(rowMoney(r,"paidMinor"))).append("</td><td>").append(esc(rowMoney(r,"refundedMinor"))).append("</td><td>").append(esc(rowMoney(r,"netMinor"))).append("</td></tr>");
+      h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(rowMoney(names,r,"paidMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"refundedMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"netMinor"))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("shifts")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("shifts")))
-      h.append("<tr><td>").append(esc(shortRef(r.get("shift_id")))).append("</td><td>").append(esc(shortRef(r.get("cashier_id")))).append("</td><td>").append(esc(r.get("status"))).append("</td><td>").append(esc(rowMoney(r,"variance_minor"))).append("</td></tr>");
+      h.append("<tr><td>").append(esc(shortRef(r.get("shift_id")))).append("</td><td>").append(esc(shortRef(r.get("cashier_id")))).append("</td><td>").append(esc(r.get("status"))).append("</td><td>").append(esc(rowMoney(names,r,"variance_minor"))).append("</td></tr>");
      h.append("</tbody></table>");
      if(Boolean.TRUE.equals(s.get("shiftsTruncated")))h.append("<p>").append(l.apply("truncated")).append("</p>");
      h.append("</section>");
@@ -547,9 +590,9 @@ public class BillingPrintService {
    h.append("</article></body></html>");
    return h.toString();
   }
-  private static String rowMoney(Map<String,Object> r,String key){
+  private static String rowMoney(Map<String,String> names,Map<String,Object> r,String key){
    Object v=r.get(key);if(v==null)return "";
-   return money(v,((Number)r.get("minorDigits")).intValue(),String.valueOf(r.get("currency")));
+   return money(v,((Number)r.get("minorDigits")).intValue(),shown(names,r.get("currency")));
   }
   @SuppressWarnings("unchecked") private static List<Map<String,Object>> rows(Object o){return o==null?List.of():(List<Map<String,Object>>)o;}
   private static final Set<String> REF_KEYS=Set.of("cashier","closedBy","requestedBy","decidedBy","settledBy","shift","journal");

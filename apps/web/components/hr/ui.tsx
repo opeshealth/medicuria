@@ -15,13 +15,20 @@ import styles from "./hr.module.css";
 import {errorKey,safetyLabel,translate} from "../../lib/hr/i18n";
 import type {Key,Lang} from "../../lib/hr/i18n";
 import {call} from "../../lib/hr/client";
+import {notAllowedReason,useCapabilities,type Capabilities} from "../ui/ActionButton";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 
 type Ask=ReturnType<typeof useConfirmDialog>["ask"];
 type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean;
  /** The name of the member of staff behind a recorded action; null when no one has acted yet. Never an identifier. */
- who:(id:string|null|undefined)=>string|null;ask:Ask};
-const HrContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,who:()=>null,ask:()=>Promise.resolve(false)});
+ who:(id:string|null|undefined)=>string|null;ask:Ask;caps:Capabilities};
+const HrContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,who:()=>null,ask:()=>Promise.resolve(false),caps:{phase:"unknown",can:()=>null}});
+/** The M24 actions the HR screens offer. A button the person's role cannot use is disabled with that reason before any click. */
+export const M24={staffManage:"m24:staff_manage",staffApprove:"m24:staff_approve",contractManage:"m24:contract_manage",contractApprove:"m24:contract_approve",
+ rosterManage:"m24:roster_manage",rosterReview:"m24:roster_review",overtimeAuthorize:"m24:overtime_authorize",attendanceCapture:"m24:attendance_capture",
+ attendanceReview:"m24:attendance_review",leaveRequest:"m24:leave_request",leaveDecide:"m24:leave_decide",rulesManage:"m24:rules_manage",rulesApprove:"m24:rules_approve",
+ payrollPrepare:"m24:payroll_prepare",payrollApprove:"m24:payroll_approve",paymentInstruct:"m24:payment_instruct",paymentConfirm:"m24:payment_confirm",reconcile:"m24:reconcile",exportRun:"m24:export"} as const;
+const M24_ASKED=Object.values(M24);
 export function useHr(){return useContext(HrContext);}
 
 export type HrScreen="M24-S01"|"M24-S02"|"M24-S03"|"M24-S04"|"M24-S05"|"M24-S06";
@@ -32,6 +39,7 @@ export function HrFrame({screen,intro,children}:{screen:HrScreen;intro:Key;child
  useFacilityProfile();
  const staff=useStaffNames();
  const {ask,dialog}=useConfirmDialog(lang);
+ const caps=useCapabilities("hr",M24_ASKED);
  const [online,setOnline]=useState(true);
  useEffect(()=>{
   setOnline(navigator.onLine);
@@ -49,7 +57,7 @@ export function HrFrame({screen,intro,children}:{screen:HrScreen;intro:Key;child
  const change=(value:string)=>{
   const next:Lang=value==="fr"?"fr":"en";setLang(next);
  };
- return <HrContext.Provider value={{lang,t,online,who,ask}}>
+ return <HrContext.Provider value={{lang,t,online,who,ask,caps}}>
   <section className={styles.page} aria-labelledby="hr-heading" lang={lang} data-screen-id={screen}>
    <div className={styles.head}>
     <div><h1 id="hr-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{t(intro)}</p></div>
@@ -170,9 +178,10 @@ export function Pager({page,size,total,onPage}:{page:number;size:number;total:nu
 }
 /** A button that is either wired to an action or disabled WITH a visible reason. `confirmFor` names the person or record the action
  * commits to and asks in a dialog first. One primary per form or view; everything else is secondary. */
-export function ActionButton({label,icon:Icon,onClick,reason,tone="secondary",busy,confirmFor}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean;confirmFor?:string}){
- const {online,t,lang,ask}=useHr();
- const why=reason??(!online?t("disabled.offline"):null);
+export function ActionButton({label,icon:Icon,onClick,reason,tone="secondary",busy,confirmFor,need}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean;confirmFor?:string;
+ /** The M24 permission this action needs: without it the button is disabled with that reason. */need?:string}){
+ const {online,t,lang,ask,caps}=useHr();
+ const why=caps.can(need)===false?notAllowedReason(lang):reason??(!online?t("disabled.offline"):null);
  const id=`why-${label.replace(/\W+/g,"-")}`;
  const act=async()=>{
   if(confirmFor&&!(await ask({title:label,message:lang==="fr"?`${label} : ${confirmFor}. Confirmez pour continuer.`:`${label}: ${confirmFor}. Confirm to continue.`,confirmLabel:label,tone:tone==="danger"?"danger":"primary"})))return;

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {readFileSync,readdirSync,statSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
+import {RECORD_PAGES} from "../apps/web/components/record-detail/detail-routes.mjs";
 
 const root=fileURLToPath(new URL("../",import.meta.url));
 const read=p=>readFileSync(join(root,p),"utf8");
@@ -205,6 +206,14 @@ test("pages that take an identifier in their address only render behind a readab
  for(const file of dynamic){
   if(programme.test(file))continue;
   if(Object.hasOwn(rewritten,file)){if(rewritten[file]!=="workstation")assert.ok(config.includes(rewritten[file]+":"),file);continue;}
+  // A one-record page sits under its work area's readable address; the record reference is the only variable part and the
+  // server guard rejects a malformed one before anything renders or is read (components/record-detail/guard.ts).
+  const record=Object.entries(RECORD_PAGES).find(([,page])=>file==="apps/web/app"+page.base+"/"+file.split("/").at(-2)+"/page.tsx");
+  if(record){
+   assert.doesNotMatch(record[1].base,/(?:^|\/)(?:M\d{2}|P\d{2}|G-S\d{2})(?:\/|$)/i,file);
+   assert.ok(read(file).includes("guardRecordPage(\""+record[0]+"\","),file+" must check the record reference first");
+   continue;
+  }
   // Every other identifier page is a saved-link entry: it must do nothing but redirect to the readable address.
   const source=read(file);
   assert.match(source,/redirect\(screenPath\(/,file+" must only redirect to the readable address");

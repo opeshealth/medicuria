@@ -2229,6 +2229,190 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "An inclusive period end becomes the exclusive start of the next calendar day in the facility time zone; calendar arithmetic, not a hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "currency",
+   "text": "EUR",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 116,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "duration",
+   "text": "maxCoverageDays: 90",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "hospital_name",
+   "text": "Hôpital Universitaire",
+   "count": 6,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "amountMinor = 10000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "amountMinor: 120000",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "amountMinor: 150000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "amountMinor: 220000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "amountMinor: 250000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "amountMinor: 45000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 140000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 15000",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 20000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 25000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 35000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 4500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 45000",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 5000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 55000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 65000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 8000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 9500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "price",
+   "text": "unitPriceMinor: 95000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
   }
  ]
 }

@@ -67,7 +67,7 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   UUID p=fx.patient();m.assess(p);
   var in=new OrderInput(p,UUID.randomUUID(),entry,1,"routine",new Quantity(DOSE,UNITS,"U1"),new Coding(ROUTES,"R1"),new Coding("urn:synthetic:frequencies","F1"),false,null,new Quantity(new BigDecimal("10"),UNITS,"U1"),null,"Synthetic indication",null);
   UUID order=UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),in,fx.now).get("orderId"));
-  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,fx.now);
+  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,"SCREENING_NOT_CONFIGURED",null,fx.now);
   return new Authorized(order,((Long)z.get("version")).intValue(),p);
  }
  @SuppressWarnings("unchecked") private UUID issue(Authorized o,int plusHours){
@@ -132,7 +132,7 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   var in=new OrderInput(p,UUID.randomUUID(),entry,1,"routine",new Quantity(DOSE,UNITS,"U1"),new Coding(ROUTES,"R1"),new Coding("urn:synthetic:frequencies","F1"),false,null,new Quantity(new BigDecimal("10"),UNITS,"U1"),null,"Synthetic indication",null);
   UUID order=UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),in,fx.now).get("orderId"));
   var chk=fx.who(Set.of("medication:facility","medication:order:check","medication:read"));orders(chk).independentCheck(chk,UUID.randomUUID(),order,1,fx.now);
-  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,fx.now);
+  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,"SCREENING_NOT_CONFIGURED",null,fx.now);
   var o=new Authorized(order,((Long)z.get("version")).intValue(),p);UUID dose=issue(o,0);var a=m.nurse();
   List<DoseOrder> due=fx.inTx(a,c->adapter.dueDoses(c,a,p));
   assertEquals(1,due.size());var d=due.get(0);

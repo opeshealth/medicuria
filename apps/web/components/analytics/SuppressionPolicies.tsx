@@ -2,7 +2,7 @@
 import {Check,Send,X} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,styles,toneFor,useAn,useLoad} from "./ui";
-import {call,newKey} from "../../lib/analytics/client";
+import {call} from "../../lib/analytics/client";
 import type {Failure,Page} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
 
@@ -26,12 +26,12 @@ export default function SuppressionPolicies(){
   if(r.ok){setMsg(done);list.reload();}else setFail(r);
  };
  const createWhy=!domain?t("disabled.input"):!intIn(cellFloor,1,1000)||!intIn(facilities,2,1000)?t("sp.bounds"):gov.trim().length<3?t("disabled.input"):null;
- const create=()=>act(call("POST","suppression-policies",{body:{domain,minCellFloor:Number(cellFloor),minFacilities:Number(facilities),governanceRef:gov.trim()},key:newKey()}),t("sp.proposed"));
+ const create=()=>act(call("POST","suppression-policies",{body:{domain,minCellFloor:Number(cellFloor),minFacilities:Number(facilities),governanceRef:gov.trim()}}),t("sp.proposed"));
  const rejectWhy=reason.trim().length<3?t("disabled.input"):null;
  const confirm=()=>{
   if(!pending)return;const p=pending.policy;
-  if(pending.kind==="approve")return act(call("POST",`suppression-policies/${p.id}/decision`,{body:{expectedVersion:p.version,approve:true},key:newKey()}),t("sp.approved"));
-  return act(call("POST",`suppression-policies/${p.id}/decision`,{body:{expectedVersion:p.version,approve:false,note:reason.trim()},key:newKey()}),t("sp.rejected"));
+  if(pending.kind==="approve")return act(call("POST",`suppression-policies/${p.id}/decision`,{body:{expectedVersion:p.version,approve:true}}),t("sp.approved"));
+  return act(call("POST",`suppression-policies/${p.id}/decision`,{body:{expectedVersion:p.version,approve:false,note:reason.trim()}}),t("sp.rejected"));
  };
  return <section className={styles.panel} aria-labelledby="sp-h">
   <h2 id="sp-h">{t("sp.title")}</h2>

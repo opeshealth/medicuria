@@ -3,8 +3,6 @@ import jsQR from "jsqr";
 import {Camera,CheckCircle2,QrCode,Search,ShieldAlert,ShieldX,Upload,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {call} from "../../lib/m19/client";
-import {formatMinor} from "../../lib/m19/format";
-import {decimalsFor} from "../../lib/m19/amount";
 import {styles,useBilling,useBillingFlow} from "./ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -15,7 +13,7 @@ const L = {
     title: "Official Document & QR Code Authenticity Verification",
     subtitle: "Scan a printed Medicuria QR code (camera or image upload) or enter the Document Number and Verification Code to verify authenticity.",
     docLabel: "Document Number",
-    docPlaceholder: "e.g. RCP-26-410, INV-2026-0812, AV-2026-0901",
+    docPlaceholder: "Document number printed on the paper",
     sigLabel: "Verification Code (optional)",
     sigPlaceholder: "e.g. A1B2C3D4E5F60708",
     verifyBtn: "Verify document",
@@ -29,6 +27,7 @@ const L = {
     statusCancelled: "CANCELLED / VOIDED",
     statusMismatch: "SIGNATURE MISMATCH",
     statusNotFound: "DOCUMENT NOT FOUND",
+    statusFound: "DOCUMENT ON RECORD — enter the verification code to check it",
     docType: "Document code",
     issuer: "Issuing institution",
     counterparty: "Patient / Counterparty",
@@ -45,7 +44,7 @@ const L = {
     title: "Vérification d'authenticité des documents officiels & QR",
     subtitle: "Scannez le QR code du document imprimé (caméra ou image) ou saisissez le numéro de document et le code de vérification.",
     docLabel: "Numéro de document",
-    docPlaceholder: "ex. RCP-26-410, INV-2026-0812, AV-2026-0901",
+    docPlaceholder: "Numéro de document imprimé sur le papier",
     sigLabel: "Code de vérification (facultatif)",
     sigPlaceholder: "ex. A1B2C3D4E5F60708",
     verifyBtn: "Vérifier le document",
@@ -59,6 +58,7 @@ const L = {
     statusCancelled: "DOCUMENT ANNULÉ",
     statusMismatch: "SIGNATURE INVALIDE",
     statusNotFound: "DOCUMENT INTROUVABLE",
+    statusFound: "DOCUMENT ENREGISTRÉ — saisissez le code de vérification pour le contrôler",
     docType: "Type de document",
     issuer: "Établissement émetteur",
     counterparty: "Patient / Tiers",
@@ -89,6 +89,23 @@ export function parseQrPayload(raw: string): {doc: string; sig: string} {
     return {doc: (d || "").trim().toUpperCase(), sig: (s || "").trim().toUpperCase()};
   }
   return {doc: txt.toUpperCase(), sig: ""};
+}
+
+/** The service's answer in the shape this panel shows: document number = stored copy id, verification code = first 16 digest characters. */
+export function normalizeVerify(raw: VerifyResult | null | undefined): VerifyResult | null {
+  if (!raw || typeof raw !== "object") return null;
+  const status = raw.status === "MISMATCH" ? "SIGNATURE_MISMATCH" : String(raw.status ?? "NOT_FOUND");
+  return {
+    status,
+    found: status !== "NOT_FOUND",
+    docNumber: String(raw.documentId ?? raw.docNumber ?? ""),
+    docCode: raw.docCode,
+    issuedAt: raw.generatedAt ?? raw.issuedAt,
+    copyNo: raw.copyNo,
+    duplicate: raw.duplicate,
+    signature: String(raw.verificationCode ?? raw.signature ?? ""),
+    sha256: raw.contentDigest ?? raw.sha256,
+  };
 }
 
 export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = ""}: {publicMode?: boolean; initialDoc?: string; initialSig?: string}) {
@@ -142,7 +159,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
             setErr(String(data?.error || "verify_unavailable"));
             setResult(null);
           } else {
-            setResult(data);
+            setResult(normalizeVerify(data));
           }
         } else {
           const r = await call<VerifyResult>("GET", "verify", {
@@ -152,7 +169,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
             setErr(r.code || "verify_unavailable");
             setResult(null);
           } else {
-            setResult(r.data);
+            setResult(normalizeVerify(r.data));
           }
         }
       } catch {
@@ -182,7 +199,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
     const ctl = new AbortController();
     void call<VerifyResult>("GET", "verify", {signal: ctl.signal}).then((r) => {
       if (active && r.ok && Array.isArray(r.data?.recent)) {
-        setRecent(r.data.recent);
+        setRecent((r.data.recent as VerifyResult[]).map((x) => normalizeVerify(x)).filter((x): x is VerifyResult => x !== null));
       }
     });
     return () => {
@@ -273,15 +290,13 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
     }
   };
 
-  const fmtAmt = (minor: number, currency: string) => {
-    const dec = publicMode ? (currency === "XAF" ? 0 : 2) : (decimalsFor(billing.digits, currency) ?? (currency === "XAF" ? 0 : 2));
-    return formatMinor(minor, dec, currency, lang);
-  };
+  // The document kind by its name, never by its catalogue code.
+  const docName = (code: unknown) => billing.t("opt." + String(code ?? ""));
 
   const statusTone =
     result?.status === "VALID"
       ? styles.verifyValid
-      : result?.status === "CANCELLED"
+      : result?.status === "CANCELLED" || result?.status === "FOUND"
         ? styles.verifyWarn
         : result
           ? styles.verifyBad
@@ -294,7 +309,9 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
         ? tx.statusCancelled
         : result?.status === "SIGNATURE_MISMATCH"
           ? tx.statusMismatch
-          : tx.statusNotFound;
+          : result?.status === "FOUND"
+            ? tx.statusFound
+            : tx.statusNotFound;
 
   return (
     <div className={styles.stack}>
@@ -412,29 +429,13 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
                   {result.docNumber}
                 </span>
               </div>
-              {result.qrDataUrl && <img src={result.qrDataUrl} alt={`QR ${result.docNumber}`} className={styles.qrThumb} />}
             </div>
-
-            <p>{result.message}</p>
 
             {result.found && (
               <div className={styles.grid}>
                 <div>
                   <div className={styles.hint}>{tx.docType}</div>
-                  <strong>{result.docCode}</strong> · {result.title}
-                </div>
-                <div>
-                  <div className={styles.hint}>{tx.issuer}</div>
-                  <strong>{result.issuerName}</strong>
-                  <div className={styles.hint}>{result.issuerTaxId}</div>
-                </div>
-                <div>
-                  <div className={styles.hint}>{tx.counterparty}</div>
-                  <strong>{result.counterparty}</strong>
-                </div>
-                <div>
-                  <div className={styles.hint}>{tx.amount}</div>
-                  <strong>{fmtAmt(Number(result.amountMinor || 0), String(result.currency || "XAF"))}</strong>
+                  <strong>{docName(result.docCode)}</strong>
                 </div>
                 <div>
                   <div className={styles.hint}>{tx.issuedAt}</div>
@@ -466,8 +467,6 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
                 <tr>
                   <th scope="col">{tx.docLabel}</th>
                   <th scope="col">{tx.docType}</th>
-                  <th scope="col">{tx.counterparty}</th>
-                  <th scope="col" className={styles.num}>{tx.amount}</th>
                   <th scope="col">{tx.sigLabel}</th>
                   <th scope="col">{tx.quickCheck}</th>
                 </tr>
@@ -476,9 +475,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
                 {recent.map((d) => (
                   <tr key={d.docNumber}>
                     <td><strong>{d.docNumber}</strong></td>
-                    <td>{d.docCode}</td>
-                    <td>{d.counterparty}</td>
-                    <td className={styles.num}>{fmtAmt(Number(d.amountMinor || 0), String(d.currency || "XAF"))}</td>
+                    <td>{docName(d.docCode)}</td>
                     <td className={styles.monoCode}><code>{d.signature}</code></td>
                     <td>
                       <button

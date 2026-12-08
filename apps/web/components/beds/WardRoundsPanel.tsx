@@ -1,15 +1,18 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {Activity,AlertTriangle,CheckCircle2,ClipboardCheck,Clock,FileText,HeartPulse,Pill,RefreshCw,Send} from "lucide-react";
 import Link from "next/link";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime} from "../../lib/facility-profile";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {isEncounterNavigation,setEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff} from "../encounters/patient-handoff";
+import {CareChartLink} from "../care-chart/CareChartLink";
 import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
 import {serverMessage} from "../../lib/clinical/server-message";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import bb from "./bed-board.module.css";
 
 type Locale="en"|"fr";
@@ -87,7 +90,7 @@ const dict={
   bed:"Bed",
   patient:"Patient",
   type:"Type",
-  clinician:"Recorded by",
+  clinician:"Recorded by",painShort:"Pain",staffUnknown:"Staff member",
   time:"Time",
   checks:"Checks",
   summary:"Notes & score",
@@ -125,7 +128,7 @@ const dict={
   bed:"Lit",
   patient:"Patient",
   type:"Type",
-  clinician:"Enregistré par",
+  clinician:"Enregistré par",painShort:"Douleur",staffUnknown:"Membre du personnel",
   time:"Heure",
   checks:"Contrôles",
   summary:"Observations et score",
@@ -174,14 +177,22 @@ export function WardRoundsPanel({
  const [news2Score,setNews2Score]=useState("");
  const [escalationNeeded,setEscalationNeeded]=useState(false);
  const [note,setNote]=useState("");
+ const roundIntent=useRef<Record<string,string>>({});
+ const staff=useStaffDirectory();
 
+ // Fenced by ward: a slow reply for the previous ward is dropped, and the log clears at once when the ward changes.
+ const roundsEpoch=useRef(0);
  const loadRounds=useCallback(async()=>{
-  if(!wardId)return;
+  const epoch=++roundsEpoch.current;
+  if(!wardId){setRounds([]);return;}
   setLoading(true);
   const r=await bff<{rounds:RoundEntry[]}>("beds","GET","rounds/"+wardId);
-  if(r.ok&&Array.isArray(r.data.rounds))setRounds(r.data.rounds);
+  if(epoch!==roundsEpoch.current)return;
+  if(r.ok&&Array.isArray(r.data.rounds))setRounds(r.data.rounds.filter(x=>x.wardId===wardId));
+  else{setRounds([]);setNotice(serverMessage(r.ok?"invalid_response":r.error,lang));}
   setLoading(false);
- },[wardId]);
+ },[wardId,lang]);
+ useEffect(()=>{setRounds([]);},[wardId]);
 
  useEffect(()=>{void loadRounds();},[loadRounds]);
 
@@ -242,11 +253,17 @@ export function WardRoundsPanel({
   }
   setSaving(true);
   setNotice("");
-  const r=await bff<{round:RoundEntry}>("beds","POST","rounds/"+wardId,{
+  // One command id per round being recorded: a retry after a lost reply replays instead of recording the round twice.
+  const intent=[selectedBed.bedId,roundType,JSON.stringify(checks),parsedPain,parsedNews2,escalationNeeded,note.trim()].join("|");
+  const commandId=(roundIntent.current[intent]??=uuidV4());
+  const r=await bff<{roundId:string;replay:boolean}>("beds","POST","rounds/"+wardId,{
+   idempotencyKey:commandId,
    body:{
+    commandId,
     bedId:selectedBed.bedId,
     roundType,
-    checks,
+    checkPain:checks.pain,checkPosition:checks.position,checkToileting:checks.potty,
+    checkPossessions:checks.possessions,checkIvSite:checks.ivSite,checkSkinFalls:checks.skinFalls,
     painScore:parsedPain,
     news2Score:parsedNews2,
     escalationNeeded,
@@ -254,6 +271,7 @@ export function WardRoundsPanel({
    },
   });
   setSaving(false);
+  if(r.ok)delete roundIntent.current[intent];
   if(!r.ok){
    setNotice(serverMessage(r.error,lang));
    return;
@@ -261,7 +279,7 @@ export function WardRoundsPanel({
   setNote("");
   setEscalationNeeded(false);
   setNotice(t.saved);
-  if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
+  if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:ward-rounds-changed"));
   await loadRounds();
   await onRoundRecorded?.();
  };
@@ -317,6 +335,7 @@ export function WardRoundsPanel({
        {bedsideNav("M05-S01",<><FileText size={13} aria-hidden="true"/>{t.chart}</>)}
        {bedsideNav("M06-S01",<><Activity size={13} aria-hidden="true"/>{t.vitals}</>)}
        {bedsideNav("M09-S01",<><Pill size={13} aria-hidden="true"/>{t.mar}</>)}
+       {selectedBed.patientId&&<CareChartLink patient={selectedBed.patientId} encounter={selectedBed.encounterId} lang={lang} className={bb.bedsideChip} iconSize={13}/>}
       </div>
      </div>
      <span className={bb.roundFormMeta}>
@@ -399,12 +418,12 @@ export function WardRoundsPanel({
         <td>{r.patientId?patientLabel(who[r.patientId],lang):"—"}</td>
         <td>{roundTypeLabel(r.roundType)}</td>
         <td className={bb.tabular}><CheckCircle2 size={13} aria-hidden="true"/> {passed}/6</td>
-        <td>{r.recordedBy}</td>
+        <td>{staff.find(r.recordedBy)?.displayName??t.staffUnknown}</td>
         <td>
          <div className={bb.roundLogSummary}>
           <span>{r.note||"—"}</span>
           <span className={bb.roundLogMeta}>
-           {r.painScore!=null?`Pain ${r.painScore}/10`:""}
+           {r.painScore!=null?`${t.painShort} ${r.painScore}/10`:""}
            {r.painScore!=null&&r.news2Score!=null?" · ":""}
            {r.news2Score!=null?`NEWS2 ${r.news2Score}`:""}
            {r.escalationNeeded?` · ${t.escalationBadge}`:""}

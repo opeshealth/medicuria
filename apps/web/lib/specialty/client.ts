@@ -1,3 +1,4 @@
+import {uuidV4} from "../uuid.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
@@ -13,8 +14,8 @@ export type Detail={id:string;patient_ref:string;package_code:string;pathway_id:
  episode_start:string;closure_reason_code:string|null;outcome:string|null;transfer_facility:string|null;
  assessments:Assessment[];followups:Followup[];orderLinks:OrderLink[]};
 export type History={from_status:string;to_status:string;actor_id:string;version:number;occurred_at:string;reason_code:string|null};
-export type Config={packages:{id:string;package_code:string;protocol_ref:string;status:string;version:number}[];
- pathways:{id:string;package_code:string;pathway_code:string;pathway_version:number;label_en:string;label_fr:string;status:string;version:number}[];
+export type Config={packages:{id:string;package_code:string;protocol_ref:string;status:string;version:number;proposed_by?:string|null;approved_by?:string|null}[];
+ pathways:{id:string;package_code:string;pathway_code:string;pathway_version:number;label_en:string;label_fr:string;status:string;version:number;proposed_by?:string|null;approved_by?:string|null}[];
  closureReasons:{code:string;label_en:string;label_fr:string;active:boolean}[]};
 export function sessionMarker(){
  if(typeof document==="undefined")return "";
@@ -28,7 +29,7 @@ export function sessionMarker(){
 export type CommandAttempt=Readonly<{key:string;route:string;body:string;session:string}>;
 /** Keep this exact in-memory attempt through an unknown outcome; never write it to browser storage. */
 export function commandAttempt(route:string,body:unknown):CommandAttempt{
- return Object.freeze({key:crypto.randomUUID(),route,body:JSON.stringify(body),session:sessionMarker()});
+ return Object.freeze({key:uuidV4(),route,body:JSON.stringify(body),session:sessionMarker()});
 }
 export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>;attempt?:CommandAttempt;signal?:AbortSignal}):Promise<Result<T>>{
  const readSession=sessionMarker();

@@ -3,7 +3,7 @@
   "source": "apps/web/lib/app-shell/catalog.json",
   "historicalOnlyRegister": "registers/screen-routes.json",
   "verifiedCount": 0,
-  "expectedCount": 270,
+  "expectedCount": 272,
   "assertion": "SOURCE_ROUTE_INVENTORY_ONLY_NOT_FUNCTIONAL_BROWSER_EVIDENCE",
   "shells": [
     "workforce",
@@ -12,7 +12,7 @@
   ],
   "moduleCount": 40,
   "sharedScreenCount": 12,
-  "moduleScreenCount": 258,
+  "moduleScreenCount": 260,
   "entries": [
     {
       "screenId": "G-S01",
@@ -2295,6 +2295,18 @@
       "legacyCodedHref": "/workforce/clinical/M19-S07"
     },
     {
+      "screenId": "M19-S08",
+      "moduleId": "M19",
+      "shell": "workforce",
+      "href": "/workforce/billing/prices-and-billing-setup",
+      "pathname": "/workforce/billing/prices-and-billing-setup",
+      "taskSelector": null,
+      "legacyHref": "/workforce/revenue/billing?screen=M19-setup",
+      "source": "catalog",
+      "status": "NOT_VERIFIED",
+      "legacyCodedHref": "/workforce/clinical/M19-S08"
+    },
+    {
       "screenId": "M20-S01",
       "moduleId": "M20",
       "shell": "workforce",
@@ -2365,6 +2377,18 @@
       "source": "catalog",
       "status": "NOT_VERIFIED",
       "legacyCodedHref": "/workforce/clinical/M20-S06"
+    },
+    {
+      "screenId": "M20-S07",
+      "moduleId": "M20",
+      "shell": "workforce",
+      "href": "/workforce/insurance/payers-and-plans",
+      "pathname": "/workforce/insurance/payers-and-plans",
+      "taskSelector": null,
+      "legacyHref": "/workforce/insurance/M20-S07",
+      "source": "catalog",
+      "status": "NOT_VERIFIED",
+      "legacyCodedHref": "/workforce/clinical/M20-S07"
     },
     {
       "screenId": "M24-S01",

@@ -1,4 +1,8 @@
-/** Allow-list for the M02 scheduling browser-to-service proxy. Every route and query key is explicitly validated. */
+/**
+ * Allow-list for the M02 scheduling browser-to-service proxy. Every route and every query key is explicitly validated per route.
+ * A signed M01 identity proof may be presented here; proofs from other issuers, the roster feed write side (machine to machine), appointment
+ * overrides (clinical governance) and reminder dispatch (M37 channel) are NOT proxied to browsers.
+ */
 const UUID = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
 
@@ -11,15 +15,14 @@ const GET_ROUTES = [
   `appointments/${UUID}/history`,
   "slots",
   "slots/page",
-  `slots/${UUID}`,
   "waitlist",
   "waitlist/page",
-  `waitlist/${UUID}`,
   "resources",
   "resources/page",
-  `resources/${UUID}`,
   `resources/${UUID}/availability`,
+  // PA-08 roster screen: who is linked to which resource (m02:read).
   "staff-resources",
+  "roster/shifts",
   "facility/settings",
 ].map(re);
 
@@ -32,10 +35,12 @@ const POST_ROUTES = [
   "slots",
   `slots/${UUID}/(?:block|unblock)`,
   "waitlist",
-  `waitlist/${UUID}/(?:offer|accept|expire|cancel)`,
+  `waitlist/${UUID}/(?:offer|accept|expire)`,
   "resources",
   "recurrence-rules",
   "facility/settings",
+  // PA-08: link, move or switch off one staff member's roster link (m02:facility_settings, optimistic version). Shift ingest/revoke stay machine to machine.
+  "staff-resources",
 ].map(re);
 
 export function validSegments(parts: unknown): parts is string[] {
@@ -51,22 +56,73 @@ export function policy(method: "GET" | "POST", route: string): boolean {
   return method === "GET" ? GET_ROUTES.some((r) => r.test(route)) : POST_ROUTES.some((r) => r.test(route));
 }
 
+/** Same check under the name the other proxy policies use. */
+export const allowed = policy;
+
 export function upstreamRoute(route: string): string {
   return "/api/v1/scheduling/" + route;
 }
 
-const ALLOWED_GET = new Set(["limit", "after", "from", "to", "status", "resourceId", "patientRef", "page", "size"]);
+const tables = ["resources", "slots", "appointments", "waitlist", "staff-resources"];
+const pageRoute = re("(?:resources|slots|appointments|waitlist)/page");
+// Single-record reads: the service serves appointments/{id} only (slots, waitlist and resources have no by-id GET).
+const single = re(`appointments/${UUID}`);
+const links = re(`appointments/${UUID}/links`);
+const history = re(`appointments/${UUID}/history`);
+const availability = re(`resources/${UUID}/availability`);
 
-export function scopedQuery(method: "GET" | "POST", search: URLSearchParams): URLSearchParams | null {
-  if (method === "POST") return search.size === 0 ? new URLSearchParams() : null;
-  const out = new URLSearchParams();
-  for (const [k, v] of search.entries()) {
-    if (!ALLOWED_GET.has(k) || v.length > 120 || /[\u0000-\u001f]/.test(v)) return null;
-    if (k === "limit" && (!/^\d{1,3}$/.test(v) || Number(v) < 1 || Number(v) > 200)) return null;
-    out.set(k, v);
-  }
-  return out;
+const limitOk = (v: string) => /^\d{1,3}$/.test(v) && Number(v) >= 1 && Number(v) <= 100;
+const instantOk = (v: string) =>
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/.test(v) && Number.isFinite(Date.parse(v));
+const rules: Record<string, Record<string, (v: string) => boolean>> = {
+  list: {limit: limitOk},
+  page: {limit: limitOk, after: (v) => /^[A-Za-z0-9_-]{20,120}$/.test(v)},
+  availability: {from: instantOk, to: instantOk, limit: limitOk},
+  day: {from: instantOk, to: instantOk, limit: limitOk},
+  roster: {resourceId: (v) => re(UUID).test(v), from: instantOk, to: instantOk, limit: limitOk},
+  history: {limit: limitOk},
+  none: {},
+};
+const required: Record<string, string[]> = {availability:["from","to"],day:["from","to"],roster:["resourceId","from","to"]};
+
+function kindOf(route: string): string | null {
+  if (tables.includes(route)) return "list";
+  if (pageRoute.test(route)) return "page";
+  if (availability.test(route)) return "availability";
+  if (route === "roster/shifts") return "roster";
+  if (route==="appointments/day") return "day";
+  if (history.test(route)) return "history";
+  if (single.test(route) || links.test(route) || route === "facility/settings") return "none";
+  return null;
 }
 
-/** Same check under the name the other proxy policies use. */
-export const allowed = policy;
+/**
+ * Returns the sanitised query for a GET route, or null when any parameter is unknown, repeated or malformed, or a required one is missing.
+ * The appointments-of-the-day read (reception and clinician homes) needs a bounded from/to window and at most 100 rows; no patient filter.
+ */
+export function scopedQuery(route: string, q: URLSearchParams): URLSearchParams | null {
+  const kind = kindOf(route);
+  if (!kind) return null;
+  const keys = [...q.keys()];
+  if (new Set(keys).size !== keys.length) return null;
+  const copy = new URLSearchParams();
+  for (const k of keys) {
+    const check = rules[kind][k];
+    const v = q.get(k)!;
+    if (!check || !check(v)) return null;
+    copy.set(k, v);
+  }
+  if ((required[kind] || []).some((k) => !copy.has(k))) return null;
+  if (kind === "day" || kind === "availability" || kind === "roster") {
+    const from = Date.parse(copy.get("from")!), to = Date.parse(copy.get("to")!);
+    // A day window: the end after the start, and no wider than 31 days.
+    if (!(to > from) || to - from > 31 * 86400000) return null;
+  }
+  return copy;
+}
+
+/** The query for a request: GET routes per the rules above; POST takes no query. */
+export function requestQuery(method: "GET" | "POST", route: string, q: URLSearchParams): URLSearchParams | null {
+  if (method === "POST") return q.size === 0 ? new URLSearchParams() : null;
+  return scopedQuery(route, q);
+}

@@ -92,6 +92,8 @@ public class Api {
  public ResponseEntity<List<Map<String,Object>>> exceptionList(@AuthenticationPrincipal Jwt jwt){return ok(exceptions.list(actor(jwt)));}
  @PostMapping("/exceptions")
  public ResponseEntity<Object> openDiscrepancy(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ExceptionService.Open b,@AuthenticationPrincipal Jwt jwt){return out(exceptions.openDiscrepancy(actor(jwt),key(k),req(b)));}
+ @GetMapping("/exceptions/sweep-status")
+ public ResponseEntity<Map<String,Object>> lastSweep(@AuthenticationPrincipal Jwt jwt){return ok(exceptions.lastSweep(actor(jwt)));}
  @PostMapping("/exceptions/sweep")
  public ResponseEntity<Object> sweep(@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(exceptions.sweep(actor(jwt),key(k)));}
  @PostMapping("/exceptions/{id}/proposal")

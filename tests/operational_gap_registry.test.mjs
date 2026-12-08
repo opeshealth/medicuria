@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>JSON.parse(readFileSync(new URL("../"+p,import.meta.url),"utf8"));
 // Screens registered after the original 261 (fleet configuration, reliability posture and the statistician workspace). The historical registers cover the original 261 only.
-const LATER=new Set(["M39-S06","M40-S07","M28-S21","M28-S22","M28-S23","M28-S24","M28-S25","M28-S26","M28-S27"]);
+const LATER=new Set(["M39-S06","M40-S07","M28-S21","M28-S22","M28-S23","M28-S24","M28-S25","M28-S26","M28-S27","M19-S08","M20-S07"]);
 const canonical=read("registers/canonical-screens.json").screen_register.filter(s=>!LATER.has(s.id));
 const gaps=read("registers/operational-completion-gaps-v1.json");
 const routes=read("registers/screen-routes.json").screens;

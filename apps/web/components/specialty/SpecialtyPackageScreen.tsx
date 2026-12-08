@@ -11,6 +11,7 @@ import {ALL_PACKAGE_SCREENS,KIND,composeRecord,refusal,type PackageScreen} from 
 import styles from "../../app/workforce/specialties/specialties.module.css";
 import clinicalStyles from "./specialty-clinical.module.css";
 import {SpecialtyClinicalPanel} from "./SpecialtyClinicalPanel";
+import {TypedFieldsGate} from "./TypedSpecialtyFields";
 import {RequestFence} from "../../lib/specialty/request-fence";
 import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
@@ -18,6 +19,7 @@ import {Field,FormActions,FormSection} from "../dashboards/kit/Form";
 import {PatientBanner,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {recordNumber} from "../../lib/registry/patient-search";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {handOffEpisode,takeEpisode} from "../../lib/specialty/task-context";
 type Locale="en"|"fr";
@@ -26,7 +28,7 @@ const T={
   dark:"Specialty clinics are not switched on at this hospital. Ask your administrator.",unavailable:"The episodes could not be loaded. Nothing was changed.",tryAgain:"Try again",nameMissing:"Name not available",offline:"This device is offline. Nothing was loaded or sent. Reconnect, then reload this page.",
   no_package:"This programme is not active at this hospital yet. Ask your administrator.",no_episode:"Choose an episode to continue.",closed:"This episode is closed. Nothing more can be recorded on it.",
   treatment_not_started:"Treatment has not started on this episode. Start it first.",start:"Start treatment and follow-up",
-  ASSESSMENT:"Save specialty assessment",TREATMENT:"Submit reviewed specialty record",FOLLOWUP:"Record specialty follow-up",
+  ASSESSMENT:"Save specialty assessment",TREATMENT:"Save specialty treatment record",FOLLOWUP:"Record specialty follow-up",
   noReview:"Independent review is not available yet: this is stored as a clinician-authored record and is not marked as reviewed.",
   empty:"Enter at least one field.",recorded:"Records on this episode",nothing:"Nothing recorded yet.",denied:"Not saved: ",success:"Saved.",
   due:"Due date",purpose:"Purpose",schedule:"Schedule follow-up",followups:"Scheduled follow-ups",completed:"Mark completed",missed:"Mark missed",invalid:"Enter the due date and the purpose.",
@@ -35,7 +37,7 @@ const T={
   dark:"Les consultations de spécialité ne sont pas activées dans cet hôpital. Adressez-vous à votre administrateur.",unavailable:"Les épisodes n’ont pas pu être chargés. Rien n’a été modifié.",tryAgain:"Réessayer",nameMissing:"Nom non disponible",offline:"Cet appareil est hors ligne. Rien n'a été chargé ni envoyé. Reconnectez-vous au réseau, puis rechargez cette page.",
   no_package:"Ce programme n’est pas encore actif dans cet hôpital. Adressez-vous à votre administrateur.",no_episode:"Choisissez un épisode pour continuer.",closed:"Cet épisode est clôturé. Plus rien ne peut y être enregistré.",
   treatment_not_started:"Le traitement n’a pas démarré pour cet épisode. Démarrez-le d’abord.",start:"Démarrer le traitement et le suivi",
-  ASSESSMENT:"Enregistrer l'évaluation de spécialité",TREATMENT:"Soumettre le dossier de spécialité revu",FOLLOWUP:"Enregistrer le suivi de spécialité",
+  ASSESSMENT:"Enregistrer l'évaluation de spécialité",TREATMENT:"Enregistrer le dossier de traitement de spécialité",FOLLOWUP:"Enregistrer le suivi de spécialité",
   noReview:"La revue indépendante n'est pas encore disponible : ce dossier est conservé comme rédigé par le clinicien et n'est pas marqué comme revu.",
   empty:"Renseignez au moins un champ.",recorded:"Dossiers de cet épisode",nothing:"Rien d'enregistré.",denied:"Non enregistré : ",success:"Enregistré.",
   due:"Date d'échéance",purpose:"Objet",schedule:"Planifier le suivi",followups:"Suivis planifiés",completed:"Marquer réalisé",missed:"Marquer manqué",invalid:"Saisissez la date d’échéance et l’objet.",
@@ -132,10 +134,12 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
    {!rows.length&&<StateMessage kind="empty" message={t.none}/>}
    <Field label={t.episode} lang={lang}><select value={selected} onChange={e=>{details.current.cancel();setDetail(null);setValues({});setDue("");setPurpose("");setNotice("");setSelected(e.target.value);}}>
     <option value="">—</option>{rows.map(r=><option key={r.id} value={r.id}>{patientName(r.patient_ref)} · {statusLabel(r.status,lang)}{r.followups_due>0?" · "+t.followups+": "+r.followups_due:""}</option>)}</select></Field>
-   {detail&&<PatientBanner name={patientName(detail.patient_ref)} demographics={statusLabel(detail.status,lang)} allergy={allergy} lang={lang}/>}
+   {detail&&<PatientBanner name={patientName(detail.patient_ref)} identifier={recordNumber(detail.patient_ref)} demographics={statusLabel(detail.status,lang)} allergy={allergy} lang={lang}/>}
    {refused&&<p role="alert">{t[refused]}</p>}
    {detail?.status==="ASSESSED"&&screen.stage!=="ASSESSMENT"&&active&&<div className={styles.actions}>
     <button type="button" disabled={busy} onClick={()=>void post("start/"+detail.id,{expectedVersion:detail.version})}><Play aria-hidden="true"/>{t.start}</button></div>}
+   {/* Typed fields appear only from a commissioned definition served by the specialty service; none is served yet. */}
+   <TypedFieldsGate definition={null} answers={{}} language={lang} disabled onChange={()=>undefined}/>
    <SpecialtyClinicalPanel packageCode={screen.packageCode} stage={screen.stage} lang={lang} disabled={!!refused} onInsertSummary={insertClinicalSummary}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
     <FormSection legend={screen[lang]} columns={2}>{screen.groups.map((x,i)=><Field key={x.en} label={x[lang]} lang={lang}>

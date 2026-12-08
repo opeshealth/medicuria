@@ -5,19 +5,20 @@
 # persona|audience|scope|extra permissions      audience: clinical, or the service name in medicuria-synthetic-<name>
 #                                              scope "care": a clinical grant without patients takes the clinician's patient list
 # Doctor: names the responsible clinician (encounter.assign: assigning is not a check), orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
-clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision
+clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording.
-wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read
+wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
 registrar|clinical||patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose
-# Admission approver: also the record-identity checker. Decides the duplicate merges the receptionist requests and activates the identifier and contact types the receptionist proposes (the service refuses the same person on both halves).
-admissionapprover|clinical||patient:merge-decide,patient:attribute-code-decide,patient:attribute-read,patient:read
+# Admission approver: approves admissions only. Record-identity decisions (duplicate merges the receptionist requests, identifier and contact types the
+# receptionist proposes) belong to the identity verifier (identityadmin), a different person; the service refuses the same person on both halves.
+admissionapprover|clinical||patient:read
 registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,m02:cancel,m02:no_show,m02:fulfil,m02:remind,m02:waitlist,m02:waitlist_accept,m02:offer
 # Accountant / Billing: issues invoices, takes payments, prints receipts, asks for refunds. Approvals stay with the billing approver.
 billing|operations||m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
-# evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver. The ward manager also checks the nurses' work: it publishes and reviews care plans (the service refuses the author) and acknowledges handovers addressed to it.
-wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,encounter.admission.approve,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read
+# evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver; the ward manager does not hold it. The ward manager also checks the nurses' work: it publishes and reviews care plans (the service refuses the author) and acknowledges handovers addressed to it.
+wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read
 # Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
 clinician|content||m30:formulary_read,m30:terminology_read
 # Pharmacist: reads the approved formulary (read only) so queues show medicine names, not entry identifiers.
@@ -32,10 +33,21 @@ imagingreporter|clinical||imaging:pacs-launch
 imagingverifier|clinical||imaging:pacs-launch
 # Insurance claims, specialty care and analytics have no login card of their own. Only the maker and read halves are given; approving,
 # adjudicating and configuring stay with their separate checkers.
-billing|insurance||m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:auth_record,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel
+billing|insurance||m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel
 clinician|specialty||m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:close,m17:cancel,m17:link
-orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run,m28:stat_read,m28:stat_submit,m28:stat_reopen,m28:stat_template_manage
-# Statistician (and hospital director): reads the clinical figures too. Approving and downloading a governed export stays with a second person.
+# Hospital administrator: keeps the assigned report templates (see the end of this file). Recording that a report was sent and reopening it
+# belong to the separate statistics report submitter (statsubmitter), so the administrator's settings and account grants are not part of that job.
+orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run,m28:stat_read,m28:stat_template_manage
+# Hospital administrator (facility-admin): proposes prices, payers, staff records, login accounts, wards and beds, templates and catalogue
+# changes, and reads the audit trail. Every one of these is the maker half: billing approval, payer activation, HR approval, account
+# verification, formulary approval and template approval stay with other people.
+orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print
+orgeditor|insurance||m20:read,m20:configure
+orgeditor|hr||m24:staff_read,m24:staff_manage,m24:contract_manage
+orgeditor|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage
+orgeditor|audit||m34:read,m34:search,m34:timeline
+orgeditor|clinical|aggregate|bed:read,bed:manage
+# Statistician: reads the clinical figures too. Approving and downloading a governed export stays with a second person.
 analyticsviewer|analytics||m28:read_clinical,m28:stat_read,m28:stat_prepare,m28:stat_manual_entry,m28:stat_correction
 # Doctor: drafts, sends, withdraws and cancels referrals. Authorizing a referral and receiving it stay with their separate personas.
 clinician|referrals||m16:read,m16:create,m16:send,m16:withdraw,m16:cancel
@@ -57,7 +69,7 @@ itadmin|reliability||m40:incident_manage,m40:recovery_plan,m40:posture_evaluate,
 itadmin|operations||m33:read,m33:account_onboard,m33:privilege_request,m33:grant_request,m33:session_revoke
 identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
-wardnurse|operations||m37:inbox,m15:read,m15:bedside_verify,m15:custody_receive
+wardnurse|operations||m37:inbox,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive
 wardmanager|operations||m37:inbox
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
@@ -67,12 +79,12 @@ medconfigchecker|clinical||triage:policy_review,triage:policy_read
 # (the service refuses a verifier who entered the credential), so the two halves stay with two people.
 credentialverifier|clinical||authority:grant
 # Second doctor for co-signature and review: the second physician can write, sign and co-sign notes and see the practitioner list. The author never co-signs their own note.
-prescriber|clinical|care|note.read,note.write,note.sign,note.cosign,authority:read
+prescriber|clinical|care|note.read,note.write,note.sign,note.cosign,authority:read,encounter.worklist,allergy:read
 # Doctor: reads the facility practitioner list (names only, read only) so a note reviewer or co-signer is chosen by name, not by typing a staff identifier.
 # Procurement officer: also places the order and receives the goods. Approving, matching, qualifying a supplier and closing stay with the purchase approver.
 procurement|operations||m21:order,m21:receive,m37:inbox
 # Storekeeper: creates stock items and requests, reserves and takes returns. Releasing from quarantine, approving requests and adjustments stay with the stores approver.
-storekeeper|operations||m22:create,m22:reserve,m22:return,m37:inbox
+storekeeper|operations||m22:create,m22:reserve,m22:return,m37:inbox,m22:reorder
 # Facilities technician: registers assets and raises work orders and requests, and returns an asset to service. Commissioning, activating and retiring stay with the asset approver.
 facilities|operations||m23:create,m23:return,m37:inbox
 # Transport desk: raises, assigns and dispatches trips and records the handover. There is no maker and checker on a trip.
@@ -92,12 +104,14 @@ pharmacychecker|pharmacy||pharmacy.exception.resolve
 # Dietitian (M26): prescribes, amends and cancels diet orders, plans the meal production, decides ward substitutions and sees the deliveries. Approving orders, releasing plans and approving dispatch stay with the nutrition approver.
 dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read
 # Identity verifier (M01): the independent second person who verifies an identity the registration clerk registered. The clerk cannot verify their own registration.
-identityadmin|clinical||patient:identity-verify
+identityadmin|clinical||patient:identity-verify,patient:merge-decide,patient:attribute-code-decide,patient:attribute-read
 # Lab technician: amends an already verified result or report (owner decision 2026-12-06). The amendment is a NEW entry that a different person must verify (lab:verify stays with the result verifier), and the original stays until then.
 labtech|clinical||lab:amend
 # Portal staff sign in through the workforce session and exchange it for the portal audience. m37:inbox is only the smallest workforce grant that opens a session (own inbox).
 # Account activation needs three different people: portalsupport invites, portalverifier verifies, portalactivator activates (the database refuses the same person twice).
 portalsupport|operations||m37:inbox
+# Portal support confirms a patient's booking request by picking the appointment from Scheduling (read only; booking itself stays with Scheduling).
+portalsupport|scheduling||m02:read,m02:read_patient
 portalverifier|operations||m37:inbox
 portalactivator|operations||m37:inbox
 # Demo only: stands in for the metric scheduler that is not deployed in this stack (see e2e/compute-demo-analytics.mjs).
@@ -124,3 +138,80 @@ analyticschecker|specialty||m17:statistics_read
 # Patient records behind a figure (statistics:detail): the statistician only, never the approver or the submitter. A reason is asked for and
 # every read is audited by the service. Scope "aggregate": the grant still lists no patient.
 # Assigned report templates: the facility administrator creates a template version and puts it in force. Reading needs only m28:stat_read.
+# Hospital director (hospitaldirector): facility aggregates only. Never statistics:detail (the patient records behind a figure stay with the
+# statistician), never an approval, export or settings grant.
+hospitaldirector|clinical|aggregate|statistics:read
+hospitaldirector|operations||ops:statistics_read
+hospitaldirector|pharmacy||pharmacy.statistics_read
+hospitaldirector|scheduling||m02:statistics_read
+hospitaldirector|referrals||m16:statistics_read
+hospitaldirector|programmes||programmes:statistics:read
+hospitaldirector|specialty||m17:statistics_read
+# Statistics report submitter (statsubmitter): records that an approved report was sent and may reopen it for revision (personas.catalog).
+# It checks the report against the same facility aggregates, never patient details.
+statsubmitter|clinical|aggregate|statistics:read
+# Credentialing clerk and officer: open the clinical privilege review page (M33-S04) read-only; entering, verifying and granting stay in the
+# clinical roster (authority:record / authority:verify, authority:grant), on two different people.
+credentialrecorder|operations||m33:read
+credentialverifier|operations||m33:read
+# Theatre staff confirm the patient's identity (name, date of birth, record number) before booking, an emergency decision, anaesthesia or a
+# handover: read-only registry access to the care patient list, no write grant.
+wardreceiver|clinical|care|patient:read,encounter.read,bed:read
+theatreemergencyapprover|clinical|care|patient:read
+anaesthetist|clinical|care|patient:read
+theatrebooker|clinical|care|patient:read
+# Privacy, audit, device and programmes staff pick a patient from the clinical patient registry: identity only (find and read the patient),
+# over the facility care list. No encounter, note, order, observation or registration capability; every search is recorded in patient_search_audit.
+privacyintake|clinical|care|patient:read,patient:search
+privacyreviewer|clinical|care|patient:read,patient:search,attachment:withdraw-consent
+privacyclerk|clinical|care|patient:read,patient:search
+privacyevidencerequester|clinical|care|patient:read,patient:search
+privacyevidenceissuer|clinical|care|patient:read,patient:search
+directivemaker|clinical|care|patient:read,patient:search
+directivechecker|clinical|care|patient:read,patient:search
+directiveactivator|clinical|care|patient:read,patient:search
+auditclerk|clinical|care|patient:read,patient:search
+auditreviewer|clinical|care|patient:read,patient:search
+iomtenrolment|clinical|care|patient:read,patient:search
+iomtreviewer|clinical|care|patient:read,patient:search
+devicetech|clinical|care|patient:read,patient:search
+deviceapprover|clinical|care|patient:read,patient:search
+programmesmaker|clinical|care|patient:read,patient:search
+programmeschecker|clinical|care|patient:read,patient:search
+coveragemaker|clinical|care|patient:read,patient:search
+coveragechecker|clinical|care|patient:read,patient:search
+financemaker|clinical|care|patient:read,patient:search
+financechecker|clinical|care|patient:read,patient:search
+surveillancemaker|clinical|care|patient:read,patient:search
+surveillancechecker|clinical|care|patient:read,patient:search
+# Medication administration: whoever gives or witnesses a dose sees the patient's allergies first (read only).
+marnurse|clinical||allergy:read,attachment:read
+marwitness|clinical||allergy:read
+transfusionnurse|clinical|care|patient:read,allergy:read
+# Patient documents (attachments): clinicians and nurses read them; clinicians register them; withdrawing consent for a document is a
+# clinician or privacy reviewer action. Virus-scan results stay with the scanning service. The clinician, ward nurse and prescriber rows above
+# also carry these, and the prescriber's worklist and allergy read (prescribing rights are unchanged).
+surgeon|clinical||attachment:read,attachment:register
+# Payer authorization: whoever drafts the request (insurance clerk, billing) never records the payer's decision; the claims reviewer records it.
+# Workflow steps that had no holder: the dispatcher dispatches, tracks, cancels, escalates and records the cost of a trip; the purchase
+# approver closes a purchase order; the storekeeper raises a reorder (approval stays with the stores supervisor); the gate clerk records gate events.
+dispatcher|operations||m25:dispatch,m25:track,m25:cancel,m25:escalate,m25:cost
+procurementapprover|operations||m21:close
+# Theatre: the ward nurse receives a patient back from theatre; the receiving ward nurse sees the stay and its bed. The theatre nurse does the
+# checklist, counts and intraoperative record and sees the patient and allergies.
+theatrenurse|clinical|care|patient:read,allergy:read
+# Scheduling and referral desks find and read a patient (identity only), like the privacy and programmes staff above.
+waitlistcoordinator|clinical|care|patient:read,patient:search
+schedulingsupervisor|clinical|care|patient:read,patient:search
+referralclerk|clinical|care|patient:read,patient:search
+referralauthorizer|clinical|care|patient:read,patient:search
+receivingclinician|clinical|care|patient:read,patient:search
+# Nurse care planner picks the stay of a new admission (bed read only).
+nurseplanner|clinical||bed:read
+# Imaging settings: the PACS mapping picker lists the facility's patients (read only).
+imagingconfigmaker|clinical|care|patient:read
+imagingconfigchecker|clinical|care|patient:read
+# Portal support finds the patient to invite (identity only).
+portalsupport|clinical|care|patient:read,patient:search
+# Second laboratory technician: receives the specimens another technician collected (the service refuses a receipt by the collector).
+labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,lab:result_submit

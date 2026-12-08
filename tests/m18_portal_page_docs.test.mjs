@@ -17,7 +17,8 @@ test("portal page is a server component, fails closed without the patient cookie
  assert.match(entry,/present\?<PatientPortal /,"PatientPortal mounts only when the server cookie-presence decision is true");
  for(const src of [page,p,entry])assert.ok(!/password|token|login\(|signIn\(/i.test(src.replace(/Sign in required/g,"")),"no invented auth");
  const l=read(root+"app/portal/patient/layout.tsx");
- assert.ok(l.includes("metadata")&&l.includes("index: false"));
+ // Metadata may be static or per language (generateMetadata); either way the portal is never indexed.
+ assert.ok(/[mM]etadata/.test(l)&&/index: ?false/.test(l)&&!/index: ?true/.test(l));
 });
 
 test("DOC-M18 renderer is read-only, gate-blocked, and ships with empty configurable text",()=>{

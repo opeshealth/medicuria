@@ -3,7 +3,7 @@ import {Copy,FolderSync,HardDrive,Network,Power,PowerOff,Server,Globe} from "luc
 import type {LucideIcon} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,FailureView,Loading,Notice,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
-import {call,newKey} from "../../lib/reliability/client";
+import {call} from "../../lib/reliability/client";
 import type {Failure} from "../../lib/reliability/client";
 import type {Key} from "../../lib/reliability/i18n";
 import {bytes} from "./ServerPanel";
@@ -21,7 +21,7 @@ export function Destinations({refreshKey}:{refreshKey:number}){
  const [fail,setFail]=useState<Failure|null>(null);const [msg,setMsg]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const run=async(path:string,body:unknown,ok:(d:Record<string,unknown>)=>string)=>{
   setBusy(true);setFail(null);setMsg(null);
-  const r=await call<Record<string,unknown>>("POST",path,{body,key:newKey()});
+  const r=await call<Record<string,unknown>>("POST",path,{body});
   setBusy(false);
   if(r.ok){setMsg(ok(r.data));v.reload();}else setFail(r);
  };

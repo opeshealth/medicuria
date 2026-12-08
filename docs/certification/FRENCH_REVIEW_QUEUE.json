@@ -3,246 +3,6 @@
  "note": "Every French string here was drafted without a native speaker. Non-clinical UI text only. Set reviewed:true only after a native-speaker (and for needsClinicalTerminologyReview entries, clinical-terminology) review.",
  "entries": [
   {
-   "key": "ops.intro",
-   "en": "Seven canonical modules and 35 functional staff workstations, available only after a verified hospital login, authoritative facility/shift grants and database-backed permissions.",
-   "fr": "Sept modules canoniques et 35 postes de travail fonctionnels du personnel, accessibles uniquement après une connexion hospitalière vérifiée, des habilitations d'établissement et de poste faisant autorité et des autorisations adossées à la base de données.",
-   "source": [
-    "apps/web/components/OperationsCatalogue.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "ops.warning",
-   "en": "Hospital records and actions remain inaccessible without configured identity, roster, clinical or supplier evidence and a protected operational service.",
-   "fr": "Les dossiers et actions de l'hôpital restent inaccessibles sans identité configurée, tableau de service, preuves cliniques ou fournisseurs, et service opérationnel protégé.",
-   "source": [
-    "apps/web/components/OperationsCatalogue.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "ops.modulesLabel",
-   "en": "Seven operations modules",
-   "fr": "Sept modules opérationnels",
-   "source": [
-    "apps/web/components/OperationsCatalogue.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "ops.screenCount",
-   "en": "{n} canonical screens",
-   "fr": "{n} écrans canoniques",
-   "source": [
-    "apps/web/components/OperationsCatalogue.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "ops.screenNav",
-   "en": "screen navigation",
-   "fr": "navigation des écrans",
-   "source": [
-    "apps/web/components/OperationsCatalogue.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "ops.mortuaryNavLabel",
-   "en": "Mortuary workstream",
-   "fr": "Flux de travail de la gestion mortuaire",
-   "source": [
-    "apps/web/components/OperationsCatalogue.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "ops.mortuaryNote",
-   "en": "(five authorized workstations)",
-   "fr": "(cinq postes de travail autorisés)",
-   "source": [
-    "apps/web/components/OperationsCatalogue.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "ops.footer",
-   "en": "Secure workstations use a server-only session gateway. Orders and approvals require verified institutional authorizations. No automated clinical decisions.",
-   "fr": "Les postes sécurisés utilisent une passerelle de session réservée au serveur. Les ordres et approbations exigent des autorisations institutionnelles vérifiées. Aucune décision clinique automatisée.",
-   "source": [
-    "apps/web/components/OperationsCatalogue.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "mor.intro",
-   "en": "Five hospital-cell scoped workstations for verified intake, identity, storage, custody, independent release review and final handover.",
-   "fr": "Cinq postes de travail limités à la cellule hospitalière pour l'admission vérifiée, l'identité, le stockage, la garde, l'examen indépendant de la remise et la remise finale.",
-   "source": [
-    "apps/web/components/MortuaryDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "mor.warning",
-   "en": "Actual identity, legal authority and release evidence must come from independently authorized hospital registries. No self-certified or undocumented release.",
-   "fr": "L'identité, l'autorité légale et les preuves de remise réelles doivent provenir de registres hospitaliers autorisés de façon indépendante. Aucune remise auto-certifiée ou non documentée.",
-   "source": [
-    "apps/web/components/MortuaryDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "mor.screensLabel",
-   "en": "Five mortuary screens",
-   "fr": "Cinq écrans de la gestion mortuaire",
-   "source": [
-    "apps/web/components/MortuaryDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "mor.footer",
-   "en": "This mortuary software is not an authorization for live mortuary operations. All clinical and legal release checks remain institution-controlled.",
-   "fr": "Ce logiciel mortuaire n'est pas une autorisation d'exploitation mortuaire réelle. Tous les contrôles cliniques et légaux de remise restent sous le contrôle de l'établissement.",
-   "source": [
-    "apps/web/components/MortuaryDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "dir.title",
-   "en": "Hospital application screens",
-   "fr": "Écrans de l'application hospitalière",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.intro",
-   "en": "All canonical application URLs are navigable. A navigable route is not proof of a live clinical domain: protected workflows remain locked until authoritative APIs, identity and patient-safety requirements are implemented.",
-   "fr": "Toutes les URL canoniques de l'application sont navigables. Une route navigable n'est pas la preuve d'un domaine clinique actif : les flux protégés restent verrouillés tant que les API faisant autorité, l'identité et les exigences de sécurité du patient ne sont pas mises en œuvre.",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "dir.find",
-   "en": "Find a screen",
-   "fr": "Rechercher un écran",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.module",
-   "en": "Module",
-   "fr": "Module",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.implementation",
-   "en": "Implementation",
-   "fr": "Mise en œuvre",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.sort",
-   "en": "Sort",
-   "fr": "Trier",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.routesTitle",
-   "en": "Canonical screen routes",
-   "fr": "Routes d'écrans canoniques",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.open",
-   "en": "Open application route",
-   "fr": "Ouvrir la route de l'application",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx",
-    "apps/web/lib/ops-lang/i18n.ts"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
    "key": "lang.fallbackNotice",
    "en": "French is not yet available for all text on this screen. English text is shown with a dotted underline.",
    "fr": "Le français n'est pas encore disponible pour tout le texte de cet écran. Le texte anglais est affiché avec un soulignement pointillé.",
@@ -1207,8 +967,8 @@
   },
   {
    "key": "stores.intro",
-   "en": "Non-medication stock only. Authorisation, maker-checker separation and expiry rules are enforced by the server.",
-   "fr": "Stock non médicamenteux uniquement. L'autorisation, la séparation préparateur/vérificateur et les règles de péremption sont appliquées par le serveur.",
+   "en": "Non-medication stock only. Authorisation, maker-checker separation and expiry rules are enforced by the hospital system.",
+   "fr": "Stock non médicamenteux uniquement. L'autorisation, la séparation préparateur/vérificateur et les règles de péremption sont appliquées par le système de l'hôpital.",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -1559,8 +1319,8 @@
   },
   {
    "key": "stores.returnsLoaded",
-   "en": "Returns in quarantine loaded.",
-   "fr": "Retours en quarantaine chargés.",
+   "en": "Returns held for checking loaded.",
+   "fr": "Retours en attente de contrôle chargés.",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -1581,8 +1341,8 @@
   },
   {
    "key": "stores.returnCondRecorded",
-   "en": "Return condition recorded. The return stays in quarantine until a decision is recorded.",
-   "fr": "État du retour enregistré. Le retour reste en quarantaine jusqu'à l'enregistrement d'une décision.",
+   "en": "Return condition recorded. The return stays held for checking until a decision is recorded.",
+   "fr": "État du retour enregistré. Le retour reste en attente de contrôle jusqu'à l'enregistrement d'une décision.",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -1603,8 +1363,8 @@
   },
   {
    "key": "stores.listReturns",
-   "en": "List returns in quarantine",
-   "fr": "Lister les retours en quarantaine",
+   "en": "List returns held for checking",
+   "fr": "Lister les retours en attente de contrôle",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -1614,8 +1374,8 @@
   },
   {
    "key": "stores.lblReturnsReview",
-   "en": "Returns in quarantine",
-   "fr": "Retours en quarantaine",
+   "en": "Returns held for checking",
+   "fr": "Retours en attente de contrôle",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -2418,8 +2178,8 @@
   },
   {
    "key": "asset.evidenceReferencesAreCheckedBy",
-   "en": "Evidence references are checked by the server and are never self-attested",
-   "fr": "Les références de preuve sont vérifiées par le serveur et jamais auto-attestées",
+   "en": "Evidence references are checked by the hospital system and are never self-attested",
+   "fr": "Les références de preuve sont vérifiées par le système de l'hôpital et jamais auto-attestées",
    "source": [
     "apps/web/components/maintenance/AssetDetailScreens.tsx"
    ],
@@ -3188,7 +2948,7 @@
   },
   {
    "key": "asset.theWorkOrderHasNo",
-   "en": "The work order has no linked asset UUID, so calibration cannot be recorded here",
+   "en": "The work order has no linked asset, so calibration cannot be recorded here",
    "fr": "L'ordre n'a pas d'équipement lié",
    "source": [
     "apps/web/components/maintenance/AssetDetailScreens.tsx"
@@ -3751,17 +3511,6 @@
    "key": "trans.show",
    "en": "Show",
    "fr": "Afficher",
-   "source": [
-    "apps/web/components/transport/TransportActionsPanel.tsx"
-   ],
-   "origin": "existing-inline-french",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "trans.refresh",
-   "en": "Refresh",
-   "fr": "Actualiser",
    "source": [
     "apps/web/components/transport/TransportActionsPanel.tsx"
    ],
@@ -4353,17 +4102,6 @@
    "reviewed": false
   },
   {
-   "key": "board.refresh",
-   "en": "Refresh",
-   "fr": "Actualiser",
-   "source": [
-    "apps/web/components/transport/TransportBoardPanel.tsx"
-   ],
-   "origin": "existing-inline-french",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
    "key": "board.gpsProvider",
    "en": "GPS provider",
    "fr": "Fournisseur GPS",
@@ -4378,17 +4116,6 @@
    "key": "board.notConfiguredPositionsOnlyArrive",
    "en": "Not configured: positions only arrive from signed provider callbacks",
    "fr": "Non configuré : les positions n'arrivent que par rappels signés",
-   "source": [
-    "apps/web/components/transport/TransportBoardPanel.tsx"
-   ],
-   "origin": "existing-inline-french",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "board.tripIdentifier",
-   "en": "Trip identifier",
-   "fr": "Identifiant de la course",
    "source": [
     "apps/web/components/transport/TransportBoardPanel.tsx"
    ],
@@ -4662,8 +4389,8 @@
   },
   {
    "key": "wbf.M21.supplierRef",
-   "en": "Qualified supplier UUID",
-   "fr": "UUID du fournisseur qualifié",
+   "en": "Qualified supplier reference",
+   "fr": "Référence du fournisseur qualifié",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5036,8 +4763,8 @@
   },
   {
    "key": "wbf.M23.assetRef",
-   "en": "Asset UUID",
-   "fr": "UUID de l'équipement",
+   "en": "Asset reference",
+   "fr": "Référence de l'équipement",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5047,8 +4774,8 @@
   },
   {
    "key": "wbf.M23.technicianRef",
-   "en": "Assigned technician (workforce member UUID on shift)",
-   "fr": "Technicien affecté (UUID du membre du personnel en service)",
+   "en": "Assigned technician (on-shift staff member)",
+   "fr": "Technicien affecté (personnel en service)",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5157,8 +4884,8 @@
   },
   {
    "key": "wbf.M25.vehicleRef",
-   "en": "Qualified vehicle UUID",
-   "fr": "UUID du véhicule qualifié",
+   "en": "Qualified vehicle reference",
+   "fr": "Référence du véhicule qualifié",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5432,8 +5159,8 @@
   },
   {
    "key": "wbf.M31.templateRef",
-   "en": "Approved template UUID",
-   "fr": "UUID du modèle approuvé",
+   "en": "Approved template reference",
+   "fr": "Référence du modèle approuvé",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5729,8 +5456,8 @@
   },
   {
    "key": "gate.consent_scoped_document_required",
-   "en": "consent scoped document required",
-   "fr": "document limité au consentement requis",
+   "en": "a document covered by the patient's consent is required",
+   "fr": "un document couvert par le consentement du patient est requis",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5992,31 +5719,9 @@
    "reviewed": false
   },
   {
-   "key": "wb.scopedRecords",
-   "en": "{n} scoped records of the screen-specific record types (up to 50 shown)",
-   "fr": "{n} enregistrements habilités des types propres à cet écran (50 affichés au maximum)",
-   "source": [
-    "apps/web/components/OperationsWorkbench.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "wb.noRecords",
-   "en": "No authorized records are available for this workstation.",
-   "fr": "Aucun enregistrement autorisé n'est disponible pour ce poste de travail.",
-   "source": [
-    "apps/web/components/OperationsWorkbench.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
    "key": "wb.createTitle",
-   "en": "Create authorized record",
-   "fr": "Créer un enregistrement autorisé",
+   "en": "Create a record",
+   "fr": "Créer un enregistrement",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -6465,503 +6170,8 @@
    "reviewed": false
   },
   {
-   "key": "wb.footer",
-   "en": "Every action is checked by the server against your sign-in, your current shift and your permissions, and is recorded in the audit trail. Nothing is saved without that check.",
-   "fr": "Chaque action est vérifiée par le serveur selon votre connexion, votre poste en cours et vos droits, puis inscrite au journal d'audit. Rien n'est enregistré sans cette vérification.",
-   "source": [
-    "apps/web/components/OperationsWorkbench.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "wb.operationsNavigation",
-   "en": "Operations navigation",
-   "fr": "Navigation des opérations",
-   "source": [
-    "apps/web/components/OperationsWorkbench.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "wb.allModules",
-   "en": "Back to your workspace",
-   "fr": "Retour à votre espace de travail",
-   "source": [
-    "apps/web/components/OperationsWorkbench.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.layoutForm",
-   "en": "Form",
-   "fr": "Formulaire",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.layoutWorklist",
-   "en": "Worklist",
-   "fr": "Liste de travail",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.layoutDetail",
-   "en": "Detail",
-   "fr": "Détail",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.layoutReview",
-   "en": "Review",
-   "fr": "Revue",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.layoutBoard",
-   "en": "Board",
-   "fr": "Tableau",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.layoutAnalytics",
-   "en": "Analytics",
-   "fr": "Analyses",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.layoutDashboard",
-   "en": "Dashboard",
-   "fr": "Tableau de bord",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.stateRead",
-   "en": "Real API read subset",
-   "fr": "Sous-ensemble de lecture API réel",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.stateFunctional",
-   "en": "Functional nonclinical",
-   "fr": "Fonctionnel non clinique",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "dir.stateLocked",
-   "en": "Domain service not integrated",
-   "fr": "Service du domaine non intégré",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.workforce",
-   "en": "Workforce",
-   "fr": "Personnel",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.hospitalDocs",
-   "en": "Hospital documents",
-   "fr": "Documents hospitaliers",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.uiSpecs",
-   "en": "UI specifications",
-   "fr": "Spécifications de l'interface",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.metricsLabel",
-   "en": "Route implementation metrics",
-   "fr": "Indicateurs de mise en œuvre des routes",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.mCanonical",
-   "en": "Screen addresses",
-   "fr": "Adresses des écrans",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.mResolution",
-   "en": "Route resolution only",
-   "fr": "Résolution de route uniquement",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.mRead",
-   "en": "Scoped API-read subsets",
-   "fr": "Sous-ensembles de lecture API limités",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.mNotClinical",
-   "en": "Not fully clinical",
-   "fr": "Pas entièrement clinique",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "dir.mFunctional",
-   "en": "Functional nonclinical routes",
-   "fr": "Routes fonctionnelles non cliniques",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "dir.mSafe",
-   "en": "Safe read/navigation",
-   "fr": "Lecture et navigation sûres",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.mRemaining",
-   "en": "Remaining domain integrations",
-   "fr": "Intégrations de domaine restantes",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.mLocked",
-   "en": "Release locked",
-   "fr": "Diffusion verrouillée",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.controlsLabel",
-   "en": "Search and filter real routes",
-   "fr": "Rechercher et filtrer les routes réelles",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.searchLabel",
-   "en": "Search canonical screens",
-   "fr": "Rechercher des écrans canoniques",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.searchPlaceholder",
-   "en": "Page name, department or workflow",
-   "fr": "Nom de page, service ou flux de travail",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.filterModule",
-   "en": "Filter by module",
-   "fr": "Filtrer par module",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.allModules",
-   "en": "All 40 modules + shared",
-   "fr": "Les 40 modules + partagés",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.filterImpl",
-   "en": "Filter by implementation",
-   "fr": "Filtrer par mise en œuvre",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.allStatuses",
-   "en": "All statuses",
-   "fr": "Tous les statuts",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.optRead",
-   "en": "API read subsets",
-   "fr": "Sous-ensembles de lecture API",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.optLocked",
-   "en": "Locked domains",
-   "fr": "Domaines verrouillés",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.sortLabel",
-   "en": "Sort screen directory",
-   "fr": "Trier le répertoire des écrans",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.sortModule",
-   "en": "Module / ID",
-   "fr": "Module / ID",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "existing-inline-french",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.sortName",
-   "en": "Screen name",
-   "fr": "Nom de l'écran",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.matching",
-   "en": "{n} matching screens · {locked} domain integrations outstanding",
-   "fr": "{n} écrans correspondants · {locked} intégrations de domaine en attente",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.thScreen",
-   "en": "Screen",
-   "fr": "Écran",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.thType",
-   "en": "Screen type",
-   "fr": "Type d'écran",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.thState",
-   "en": "Runtime state",
-   "fr": "État d'exécution",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.thRoute",
-   "en": "Route",
-   "fr": "Route",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "existing-inline-french",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.noMatch",
-   "en": "No canonical screens match the current filters.",
-   "fr": "Aucun écran canonique ne correspond aux filtres actuels.",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "dir.footerNote",
-   "en": "No patient data is created, updated, issued or signed by an unintegrated screen. Backend and clinical acceptance remain separately gated.",
-   "fr": "Aucune donnée patient n'est créée, modifiée, émise ou signée par un écran non intégré. L'acceptation du serveur et l'acceptation clinique restent soumises à des verrous distincts.",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "dir.footerLink",
-   "en": "View canonical workflow dependencies.",
-   "fr": "Voir les dépendances des flux de travail canoniques.",
-   "source": [
-    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
    "key": "code.ACKNOWLEDGE",
-   "en": "ACKNOWLEDGE",
+   "en": "Acknowledge",
    "fr": "Accuser réception",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -6972,7 +6182,7 @@
   },
   {
    "key": "code.ACKNOWLEDGED",
-   "en": "ACKNOWLEDGED",
+   "en": "Acknowledged",
    "fr": "Pris en compte",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -6983,7 +6193,7 @@
   },
   {
    "key": "code.ACTIVATE",
-   "en": "ACTIVATE",
+   "en": "Activate",
    "fr": "Activer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -6994,7 +6204,7 @@
   },
   {
    "key": "code.ACTIVATE_ROUTE",
-   "en": "ACTIVATE ROUTE",
+   "en": "Activate route",
    "fr": "Activer la route",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7005,7 +6215,7 @@
   },
   {
    "key": "code.ACTIVE",
-   "en": "ACTIVE",
+   "en": "Active",
    "fr": "Actif",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7016,7 +6226,7 @@
   },
   {
    "key": "code.AMEND",
-   "en": "AMEND",
+   "en": "Amend",
    "fr": "Modifier",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7027,7 +6237,7 @@
   },
   {
    "key": "code.APPROVE",
-   "en": "APPROVE",
+   "en": "Approve",
    "fr": "Approuver",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7038,7 +6248,7 @@
   },
   {
    "key": "code.APPROVED",
-   "en": "APPROVED",
+   "en": "Approved",
    "fr": "Approuvé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7049,7 +6259,7 @@
   },
   {
    "key": "code.APPROVE_ADJUSTMENT",
-   "en": "APPROVE ADJUSTMENT",
+   "en": "Approve adjustment",
    "fr": "Approuver l'ajustement",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7060,7 +6270,7 @@
   },
   {
    "key": "code.APPROVE_REQUEST",
-   "en": "APPROVE REQUEST",
+   "en": "Approve request",
    "fr": "Approuver la demande",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7071,7 +6281,7 @@
   },
   {
    "key": "code.ARRIVE",
-   "en": "ARRIVE",
+   "en": "Arrive",
    "fr": "Enregistrer l'arrivée",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7082,7 +6292,7 @@
   },
   {
    "key": "code.ARRIVED",
-   "en": "ARRIVED",
+   "en": "Arrived",
    "fr": "Arrivé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7093,7 +6303,7 @@
   },
   {
    "key": "code.ASSET",
-   "en": "ASSET",
+   "en": "Asset",
    "fr": "Équipement",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7104,7 +6314,7 @@
   },
   {
    "key": "code.ASSIGN",
-   "en": "ASSIGN",
+   "en": "Assign",
    "fr": "Affecter",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7115,7 +6325,7 @@
   },
   {
    "key": "code.ASSIGNED",
-   "en": "ASSIGNED",
+   "en": "Assigned",
    "fr": "Affecté",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7126,7 +6336,7 @@
   },
   {
    "key": "code.ASSIGN_REQUEST",
-   "en": "ASSIGN REQUEST",
+   "en": "Assign request",
    "fr": "Affecter la demande",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7137,7 +6347,7 @@
   },
   {
    "key": "code.ASSIGN_WORK",
-   "en": "ASSIGN WORK",
+   "en": "Assign work",
    "fr": "Affecter le travail",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7148,7 +6358,7 @@
   },
   {
    "key": "code.AVAILABLE",
-   "en": "AVAILABLE",
+   "en": "Available",
    "fr": "Disponible",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7159,7 +6369,7 @@
   },
   {
    "key": "code.CANCEL",
-   "en": "CANCEL",
+   "en": "Cancel",
    "fr": "Annuler",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7170,7 +6380,7 @@
   },
   {
    "key": "code.CANCELLED",
-   "en": "CANCELLED",
+   "en": "Cancelled",
    "fr": "Annulé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7181,7 +6391,7 @@
   },
   {
    "key": "code.CANCEL_REQUEST",
-   "en": "CANCEL REQUEST",
+   "en": "Cancel request",
    "fr": "Annuler la demande",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7192,7 +6402,7 @@
   },
   {
    "key": "code.CLOSE",
-   "en": "CLOSE",
+   "en": "Close",
    "fr": "Clore",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7203,7 +6413,7 @@
   },
   {
    "key": "code.CLOSED",
-   "en": "CLOSED",
+   "en": "Closed",
    "fr": "Clos",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7214,7 +6424,7 @@
   },
   {
    "key": "code.CLOSE_REQUEST",
-   "en": "CLOSE REQUEST",
+   "en": "Close request",
    "fr": "Clore la demande",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7225,7 +6435,7 @@
   },
   {
    "key": "code.COMMISSION",
-   "en": "COMMISSION",
+   "en": "Commission",
    "fr": "Mettre en service",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7236,7 +6446,7 @@
   },
   {
    "key": "code.COMMISSIONED",
-   "en": "COMMISSIONED",
+   "en": "Commissioned",
    "fr": "Mis en service",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7247,7 +6457,7 @@
   },
   {
    "key": "code.COMPLETE",
-   "en": "COMPLETE",
+   "en": "Complete",
    "fr": "Terminer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7258,7 +6468,7 @@
   },
   {
    "key": "code.COMPLETED",
-   "en": "COMPLETED",
+   "en": "Completed",
    "fr": "Terminé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7269,7 +6479,7 @@
   },
   {
    "key": "code.COMPLETE_WORK",
-   "en": "COMPLETE WORK",
+   "en": "Complete work",
    "fr": "Terminer le travail",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7280,7 +6490,7 @@
   },
   {
    "key": "code.CONFIGURATION",
-   "en": "CONFIGURATION",
+   "en": "Configuration",
    "fr": "Configuration",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7291,7 +6501,7 @@
   },
   {
    "key": "code.COUNT_PENDING",
-   "en": "COUNT PENDING",
+   "en": "Count pending",
    "fr": "Comptage en attente",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7302,7 +6512,7 @@
   },
   {
    "key": "code.DELIVER",
-   "en": "DELIVER",
+   "en": "Deliver",
    "fr": "Livrer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7313,7 +6523,7 @@
   },
   {
    "key": "code.DELIVERED",
-   "en": "DELIVERED",
+   "en": "Delivered",
    "fr": "Livré",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7324,7 +6534,7 @@
   },
   {
    "key": "code.DEPRECATE_SERVICE",
-   "en": "DEPRECATE SERVICE",
+   "en": "Deprecate service",
    "fr": "Déclarer le service obsolète",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7335,7 +6545,7 @@
   },
   {
    "key": "code.DISPATCH",
-   "en": "DISPATCH",
+   "en": "Dispatch",
    "fr": "Répartir",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7346,7 +6556,7 @@
   },
   {
    "key": "code.DISPATCHED",
-   "en": "DISPATCHED",
+   "en": "Dispatched",
    "fr": "Réparti",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7357,7 +6567,7 @@
   },
   {
    "key": "code.DOCUMENT",
-   "en": "DOCUMENT",
+   "en": "Document",
    "fr": "Document",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7368,7 +6578,7 @@
   },
   {
    "key": "code.DOCUMENT_AMENDED",
-   "en": "DOCUMENT AMENDED",
+   "en": "Document amended",
    "fr": "Document modifié",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7379,7 +6589,7 @@
   },
   {
    "key": "code.DOCUMENT_DRAFT",
-   "en": "DOCUMENT DRAFT",
+   "en": "Document draft",
    "fr": "Document en brouillon",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7390,7 +6600,7 @@
   },
   {
    "key": "code.DOCUMENT_SIGNED",
-   "en": "DOCUMENT SIGNED",
+   "en": "Document signed",
    "fr": "Document signé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7401,7 +6611,7 @@
   },
   {
    "key": "code.DRAFT",
-   "en": "DRAFT",
+   "en": "Draft",
    "fr": "Brouillon",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7412,7 +6622,7 @@
   },
   {
    "key": "code.ESCALATE",
-   "en": "ESCALATE",
+   "en": "Escalate",
    "fr": "Escalader",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7423,7 +6633,7 @@
   },
   {
    "key": "code.ESCALATED",
-   "en": "ESCALATED",
+   "en": "Escalated",
    "fr": "Escaladé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7434,7 +6644,7 @@
   },
   {
    "key": "code.FACILITY_ASSIGNED",
-   "en": "FACILITY ASSIGNED",
+   "en": "Facility assigned",
    "fr": "Demande d'installation affectée",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7445,7 +6655,7 @@
   },
   {
    "key": "code.FACILITY_CANCELLED",
-   "en": "FACILITY CANCELLED",
+   "en": "Facility cancelled",
    "fr": "Demande d'installation annulée",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7456,7 +6666,7 @@
   },
   {
    "key": "code.FACILITY_CLOSED",
-   "en": "FACILITY CLOSED",
+   "en": "Facility closed",
    "fr": "Demande d'installation close",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7467,7 +6677,7 @@
   },
   {
    "key": "code.FACILITY_REQUEST",
-   "en": "FACILITY REQUEST",
+   "en": "Facility request",
    "fr": "Demande d'installation",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7478,7 +6688,7 @@
   },
   {
    "key": "code.FACILITY_REQUESTED",
-   "en": "FACILITY REQUESTED",
+   "en": "Facility requested",
    "fr": "Demande d'installation soumise",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7489,7 +6699,7 @@
   },
   {
    "key": "code.FACILITY_RESOLVED",
-   "en": "FACILITY RESOLVED",
+   "en": "Facility resolved",
    "fr": "Demande d'installation résolue",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7500,7 +6710,7 @@
   },
   {
    "key": "code.FACILITY_TRIAGED",
-   "en": "FACILITY TRIAGED",
+   "en": "Facility triaged",
    "fr": "Demande d'installation triée",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7511,7 +6721,7 @@
   },
   {
    "key": "code.FAIL",
-   "en": "FAIL",
+   "en": "Fail",
    "fr": "Échouer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7522,7 +6732,7 @@
   },
   {
    "key": "code.FAILED",
-   "en": "FAILED",
+   "en": "Failed",
    "fr": "Échoué",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7533,7 +6743,7 @@
   },
   {
    "key": "code.FULFIL_REQUEST",
-   "en": "FULFIL REQUEST",
+   "en": "Fulfil request",
    "fr": "Satisfaire la demande",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7544,7 +6754,7 @@
   },
   {
    "key": "code.HANDED_OVER",
-   "en": "HANDED OVER",
+   "en": "Handed over",
    "fr": "Remis",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7555,7 +6765,7 @@
   },
   {
    "key": "code.HANDOVER",
-   "en": "HANDOVER",
+   "en": "Handover",
    "fr": "Remettre",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7566,7 +6776,7 @@
   },
   {
    "key": "code.ISSUE",
-   "en": "ISSUE",
+   "en": "Issue",
    "fr": "Sortir",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7577,7 +6787,7 @@
   },
   {
    "key": "code.ISSUED",
-   "en": "ISSUED",
+   "en": "Issued",
    "fr": "Sorti",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7588,7 +6798,7 @@
   },
   {
    "key": "code.MAINTENANCE",
-   "en": "MAINTENANCE",
+   "en": "Maintenance",
    "fr": "Maintenance",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7599,7 +6809,7 @@
   },
   {
    "key": "code.MATCH",
-   "en": "MATCH",
+   "en": "Match",
    "fr": "Rapprocher",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7610,7 +6820,7 @@
   },
   {
    "key": "code.MATCHED",
-   "en": "MATCHED",
+   "en": "Matched",
    "fr": "Rapproché",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7621,7 +6831,7 @@
   },
   {
    "key": "code.MESSAGE",
-   "en": "MESSAGE",
+   "en": "Message",
    "fr": "Message",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7632,7 +6842,7 @@
   },
   {
    "key": "code.OFFLINE_VEHICLE",
-   "en": "OFFLINE VEHICLE",
+   "en": "Offline vehicle",
    "fr": "Véhicule hors ligne",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7643,7 +6853,7 @@
   },
   {
    "key": "code.OPEN_WORK",
-   "en": "OPEN WORK",
+   "en": "Open work",
    "fr": "Ouvrir le travail",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7654,7 +6864,7 @@
   },
   {
    "key": "code.ORDER",
-   "en": "ORDER",
+   "en": "Order",
    "fr": "Commander",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7665,7 +6875,7 @@
   },
   {
    "key": "code.ORDERED",
-   "en": "ORDERED",
+   "en": "Ordered",
    "fr": "Commandé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7676,7 +6886,7 @@
   },
   {
    "key": "code.PRINT",
-   "en": "PRINT",
+   "en": "Print",
    "fr": "Imprimer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7687,7 +6897,7 @@
   },
   {
    "key": "code.PUBLISH",
-   "en": "PUBLISH",
+   "en": "Publish",
    "fr": "Publier",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7698,7 +6908,7 @@
   },
   {
    "key": "code.PUBLISHED",
-   "en": "PUBLISHED",
+   "en": "Published",
    "fr": "Publié",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7709,7 +6919,7 @@
   },
   {
    "key": "code.PUBLISH_SERVICE",
-   "en": "PUBLISH SERVICE",
+   "en": "Publish service",
    "fr": "Publier le service",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7720,7 +6930,7 @@
   },
   {
    "key": "code.QUALIFY",
-   "en": "QUALIFY",
+   "en": "Qualify",
    "fr": "Qualifier",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7731,7 +6941,7 @@
   },
   {
    "key": "code.QUALIFY_VEHICLE",
-   "en": "QUALIFY VEHICLE",
+   "en": "Qualify vehicle",
    "fr": "Qualifier le véhicule",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7742,8 +6952,8 @@
   },
   {
    "key": "code.QUARANTINED",
-   "en": "QUARANTINED",
-   "fr": "En quarantaine",
+   "en": "Held for checking",
+   "fr": "En attente de contrôle",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
    ],
@@ -7753,7 +6963,7 @@
   },
   {
    "key": "code.QUEUED",
-   "en": "QUEUED",
+   "en": "Queued",
    "fr": "En file d'attente",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7764,7 +6974,7 @@
   },
   {
    "key": "code.RECEIVE",
-   "en": "RECEIVE",
+   "en": "Receive",
    "fr": "Réceptionner",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7775,7 +6985,7 @@
   },
   {
    "key": "code.RECEIVED",
-   "en": "RECEIVED",
+   "en": "Received",
    "fr": "Reçu",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7786,7 +6996,7 @@
   },
   {
    "key": "code.REGISTERED",
-   "en": "REGISTERED",
+   "en": "Registered",
    "fr": "Enregistré",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7797,7 +7007,7 @@
   },
   {
    "key": "code.REJECT",
-   "en": "REJECT",
+   "en": "Reject",
    "fr": "Rejeter",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7808,7 +7018,7 @@
   },
   {
    "key": "code.REJECTED",
-   "en": "REJECTED",
+   "en": "Rejected",
    "fr": "Rejeté",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7819,7 +7029,7 @@
   },
   {
    "key": "code.RELEASE",
-   "en": "RELEASE",
+   "en": "Release",
    "fr": "Libérer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7830,7 +7040,7 @@
   },
   {
    "key": "code.REOPEN_REQUEST",
-   "en": "REOPEN REQUEST",
+   "en": "Reopen request",
    "fr": "Rouvrir la demande",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7841,7 +7051,7 @@
   },
   {
    "key": "code.REQUALIFY",
-   "en": "REQUALIFY",
+   "en": "Requalify",
    "fr": "Requalifier",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7852,7 +7062,7 @@
   },
   {
    "key": "code.REQUESTED",
-   "en": "REQUESTED",
+   "en": "Requested",
    "fr": "Demandé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7863,7 +7073,7 @@
   },
   {
    "key": "code.REQUISITION",
-   "en": "REQUISITION",
+   "en": "Requisition",
    "fr": "Demande d'achat",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7874,7 +7084,7 @@
   },
   {
    "key": "code.RESERVE",
-   "en": "RESERVE",
+   "en": "Reserve",
    "fr": "Réserver",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7885,7 +7095,7 @@
   },
   {
    "key": "code.RESERVED",
-   "en": "RESERVED",
+   "en": "Reserved",
    "fr": "Réservé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7896,7 +7106,7 @@
   },
   {
    "key": "code.RESIGN",
-   "en": "RESIGN",
+   "en": "Resign",
    "fr": "Signer à nouveau",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7907,7 +7117,7 @@
   },
   {
    "key": "code.RESOLVE_REQUEST",
-   "en": "RESOLVE REQUEST",
+   "en": "Resolve request",
    "fr": "Résoudre la demande",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7918,7 +7128,7 @@
   },
   {
    "key": "code.RESTORE_VEHICLE",
-   "en": "RESTORE VEHICLE",
+   "en": "Restore vehicle",
    "fr": "Rétablir le véhicule",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7929,7 +7139,7 @@
   },
   {
    "key": "code.RESUME",
-   "en": "RESUME",
+   "en": "Resume",
    "fr": "Reprendre",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7940,7 +7150,7 @@
   },
   {
    "key": "code.RETIRE",
-   "en": "RETIRE",
+   "en": "Retire",
    "fr": "Retirer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7951,7 +7161,7 @@
   },
   {
    "key": "code.RETIRED",
-   "en": "RETIRED",
+   "en": "Retired",
    "fr": "Retiré",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7962,7 +7172,7 @@
   },
   {
    "key": "code.RETRY",
-   "en": "RETRY",
+   "en": "Retry",
    "fr": "Réessayer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7973,7 +7183,7 @@
   },
   {
    "key": "code.RETRYING",
-   "en": "RETRYING",
+   "en": "Retrying",
    "fr": "Nouvelle tentative en cours",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7984,7 +7194,7 @@
   },
   {
    "key": "code.RETURN",
-   "en": "RETURN",
+   "en": "Return",
    "fr": "Retourner",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -7995,7 +7205,7 @@
   },
   {
    "key": "code.RETURNED",
-   "en": "RETURNED",
+   "en": "Returned",
    "fr": "Retourné",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8006,7 +7216,7 @@
   },
   {
    "key": "code.RETURN_TO_SERVICE",
-   "en": "RETURN TO SERVICE",
+   "en": "Return to service",
    "fr": "Remettre en service",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8017,7 +7227,7 @@
   },
   {
    "key": "code.REVIEW",
-   "en": "REVIEW",
+   "en": "Review",
    "fr": "Examiner",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8028,7 +7238,7 @@
   },
   {
    "key": "code.REVIEWED",
-   "en": "REVIEWED",
+   "en": "Reviewed",
    "fr": "Examiné",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8039,7 +7249,7 @@
   },
   {
    "key": "code.REVIEW_ROUTE",
-   "en": "REVIEW ROUTE",
+   "en": "Review route",
    "fr": "Examiner la route",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8050,7 +7260,7 @@
   },
   {
    "key": "code.REVIEW_SERVICE",
-   "en": "REVIEW SERVICE",
+   "en": "Review service",
    "fr": "Examiner le service",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8061,7 +7271,7 @@
   },
   {
    "key": "code.ROLLBACK",
-   "en": "ROLLBACK",
+   "en": "Rollback",
    "fr": "Rétablir la version précédente",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8072,7 +7282,7 @@
   },
   {
    "key": "code.ROUTE",
-   "en": "ROUTE",
+   "en": "Route",
    "fr": "Route",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8083,7 +7293,7 @@
   },
   {
    "key": "code.ROUTE_ACTIVE",
-   "en": "ROUTE ACTIVE",
+   "en": "Route active",
    "fr": "Route active",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8094,7 +7304,7 @@
   },
   {
    "key": "code.ROUTE_DRAFT",
-   "en": "ROUTE DRAFT",
+   "en": "Route draft",
    "fr": "Route en brouillon",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8105,7 +7315,7 @@
   },
   {
    "key": "code.ROUTE_REVIEWED",
-   "en": "ROUTE REVIEWED",
+   "en": "Route reviewed",
    "fr": "Route examinée",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8116,7 +7326,7 @@
   },
   {
    "key": "code.ROUTE_SUSPENDED",
-   "en": "ROUTE SUSPENDED",
+   "en": "Route suspended",
    "fr": "Route suspendue",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8127,7 +7337,7 @@
   },
   {
    "key": "code.SERVICE",
-   "en": "SERVICE",
+   "en": "Service",
    "fr": "Service",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8138,7 +7348,7 @@
   },
   {
    "key": "code.SERVICE_DRAFT",
-   "en": "SERVICE DRAFT",
+   "en": "Service draft",
    "fr": "Service en brouillon",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8149,7 +7359,7 @@
   },
   {
    "key": "code.SERVICE_PUBLISHED",
-   "en": "SERVICE PUBLISHED",
+   "en": "Service published",
    "fr": "Service publié",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8160,7 +7370,7 @@
   },
   {
    "key": "code.SERVICE_RETIRED",
-   "en": "SERVICE RETIRED",
+   "en": "Service retired",
    "fr": "Service retiré",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8171,7 +7381,7 @@
   },
   {
    "key": "code.SERVICE_REVIEWED",
-   "en": "SERVICE REVIEWED",
+   "en": "Service reviewed",
    "fr": "Service examiné",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8182,7 +7392,7 @@
   },
   {
    "key": "code.SIGN",
-   "en": "SIGN",
+   "en": "Sign",
    "fr": "Signer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8193,7 +7403,7 @@
   },
   {
    "key": "code.START_COUNT",
-   "en": "START COUNT",
+   "en": "Start count",
    "fr": "Démarrer le comptage",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8204,7 +7414,7 @@
   },
   {
    "key": "code.STOCK_APPROVED",
-   "en": "STOCK APPROVED",
+   "en": "Stock approved",
    "fr": "Demande de stock approuvée",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8215,7 +7425,7 @@
   },
   {
    "key": "code.STOCK_CANCELLED",
-   "en": "STOCK CANCELLED",
+   "en": "Stock cancelled",
    "fr": "Demande de stock annulée",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8226,7 +7436,7 @@
   },
   {
    "key": "code.STOCK_FULFILLED",
-   "en": "STOCK FULFILLED",
+   "en": "Stock fulfilled",
    "fr": "Demande de stock satisfaite",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8237,7 +7447,7 @@
   },
   {
    "key": "code.STOCK_ITEM",
-   "en": "STOCK ITEM",
+   "en": "Stock item",
    "fr": "Article de stock",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8248,7 +7458,7 @@
   },
   {
    "key": "code.STOCK_REQUEST",
-   "en": "STOCK REQUEST",
+   "en": "Stock request",
    "fr": "Demande de stock",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8259,7 +7469,7 @@
   },
   {
    "key": "code.STOCK_REQUESTED",
-   "en": "STOCK REQUESTED",
+   "en": "Stock requested",
    "fr": "Demande de stock soumise",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8270,7 +7480,7 @@
   },
   {
    "key": "code.SUBMIT",
-   "en": "SUBMIT",
+   "en": "Submit",
    "fr": "Soumettre",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8281,7 +7491,7 @@
   },
   {
    "key": "code.SUBMITTED",
-   "en": "SUBMITTED",
+   "en": "Submitted",
    "fr": "Soumis",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8292,7 +7502,7 @@
   },
   {
    "key": "code.SUPERSEDE",
-   "en": "SUPERSEDE",
+   "en": "Supersede",
    "fr": "Remplacer",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8303,7 +7513,7 @@
   },
   {
    "key": "code.SUPERSEDED",
-   "en": "SUPERSEDED",
+   "en": "Superseded",
    "fr": "Remplacé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8314,7 +7524,7 @@
   },
   {
    "key": "code.SUPPLIER",
-   "en": "SUPPLIER",
+   "en": "Supplier",
    "fr": "Fournisseur",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8325,7 +7535,7 @@
   },
   {
    "key": "code.SUPPLIER_DRAFT",
-   "en": "SUPPLIER DRAFT",
+   "en": "Supplier draft",
    "fr": "Fournisseur en brouillon",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8336,7 +7546,7 @@
   },
   {
    "key": "code.SUPPLIER_QUALIFIED",
-   "en": "SUPPLIER QUALIFIED",
+   "en": "Supplier qualified",
    "fr": "Fournisseur qualifié",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8347,7 +7557,7 @@
   },
   {
    "key": "code.SUPPLIER_SUSPENDED",
-   "en": "SUPPLIER SUSPENDED",
+   "en": "Supplier suspended",
    "fr": "Fournisseur suspendu",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8358,7 +7568,7 @@
   },
   {
    "key": "code.SUSPEND",
-   "en": "SUSPEND",
+   "en": "Suspend",
    "fr": "Suspendre",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8369,7 +7579,7 @@
   },
   {
    "key": "code.SUSPEND_ROUTE",
-   "en": "SUSPEND ROUTE",
+   "en": "Suspend route",
    "fr": "Suspendre la route",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8380,7 +7590,7 @@
   },
   {
    "key": "code.TAKE_OFFLINE",
-   "en": "TAKE OFFLINE",
+   "en": "Take offline",
    "fr": "Mettre hors ligne",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8391,7 +7601,7 @@
   },
   {
    "key": "code.TEMPLATE",
-   "en": "TEMPLATE",
+   "en": "Template",
    "fr": "Modèle",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8402,7 +7612,7 @@
   },
   {
    "key": "code.TRIAGE_REQUEST",
-   "en": "TRIAGE REQUEST",
+   "en": "Triage request",
    "fr": "Trier la demande",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8413,7 +7623,7 @@
   },
   {
    "key": "code.TRIP",
-   "en": "TRIP",
+   "en": "Trip",
    "fr": "Course",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8424,7 +7634,7 @@
   },
   {
    "key": "code.VEHICLE",
-   "en": "VEHICLE",
+   "en": "Vehicle",
    "fr": "Véhicule",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8435,7 +7645,7 @@
   },
   {
    "key": "code.VEHICLE_AVAILABLE",
-   "en": "VEHICLE AVAILABLE",
+   "en": "Vehicle available",
    "fr": "Véhicule disponible",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8446,7 +7656,7 @@
   },
   {
    "key": "code.VEHICLE_OFFLINE",
-   "en": "VEHICLE OFFLINE",
+   "en": "Vehicle offline",
    "fr": "Véhicule hors ligne",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8457,7 +7667,7 @@
   },
   {
    "key": "code.VEHICLE_REGISTERED",
-   "en": "VEHICLE REGISTERED",
+   "en": "Vehicle registered",
    "fr": "Véhicule enregistré",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8468,7 +7678,7 @@
   },
   {
    "key": "code.VERIFY_WORK",
-   "en": "VERIFY WORK",
+   "en": "Verify work",
    "fr": "Vérifier le travail",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8479,7 +7689,7 @@
   },
   {
    "key": "code.WORK_ASSIGNED",
-   "en": "WORK ASSIGNED",
+   "en": "Work assigned",
    "fr": "Travail affecté",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8490,7 +7700,7 @@
   },
   {
    "key": "code.WORK_COMPLETE_PENDING_VERIFICATION",
-   "en": "WORK COMPLETE PENDING VERIFICATION",
+   "en": "Work complete pending verification",
    "fr": "Travail terminé, vérification en attente",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8501,7 +7711,7 @@
   },
   {
    "key": "code.WORK_DRAFT",
-   "en": "WORK DRAFT",
+   "en": "Work draft",
    "fr": "Travail en brouillon",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8512,7 +7722,7 @@
   },
   {
    "key": "code.WORK_OPEN",
-   "en": "WORK OPEN",
+   "en": "Work open",
    "fr": "Travail ouvert",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8523,7 +7733,7 @@
   },
   {
    "key": "code.WORK_ORDER",
-   "en": "WORK ORDER",
+   "en": "Work order",
    "fr": "Ordre de travail",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8534,7 +7744,7 @@
   },
   {
    "key": "code.WORK_VERIFIED",
-   "en": "WORK VERIFIED",
+   "en": "Work verified",
    "fr": "Travail vérifié",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8545,7 +7755,7 @@
   },
   {
    "key": "code.GOOD",
-   "en": "GOOD",
+   "en": "Good",
    "fr": "Bon état",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8556,7 +7766,7 @@
   },
   {
    "key": "code.DAMAGED",
-   "en": "DAMAGED",
+   "en": "Damaged",
    "fr": "Endommagé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8567,7 +7777,7 @@
   },
   {
    "key": "code.SHORT",
-   "en": "SHORT",
+   "en": "Short",
    "fr": "Quantité insuffisante",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8578,7 +7788,7 @@
   },
   {
    "key": "code.WRONG_ITEM",
-   "en": "WRONG ITEM",
+   "en": "Wrong item",
    "fr": "Article erroné",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8589,7 +7799,7 @@
   },
   {
    "key": "code.EXCESS",
-   "en": "EXCESS",
+   "en": "Excess",
    "fr": "Excédent",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8600,7 +7810,7 @@
   },
   {
    "key": "code.QUALITY",
-   "en": "QUALITY",
+   "en": "Quality",
    "fr": "Qualité",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8611,7 +7821,7 @@
   },
   {
    "key": "code.OTHER",
-   "en": "OTHER",
+   "en": "Other",
    "fr": "Autre",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8622,7 +7832,7 @@
   },
   {
    "key": "code.REGISTRATION",
-   "en": "REGISTRATION",
+   "en": "Registration",
    "fr": "Immatriculation",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8633,7 +7843,7 @@
   },
   {
    "key": "code.TAX",
-   "en": "TAX",
+   "en": "Tax",
    "fr": "Fiscal",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8644,7 +7854,7 @@
   },
   {
    "key": "code.QUALIFICATION",
-   "en": "QUALIFICATION",
+   "en": "Qualification",
    "fr": "Qualification",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8655,7 +7865,7 @@
   },
   {
    "key": "code.INSURANCE",
-   "en": "INSURANCE",
+   "en": "Insurance",
    "fr": "Assurance",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8666,7 +7876,7 @@
   },
   {
    "key": "code.CONTACT",
-   "en": "CONTACT",
+   "en": "Contact",
    "fr": "Contact",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8677,7 +7887,7 @@
   },
   {
    "key": "code.EXPIRED_WRITE_OFF",
-   "en": "EXPIRED WRITE OFF",
+   "en": "Expired write off",
    "fr": "Périmé (passage en perte)",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8688,7 +7898,7 @@
   },
   {
    "key": "code.LOST",
-   "en": "LOST",
+   "en": "Lost",
    "fr": "Perdu",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8699,7 +7909,7 @@
   },
   {
    "key": "code.FOUND",
-   "en": "FOUND",
+   "en": "Found",
    "fr": "Retrouvé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8710,7 +7920,7 @@
   },
   {
    "key": "code.DATA_CORRECTION",
-   "en": "DATA CORRECTION",
+   "en": "Data correction",
    "fr": "Correction de données",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8721,7 +7931,7 @@
   },
   {
    "key": "code.COUNT_VARIANCE",
-   "en": "COUNT VARIANCE",
+   "en": "Count variance",
    "fr": "Écart de comptage",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8732,7 +7942,7 @@
   },
   {
    "key": "code.SERVICEABLE",
-   "en": "SERVICEABLE",
+   "en": "Serviceable",
    "fr": "Utilisable",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8743,7 +7953,7 @@
   },
   {
    "key": "code.EXPIRED",
-   "en": "EXPIRED",
+   "en": "Expired",
    "fr": "Périmé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8754,7 +7964,7 @@
   },
   {
    "key": "code.OPENED_OR_USED",
-   "en": "OPENED OR USED",
+   "en": "Opened or used",
    "fr": "Ouvert ou utilisé",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8765,8 +7975,8 @@
   },
   {
    "key": "code.QUARANTINE_REVIEW",
-   "en": "QUARANTINE REVIEW",
-   "fr": "Examen en quarantaine",
+   "en": "Held for review",
+   "fr": "En attente d'examen",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
    ],
@@ -8776,7 +7986,7 @@
   },
   {
    "key": "code.SAFETY_RECALL",
-   "en": "SAFETY RECALL",
+   "en": "Safety recall",
    "fr": "Rappel de sécurité",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8787,7 +7997,7 @@
   },
   {
    "key": "code.OUT_OF_SERVICE_HOLD",
-   "en": "OUT OF SERVICE HOLD",
+   "en": "Out of service hold",
    "fr": "Blocage de mise hors service",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8798,7 +8008,7 @@
   },
   {
    "key": "code.MANUFACTURER_RECALL",
-   "en": "MANUFACTURER RECALL",
+   "en": "Manufacturer recall",
    "fr": "Rappel du fabricant",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8809,7 +8019,7 @@
   },
   {
    "key": "code.REGULATOR_NOTICE",
-   "en": "REGULATOR NOTICE",
+   "en": "Regulator notice",
    "fr": "Avis de l'autorité de régulation",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8820,7 +8030,7 @@
   },
   {
    "key": "code.INTERNAL_SAFETY_CONCERN",
-   "en": "INTERNAL SAFETY CONCERN",
+   "en": "Internal safety concern",
    "fr": "Préoccupation interne de sécurité",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8831,7 +8041,7 @@
   },
   {
    "key": "code.FAILED_SAFETY_TEST",
-   "en": "FAILED SAFETY TEST",
+   "en": "Failed safety test",
    "fr": "Échec du test de sécurité",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8842,7 +8052,7 @@
   },
   {
    "key": "code.SUSPECTED_FAULT",
-   "en": "SUSPECTED FAULT",
+   "en": "Suspected fault",
    "fr": "Défaut suspecté",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8853,7 +8063,7 @@
   },
   {
    "key": "code.SCRAP",
-   "en": "SCRAP",
+   "en": "Scrap",
    "fr": "Mise au rebut",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8864,7 +8074,7 @@
   },
   {
    "key": "code.RECYCLE",
-   "en": "RECYCLE",
+   "en": "Recycle",
    "fr": "Recyclage",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8875,7 +8085,7 @@
   },
   {
    "key": "code.DONATE",
-   "en": "DONATE",
+   "en": "Donate",
    "fr": "Don",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8886,7 +8096,7 @@
   },
   {
    "key": "code.RETURN_TO_SUPPLIER",
-   "en": "RETURN TO SUPPLIER",
+   "en": "Return to supplier",
    "fr": "Retour au fournisseur",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8897,7 +8107,7 @@
   },
   {
    "key": "code.TRANSFER",
-   "en": "TRANSFER",
+   "en": "Transfer",
    "fr": "Transfert",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8908,7 +8118,7 @@
   },
   {
    "key": "code.SUPPLIER_REPORT",
-   "en": "SUPPLIER REPORT",
+   "en": "Supplier report",
    "fr": "Rapport du fournisseur",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8919,7 +8129,7 @@
   },
   {
    "key": "code.ENGINEER_CERTIFICATE",
-   "en": "ENGINEER CERTIFICATE",
+   "en": "Engineer certificate",
    "fr": "Certificat de l'ingénieur",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8930,7 +8140,7 @@
   },
   {
    "key": "code.MANUFACTURER_BULLETIN",
-   "en": "MANUFACTURER BULLETIN",
+   "en": "Manufacturer bulletin",
    "fr": "Bulletin du fabricant",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8941,7 +8151,7 @@
   },
   {
    "key": "code.PICKUP",
-   "en": "PICKUP",
+   "en": "Pickup",
    "fr": "Prise en charge",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8952,7 +8162,7 @@
   },
   {
    "key": "code.DEPARTED",
-   "en": "DEPARTED",
+   "en": "Departed",
    "fr": "Départ",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -8963,7 +8173,7 @@
   },
   {
    "key": "code.POSITION",
-   "en": "POSITION",
+   "en": "Position",
    "fr": "Position",
    "source": [
     "apps/web/lib/ops-lang/i18n.ts"
@@ -9150,7 +8360,7 @@
   },
   {
    "key": "code.IDENTIFIED",
-   "en": "IDENTIFIED",
+   "en": "Identified",
    "fr": "Identifié",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9161,7 +8371,7 @@
   },
   {
    "key": "code.STORED",
-   "en": "STORED",
+   "en": "Stored",
    "fr": "Entreposé",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9172,7 +8382,7 @@
   },
   {
    "key": "code.RELEASE_REVIEWED",
-   "en": "RELEASE REVIEWED",
+   "en": "Release reviewed",
    "fr": "Remise examinée",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9183,7 +8393,7 @@
   },
   {
    "key": "code.RELEASE_AUTHORIZED",
-   "en": "RELEASE AUTHORIZED",
+   "en": "Release authorized",
    "fr": "Remise autorisée",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9194,7 +8404,7 @@
   },
   {
    "key": "code.RELEASED",
-   "en": "RELEASED",
+   "en": "Released",
    "fr": "Remis",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9205,7 +8415,7 @@
   },
   {
    "key": "code.SAMPLE_ONLY",
-   "en": "SAMPLE ONLY",
+   "en": "Sample only",
    "fr": "Exemple uniquement",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9216,7 +8426,7 @@
   },
   {
    "key": "code.UNVERIFIED",
-   "en": "UNVERIFIED",
+   "en": "Unverified",
    "fr": "Non vérifié",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9227,7 +8437,7 @@
   },
   {
    "key": "code.TEMPLATE_SAMPLE_ONLY",
-   "en": "TEMPLATE SAMPLE ONLY",
+   "en": "Template sample only",
    "fr": "Modèle d'exemple uniquement",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9238,7 +8448,7 @@
   },
   {
    "key": "code.LEGAL_REVIEW_PENDING",
-   "en": "LEGAL REVIEW PENDING",
+   "en": "Legal review pending",
    "fr": "Revue juridique en attente",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9249,7 +8459,7 @@
   },
   {
    "key": "code.SIGNATURES_UNVERIFIED",
-   "en": "SIGNATURES UNVERIFIED",
+   "en": "Signatures unverified",
    "fr": "Signatures non vérifiées",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -9260,7 +8470,7 @@
   },
   {
    "key": "code.RETENTION_POLICY_REQUIRED",
-   "en": "RETENTION POLICY REQUIRED",
+   "en": "Retention policy required",
    "fr": "Politique de conservation requise",
    "source": [
     "apps/web/components/MortuaryWorkbench.tsx"
@@ -10070,20 +9280,9 @@
    "reviewed": false
   },
   {
-   "key": "m03.queue.emergencyIntake",
-   "en": "Open emergency intake",
-   "fr": "Ouvrir une admission en urgence",
-   "source": [
-    "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
    "key": "wb.held",
-   "en": "Quarantined",
-   "fr": "En quarantaine",
+   "en": "Held",
+   "fr": "Retenu",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -10093,8 +9292,8 @@
   },
   {
    "key": "stores.dispositionTitle",
-   "en": "Decide on a quarantined return",
-   "fr": "Décider d'un retour en quarantaine",
+   "en": "Decide on a held return",
+   "fr": "Décider d'un retour en attente de contrôle",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -10104,8 +9303,8 @@
   },
   {
    "key": "stores.dispositionNote",
-   "en": "Every return stays in quarantine and cannot be reserved, issued or transferred until a second authorized person records a decision. Damaged, expired, recalled, opened or used goods cannot go back to available stock.",
-   "fr": "Tout retour reste en quarantaine et ne peut être ni réservé, ni sorti, ni transféré avant la décision d'une deuxième personne autorisée. Un article endommagé, périmé, rappelé, ouvert ou utilisé ne peut pas revenir dans le stock disponible.",
+   "en": "Every return stays held for checking and cannot be reserved, issued or transferred until a second authorized person records a decision. Damaged, expired, recalled, opened or used goods cannot go back to available stock.",
+   "fr": "Tout retour reste en attente de contrôle et ne peut être ni réservé, ni sorti, ni transféré avant la décision d'une deuxième personne autorisée. Un article endommagé, périmé, rappelé, ouvert ou utilisé ne peut pas revenir dans le stock disponible.",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -10148,7 +9347,7 @@
   },
   {
    "key": "code.RECALLED",
-   "en": "RECALLED",
+   "en": "Recalled",
    "fr": "Rappelé",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
@@ -10214,8 +9413,8 @@
   },
   {
    "key": "code.adjustment_would_breach_quarantine",
-   "en": "This adjustment would remove quarantined returns. Record a decision for those returns first.",
-   "fr": "Cet ajustement retirerait des retours en quarantaine. Enregistrez d'abord une décision pour ces retours.",
+   "en": "This adjustment would remove returns held for checking. Record a decision for those returns first.",
+   "fr": "Cet ajustement retirerait des retours en attente de contrôle. Enregistrez d'abord une décision pour ces retours.",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -44128,8 +43327,8 @@
   },
   {
    "key": "col.itemId",
-   "en": "Item ID",
-   "fr": "Identifiant de l'article",
+   "en": "Item reference",
+   "fr": "Référence de l'article",
    "source": [
     "apps/web/components/StoresControlPanel.tsx",
     "apps/web/components/OpsLang.tsx",
@@ -44339,8 +43538,8 @@
   },
   {
    "key": "col.adjustmentId",
-   "en": "Adjustment ID",
-   "fr": "Identifiant de l'ajustement",
+   "en": "Adjustment reference",
+   "fr": "Référence de l'ajustement",
    "source": [
     "apps/web/components/StoresControlPanel.tsx",
     "apps/web/components/OpsLang.tsx",
@@ -44404,8 +43603,8 @@
   },
   {
    "key": "col.countId",
-   "en": "Count ID",
-   "fr": "Identifiant du comptage",
+   "en": "Count reference",
+   "fr": "Référence du comptage",
    "source": [
     "apps/web/components/StoresControlPanel.tsx",
     "apps/web/components/OpsLang.tsx",
@@ -44496,8 +43695,8 @@
   },
   {
    "key": "col.movementId",
-   "en": "Movement ID",
-   "fr": "Identifiant du mouvement",
+   "en": "Movement reference",
+   "fr": "Référence du mouvement",
    "source": [
     "apps/web/components/StoresControlPanel.tsx",
     "apps/web/components/OpsLang.tsx",
@@ -45198,8 +44397,8 @@
   },
   {
    "key": "col.actor_id",
-   "en": "Staff member ID",
-   "fr": "Identifiant de l'agent",
+   "en": "Staff member",
+   "fr": "Agent",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/OpsLang.tsx",
@@ -52986,6 +52185,3768 @@
    "fr": "Membre du personnel",
    "source": [
     "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "print.Facility header",
+   "en": "Facility header",
+   "fr": "En-tête de l'établissement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Facility / Hospital name",
+   "en": "Facility / Hospital name",
+   "fr": "Nom de l'établissement / de l'hôpital",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Document issue date & time",
+   "en": "Document issue date & time",
+   "fr": "Date et heure d'émission du document",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Document control & provenance",
+   "en": "Document control & provenance",
+   "fr": "Contrôle et traçabilité du document",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Document reference number",
+   "en": "Document reference number",
+   "fr": "Numéro de référence du document",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Template version & revision",
+   "en": "Template version & revision",
+   "fr": "Version et révision du modèle",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Issuing department / unit",
+   "en": "Issuing department / unit",
+   "fr": "Service / unité émetteur",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Issued date & time (with timezone)",
+   "en": "Issued date & time (with timezone)",
+   "fr": "Date et heure d'émission (avec fuseau horaire)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Source record reference & revision",
+   "en": "Source record reference & revision",
+   "fr": "Référence et révision du dossier source",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Patient identification",
+   "en": "Patient identification",
+   "fr": "Identification du patient",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Full legal name",
+   "en": "Full legal name",
+   "fr": "Nom légal complet",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Local patient identifier (MRN)",
+   "en": "Local patient identifier (MRN)",
+   "fr": "Identifiant local du patient (numéro de dossier)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Second approved identifier / national ID",
+   "en": "Second approved identifier / national ID",
+   "fr": "Deuxième identifiant approuvé / numéro d'identité nationale",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Identity verification & stewardship",
+   "en": "Identity verification & stewardship",
+   "fr": "Vérification et gestion de l'identité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Presented identity document type & issuer",
+   "en": "Presented identity document type & issuer",
+   "fr": "Type de pièce d'identité présentée et autorité de délivrance",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Identity document reference number",
+   "en": "Identity document reference number",
+   "fr": "Numéro de la pièce d'identité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Verified legal name on record",
+   "en": "Verified legal name on record",
+   "fr": "Nom légal vérifié au dossier",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Identity governance state",
+   "en": "Identity governance state",
+   "fr": "État de gouvernance de l'identité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Steward / registrar & verification timestamp",
+   "en": "Steward / registrar & verification timestamp",
+   "fr": "Responsable / agent d'enregistrement et horodatage de la vérification",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Birth information & record revision",
+   "en": "Birth information & record revision",
+   "fr": "Informations de naissance et révision du dossier",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Encounter & care setting",
+   "en": "Encounter & care setting",
+   "fr": "Séjour et lieu de prise en charge",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Encounter / visit identifier",
+   "en": "Encounter / visit identifier",
+   "fr": "Identifiant du séjour / de la consultation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinic, ward, room or care location",
+   "en": "Clinic, ward, room or care location",
+   "fr": "Consultation, service, chambre ou lieu de prise en charge",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Admission / arrival date & time",
+   "en": "Admission / arrival date & time",
+   "fr": "Date et heure d'admission / d'arrivée",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Care class & episode status",
+   "en": "Care class & episode status",
+   "fr": "Type de prise en charge et statut de l'épisode",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Responsible practitioner & contact",
+   "en": "Responsible practitioner & contact",
+   "fr": "Praticien responsable et coordonnées",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Responsible clinician / practitioner name",
+   "en": "Responsible clinician / practitioner name",
+   "fr": "Nom du médecin / praticien responsable",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Professional licence / registration number",
+   "en": "Professional licence / registration number",
+   "fr": "Numéro d'inscription à l'Ordre / d'agrément professionnel",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Department / service unit",
+   "en": "Department / service unit",
+   "fr": "Service / unité de soins",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Service telephone",
+   "en": "Service telephone",
+   "fr": "Téléphone du service",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Service email / routing address",
+   "en": "Service email / routing address",
+   "fr": "Adresse électronique / d'acheminement du service",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Emergency triage & acuity",
+   "en": "Emergency triage & acuity",
+   "fr": "Tri des urgences et niveau de gravité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Acuity category & triage scale",
+   "en": "Acuity category & triage scale",
+   "fr": "Niveau de gravité et échelle de tri",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Chief complaint & arrival mode",
+   "en": "Chief complaint & arrival mode",
+   "fr": "Motif de consultation et mode d'arrivée",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Recorded triage vital signs",
+   "en": "Recorded triage vital signs",
+   "fr": "Signes vitaux relevés au tri",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Reassessment interval & escalation criteria",
+   "en": "Reassessment interval & escalation criteria",
+   "fr": "Délai de réévaluation et critères d'escalade",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Triage disposition & receiving zone",
+   "en": "Triage disposition & receiving zone",
+   "fr": "Orientation après tri et zone d'accueil",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical assessment & plan",
+   "en": "Clinical assessment & plan",
+   "fr": "Évaluation clinique et conduite à tenir",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Chief complaint & history of present illness",
+   "en": "Chief complaint & history of present illness",
+   "fr": "Motif de consultation et histoire de la maladie",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Physical examination findings",
+   "en": "Physical examination findings",
+   "fr": "Données de l'examen physique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Active diagnoses & ICD/SNOMED coding",
+   "en": "Active diagnoses & ICD/SNOMED coding",
+   "fr": "Diagnostics actifs et codage CIM/SNOMED",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical assessment & treatment plan",
+   "en": "Clinical assessment & treatment plan",
+   "fr": "Évaluation clinique et plan de traitement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Follow-up & safety-netting instructions",
+   "en": "Follow-up & safety-netting instructions",
+   "fr": "Consignes de suivi et signes d'alerte",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Vital signs & physiological observations",
+   "en": "Vital signs & physiological observations",
+   "fr": "Signes vitaux et paramètres physiologiques",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Blood pressure (systolic / diastolic mmHg)",
+   "en": "Blood pressure (systolic / diastolic mmHg)",
+   "fr": "Tension artérielle (systolique / diastolique, mmHg)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Heart rate (bpm) & respiratory rate (/min)",
+   "en": "Heart rate (bpm) & respiratory rate (/min)",
+   "fr": "Fréquence cardiaque (bpm) et fréquence respiratoire (/min)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Oxygen saturation SpO2 (%) & O2 therapy",
+   "en": "Oxygen saturation SpO2 (%) & O2 therapy",
+   "fr": "Saturation en oxygène SpO2 (%) et oxygénothérapie",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Body temperature (°C) & consciousness (ACVPU)",
+   "en": "Body temperature (°C) & consciousness (ACVPU)",
+   "fr": "Température corporelle (°C) et état de conscience (ACVPU)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Early Warning Score (NEWS2) & alert status",
+   "en": "Early Warning Score (NEWS2) & alert status",
+   "fr": "Score d'alerte précoce (NEWS2) et statut d'alerte",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Allergies & adverse reactions",
+   "en": "Allergies & adverse reactions",
+   "fr": "Allergies et effets indésirables",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Known allergies / NKDA status",
+   "en": "Known allergies / NKDA status",
+   "fr": "Allergies connues / aucune allergie médicamenteuse connue",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Causative agent / substance",
+   "en": "Causative agent / substance",
+   "fr": "Agent / substance en cause",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Reaction manifestation & severity",
+   "en": "Reaction manifestation & severity",
+   "fr": "Manifestation et gravité de la réaction",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Verification status & recorded date",
+   "en": "Verification status & recorded date",
+   "fr": "Statut de vérification et date d'enregistrement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Medication prescription lines",
+   "en": "Medication prescription lines",
+   "fr": "Lignes de prescription médicamenteuse",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Prescribed medications",
+   "en": "Prescribed medications",
+   "fr": "Médicaments prescrits",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical indication & weight/renal check",
+   "en": "Clinical indication & weight/renal check",
+   "fr": "Indication clinique et vérification poids/fonction rénale",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Allergy & interaction screening outcome",
+   "en": "Allergy & interaction screening outcome",
+   "fr": "Résultat du contrôle des allergies et interactions",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Dispensing validity & substitution rules",
+   "en": "Dispensing validity & substitution rules",
+   "fr": "Validité de la dispensation et règles de substitution",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Medication administration record (MAR)",
+   "en": "Medication administration record (MAR)",
+   "fr": "Feuille d'administration des médicaments",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Scheduled & administered doses",
+   "en": "Scheduled & administered doses",
+   "fr": "Doses prévues et administrées",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Omitted, withheld or refused dose rationale",
+   "en": "Omitted, withheld or refused dose rationale",
+   "fr": "Motif de dose omise, suspendue ou refusée",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.High-alert second-nurse witness verification",
+   "en": "High-alert second-nurse witness verification",
+   "fr": "Double vérification par un second infirmier (médicament à haut risque)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Medication reconciliation",
+   "en": "Medication reconciliation",
+   "fr": "Conciliation médicamenteuse",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Pre-admission home medications",
+   "en": "Pre-admission home medications",
+   "fr": "Traitement habituel avant l'admission",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Reconciliation decisions & changes",
+   "en": "Reconciliation decisions & changes",
+   "fr": "Décisions de conciliation et modifications",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Nursing care & shift handover",
+   "en": "Nursing care & shift handover",
+   "fr": "Soins infirmiers et transmissions",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Nursing care plan & active interventions",
+   "en": "Nursing care plan & active interventions",
+   "fr": "Plan de soins infirmiers et interventions en cours",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Skin integrity, falls & mobility risk scores",
+   "en": "Skin integrity, falls & mobility risk scores",
+   "fr": "Scores de risque d'escarre, de chute et de mobilité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.SBAR shift handover summary",
+   "en": "SBAR shift handover summary",
+   "fr": "Résumé des transmissions SBAR",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Outstanding nursing tasks & escalation triggers",
+   "en": "Outstanding nursing tasks & escalation triggers",
+   "fr": "Soins infirmiers en attente et critères d'escalade",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Laboratory test request & specimen",
+   "en": "Laboratory test request & specimen",
+   "fr": "Demande d'examens de laboratoire et prélèvement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Requested laboratory tests",
+   "en": "Requested laboratory tests",
+   "fr": "Examens de laboratoire demandés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specimen identifier, type & collection time",
+   "en": "Specimen identifier, type & collection time",
+   "fr": "Identifiant, type et heure de prélèvement de l'échantillon",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Collector identity & fasting/clinical notes",
+   "en": "Collector identity & fasting/clinical notes",
+   "fr": "Identité du préleveur et remarques (jeûne / cliniques)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Laboratory analytical results",
+   "en": "Laboratory analytical results",
+   "fr": "Résultats d'analyses de laboratoire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Verified laboratory results",
+   "en": "Verified laboratory results",
+   "fr": "Résultats de laboratoire validés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specimen accession number & received time",
+   "en": "Specimen accession number & received time",
+   "fr": "Numéro d'enregistrement de l'échantillon et heure de réception",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Laboratory interpretive comment",
+   "en": "Laboratory interpretive comment",
+   "fr": "Commentaire d'interprétation du laboratoire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Technical validation & medical release timestamp",
+   "en": "Technical validation & medical release timestamp",
+   "fr": "Validation technique et horodatage de la validation biologique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Critical laboratory value notification",
+   "en": "Critical laboratory value notification",
+   "fr": "Notification de valeur critique de laboratoire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Critical analyte, value & threshold breached",
+   "en": "Critical analyte, value & threshold breached",
+   "fr": "Analyte critique, valeur et seuil dépassé",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical urgency & required escalation window",
+   "en": "Clinical urgency & required escalation window",
+   "fr": "Urgence clinique et délai d'escalade requis",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Read-back confirmation summary",
+   "en": "Read-back confirmation summary",
+   "fr": "Résumé de la confirmation par relecture",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Critical notification & read-back log",
+   "en": "Critical notification & read-back log",
+   "fr": "Journal de notification critique et de relecture",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Microbiology culture & susceptibility",
+   "en": "Microbiology culture & susceptibility",
+   "fr": "Culture microbiologique et antibiogramme",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specimen source, Gram stain & incubation status",
+   "en": "Specimen source, Gram stain & incubation status",
+   "fr": "Origine de l'échantillon, coloration de Gram et statut d'incubation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Isolated organisms",
+   "en": "Isolated organisms",
+   "fr": "Micro-organismes isolés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Antimicrobial susceptibility panel",
+   "en": "Antimicrobial susceptibility panel",
+   "fr": "Antibiogramme",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Anatomic pathology & histopathology",
+   "en": "Anatomic pathology & histopathology",
+   "fr": "Anatomopathologie et histopathologie",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specimen site, laterality & fixative",
+   "en": "Specimen site, laterality & fixative",
+   "fr": "Site du prélèvement, latéralité et fixateur",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Macroscopic (gross) description",
+   "en": "Macroscopic (gross) description",
+   "fr": "Description macroscopique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Microscopic findings",
+   "en": "Microscopic findings",
+   "fr": "Observations microscopiques",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Pathologic diagnosis & staging",
+   "en": "Pathologic diagnosis & staging",
+   "fr": "Diagnostic anatomopathologique et stadification",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Margin & lymph node status",
+   "en": "Margin & lymph node status",
+   "fr": "Statut des marges et des ganglions lymphatiques",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Ancillary immunohistochemistry & molecular studies",
+   "en": "Ancillary immunohistochemistry & molecular studies",
+   "fr": "Études complémentaires d'immunohistochimie et de biologie moléculaire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Diagnostic imaging & radiology report",
+   "en": "Diagnostic imaging & radiology report",
+   "fr": "Imagerie diagnostique et compte rendu de radiologie",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Modality, study description & accession number",
+   "en": "Modality, study description & accession number",
+   "fr": "Modalité, description de l'examen et numéro d'enregistrement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical indication & comparison studies",
+   "en": "Clinical indication & comparison studies",
+   "fr": "Indication clinique et examens de comparaison",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Technique, contrast administration & radiation dose",
+   "en": "Technique, contrast administration & radiation dose",
+   "fr": "Technique, injection de produit de contraste et dose d'irradiation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Structured imaging findings",
+   "en": "Structured imaging findings",
+   "fr": "Résultats d'imagerie structurés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Impression & urgent communication status",
+   "en": "Impression & urgent communication status",
+   "fr": "Conclusion et statut de la communication urgente",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Pharmacy dispensing & counselling",
+   "en": "Pharmacy dispensing & counselling",
+   "fr": "Dispensation pharmaceutique et conseils",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Dispense reference, batch/lot & expiry date",
+   "en": "Dispense reference, batch/lot & expiry date",
+   "fr": "Référence de dispensation, numéro de lot et date de péremption",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Pharmacist clinical verification status",
+   "en": "Pharmacist clinical verification status",
+   "fr": "Statut de la validation pharmaceutique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Patient counselling & administration instructions",
+   "en": "Patient counselling & administration instructions",
+   "fr": "Conseils au patient et consignes d'administration",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Controlled substance register reference",
+   "en": "Controlled substance register reference",
+   "fr": "Référence au registre des stupéfiants",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.WHO surgical safety checklist",
+   "en": "WHO surgical safety checklist",
+   "fr": "Liste de contrôle de sécurité chirurgicale de l'OMS",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Sign In — before induction of anaesthesia",
+   "en": "Sign In — before induction of anaesthesia",
+   "fr": "Avant l'induction anesthésique (Sign In)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Time Out — before skin incision",
+   "en": "Time Out — before skin incision",
+   "fr": "Avant l'incision cutanée (Time Out)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Sign Out — before patient leaves operating room",
+   "en": "Sign Out — before patient leaves operating room",
+   "fr": "Avant la sortie du patient du bloc opératoire (Sign Out)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Operative & procedural record",
+   "en": "Operative & procedural record",
+   "fr": "Compte rendu opératoire et d'intervention",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Procedure name, code & laterality",
+   "en": "Procedure name, code & laterality",
+   "fr": "Nom de l'intervention, code et latéralité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Procedure start & completion timestamps",
+   "en": "Procedure start & completion timestamps",
+   "fr": "Heures de début et de fin de l'intervention",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Pre-operative & post-operative diagnoses",
+   "en": "Pre-operative & post-operative diagnoses",
+   "fr": "Diagnostics préopératoire et postopératoire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Operating surgeon & surgical team",
+   "en": "Operating surgeon & surgical team",
+   "fr": "Chirurgien opérateur et équipe chirurgicale",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Anaesthesia summary & intraoperative monitoring",
+   "en": "Anaesthesia summary & intraoperative monitoring",
+   "fr": "Résumé de l'anesthésie et surveillance peropératoire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Operative findings, technique & estimated blood loss",
+   "en": "Operative findings, technique & estimated blood loss",
+   "fr": "Constatations opératoires, technique et pertes sanguines estimées",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specimens, implants & surgical counts",
+   "en": "Specimens, implants & surgical counts",
+   "fr": "Prélèvements, implants et comptage chirurgical",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Anaesthesia & recovery record",
+   "en": "Anaesthesia & recovery record",
+   "fr": "Fiche d'anesthésie et de réveil",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.ASA physical status & airway assessment",
+   "en": "ASA physical status & airway assessment",
+   "fr": "Classe ASA et évaluation des voies aériennes",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Anaesthesia technique & induction time",
+   "en": "Anaesthesia technique & induction time",
+   "fr": "Technique d'anesthésie et heure d'induction",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Airway device & ventilation settings",
+   "en": "Airway device & ventilation settings",
+   "fr": "Dispositif des voies aériennes et paramètres de ventilation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Intraoperative drugs & fluids administered",
+   "en": "Intraoperative drugs & fluids administered",
+   "fr": "Médicaments et solutés administrés en peropératoire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Intraoperative physiological monitoring log",
+   "en": "Intraoperative physiological monitoring log",
+   "fr": "Relevé de surveillance physiologique peropératoire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Blood bank compatibility & transfusion record",
+   "en": "Blood bank compatibility & transfusion record",
+   "fr": "Compatibilité et fiche transfusionnelle",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Issued blood components & crossmatch details",
+   "en": "Issued blood components & crossmatch details",
+   "fr": "Produits sanguins délivrés et détails de compatibilité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Patient ABO/Rh & antibody screen verification",
+   "en": "Patient ABO/Rh & antibody screen verification",
+   "fr": "Vérification du groupe ABO/Rh et de la recherche d'agglutinines irrégulières",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Issue timestamp & bedside dual-check signatures",
+   "en": "Issue timestamp & bedside dual-check signatures",
+   "fr": "Heure de délivrance et doubles signatures du contrôle au lit du patient",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Bedside transfusion monitoring & reaction log",
+   "en": "Bedside transfusion monitoring & reaction log",
+   "fr": "Surveillance transfusionnelle au lit et registre des réactions",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical referral & transfer summary",
+   "en": "Clinical referral & transfer summary",
+   "fr": "Référence clinique et résumé de transfert",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Receiving facility, specialty & clinician",
+   "en": "Receiving facility, specialty & clinician",
+   "fr": "Établissement d'accueil, spécialité et médecin destinataire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Reason for referral & clinical urgency",
+   "en": "Reason for referral & clinical urgency",
+   "fr": "Motif de la référence et degré d'urgence clinique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Relevant history, investigations & treatments given",
+   "en": "Relevant history, investigations & treatments given",
+   "fr": "Antécédents pertinents, examens réalisés et traitements administrés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Transfer readiness & escort requirements",
+   "en": "Transfer readiness & escort requirements",
+   "fr": "Aptitude au transfert et besoins d'accompagnement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specialty clinical domain assessment",
+   "en": "Specialty clinical domain assessment",
+   "fr": "Évaluation clinique de spécialité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specialty clinical domain & protocol",
+   "en": "Specialty clinical domain & protocol",
+   "fr": "Domaine clinique de spécialité et protocole",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Domain-specific structured findings & scores",
+   "en": "Domain-specific structured findings & scores",
+   "fr": "Résultats structurés et scores propres au domaine",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specialized care plan & risk stratification",
+   "en": "Specialized care plan & risk stratification",
+   "fr": "Plan de soins spécialisé et stratification du risque",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Multidisciplinary review & follow-up interval",
+   "en": "Multidisciplinary review & follow-up interval",
+   "fr": "Revue pluridisciplinaire et intervalle de suivi",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Patient portal access & proxy authorization",
+   "en": "Patient portal access & proxy authorization",
+   "fr": "Accès au portail patient et procuration",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Portal account / invitation reference",
+   "en": "Portal account / invitation reference",
+   "fr": "Référence du compte / de l'invitation au portail",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Verified communication channel (email / SMS)",
+   "en": "Verified communication channel (email / SMS)",
+   "fr": "Canal de communication vérifié (courriel / SMS)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Proxy / delegate relationship & scope",
+   "en": "Proxy / delegate relationship & scope",
+   "fr": "Lien et étendue de la procuration / délégation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Activation & identity verification checkpoints",
+   "en": "Activation & identity verification checkpoints",
+   "fr": "Étapes d'activation et de vérification d'identité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Discharge summary & continuity of care",
+   "en": "Discharge summary & continuity of care",
+   "fr": "Compte rendu de sortie et continuité des soins",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Reason for admission & primary presenting problem",
+   "en": "Reason for admission & primary presenting problem",
+   "fr": "Motif d'hospitalisation et problème principal",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Confirmed discharge diagnoses",
+   "en": "Confirmed discharge diagnoses",
+   "fr": "Diagnostics de sortie confirmés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Hospital course & key procedures performed",
+   "en": "Hospital course & key procedures performed",
+   "fr": "Évolution pendant l'hospitalisation et principaux actes réalisés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Pending laboratory or imaging results & follow-up owner",
+   "en": "Pending laboratory or imaging results & follow-up owner",
+   "fr": "Résultats de laboratoire ou d'imagerie en attente et responsable du suivi",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Discharge medications & reconciliation changes",
+   "en": "Discharge medications & reconciliation changes",
+   "fr": "Traitement de sortie et modifications de la conciliation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Follow-up appointments & red-flag warning signs",
+   "en": "Follow-up appointments & red-flag warning signs",
+   "fr": "Rendez-vous de suivi et signes d'alerte",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Discharge disposition & confirmed timestamp",
+   "en": "Discharge disposition & confirmed timestamp",
+   "fr": "Mode de sortie et horodatage confirmé",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Patient preparation & care instructions",
+   "en": "Patient preparation & care instructions",
+   "fr": "Préparation du patient et consignes de soins",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Pre-visit fasting or preparation requirements",
+   "en": "Pre-visit fasting or preparation requirements",
+   "fr": "Jeûne ou préparation requis avant la consultation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Items, medications or documents to bring",
+   "en": "Items, medications or documents to bring",
+   "fr": "Objets, médicaments ou documents à apporter",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Preferred patient language & interpreter note",
+   "en": "Preferred patient language & interpreter note",
+   "fr": "Langue préférée du patient et besoin d'interprète",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Arrival check-in location & lead time",
+   "en": "Arrival check-in location & lead time",
+   "fr": "Lieu d'enregistrement à l'arrivée et délai d'arrivée",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Cancellation or rescheduling contact instructions",
+   "en": "Cancellation or rescheduling contact instructions",
+   "fr": "Contact pour annulation ou report du rendez-vous",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Warning signs requiring urgent care",
+   "en": "Warning signs requiring urgent care",
+   "fr": "Signes d'alerte nécessitant des soins urgents",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Informed consent & patient rights",
+   "en": "Informed consent & patient rights",
+   "fr": "Consentement éclairé et droits du patient",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Proposed procedure, treatment or data disclosure",
+   "en": "Proposed procedure, treatment or data disclosure",
+   "fr": "Intervention, traitement ou communication de données proposés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Material risks, expected benefits & alternatives explained",
+   "en": "Material risks, expected benefits & alternatives explained",
+   "fr": "Risques importants, bénéfices attendus et alternatives expliqués",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Decision-making capacity & interpreter confirmation",
+   "en": "Decision-making capacity & interpreter confirmation",
+   "fr": "Capacité de décision et confirmation de l'interprète",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Patient or legal representative decision & right to withdraw",
+   "en": "Patient or legal representative decision & right to withdraw",
+   "fr": "Décision du patient ou du représentant légal et droit de rétractation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Itemized charges & fiscal breakdown",
+   "en": "Itemized charges & fiscal breakdown",
+   "fr": "Détail des prestations et ventilation fiscale",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Billable services & itemized charges",
+   "en": "Billable services & itemized charges",
+   "fr": "Prestations facturables et détail des frais",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Subtotal, tax summary & applied discounts",
+   "en": "Subtotal, tax summary & applied discounts",
+   "fr": "Sous-total, récapitulatif des taxes et remises appliquées",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Insurance / third-party coverage portion",
+   "en": "Insurance / third-party coverage portion",
+   "fr": "Part prise en charge par l'assurance / le tiers payant",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Net amount payable & invoice currency",
+   "en": "Net amount payable & invoice currency",
+   "fr": "Montant net à payer et devise de la facture",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Payment receipt & settlement ledger",
+   "en": "Payment receipt & settlement ledger",
+   "fr": "Reçu de paiement et journal des règlements",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Receipt number & fiscal sequence",
+   "en": "Receipt number & fiscal sequence",
+   "fr": "Numéro de reçu et séquence fiscale",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Payment method & transaction reference",
+   "en": "Payment method & transaction reference",
+   "fr": "Mode de paiement et référence de transaction",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Amount received & remaining balance",
+   "en": "Amount received & remaining balance",
+   "fr": "Montant reçu et solde restant",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Cashier identity & settlement timestamp",
+   "en": "Cashier identity & settlement timestamp",
+   "fr": "Identité du caissier et horodatage du règlement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Insurance eligibility & claims adjudication",
+   "en": "Insurance eligibility & claims adjudication",
+   "fr": "Éligibilité à l'assurance et liquidation des demandes",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Payer organization & policy / member number",
+   "en": "Payer organization & policy / member number",
+   "fr": "Organisme payeur et numéro de police / d'adhérent",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Pre-authorization / claim reference number",
+   "en": "Pre-authorization / claim reference number",
+   "fr": "Numéro d'accord préalable / de demande de remboursement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Coverage tier, co-pay & deductible terms",
+   "en": "Coverage tier, co-pay & deductible terms",
+   "fr": "Niveau de couverture, ticket modérateur et franchise",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Adjudication status & settlement amount",
+   "en": "Adjudication status & settlement amount",
+   "fr": "Statut de liquidation et montant réglé",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Covered & excluded benefit lines",
+   "en": "Covered & excluded benefit lines",
+   "fr": "Prestations couvertes et exclues",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Procurement & purchase order",
+   "en": "Procurement & purchase order",
+   "fr": "Approvisionnement et bon de commande",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Supplier name, tax ID & contact details",
+   "en": "Supplier name, tax ID & contact details",
+   "fr": "Nom du fournisseur, numéro contribuable et coordonnées",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Purchase order number, delivery location & due date",
+   "en": "Purchase order number, delivery location & due date",
+   "fr": "Numéro du bon de commande, lieu de livraison et date d'échéance",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Ordered items & quantities",
+   "en": "Ordered items & quantities",
+   "fr": "Articles et quantités commandés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Currency, tax breakdown & gross total",
+   "en": "Currency, tax breakdown & gross total",
+   "fr": "Devise, ventilation des taxes et montant total TTC",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Goods received & quality inspection",
+   "en": "Goods received & quality inspection",
+   "fr": "Réception des marchandises et contrôle qualité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Delivery note, linked PO & supplier reference",
+   "en": "Delivery note, linked PO & supplier reference",
+   "fr": "Bon de livraison, bon de commande lié et référence fournisseur",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Receiving store, date & temperature/integrity check",
+   "en": "Receiving store, date & temperature/integrity check",
+   "fr": "Magasin de réception, date et contrôle température/intégrité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Received quantities, batches & acceptance",
+   "en": "Received quantities, batches & acceptance",
+   "fr": "Quantités reçues, lots et acceptation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Inventory stock & lot movement",
+   "en": "Inventory stock & lot movement",
+   "fr": "Stock et mouvements de lots",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Stock items, lot numbers & expiry dates",
+   "en": "Stock items, lot numbers & expiry dates",
+   "fr": "Articles en stock, numéros de lot et dates de péremption",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Source & destination store locations",
+   "en": "Source & destination store locations",
+   "fr": "Magasins d'origine et de destination",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Movement reason & authorization reference",
+   "en": "Movement reason & authorization reference",
+   "fr": "Motif du mouvement et référence d'autorisation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Physical stock count & variance audit",
+   "en": "Physical stock count & variance audit",
+   "fr": "Inventaire physique et contrôle des écarts",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Count cycle, store location & cut-off time",
+   "en": "Count cycle, store location & cut-off time",
+   "fr": "Cycle d'inventaire, magasin et heure d'arrêté",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Stock count lines & variances",
+   "en": "Stock count lines & variances",
+   "fr": "Lignes de comptage et écarts",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Variance investigation & adjustment approval",
+   "en": "Variance investigation & adjustment approval",
+   "fr": "Analyse des écarts et approbation de l'ajustement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Biomedical & facility asset maintenance",
+   "en": "Biomedical & facility asset maintenance",
+   "fr": "Maintenance des équipements biomédicaux et des installations",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Asset tag, serial number & manufacturer/model",
+   "en": "Asset tag, serial number & manufacturer/model",
+   "fr": "Numéro d'inventaire, numéro de série et fabricant/modèle",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Installed department, criticality & warranty status",
+   "en": "Installed department, criticality & warranty status",
+   "fr": "Service d'installation, criticité et statut de garantie",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Reported fault or preventive maintenance scope",
+   "en": "Reported fault or preventive maintenance scope",
+   "fr": "Panne signalée ou étendue de la maintenance préventive",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Safety/calibration verification & return-to-service status",
+   "en": "Safety/calibration verification & return-to-service status",
+   "fr": "Vérification de sécurité/étalonnage et statut de remise en service",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Maintenance & calibration history",
+   "en": "Maintenance & calibration history",
+   "fr": "Historique de maintenance et d'étalonnage",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Staff compensation & payroll register",
+   "en": "Staff compensation & payroll register",
+   "fr": "Rémunération du personnel et livre de paie",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Employee name, staff ID & department",
+   "en": "Employee name, staff ID & department",
+   "fr": "Nom de l'employé, matricule et service",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Pay period, contract grade & tax/social ref",
+   "en": "Pay period, contract grade & tax/social ref",
+   "fr": "Période de paie, catégorie contractuelle et référence fiscale/sociale",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Earnings, allowances & statutory deductions",
+   "en": "Earnings, allowances & statutory deductions",
+   "fr": "Rémunérations, indemnités et retenues obligatoires",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Gross pay, total deductions & net payable",
+   "en": "Gross pay, total deductions & net payable",
+   "fr": "Salaire brut, total des retenues et net à payer",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Human resources & workforce governance",
+   "en": "Human resources & workforce governance",
+   "fr": "Ressources humaines et gestion du personnel",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Staff member name, employee number & role",
+   "en": "Staff member name, employee number & role",
+   "fr": "Nom de l'agent, matricule et fonction",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Department, shift roster & supervisor",
+   "en": "Department, shift roster & supervisor",
+   "fr": "Service, planning de garde et supérieur hiérarchique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Credential, licence or leave / action details",
+   "en": "Credential, licence or leave / action details",
+   "fr": "Diplôme, autorisation d'exercice ou détails du congé / de la mesure",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Effective dates & HR approval status",
+   "en": "Effective dates & HR approval status",
+   "fr": "Dates d'effet et statut d'approbation RH",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Patient transport & fleet dispatch",
+   "en": "Patient transport & fleet dispatch",
+   "fr": "Transport des patients et répartition des véhicules",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Dispatch reference, vehicle/unit & crew",
+   "en": "Dispatch reference, vehicle/unit & crew",
+   "fr": "Référence de la mission, véhicule/unité et équipage",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Origin, destination & priority level",
+   "en": "Origin, destination & priority level",
+   "fr": "Origine, destination et niveau de priorité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical escort, oxygen & equipment checklist",
+   "en": "Clinical escort, oxygen & equipment checklist",
+   "fr": "Accompagnement médical, oxygène et liste de contrôle du matériel",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Fuel, mileage & vehicle safety sign-off",
+   "en": "Fuel, mileage & vehicle safety sign-off",
+   "fr": "Carburant, kilométrage et validation de la sécurité du véhicule",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Transport custody & milestone log",
+   "en": "Transport custody & milestone log",
+   "fr": "Garde du patient pendant le transport et journal des étapes",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical nutrition & dietary order",
+   "en": "Clinical nutrition & dietary order",
+   "fr": "Nutrition clinique et prescription diététique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Prescribed diet code, texture & fluid restriction",
+   "en": "Prescribed diet code, texture & fluid restriction",
+   "fr": "Code du régime prescrit, texture et restriction hydrique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Food allergies, intolerances & cultural preferences",
+   "en": "Food allergies, intolerances & cultural preferences",
+   "fr": "Allergies et intolérances alimentaires, préférences culturelles",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Nutritional screening score & caloric/protein targets",
+   "en": "Nutritional screening score & caloric/protein targets",
+   "fr": "Score de dépistage nutritionnel et objectifs caloriques/protéiques",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Meal delivery schedule & intake compliance",
+   "en": "Meal delivery schedule & intake compliance",
+   "fr": "Horaires de distribution des repas et suivi des apports",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Mortuary custody & release record",
+   "en": "Mortuary custody & release record",
+   "fr": "Garde et remise du corps (morgue)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Decedent legal name, MRN & mortuary case number",
+   "en": "Decedent legal name, MRN & mortuary case number",
+   "fr": "Nom légal du défunt, numéro de dossier et numéro de dossier de la morgue",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Date & time of death & certifying clinician",
+   "en": "Date & time of death & certifying clinician",
+   "fr": "Date et heure du décès et médecin certificateur",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Storage bay/refrigeration unit & personal effects inventory",
+   "en": "Storage bay/refrigeration unit & personal effects inventory",
+   "fr": "Case / unité de réfrigération et inventaire des effets personnels",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Chain-of-custody & body release log",
+   "en": "Chain-of-custody & body release log",
+   "fr": "Chaîne de garde et registre de remise du corps",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Analytics, KPI & executive reporting",
+   "en": "Analytics, KPI & executive reporting",
+   "fr": "Statistiques, indicateurs et rapports de direction",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Report title, metric keys & reporting period",
+   "en": "Report title, metric keys & reporting period",
+   "fr": "Titre du rapport, indicateurs et période couverte",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Cohort size, suppression policy & data freshness watermark",
+   "en": "Cohort size, suppression policy & data freshness watermark",
+   "fr": "Taille de la cohorte, règle de masquage et date d'actualisation des données",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Summary indicators & variance commentary",
+   "en": "Summary indicators & variance commentary",
+   "fr": "Indicateurs de synthèse et commentaire sur les écarts",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Export fingerprint (SHA-256) & disclosure scope",
+   "en": "Export fingerprint (SHA-256) & disclosure scope",
+   "fr": "Empreinte de l'export (SHA-256) et périmètre de diffusion",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Facility configuration & governance change",
+   "en": "Facility configuration & governance change",
+   "fr": "Configuration et gouvernance de l'établissement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Policy / setting identifier & effective version",
+   "en": "Policy / setting identifier & effective version",
+   "fr": "Identifiant de la règle / du paramètre et version en vigueur",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Proposed change summary & impact assessment",
+   "en": "Proposed change summary & impact assessment",
+   "fr": "Résumé de la modification proposée et analyse d'impact",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Maker-checker approval evidence & governance ref",
+   "en": "Maker-checker approval evidence & governance ref",
+   "fr": "Preuve de double validation (saisie / contrôle) et référence de gouvernance",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical terminology & formulary package",
+   "en": "Clinical terminology & formulary package",
+   "fr": "Terminologie clinique et formulaire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Code system, package ID & semantic version",
+   "en": "Code system, package ID & semantic version",
+   "fr": "Système de codage, identifiant du paquet et version sémantique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Included concepts, formulary items & mappings",
+   "en": "Included concepts, formulary items & mappings",
+   "fr": "Concepts inclus, articles du formulaire et correspondances",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical safety review & publication date",
+   "en": "Clinical safety review & publication date",
+   "fr": "Revue de sécurité clinique et date de publication",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Document lifecycle & retention schedule",
+   "en": "Document lifecycle & retention schedule",
+   "fr": "Cycle de vie et durée de conservation des documents",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Retention class code & statutory basis",
+   "en": "Retention class code & statutory basis",
+   "fr": "Code de la classe de conservation et base légale",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Retention duration, review date & legal hold state",
+   "en": "Retention duration, review date & legal hold state",
+   "fr": "Durée de conservation, date de révision et gel juridique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Archival digest (SHA-256) & controlled print count",
+   "en": "Archival digest (SHA-256) & controlled print count",
+   "fr": "Empreinte d'archivage (SHA-256) et nombre d'impressions contrôlées",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Data privacy & rights management",
+   "en": "Data privacy & rights management",
+   "fr": "Protection des données personnelles et droits",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Request / incident reference & legal basis",
+   "en": "Request / incident reference & legal basis",
+   "fr": "Référence de la demande / de l'incident et base légale",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Data subject scope, disclosure categories & deadline",
+   "en": "Data subject scope, disclosure categories & deadline",
+   "fr": "Personnes concernées, catégories de données communiquées et échéance",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Data protection officer assessment & action taken",
+   "en": "Data protection officer assessment & action taken",
+   "fr": "Évaluation du délégué à la protection des données et mesures prises",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Access control & identity security",
+   "en": "Access control & identity security",
+   "fr": "Contrôle d'accès et sécurité des identités",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Subject account, role grants & facility scope",
+   "en": "Subject account, role grants & facility scope",
+   "fr": "Compte concerné, rôles attribués et périmètre de l'établissement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Break-glass / privilege justification & expiry",
+   "en": "Break-glass / privilege justification & expiry",
+   "fr": "Justification de l'accès d'urgence / du privilège et date d'expiration",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Security officer review & audit reference",
+   "en": "Security officer review & audit reference",
+   "fr": "Revue du responsable de la sécurité et référence d'audit",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Audit trail & compliance evidence manifest",
+   "en": "Audit trail & compliance evidence manifest",
+   "fr": "Piste d'audit et preuves de conformité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Audit export range, scope & total event count",
+   "en": "Audit export range, scope & total event count",
+   "fr": "Période, périmètre et nombre total d'événements de l'export d'audit",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Hash-chain integrity status & manifest SHA-256",
+   "en": "Hash-chain integrity status & manifest SHA-256",
+   "fr": "Statut d'intégrité de la chaîne d'empreintes et SHA-256 du manifeste",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Legal hold & chain-of-custody attestation",
+   "en": "Legal hold & chain-of-custody attestation",
+   "fr": "Gel juridique et attestation de chaîne de garde",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Interoperability & external exchange",
+   "en": "Interoperability & external exchange",
+   "fr": "Interopérabilité et échanges externes",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Exchange standard (HL7 / FHIR / DICOM / DHIS2) & partner",
+   "en": "Exchange standard (HL7 / FHIR / DICOM / DHIS2) & partner",
+   "fr": "Norme d'échange (HL7 / FHIR / DICOM / DHIS2) et partenaire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Message batch ID, payload digest & transmission time",
+   "en": "Message batch ID, payload digest & transmission time",
+   "fr": "Identifiant du lot de messages, empreinte du contenu et heure de transmission",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Acknowledgement status & reconciliation exceptions",
+   "en": "Acknowledgement status & reconciliation exceptions",
+   "fr": "Statut d'accusé de réception et anomalies de rapprochement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Medical device connectivity & provenance",
+   "en": "Medical device connectivity & provenance",
+   "fr": "Connexion et traçabilité des dispositifs médicaux",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Device identifier, UDI & firmware version",
+   "en": "Device identifier, UDI & firmware version",
+   "fr": "Identifiant du dispositif, IUD et version du micrologiciel",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Assigned ward/bed & calibration certificate status",
+   "en": "Assigned ward/bed & calibration certificate status",
+   "fr": "Service/lit affecté et statut du certificat d'étalonnage",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Gateway connection health & error log summary",
+   "en": "Gateway connection health & error log summary",
+   "fr": "État de la connexion à la passerelle et résumé du journal d'erreurs",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Ingested device measurements & provenance",
+   "en": "Ingested device measurements & provenance",
+   "fr": "Mesures reçues du dispositif et traçabilité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Clinical alerts & escalation routing",
+   "en": "Clinical alerts & escalation routing",
+   "fr": "Alertes cliniques et circuit d'escalade",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Alert trigger, severity tier & target clinical team",
+   "en": "Alert trigger, severity tier & target clinical team",
+   "fr": "Déclencheur de l'alerte, niveau de gravité et équipe clinique destinataire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Escalation policy & acknowledgement SLA",
+   "en": "Escalation policy & acknowledgement SLA",
+   "fr": "Règle d'escalade et délai d'accusé de réception",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Template wording & delivery channel",
+   "en": "Template wording & delivery channel",
+   "fr": "Texte du modèle et canal de diffusion",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Delivery & acknowledgement attempts",
+   "en": "Delivery & acknowledgement attempts",
+   "fr": "Tentatives de diffusion et d'accusé de réception",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Offline resilience & sync reconciliation",
+   "en": "Offline resilience & sync reconciliation",
+   "fr": "Fonctionnement hors ligne et synchronisation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Edge device ID, custodian & offline window",
+   "en": "Edge device ID, custodian & offline window",
+   "fr": "Identifiant du poste, responsable et période hors ligne",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Queued commands, synced records & conflict count",
+   "en": "Queued commands, synced records & conflict count",
+   "fr": "Commandes en attente, enregistrements synchronisés et nombre de conflits",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Conflict resolution summary & data integrity check",
+   "en": "Conflict resolution summary & data integrity check",
+   "fr": "Résumé de la résolution des conflits et contrôle d'intégrité des données",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Platform cell & fleet operations",
+   "en": "Platform cell & fleet operations",
+   "fr": "Cellule de plateforme et exploitation du parc",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Cell identifier, region & software release version",
+   "en": "Cell identifier, region & software release version",
+   "fr": "Identifiant de la cellule, région et version logicielle",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Tenant isolation, TLS/key posture & SLA status",
+   "en": "Tenant isolation, TLS/key posture & SLA status",
+   "fr": "Isolement des établissements, état TLS/clés et respect des niveaux de service",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Change window & rollback plan",
+   "en": "Change window & rollback plan",
+   "fr": "Fenêtre de modification et plan de retour arrière",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Automated posture & readiness checks",
+   "en": "Automated posture & readiness checks",
+   "fr": "Contrôles automatiques d'état et de disponibilité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Backup verification & disaster recovery",
+   "en": "Backup verification & disaster recovery",
+   "fr": "Vérification des sauvegardes et reprise après sinistre",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.RPO / RTO targets & last drill outcome",
+   "en": "RPO / RTO targets & last drill outcome",
+   "fr": "Objectifs RPO / RTO et résultat du dernier exercice",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Incident or failover reference & impact window",
+   "en": "Incident or failover reference & impact window",
+   "fr": "Référence de l'incident ou de la bascule et période d'impact",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Backup restore points & integrity verification",
+   "en": "Backup restore points & integrity verification",
+   "fr": "Points de restauration des sauvegardes et vérification d'intégrité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Operational workflow & action register",
+   "en": "Operational workflow & action register",
+   "fr": "Processus opérationnel et registre des actions",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Operational reference, department & owner",
+   "en": "Operational reference, department & owner",
+   "fr": "Référence opérationnelle, service et responsable",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Summary of operational findings or instructions",
+   "en": "Summary of operational findings or instructions",
+   "fr": "Résumé des constats ou consignes opérationnels",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Assigned operational actions & due dates",
+   "en": "Assigned operational actions & due dates",
+   "fr": "Actions opérationnelles attribuées et échéances",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Authorization & cryptographic sign-off",
+   "en": "Authorization & cryptographic sign-off",
+   "fr": "Autorisation et signature électronique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Authorizing practitioner / officer full name",
+   "en": "Authorizing practitioner / officer full name",
+   "fr": "Nom complet du praticien / responsable signataire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Role, qualification & licence / authority",
+   "en": "Role, qualification & licence / authority",
+   "fr": "Fonction, qualification et numéro d'agrément / habilitation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Second-person / witness countersignature (if required)",
+   "en": "Second-person / witness countersignature (if required)",
+   "fr": "Contre-signature d'une seconde personne / d'un témoin (si requise)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Signed date & time (UTC / facility timezone)",
+   "en": "Signed date & time (UTC / facility timezone)",
+   "fr": "Date et heure de signature (UTC / fuseau de l'établissement)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Digital signature ID & content SHA-256 digest",
+   "en": "Digital signature ID & content SHA-256 digest",
+   "fr": "Identifiant de la signature électronique et empreinte SHA-256 du contenu",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Verification status & institutional approval state",
+   "en": "Verification status & institutional approval state",
+   "fr": "Statut de vérification et état d'approbation institutionnelle",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Next of kin and emergency contact sheet",
+   "en": "Next of kin and emergency contact sheet",
+   "fr": "Fiche des proches et du contact d'urgence",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.No show follow up record",
+   "en": "No show follow up record",
+   "fr": "Fiche de suivi des rendez-vous non honorés",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Emergency intake provisional record",
+   "en": "Emergency intake provisional record",
+   "fr": "Dossier provisoire d'admission aux urgences",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Soap progress note",
+   "en": "Soap progress note",
+   "fr": "Note d'évolution SOAP",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.High alert medication independent check",
+   "en": "High alert medication independent check",
+   "fr": "Double vérification indépendante des médicaments à haut risque",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Medication side effect observation",
+   "en": "Medication side effect observation",
+   "fr": "Observation des effets indésirables médicamenteux",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specimen rejection recollection form",
+   "en": "Specimen rejection recollection form",
+   "fr": "Formulaire de rejet d'échantillon et de nouveau prélèvement",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Specimen transport and chain of custody",
+   "en": "Specimen transport and chain of custody",
+   "fr": "Transport des échantillons et chaîne de traçabilité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Laboratory internal quality control record",
+   "en": "Laboratory internal quality control record",
+   "fr": "Registre du contrôle qualité interne du laboratoire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Cold chain temperature log",
+   "en": "Cold chain temperature log",
+   "fr": "Relevé des températures de la chaîne du froid",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Post anesthesia recovery and handover",
+   "en": "Post anesthesia recovery and handover",
+   "fr": "Salle de réveil post-anesthésique et transmission",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Implant device traceability record",
+   "en": "Implant device traceability record",
+   "fr": "Fiche de traçabilité des dispositifs implantables",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Inter facility patient transfer",
+   "en": "Inter facility patient transfer",
+   "fr": "Transfert du patient entre établissements",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Discharge to community handover",
+   "en": "Discharge to community handover",
+   "fr": "Transmission de sortie vers les soins communautaires",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Cardiology consultation and ecg summary",
+   "en": "Cardiology consultation and ecg summary",
+   "fr": "Consultation de cardiologie et synthèse de l'ECG",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Cardiac monitoring and follow up plan",
+   "en": "Cardiac monitoring and follow up plan",
+   "fr": "Surveillance cardiaque et plan de suivi",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Patient self reported health history",
+   "en": "Patient self reported health history",
+   "fr": "Antécédents de santé déclarés par le patient",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Repair and work order ticket",
+   "en": "Repair and work order ticket",
+   "fr": "Bon de réparation et d'intervention",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Employee profile personnel record",
+   "en": "Employee profile personnel record",
+   "fr": "Dossier individuel du personnel",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Competency training certificate draft",
+   "en": "Competency training certificate draft",
+   "fr": "Projet d'attestation de formation et de compétence",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Inter facility transfer travel sheet",
+   "en": "Inter facility transfer travel sheet",
+   "fr": "Fiche de route du transfert entre établissements",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Allergen food safety incident",
+   "en": "Allergen food safety incident",
+   "fr": "Incident de sécurité alimentaire lié à un allergène",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Public health aggregate statistics draft",
+   "en": "Public health aggregate statistics draft",
+   "fr": "Projet de statistiques agrégées de santé publique",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Quality improvement corrective action plan",
+   "en": "Quality improvement corrective action plan",
+   "fr": "Plan d'actions correctives d'amélioration de la qualité",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Controlled form template approval",
+   "en": "Controlled form template approval",
+   "fr": "Approbation d'un modèle de formulaire contrôlé",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Document correction addendum form",
+   "en": "Document correction addendum form",
+   "fr": "Formulaire d'additif de correction de document",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Procedure specific consent draft",
+   "en": "Procedure specific consent draft",
+   "fr": "Projet de consentement spécifique à l'intervention",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Patient data access disclosure consent",
+   "en": "Patient data access disclosure consent",
+   "fr": "Consentement à l'accès et à la communication des données du patient",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Emergency break glass access record",
+   "en": "Emergency break glass access record",
+   "fr": "Registre des accès d'urgence exceptionnels (bris de glace)",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Mfa recovery authorization",
+   "en": "Mfa recovery authorization",
+   "fr": "Autorisation de récupération de l'authentification à plusieurs facteurs",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Training credential eligibility check",
+   "en": "Training credential eligibility check",
+   "fr": "Vérification de l'éligibilité des titres de formation",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Data provenance lineage certificate draft",
+   "en": "Data provenance lineage certificate draft",
+   "fr": "Projet de certificat de provenance et de traçabilité des données",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Partner api onboarding request",
+   "en": "Partner api onboarding request",
+   "fr": "Demande d'intégration d'un partenaire à l'API",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Fhir message reconciliation report",
+   "en": "Fhir message reconciliation report",
+   "fr": "Rapport de rapprochement des messages FHIR",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Api key lifecycle and rotation log",
+   "en": "Api key lifecycle and rotation log",
+   "fr": "Registre du cycle de vie et du renouvellement des clés d'API",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Point of care test device result handoff",
+   "en": "Point of care test device result handoff",
+   "fr": "Transmission des résultats d'un appareil de biologie délocalisée",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noCrossmatch",
+   "en": "Refused: no crossmatch of this unit has been verified by a second person.",
+   "fr": "Refusé : aucune épreuve de compatibilité de cette unité n'a été vérifiée par une seconde personne.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noIssue",
+   "en": "Refused: this unit has not been issued.",
+   "fr": "Refusé : cette unité n'a pas été délivrée.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noReaction",
+   "en": "Refused: no transfusion reaction is reported for this unit.",
+   "fr": "Refusé : aucune réaction transfusionnelle n'est signalée pour cette unité.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "catalog.DOC-M18-01.titleFr",
+   "en": "Patient portal visit summary",
+   "fr": "Résumé de consultation du portail patient",
+   "source": [
+    "registers/hospital-document-template-catalog-v1.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "catalog.DOC-M18-02.titleFr",
+   "en": "Patient health information access request",
+   "fr": "Demande d'accès du patient à ses informations de santé",
+   "source": [
+    "registers/hospital-document-template-catalog-v1.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "catalog.DOC-M18-03.titleFr",
+   "en": "Proxy caregiver access authorization",
+   "fr": "Autorisation d'accès d'un aidant mandataire",
+   "source": [
+    "registers/hospital-document-template-catalog-v1.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "catalog.DOC-M18-04.titleFr",
+   "en": "Patient appointment reminder copy",
+   "fr": "Copie du rappel de rendez-vous du patient",
+   "source": [
+    "registers/hospital-document-template-catalog-v1.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "catalog.DOC-M18-05.titleFr",
+   "en": "Patient self reported health history",
+   "fr": "Antécédents de santé déclarés par le patient",
+   "source": [
+    "registers/hospital-document-template-catalog-v1.json"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "catalog.DOC-M18-06.titleFr",
+   "en": "Patient educational instruction record",
+   "fr": "Fiche d'instructions d'éducation du patient",
+   "source": [
+    "registers/hospital-document-template-catalog-v1.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,

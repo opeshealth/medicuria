@@ -1,4 +1,6 @@
 "use client";
+import {uuidV4} from "../lib/uuid";
+import {serverMessage,stateLabel} from "../lib/clinical/server-message";
 import {useFacilityProfile} from "../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
@@ -8,8 +10,9 @@ import actions from "./shared-pickers/actions.module.css";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {isWhole,useItems,whole} from "./ProcurementExtPanel";
-import {codeLabel,useT,type TFn} from "./OpsLang";
+import {codeLabel,langOf,useT,type TFn} from "./OpsLang";
 import type {Key,Lang} from "../lib/ops-lang/i18n";
+import {useIntentCall} from "../lib/operations/use-intent-call";
 
 type Call=<T>(path:string,init?:{method?:"POST";body?:unknown})=>Promise<T>;
 type Line={lineNo:number;description:string;quantity:number;unitPriceMinor:number};
@@ -44,13 +47,14 @@ function named(value:Record<string,unknown>,names:Record<string,string>):Record<
  const id=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  return Object.fromEntries(Object.entries(value).flatMap(([k,v])=>typeof v==="string"&&id.test(v)?(names[v]?[[k,names[v]]]:[]):[[k,v]]));
 }
-function message(error:unknown,t:TFn){return error instanceof Error?error.message.replaceAll("_"," "):t("common.requestFailed");}
+function message(error:unknown,t:TFn){return error instanceof Error?serverMessage(error.message,langOf(t)):t("common.requestFailed");}
 /**
  * M21 procurement evidence for the existing canonical screens (S02 lines, S04 purchase order,
  * S05 goods receipt and invoice matching). All rules are enforced by the server; this panel only
  * submits and displays authoritative rows. The PO/GRN print models hold recorded data on an unapproved template.
  */
-export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}:Props){
+export function ProcurementPanel({call:rawCall,itemId,status,version,screenId,onChanged}:Props){
+ const call=useIntentCall(rawCall);
  const {t,lang}=useT();
  const [summary,setSummary]=useState<Summary|null>(null);
  const [notice,setNotice]=useState("");
@@ -92,7 +96,7 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
   <p role="status" aria-live="polite" className={styles.caption}>{notice}</p>
   <FormError message={error}/>
   {!summary?(failure?<UnreadList failure={failure} reading={false}/>:<p className={styles.caption}>{t("proc.loading")}</p>):<>
-   <p className={styles.caption}>{t("proc.summary",{ordered:money(summary.orderedMinor,houseCurrency,lang,unit),accepted:money(summary.acceptedMinor,houseCurrency,lang,unit),agree:summary.threeWayAgrees?t("common.yes"):t("common.no"),finance:summary.externalFinance.replaceAll("_"," ").toLowerCase()})}</p>
+   <p className={styles.caption}>{t("proc.summary",{ordered:money(summary.orderedMinor,houseCurrency,lang,unit),accepted:money(summary.acceptedMinor,houseCurrency,lang,unit),agree:summary.threeWayAgrees?t("common.yes"):t("common.no"),finance:stateLabel(summary.externalFinance,lang).toLowerCase()})}</p>
    {summary.budget?<p className={styles.caption}>{t("proc.budget",{centre:summary.budget.cost_centre,committed:money(summary.budget.committed_minor,summary.budget.currency,lang,unit),limit:money(summary.budget.limit_minor,summary.budget.currency,lang,unit)})}</p>
     :<p className={styles.caption}>{t("proc.noBudget")}</p>}
    <div className={styles.opsTableWrap} role="region" aria-label={t("proc.linesRegion")}>
@@ -106,7 +110,7 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
    {summary.invoice&&<p className={styles.caption}>{t("proc.invoice",{ref:summary.invoice.invoice_ref,amount:money(summary.invoice.amount_minor,summary.invoice.currency,lang,unit)})}</p>}
    {summary.match&&<p className={styles.caption}>{t("proc.match",{ordered:money(summary.match.ordered_minor,houseCurrency,lang,unit),accepted:money(summary.match.accepted_minor,houseCurrency,lang,unit),invoiced:money(summary.match.invoice_minor,summary.invoice?.currency??houseCurrency,lang,unit)})}</p>}
    {screenId==="M21-S02"&&status==="DRAFT"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!lineReady)return;run(async()=>{
-     await call(base+"/lines",{method:"POST",body:{commandId:crypto.randomUUID(),lines:[{lineNo:whole(lineNo),
+     await call(base+"/lines",{method:"POST",body:{commandId:uuidV4(),lines:[{lineNo:whole(lineNo),
       description:line.description.trim(),quantity:whole(line.quantity),unitPriceMinor:whole(line.unitPrice)}]}});
      setLine({lineNo:"",description:"",quantity:"1",unitPrice:""});
     },t("proc.lineRecorded"));}}>
@@ -123,7 +127,7 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
     <button type="button" className={actions.secondary} disabled={busy} onClick={()=>run(async()=>{setDoc(await call<Record<string,unknown>>(base+"/documents/purchase-order"));},t("proc.poLoaded"))}>
      <FileText size={20} aria-hidden="true"/> {t("proc.showPo")}</button>}
    {screenId==="M21-S05"&&status==="ORDERED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!grnReady)return;run(async()=>{
-     await call(base+"/receipts",{method:"POST",body:{commandId:crypto.randomUUID(),receiptRef:receiptRef.trim(),
+     await call(base+"/receipts",{method:"POST",body:{commandId:uuidV4(),receiptRef:receiptRef.trim(),
       lines:filled.map(l=>{const g=grnRow(l.lineNo);return {lineNo:l.lineNo,quantityReceived:whole(g.received),quantityAccepted:whole(g.accepted),condition:g.condition};})}});
      setReceiptRef("");setGrn({});
     },t("proc.grnRecorded"));}}>
@@ -140,7 +144,7 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
     <FormActions primary={t("proc.recordGrn")} icon={<PackageCheck size={20} aria-hidden="true"/>} busy={busy} disabled={!grnReady}/>
    </form>}
    {screenId==="M21-S05"&&status==="RECEIVED"&&!summary.invoice&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
-     await call(base+"/invoice",{method:"POST",body:{commandId:crypto.randomUUID(),invoiceRef:invoice.invoiceRef.trim(),
+     await call(base+"/invoice",{method:"POST",body:{commandId:uuidV4(),invoiceRef:invoice.invoiceRef.trim(),
       amountMinor:whole(invoice.amount),currency:invoiceCurrency}});
     },t("proc.invRecorded"));}}>
     <RequiredNote lang={lang}/>

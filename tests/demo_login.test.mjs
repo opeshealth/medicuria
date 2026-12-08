@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync,statSync} from "node:fs";
-import {DEMO_ROLES,SYNTHETIC_ISSUER,demoLoginEnabled,demoRole} from "../apps/web/lib/demo-login.mjs";
+import {DEMO_ROLES,NO_SIGN_IN,SYNTHETIC_ISSUER,demoLoginEnabled,demoRole} from "../apps/web/lib/demo-login.mjs";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const enabled={MEDICURIA_DEMO_LOGIN:"true",MEDICURIA_OPS_OIDC_ISSUER:SYNTHETIC_ISSUER};
 // Every persona line of the synthetic seed: key -> {label, entitlements by audience}.
 const seed=read("deploy/synthetic/init/secrets.sh");
-const personas=new Map(seed.split("\n").filter(l=>/^[a-z]+\|SYNTHETIC [^|]*\|\$[A-Z]+\|\$TENANT\|\$FACILITY\|\$CELL\|/.test(l)).map(l=>{
+const personas=new Map(seed.split("\n").filter(l=>/^[a-z]+\|SYNTHETIC [^|]*\|(?:\$[A-Z]+|\$\(cat \/proc\/sys\/kernel\/random\/uuid\))\|\$TENANT\|\$FACILITY\|\$CELL\|/.test(l)).map(l=>{
  const f=l.trim().split("|");return [f[0],{label:f[1],ents:f[6].split(";")}];
 }));
 // Catalogue personas are written to the issuer by secrets.sh at seed time, with the same fields.
@@ -44,13 +44,31 @@ test("server routes re-check the gate and demo sign-in is POST, same-origin",()=
  assert.match(start,/if\(!demoLoginEnabled\(process\.env\)\)return NextResponse\.json\(\{error:"demo_login_disabled"\},\{status:404\}\)/);
  assert.match(start,/opsCheckOrigin/);
  assert.doesNotMatch(start,/export async function GET/);
+ // The chosen card travels to the issuer as a plain slug, only beside the login hint, so the session token names the card it came from.
+ assert.match(start,/opsBeginLogin\(role\.persona,role\.id\)/);
+ assert.match(read("apps/web/lib/operations-auth.ts"),/if\(loginHint&&demoRole&&\/\^\[a-z\]\[a-z-\]\{0,47\}\$\/\.test\(demoRole\)\)entries\.demo_role=demoRole;/);
  assert.match(read("apps/web/app/api/operations/auth/callback/route.ts"),/demoLoginEnabled\(process\.env\)\?demoRole/);
- assert.doesNotMatch(read("apps/web/app/api/operations/auth/start/route.ts"),/login_hint|persona|demo/i);
+ // The real staff sign-in never names a persona or demo role. The only exception is the in-process preview branch, which runs only when
+ // syntheticInProcessEnabled (demo login on, the synthetic issuer, and MEDICURIA_SYNTHETIC_IN_PROCESS=true) and then returns.
+ const startRoute=read("apps/web/app/api/operations/auth/start/route.ts");
+ const preview=startRoute.indexOf("if(syntheticInProcessEnabled(process.env)){"),previewEnd=startRoute.indexOf("return response;",preview);
+ assert.ok(preview>0&&previewEnd>preview,"the preview branch is gated and returns");
+ assert.match(read("apps/web/lib/synthetic-preview/oidc.mjs"),/return demoLoginEnabled\(env\) && env\?\.MEDICURIA_SYNTHETIC_IN_PROCESS === "true";/);
+ assert.doesNotMatch(startRoute.slice(0,preview)+startRoute.slice(previewEnd),/login_hint|persona|demo/i);
+ assert.match(startRoute.slice(previewEnd),/return await opsBeginLogin\(\);/);
  assert.match(read("apps/web/app/login/page.tsx"),/const demo=demoLoginEnabled\(process\.env\)/);
 });
 test("the requested role cards exist, each mapped to one distinct seeded persona",()=>{
- assert.deepEqual(DEMO_ROLES.map(r=>r.id),["doctor","nurse","triage-nurse","patient","pharmacist","pharmacy-technician","stock-approver","lab-technician","radiographer","radiologist","radiologist-verifier","receptionist","identity-verifier","ward-manager","admission-approver","ward-clerk","accountant","cashier","billing-approver","lab-verifier","lab-config-maker","lab-config-checker","prescription-authorizer","dose-witness","hr-manager","hr-officer","hr-approver","roster-planner","roster-reviewer","payroll-officer","payroll-approver","procurement","stores","facilities","driver","dietitian","blood-bank-technician","blood-bank-reviewer","transfusion-nurse","transfusion-physician","mortuary","facility-admin","facility-approver","evidence-requester","evidence-issuer","it-admin","reliability-approver","auditor","audit-reviewer","programmes-coverage","programmes-finance","programmes-surveillance","portal-support","portal-verifier","portal-activator","payer-configurer","payer-activator","claims-adjudicator","adjudication-checker"]);
- assert.equal(new Set(DEMO_ROLES.map(r=>r.persona)).size,DEMO_ROLES.length);
+ // The cards first asked for all stay; later cards (one per remaining persona) were added beside them, grouped by department.
+ const FIRST=["doctor","nurse","triage-nurse","patient","pharmacist","pharmacy-technician","stock-approver","lab-technician","radiographer","radiologist","radiologist-verifier","receptionist","identity-verifier","ward-manager","admission-approver","ward-clerk","accountant","cashier","billing-approver","lab-verifier","lab-config-maker","lab-config-checker","prescription-authorizer","dose-witness","hr-manager","hr-officer","hr-approver","roster-planner","roster-reviewer","payroll-officer","payroll-approver","procurement","stores","facilities","driver","dietitian","blood-bank-technician","blood-bank-reviewer","transfusion-nurse","transfusion-physician","mortuary","facility-admin","facility-approver","evidence-requester","evidence-issuer","it-admin","reliability-approver","auditor","audit-reviewer","programmes-coverage","programmes-finance","programmes-surveillance","portal-support","portal-verifier","portal-activator","payer-configurer","payer-activator","claims-adjudicator","adjudication-checker"];
+ for(const id of FIRST)assert.ok(demoRole(id),id);
+ assert.equal(new Set(DEMO_ROLES.map(r=>r.id)).size,DEMO_ROLES.length,"one card per id");
+ // One persona per card, except the shared clinician account: its three doctor cards differ only by the role the issuer signs into the token.
+ const byPersona=Map.groupBy(DEMO_ROLES,r=>r.persona);
+ for(const [persona,cards] of byPersona)if(cards.length>1)assert.deepEqual([persona,cards.map(r=>r.id)],["clinician",["doctor","emergency-physician","specialty-physician"]]);
+ // Every seeded persona has a card, or is named as one without (a test account with no everyday job).
+ for(const key of personas.keys())assert.ok(byPersona.has(key)||Object.hasOwn(NO_SIGN_IN,key),key+" has no sign-in card");
+ for(const key of Object.keys(NO_SIGN_IN))assert.ok((personas.has(key)||seed.includes("'"+key+"|SYNTHETIC "))&&!byPersona.has(key),key);
  for(const r of DEMO_ROLES){
   assert.ok(personas.has(r.persona),r.persona);
   assert.match(personas.get(r.persona).label,/^SYNTHETIC /);
@@ -64,13 +82,13 @@ test("no persona holds every capability and new personas carry no approval or co
   assert.ok(held(p).length<all.size,k);assert.ok(!held(p).includes("*"),k);
   // Only the booking clerk may call two services: scheduling, and clinical to issue the identity proof. The clinical entry carries no permission; the clinical roster decides.
   if(k==="scheduler")assert.deepEqual(p.ents.map(e=>e.split("=")[0]),["medicuria-synthetic-scheduling","$CLIN"]);
-  else assert.equal(p.ents.length,["clinician","pharmacist","pharmacistdenied","itadmin"].includes(k)?2:1,k+": only explicitly seeded audiences");
+  else assert.equal(p.ents.length,["clinician","pharmacist","pharmacistdenied","itadmin","surgeon"].includes(k)?2:1,k+": only explicitly seeded audiences");
  }
  for(const k of ["coveragemaker","financemaker"])assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
  for(const k of ["billing","hrmanager","storekeeper","facilities","driver","dietitian","mortuary","auditor","patient"])
   assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
  // Existing main grants (7c049356 and 40419943): technical reliability policy and own inbox only.
- assert.deepEqual(personas.get("itadmin").ents,["medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:policy_manage","medicuria-synthetic-operations=m37:inbox"]);
+ assert.deepEqual(personas.get("itadmin").ents,["medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:policy_manage,m40:server_health_read,m40:backup_destination_manage","medicuria-synthetic-operations=m37:inbox"]);
 });
 test("the Doctor persona reads laboratory and medication work of its own patient and decides none of it",()=>{
  const grant=k=>seed.match(new RegExp("^grant\\.4\\."+k+"=(.*)$","m"))[1];
@@ -100,6 +118,12 @@ test("issuer honours login_hint only for a known persona, on the same code path,
  const issuer=read("deploy/synthetic/oidc-issuer/Issuer.java");
  assert.match(issuer,/hinted == null \|\| q\.get\("state"\) == null\) \{ send\(x, 400/);
  assert.equal(issuer.match(/issueCode\(x,/g).length,2);
+ // The web session token names the persona (and the chosen demo card) so the web picks the menu; service tokens keep their exact claim sets.
+ const fn=name=>{const at=issuer.indexOf("private static String "+name+"(");return issuer.slice(at,issuer.indexOf("private static ",at+1));};
+ assert.match(fn("session"),/\\"medicuria_persona\\":" \+ q\(p\.key\)/);
+ assert.match(fn("session"),/role == null \? "" : ",\\"medicuria_role\\":" \+ q\(role\)/);
+ for(const name of ["mint","platform"])assert.doesNotMatch(fn(name),/medicuria_persona|medicuria_role/,name);
+ assert.match(issuer,/role != null && role\.matches\("\[a-z\]\[a-z-\]\{0,47\}"\) \? role : null/,"only a plain card slug is signed in");
  assert.doesNotMatch(read("apps/web/app/login/page.tsx"),/password/i);
 });
 test("triage officer is least privilege, scoped to care patients, and clinician owns priority and receipt",()=>{

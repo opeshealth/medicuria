@@ -37,11 +37,18 @@ public class SpecialtyStatistics{
   if(!AREAS.contains(area))throw new StatisticsReport.Refused("unknown_area",404);
   StatisticsReport.Period p=StatisticsReport.period(from,to,zone);
   Instant cutoff=clock.instant();
-  StatisticsReport report=declare(new StatisticsReport("specialty",p,cutoff));
-  return store.scoped(a,()->{fill(a,report,p,cutoff);return report.build();});
+  return store.scoped(a,()->{
+   List<String> antenatal=SpecialtyStatisticsSettings.antenatalPurposes(jdbc);
+   StatisticsReport report=declare(new StatisticsReport("specialty",p,cutoff),antenatal!=null);
+   fill(a,report,p,cutoff);
+   if(antenatal!=null)antenatalContacts(a,report,p,antenatal);
+   return report.build();
+  });
  }
 
- static StatisticsReport declare(StatisticsReport r){
+ static StatisticsReport declare(StatisticsReport r){return declare(r,false);}
+ /** {@code antenatalDefined}: the hospital has said which follow-up purposes are antenatal contacts (V107), so the contact-number figure is produced. */
+ static StatisticsReport declare(StatisticsReport r,boolean antenatalDefined){
   r.indicator("specialty.episodes_started","Specialty episodes started","Épisodes de spécialité commencés","COUNT","EVENTS")
    .indicator("specialty.episodes_closed","Specialty episodes closed","Épisodes de spécialité clôturés","COUNT","EVENTS")
    .indicator("specialty.episodes_cancelled","Specialty episodes cancelled","Épisodes de spécialité annulés","COUNT","EVENTS")
@@ -62,8 +69,13 @@ public class SpecialtyStatistics{
   r.notCaptured("specialty.delivery_mode","Deliveries by mode of delivery (no coded field: the assessment and outcome contents are free text, and the typed clinical records that would code it are not commissioned)",
     "Accouchements par mode d'accouchement (aucun champ codé : le contenu des évaluations et des issues est du texte libre, et les dossiers cliniques typés qui le coderaient ne sont pas mis en service)","NO_SOURCE_FIELD")
    .notCaptured("specialty.birth_outcomes","Birth outcomes (no coded field: the assessment and outcome contents are free text, and the typed clinical records that would code them are not commissioned)",
-    "Issues des naissances (aucun champ codé : le contenu des évaluations et des issues est du texte libre, et les dossiers cliniques typés qui les coderaient ne sont pas mis en service)","NO_SOURCE_FIELD")
-   .notCaptured("specialty.antenatal_contact_number","Antenatal contacts by contact number: the hospital has not defined which follow-up purpose codes are antenatal contacts "+
+    "Issues des naissances (aucun champ codé : le contenu des évaluations et des issues est du texte libre, et les dossiers cliniques typés qui les coderaient ne sont pas mis en service)","NO_SOURCE_FIELD");
+  if(antenatalDefined)r.indicator("specialty.antenatal_contacts_by_number",
+    "Antenatal contacts completed, by contact number (rank: the nth completed follow-up of the episode whose purpose the hospital lists as an antenatal contact; "+
+     "contacts made before enrolment here are not recorded)",
+    "Contacts prénatals réalisés, par numéro de contact (rang : le n-ième suivi réalisé de l'épisode dont l'objet figure dans la liste des contacts prénatals de l'hôpital ; "+
+     "les contacts antérieurs à l'inscription ici ne sont pas enregistrés)","COUNT","EVENTS");
+  else r.notCaptured("specialty.antenatal_contact_number","Antenatal contacts by contact number: the hospital has not defined which follow-up purpose codes are antenatal contacts "+
      "(completed follow-ups by purpose code and rank are shown; contacts made before enrolment here are not recorded)",
     "Contacts prénatals par numéro de contact : l'hôpital n'a pas défini quels codes d'objet de suivi sont des contacts prénatals "+
      "(les suivis réalisés par code d'objet et rang sont affichés ; les contacts antérieurs à l'inscription ici ne sont pas enregistrés)","NEEDS_HOSPITAL_DEFINITION");
@@ -146,6 +158,24 @@ public class SpecialtyStatistics{
    jdbc.queryForObject("SELECT count(*) FROM "+S+"followups WHERE cell_id=? AND facility_id=? AND status='SCHEDULED' AND due_on<?",Long.class,a.cell(),a.facility(),Date.valueOf(today)));
   r.quality("specialty.registered_over_30_days_not_assessed","Episodes registered more than 30 days ago and not yet assessed",
    "Épisodes enregistrés depuis plus de 30 jours et non encore évalués",sum(open,"unassessed"));
+ }
+ /**
+  * Completed follow-ups whose purpose the hospital lists as an antenatal contact, numbered within their episode across all listed purposes (the
+  * third listed contact is contact 3 whichever listed code it carries). As in the rank figure, the number is taken over every completed contact of
+  * the episode before the period filter. The codes are bound as a parameter, never written into the SQL.
+  */
+ private void antenatalContacts(Actor a,StatisticsReport r,StatisticsReport.Period p,List<String> purposes){
+  List<Map<String,Object>> ranked=jdbc.queryForList("SELECT e.package_code AS service,x.rank::text AS rank,count(*) AS n "+
+   "FROM (SELECT f.cell_id,f.facility_id,f.episode_id,f.resolved_at,"+
+   "row_number() OVER (PARTITION BY f.episode_id ORDER BY f.resolved_at,f.id) AS rank FROM "+S+"followups f "+
+   "WHERE f.cell_id=? AND f.facility_id=? AND f.status='COMPLETED' AND f.purpose_code=ANY(?::text[])) x "+
+   "JOIN "+S+"episodes e ON e.cell_id=x.cell_id AND e.facility_id=x.facility_id AND e.id=x.episode_id "+
+   "WHERE x.resolved_at>=? AND x.resolved_at<? GROUP BY 1,2",a.cell(),a.facility(),"{"+String.join(",",purposes)+"}",
+   Timestamp.from(p.start()),Timestamp.from(p.end()));
+  r.spread("specialty.antenatal_contacts_by_number",ranked,"n","service");
+  Map<Integer,Long> byRank=new TreeMap<>();
+  for(Map<String,Object> c:ranked)byRank.merge(Integer.parseInt(String.valueOf(c.get("rank"))),((Number)c.get("n")).longValue(),Long::sum);
+  byRank.forEach((rank,n)->r.count("specialty.antenatal_contacts_by_number",Map.of("rank",rank.toString()),n));
  }
  private static long sum(List<Map<String,Object>> cells,String column){
   return cells.stream().mapToLong(c->((Number)c.get(column)).longValue()).sum();

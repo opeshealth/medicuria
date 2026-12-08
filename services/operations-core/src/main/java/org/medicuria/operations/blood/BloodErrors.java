@@ -21,10 +21,10 @@ public class BloodErrors {
   "maker_checker_denied","unit_expired","screening_incomplete","incompatible_unit","crossmatch_incompatible","crossmatch_evidence_required",
   "patient_grouping_evidence_required","patient_grouping_conflict","evidence_revoked_or_expired","bedside_identity_mismatch","bedside_mismatch_unresolved","bedside_checker_must_be_independent",
   "bedside_checks_complete","bedside_checks_incomplete","reaction_already_open","no_open_reaction","reaction_review_pending","storage_not_approved",
-  "custody_receiver_not_on_shift","custody_receiver_must_be_independent","second_person_required","proposal_already_decided","policy_already_revoked");
+  "custody_receiver_not_on_shift","custody_receiver_must_be_independent","second_person_required","proposal_already_decided","policy_already_revoked","lab_result_already_decided","lab_result_expired");
  /** Configured-policy gaps: the workflow is blocked until an independent authority loads reviewed data. */
  private static final Set<String> NOT_CONFIGURED=Set.of("compatibility_policy_not_configured","screening_policy_not_configured","storage_policy_not_configured");
- private static final Set<String> BAD=Set.of("invalid_blood_action","invalid_blood_reference","missing_required_identifier","idempotency_key_required","invalid_limit","invalid_range");
+ private static final Set<String> BAD=Set.of("invalid_blood_action","invalid_blood_reference","missing_required_identifier","idempotency_key_required","invalid_limit","invalid_range","invalid_reaction_detail");
  @ExceptionHandler(WorkflowViolation.class)
  public ResponseEntity<Map<String,String>> denied(WorkflowViolation ex){
   String c=ex.getMessage();

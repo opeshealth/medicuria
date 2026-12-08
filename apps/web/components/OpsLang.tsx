@@ -1,7 +1,8 @@
 "use client";
+import {stateLabel} from "../lib/clinical/server-message";
 import {OutsideShell} from "./app-shell/ShellControls";
 import {useShellLanguage} from "../lib/app-shell/lang-sync";
-import {createContext,useCallback,useContext,useMemo} from "react";
+import {createContext,useContext,useMemo} from "react";
 import type {ReactNode} from "react";
 import {hasKey,lookup,MISSING_FR,type Key,type Lang} from "../lib/ops-lang/i18n";
 import "./ops-lang.css";
@@ -19,11 +20,13 @@ export function OpsLangProvider({lang,children}:{lang:Lang;children:ReactNode}){
  return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
 }
 export type Vars=Record<string,string|number>;
-export type TFn=(k:Key,vars?:Vars)=>string;
+export type TFn=((k:Key,vars?:Vars)=>string)&{lang?:Lang};
+/** The language a translator was made for; English for one made outside useT. */
+export function langOf(t:TFn):Lang{return t.lang==="fr"?"fr":"en";}
 /** Plain-string translator bound to the shared language (labels, notices, aria text, option text). */
 export function useT(){
  const lang=useContext(LangContext);
- const t=useCallback<TFn>((k,vars)=>lookup(lang,k,vars).text,[lang]);
+ const t=useMemo<TFn>(()=>Object.assign((k:Key,vars?:Vars)=>lookup(lang,k,vars).text,{lang}),[lang]);
  return {lang,t};
 }
 /** Translates a map of label keys once per language: `const L=useLabels(LABEL_KEYS)` keeps `L.name` call sites unchanged. */
@@ -35,7 +38,7 @@ export function useLabels<K extends string>(keys:Record<K,Key>):Record<K,string>
 /** Display text for a server code (status, action, record type, option value). Unknown codes fall back to the code with spaces. */
 export function codeLabel(t:TFn,code:string,prefix="code."):string{
  const key=prefix+code;
- return hasKey(key)?t(key):code.replaceAll("_"," ");
+ return hasKey(key)?t(key):stateLabel(code,langOf(t));
 }
 /** A data key as readable words in sentence case: "reorderPoint" and "lot_code" become "Reorder point" and "Lot code". */
 export function humanise(key:string):string{

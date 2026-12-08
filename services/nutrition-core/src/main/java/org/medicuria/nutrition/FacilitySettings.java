@@ -17,7 +17,20 @@ public class FacilitySettings {
  static final List<SettingSpec> SPECS=List.of(
   SettingSpec.number("meal_cutoff_hours","Hours until the order cutoff suggested for a new meal batch","Heures avant la limite de commande proposée pour un nouveau lot de repas",4,1,24),
   SettingSpec.governed("allergy_max_age_hours","Longest time since allergies were last verified before a tray is blocked, in hours","Délai maximal depuis la dernière vérification des allergies avant blocage du plateau, en heures",1,72),
-  SettingSpec.governed("meal_window_minutes","Length of a meal service checked against fasting periods, in minutes","Durée d’un service de repas comparée aux périodes de jeûne, en minutes",15,720));
+  SettingSpec.governed("meal_window_minutes","Length of a meal service checked against fasting periods, in minutes","Durée d’un service de repas comparée aux périodes de jeûne, en minutes",15,720),
+  // R-W6-02: who a delivery incident can be escalated to, chosen from this list instead of a typed role. Codes use capital letters and underscores only.
+  SettingSpec.codes("incident_escalation_roles","Roles a delivery incident can be escalated to","Rôles vers lesquels un incident de distribution peut être escaladé",40,Set.of("NURSE_IN_CHARGE"),
+   "DIETITIAN","Dietitian","Diététicien","NUTRITION_MANAGER","Nutrition service manager","Responsable du service de nutrition",
+   "KITCHEN_SUPERVISOR","Kitchen supervisor","Chef de cuisine","WARD_MANAGER","Ward manager","Cadre de santé du service",
+   "NURSE_IN_CHARGE","Nurse in charge","Infirmier responsable"));
+ /** The codes of a pick-list setting in force. */
+ @SuppressWarnings("unchecked")
+ static Set<String> codes(Db db,String key){
+  Object v=current(db).get(key);
+  Set<String> out=new HashSet<>();
+  if(v instanceof List<?> list)for(Object o:list)if(o instanceof Map<?,?> m&&m.get("code") instanceof String c)out.add(c);
+  return out;
+ }
  public record Change(Object value,Long expectedVersion,String reason){}
  public record Decision(UUID proposalId,String decision,String note){}
  private final Db db;

@@ -49,7 +49,7 @@ test("T17 OpenAPI parity: BFF allow-list, Java handler routes and vocabularies e
  // Governed policy routes have their own allow-list (administrationPolicyRoute), asserted in tests/ops_gated_wiring.test.mjs.
  const governed=["POST /api/v1/clinical/medication-administration-policies","GET /api/v1/clinical/medication-administration-policies/{id}","POST /api/v1/clinical/medication-administration-policies/{id}/approve"];
  for(const g of governed)assert.ok(spec.delete(g),"governed route not in contract: "+g);
- assert.deepEqual([...bff].sort(),[...spec].sort());assert.equal(spec.size,9);
+ assert.deepEqual([...bff].sort(),[...spec].sort());assert.equal(spec.size,13);
  for(const seg of ["medication-administration-record","medication-dose-checks","medication-dose-witnesses","medication-administrations","medication-dose-outcomes","/corrections","/fhir"])assert.ok(HANDLER.includes(seg),seg);
  const props=p=>SPEC.paths[p].post.requestBody.content["application/json"].schema.properties;
  const P="/api/v1/clinical",A=P+"/medication-administrations";
@@ -106,7 +106,7 @@ test("T16 EN/FR parity, refusal codes translated, and the five screens are label
  const codes=new Set([...java.matchAll(/new SafetyRefused\("([a-z_]+)"\)/g)].map(m=>m[1]));
  const skip=new Set(["invalid_check","invalid_witness","invalid_administration","invalid_outcome","invalid_correction","invalid_policy","policy_not_draft","maker_checker_violation"]);
  for(const code of codes)if(!skip.has(code)){assert.ok(dict.en["e_"+code],"EN "+code);assert.ok(dict.fr["e_"+code],"FR "+code);}
- assert.equal(errorText("en","something_unknown"),"something unknown");assert.equal(detectLang(null,"fr-CM"),"fr");assert.equal(detectLang("en","fr"),"en");
+ assert.match(errorText("en","something_unknown"),/support code: something_unknown\)$/);assert.match(errorText("fr","something_unknown"),/code d’assistance : something_unknown\)$/);assert.equal(detectLang(null,"fr-CM"),"fr");assert.equal(detectLang("en","fr"),"en");
  const src=read("apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx");
  for(const id of ["M09-S01","M09-S02","M09-S03","M09-S04","M09-S05"])assert.ok(src.includes('"'+id+'"'),id);
  for(const token of ['aria-live="polite"','role="status"','role="alert"','role="note"','<Field label=','useShellLanguage()','scope="col"',"<caption","data-dose-status"])assert.ok(src.includes(token),token);

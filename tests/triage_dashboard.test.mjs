@@ -36,7 +36,9 @@ function renderer(){
   },module,module.exports);return module.exports;
  };
  const {TriageDashboard}=load(path.join(root,"apps/web/components/dashboards/triage/TriageDashboard.tsx"));
- return props=>renderToStaticMarkup(React.createElement(TriageDashboard,props));
+ const {SidebarRoutes}=load(path.join(root,"apps/web/components/app-shell/ShellControls.tsx"));
+ // sidebar: the routes the shell's role menu offers (the shell provides them; none by default).
+ return (props,sidebar=[])=>renderToStaticMarkup(React.createElement(SidebarRoutes.Provider,{value:sidebar},React.createElement(TriageDashboard,props)));
 }
 
 const C1="11111111-1111-4111-8111-111111111111",C2="22222222-2222-4222-8222-222222222222",C3="33333333-3333-4333-8333-333333333333";
@@ -50,8 +52,10 @@ test("area M03 and the triage-nurse demo role choose this home; other areas do n
  assert.ok(r,"triage-nurse demo role exists");
  assert.ok(triage.isTriageArea(homeArea(r.home)));
  const mh=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
- assert.match(mh,/const triage=scope==="workforce"&&isTriageArea\(workArea\)/);
- assert.match(mh,/doctor=scope==="workforce"&&allowed&&!triage/);
+ // The server-confirmed role picks the triage home (triage nurse menu R05); the work area decides only when the role is unknown.
+ assert.equal(r.menu,"R05");
+ assert.match(mh,/const triage=home&&\(profile\?profile==="R05":isTriageArea\(workArea\)/);
+ assert.match(mh,/const doctor=home&&!triage&&!nurse/);
 });
 
 test("every read is the existing facility-queue view and every link is a canonical M03 screen",()=>{
@@ -154,17 +158,27 @@ test("server render: no UUIDs, no fake zero while loading, spec order, one prima
  assert.doesNotMatch(html,UUID);
  assert.match(html,/data-triage-home/);
  const i=k=>html.indexOf(k);
- assert.ok(i("data-triage-quick")<i("data-triage-urgent")&&i("data-triage-urgent")<i("data-triage-queue"),"action, strip, worklist order");
+ assert.ok(i("data-home-actions")>=0&&i("data-home-actions")<i("data-triage-urgent")&&i("data-triage-urgent")<i("data-triage-queue"),"action, strip, worklist order");
  assert.match(html,/Register emergency arrival/);
- assert.doesNotMatch(html,/Start triage assessment|>Reassess<|>Handovers<|Queue by stage/,"sidebar items are not repeated on the page");
- assert.equal((html.match(/data-triage-quick/g)||[]).length,1,"one primary page action");
+ // Page actions are the role home's (RoleHome): emergency intake first and primary, at most three. Inside the shell, RoleHome drops every action
+ // the sidebar already offers; here the sidebar holds the assessment, reassessment and handover screens, so only intake is left.
+ assert.match(html,/data-primary="true"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Register emergency arrival/);
+ const withMenu=render({state,lang:"en",workArea:"M03"},[triage.screenRoute("M03-S03"),triage.screenRoute("M03-S04"),triage.screenRoute("M03-S05")]);
+ assert.doesNotMatch(withMenu,/Start triage assessment|>Reassess<|>Handovers<|Queue by stage/,"sidebar items are not repeated on the page");
+ // The real triage nurse menu (R05) lists the queue and arrivals (M03-S01, M03-S02) and the assessment, reassessment and handover
+ // screens, so every quick action is already in the sidebar and the home shows none (UI rule: page actions never repeat the sidebar).
+ const nav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/role-nav.json"),"utf8"));
+ const r05=nav.roles.R05.groups.flatMap(g=>g.ids??[]).filter(id=>/^M\d{2}-S\d{2}$/.test(id)).map(id=>triage.screenRoute(id));
+ assert.ok(r05.includes(triage.screenRoute("M03-S02")),"emergency arrivals are in the triage nurse menu");
+ assert.doesNotMatch(render({state,lang:"en",workArea:"M03"},r05),/data-home-actions/,"no page action repeats the R05 menu");
+ assert.equal((html.match(/data-primary="true"/g)||[]).length,1,"one primary page action");assert.ok((html.match(/<li><a[^>]*class="homeButton"/g)||[]).length<=3,"at most three page actions");
  assert.doesNotMatch(html,/Service readiness|data-triage-read-failed/,"no readiness clutter while loading");
  const checked=render({state:{...state,statuses:{M03:"check"}},lang:"en",workArea:"M03"});
- assert.match(checked,/data-triage-quick/,"actions shown for a 'check' session");
+ assert.match(checked,/data-home-actions/,"actions shown for a 'check' session");
  assert.match(html,/Loading…/);
  assert.match(html,/Not updated yet/);
  const fr=render({state,lang:"fr",workArea:"M03"});
  assert.match(fr,/Poste de triage/);assert.match(fr,/Enregistrer une arrivée en urgence/);
  const none=render({state:{...state,statuses:{}},lang:"en",workArea:"M03"});
- assert.doesNotMatch(none,/data-triage-quick/,"no quick actions without M03");
+ assert.doesNotMatch(none,/data-home-actions/,"no quick actions without M03");
 });

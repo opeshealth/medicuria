@@ -1,4 +1,8 @@
 "use client";
+import {uuidV4} from "../lib/uuid";
+import {RecordLink} from "./record-detail/RecordDetail";
+import {DETAIL_TEXT} from "./record-detail/record-detail-text";
+import {recordPath} from "./record-detail/detail-routes.mjs";
 import {useFacilityProfile} from "../lib/facility-profile";
 import {useUnsavedNavigation} from "./notes/use-unsaved-navigation";
 import {RefusalState} from "./app-shell/RefusalState";
@@ -15,6 +19,8 @@ import {EvidencePanel,EVIDENCE_MODULES} from "./EvidencePanel";
 import {RequiredNote} from "./dashboards/kit/Form";
 import {Badge,FacilityDateTimeInput,StateMessage,TabList,TabPanel,confirmAccessible} from "./dashboards/kit";
 import {useSessionDraft} from "../lib/ui/use-session-draft";
+import {ActionButton,useCapabilities} from "./ui/ActionButton";
+import {operationsRefusalText} from "../lib/operations/refusals.mjs";
 // ===== import slot M21 begin =====
 import {ProcurementPanel} from "./ProcurementPanel";
 import {ProcurementReportPanel,RequisitionExtPanel,SupplierDocumentsPanel} from "./ProcurementExtPanel";
@@ -27,6 +33,7 @@ import {STOCK_CLASSES,m22RefusalMessage} from "../lib/m22-stock-class";
 // ===== import slot M22 end =====
 // ===== import slot M23 begin =====
 import {M23DetailScreens,m23PanelActions} from "./maintenance/AssetDetailScreens";
+import {useAutoRefresh} from "../lib/app-shell/auto-refresh";
 // ===== import slot M23 end =====
 // ===== import slot M25 begin =====
 // ===== import slot M25 end =====
@@ -226,7 +233,7 @@ function m29Missing(recordType:string,v:Record<string,string|number>,lang:Lang){
  return v.locationRef||v.serviceCode?"":fr?"saisissez un identifiant de lieu ou un code de service":"enter a location identifier or a service catalogue code";
 }
 function friendly(error:unknown,t:TFn,lang:Lang){
- if(error instanceof Error)return error.message===RESP_INVALID?t("common.responseInvalid"):(m22RefusalMessage(error.message,lang)||error.message.replaceAll("_"," "));
+ if(error instanceof Error)return error.message===RESP_INVALID?t("common.responseInvalid"):(m22RefusalMessage(error.message,lang)||operationsRefusalText(error.message,lang));
  return t("common.requestFailed");
 }
 type Props={moduleId:string;screenId:string;name:string;nameFr:string;action:string;inputGroups:string;children?:ReactNode};
@@ -337,6 +344,12 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    if(next&&next.version>=previous.version&&!bindItem(next))setNotice(t("wb.recordRevision"));
   }
  },[moduleId,moduleRoute,lang]);
+ // Audit SY-11: the list refreshes every 30 s while the page is visible and online, but never while a record or the new-record
+ // form has unsaved typing or a command is waiting for its answer. A changed open record is handled by refresh() as before.
+ useAutoRefresh(()=>{
+  if(commandPending.current||dirtyRecord()||Object.values(newValues).some(value=>value.trim()))return;
+  return refresh().catch(()=>undefined);
+ },state==="authorized");
  useEffect(()=>{
   let current=true;
   const epoch=++readEpoch.current,boundary=csrf();
@@ -364,6 +377,11 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   x.from===selected?.status&&allowedActions.has(x.action))||[],
   [moduleSpec,selected?.status,allowedActions]);
  const fields=definition.fields.filter(f=>displayedFields.has(f.key));
+ // The actions this person's role allows, asked once per screen: a button the role cannot use is disabled with that reason before any click.
+ const MOVEMENT_PERMISSION:Record<string,string>={RECEIVE:"m22:receive",RESERVE:"m22:reserve",ISSUE:"m22:issue",RELEASE:"m22:release",RETURN:"m22:return"};
+ const createPermission=moduleId.toLowerCase()+":create";
+ const caps=useCapabilities("operations",[createPermission,...(moduleSpec?.steps??[]).filter(x=>allowedActions.has(x.action)).map(x=>x.permission),
+  ...(moduleId==="M22"?allowedMovements.map(m=>MOVEMENT_PERMISSION[m]):[])]);
  const viewItems=useMemo(()=>items.filter(item=>allowedTypes.includes(item.recordType)),[items,allowedTypes]);
  const statusBuckets=useMemo(()=>{
   const counts=new Map<string,number>();
@@ -426,7 +444,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   if(missing){setNotice(t("wb.notCompleted",{detail:missing}));return;}
   const fingerprint=parsed?JSON.stringify({moduleId,recordType,fields:parsed}):null;
   if(!retryOriginal&&createAttempt.current&&createAttempt.current.fingerprint!==fingerprint){setNotice(t("wb.createRetryOriginal",{retry:t("wb.retrySubmittedCreate")}));return;}
-  if(!createAttempt.current&&parsed){const known=items.find(item=>ITEM_UUID.test(item.cell)&&ITEM_UUID.test(item.facility));createAttempt.current={moduleId,uncertain:false,fingerprint:fingerprint!,body:{recordType,fields:parsed,commandId:crypto.randomUUID()},...(known?{scope:{cell:known.cell,facility:known.facility}}:{})};}
+  if(!createAttempt.current&&parsed){const known=items.find(item=>ITEM_UUID.test(item.cell)&&ITEM_UUID.test(item.facility));createAttempt.current={moduleId,uncertain:false,fingerprint:fingerprint!,body:{recordType,fields:parsed,commandId:uuidV4()},...(known?{scope:{cell:known.cell,facility:known.facility}}:{})};}
   const attempt=createAttempt.current;if(!attempt||attempt.moduleId!==moduleId)return;
   const submittedBoundary=csrf();
   const currentCreate=()=>{
@@ -608,7 +626,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    if(prior&&prior.fingerprint!==fingerprint){setNotice(t("wb.recordChanged"));return;}
    const attempt:RecordAttempt=prior||{
     kind,key,before:{...item,fields:{...item.fields}},fingerprint,
-    body:{...body,commandId:crypto.randomUUID()},toStatus:step?.to||item.status,uncertain:false
+    body:{...body,commandId:uuidV4()},toStatus:step?.to||item.status,uncertain:false
    };
    attempts.current.set(key,attempt);
    void runRecordAttempt(attempt);
@@ -753,6 +771,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
           <small>{codeLabel(t,item.recordType)} · {t("wb.version")} {item.version}</small>
           <Badge>{codeLabel(t,item.status)}</Badge>
          </button>
+         {moduleId==="M23"&&item.recordType==="WORK_ORDER"&&<RecordLink href={recordPath("workOrder",item.id)} label={DETAIL_TEXT[lang].openRecord}/>}
+         {moduleId==="M22"&&item.recordType==="STOCK_ITEM"&&<RecordLink href={recordPath("stockItem",item.id)} label={DETAIL_TEXT[lang].openRecord}/>}
         </li>)}</ul>}
       </TabPanel>
      </>}
@@ -772,9 +792,10 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
        {fields.filter(f=>!(moduleId==="M31"&&recordType==="DOCUMENT"&&f.key==="signatureRef")&&!(f.key==="stockClass"&&recordType!=="STOCK_ITEM"))
          .map(f=>printField(f,newValues[f.key]||"",(k,v)=>setField(k,v),"create"))}
       </div>
+      {caps.can(createPermission)===false?<ActionButton type="submit" tone="primary" lang={lang} allowed={false} icon={Plus} label={t("wb.createRecord")}/>:
       <button type="submit" disabled={busy||!newValues.title?.trim()||(moduleId==="M22"&&recordType==="STOCK_ITEM"&&!newValues.stockClass)} className={styles.opsPrimary}>
        <Plus aria-hidden="true"/>{busy?t("wb.processing"):t("wb.createRecord")}
-      </button>
+      </button>}
       {createAttempt.current?.uncertain&&<button type="button" className="button-secondary" disabled={busy} onClick={()=>void createRecord(true)}><RefreshCw aria-hidden="true"/>{t("wb.retrySubmittedCreate")}</button>}
      </form>
     </section>}
@@ -841,7 +862,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
     {shown.length===0?<p>{t("wb.noTransition")}</p>:
      <div className={styles.opsActions}>
       {shown.map(step=><div className={styles.opsAction} key={step.action}>
-       <button type="button" className="button-secondary" disabled={busy} onClick={()=>submitRecord("transition",step)}><ArrowRight aria-hidden="true"/>{codeLabel(t,step.action)}</button>
+       <ActionButton lang={lang} icon={ArrowRight} label={codeLabel(t,step.action)} busy={busy} allowed={caps.can(step.permission)} onClick={()=>submitRecord("transition",step)}/>
        <small>{codeLabel(t,step.to)}{step.makerChecker?" · "+t("wb.independentReviewer"):""}
         {step.evidence?" · "+t("wb.verified",{evidence:step.evidence}):""}</small>
       </div>)}
@@ -871,8 +892,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
        </div>
        {(["lot","bin"] as const).map(k=><datalist id={"m22-stock-"+k} key={k}>{[...new Set(balances.map(b=>b[k]))].map(v=><option key={v} value={v}/>)}</datalist>)}
        <p className={styles.caption}>{t("wb.stockNote")}</p>
-       <button disabled={busy||!stockValues.lot||!stockValues.bin||!stockValues.referenceCode||
-        !(Number(stockValues.quantity)>0)} type="submit"><Check aria-hidden="true"/>{t("wb.recordMovement")}</button>
+       <ActionButton type="submit" tone="primary" lang={lang} icon={Check} label={t("wb.recordMovement")} allowed={caps.can(MOVEMENT_PERMISSION[movement])}
+        busy={busy} disabled={!stockValues.lot||!stockValues.bin||!stockValues.referenceCode||!(Number(stockValues.quantity)>0)}/>
       </form>
      </section>}
    </section>}

@@ -14,6 +14,7 @@ Set before `expo start` or `expo export`:
 | `EXPO_PUBLIC_MEDICURIA_STAFF_CLIENT_ID` | `medicuria-synthetic-staff-mobile` |
 | `EXPO_PUBLIC_MEDICURIA_OFFLINE_API` | `https://offline-api-synthetic.test:13443/api/v1/offline` |
 | `EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE` | `medicuria-synthetic-offline` |
+| `EXPO_PUBLIC_MEDICURIA_WEB_ORIGIN` | optional, `https://<web host>`: the offline panel links to the web conflict review page; without it the panel names the page in words |
 | `EXPO_PUBLIC_MEDICURIA_PORTAL_API` | `https://portal-api-synthetic.test:13443/api/v1/portal` (patient app) |
 | `EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE` | `medicuria-synthetic-portal` (patient app) |
 

@@ -1,0 +1,22 @@
+import {notFound,redirect} from "next/navigation";
+import {loadShellState} from "../../lib/app-shell/load-shell-state";
+import {requestLanguage} from "../../lib/app-shell/request-language";
+import {RECORD_PAGES,validRecordId,type RecordKind} from "./detail-routes.mjs";
+
+/**
+ * Server check before a record page renders: a malformed reference is "not found" (nothing is read), and a role that cannot open
+ * the owning work area, or a work area switched off, goes back to the person's own workspace, as the list screens do.
+ * The service still decides per record; this only avoids rendering a page the session cannot use.
+ */
+export async function guardRecordPage(kind:RecordKind,id:string):Promise<string>{
+ if(!validRecordId(id))notFound();
+ const access=(await loadShellState()).statuses[RECORD_PAGES[kind].module];
+ if(access==="role"||access==="off")redirect("/workforce");
+ return id.toLowerCase();
+}
+
+/** The browser tab title: the same words as the page's h1. */
+export async function recordTitle(title:{en:string;fr:string}){
+ const lang=await requestLanguage();
+ return {title:title[lang==="fr"?"fr":"en"]+" · Medicuria"};
+}

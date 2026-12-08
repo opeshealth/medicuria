@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {ArrowDown,ArrowUp,Eye,FilePlus,Plus,Save,Trash2,X} from "lucide-react";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
@@ -114,7 +115,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
    if(!requests.current.current(ticket))return;
    if(rejectAccess(error))return;
    if(error instanceof OperationsError&&error.status===404)installDefinition(item,blankDefinition(),null,ticket);
-   else setNotice(t.failed+message(error));
+   else setNotice(t.failed+message(error,locale));
   }finally{if(requests.current.current(ticket))setLoading(false);}
  };
  const open=(item:Item)=>{
@@ -148,7 +149,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
   const ticket=requests.current.capture(),operation=++commandGeneration.current;
   busyRef.current=true;setBusy(true);setNotice("");
   const currentTitle=title.trim();
-  if(pendingCreate.current?.title!==currentTitle)pendingCreate.current={title:currentTitle,commandId:crypto.randomUUID()};
+  if(pendingCreate.current?.title!==currentTitle)pendingCreate.current={title:currentTitle,commandId:uuidV4()};
   try{
    const item=await call<unknown>("M31/items",{method:"POST",body:{recordType:"TEMPLATE",fields:{title:currentTitle},commandId:pendingCreate.current.commandId}});
    if(!requests.current.current(ticket))return;
@@ -163,7 +164,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
   if(!selected||!editable||busyRef.current||issues.length||!linesValid||!dirty||!loadedTicket.current)return false;
   const item=selected,ticket=loadedTicket.current,operation=++commandGeneration.current;
   const sent=normalise(definition),key=editorValueKey({id:item.id,version:item.version,definition:sent});
-  if(pendingSave.current?.key!==key)pendingSave.current={key,commandId:crypto.randomUUID()};
+  if(pendingSave.current?.key!==key)pendingSave.current={key,commandId:uuidV4()};
   busyRef.current=true;setBusy(true);setNotice("");
   try{
    const acknowledgement=await call<unknown>("M31/templates/"+item.id+"/definition",{method:"POST",body:{definition:sent,expectedVersion:item.version,commandId:pendingSave.current.commandId}});
@@ -173,7 +174,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
    if(!requests.current.current(ticket))return false;
    if(!isStoredDefinition(found,acknowledgement,true)||editorValueKey(normalise(found.definition))!==editorValueKey(sent)){setNotice(x.unconfirmed);return false;}
    installDefinition(acknowledgement,found.definition,found,ticket);setNotice(t.saved);await load();return requests.current.current(ticket);
-  }catch(error){if(requests.current.current(ticket)&&!rejectAccess(error))setNotice(error instanceof OperationsError&&error.status===409?t.failed+message(error):x.unconfirmed);return false;}
+  }catch(error){if(requests.current.current(ticket)&&!rejectAccess(error))setNotice(error instanceof OperationsError&&error.status===409?t.failed+message(error,locale):x.unconfirmed);return false;}
   finally{if(operation===commandGeneration.current){busyRef.current=false;setBusy(false);}}
  };
  const continueAction=async(saveFirst:boolean)=>{

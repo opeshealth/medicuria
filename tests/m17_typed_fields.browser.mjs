@@ -29,7 +29,7 @@ try{
 
  const styles=await trackedStylesheets(root,page);
  await page.route('https://fixture.invalid/**',async route=>{if(await styles.serve(route,new URL(route.request().url())))return;await route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta charset="utf-8"></head><body><main id="root"></main></body></html>'});});
- await page.goto('https://fixture.invalid/');await page.addStyleTag({content:await readFile(path.join(root,'apps/web/app/globals.css'),'utf8')+'\n'+await readFile(path.join(root,'apps/web/app/workforce/specialties/specialties.module.css'),'utf8')});await page.addScriptTag({content:await readFile(path.join(dir,'bundle.js'),'utf8')});
+ await page.goto('https://fixture.invalid/');await page.addStyleTag({content:await readFile(path.join(root,'apps/web/app/globals.css'),'utf8')+'\n'+await readFile(path.join(root,'apps/web/components/specialty/specialty-clinical.module.css'),'utf8')});await page.addScriptTag({content:await readFile(path.join(dir,'bundle.js'),'utf8')});
  await page.locator('#state-text').selectOption('KNOWN');await page.locator('#typed-text').fill('<script>SYNTHETIC TEXT</script>');
  await page.locator('#state-decimal').selectOption('KNOWN');await page.locator('#typed-decimal').fill('9007199254740993');
  await page.locator('#state-date').selectOption('KNOWN');await page.locator('#typed-date').fill('2026-12-05');

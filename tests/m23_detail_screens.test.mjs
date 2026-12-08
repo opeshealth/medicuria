@@ -48,7 +48,7 @@ test("every transition button maps to an action the screen flow permits and the 
  const perScreen={"M23-S02":["COMMISSION","ACTIVATE"],"M23-S04":["COMPLETE_WORK"],"M23-S05":["RETURN_TO_SERVICE","RETIRE","VERIFY_WORK"]};
  for (const [s,a] of Object.entries(perScreen)) for (const x of a) assert.ok(flows[s].actions.includes(x),s+" "+x);
  assert.ok(src.includes("steps.find(s=>s.action===action)")&&src.includes("if(!step)return"),"absent step renders no submit control");
- assert.ok(src.includes("expectedVersion:item.version")&&src.includes("crypto.randomUUID()"),"optimistic version and idempotency key");
+ assert.ok(src.includes("expectedVersion:item.version")&&src.includes("uuidV4()"),"optimistic version and idempotency key");
 });
 
 test("honesty: absent data is declared, nothing is self-attested, no clinical or invented values, no scope or identity fields sent", () => {

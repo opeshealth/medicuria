@@ -6,14 +6,22 @@ import {WizardFields} from "./WizardFields";
 import {configuredNodes} from "./configuration";
 import {operationState, translate} from "./i18n";
 import type {TranslationKey} from "./i18n";
-import {containsInlineSecret, exampleDeployment, findConfigurationMatches, isActiveOperationState, navigation, operationLogsPayload, parseConfiguration, sectionPayload, summarizeValidationResult, visiblePayload, wizardSteps} from "./model";
+import {containsInlineSecret, exampleDeployment, findConfigurationMatches, isActiveOperationState, navigation, operationLogsPayload, parseConfiguration, sectionFacts, sectionPayload, summarizeValidationResult, visiblePayload, wizardSteps} from "./model";
 import type {DeploymentDraft, JsonRecord, Language, ManagerStatus, Operation, Section} from "./model";
 
 const icons = {overview: Activity, installation: Wrench, infrastructure: Layers, nodes: Server, services: Layers, database: Database, replication: RefreshCw, ha: ShieldCheck, storage: HardDrive, backups: Download, recovery: RefreshCw, network: Network, security: ShieldCheck, certificates: FileText, identity: LockKeyhole, keys: KeyRound, updates: Download, audit: FileText, alerts: Bell, acceptance: ClipboardCheck, diagnostics: Wrench, settings: Settings};
 const terminalStates = new Set(["COMPLETED", "CANCELLED"]);
 
+const LANGUAGE_KEY = "medicuria.deployment-manager.language";
+/** Last choice on this computer, else the language the server put on the page, else the browser's language. */
+function initialLanguage(): Language {
+  try {const saved = window.localStorage.getItem(LANGUAGE_KEY); if (saved === "en" || saved === "fr") return saved;} catch {/* storage unavailable */}
+  if (document.documentElement.lang === "fr") return "fr";
+  return (navigator.language || "").toLowerCase().startsWith("fr") ? "fr" : "en";
+}
+
 function App() {
-  const [language, setLanguage] = useState<Language>("en");
+  const [language, setLanguage] = useState<Language>(initialLanguage);
   const [section, setSection] = useState<Section>("overview");
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [status, setStatus] = useState<ManagerStatus | null>(null);
@@ -63,7 +71,12 @@ function App() {
   const dirty = configuration !== plannedConfiguration;
   const unsavedDraft = configuration !== savedDraftConfiguration;
 
-  useEffect(() => {document.documentElement.lang = language;}, [language]);
+  useEffect(() => {
+    document.documentElement.lang = language;
+    // The choice is remembered on this computer and told to the page server, so the next page starts in it (audit I18N-06, I18N-09).
+    try {window.localStorage.setItem(LANGUAGE_KEY, language);} catch {/* private mode: the choice is simply not remembered */}
+    document.cookie = "dm_lang=" + language + "; Path=/; SameSite=Strict; Max-Age=31536000";
+  }, [language]);
   useEffect(() => {
     function guard(event: BeforeUnloadEvent) {
       if (unsavedDraft && authenticated) {event.preventDefault(); event.returnValue = "";}
@@ -587,7 +600,12 @@ function App() {
         {section !== "overview" && section !== "installation" && (() => {
           const sectionLoading = busy || inventoryBusy || (section === "diagnostics" && discoveryBusy);
           const skeletonVariant = ["nodes", "services", "audit", "alerts", "certificates"].includes(section) ? "table" : "structured";
+          const facts = sectionFacts(section, status, inventory, discovery);
           return <section className="panel">
+            {facts.length > 0 && <section className="kpi-strip" aria-label={t("sectionSummary")}>{facts.map(fact => <div key={fact.key} className="kpi-card" data-tone={fact.tone}>
+              <span className="kpi-label">{t(fact.key)}</span>
+              <strong className="kpi-value">{fact.value === null ? <span className="muted">{t("notReported")}</span> : typeof fact.value === "boolean" ? t(fact.value ? "yes" : "no") : typeof fact.value === "number" ? fact.value.toLocaleString(language === "fr" ? "fr-FR" : "en-GB") : formatFact(fact.value, language)}</strong>
+            </div>)}</section>}
             {sectionData ? <div className="field filter"><label htmlFor="entry-filter">{t("filterSection")}</label><input id="entry-filter" type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder={t("search")}/></div> : null}
             {filteredData || (!filter && sectionLoading)
               ? <DataView value={filteredData} loading={sectionLoading} skeletonVariant={skeletonVariant} label={t(section)} language={language} rawLabel={t("rawJson")}/>
@@ -602,6 +620,18 @@ function App() {
     <dialog ref={reloadDialog} aria-labelledby="reload-draft-title"><h2 id="reload-draft-title">{t("confirmReloadTitle")}</h2><p>{t("discardDraft")}</p><div className="toolbar form-actions"><button className="primary" disabled={busy} onClick={() => void executeReloadDraft()}>{t("confirmReloadAction")}</button><button disabled={busy} onClick={() => reloadDialog.current?.close()}>{t("close")}</button></div></dialog>
     <dialog ref={cancelDialog} aria-labelledby="cancel-op-title"><h2 id="cancel-op-title">{t("cancelConfirmTitle")}</h2><p>{t("cancelConfirmBody")}</p>{selectedOperation && <p><code>{selectedOperation.id}</code></p>}<div className="toolbar form-actions"><button className="primary" disabled={busy} onClick={() => void changeOperation("cancel")}>{t("cancelConfirmAction")}</button><button disabled={busy} onClick={() => cancelDialog.current?.close()}>{t("close")}</button></div></dialog>
   </>;
+}
+
+/** A fact value as text: a state code in words, a timestamp in the reader's language, anything else as given. */
+function formatFact(value: string, language: Language): string {
+  if (/^[A-Z][A-Z_]+$/.test(value)) {
+    const named = operationState(language, value);
+    if (named !== value) return named;
+    const words = value.replace(/_/g, " ").toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && Number.isFinite(Date.parse(value))) return new Date(value).toLocaleString(language === "fr" ? "fr-FR" : "en-GB");
+  return value;
 }
 
 const ACRONYMS: Record<string, string> = {id:"ID",cpu:"CPU",cpus:"CPUs",ha:"HA",tls:"TLS",dns:"DNS",url:"URL",uri:"URI",wal:"WAL",kms:"KMS",hsm:"HSM",oidc:"OIDC",rls:"RLS",sql:"SQL",api:"API",ip:"IP",ram:"RAM",gb:"GB",mb:"MB",sha256:"SHA-256"};

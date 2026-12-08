@@ -13,8 +13,9 @@ test("every M01 printable is sample-only, server-authorised and carries no live 
  for (const t of m01) {
   assert.equal(t.release.mode,"SAMPLE_ONLY",t.id);
   assert.equal(t.release.clinical,"DENIED",t.id);
-  assert.equal(t.release.legal,"UNREVIEWED",t.id);
-  assert.equal(t.release.signatures,"UNVERIFIED",t.id);
+  // Release wording follows the runtime constant DOCUMENT_RELEASE (apps/web/app/documents/document-runtime.mjs): NOT_AUTHORIZED, NOT_LEGALLY_VALID, POLICY_PENDING. It is as closed as the earlier UNREVIEWED/UNVERIFIED/POLICY_REQUIRED wording; nothing is released.
+  assert.equal(t.release.legal,"NOT_AUTHORIZED",t.id);
+  assert.equal(t.release.signatures,"NOT_LEGALLY_VALID",t.id);
   assert.equal(t.release.authorization,"SERVER_REQUIRED",t.id);
   assert.equal(t.release.dataSource,"NO_LIVE_DATA",t.id);
   for (const k of ["requiresVersion","requiresIssuer","requiresTimestamp","requiresAudit"]) assert.equal(t.integrity[k],true,t.id+" "+k);

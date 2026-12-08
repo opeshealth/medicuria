@@ -61,14 +61,14 @@
   padding: 8px 10px;
   min-height: 44px;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px; /* 16px or more: phones do not zoom the page on focus */
   font-variant-numeric: tabular-nums;
   width: 100%;
 }
 
 .pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr));
   gap: 6px;
 }
 
@@ -135,9 +135,15 @@
 
 .builderRow {
   display: grid;
-  grid-template-columns: minmax(140px, 1.1fr) minmax(140px, 1.2fr) 130px minmax(160px, 1.5fr) 44px;
+  /* CSS-10: no fixed tracks; the row wraps on narrow screens instead of overflowing. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)) var(--control-height);
   gap: 8px;
   align-items: center;
+}
+@media (max-width: 640px) {
+  .builderRow { grid-template-columns: minmax(0, 1fr) var(--control-height); }
+  .builderRow > :not(:last-child) { grid-column: 1; }
+  .builderRow > :last-child { grid-column: 2; grid-row: 1; }
 }
 
 .builderRow input,
@@ -148,7 +154,7 @@
   border-radius: 8px;
   padding: 8px 10px;
   min-height: 44px;
-  font-size: 14px;
+  font-size: 16px;
   width: 100%;
 }
 
@@ -230,7 +236,52 @@
 
 @media (max-width: 780px) {
   .builderRow {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .recordText{white-space:pre-wrap;margin:0}
+
+.approvalNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text, #16232e);
+  border-left: 3px solid var(--navy, #073656);
+  padding: 4px 0 4px 10px;
+}
+
+.approvalNote svg { flex: none; margin-top: 2px; }
+
+/* Typed specialty fields (commissioned definitions only). */
+.typedFields { display: grid; gap: 12px; }
+.typedGroup {
+  border: 1px solid var(--border, #d8d3c9);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.typedGroup legend { font-weight: 650; padding: 0 4px; }
+.typedRow { display: grid; gap: 8px; }
+.field textarea {
+  background: var(--surface, #ffffff);
+  color: var(--text, #16232e);
+  border: 1px solid var(--control-border, #b7c2cc);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+}
+.typedGroup button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  justify-self: start;
+}
+.typedGroup button svg { width: 16px; height: 16px; }

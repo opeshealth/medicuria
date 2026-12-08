@@ -27,6 +27,16 @@ test("proxy exposes only the five M23 maintenance READ paths and, for writes, on
  for(const ok of ["M23/maintenance/policies","M23/maintenance/policies/HIGH/versions/1/decision","M23/maintenance/policies/CRITICAL/versions/12/decision"])assert.ok(writes.test(ok),ok);
  for(const bad of ["M23/maintenance/plans","M23/maintenance/planner/generate","M23/maintenance/policies/high/versions/1/decision","M23/maintenance/policies/HIGH/versions/x/decision","M23/maintenance/policies/HIGH"])assert.ok(!writes.test(bad),bad);
 });
+test("PA-05/PA-12: plan proposals, versions, the second-person decision and the planner runs are proxied, nothing wider",()=>{
+ const line=proxy.split("\n").find(l=>l.includes('extraPost.push(new RegExp(m23Maint+"(?:plans|'));
+ assert.ok(line,"plan writes are an explicit allow-list entry");
+ const m23Maint="^M23/maintenance/",uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
+ const writes=new RegExp(m23Maint+"(?:plans|plans/"+uuid+"/versions|plans/"+uuid+"/versions/[1-9][0-9]{0,5}/decision|planner/(?:generate|escalate))$");
+ assert.ok(line.includes('"(?:plans|plans/"+uuid+"/versions|plans/"+uuid+"/versions/[1-9][0-9]{0,5}/decision|planner/(?:generate|escalate))$"'));
+ const id="00000000-0000-4000-8000-000000000000";
+ for(const ok of ["M23/maintenance/plans","M23/maintenance/plans/"+id+"/versions","M23/maintenance/plans/"+id+"/versions/2/decision","M23/maintenance/planner/generate","M23/maintenance/planner/escalate"])assert.ok(writes.test(ok),ok);
+ for(const bad of ["M23/maintenance/plans/x/versions","M23/maintenance/plans/"+id+"/versions/0/decision","M23/maintenance/planner/health","M23/maintenance/plans/"+id+"/retire"])assert.ok(!writes.test(bad),bad);
+});
 test("calendar range and thresholds are validated before they reach the service",()=>{
  const iso=regex("isoInstant");
  assert.ok(iso.test("2026-11-07T12:00:00Z")&&iso.test("2026-11-07T12:00:00.123Z"));
@@ -57,8 +67,10 @@ test("the panel is mounted only for the existing M23 screens and no screen route
  const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
  assert.deepEqual(Object.keys(flows).filter(k=>k.startsWith("M23")),["M23-S01","M23-S02","M23-S03","M23-S04","M23-S05"]);
  const created=readdirSync(new URL("apps/web/components/maintenance/",root));
- assert.deepEqual(created.sort(),["AssetDetailScreens.tsx","MaintenancePanel.tsx","MaintenancePolicyForm.tsx"],"three components (S01/S03/S05 read panel, S02/S04/S05 detail, S03 interval settings form), no duplicate screens");
- assert.ok(!existsSync(new URL("apps/web/app/workforce/maintenance",root)),"no parallel module URL");
+ assert.deepEqual(created.sort(),["AssetDetailScreens.tsx","MaintenancePanel.tsx","MaintenancePlans.tsx","MaintenancePolicyForm.tsx"],"four components (S01/S03/S05 read panel, S02/S04/S05 detail, S03 interval settings form, S03 plans and planner), no duplicate screens");
+ // No parallel module URL: the only page under /workforce/maintenance is the one-record work order page (tests/detail_pages.test.mjs).
+ const maintenanceDir=new URL("apps/web/app/workforce/maintenance/",root);
+ assert.ok(!existsSync(maintenanceDir)||JSON.stringify(readdirSync(maintenanceDir))==='["work-orders"]'&&JSON.stringify(readdirSync(new URL("work-orders/",maintenanceDir)))==='["[workOrderId]"]',"no parallel module URL");
 });
 test("the technician field now states it is a workforce member, matching the server-side shift check",()=>{
  assert.ok(read("apps/web/components/OperationsWorkbench.tsx").includes("Assigned technician (workforce member ID on shift)"));

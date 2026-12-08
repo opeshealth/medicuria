@@ -98,10 +98,19 @@ test("client call() never throws and sends idempotency + CSRF on writes", async 
 });
 
 test("the six canonical routes, hub and guarded proxy exist", () => {
- for (const [dir, comp] of [["health", "Health"], ["incidents", "Incidents"], ["backups", "Backups"], ["recovery", "Recovery"], ["validation", "Validation"], ["telemetry", "Telemetry"]]) {
+ // The old folder addresses redirect to the registered readable address (commit ac03920fc). That address is
+ // rewritten (next.config.ts) to the shared workstation renderer, which must still render the same component,
+ // so no screen goes missing.
+ const renderer = read("app/workforce/clinical/[screenId]/page.tsx");
+ const config = read("next.config.ts");
+ assert.match(config, /destination:screen\.route\.startsWith\("\/portal\/"\)\?[^:]+:"\/workforce\/clinical\/"\+screen\.id/);
+ for (const [dir, comp, id] of [["health", "Health", "M40-S01"], ["incidents", "Incidents", "M40-S02"], ["backups", "Backups", "M40-S03"], ["recovery", "Recovery", "M40-S04"], ["validation", "Validation", "M40-S05"], ["telemetry", "Telemetry", "M40-S06"]]) {
   const page = `app/workforce/reliability/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
-  assert.match(read(page), new RegExp(`import ${comp} from`));
+  const src = read(page);
+  assert.ok(new RegExp(`import ${comp} from`).test(src) || src.includes(`redirect(screenPath("${id}"))`), page);
+  assert.match(renderer, new RegExp(`import ${comp} from "\\.\\./\\.\\./\\.\\./\\.\\./components/reliability/${comp}"`));
+  assert.match(renderer, new RegExp(`"${id}":${comp},`));
   assert.ok(existsSync(join(web, `components/reliability/${comp}.tsx`)));
  }
  assert.ok(existsSync(join(web, "app/workforce/reliability/page.tsx")));

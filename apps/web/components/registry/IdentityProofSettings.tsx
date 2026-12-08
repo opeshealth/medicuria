@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
@@ -38,7 +39,7 @@ export function IdentityProofSettings({lang}:{lang:Locale}){
   setBusy(true);setNote("");
   try{
    const {version,changedAt:_,...values}=s;
-   const r=await bff("registry","POST","identity-proof-settings",{body:{commandId:crypto.randomUUID(),expectedVersion:version,...values,reasonCode:why}});
+   const r=await bff("registry","POST","identity-proof-settings",{body:{commandId:uuidV4(),expectedVersion:version,...values,reasonCode:why}});
    if(r.ok){setWhy("");await load();setNote(t.saved);}
    else if(r.error==="stale_revision"){await load();setNote(t.stale);}
    else setNote(r.error==="invalid_settings"?t.invalid:t.refused+serverMessage(r.error,lang));

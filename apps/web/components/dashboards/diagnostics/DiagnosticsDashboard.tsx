@@ -365,16 +365,8 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
       {key:"reason",label:c.reason,render:r=>show(r.reasonCode)},
       {key:"proposed",label:c.proposed,render:r=>when(lang,r.proposedAt)},
       {key:"act",label:fr?"Contrôle":"Sign-off",render:r=><RowChip screen={g.register} params={{movement:r.movementId?String(r.movementId):undefined}} variant="primary">{fr?"Contre-signer":"Witness"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
-     <div className={styles.calloutBox}>
-      <div>
-       <strong>{fr?"Vérification du registre des stupéfiants (double contrôle)":"Controlled-Drug Dual-Witness Register"}</strong>
-       <div className={styles.calloutSub}>
-        {fr?`${v.registerChecks.length} mouvement(s) en attente de contre-signature de stock.`
-         :`${v.registerChecks.length} movement(s) awaiting dual-witness stock verification.`}
-       </div>
-      </div>
-      <Open screen={g.register} t={t} label={fr?"Ouvrir le registre complet":"Open full register"}/>
-     </div>
+     {/* These movements do not say which products are controlled, so they are not presented as a controlled-drug register. */}
+     <Gap t={t}>{p.registerGap}</Gap>
     </Panel>},
    {id:"stock",label:p.stockAlerts,phase:"ready",node:
     <Panel id="diag-stock" span={6} icon={PackageX} title={p.stockAlerts} description={p.stockDesc} action={<Open screen={g.stock} t={t}/>}>
@@ -492,10 +484,9 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       {key:"accession",label:c.accession,render:r=><span className={styles.mono}>{show(r.accessionNo)}</span>},
       {key:"specimen",label:c.specimen,render:r=>show(r.specimenTypeCode)},
       {key:"elapsed",label:fr?"Délai paillasse":"Bench elapsed",numeric:true,render:r=>{
+       // Elapsed time only: no turnaround target is configured in the laboratory service, so no row is coloured by time (urgency comes from the order's own priority).
        const mins=elapsedMinutes(r.receivedAt,now);
-       const stat=priorityRank(r.priority)<=1;
-       const tone=mins!==null&&((stat&&mins>60)||mins>120)?"urgent":mins!==null&&mins>60?"warning":undefined;
-       return <span className={styles.waitValue} data-tone={tone}>{mins===null?"—":formatDuration(mins,lang)}</span>;
+       return <span className={styles.waitValue}>{mins===null?"—":formatDuration(mins,lang)}</span>;
       }},
       {key:"progress",label:fr?"Saisis / Validés":"Entered / Verified",numeric:true,render:r=><span className={styles.mono}>{show(r.enteredResults)} / {show(r.verifiedResults)}</span>},
       {key:"act",label:fr?"Paillasse":"Bench actions",render:r=>{
@@ -516,72 +507,15 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
      tone:x.stat?"urgent" as const:x.status==="RECOLLECT_REQUIRED"?"warning" as const:undefined,badge:x.stat?fill(l.statCount,{n:x.stat}):x.status==="RECOLLECT_REQUIRED"?t.check:undefined,
      target:href(x.status==="RECEIVED"||x.status==="PROCESSED"?g.bench:g.orders)}))}/>
    </Panel>}/>
-  <LabTatPanel bench={v.bench} critical={v.critical} now={now} lang={lang} title={l.tat}/>
-  <LabQcPanel lang={lang} title={l.qc} screen={g.bench} t={t}/>
+  {/* No turnaround target or QC schedule is configured in the laboratory service: say so instead of inventing targets or a browser-only QC sign-off. */}
+  <Panel id="diag-lab-tat" span={6} icon={Clock} title={l.tat}><Gap t={t}>{l.tatGap}</Gap></Panel>
+  <Panel id="diag-lab-qc" span={6} icon={CheckCircle2} title={l.qc}><Gap t={t}>{l.qcGap}</Gap></Panel>
  </>;
 }
 
-function LabTatPanel({bench,critical,now,lang,title}:{bench:Row[];critical:Row[];now:number;lang:Lang;title:string}){
- const elapsedMins=bench.map(r=>elapsedMinutes(r.receivedAt,now)).filter((v):v is number=>v!==null).sort((a,b)=>a-b);
- const median=elapsedMins.length?elapsedMins[Math.floor(elapsedMins.length/2)]:null;
- const oldest=elapsedMins.length?elapsedMins[elapsedMins.length-1]:null;
- const statOver=bench.filter(r=>{const m=elapsedMinutes(r.receivedAt,now);return priorityRank(r.priority)<=1&&m!==null&&m>60;}).length;
- return <Panel id="diag-lab-tat" span={6} icon={Clock} title={title} description={lang==="fr"?"Délais en cours calculés depuis la réception des échantillons (cible STAT ≤ 60 min).":"Live elapsed turnaround from specimen receipt (STAT target ≤ 60 min)."}>
-  <TileList label={title}>
-   <StatTile label={lang==="fr"?"Temps médian sur paillasse":"Median bench wait"} value={median===null?"—":`${median} min`} tone={median!==null&&median>90?"warning":"good"}/>
-   <StatTile label={lang==="fr"?"Échantillon le plus ancien":"Oldest active specimen"} value={oldest===null?"—":`${oldest} min`} tone={oldest!==null&&oldest>120?"urgent":undefined}/>
-   <StatTile label={lang==="fr"?"STAT > 60 min":"STAT > 60 min"} value={String(statOver)} tone={statOver>0?"urgent":"good"} badge={statOver>0?(lang==="fr"?"Priorité":"Action"):undefined}/>
-   <StatTile label={lang==="fr"?"Alertes critiques actives":"Active critical alerts"} value={String(critical.length)} tone={critical.length>0?"urgent":"good"}/>
-  </TileList>
- </Panel>;
-}
-
-type QcState=Record<string,{ok:boolean;at:string;by:string}>;
-function LabQcPanel({lang,title,screen,t}:{lang:Lang;title:string;screen:string;t:T}){
- const analyzers=lang==="fr"
-  ?[{id:"hem",name:"Hématologie (CBC)",shift:"Matin"},{id:"chem",name:"Biochimie clinique",shift:"Matin"},{id:"coag",name:"Hémostase / Coagulation",shift:"Matin"},{id:"micro",name:"Microbiologie / Incubateurs",shift:"Continu"}]
-  :[{id:"hem",name:"Haematology (CBC)",shift:"Morning"},{id:"chem",name:"Clinical Chemistry",shift:"Morning"},{id:"coag",name:"Coagulation / Haemostasis",shift:"Morning"},{id:"micro",name:"Microbiology / Incubators",shift:"Continuous"}];
- const dayKey=new Date().toISOString().slice(0,10);
- const storageKey=`medicuria.lab.qc.v1.${dayKey}`;
- const [checked,setChecked]=useState<QcState>({});
- const [verifier,setVerifier]=useState("");
- useEffect(()=>{
-  try{
-   const raw=window.localStorage.getItem(storageKey);
-   if(raw)setChecked(JSON.parse(raw) as QcState);
-  }catch{/* storage unavailable */}
- },[storageKey]);
- const toggle=(id:string,ok:boolean)=>{
-  setChecked(prev=>{
-   const next:QcState={...prev};
-   if(ok)next[id]={ok:true,at:new Date().toISOString(),by:verifier.trim()||(lang==="fr"?"Poste labo":"Bench tech")};
-   else delete next[id];
-   try{window.localStorage.setItem(storageKey,JSON.stringify(next));}catch{/* storage unavailable */}
-   return next;
-  });
- };
- const passed=analyzers.filter(a=>checked[a.id]?.ok).length;
- return <Panel id="diag-lab-qc" span={6} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs (conservé sur ce poste pour la journée ; synchronisation serveur du laboratoire en attente).":"Daily bench analyzer QC sign-off log (persisted on this lab workstation for today's shift; laboratory server QC sync pending)."} action={<Open screen={screen} t={t}/>}>
-  <div className={styles.qcList}>
-   <label className={styles.qcOperator}>
-    <span>{lang==="fr"?"Initiales / opérateur CQ":"QC operator initials"}</span>
-    <input className={styles.qcInput} type="text" maxLength={24} value={verifier} onChange={e=>setVerifier(e.target.value)} placeholder={lang==="fr"?"ex. EK":"e.g. EK"}/>
-   </label>
-   {analyzers.map(a=>{
-    const entry=checked[a.id];
-    const ok=!!entry?.ok;
-    return <label key={a.id} className={styles.qcRow} data-ok={ok||undefined}>
-     <span className={styles.qcRowMain}>
-      <input type="checkbox" checked={ok} onChange={e=>toggle(a.id,e.target.checked)}/>
-      <strong>{a.name}</strong>
-      <span className={styles.qcShift}>({a.shift})</span>
-     </span>
-     <Badge tone={ok?"good":"info"}>{ok?`${lang==="fr"?"CQ conforme":"QC Passed"}${entry.by?` · ${entry.by}`:""}`:(lang==="fr"?"À vérifier":"Pending")}</Badge>
-    </label>;
-   })}
-   <p className={styles.qcSummary}>{lang==="fr"?`${passed}/${analyzers.length} postes validés le ${dayKey}.`:`${passed}/${analyzers.length} benches verified on ${dayKey}.`}</p>
-  </div>
- </Panel>;
+/** A source that is not connected: stated in words, never shown as zero or as a made-up value. */
+function Gap({children,t}:{children:ReactNode;t:T}){
+ return <div className={styles.gap} data-gap><p><Badge tone="info">{t.notConnected}</Badge> {children}</p></div>;
 }
 
 // ---------------- imaging ----------------
@@ -737,7 +671,7 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       {key:"expires",label:c.expires,render:expires},
       {key:"act",label:fr?"Action":"Action",render:r=>r.expired===true
        ?<RowChip screen={g.inventory} params={{unit:r.unitId?String(r.unitId):undefined}} variant="urgent">{fr?"Retirer":"Quarantine"}<ArrowRight aria-hidden="true"/></RowChip>
-       :<RowChip screen={g.reservation} params={{unit:r.unitId?String(r.unitId):undefined}} variant="primary">{fr?"Réserver / Crossmatch":"Reserve / Crossmatch"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
+       :<RowChip screen={g.reservation} params={{unit:r.unitId?String(r.unitId):undefined}} variant="primary">{fr?"Réserver / Épreuve de compatibilité":"Reserve / Crossmatch"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
     </Panel>},
    {id:"reserved",label:b.reserved,phase:combinedPhase(reads,["units-RESERVED"]),count:v.reserved.length,capped:!!(reads["units-RESERVED"] as Read)?.capped,node:
     <Panel id="diag-blood-reserved" span={6} icon={ClipboardCheck} title={b.reserved} description={b.reservedDesc} action={<Open screen={g.reservation} t={t}/>}>
@@ -750,18 +684,10 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       {key:"expires",label:c.expires,render:expires},
       {key:"act",label:fr?"Délivrance":"Issue / Match",render:r=><div className={styles.rowActions}>
        <RowChip screen={g.issue} params={{unit:r.unitId?String(r.unitId):undefined}} variant="primary">{fr?"Délivrer":"Issue unit"}<ArrowRight aria-hidden="true"/></RowChip>
-       <RowChip screen={g.reservation} params={{unit:r.unitId?String(r.unitId):undefined}}>{fr?"Crossmatch":"Crossmatch"}</RowChip>
+       <RowChip screen={g.reservation} params={{unit:r.unitId?String(r.unitId):undefined}}>{fr?"Épreuve de compatibilité":"Crossmatch"}</RowChip>
       </div>}]}/>
-     <div className={styles.calloutBox}>
-      <div>
-       <strong>{fr?"File de compatibilité et crossmatch":"Crossmatch Compatibility Queue"}</strong>
-       <div className={styles.calloutSub}>
-        {fr?`${v.reserved.length} unité(s) réservée(s) en suivi de compatibilité ABO/Rh avant délivrance.`
-         :`${v.reserved.length} reserved unit(s) tracked for ABO/Rh crossmatch compatibility prior to issue.`}
-       </div>
-      </div>
-      <Open screen={g.reservation} t={t} label={fr?"Gérer le crossmatch":"Manage crossmatch"}/>
-     </div>
+     {/* A reservation is not a crossmatch: verified results live on the reservation screen, so this home says it does not list them. */}
+     <Gap t={t}>{b.crossmatchGap}</Gap>
     </Panel>},
    {id:"quarantine",label:b.quarantine,phase:combinedPhase(reads,["units-QUARANTINED","units-RECEIVED"]),count:v.quarantine.length,node:
     <Panel id="diag-blood-quarantine" span={6} icon={Warehouse} title={b.quarantine} description={b.quarantineDesc} action={<Open screen={g.intake} t={t}/>}>

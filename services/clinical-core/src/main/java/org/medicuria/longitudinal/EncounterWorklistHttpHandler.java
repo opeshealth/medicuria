@@ -18,7 +18,7 @@ import org.medicuria.http.ClinicalResponse;
  */
 public final class EncounterWorklistHttpHandler implements HttpHandler {
  private static final String PATH="/api/v1/clinical/encounters/worklist";
- private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|after=[0-9a-f-]{36}|patient=[0-9a-f-]{36}|limit=[0-9]{1,3})(?:&|$))+$");
+ private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|awaiting=(ADMISSION_APPROVAL|TRANSFER_ACCEPTANCE)|after=[0-9a-f-]{36}|patient=[0-9a-f-]{36}|limit=[0-9]{1,3})(?:&|$))+$");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private static final int DEFAULT_LIMIT=50,MAX_LIMIT=200;
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
@@ -38,7 +38,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    if(!"GET".equals(x.getRequestMethod())){problem(x,405,"method_not_allowed",rid);return;}
    var h=x.getRequestHeaders();
    for(String n:FORBIDDEN)if(h.containsKey(n)){problem(x,400,"invalid_request",rid);return;}
-   String stage=null;UUID after=null,only=null;int limit=DEFAULT_LIMIT;
+   String stage=null,awaiting=null;UUID after=null,only=null;int limit=DEFAULT_LIMIT;
    String q=uri.getRawQuery();
    if(q!=null){
     if(!QUERY.matcher(q).matches()){problem(x,400,"invalid_request",rid);return;}
@@ -48,6 +48,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
      if(!seen.add(k)){problem(x,400,"invalid_request",rid);return;}
      switch(k){
       case "stage"->stage=v;
+      case "awaiting"->awaiting=v;
       case "limit"->limit=Integer.parseInt(v);
       case "patient"->{
        try{only=UUID.fromString(v);}catch(IllegalArgumentException e){problem(x,400,"invalid_request",rid);return;}
@@ -66,9 +67,12 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    var actor=id.get();
    if(!actor.capabilities().contains("encounter.worklist")){problem(x,403,"forbidden",rid);return;}
    if(actor.permittedPatientIds().isEmpty()||(only!=null&&!actor.permittedPatientIds().contains(only))){ClinicalResponse.send(x,200,"{\"items\":[],\"nextAfter\":null}",rid);return;}
-   StringBuilder sql=new StringBuilder("SELECT patient_id,encounter_id,stage,revision,started_at,updated_at FROM encounter_worklist_index WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?)");
+   StringBuilder sql=new StringBuilder("SELECT patient_id,encounter_id,stage,revision,started_at,updated_at,admission_awaiting_approval,transfer_awaiting_acceptance FROM encounter_worklist_index WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?)");
    if(only!=null)sql.append(" AND patient_id=?");
    if(stage!=null)sql.append(" AND stage=?");
+   // Fixed column names from the closed QUERY pattern, never from the request text.
+   if("ADMISSION_APPROVAL".equals(awaiting))sql.append(" AND admission_awaiting_approval");
+   else if("TRANSFER_ACCEPTANCE".equals(awaiting))sql.append(" AND transfer_awaiting_acceptance");
    if(after!=null)sql.append(" AND encounter_id>?");
    sql.append(" ORDER BY encounter_id LIMIT ?");
    var out=new StringBuilder("{\"items\":[");
@@ -92,7 +96,8 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
       Timestamp started=r.getTimestamp(5);
       out.append("{\"patientId\":\"").append(r.getString(1)).append("\",\"encounterId\":\"").append(lastReturned).append("\",\"stage\":\"").append(r.getString(3))
          .append("\",\"revision\":").append(r.getLong(4)).append(",\"startedAt\":").append(started==null?"null":"\""+started.toInstant()+"\"")
-         .append(",\"updatedAt\":\"").append(r.getTimestamp(6).toInstant()).append("\"}");
+         .append(",\"updatedAt\":\"").append(r.getTimestamp(6).toInstant()).append("\"")
+         .append(",\"admissionAwaitingApproval\":").append(r.getBoolean(7)).append(",\"transferAwaitingAcceptance\":").append(r.getBoolean(8)).append('}');
      }
     }
     c.rollback();

@@ -31,7 +31,10 @@ export function moduleStatus(module,env,session,exchange){
  if(!Array.isArray(result.permissions))return STATUS.CHECK;
  return holds(result.permissions,module.permissionPrefixes)?STATUS.AVAILABLE:STATUS.ROLE;
 }
-const holds=(permissions,prefixes)=>permissions.some(p=>prefixes.some(prefix=>p.startsWith(prefix)));
+// Every staff member may hold their own workday grants (m24:self_*, for example self_gate_scan and self_workday_read). Those
+// open the personal workday screens only, so they never count as access to the HR module unless a prefix names them itself.
+const SELF_SERVICE=/^m24:self_/;
+const holds=(permissions,prefixes)=>permissions.some(p=>prefixes.some(prefix=>p.startsWith(prefix)&&(!SELF_SERVICE.test(p)||SELF_SERVICE.test(prefix))));
 
 /**
  * Parts of a module that need more than the module itself (one list, one quick action). Same rule, finer grain:

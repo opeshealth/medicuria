@@ -44,11 +44,11 @@ export const DASHBOARD_CARDS=Object.freeze([
  {id:"audit-retention",feature:"M34.retention",module:"M34",api:"/api/audit/proxy/retention/reviews",target:"M34-S01",en:"Retention reviews",fr:"Revues de conservation"},
  {id:"reliability-incidents",module:"M40",api:"/api/reliability/proxy/incidents",urgent:true,target:"M40-S01",en:"Service incidents",fr:"Incidents de service"},
  {id:"reliability-alarms",module:"M40",api:"/api/reliability/proxy/posture-alarms",urgent:true,target:"M40-S01",en:"Backup posture alarms",fr:"Alarmes de sauvegarde"},
- {id:"programmes-inbox",module:"probe",api:"/api/programmes/proxy/inbox?page=0&size=25",target:"/workforce/programmes",en:"Programme feedback inbox",fr:"Retours des programmes"},
+ {id:"programmes-inbox",module:"probe",api:"/api/programmes/proxy/inbox?page=0&size=25",target:"/workforce/programmes/exchange/inbox",en:"Programme feedback inbox",fr:"Retours des programmes"},
  {id:"programmes-coverage",module:"probe",api:"/api/programmes/proxy/uhc/applications?status=SUBMITTED",target:"/workforce/programmes/universal-health-coverage",en:"Coverage applications to review",fr:"Demandes de couverture à examiner"},
  {id:"programmes-surveillance",module:"probe",api:"/api/programmes/proxy/sur/signals?status=OPEN&page=0&size=25",target:"/workforce/programmes/surveillance",en:"Disease signals to review",fr:"Signaux de maladie à examiner"},
  {id:"programmes-remittances",module:"probe",api:"/api/programmes/proxy/fin/remittances",list:"items",target:"/workforce/programmes/health-financing",en:"Programme remittances",fr:"Versements des programmes"},
- {id:"programmes-exceptions",module:"probe",api:"/api/programmes/proxy/exceptions?page=0&size=25",urgent:true,target:"/workforce/programmes/exchange",en:"Programme exchange exceptions",fr:"Exceptions d’échange des programmes"},
+ {id:"programmes-exceptions",module:"probe",api:"/api/programmes/proxy/exceptions?page=0&size=25",urgent:true,target:"/workforce/programmes/exchange/exceptions",en:"Programme exchange exceptions",fr:"Exceptions d’échange des programmes"},
 ]);
 export const MAX_CARDS=8;
 /** Wall clock of a time zone at one instant, as a UTC-based Date. */

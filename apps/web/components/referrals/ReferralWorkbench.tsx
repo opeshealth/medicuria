@@ -1,5 +1,9 @@
 "use client";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
+import {RecordLink} from "../record-detail/RecordDetail";
+import {DETAIL_TEXT} from "../record-detail/record-detail-text";
+import {recordPath} from "../record-detail/detail-routes.mjs";
+import {pageLang,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -8,18 +12,19 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import Link from "next/link";
-import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleCheck,CircleX,FilePlus,Fingerprint,FolderCheck,FolderOpen,Link2,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,UserCheck,X} from "lucide-react";
+import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleCheck,CircleX,FilePlus,FolderCheck,FolderOpen,Link2,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,UserCheck,X} from "lucide-react";
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
 import {browserReferralIntents,type PendingIntent} from "../../lib/referrals/intents";
 import styles from "./referral-workspace.module.css";
 import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,Panel,PanelAction,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import type {Column,TabItem,Tone} from "../dashboards/kit";
-import {PatientPicker,EncounterPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {PatientPicker,EncounterPicker,NotePicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {REFERRAL_REASONS,DOCUMENT_KIND_LABELS,TRANSPORT_MODES,isReferralReason,referralReasonLabel} from "../../lib/referrals/reason-codes";
+import {DOCUMENT_KINDS} from "../../lib/referrals/summary-digest.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as schedulingApi,type Row as AppointmentRow} from "../../lib/scheduling/client";
 import {EvidenceProofPicker} from "./EvidenceProofPicker";
-import {sha256Hex} from "../../lib/ui/sha256";
 import {takeEncounterContext} from "../encounters/encounter-context";
 import {takePatientHandoff} from "../encounters/patient-handoff";
 /** M16 referrals: prepare (S02) -> authorize and send -> receiving decision (S03) -> handover (S04) -> attendance and closure (S05); S01 is the worklist of all of them.
@@ -29,8 +34,8 @@ type Locale="en"|"fr";
 const I={"aria-hidden":true} as const;
 const screens:{id:Screen;en:string;fr:string}[]=(["M16-S01","M16-S02","M16-S03","M16-S04","M16-S05"] as const).map(id=>({id,en:screenLabel(id,"en"),fr:screenLabel(id,"fr")}));
 const dictionary={
- en:{language:"Language",refresh:"Refresh",loading:"Loading…",all:"All",subject:"Patient",recipient:"Receiving facility reference",
-  reason:"Referral reason code",summary:"Fingerprint of the signed clinical summary",
+ en:{language:"Language",refresh:"Refresh",loading:"Loading…",all:"All",subject:"Patient",recipient:"Receiving facility",
+  reason:"Referral reason",summary:"Signed clinical summary",
   consent:"Patient consent",proof:"Receiving or handover proof",
   create:"Prepare referral",authorize:"Authorize referral",send:"Send referral",
   accept:"Record acceptance",reject:"Record refusal",
@@ -54,19 +59,19 @@ const dictionary={
   encounter:"Visit",appointment:"Appointment",bind:"Link visit or appointment",noLink:"Not linked yet.",
   escalations:"Escalations",escalate:"Raise escalation",level:"Level",ack:"Acknowledge",noEsc:"No escalations.",
   urgency:"Urgency",deadline:"Reply needed by",owner:"Waiting on",attachments:"Attachments",
-  rejectReason:"Refusal reason code",capacity:"Capacity code",transport:"Transport code",risks:"Clinical risk codes (comma separated; empty if none)",
-  outstanding:"Outstanding result codes (comma separated; empty if none)",advice:"Fingerprint of the returned advice",reopen:"Reopen as draft",reopenReason:"Reopen reason code",
+  rejectReason:"Refusal reason code",capacity:"Capacity code",transport:"Transport",risks:"Clinical risk codes (comma separated; empty if none)",
+  outstanding:"Outstanding result codes (comma separated; empty if none)",advice:"Returned advice note",reopen:"Reopen as draft",reopenReason:"Reopen reason code",
   returned:"The receiving facility refused this referral. It is back with the referring team: reopen it or withdraw it.",recorded:"Recorded steps",
   more:"Load more",detailFailed:"This referral could not be opened: ",
   open:"Open",overdue:"Overdue",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",badHash:"A fingerprint is 64 characters, digits and letters a to f.",
-  badDate:"Choose a time in the future.",addAttachment:"Add attachment",removeAttachment:"Remove",document:"Document reference",kindCode:"Document type code",digest:"Document fingerprint",badRef:"This reference is not valid.",
+  badDate:"Choose a time in the future.",addAttachment:"Add attachment",removeAttachment:"Remove",document:"Signed note",kindCode:"Document type",digest:"Encounter",chooseReason:"Select a reason",recipientFromConsent:"Set by the patient consent you chose.",recipientPick:"Choose the patient consent first; the receiving facility comes from it.",serverDigest:"Only signed notes can be sent. The server reads each note and calculates its fingerprint when you send.",reasonDetail:"Explain the reason in the signed summary note.",badRef:"This reference is not valid.",
   decision:"Receiving decision",request:"Clinical request",wrongState:"This step does not apply to the referral at its present status.",
   linked:"Linked",none:"None",appointmentsFail:"The appointment list could not be read.",escReason:"Escalation reason code",closureProof:"Attendance proof",
   tabToSend:"To send",tabWaiting:"Awaiting reply",tabReturned:"Refused",tabAccepted:"Accepted",tabFollowup:"In follow-up",tabClosed:"Closed",
-  viewNew:"New referral",viewList:"Referrals in progress",nextStep:"Continue",close2:"Close",fingerprint:"Calculate fingerprint",print:"Print referral letter",
+  viewNew:"New referral",viewList:"Referrals in progress",nextStep:"Continue",close2:"Close",print:"Print referral letter",
   confirmBody:"{action}: {patient}, {reason}. Do you confirm?"},
- fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement…",all:"Toutes",subject:"Patient",recipient:"Référence de l'établissement receveur",
-  reason:"Code du motif de référence",summary:"Empreinte du résumé médical signé",
+ fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement…",all:"Toutes",subject:"Patient",recipient:"Établissement receveur",
+  reason:"Motif de référence",summary:"Résumé médical signé",
   consent:"Consentement du patient",proof:"Preuve de réception ou de transfert",
   create:"Préparer la référence",authorize:"Autoriser la référence",send:"Envoyer la référence",
   accept:"Enregistrer l'acceptation",reject:"Enregistrer le refus",
@@ -90,28 +95,30 @@ const dictionary={
   encounter:"Séjour",appointment:"Rendez-vous",bind:"Lier le séjour ou le rendez-vous",noLink:"Pas encore lié.",
   escalations:"Escalades",escalate:"Déclencher une escalade",level:"Niveau",ack:"Accuser réception",noEsc:"Aucune escalade.",
   urgency:"Urgence",deadline:"Réponse attendue avant le",owner:"En attente de",attachments:"Pièces jointes",
-  rejectReason:"Code du motif de refus",capacity:"Code de capacité",transport:"Code de transport",risks:"Codes de risque clinique (séparés par des virgules ; vide si aucun)",
-  outstanding:"Codes des résultats en attente (séparés par des virgules ; vide si aucun)",advice:"Empreinte de l'avis retourné",reopen:"Rouvrir en brouillon",reopenReason:"Code du motif de réouverture",
+  rejectReason:"Code du motif de refus",capacity:"Code de capacité",transport:"Transport",risks:"Codes de risque clinique (séparés par des virgules ; vide si aucun)",
+  outstanding:"Codes des résultats en attente (séparés par des virgules ; vide si aucun)",advice:"Note d'avis retournée",reopen:"Rouvrir en brouillon",reopenReason:"Code du motif de réouverture",
   returned:"L'établissement receveur a refusé cette référence. Elle revient à l'équipe référente : rouvrez-la ou retirez-la.",recorded:"Étapes enregistrées",
   more:"Charger plus",detailFailed:"Cette référence n'a pas pu être ouverte : ",
   open:"Ouvrir",overdue:"En retard",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",badHash:"Une empreinte comporte 64 caractères, chiffres et lettres de a à f.",
-  badDate:"Choisissez une heure future.",addAttachment:"Ajouter une pièce jointe",removeAttachment:"Retirer",document:"Référence du document",kindCode:"Code du type de document",digest:"Empreinte du document",badRef:"Cette référence n'est pas valide.",
+  badDate:"Choisissez une heure future.",addAttachment:"Ajouter une pièce jointe",removeAttachment:"Retirer",document:"Note signée",kindCode:"Type de document",digest:"Consultation",chooseReason:"Choisir un motif",recipientFromConsent:"Défini par le consentement du patient choisi.",recipientPick:"Choisissez d'abord le consentement du patient ; l'établissement receveur en découle.",serverDigest:"Seules les notes signées peuvent être envoyées. Le serveur lit chaque note et calcule son empreinte à l'envoi.",reasonDetail:"Expliquez le motif dans la note de résumé signée.",badRef:"Cette référence n'est pas valide.",
   decision:"Décision de réception",request:"Demande clinique",wrongState:"Cette étape ne s'applique pas à la référence dans son état actuel.",
   linked:"Lié",none:"Aucun",appointmentsFail:"La liste des rendez-vous n'a pas pu être lue.",escReason:"Code du motif d'escalade",closureProof:"Preuve de présence",
   tabToSend:"À envoyer",tabWaiting:"En attente de réponse",tabReturned:"Refusées",tabAccepted:"Acceptées",tabFollowup:"En suivi",tabClosed:"Closes",
-  viewNew:"Nouvelle référence",viewList:"Références en cours",nextStep:"Continuer",close2:"Fermer",fingerprint:"Calculer l'empreinte",print:"Imprimer la lettre de référence",
+  viewNew:"Nouvelle référence",viewList:"Références en cours",nextStep:"Continuer",close2:"Fermer",print:"Imprimer la lettre de référence",
   confirmBody:"{action} : {patient}, {reason}. Confirmez-vous ?"}
 } as const;
-type Form={patientRef:string;recipientFacility:string;reasonCode:string;summarySha256:string;
+type Form={patientRef:string;recipientFacility:string;reasonCode:string;summaryEncounter:string;summaryNote:string;adviceEncounter:string;
  consentProofId:string;transitionProofId:string;withdrawReason:string;encounterRef:string;appointmentRef:string;escReason:string;escLevel:string;
  urgency:string;responseDeadline:string;attachments:string;rejectReason:string;capacity:string;transport:string;risks:string;outstanding:string;advice:string;reopenReason:string};
-const initial:Form={patientRef:"",recipientFacility:"",reasonCode:"SPECIALIST_REVIEW",
- summarySha256:"",consentProofId:"",transitionProofId:"",withdrawReason:"",encounterRef:"",appointmentRef:"",escReason:"",escLevel:"URGENT",
+const initial:Form={patientRef:"",recipientFacility:"",reasonCode:"",
+ summaryEncounter:"",summaryNote:"",adviceEncounter:"",consentProofId:"",transitionProofId:"",withdrawReason:"",encounterRef:"",appointmentRef:"",escReason:"",escLevel:"URGENT",
  urgency:"ROUTINE",responseDeadline:"",attachments:"",rejectReason:"",capacity:"",transport:"",risks:"",outstanding:"",advice:"",reopenReason:""};
 const codeList=(value:string)=>value.split(",").map(x=>x.trim()).filter(Boolean);
-const words=(value:string|null|undefined)=>{const s=(value??"").replaceAll("_"," ").replaceAll(","," · ").toLowerCase();return s?s[0].toUpperCase()+s.slice(1):"—";};
-const attachmentRows=(value:string)=>value?value.split("\n").map(line=>{const [documentRef="",kindCode="",sha256=""]=line.split(",");return {documentRef,kindCode,sha256};}):[];
-const attachmentText=(rows:{documentRef:string;kindCode:string;sha256:string}[])=>rows.map(r=>[r.documentRef,r.kindCode,r.sha256].map(x=>x.replace(/[,\n]/g,"")).join(",")).join("\n");
+/** Reason, capacity and risk codes in the screen language; a list of codes is shown as names joined by " · ". */
+const words=(value:string|null|undefined)=>{const parts=(value??"").split(",").map(x=>x.trim()).filter(Boolean);return parts.length?parts.map(x=>stateLabel(x,pageLang())).join(" · "):"—";};
+/** Extra documents are signed notes picked from the record: encounter, note and type. */
+const attachmentRows=(value:string)=>value?value.split("\n").map(line=>{const [encounterId="",noteId="",kindCode=""]=line.split(",");return {encounterId,noteId,kindCode};}):[];
+const attachmentText=(rows:{encounterId:string;noteId:string;kindCode:string}[])=>rows.map(r=>[r.encounterId,r.noteId,r.kindCode].map(x=>x.replace(/[,\n]/g,"")).join(",")).join("\n");
 const fill=(text:string,values:Record<string,string>)=>text.replace(/\{(\w+)\}/g,(_,k:string)=>values[k]??"");
 /** Status tabs of the worklist, and the screen on which each status is worked. */
 const GROUPS=[["toSend",["DRAFT","AUTHORIZED"],"M16-S02"],["waiting",["SENT"],"M16-S03"],["returned",["REJECTED"],"M16-S02"],["accepted",["ACCEPTED"],"M16-S04"],
@@ -140,6 +147,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  const [history,setHistory]=useState<History[]>([]);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [stale,setStale]=useState(false);
  const [tab,setTab]=useState<string>(FIRST_TAB[screen]),[search,setSearch]=useState("");
  const [view,setView]=useState<"new"|"list">(screen==="M16-S02"?"new":"list");
  const [cursor,setCursor]=useState<string|undefined>();
@@ -176,17 +184,25 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    setState(response.status===401?"signin":response.status===403?"forbidden":"error");
   }
  },[]);
+ // Each detail read gets an epoch and an abort signal; a reply for an earlier selection is dropped.
+ const detailFence=useRef<{epoch:number;abort:AbortController|null}>({epoch:0,abort:null});
+ const fenceDetail=useCallback(()=>{const f=detailFence.current;f.abort?.abort();f.epoch+=1;f.abort=null;return f.epoch;},[]);
  const loadDetail=useCallback(async(id:string)=>{
+  const epoch=fenceDetail();const abort=new AbortController();detailFence.current.abort=abort;
   setDetailState("loading");
-  const [d,e,h]=await Promise.all([api<Detail>("GET","detail/"+id),api<Escalation[]>("GET","escalations/"+id),
-   api<History[]>("GET","history/"+id,{query:{limit:100}})]);
-  if(d.ok&&e.ok&&h.ok){setDetail(d.data);setEscs(e.data);setHistory(h.data);setDetailState("idle");}
+  const signal=abort.signal;
+  const [d,e,h]=await Promise.all([api<Detail>("GET","detail/"+id,{signal}),api<Escalation[]>("GET","escalations/"+id,{signal}),
+   api<History[]>("GET","history/"+id,{query:{limit:100},signal})]);
+  if(detailFence.current.epoch!==epoch||signal.aborted)return;
+  detailFence.current.abort=null;
+  if(d.ok&&e.ok&&h.ok&&d.data&&d.data.id===id){setDetail(d.data);setEscs(e.data);setHistory(h.data);setDetailState("idle");}
   else{setDetail(null);setEscs([]);setDetailState("error");
    setNotice(serverMessage(!d.ok?d.error:!e.ok?e.error:!h.ok?h.error:"request_failed",lang));}
- },[lang]);
+ },[lang,fenceDetail]);
  // A proof, link or reason typed for one referral is never carried to another.
- const select=useCallback((row:Row)=>{setErrors({});setNotice("");setForm(f=>({...f,transitionProofId:"",withdrawReason:"",encounterRef:"",appointmentRef:"",escReason:"",rejectReason:"",capacity:"",transport:"",risks:"",outstanding:"",advice:"",reopenReason:""}));setSelected(row);setHistory([]);setDetail(null);setEscs([]);void loadDetail(row.id);},[loadDetail]);
- const closeSelected=()=>{setSelected(null);setDetail(null);setHistory([]);setEscs([]);setErrors({});};
+ const select=useCallback((row:Row)=>{setErrors({});setNotice("");setForm(f=>({...f,transitionProofId:"",withdrawReason:"",encounterRef:"",appointmentRef:"",escReason:"",rejectReason:"",capacity:"",transport:"",risks:"",outstanding:"",advice:"",adviceEncounter:"",reopenReason:""}));setSelected(row);setHistory([]);setDetail(null);setEscs([]);void loadDetail(row.id);},[loadDetail]);
+ useEffect(()=>()=>{fenceDetail();},[fenceDetail]);
+ const closeSelected=()=>{fenceDetail();setDetailState("idle");setSelected(null);setDetail(null);setHistory([]);setEscs([]);setErrors({});};
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>{
   const fresh=takeCarried();if(fresh)arriving.current=fresh;
@@ -224,13 +240,18 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  },[screen,selected?.patient_ref]);
  const run=async(route:string,body:object)=>{
   if(sending.current)return;
-  sending.current=true;setBusy(true);setNotice("");
+  sending.current=true;setBusy(true);setNotice("");setStale(false);
   try{
    const ledger=browserReferralIntents(commandScope);
    const intent=await ledger.begin(route,body);
    setPending(ledger.list());
    const response=await api<{status?:string}>("POST",route,{body,command:{key:intent.key,scope:commandScope}});
    if(!response.ok){
+    // SY-14: the referral changed after it was opened. The refusal is definite, so the intent is closed; the latest version is shown with the banner.
+    if(isStale(response.status,response.error)){
+     await ledger.finish(intent.key);setPending(ledger.list());
+     await refresh();if(selected)void loadDetail(selected.id);setStale(true);return;
+    }
     const uncertain=response.status===0||response.status>=500;
     setNotice(uncertain?t.uncertain:t.denied+serverMessage(response.error,lang));return;
    }
@@ -253,17 +274,19 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   finally{sending.current=false;setBusy(false);}
  };
  /** A clinical commit is confirmed in a dialog that names the patient and the action. */
- const confirmed=(action:string,danger=false)=>selected?ask({title:action,message:fill(t.confirmBody,{action,patient:who(selected.patient_ref),reason:words(selected.reason_code)}),confirmLabel:action,tone:danger?"danger":"primary"}):Promise.resolve(false);
+ const reasonText=(c:string|null|undefined)=>c&&isReferralReason(c)?referralReasonLabel(c,lang):words(c);
+ const confirmed=(action:string,danger=false)=>selected?ask({title:action,message:fill(t.confirmBody,{action,patient:who(selected.patient_ref),reason:reasonText(selected.reason_code)}),confirmLabel:action,tone:danger?"danger":"primary"}):Promise.resolve(false);
  const create=()=>{
   const deadline=new Date(form.responseDeadline);
-  const attachments=attachmentRows(form.attachments).map(x=>({documentRef:x.documentRef.trim(),kindCode:x.kindCode.trim(),sha256:x.sha256.trim()}));
-  if(!check([["patientRef",uuid.test(form.patientRef)],["recipientFacility",uuid.test(form.recipientFacility),t.badRef],
-   ["reasonCode",code.test(form.reasonCode),t.badCode],["summarySha256",hex.test(form.summarySha256),t.badHash],["consentProofId",uuid.test(form.consentProofId)],
+  const documents=attachmentRows(form.attachments);
+  if(!check([["patientRef",uuid.test(form.patientRef)],["recipientFacility",uuid.test(form.recipientFacility),t.recipientPick],
+   ["reasonCode",isReferralReason(form.reasonCode),t.chooseReason],["summaryNote",uuid.test(form.summaryEncounter)&&uuid.test(form.summaryNote)],["consentProofId",uuid.test(form.consentProofId)],
    ["responseDeadline",!Number.isNaN(deadline.getTime())&&deadline.getTime()>Date.now(),t.badDate],
-   ["attachments",attachments.every(x=>uuid.test(x.documentRef)&&code.test(x.kindCode)&&hex.test(x.sha256)),t.invalid]]))return;
+   ["attachments",documents.every(x=>uuid.test(x.encounterId)&&uuid.test(x.noteId)&&DOCUMENT_KINDS.includes(x.kindCode)),t.invalid]]))return;
   void run("create",{patientRef:form.patientRef,recipientFacility:form.recipientFacility,
-   reasonCode:form.reasonCode,summarySha256:form.summarySha256,consentProofId:form.consentProofId,
-   urgency:form.urgency,responseDeadline:deadline.toISOString(),attachments});
+   reasonCode:form.reasonCode,consentProofId:form.consentProofId,
+   summary:{encounterId:form.summaryEncounter,noteId:form.summaryNote},
+   urgency:form.urgency,responseDeadline:deadline.toISOString(),documents});
  };
  const action=async(name:string,label:string,external=false,danger=false)=>{
   if(!selected){setNotice(t.noSelection);return;}
@@ -277,7 +300,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  const proofPicker=(kind:string,label:string)=>selected&&<EvidenceProofPicker label={label} lang={lang} kind={kind} referralId={selected.id} required
   version={selected.version} value={form.transitionProofId} error={errors.transitionProofId} onChange={proof=>change("transitionProofId")(proof)}/>;
  const attachments=attachmentRows(form.attachments);
- const editAttachment=(i:number,key:"documentRef"|"kindCode"|"sha256",value:string)=>change("attachments")(attachmentText(attachments.map((r,n)=>n===i?{...r,[key]:value}:r)));
+ const editAttachment=(i:number,patch:Partial<{encounterId:string;noteId:string;kindCode:string}>)=>change("attachments")(attachmentText(attachments.map((r,n)=>n===i?{...r,...patch}:r)));
  const reject=async()=>{
   if(!selected){setNotice(t.noSelection);return;}
   if(!check([["transitionProofId",uuid.test(form.transitionProofId)],["rejectReason",code.test(form.rejectReason),t.badCode],["capacity",!form.capacity||code.test(form.capacity),t.badCode]])||!code.test(form.rejectReason))return;
@@ -294,16 +317,16 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  const handover=async()=>{
   if(!selected){setNotice(t.noSelection);return;}
   const riskCodes=codeList(form.risks),outstandingResultCodes=codeList(form.outstanding);
-  if(!check([["transitionProofId",uuid.test(form.transitionProofId)],["transport",code.test(form.transport),t.badCode],["risks",riskCodes.every(x=>code.test(x)),t.badCode],["outstanding",outstandingResultCodes.every(x=>code.test(x)),t.badCode]]))return;
+  if(!check([["transitionProofId",uuid.test(form.transitionProofId)],["transport",TRANSPORT_MODES.some(m=>m.code===form.transport),t.chooseReason],["risks",riskCodes.every(x=>code.test(x)),t.badCode],["outstanding",outstandingResultCodes.every(x=>code.test(x)),t.badCode]]))return;
   if(!(await confirmed(t.transfer)))return;
   void run("action/"+selected.id+"/transfer",{expectedVersion:selected.version,proofId:form.transitionProofId,
    transportCode:form.transport,riskCodes,outstandingResultCodes});
  };
  const closeReferral=async()=>{
   if(!selected){setNotice(t.noSelection);return;}
-  if(!check([["advice",hex.test(form.advice),t.badHash]]))return;
+  if(!check([["advice",uuid.test(form.adviceEncounter)&&uuid.test(form.advice)]]))return;
   if(!(await confirmed(t.close)))return;
-  void run("action/"+selected.id+"/close",{expectedVersion:selected.version,proofId:null,returnedAdviceSha256:form.advice});
+  void run("action/"+selected.id+"/close",{expectedVersion:selected.version,proofId:null,returnedAdvice:{patientRef:selected.patient_ref,encounterId:form.adviceEncounter,noteId:form.advice}});
  };
  const reopen=()=>{
   if(!selected){setNotice(t.noSelection);return;}
@@ -336,22 +359,22 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  const statusBadge=(row:Row)=><Badge tone={row.status==="REJECTED"?"warning":["CLOSED","ATTENDED","ACCEPTED"].includes(row.status)?"good":["CANCELLED","WITHDRAWN"].includes(row.status)?undefined:"info"}>{stateLabel(row.status,lang)}</Badge>;
  const columns:Column<Row>[]=[
   {key:"patient",label:t.subject,render:row=>who(row.patient_ref)},
-  {key:"reason",label:t.reasonCol,render:row=>words(row.reason_code)},
+  {key:"reason",label:t.reasonCol,render:row=>reasonText(row.reason_code)},
   {key:"urgency",label:t.urgency,render:row=>row.urgency?<Badge tone={urgencyTone(row.urgency)}>{stateLabel(row.urgency,lang)}</Badge>:"—"},
   {key:"status",label:t.status,render:statusBadge},
   {key:"deadline",label:t.deadline,render:row=><>{row.response_deadline?showTime(row.response_deadline):"—"}{overdue(row)&&<Badge tone="urgent">{t.overdue}</Badge>}</>},
   {key:"owner",label:t.owner,render:row=>stateLabel(row.owner_side,lang)},
   {key:"time",label:t.time,render:row=>showTime(row.created_at)},
-  {key:"action",label:t.action,render:row=><button type="button" className={secondary} aria-pressed={selected?.id===row.id} onClick={()=>select(row)}><FolderOpen {...I}/>{t.open}</button>}];
+  {key:"action",label:t.action,render:row=><><button type="button" className={secondary} aria-pressed={selected?.id===row.id} onClick={()=>select(row)}><FolderOpen {...I}/>{t.open}</button><RecordLink href={recordPath("referral",row.id)} label={DETAIL_TEXT[lang].openRecord}/></>}];
  const stepScreen=selected?groupOf(selected.status)?.[2]??null:null;
  const section=(title:string,children:ReactNode)=><Panel title={title} headingLevel={3}>{children}</Panel>;
- const fingerprintButton=(key:"summarySha256"|"advice",source:string)=><div className={styles.actions}><button className={secondary} type="button" onClick={()=>void sha256Hex(source).then(h=>change(key)(h))}><Fingerprint {...I}/>{t.fingerprint}</button></div>;
  return <section className={styles.root} lang={lang} data-workstation-state={state}>
   <div className={styles.head}><h1 data-screen-id={screen}>{current[lang]}</h1>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option>
    </select></label></OutsideShell></div>
+  {state==="ready"&&<StaleBanner lang={lang} show={stale}/>}
   <div aria-live="polite">{notice&&state==="ready"&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<a href="/login">{t.signinLink}</a>}/>}
@@ -373,26 +396,33 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
       onChange={(proofId,proof)=>{change("consentProofId")(proofId);if(proof){change("patientRef")(proof.patientRef);change("recipientFacility")(proof.recipientFacility);}}}/>
      <div><PatientPicker id="rf-patient" lang={lang} value={form.patientRef} onChange={change("patientRef")}/>
       {errors.patientRef&&<span className="field-error" role="alert">{errors.patientRef}</span>}</div>
-     {text("recipientFacility",t.recipient,true,false)}
+     <Field label={t.recipient} lang={lang} required error={errors.recipientFacility}><output aria-live="polite">{uuid.test(form.recipientFacility)?t.recipientFromConsent:t.recipientPick}</output></Field>
     </FormSection>
     <FormSection legend={t.request} columns={2}>
-     {text("reasonCode",t.reason,true)}
+     <Field label={t.reason} lang={lang} required hint={t.reasonDetail} error={errors.reasonCode}><select value={form.reasonCode} onChange={e=>change("reasonCode")(e.target.value)}>
+      <option value="">{t.chooseReason}</option>{REFERRAL_REASONS.map(r=><option key={r.code} value={r.code}>{r[lang]}</option>)}</select></Field>
      <Field label={t.urgency} lang={lang} required><select value={form.urgency} onChange={e=>change("urgency")(e.target.value)}>
       {Object.keys(URGENCY).reverse().map(v=><option key={v} value={v}>{stateLabel(v,lang)}</option>)}</select></Field>
      <Field label={t.deadline} lang={lang} required error={errors.responseDeadline}><FacilityDateTimeInput required lang={lang} value={form.responseDeadline} onChange={v=>change("responseDeadline")(v)}/></Field>
-     <div className={styles.wide}><Field label={t.summary} lang={lang} required wide error={errors.summarySha256}><input value={form.summarySha256} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("summarySha256")(e.target.value.trim().toLowerCase())}/></Field>
-      {fingerprintButton("summarySha256",[form.patientRef,form.recipientFacility,form.reasonCode,form.urgency,form.responseDeadline].join("|")||new Date().toISOString())}</div>
+     <div className={styles.wide}><FormSection legend={t.summary} columns={2}>
+      <EncounterPicker id="rf-summary-encounter" lang={lang} patient={form.patientRef} value={form.summaryEncounter} onChange={v=>{change("summaryEncounter")(v);change("summaryNote")("");}}/>
+      <NotePicker id="rf-summary-note" lang={lang} label={t.summary} patient={form.patientRef} encounter={form.summaryEncounter} value={form.summaryNote} onChange={change("summaryNote")}/>
+      {errors.summaryNote&&<span className="field-error field-wide" role="alert">{errors.summaryNote}</span>}
+      <p className="field-hint field-wide">{t.serverDigest}</p>
+     </FormSection></div>
     </FormSection>
     <FormSection legend={t.attachments} columns={2}>
      {attachments.map((x,i)=><FormSection key={i} legend={t.attachments+" "+(i+1)}>
-      <Field label={t.document} lang={lang} required><input value={x.documentRef} spellCheck={false} autoComplete="off" onChange={e=>editAttachment(i,"documentRef",e.target.value.trim())}/></Field>
-      <Field label={t.kindCode} lang={lang} required><input value={x.kindCode} spellCheck={false} autoComplete="off" onChange={e=>editAttachment(i,"kindCode",e.target.value.toUpperCase())}/></Field>
-      <Field label={t.digest} lang={lang} required><input value={x.sha256} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>editAttachment(i,"sha256",e.target.value.trim().toLowerCase())}/></Field>
+      <EncounterPicker id={"rf-doc-encounter-"+i} lang={lang} label={t.digest} patient={form.patientRef} value={x.encounterId} onChange={v=>editAttachment(i,{encounterId:v,noteId:""})}/>
+      <NotePicker id={"rf-doc-note-"+i} lang={lang} label={t.document} patient={form.patientRef} encounter={x.encounterId} value={x.noteId} onChange={v=>editAttachment(i,{noteId:v})}/>
+      <Field label={t.kindCode} lang={lang} required><select value={x.kindCode} onChange={e=>editAttachment(i,{kindCode:e.target.value})}>
+       <option value="">{t.chooseReason}</option>{DOCUMENT_KINDS.filter(k=>k!=="CLINICAL_SUMMARY").map(k=><option key={k} value={k}>{DOCUMENT_KIND_LABELS[k]?.[lang]??k}</option>)}</select></Field>
       <div className={styles.actions}><button className={secondary} type="button" onClick={()=>change("attachments")(attachmentText(attachments.filter((_,n)=>n!==i)))}><Ban {...I}/>{t.removeAttachment}</button></div>
      </FormSection>)}
      {errors.attachments&&<span className="field-error field-wide" role="alert">{errors.attachments}</span>}
-     <div className={styles.wide+" "+styles.actions}><button className={secondary} type="button" disabled={attachments.length>=20}
-      onClick={()=>change("attachments")(attachmentText([...attachments,{documentRef:"",kindCode:"",sha256:""}]))}><FilePlus {...I}/>{t.addAttachment}</button></div>
+     <div className={styles.wide+" "+styles.actions}><button className={secondary} type="button"
+      disabled={attachments.length>=19||!uuid.test(form.patientRef)}
+      onClick={()=>change("attachments")(attachmentText([...attachments,{encounterId:"",noteId:"",kindCode:""}]))}><FilePlus {...I}/>{t.addAttachment}</button></div>
     </FormSection>
     <FormActions primary={t.create} icon={<FilePlus {...I}/>} busy={busy} busyLabel={t.busy}/>
    </form>
@@ -409,7 +439,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   </Panel>}
   {state==="ready"&&view==="list"&&!selected&&screen!=="M16-S01"&&<StateMessage kind="empty" message={t.noSelection}/>}
   {state==="ready"&&view==="list"&&selected&&<>
-   <PatientBanner name={who(selected.patient_ref)} demographics={words(selected.reason_code)} allergy={allergy} lang={lang}/>
+   <PatientBanner name={who(selected.patient_ref)} demographics={reasonText(selected.reason_code)} allergy={allergy} lang={lang}/>
    <Panel title={t.detail} action={<button type="button" className={secondary} onClick={closeSelected}><X {...I}/>{t.close2}</button>}>
     <dl className={styles.facts}>
      <div><dt>{t.status}</dt><dd>{statusBadge(selected)}</dd></div>
@@ -468,7 +498,8 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void handover();}}><RequiredNote lang={lang}/>
      <FormSection legend={t.transfer} columns={2}>
       {proofPicker("HANDOVER_RECEIPT",t.proof)}
-      {text("transport",t.transport,true)}
+      <Field label={t.transport} lang={lang} required error={errors.transport}><select value={form.transport} onChange={e=>change("transport")(e.target.value)}>
+       <option value="">{t.chooseReason}</option>{TRANSPORT_MODES.map(m=><option key={m.code} value={m.code}>{m[lang]}</option>)}</select></Field>
       {text("risks",t.risks)}
       {text("outstanding",t.outstanding)}
      </FormSection>
@@ -480,8 +511,10 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      <FormActions primary={t.attend} icon={<UserCheck {...I}/>} busy={busy} busyLabel={t.busy}/></form>}
     {selected.status==="ATTENDED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void closeReferral();}}>
      <FormSection legend={t.close}>
-      <Field label={t.advice} lang={lang} required error={errors.advice}><input value={form.advice} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("advice")(e.target.value.trim().toLowerCase())}/></Field>
-      {fingerprintButton("advice",`${selected.id}|${new Date().toISOString()}`)}
+      <EncounterPicker id="rf-advice-encounter" lang={lang} patient={selected.patient_ref} value={form.adviceEncounter} onChange={v=>{change("adviceEncounter")(v);change("advice")("");}}/>
+      <NotePicker id="rf-advice-note" lang={lang} label={t.advice} patient={selected.patient_ref} encounter={form.adviceEncounter} value={form.advice} onChange={change("advice")}/>
+      {errors.advice&&<span className="field-error" role="alert">{errors.advice}</span>}
+      <p className="field-hint">{t.serverDigest}</p>
      </FormSection>
      <FormActions primary={t.close} icon={<FolderCheck {...I}/>} busy={busy} busyLabel={t.busy}/></form>}
    </>}

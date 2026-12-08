@@ -1,12 +1,14 @@
 "use client";
-import {showTime} from "../../lib/facility-profile";
+import {uuidV4} from "../../lib/uuid";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {FormEvent} from "react";
-import {Check,CircleCheck,Plus,Send,TriangleAlert,X} from "lucide-react";
+import {BarChart3,Check,CircleCheck,Plus,Printer,Receipt,Send,TriangleAlert,X} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {FacilityDateTimeInput,StateMessage} from "../dashboards/kit";
-import {codeLabel,useLabels,useT,type TFn} from "../OpsLang";
+import {codeLabel,langOf,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 
@@ -83,10 +85,10 @@ async function call<T>(path:string,body?:unknown):Promise<T>{
 }
 function message(e:unknown,t:TFn){
  const code=e instanceof Error?e.message:"operations_unavailable";
- return ERRORS_K[code]?t(ERRORS_K[code]):(code==="operations_unavailable"?t(L_K.unavailable):code.replaceAll("_"," "));
+ return ERRORS_K[code]?t(ERRORS_K[code]):(code==="operations_unavailable"?t(L_K.unavailable):serverMessage(code,langOf(t)));
 }
 function newKey(){
- const c=typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
+ const c=uuidV4();
  return "ui-"+c;
 }
 function text(v:unknown){return v===null||v===undefined||v===""?"—":String(v);}
@@ -203,7 +205,7 @@ function TripEvent(){
 
 function Exceptions(){
  const {lang,t}=useT();const L=useLabels(L_K);const shipped=useLabels(KINDS_K);
- const kinds=useFacilityCodes("/api/operations/proxy/M25/facility-settings","exception_kinds",Object.keys(KINDS_K),lang,c=>shipped[c]||c.replaceAll("_"," "));
+ const kinds=useFacilityCodes("/api/operations/proxy/M25/facility-settings","exception_kinds",Object.keys(KINDS_K),lang,c=>shipped[c]||stateLabel(c,lang));
  const KINDS:Record<string,string>={...shipped,...Object.fromEntries(kinds.map(k=>[k.code,k.label]))};
  const [state,setState]=useState("OPEN");
  const [rows,setRows]=useState<Row[]|null>(null);
@@ -296,7 +298,93 @@ function Exceptions(){
  </section>;
 }
 
+/** PA-13 / PA-15: a cost reference for one trip (m25:cost) and the vehicle utilisation report with a print action. The currency is the
+ * hospital's default currency from the facility profile; without it nothing is sent. The cost is a reference, not a ledger posting. */
+const COST_TEXT={
+ en:{costs:"Trip cost",amount:"Amount (in the currency's smallest unit, for example cents)",centre:"Cost centre code",note:"Note reference (optional)",record:"Record cost",recorded:"Cost reference recorded (not posted to the ledger).",
+  noCurrency:"The hospital's default currency is not set in the facility settings, so a cost cannot be recorded.",invalid:"Choose a trip, enter a whole amount and a cost centre code.",
+  report:"Vehicle utilisation",from:"From",to:"To",show:"Show report",print:"Print report",vehicle:"Vehicle",trips:"Trips",completed:"Completed",cancelled:"Cancelled",inProgress:"In progress",minutes:"Active minutes",none:"No trip in this period.",
+  badRange:"Choose a start before the end, at most 366 days apart.",title:"Vehicle utilisation report"},
+ fr:{costs:"Coût du trajet",amount:"Montant (dans la plus petite unité de la devise, par exemple les centimes)",centre:"Code du centre de coût",note:"Référence de note (facultatif)",record:"Enregistrer le coût",recorded:"Référence de coût enregistrée (non comptabilisée).",
+  noCurrency:"La devise par défaut de l'hôpital n'est pas définie dans les paramètres de l'établissement ; aucun coût ne peut être enregistré.",invalid:"Choisissez un trajet, saisissez un montant entier et un code de centre de coût.",
+  report:"Utilisation des véhicules",from:"Du",to:"Au",show:"Afficher le rapport",print:"Imprimer le rapport",vehicle:"Véhicule",trips:"Trajets",completed:"Terminés",cancelled:"Annulés",inProgress:"En cours",minutes:"Minutes actives",none:"Aucun trajet sur cette période.",
+  badRange:"Choisissez un début avant la fin, au plus 366 jours d'écart.",title:"Rapport d'utilisation des véhicules"}
+} as const;
+function TripCosts(){
+ const {t,lang}=useT();const C=COST_TEXT[lang==="fr"?"fr":"en"];
+ const profile=useFacilityProfile();const currency=profile.values.defaultCurrency&&/^[A-Z]{3}$/.test(profile.values.defaultCurrency)?profile.values.defaultCurrency:null;
+ const [trip,setTrip]=useState(""),[amount,setAmount]=useState(""),[centre,setCentre]=useState(""),[note,setNote]=useState("");
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
+ const valid=uuid.test(trip.trim())&&/^\d{1,13}$/.test(amount.trim())&&/^[A-Za-z0-9][A-Za-z0-9 ._:/#-]{0,159}$/.test(centre.trim())&&(note.trim()===""||/^[A-Za-z0-9][A-Za-z0-9 ._:/#-]{0,159}$/.test(note.trim()));
+ async function submit(e:FormEvent){
+  e.preventDefault();if(busy)return;
+  if(!currency){setNotice({kind:"error",text:C.noCurrency});return;}
+  if(!valid){setNotice({kind:"error",text:C.invalid});return;}
+  setBusy(true);setNotice(null);
+  try{
+   await call("trips/"+trip.trim()+"/costs",{amountMinor:Number(amount.trim()),currency,costCentreRef:centre.trim(),noteRef:note.trim()||null});
+   setNotice({kind:"ok",text:C.recorded});setAmount("");setNote("");
+  }catch(err){setNotice({kind:"error",text:message(err,t)});}
+  finally{setBusy(false);}
+ }
+ return <section className={styles.opsPanel} aria-labelledby="m25-cost-h">
+  <div className={styles.opsHeader}><h3 id="m25-cost-h">{C.costs}</h3></div>
+  {!currency&&<p role="alert">{C.noCurrency}</p>}
+  <form onSubmit={submit}>
+   <div className={styles.opsFields}>
+    <TripField id="m25-cost-trip" value={trip} onChange={setTrip}/>
+    <label className={styles.opsField} htmlFor="m25-cost-amount"><span>{C.amount}{currency?" · "+currency:""}</span>
+     <input id="m25-cost-amount" inputMode="numeric" maxLength={13} value={amount} onChange={e=>setAmount(e.target.value)} autoComplete="off"/></label>
+    <label className={styles.opsField} htmlFor="m25-cost-centre"><span>{C.centre}</span>
+     <input id="m25-cost-centre" maxLength={80} value={centre} onChange={e=>setCentre(e.target.value)} autoComplete="off" spellCheck={false}/></label>
+    <label className={styles.opsField} htmlFor="m25-cost-note"><span>{C.note}</span>
+     <input id="m25-cost-note" maxLength={80} value={note} onChange={e=>setNote(e.target.value)} autoComplete="off" spellCheck={false}/></label>
+   </div>
+   <div className={styles.opsActions}><button type="submit" className="button" disabled={busy||!currency}><Receipt aria-hidden="true"/>{C.record}</button></div>
+  </form>
+  <Message notice={notice}/>
+ </section>;
+}
+function Utilisation(){
+ const {t,lang}=useT();const C=COST_TEXT[lang==="fr"?"fr":"en"];
+ const [from,setFrom]=useState(""),[to,setTo]=useState("");
+ const [rows,setRows]=useState<Record<string,unknown>[]|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
+ const [names,setNames]=useState<Record<string,string>>({});
+ useEffect(()=>{let live=true;void fetch("/api/operations/proxy/M25/items",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+  .then(r=>r.ok?r.json():[]).then((items:{id?:string;fields?:Record<string,unknown>}[])=>{if(!live||!Array.isArray(items))return;
+   const m:Record<string,string>={};for(const it of items)if(typeof it.id==="string"&&it.fields&&(it.fields.title||it.fields.plate||it.fields.registration))m[it.id]=String(it.fields.title??it.fields.plate??it.fields.registration);setNames(m);})
+  .catch(()=>{});return()=>{live=false;};},[]);
+ const vehicle=(ref:unknown)=>{const v=typeof ref==="string"?ref:"";return names[v]??(uuid.test(v)?(lang==="fr"?"Véhicule (nom indisponible)":"Vehicle (name not available)"):text(v));};
+ async function show(e:FormEvent){
+  e.preventDefault();
+  const f=new Date(from),u=new Date(to);
+  if(Number.isNaN(f.getTime())||Number.isNaN(u.getTime())||u<=f||(u.getTime()-f.getTime())>366*86400000){setNotice({kind:"error",text:C.badRange});return;}
+  setBusy(true);setNotice(null);
+  try{setRows(await call<Record<string,unknown>[]>("reports/utilization?from="+encodeURIComponent(f.toISOString())+"&to="+encodeURIComponent(u.toISOString())+"&limit=200"));}
+  catch(err){setRows(null);setNotice({kind:"error",text:message(err,t)});}
+  finally{setBusy(false);}
+ }
+ return <section className={styles.opsPanel} aria-labelledby="m25-util-h">
+  <div className={styles.opsHeader}><h3 id="m25-util-h">{C.report}</h3></div>
+  <form onSubmit={show}>
+   <div className={styles.opsFields}>
+    <FacilityDateTimeInput id="m25-util-from" label={C.from} lang={lang} value={from} onChange={setFrom}/>
+    <FacilityDateTimeInput id="m25-util-to" label={C.to} lang={lang} value={to} onChange={setTo}/>
+   </div>
+   <div className={styles.opsActions}><button type="submit" className="button" disabled={busy}><BarChart3 aria-hidden="true"/>{C.show}</button>
+    {rows&&rows.length>0&&<button type="button" className="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{C.print}</button>}</div>
+  </form>
+  <Message notice={notice}/>
+  {rows&&(rows.length===0?<p>{C.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label={C.title}><table className={styles.opsTable}>
+   <caption>{C.title} · {when(from?new Date(from).toISOString():"")} – {when(to?new Date(to).toISOString():"")}</caption>
+   <thead><tr><th scope="col">{C.vehicle}</th><th scope="col">{C.trips}</th><th scope="col">{C.completed}</th><th scope="col">{C.cancelled}</th><th scope="col">{C.inProgress}</th><th scope="col">{C.minutes}</th></tr></thead>
+   <tbody>{rows.map((r,i)=><tr key={i}><td>{vehicle(r.vehicle_ref??r.vehicleRef)}</td><td>{text(r.trips)}</td><td>{text(r.completed)}</td><td>{text(r.cancelled)}</td><td>{text(r.in_progress??r.inProgress)}</td><td>{text(r.active_minutes??r.activeMinutes)}</td></tr>)}</tbody>
+  </table></div>)}
+ </section>;
+}
+
 export function TransportActionsPanel({screenId}:{screenId:string}){
+ if(screenId==="M25-S02")return <><TripCosts/><Utilisation/></>;
  if(screenId==="M25-S03")return <DispatchResponse/>;
  if(screenId==="M25-S04")return <TripEvent/>;
  if(screenId==="M25-S05")return <Exceptions/>;

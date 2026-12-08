@@ -496,6 +496,33 @@ final class OperationsStatisticsPgTest {
   assertFalse(JSON.writeValueAsString(res).contains(PAYER));
  }
 
+ /** The settings route itself (V441, m19:config): the payer mapping and the age bands saved there are what finance uses, versioned with their reason. */
+ @Test void financeUsesWhatTheHospitalSavesThroughTheM19SettingsRoute(){
+  ready();
+  Billing f=new Billing();
+  payerScenario(f);
+  var jdbc=new JdbcTemplate(shared);
+  var settings=new org.medicuria.operations.FacilitySettings(new OperationsStore(jdbc,JSON,new DataSourceTransactionManager(shared),ROLE),jdbc,JSON,15);
+  Actor reader=actor(fac,"m19:read"),editor=actor(fac,"m19:read","m19:config");
+  assertEquals(Boolean.FALSE,settings.view(reader,"M19").get("canEdit"));
+  assertEquals(Boolean.TRUE,settings.view(editor,"M19").get("canEdit"));
+  var mapping=List.of(Map.of("payer",PAYER,"category","INSURANCE"));
+  assertThrows(org.medicuria.operations.domain.WorkflowViolation.class,()->settings.change(actor(fac,"m19:read","m19:configure"),"M19",
+   OperationsStatisticsService.PAYER_CATEGORIES_KEY,new org.medicuria.operations.FacilitySettings.Change(mapping,0L,"Synthetic board decision",UUID.randomUUID())),"M19 edits need m19:config");
+  assertThrows(org.medicuria.operations.domain.WorkflowViolation.class,()->settings.change(editor,"M19",OperationsStatisticsService.PAYER_CATEGORIES_KEY,
+   new org.medicuria.operations.FacilitySettings.Change(List.of(Map.of("payer",PAYER,"category","UNPAID")),0L,"Synthetic board decision",UUID.randomUUID())),"reserved name");
+  settings.change(editor,"M19",OperationsStatisticsService.PAYER_CATEGORIES_KEY,new org.medicuria.operations.FacilitySettings.Change(mapping,0L,"Synthetic board decision",UUID.randomUUID()));
+  settings.change(editor,"M19",OperationsStatisticsService.AGEING_KEY,new org.medicuria.operations.FacilitySettings.Change(List.of(15,45),0L,"Synthetic board decision",UUID.randomUUID()));
+  Map<String,Object> res=stats(true).report(statistician(fac),"finance",today,today,"UTC");
+  assertEquals("3.00",payer(res,"INSURANCE"));
+  assertEquals(0,quality(res,"finance.payers_without_category"));
+  assertTrue(list(res,"notCaptured").stream().noneMatch(g->"finance.third_party_amount_by_payer_category".equals(g.get("key"))));
+  assertTrue(list(res,"rows").stream().anyMatch(x->"DAYS_0_15".equals(((Map<?,?>)x.get("breakdown")).get("category"))),"the hospital's own age bands");
+  assertEquals(2L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND module_id='M19'",Long.class,cell,fac));
+  Map<String,Object> elsewhere=stats(true).report(statistician(otherFac),"finance",today,today,"UTC");
+  assertTrue(list(elsewhere,"notCaptured").stream().anyMatch(g->"finance.third_party_amount_by_payer_category".equals(g.get("key"))),"another facility keeps its own (unset) mapping");
+ }
+
  /** Moves the issue date of an invoice back, in the one-step version update the invoice guard accepts. */
  private void issuedDaysAgo(UUID invoice,int days){
   admin().update("UPDATE medicuria_operations.m19_invoices SET issued_at=clock_timestamp()-make_interval(days=>?),version=version+1 WHERE invoice_id=?",days,invoice);

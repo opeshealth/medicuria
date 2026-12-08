@@ -1,4 +1,5 @@
 /** Native signatures and the practitioner registry: bilingual strings and pure helpers (no I/O). Every decision shown here is made by the server. */
+import {serverMessage,stateLabel} from "../clinical/server-message.ts";
 export type Locale="en"|"fr";
 export type SignerKey={credentialId:string;signerId:string;mine:boolean;status:string;requestedAt:string;validUntil:string|null;revokeReason:string|null};
 export type SignatureRow={signatureId:string;version:number;role:string;status:string;signerId:string;privilege:string;signedAt:string;revokeReason:string|null;contentDigest:string;
@@ -24,7 +25,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   readIt:"I have read the text shown above and I am signing it.",signSummary:"Sign as responsible surgeon",onlySurgeon:"Only the responsible surgeon can sign: ",unsigned:"The current version is not signed.",digest:"SHA-256 of the text",
   digestWrong:"The text shown does not match its SHA-256. It cannot be signed.",
   registry:"Practitioner registry",registryIntro:"A clinical privilege rests on one professional credential that a second person checked with the issuing body. It ends with that credential.",
-  practitioners:"Practitioners",noPractitioners:"No practitioner is registered.",register:"Register a practitioner",practitionerId:"Staff member (UUID)",name:"Name",profession:"Profession code",
+  practitioners:"Practitioners",noPractitioners:"No practitioner is registered.",register:"Register a practitioner",practitionerId:"Staff member",name:"Name",profession:"Profession code",
   credentials:"Credentials",addCredential:"Record a credential",credentialCode:"Credential code",body:"Issuing body",number:"Number",evidenceRef:"Evidence reference",validFrom:"Valid from",
   verify:"Verified with the issuing body",refuse:"Not confirmed",checkRef:"Reference of the check",privileges:"Privileges in this facility",addPrivilege:"Grant a privilege",privilegeCode:"Privilege code",credential:"Credential",
   reasonCode:"Reason code",UNVERIFIED:"Not verified",VERIFIED:"Verified",NOT_YET_VALID:"Not valid yet",none:"None.",select:"Select",noAccess:"Your role cannot read the practitioner registry.",registryDown:"The practitioner registry is unavailable.",
@@ -65,7 +66,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   readIt:"J'ai lu le texte affiché ci-dessus et je le signe.",signSummary:"Signer comme chirurgien responsable",onlySurgeon:"Seul le chirurgien responsable peut signer : ",unsigned:"La version actuelle n'est pas signée.",digest:"SHA-256 du texte",
   digestWrong:"Le texte affiché ne correspond pas à son SHA-256. Il ne peut pas être signé.",
   registry:"Registre des praticiens",registryIntro:"Un privilège clinique repose sur un titre professionnel qu'une seconde personne a contrôlé auprès de l'organisme émetteur. Il prend fin avec ce titre.",
-  practitioners:"Praticiens",noPractitioners:"Aucun praticien n'est enregistré.",register:"Enregistrer un praticien",practitionerId:"Membre du personnel (UUID)",name:"Nom",profession:"Code de profession",
+  practitioners:"Praticiens",noPractitioners:"Aucun praticien n'est enregistré.",register:"Enregistrer un praticien",practitionerId:"Membre du personnel",name:"Nom",profession:"Code de profession",
   credentials:"Titres professionnels",addCredential:"Enregistrer un titre",credentialCode:"Code du titre",body:"Organisme émetteur",number:"Numéro",evidenceRef:"Référence de la preuve",validFrom:"Valable à partir du",
   verify:"Confirmé par l'organisme émetteur",refuse:"Non confirmé",checkRef:"Référence du contrôle",privileges:"Privilèges dans cet établissement",addPrivilege:"Accorder un privilège",privilegeCode:"Code du privilège",credential:"Titre",
   reasonCode:"Code du motif",UNVERIFIED:"Non vérifié",VERIFIED:"Vérifié",NOT_YET_VALID:"Pas encore valable",none:"Aucun.",select:"Sélectionnez",noAccess:"Votre rôle ne permet pas de lire le registre des praticiens.",registryDown:"Le registre des praticiens est indisponible.",
@@ -89,4 +90,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   already_revoked:"déjà révoqué.",conflict:"déjà enregistré.",permission_denied:"vous n'avez pas l'autorisation requise.",capability_denied:"vous n'avez pas l'autorisation requise.",not_found:"non disponible dans cet établissement.",
   csrf_denied:"reconnectez-vous.",invalid_request:"une valeur est absente ou incorrecte.",invalid_signing_request:"une valeur est absente ou incorrecte."}
 };
-export const say=(t:Record<string,string>,code:unknown)=>t[String(code)]||String(code??"").replaceAll("_"," ");
+/** A known text, else the shared plain name of the code in the language of this string table. */
+export const say=(t:Record<string,string>,code:unknown)=>t[String(code)]||stateLabel(String(code??""),t===STRINGS.fr?"fr":"en");
+/** A refusal code as one plain sentence in the language of this string table. */
+export const refusal=(t:Record<string,string>,code:unknown)=>t[String(code)]||serverMessage(code,t===STRINGS.fr?"fr":"en");

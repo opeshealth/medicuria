@@ -61,10 +61,12 @@ test("M10-S01..S05 extend the existing canonical routes with a bilingual, access
  const en=keys("en"),fr=keys("fr");assert.ok(en.length>60);assert.deepEqual(en,fr);
  // scope and provenance are never sent; only fields of the documented closed bodies are
  assert.ok(!/tenantId|facilityId|actorId|senderId|recordedBy|createdBy/.test(ui.replace(/assignedTo|actorId\)/g,"")), "no scope or provenance field");
- assert.ok(ui.includes("crypto.randomUUID()")&&ui.includes("pending.current")&&!ui.includes("localStorage.getItem(\"token\"));"));
+ assert.ok(ui.includes("uuidV4()")&&ui.includes("pending.current")&&!ui.includes("localStorage.getItem(\"token\"));"));
  // a refused/unauthorized module shows a refusal and removes every action
  assert.ok(ui.includes("module_not_authorized")&&ui.includes('const locked=state==="gated"||state==="integrated"'));
- assert.equal((ui.match(/!locked&&/g)||[]).length,5);
+ // five screens plus the task-category rules panel on M10-S05 (maker/checker settings), all removed when locked
+ assert.equal((ui.match(/!locked&&/g)||[]).length,6);
+ assert.ok(ui.includes('view==="M10-S05"&&!locked&&<NursingTaskRules'));
  // handover completion is explained, and acknowledgement is by the receiver's own inbox
  assert.ok(ui.includes("handoverNote")&&ui.includes('"my-handovers"'));
 });

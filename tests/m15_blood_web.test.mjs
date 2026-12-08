@@ -69,3 +69,105 @@ test("M15 settings: authority rows are proposed and decided through three explic
  assert.ok(readFileSync("apps/web/components/m15/BloodBankWorkbench.tsx","utf8").includes("<BloodPolicySettings"));
  for(const s of ["Blood bank rules","Règles de la banque de sang","expectedVersion","policy-decision/","crossmatchAcceptedResult","sourceRef"])assert.ok(ui.includes(s),s);
 });
+
+test("M15 laboratory grouping and crossmatch reach the service only as a recorded result and a second person's decision (W5-03)",async()=>{
+ const {policy,upstreamRoute}=await import("../apps/web/lib/m15/proxy-policy.ts");
+ const b="/api/v1/operations/M15/";
+ assert.ok(policy("GET","lab-results")&&policy("POST","lab-results")&&policy("POST","lab-decision/"+U)&&policy("GET","open-reactions"));
+ assert.ok(!policy("GET","lab-decision/"+U)&&!policy("POST","open-reactions")&&!policy("POST","lab-decision/x")&&!policy("POST","evidence"));
+ assert.equal(upstreamRoute("lab-results"),b+"lab-results");
+ assert.equal(upstreamRoute("lab-decision/"+U),b+"lab-results/"+U+"/decision");
+ assert.equal(upstreamRoute("open-reactions"),b+"open-reactions");
+ const ui=read(root+"components/m15/BloodBankWorkbench.tsx");
+ for(const s of ['"lab-results"','"lab-decision/"','decision:"VERIFY"'.slice(0,9),"recordGrouping","recordCrossmatch","decideLab","Laboratory results","Résultats du laboratoire"])assert.ok(ui.includes(s),s);
+ // results are typed by staff: no default group, result or validity is set on the forms
+ assert.ok(/grpCode:"",grpSample:"",grpUntil:"",xmResult:"",xmSample:"",xmUntil:""/.test(ui));
+ const java=read("services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java");
+ assert.ok(java.includes('a.require("m15:intake")')&&java.includes('a.require("m15:screen_review")')&&java.includes("second_person_required"));
+ assert.ok(read("services/operations-core/db/migration/V443__m15_lab_results_and_reaction_detail.sql").includes("blood_lab_result_second_person CHECK(decided_by IS NULL OR decided_by<>recorded_by)"));
+});
+test("M15 commands keep one command id per intent; a retry with the same values is the same command (W1-09)",async()=>{
+ const {createCommandIntents}=await import("../apps/web/lib/allergies/command-intent.ts");
+ let n=0;const ids=createCommandIntents(()=>"id-"+(++n));
+ const a=ids.id("RESERVE:u:2",{patientRef:"p",requestRef:"r"});
+ assert.equal(ids.id("RESERVE:u:2",{requestRef:"r",patientRef:"p"}),a,"same intent, same id, whatever the key order");
+ assert.notEqual(ids.id("RESERVE:u:2",{patientRef:"p",requestRef:"other"}),a,"changed inputs are a new command");
+ const b=ids.id("RESERVE:u:2",{patientRef:"p",requestRef:"other"});ids.done("RESERVE:u:2");
+ assert.notEqual(ids.id("RESERVE:u:2",{patientRef:"p",requestRef:"other"}),b,"after success the next submit is new");
+ const ui=read(root+"components/m15/BloodBankWorkbench.tsx");
+ assert.ok(!ui.includes("crypto.randomUUID"),"no fresh id per click");
+ assert.ok(ui.includes("intents.id(key,body)")&&ui.includes("intents.done(key)"));
+});
+test("M15 bedside identity is scanned or picked, never typed, and the record number alone never decides (W5-06, W1-06)",async()=>{
+ const {readWristband,compareIdentity}=await import("../apps/web/lib/m15/bedside.ts");
+ const P="15000000-0000-4000-8000-0000000000ab";
+ assert.deepEqual(readWristband(P),{kind:"patient",patientId:P});
+ assert.deepEqual(readWristband("MEDICURIA:PATIENT:"+P.toUpperCase()),{kind:"patient",patientId:P});
+ assert.deepEqual(readWristband("15000000"),{kind:"recordNumberOnly"});
+ assert.deepEqual(readWristband(P+" "+U),{kind:"unreadable"},"two references are not guessed");
+ assert.deepEqual(readWristband("   "),{kind:"empty"});
+ assert.equal(compareIdentity(P,P.toUpperCase()),"match");assert.equal(compareIdentity(P,U),"mismatch");assert.equal(compareIdentity(P,""),"unknown");
+ const ui=read(root+"components/m15/BloodBankWorkbench.tsx");
+ assert.ok(ui.includes("readWristband(form.wristband)")&&ui.includes('id="m15-bedside-patient"'));
+ assert.ok(!ui.includes('text(t.scannedPatient,"scannedPatient")'),"the wristband reference is not a typed field");
+});
+test("M15 transfusion reaction is a structured report with a physician worklist (W5-05)",()=>{
+ const ui=read(root+"components/m15/BloodBankWorkbench.tsx");
+ for(const s of ["reportReaction","reviewReaction",'"open-reactions"',"REACTION_CATEGORIES","REACTION_SEVERITIES","IMPUTABILITY","transfusionStopped","Reactions waiting for review","Réactions en attente de revue"])assert.ok(ui.includes(s),s);
+ const java=read("services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java");
+ assert.ok(java.includes("invalid_reaction_detail")&&java.includes("openReactions"));
+});
+test("M15 printables print only the sheet, escape every value and say when a value is missing (W5-08)",async()=>{
+ const {slipHtml,escapeHtml,SLIP_TEMPLATE}=await import("../apps/web/lib/m15/print-slip.ts");
+ assert.equal(escapeHtml("<b>&\"'"),"&lt;b&gt;&amp;&quot;&#39;");
+ const html=slipHtml({kind:"CROSSMATCH",lang:"en",title:"Crossmatch verification worksheet",hospital:{name:null,lines:[],footer:null},printedAt:"now",
+  sections:[{heading:"Identity",rows:[["Patient","<script>x</script>"],["Sample reference",null]]}],warning:"NOT VERIFIED"});
+ assert.ok(html.includes("&lt;script&gt;")&&!html.includes("<script>x"));
+ assert.ok(html.includes("[Not recorded]")&&html.includes("WORKING COPY")&&html.includes(SLIP_TEMPLATE.CROSSMATCH)&&html.includes("NOT VERIFIED"));
+ assert.ok(slipHtml({kind:"ISSUE",lang:"fr",title:"t",hospital:{name:"H",lines:[],footer:null},printedAt:"x",sections:[]}).includes("COPIE DE TRAVAIL"));
+ const ui=read(root+"components/m15/BloodBankWorkbench.tsx");
+ assert.ok(ui.includes('slip("ISSUE"')&&ui.includes('slip("REACTION"')&&ui.includes("printCrossmatch")&&ui.includes('publicPagePath("boundPrintables","P14")'));
+ assert.ok(!ui.includes("window.print()"),"the workspace itself is never printed");
+});
+
+test("bound blood printables refuse without a verified crossmatch, an issue or a reported reaction",async()=>{
+ const {loadBlood,presentBlood,bloodCode}=await import("../apps/web/lib/m15/print-blood.ts");
+ const P="15000000-0000-4000-8000-000000000002",X="15000000-0000-4000-8000-000000000003";
+ const ok=body=>({status:200,body});
+ const server=routes=>async url=>{if(!(url in routes))throw new Error("unexpected "+url);return routes[url];};
+ const unit={["/api/m15/proxy/unit/"+U]:ok({unitId:U,unitRef:"=W0000",productCode:"E0001",groupCode:"O POS",expiresAt:"2026-12-20T00:00:00Z",reservation:null})};
+ const reg={["/api/registry/proxy/read/"+P]:ok({legalName:"Synthetic Person",identityStatus:"VERIFIED"})};
+ assert.equal(bloodCode("HT-BLO-005"),"HT-BLO-005");assert.equal(bloodCode("P14"),null);
+ assert.deepEqual(await loadBlood("HT-BLO-005","x",server({})),{reason:"badRef"});
+ const cross=over=>({resultId:X,kind:"CROSSMATCH",patientRef:P,unitId:U,resultCode:"COMPATIBLE",sampleRef:"S-1",validUntil:"2026-12-10T00:00:00Z",recordedBy:"a",decidedBy:"b",decidedAt:"2026-12-08T10:00:00Z",status:"VERIFIED",revokedAt:null,...over});
+ for(const row of [cross({status:"RECORDED"}),cross({status:"REJECTED"}),cross({revokedAt:"2026-12-08T11:00:00Z"}),cross({unitId:P})])
+  assert.deepEqual(await loadBlood("HT-BLO-005",U,server({...unit,"/api/m15/proxy/lab-results?limit=200":ok([row])})),{reason:"noCrossmatch"});
+ const r=await loadBlood("HT-BLO-005",U,server({...unit,...reg,"/api/m15/proxy/lab-results?limit=200":ok([cross({})])}));
+ const d=presentBlood("HT-BLO-005",r.records,"fr");
+ assert.equal(d.fields.patient_1.value,"Synthetic Person");assert.match(d.fields.transfusion_1.value,/COMPATIBLE/);
+ assert.match(d.fields.transfusion_2.value,/Aucun groupage vérifié/);assert.deepEqual(d.fields.signature_1,{gap:"notSigned"});
+ const trace=steps=>({["/api/m15/proxy/trace/"+U]:ok(steps)});
+ assert.deepEqual(await loadBlood("HT-BLO-006",U,server({...unit,...trace([{action:"RESERVE",patientRef:P}])})),{reason:"noIssue"});
+ const issued=await loadBlood("HT-BLO-006",U,server({...unit,...reg,...trace([{action:"ISSUE",patientRef:P,actorId:"c",occurredAt:"2026-12-08T12:00:00Z",toState:"ISSUED"}])}));
+ assert.match(presentBlood("HT-BLO-006",issued.records,"en").fields.transfusion_3.value,/^Issued 2026-12-08 12:00 UTC/);
+ const tx=ev=>({["/api/m15/proxy/transfusion/"+U]:ok(ev)});
+ assert.deepEqual(await loadBlood("HT-BLO-008",U,server({...unit,...trace([]),...tx([{kind:"START"}])})),{reason:"noReaction"});
+ const rx=await loadBlood("HT-BLO-008",U,server({...unit,...reg,...trace([{action:"ISSUE",patientRef:P}]),...tx([{kind:"REACTION",reactionCategory:"FEBRILE_NON_HAEMOLYTIC",reactionSeverity:"NON_SEVERE",transfusionStopped:true,reactionSigns:["FEVER"],recordedAt:"2026-12-08T13:00:00Z",actorId:"n"}])}));
+ const shown=presentBlood("HT-BLO-008",rx.records,"en");
+ assert.match(shown.fields.transfusion_4.value,/FEBRILE_NON_HAEMOLYTIC.*transfusion stopped.*FEVER/);
+ assert.deepEqual(shown.facts.at(-1),["Physician review",{value:"Waiting for physician review"}]);
+ const src=read(root+"lib/print-bound/bindings.ts");
+ assert.match(src,/bloodCode\(code\);if\(blood\)return loadBlood/);assert.match(src,/noCrossmatch:"Refusé/);
+});
+
+test("bedside and monitoring screens show the request reference, who recorded each step, and the volume transfused at completion (AC-11)",()=>{
+ const ui=read(root+"components/m15/BloodBankWorkbench.tsx");
+ assert.match(ui,/<dt>\{t\.request\}<\/dt><dd>\{res\.requestRef\}<\/dd>/);
+ assert.match(ui,/act\("COMPLETE_TRANSFUSION",\{volumeMl:v\}/);assert.match(ui,/v<1\|\|v>2000\)\{invalid\(\);return;\}/);
+ assert.match(ui,/\{key:"by",label:t\.by,render:x=>staffName\(staffList,x\.actorId,lang\)\}/);
+ const java=read("services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java");
+ assert.match(java,/req\.volumeMl\(\)!=null&&\(action!=Action\.COMPLETE_TRANSFUSION/);
+ assert.match(java,/final String hash=req\.volumeMl\(\)==null\?base:hashParts\(base,"VOLUME",req\.volumeMl\(\)\)/);
+ const sql=read("services/operations-core/db/migration/V443__m15_lab_results_and_reaction_detail.sql");
+ assert.match(sql,/ADD COLUMN volume_ml integer CHECK\(volume_ml IS NULL OR \(volume_ml BETWEEN 1 AND 2000 AND kind='COMPLETE'\)\)/);
+});

@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {RefreshCw} from "lucide-react";
@@ -6,6 +7,7 @@ import styles from "../../app/workforce/operations/operations.module.css";
 import {OpsLangProvider,useLabels,useOpsLang,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {MaintenancePolicyForm} from "./MaintenancePolicyForm";
+import {MaintenancePlans} from "./MaintenancePlans";
 
 /**
  * Read-only preventive-maintenance views mounted on the EXISTING M23 canonical screens (no new route or screen):
@@ -36,7 +38,7 @@ const WORDS:Record<string,{en:string;fr:string}>={
  SAFE_DEFAULT:{en:"Safe default",fr:"Valeur sûre par défaut"},APPROVED_FACILITY_POLICY:{en:"Approved hospital policy",fr:"Politique approuvée de l’hôpital"},
  source:{en:"Source",fr:"Origine"},asset:{en:"Asset",fr:"Équipement"},unnamed:{en:"Unnamed work order",fr:"Ordre de travail sans titre"},
 };
-export function word(code:unknown,lang:string){const known=WORDS[String(code)];return known?known[lang==="fr"?"fr":"en"]:text(code).replaceAll("_"," ");}
+export function word(code:unknown,lang:string){const known=WORDS[String(code)];return known?known[lang==="fr"?"fr":"en"]:stateLabel(text(code),lang);}
 async function get<T>(path:string):Promise<T>{
  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
  if(res.status===401||res.status===403)throw Object.assign(new Error("denied"),{denied:true});
@@ -166,7 +168,7 @@ export function MaintenancePanel({screenId}:{screenId:string}){
 }
 function MaintenanceViews({screenId}:{screenId:string}){
  if(screenId==="M23-S01")return <Calendar/>;
- if(screenId==="M23-S03")return <><Health/><Calendar/><Policy/><MaintenancePolicyForm/></>;
+ if(screenId==="M23-S03")return <><Health/><Calendar/><Policy/><MaintenancePolicyForm/><MaintenancePlans/></>;
  if(screenId==="M23-S05")return <Queue/>;
  return null;
 }

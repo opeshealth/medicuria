@@ -1,3 +1,4 @@
+import {uuidV4} from "../uuid.ts";
 /**
  * M14 surgery / theatre / anaesthesia / recovery: bilingual strings, API-error mapping and pure helpers (no I/O).
  * Built at the product owner's direction; M14 source is unknown (Issue #71). Authorisation and every clinical gate are decided
@@ -52,7 +53,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   intraop:"Intra-operative record",team:"Team member",count:"Count",specimen:"Specimen",event:"Event",countItem:"Count item",before:"Before",after:"After",
   staffId:"Staff identifier",role:"Role",label:"Label",description:"Description",recordEvent:"Record",
   outcome:"Operative outcome",completedAt:"Completion time",summary:"Summary",recordOutcome:"Record operative outcome",
-  outcomeTitle:"Record the operative outcome?",outcomeBody:"Counts and the sign-out phase must be complete. The case moves to recovery.",
+  printOperativeSummary:"Print operative summary",outcomeTitle:"Record the operative outcome?",outcomeBody:"Counts and the sign-out phase must be complete. The case moves to recovery.",
   recovery:"Recovery",criterion:"Criterion",met:"Met",notMet:"Not met",observation:"Observation",assess:"Record assessment",
   handover:"Handover",destination:"Destination",receiver:"Receiver name",receiverId:"Receiver on shift (staff identifier)",completeHandover:"Complete recovery handover",
   handoverTitle:"Send the handover request?",handoverBody:"The case stays in recovery until the designated staff member accepts it.",requestHandover:"Send handover request",awaitingReceipt:"Awaiting receipt",acceptTitle:"Accept this handover?",acceptBody:"Confirm you received this patient at the stated destination. This completes the case.",legacyReceipt:"Historical handover without a receiver acknowledgement",
@@ -119,7 +120,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   intraop:"Compte rendu per-opératoire",team:"Membre de l'équipe",count:"Comptage",specimen:"Prélèvement",event:"Événement",countItem:"Élément compté",before:"Avant",after:"Après",
   staffId:"Identifiant du personnel",role:"Rôle",label:"Étiquette",description:"Description",recordEvent:"Enregistrer",
   outcome:"Résultat opératoire",completedAt:"Heure de fin",summary:"Résumé",recordOutcome:"Enregistrer le résultat opératoire",
-  outcomeTitle:"Enregistrer le résultat opératoire ?",outcomeBody:"Les comptages et la phase de sortie doivent être complets. Le dossier passe en réveil.",
+  printOperativeSummary:"Imprimer le compte rendu opératoire",outcomeTitle:"Enregistrer le résultat opératoire ?",outcomeBody:"Les comptages et la phase de sortie doivent être complets. Le dossier passe en réveil.",
   recovery:"Réveil",criterion:"Critère",met:"Atteint",notMet:"Non atteint",observation:"Observation",assess:"Enregistrer l'évaluation",
   handover:"Transmission",destination:"Destination",receiver:"Nom du receveur",receiverId:"Receveur en service (identifiant)",completeHandover:"Terminer la transmission du réveil",
   handoverTitle:"Envoyer la demande de transmission ?",handoverBody:"Le dossier reste en réveil jusqu’à l’acceptation par le soignant désigné.",requestHandover:"Envoyer la demande de transmission",awaitingReceipt:"En attente de réception",acceptTitle:"Accepter cette transmission ?",acceptBody:"Confirmez avoir reçu ce patient à la destination indiquée. Le dossier sera clôturé.",legacyReceipt:"Transmission historique sans accusé de réception du soignant",
@@ -214,3 +215,61 @@ export function toInstant(local:string):string|null{
  if(!local)return null;const d=new Date(local);return Number.isNaN(d.getTime())?null:d.toISOString();
 }
 export function fill(text:string,vars:Record<string,string>):string{return text.replace(/\{(\w+)\}/g,(_,k)=>vars[k]??"");}
+
+/** JSON with sorted keys, so the same inputs always give the same text. */
+export function stableJson(v:unknown):string{
+ if(v===undefined)return "null";
+ if(v===null||typeof v!=="object")return JSON.stringify(v)??"null";
+ if(Array.isArray(v))return "["+v.map(stableJson).join(",")+"]";
+ const o=v as Record<string,unknown>;
+ return "{"+Object.keys(o).filter(k=>o[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+stableJson(o[k])).join(",")+"}";
+}
+/**
+ * One command id per user intent (W3-08). The same step on the same address with the same inputs reuses its id until it
+ * succeeds, so a retry after a timeout or an unclear answer cannot record the step twice. Changed inputs are a new intent.
+ */
+export function intentKeys(make:()=>string=()=>uuidV4()){
+ const open=new Map<string,string>();
+ return {
+  key(path:string,body:unknown){const sig=path+"\u0000"+stableJson(body);let key=open.get(sig);if(!key){key=make();open.set(sig,key);}return {key,sig};},
+  done(sig:string){open.delete(sig);},
+ };
+}
+
+/** Configuration kinds the M14 service accepts (M14Service.KINDS), in the order an administrator sets them up. */
+export const CONFIG_KINDS=["ROOM","PROCEDURE","CHECKLIST_ITEM","MONITORING_FIELD","COUNT_ITEM","RECOVERY_CRITERION","DESTINATION","EMERGENCY_REASON"] as const;
+export const CONFIG_PHASES=["SIGN_IN","TIME_OUT","SIGN_OUT"] as const;
+export const CONFIG_KIND_LABELS:Record<string,{en:string;fr:string}>={
+ ROOM:{en:"Operating rooms",fr:"Salles d’opération"},PROCEDURE:{en:"Procedures",fr:"Interventions"},
+ CHECKLIST_ITEM:{en:"Surgical safety checklist items",fr:"Éléments de la liste de contrôle de sécurité chirurgicale"},
+ CHECKLIST_SIGN_IN:{en:"Checklist items for sign in",fr:"Éléments de la liste « avant induction »"},
+ CHECKLIST_TIME_OUT:{en:"Checklist items for time out",fr:"Éléments de la liste « pause opératoire »"},
+ CHECKLIST_SIGN_OUT:{en:"Checklist items for sign out",fr:"Éléments de la liste « avant sortie de salle »"},
+ MONITORING_FIELD:{en:"Anaesthesia monitoring fields",fr:"Champs de surveillance anesthésique"},COUNT_ITEM:{en:"Count items (swabs, needles, instruments)",fr:"Éléments comptés (compresses, aiguilles, instruments)"},
+ RECOVERY_CRITERION:{en:"Recovery discharge criteria",fr:"Critères de sortie du réveil"},DESTINATION:{en:"Destinations after recovery",fr:"Destinations après le réveil"},
+ EMERGENCY_REASON:{en:"Emergency exception reasons",fr:"Motifs d’exception d’urgence"},
+};
+export function configKindLabel(kind:string,locale:Locale):string{return CONFIG_KIND_LABELS[kind]?.[locale]??kind;}
+/** Code rule of M14Service: capital letter first, then capitals, digits or underscores. */
+export const CONFIG_CODE=/^[A-Z][A-Z0-9_]{0,79}$/;
+
+/**
+ * Fence for theatre reads (SY-03). Each begin() aborts the previous read and starts a new epoch; a reply is used only while
+ * current() is true, so a slow answer for case A can never be shown after the user has moved to case B.
+ */
+export class LoadFence{
+ private epoch=0;private controller:AbortController|null=null;
+ begin(){this.cancel();const mine=this.epoch,controller=new AbortController();this.controller=controller;return {signal:controller.signal,current:()=>mine===this.epoch};}
+ cancel(){this.epoch++;this.controller?.abort();this.controller=null;}
+}
+/** True only when a case detail reply is the case that is selected now. */
+const CASE_ID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+/** The readable print address of the operative summary (P13) for one case, offered only once the outcome is recorded (recovery or completed),
+ * which is when the bound document can be issued at all. Anything else gives "" so no link is drawn. The print page re-reads and re-checks the case itself. */
+export function operativeSummaryPrintPath(caseId:string,state:string,hasOutcome:boolean):string{
+ return hasOutcome&&CASE_ID.test(caseId)&&(state==="RECOVERY"||state==="COMPLETED")?"/workforce/printables/theatre/operative-summary?ref="+caseId.toLowerCase():"";
+}
+export function detailMatches(details:unknown,selected:string):boolean{
+ const id=details&&typeof details==="object"?(details as {case?:{caseId?:unknown}}).case?.caseId:undefined;
+ return typeof id==="string"&&!!selected&&id.toLowerCase()===selected.toLowerCase();
+}

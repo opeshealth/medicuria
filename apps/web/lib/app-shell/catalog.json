@@ -1601,6 +1601,13 @@
        "fr": "Rapprochement du poste de caisse",
        "route": "/workforce/billing/cashier-shift-reconciliation",
        "legacyRoute": "/workforce/revenue/billing?screen=M19-S07"
+      },
+      {
+       "id": "M19-S08",
+       "en": "Prices and billing setup",
+       "fr": "Tarifs et paramètres de facturation",
+       "route": "/workforce/billing/prices-and-billing-setup",
+       "legacyRoute": "/workforce/revenue/billing?screen=M19-setup"
       }
      ],
      "home": "/workforce/billing"
@@ -1657,6 +1664,13 @@
        "fr": "Recours et règlement de la demande",
        "route": "/workforce/insurance/claim-appeal-and-settlement",
        "legacyRoute": "/workforce/insurance/M20-S06"
+      },
+      {
+       "id": "M20-S07",
+       "en": "Insurance payers and plans",
+       "fr": "Assureurs et régimes d'assurance",
+       "route": "/workforce/insurance/payers-and-plans",
+       "legacyRoute": "/workforce/insurance/M20-S07"
       }
      ],
      "home": "/workforce/insurance-team"

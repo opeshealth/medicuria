@@ -16,6 +16,11 @@ import java.util.regex.Pattern;
  *    configuration, nothing left inside the inclusion policy, too many codes), so any earlier snapshot is void. The reason stays in M07 and is not sent.
  *  - Only an unassessed patient is NOT_FEEDABLE: there is no authoritative version to send.
  *  - sourceEventId is deterministic for (tenant, patient, listVersion). Consumers apply the increasing version atomically and acknowledge exact repeats.
+ *
+ * Scope (W3-04 review, 2026-12-08): this projection feeds the M26 nutrition consumer only. It is NOT the input of the prescribing check: the M09/M30
+ * medication rules read the M07 list directly (MedicationJdbc.patientFacts), where an active uncoded entry sets PatientFacts.uncodedAllergy and every
+ * order gets the WARNING finding UNCODED_ALLERGY_NOT_EVALUATED ("uncoded allergy - review"). WITHDRAWN here therefore never hides an uncoded allergy
+ * from a prescriber; for the diet it is the fail-safe answer (the kitchen must not rely on an earlier list) and is kept.
  */
 public final class AllergyFeedProjection {
  private AllergyFeedProjection(){}

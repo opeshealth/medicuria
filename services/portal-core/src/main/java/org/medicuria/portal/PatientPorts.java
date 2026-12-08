@@ -37,6 +37,12 @@ public final class PatientPorts {
   Map<String,Object> startPayment(UUID cell,UUID facility,UUID subject,String invoiceRef,UUID paymentKey);
  }
 
+ /** Hospital display names for currency codes: the M19 facility setting "currency_display_names" ({code,en,fr}), for this cell and facility only.
+  * No other setting is read. An empty list means the portal shows the ISO 4217 code, which is a safe display, so the default does not refuse. */
+ public interface CurrencyNamesSource {
+  List<Map<String,String>> names(UUID cell,UUID facility);
+ }
+
  @Configuration(proxyBeanMethods=false)
  public static class Defaults {
   /** Refuses unless MEDICURIA_PORTAL_PATIENT_SESSION=token. With it, the patient is whoever the sign-in service proved: see {@link #tokenSession}. */
@@ -71,6 +77,8 @@ public final class PatientPorts {
   @Bean @ConditionalOnMissingBean FacilityZones portalFacilityZones(@org.springframework.beans.factory.annotation.Value("${medicuria.portal.facility-zone:}")String zone,java.time.Clock clock){
    return FacilityZones.from(System.getenv(),"MEDICURIA_PORTAL_",zone,clock);
   }
+  /** Until an approved portal-to-operations read exists, no names are known and the portal shows currency codes. */
+  @Bean @ConditionalOnMissingBean CurrencyNamesSource noCurrencyNames(){return (c,f)->List.of();}
   @Bean @ConditionalOnMissingBean BillingSource unavailableBilling(){
    return new BillingSource(){
     public Map<String,Object> statement(UUID c,UUID f,UUID s){throw new Problem("billing_unavailable");}

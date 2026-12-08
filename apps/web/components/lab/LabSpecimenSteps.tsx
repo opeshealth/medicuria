@@ -1,11 +1,14 @@
 "use client";
 /** Laboratory steps that handle the specimen: collection (M11-S03), receipt or rejection (M11-S04), the bench worklist (M11-S05) and result entry (M11-S06). */
 import {useCallback,useEffect,useState} from "react";
-import {ClipboardCheck,FlaskConical,MousePointerClick,PackageCheck,PackageX,Printer,ScanBarcode,Send,TestTube} from "lucide-react";
+import {ClipboardCheck,FlaskConical,MousePointerClick,PackageCheck,PackageX,Printer,Send,TestTube} from "lucide-react";
 import {CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,type Column} from "../dashboards/kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {reason,uuid} from "../../lib/clinical-bff";
 import {printLabel} from "./specimen-label";
+import {labLabelPath} from "../../lib/lab/events";
+import {recordNumber} from "../../lib/registry/patient-search";
+import {showTime} from "../../lib/facility-profile";
 import {asCode,labStatus,plainCode} from "./lab-text";
 import {BenchList,FlagBadge,LabPatient,ListState,OrderList,StatusBadge,TaskFrame,TaskLink,rows,s,useLab,useLabList,useOrders,useOrderTask,usePatientLabel,useTestNames,when,words,type OrderTask,type QueueTab,type Row} from "./lab-kit";
 import css from "./lab-workspace.module.css";
@@ -13,23 +16,20 @@ import css from "./lab-workspace.module.css";
 const IDENTITY_CHECKS=["NAME","BIRTH_DATE","HOSPITAL_NUMBER","NATIONAL_ID"] as const;
 /** The specimen number printed on a label: LAB and ten characters, without the letters and digits that are easily confused. */
 const ACCESSION=/^LAB[A-HJ-NP-Z2-9]{10}$/;
-const ACCESSION_CHARS="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const autoBarcode=(accession?:string):string=>{
- const clean=(accession??"").trim().toUpperCase();
- if(ACCESSION.test(clean))return clean;
- let out="LAB";
- for(let i=0;i<10;i++)out+=ACCESSION_CHARS[(i*7+clean.length*3+5)%ACCESSION_CHARS.length];
- return out;
-};
+/**
+ * The read-back is what the person scans (a keyboard-wedge scanner types it) or types from the label they hold. It starts empty and is never
+ * filled from the expected number: the laboratory service compares it with the specimen and refuses a mismatch (label_mismatch). The container
+ * is named by the person too; nothing is guessed from the specimen type.
+ */
 const validTime=(iso:string)=>Number.isFinite(Date.parse(iso));
 
 /** Lets the user say which specimen they hold when the order has several; a single specimen is chosen for them. */
 function SpecimenChoice({specimens,chosen,choose,extra}:{specimens:Row[];chosen:string;choose:(id:string)=>void;extra?:Column<Row>[]}){
- const {t}=useLab();
+ const {t,lang}=useLab();
  const many=specimens.length>1;
  return <WorklistTable caption={t.specimens} rows={specimens} rowKey={x=>s(x.specimenId)} clinical columns={[
   {key:"accession",label:t.accession,render:x=><span className={css.accession}>{s(x.accessionNo)}</span>},
-  {key:"type",label:t.specimenType,render:x=>plainCode(s(x.specimenTypeCode))||"—"},
+  {key:"type",label:t.specimenType,render:x=>plainCode(s(x.specimenTypeCode),lang)||"—"},
   ...(extra??[]),
   ...(many?[{key:"choose",label:t.action,render:(x:Row)=><button type="button" className={css.secondary} aria-pressed={chosen===s(x.specimenId)} onClick={()=>choose(s(x.specimenId))}><MousePointerClick aria-hidden="true"/>{t.choose}</button>}]:[]),
  ]}/>;
@@ -52,19 +52,12 @@ function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>voi
  const chosen=waiting.find(x=>s(x.specimenId)===picked)??(waiting.length===1?waiting[0]:undefined);
  const [checks,setChecks]=useState<string[]>([]),[readback,setReadback]=useState(""),[container,setContainer]=useState(""),[at,setAt]=useState(()=>new Date().toISOString());
  const [errors,setErrors]=useState<Record<string,string>>({});
- const earlierReason=(x:Row)=>plainCode(s(all.find(y=>s(y.specimenId)===s(x.replacesSpecimenId))?.rejectReasonCode));
- const scanBarcode=()=>{
-  const code=autoBarcode(s(chosen?.accessionNo));
-  setReadback(code);
-  if(!container.trim()){
-   const spec=s(chosen?.specimenTypeCode).toUpperCase();
-   setContainer(spec.includes("SERUM")||spec.includes("CHEM")?"SERUM-GOLD":spec.includes("URINE")?"URINE-STERILE":"EDTA-PURPLE");
-  }
-  setErrors(prev=>{const next={...prev};delete next.readback;delete next.container;return next;});
- };
+ const earlierReason=(x:Row)=>plainCode(s(all.find(y=>s(y.specimenId)===s(x.replacesSpecimenId))?.rejectReasonCode),lang);
  const print=()=>{
   if(!chosen){setErrors({form:t.pickSpecimen});return;}
-  const sent=printLabel({accession:s(chosen.accessionNo),patient,tests:testNames(order.tests),type:plainCode(s(chosen.specimenTypeCode)),lang,recollect:!!chosen.replacesSpecimenId});
+  if(!validTime(at)){setErrors({at:t.needTime});return;}
+  const sent=printLabel({accession:s(chosen.accessionNo),patient,recordNo:recordNumber(s(order.patientId)),tests:testNames(order.tests),type:plainCode(s(chosen.specimenTypeCode),lang),
+   collectedAt:showTime(new Date(at).toISOString()),lang,recollect:!!chosen.replacesSpecimenId});
   setErrors(sent?{}:{form:t.labelBlocked});
  };
  const submit=async()=>{
@@ -76,7 +69,7 @@ function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>voi
   if(!validTime(at))found.at=t.needTime;
   setErrors(found);
   if(!chosen||Object.keys(found).length)return;
-  if(await post("specimens/"+s(chosen.specimenId)+"/collect",{identifiersVerified:checks,labelReadback:readback,containerCode:container.trim(),collectedAt:new Date(at).toISOString()})){
+  if(await post("specimens/"+s(chosen.specimenId)+"/collect",{identifiersVerified:checks,labelReadback:readback,containerCode:container.trim(),collectedAt:new Date(at).toISOString(),...(Number.isSafeInteger(chosen.version)?{expectedVersion:chosen.version as number}:{})})){
    setPicked("");setChecks([]);setReadback("");setContainer("");done();void task.reload();
   }
  };
@@ -92,13 +85,10 @@ function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>voi
     {IDENTITY_CHECKS.map(code=><CheckField key={code} lang={lang} label={t[`ID_${code}`]} checked={checks.includes(code)} onChange={on=>setChecks(x=>on?[...x,code]:x.filter(y=>y!==code))}/>)}
    </FormSection>
    <FormSection legend={t.specimen} columns={2} note={t.collectIntro+" "+t.labelNote}>
-    <Field label={t.readback} lang={lang} required error={errors.readback}>
-     <div className={css.rowActions}>
-      <input id="lc-rb" value={readback} maxLength={13} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value.toUpperCase())}/>
-      <button type="button" className={css.secondary} onClick={scanBarcode}><ScanBarcode aria-hidden="true"/>{lang==="fr"?"Scanner / Remplir":"Scan / Auto-Fill Barcode"}</button>
-     </div>
+    <Field label={t.readback} lang={lang} required hint={t.readbackHint} error={errors.readback}>
+     <input id="lc-rb" value={readback} maxLength={13} autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} onChange={e=>setReadback(e.target.value.trim().toUpperCase())}/>
     </Field>
-    <Field label={t.container} lang={lang} required error={errors.container}><input id="lc-cont" value={container} maxLength={64} autoComplete="off" onChange={e=>setContainer(e.target.value)}/></Field>
+    <Field label={t.container} lang={lang} required hint={t.containerHint} error={errors.container}><input id="lc-cont" value={container} maxLength={64} autoComplete="off" onChange={e=>setContainer(e.target.value)}/></Field>
     <FacilityDateTimeInput id="lc-at" label={t.collectedAt} lang={lang} mode="iso" required value={at} onChange={setAt}/>
    </FormSection>
    <FormError message={summary}/>
@@ -132,19 +122,15 @@ function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void})
   if(r){setReasons(rows(r.versions).filter(v=>v.status==="ACTIVE"));setReasonsFailed(false);}else setReasonsFailed(true);
  },[get]);
  useEffect(()=>{void loadReasons();},[loadReasons]);
- const scanBarcode=()=>{
-  setReadback(autoBarcode(s(chosen?.accessionNo)));
-  setErrors(prev=>{const next={...prev};delete next.readback;return next;});
- };
  const after=()=>{setPicked("");setReadback("");setFine(false);setWhy("");setNote("");setErrors({});done();void task.reload();};
  const receive=async()=>{
   const found:Record<string,string>={};
   if(!chosen)found.form=t.pickSpecimen;
-  if(!readback.trim())found.readback=t.readbackWrong;
+  if(!ACCESSION.test(readback))found.readback=t.readbackWrong;
   if(!fine)found.fine=t.needCondition;
   setErrors(found);
   if(!chosen||Object.keys(found).length)return;
-  if(await post("specimens/"+s(chosen.specimenId)+"/receive",{labelReadback:readback,conditionAcceptable:true}))after();
+  if(await post("specimens/"+s(chosen.specimenId)+"/receive",{labelReadback:readback,conditionAcceptable:true,...(Number.isSafeInteger(chosen.version)?{expectedVersion:chosen.version as number}:{})}))after();
  };
  const reject=async()=>{
   const found:Record<string,string>={};
@@ -152,23 +138,21 @@ function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void})
   if(!reason.test(why))found.why=t.needRejectReason;
   setErrors(found);
   if(!chosen||Object.keys(found).length)return;
-  const shown=s(reasons?.find(r=>s(r.reasonCode)===why)?.display)||plainCode(why);
+  const shown=s(reasons?.find(r=>s(r.reasonCode)===why)?.display)||plainCode(why,lang);
   if(!await confirm({title:t.reject,message:`${patient} · ${t.accession} ${s(chosen.accessionNo)} · ${shown}`,confirmLabel:t.reject,tone:"danger"}))return;
-  if(await post("specimens/"+s(chosen.specimenId)+"/reject",{reasonCode:why,...(note.trim()?{note:note.trim()}:{})}))after();
+  if(await post("specimens/"+s(chosen.specimenId)+"/reject",{reasonCode:why,...(note.trim()?{note:note.trim()}:{}),...(Number.isSafeInteger(chosen.version)?{expectedVersion:chosen.version as number}:{})}))after();
  };
  return <>
   <LabPatient patientId={order.patientId} detail={testNames(order.tests)} place={stateLabel(order.priority,lang)}/>
+  {labLabelPath(s(order.orderId))&&<p><a className={css.secondary} href={labLabelPath(s(order.orderId))} target="_blank" rel="noopener" title={t.labelOpens}><Printer aria-hidden="true"/>{t.labelForm}</a></p>}
   {!collected.length?<StateMessage kind="empty" message={t.allReceived} action={<TaskLink screen="M11-S06" context={{order:s(order.orderId)}} icon={FlaskConical}>{t.doEnter}</TaskLink>}/>
   :<>
    <SpecimenChoice specimens={collected} chosen={s(chosen?.specimenId)} choose={setPicked} extra={[{key:"collected",label:t.collected,render:x=>when(x.collectedAt)}]}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void receive();}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.receiveSection}>
-     <Field label={t.readback} lang={lang} required error={errors.readback}>
-      <div className={css.rowActions}>
-       <input id="lp-rb" value={readback} maxLength={13} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value.toUpperCase())}/>
-       <button type="button" className={css.secondary} onClick={scanBarcode}><ScanBarcode aria-hidden="true"/>{lang==="fr"?"Scanner / Remplir":"Scan / Auto-Fill Barcode"}</button>
-      </div>
+     <Field label={t.readback} lang={lang} required hint={t.readbackHint} error={errors.readback}>
+      <input id="lp-rb" value={readback} maxLength={13} autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} onChange={e=>setReadback(e.target.value.trim().toUpperCase())}/>
      </Field>
      <CheckField id="lp-ok" lang={lang} required label={t.condition} checked={fine} onChange={setFine} error={errors.fine}/>
     </FormSection>
@@ -178,7 +162,7 @@ function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void})
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void reject();}}>
     <FormSection legend={t.rejectSection} columns={2}>
      {!reasons?<ListState failed={reasonsFailed} reload={()=>void loadReasons()}/>:!reasons.length?<StateMessage kind="empty" message={t.noReasons}/>:<>
-      <Field label={t.rejectReason} lang={lang} required error={errors.why}><select id="lp-why" value={why} onChange={e=>setWhy(e.target.value)}><option value="">{t.choose}</option>{reasons.map(r=><option key={s(r.configId)} value={s(r.reasonCode)}>{s(r.display)||plainCode(s(r.reasonCode))}</option>)}</select></Field>
+      <Field label={t.rejectReason} lang={lang} required error={errors.why}><select id="lp-why" value={why} onChange={e=>setWhy(e.target.value)}><option value="">{t.choose}</option>{reasons.map(r=><option key={s(r.configId)} value={s(r.reasonCode)}>{s(r.display)||plainCode(s(r.reasonCode),lang)}</option>)}</select></Field>
       <Field label={t.rejectNote} lang={lang}><input id="lp-note" value={note} maxLength={300} onChange={e=>setNote(e.target.value)}/></Field>
       <div className="form-actions"><button type="submit" className={css.danger} disabled={busy}><PackageX aria-hidden="true"/>{t.reject}</button></div>
      </>}
@@ -282,7 +266,7 @@ function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
   :!uuid.test(specimen)?<StateMessage kind="unavailable" message={t.noReceived} action={<TaskLink screen="M11-S04" context={{order:orderId}} icon={PackageCheck}>{t.doReceive}</TaskLink>}/>
   :<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
    <RequiredNote lang={lang}/>
-   {received.length>1&&<FormSection legend={t.specimen}><Field label={t.specimen} lang={lang} required><select id="le-spec" value={specimen} onChange={e=>setSpecimen(e.target.value)}>{received.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)+" · "+plainCode(s(x.specimenTypeCode))}</option>)}</select></Field></FormSection>}
+   {received.length>1&&<FormSection legend={t.specimen}><Field label={t.specimen} lang={lang} required><select id="le-spec" value={specimen} onChange={e=>setSpecimen(e.target.value)}>{received.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)+" · "+plainCode(s(x.specimenTypeCode),lang)}</option>)}</select></Field></FormSection>}
    <WorklistTable caption={t.results} columns={columns} rows={lines} rowKey={line=>line.key} clinical/>
    {lines.some(line=>line.current?.status==="VERIFIED")&&<p className={css.helper}>{t.verifiedLocked}</p>}
    <FormSection legend={t.measurement} columns={2}>

@@ -38,7 +38,17 @@ test("M16 referrals BFF allow-lists the evidence list, request, decision and rev
  assert.ok(validSegments(["evidence","requests",U,"decision"]));
  assert.ok(policy("GET","evidence/requests")&&policy("POST","evidence/requests"));
  for(const a of ["decision","revocation"]){assert.ok(policy("POST","evidence/requests/"+U+"/"+a));assert.ok(!policy("GET","evidence/requests/"+U+"/"+a));}
- for(const r of ["evidence/settings","evidence/settings/issuers","evidence/requests/"+U,"evidence/requests/"+U+"/sign","evidence/requests/x/decision"])
+ // PA-07: the evidence settings are readable (the hospital settings register shows them). PA-05: a proposal and a different
+ // person's decision are proxied for the two known keys only, with the methods the service serves (GET read, POST writes).
+ assert.ok(policy("GET","evidence/settings")&&!policy("POST","evidence/settings"));
+ assert.equal(upstreamRoute("evidence/settings"),"/api/v1/referrals/evidence/settings");
+ assert.equal(scopedQuery("GET",new URLSearchParams("x=1"),"evidence/settings"),null);
+ assert.ok(validSegments(["evidence","settings","issuers","3","decision"]));
+ for(const r of ["evidence/settings/issuers","evidence/settings/max_validity_days","evidence/settings/issuers/3/decision","evidence/settings/max_validity_days/12/decision"]){
+  assert.ok(policy("POST",r)&&!policy("GET",r),r);
+  assert.equal(upstreamRoute(r),"/api/v1/referrals/"+r);
+ }
+ for(const r of ["evidence/settings/other","evidence/settings/issuers/0/decision","evidence/settings/issuers/x/decision","evidence/requests/"+U,"evidence/requests/"+U+"/sign","evidence/requests/x/decision"])
   assert.ok(!policy("GET",r)&&!policy("POST",r),r);
  assert.equal(upstreamRoute("evidence/requests"),"/api/v1/referrals/evidence/requests");
  assert.equal(upstreamRoute("evidence/requests/"+U+"/revocation"),"/api/v1/referrals/evidence/requests/"+U+"/revocation");
@@ -54,7 +64,12 @@ test("M32 privacy BFF allow-lists the evidence list, request, decision and revoc
  assert.ok(safeSegments(["evidence","requests",U,"revocation"]));
  assert.ok(isAllowed("GET","evidence/requests")&&isAllowed("POST","evidence/requests"));
  assert.ok(isAllowed("POST","evidence/requests/"+U+"/decision")&&isAllowed("POST","evidence/requests/"+U+"/revocation"));
- for(const r of ["evidence/settings","evidence/settings/issuers","evidence/requests/"+U,"evidence/requests/x/decision"])assert.ok(!isAllowed("GET",r)&&!isAllowed("POST",r),r);
+ // PA-05/PA-07: settings are read (GET) and proposed or decided (POST) for the two known keys only.
+ assert.ok(isAllowed("GET","evidence/settings")&&!isAllowed("POST","evidence/settings"));
+ assert.ok(safeSegments(["evidence","settings","max_validity_days","7","decision"]));
+ for(const r of ["evidence/settings/issuers","evidence/settings/max_validity_days","evidence/settings/issuers/3/decision"])assert.ok(isAllowed("POST",r)&&!isAllowed("GET",r),r);
+ assert.equal(safeQuery("evidence/settings",new URLSearchParams("x=1")),null);
+ for(const r of ["evidence/settings/other","evidence/settings/issuers/0/decision","evidence/requests/"+U,"evidence/requests/x/decision"])assert.ok(!isAllowed("GET",r)&&!isAllowed("POST",r),r);
  assert.ok(!isAllowed("GET","evidence/requests/"+U+"/decision"));
  assert.equal(safeQuery("evidence/requests",new URLSearchParams("state=PENDING"))?.get("state"),"PENDING");
  assert.equal(safeQuery("evidence/requests",new URLSearchParams("state=x")),null);
@@ -68,7 +83,9 @@ test("M27 operations BFF allow-lists the authority-evidence routes and filters s
  assert.ok(slot.includes("const m27Evidence=/^M27\\/authority-evidence\\/requests$/;"));
  assert.ok(slot.includes('"^M27/authority-evidence/requests/"+uuid+"/(?:decision|revocation)$"'));
  assert.ok(slot.includes("PENDING|ISSUED|REJECTED|REVOKED"));
- assert.ok(!/authority-evidence\/settings/.test(route));
+ // PA-05/PA-07: the settings are read, proposed and decided for the two known keys only.
+ assert.ok(route.includes("/^M27\\/authority-evidence\\/settings$/"));
+ assert.ok(route.includes("/^M27\\/authority-evidence\\/settings\\/(?:issuers|max_validity_days)(?:\\/[1-9][0-9]{0,8}\\/decision)?$/"));
 });
 
 test("M33 permission vocabulary and synthetic personas: requester and issuer are different people",()=>{

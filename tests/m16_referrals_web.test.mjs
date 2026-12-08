@@ -72,7 +72,7 @@ test("M16 reject carries a mandatory reason and the workbench captures the UI/UX
  assert.match(ui,/"\/reject",\{expectedVersion:selected\.version,proofId:form\.transitionProofId,\s*reasonCode:form\.rejectReason/);
  assert.ok(ui.includes("!code.test(form.rejectReason)"));
  assert.ok(!ui.includes('action("reject"'),"reject may not use the reasonless generic action");
- for(const s of ["responseDeadline","urgency","capacityCode","transportCode","riskCodes","outstandingResultCodes","returnedAdviceSha256","attachments","Rouvrir en brouillon","Code du motif de refus"])assert.ok(ui.includes(s),s);
+ for(const s of ["responseDeadline","urgency","capacityCode","transportCode","riskCodes","outstandingResultCodes","returnedAdvice","attachments","Rouvrir en brouillon","Code du motif de refus"])assert.ok(ui.includes(s),s);
  assert.ok(policy("POST","action/"+U+"/reopen"));
  assert.equal(upstreamRoute("action/"+U+"/reopen"),"/api/v1/referrals/"+U+"/reopen");
 });

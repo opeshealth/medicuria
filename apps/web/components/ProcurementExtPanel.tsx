@@ -1,13 +1,16 @@
 "use client";
+import {uuidV4} from "../lib/uuid";
+import {serverMessage,stateLabel} from "../lib/clinical/server-message";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {FileCheck,FilePlus,ListChecks,Scale,Undo2} from "lucide-react";
 import styles from "../app/workforce/operations/operations.module.css";
 import actions from "./shared-pickers/actions.module.css";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
-import {codeLabel,columnLabel,useT,type TFn} from "./OpsLang";
+import {codeLabel,columnLabel,langOf,useT,type TFn} from "./OpsLang";
 import {showTime,useFacilityProfile} from "../lib/facility-profile";
 import {pickCode,useFacilityCodes} from "../lib/settings/use-facility-codes";
+import {useIntentCall} from "../lib/operations/use-intent-call";
 
 export type Call=<T>(path:string,init?:{method?:"POST";body?:unknown})=>Promise<T>;
 export type Row=Record<string,string|number|boolean|null>;
@@ -16,7 +19,7 @@ const REASONS=["DAMAGED","WRONG_ITEM","EXCESS","QUALITY","OTHER"];
 const DOC_KINDS=["REGISTRATION","TAX","QUALIFICATION","INSURANCE","CONTACT","OTHER"];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE_KEYS=/^(state|status|condition_?code|reason_?code|doc_kind|direction|outcome|event|code_set)$/i;
-export function message(error:unknown,t:TFn){return error instanceof Error?error.message.replaceAll("_"," "):t("common.requestFailed");}
+export function message(error:unknown,t:TFn){return error instanceof Error?serverMessage(error.message,langOf(t)):t("common.requestFailed");}
 const failureOf=(error:unknown):ReadFailure=>({status:(error as {status?:number}).status,code:error instanceof Error?error.message:""});
 
 /** A read that remembers why it failed, so a refused or broken read is never shown as an empty list. */
@@ -88,7 +91,8 @@ const COPY={
 } as const;
 
 /** Quotations, conflict-of-interest declaration and returns for one requisition. Rules are enforced by the server. */
-export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;itemId:string;status:string;screenId:string}){
+export function RequisitionExtPanel({call:rawCall,itemId,status,screenId}:{call:Call;itemId:string;status:string;screenId:string}){
+ const call=useIntentCall(rawCall);
  const {lang,t}=useT();
  const L=COPY[lang];
  const reasons=useFacilityCodes(SETTINGS,"return_reasons",REASONS,lang,c=>codeLabel(t,c));
@@ -113,7 +117,7 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
   <h5>{t("procx.supplierQuotations")}</h5>
   <Table rows={quotes.data} failure={quotes.failure} reading={quotes.reading} names={names} label={t("procx.lblQuotes")}/>
   {screenId==="M21-S03"&&canQuote&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!quoteReady)return;run(async()=>{
-    await call(base+"/quotations",{method:"POST",body:{commandId:crypto.randomUUID(),supplierRef:q.supplierRef,
+    await call(base+"/quotations",{method:"POST",body:{commandId:uuidV4(),supplierRef:q.supplierRef,
      quoteRef:q.quoteRef.trim(),amountMinor:whole(q.amount),currency:quoteCurrency,validUntil:q.validUntil}});await quotes.load();
    },t("procx.quoteRecorded"));}}>
    <RequiredNote lang={lang}/>
@@ -132,7 +136,7 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
   <h5>{t("procx.conflictOfInterestDeclarations")}</h5>
   <Table rows={decl.data} failure={decl.failure} reading={decl.reading} label={t("procx.lblDecl")}/>
   {screenId==="M21-S03"&&status==="SUBMITTED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(c.conflict&&!c.note.trim())return;run(async()=>{
-    await call(base+"/conflict-declarations",{method:"POST",body:{commandId:crypto.randomUUID(),conflict:c.conflict,note:c.note}});await decl.load();
+    await call(base+"/conflict-declarations",{method:"POST",body:{commandId:uuidV4(),conflict:c.conflict,note:c.note}});await decl.load();
    },t("procx.declRecorded"));}}>
    <FormSection legend={L.declaration}>
     <CheckField label={t("procx.haveConflict")} lang={lang} checked={c.conflict} onChange={v=>setC(o=>({...o,conflict:v}))}/>
@@ -144,7 +148,7 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
   <h5>{t("procx.returnsToSupplier")}</h5>
   <Table rows={rets.data} failure={rets.failure} reading={rets.reading} label={t("procx.lblReturns")}/>
   {screenId==="M21-S05"&&["RECEIVED","MATCHED","CLOSED"].includes(status)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
-    await call(base+"/returns",{method:"POST",body:{commandId:crypto.randomUUID(),returnRef:r.returnRef.trim(),
+    await call(base+"/returns",{method:"POST",body:{commandId:uuidV4(),returnRef:r.returnRef.trim(),
      lineNo:whole(r.lineNo),quantity:whole(r.quantity),reason:pickCode(reasons,r.reason)}});await rets.load();
    },t("procx.returnRecorded"));}}>
    <RequiredNote lang={lang}/>
@@ -163,7 +167,8 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
 }
 
 /** Supplier qualification documents with expiry (screen M21-S06). */
-export function SupplierDocumentsPanel({call,supplierId,screenId}:{call:Call;supplierId:string;screenId:string}){
+export function SupplierDocumentsPanel({call:rawCall,supplierId,screenId}:{call:Call;supplierId:string;screenId:string}){
+ const call=useIntentCall(rawCall);
  const {lang,t}=useT();
  const kinds=useFacilityCodes(SETTINGS,"supplier_document_kinds",DOC_KINDS,lang,c=>codeLabel(t,c));
  const base="M21/procurement/suppliers/"+supplierId+"/documents";
@@ -175,7 +180,7 @@ export function SupplierDocumentsPanel({call,supplierId,screenId}:{call:Call;sup
   <Outcome notice={notice} error={error}/>
   <Table rows={docs.data} failure={docs.failure} reading={docs.reading} label={t("procx.lblDocs")}/>
   {screenId==="M21-S06"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
-    await call(base,{method:"POST",body:{commandId:crypto.randomUUID(),kind:pickCode(kinds,d.kind),docRef:d.docRef.trim(),validUntil:d.validUntil}});await docs.load();
+    await call(base,{method:"POST",body:{commandId:uuidV4(),kind:pickCode(kinds,d.kind),docRef:d.docRef.trim(),validUntil:d.validUntil}});await docs.load();
    },t("procx.docRecorded"));}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t("procx.qualificationDocuments")} columns={2}>
@@ -207,7 +212,7 @@ export function ProcurementReportPanel({call}:{call:Call}){
    <h5>{t("procx.ordersByState")}</h5><Table rows={rep.ordersByState as Row[]} label={t("procx.lblOrders")}/>
    <h5>{t("procx.spendBySupplier")}</h5><Table rows={rep.spendBySupplier as Row[]} names={names} label={t("procx.lblSpend")}/>
    <h5>{t("procx.budgets")}</h5><Table rows={rep.budgets as Row[]} label={t("procx.budgets")}/>
-   <p className={styles.caption}>{t("procx.repSummary",{returns:String(rep.returnsTotal),expired:String(rep.supplierDocumentsExpired),finance:String(rep.externalFinance).replaceAll("_"," ").toLowerCase()})}</p>
+   <p className={styles.caption}>{t("procx.repSummary",{returns:String(rep.returnsTotal),expired:String(rep.supplierDocumentsExpired),finance:stateLabel(String(rep.externalFinance),langOf(t)).toLowerCase()})}</p>
   </>}
  </section>;
 }

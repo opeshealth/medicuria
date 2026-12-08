@@ -15,7 +15,8 @@ import org.medicuria.security.TrustedAccessContext;
 
 /**
  * M03 acuity policy governance HTTP adapter (opt-in; production OIDC/DB wiring is the integration lead's). Scope comes only from the verified bearer.
- *   GET  /api/v1/triage/acuity-policy                 active policy labels (EN/FR) + version history (history needs triage:policy_read)
+ *   GET  /api/v1/triage/acuity-policy                 active policy labels (EN/FR) + version history (history needs triage:policy_read);
+ *                                                     a PROPOSED version also lists its labels, source and proposer for the reviewer
  *   POST /api/v1/triage/acuity-policy                 {commandId,sourceRef,labels:[{code,rank,labelEn,labelFr,reassessAfterSeconds?}]}  (triage:policy_propose)
  *   POST /api/v1/triage/acuity-policy/{id}/activate   {note?}   (triage:policy_review, a different person than the proposer)
  *   POST /api/v1/triage/acuity-policy/{id}/reject     {note}    (triage:policy_review, a different person than the proposer)
@@ -129,7 +130,16 @@ public final class TriageAcuityPolicyHttpHandler implements HttpHandler {
       b.append("]}");}
      b.append(",\"versions\":[");
      if(a.capabilities().contains("triage:policy_read")){boolean f=true;for(var v:store.history(a)){if(!f)b.append(',');f=false;
-       b.append("{\"policyId\":").append(q(v.policyId().toString())).append(",\"version\":").append(v.version()).append(",\"status\":").append(q(v.status())).append('}');}}
+       b.append("{\"policyId\":").append(q(v.policyId().toString())).append(",\"version\":").append(v.version()).append(",\"status\":").append(q(v.status()));
+       // A pending proposal carries what it would activate, its source and its proposer, so the second person reviews the content itself.
+       if("PROPOSED".equals(v.status())){
+        b.append(",\"sourceRef\":").append(q(v.sourceRef())).append(",\"proposedBy\":").append(q(v.proposedBy().toString())).append(",\"labels\":[");
+        boolean g=true;for(var l:store.labelsOf(a,v.policyId())){if(!g)b.append(',');g=false;
+         b.append("{\"code\":").append(q(l.code())).append(",\"rank\":").append(l.rank()).append(",\"labelEn\":").append(q(l.labelEn())).append(",\"labelFr\":").append(q(l.labelFr()))
+          .append(",\"reassessAfterSeconds\":").append(l.reassessAfterSeconds()==null?"null":l.reassessAfterSeconds().toString()).append('}');}
+        b.append(']');
+       }
+       b.append('}');}}
      b.append("]}");
      send(x,200,b.toString(),rid);
     }else if(!item){

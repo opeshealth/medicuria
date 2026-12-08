@@ -13,6 +13,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {plainCode} from "./lab-text";
+import {uuidV4} from "../../lib/uuid";
 import css from "./lab-workspace.module.css";
 
 const copy={
@@ -102,10 +103,10 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
   if(!row||pending.current)return;
   // The same action on the same item keeps its command reference, so sending it twice is recorded once.
   const key=JSON.stringify([row.itemId,row.revision,action,fields]);
-  if(last.current?.key!==key)last.current={key,id:crypto.randomUUID()};
+  if(last.current?.key!==key)last.current={key,id:uuidV4()};
   pending.current=true;setSaving(true);setNotice(null);
   try{
-   const r=await bff("lab","POST","expected-results/"+row.itemId+"/"+action,{body:{commandId:last.current.id,revision:row.revision,...fields}});
+   const r=await bff("lab","POST","expected-results/"+row.itemId+"/"+action,{body:{commandId:last.current.id,revision:row.revision,...fields},idempotencyKey:last.current.id});
    if(!alive.current)return;
    if(r.ok){last.current=null;setNotice("saved");setRecipient("");setOutcome("");setDue("");setPolicy("");}
    else setNotice(r.status===409?"conflict":r.status===0||r.status>=500?"unknown":"refused");

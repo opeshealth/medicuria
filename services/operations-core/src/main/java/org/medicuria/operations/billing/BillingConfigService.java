@@ -167,7 +167,7 @@ public class BillingConfigService {
  public List<Map<String,Object>> list(OperationWorkflow.Actor a,String kindName){
   Kind k=kind(kindName);a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT * FROM medicuria_operations."+k.table()+" WHERE cell_id=? AND facility_id=? ORDER BY "+k.keyCol()+" LIMIT 500",
-   a.cell(),a.facility()).stream().map(BillingConfigService::clean).toList());
+   a.cell(),a.facility()).stream().map(r->{Map<String,Object> m=clean(r);m.put("proposedByMe",a.actor().equals(r.get("created_by")));return m;}).toList());
  }
  static Map<String,Object> clean(Map<String,Object> row){
   Map<String,Object> m=new LinkedHashMap<>(row);m.remove("cell_id");m.remove("facility_id");return m;

@@ -20,7 +20,7 @@ public final class MedicationConfig {
  private static void refuseUnless(boolean ok){if(!ok)throw new SafetyRefused("invalid_config");}
  private static void need(TrustedAccessContext a,String capability){if(!a.capabilities().contains(capability))throw new SafetyRefused("permission_denied");}
 
- /** Rule package: requiredInputIds (non-empty), rules (non-empty and opaque to this module), overrideReasonCodes (may be empty: then no override is possible). Release policy: ticketTtlSeconds. */
+ /** Interaction content: see {@link MedicationInteractions}. Rule package: requiredInputIds (non-empty), rules (non-empty and opaque to this module), overrideReasonCodes (may be empty: then no override is possible). Release policy: ticketTtlSeconds. */
  static void validate(String kind,Map<String,Object> p){
   refuseUnless(p!=null);
   if(RULE_PACKAGE.equals(kind)){
@@ -28,6 +28,8 @@ public final class MedicationConfig {
    refuseUnless(p.get("requiredInputIds") instanceof List<?> ids&&!ids.isEmpty()&&ids.size()<=32&&ids.stream().allMatch(x->x instanceof String s&&INPUT.matcher(s).matches())&&new HashSet<>(ids).size()==ids.size());
    refuseUnless(p.get("rules") instanceof List<?> rules&&!rules.isEmpty());
    refuseUnless(p.get("overrideReasonCodes") instanceof List<?> codes&&codes.stream().allMatch(x->x instanceof String s&&MedicationModel.REASON.matcher(s).matches()));
+  }else if(MedicationInteractions.KIND.equals(kind)){
+   MedicationInteractions.validate(p);   // shape only: the pairs are the hospital's reviewed interaction source, never supplied here
   }else if(RELEASE_POLICY.equals(kind)){
    refuseUnless(Set.of("ticketTtlSeconds").equals(p.keySet()));
    refuseUnless(p.get("ticketTtlSeconds") instanceof Long ttl&&ttl>=1&&ttl<=86400);

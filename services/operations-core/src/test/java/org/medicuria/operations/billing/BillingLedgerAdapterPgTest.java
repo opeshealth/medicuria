@@ -119,7 +119,8 @@ final class BillingLedgerAdapterPgTest {
    UUID enc2=UUID.randomUUID();
    UUID acct2=f.id(f.billing.openAccount(f.c(f.clerk),f.m("patientRef",UUID.randomUUID().toString(),"encounterRef",enc2.toString(),"currency","XTS")),"accountId");
    UUID ch2=f.id(f.billing.capture(f.c(f.clerk),f.m("accountId",acct2.toString(),"chargeCode","CC3","quantity",3,"sourceKind","ORDER","sourceRef","r-"+UUID.randomUUID())),"chargeId");
-   f.billing.applyDiscount(f.c(f.discounter),ch2,f.m("discountMinor",1,"basisRef","TEST-DISCOUNT-BASIS"));
+   f.billing.requestDiscount(f.c(f.clerk),ch2,f.m("discountMinor",1,"basisRef","TEST-DISCOUNT-BASIS"));
+   f.billing.decideDiscount(f.c(f.discounter),ch2,f.m("decision","APPROVE"));
    f.billing.post(f.c(f.clerk),ch2,f.m());
    assertEquals("billing_ledger_rejected:charge_not_representable",problem(()->asReader.chargesForEncounter(f.cell,f.fac,enc2)).code());
 

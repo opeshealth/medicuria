@@ -94,13 +94,20 @@ test("client call() never throws and sends idempotency + CSRF on writes", async 
  }
 });
 
-test("the five canonical routes, hub and guarded proxy exist", () => {
- for (const [dir, comp] of [["status", "StatusBoard"], ["queue", "Queue"], ["conflicts", "Conflicts"], ["transfers", "Transfers"], ["history", "History"]]) {
+test("the five canonical routes, hub and guarded proxy exist", async () => {
+ // The old folder addresses redirect to the registered readable address, which next.config rewrites to
+ // /workforce/clinical/M38-S0n; that page renders the same offline component.
+ const clinical = read("app/workforce/clinical/[screenId]/page.tsx");
+ for (const [dir, comp, id] of [["status", "StatusBoard", "M38-S01"], ["queue", "Queue", "M38-S02"], ["conflicts", "Conflicts", "M38-S03"], ["transfers", "Transfers", "M38-S04"], ["history", "History", "M38-S05"]]) {
   const page = `app/workforce/offline/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
-  assert.match(read(page), new RegExp(`import ${comp} from`));
+  assert.match(read(page), new RegExp(`redirect\\(screenPath\\("${id}"\\)\\)`), page);
+  assert.match(clinical, new RegExp(`import ${comp} from "\\.\\./\\.\\./\\.\\./\\.\\./components/offline/${comp}"`));
+  assert.match(clinical, new RegExp(`"${id}":${comp},`));
   assert.ok(existsSync(join(web, `components/offline/${comp}.tsx`)));
  }
+ const routes = await import(pathToFileURL(join(web, "lib/app-shell/workforce-routes.mjs")).href);
+ for (const id of ["M38-S01", "M38-S02", "M38-S03", "M38-S04", "M38-S05"]) assert.match(routes.screenPath(id), /^\/workforce\/offline\/[a-z-]+$/, id);
  assert.ok(existsSync(join(web, "app/workforce/offline/page.tsx")));
  const proxy = read("app/api/offline/proxy/[...segments]/route.ts");
  for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "MEDICURIA_OFFLINE_API_ORIGIN", "/api/v1/offline/"]) assert.ok(proxy.includes(needle), needle);

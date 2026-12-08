@@ -1182,6 +1182,38 @@
     }
    }
   },
+  "/api/v1/clinical/allergy-reconciliations": {
+   "get": {
+    "operationId": "listPendingAllergyReconciliations",
+    "summary": "M07-S03 checker worklist: reconciliations of the caller's facility still SUBMITTED, oldest first (requires allergy:reconcile:check and allergy:read); patients by identifier only, no allergy content",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field, duplicate key or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Module not authorized (code module_not_authorized: MEDICURIA_M07_ENABLED=true and MEDICURIA_M07_AUTHORIZATION_REF are both required), governed configuration empty, lock budget exhausted or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Up to 100 reconciliations: reconciliationId, patientId, contextType, basisListVersion, declaredState, preparedBy, preparedAt, lineCount, preparedByMe"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/patients/{patientId}/allergy-feed": {
    "get": {
     "operationId": "getAllergyFeedProjection",

@@ -49,7 +49,7 @@ test("the panel is mounted on the existing M25 screens only and the proof fields
  assert.ok(flows["M25-S01"].fields.includes("transferKind"));
  assert.ok(flows["M25-S04"].fields.includes("consentRef")&&flows["M25-S04"].fields.includes("receivingFacilityRef"));
 });
-test("the write forms live in a separate component, mounted from the board panel on S03/S04/S05 only, and send no scope",()=>{
+test("the write forms live in a separate component, mounted from the board panel on S02/S03/S04/S05 only, and send no scope",()=>{
  const actions=read("apps/web/components/transport/TransportActionsPanel.tsx");
  assert.ok(panel.includes('import {TransportActionsPanel} from "./TransportActionsPanel"'));
  assert.ok(panel.includes('screenId==="M25-S03"')&&panel.includes("<TransportActionsPanel screenId={screenId}/>"));
@@ -61,7 +61,10 @@ test("the write forms live in a separate component, mounted from the board panel
  assert.ok(!/(cellId|facilityId|actorId|actor_id|tenant)/.test(actions),"tenant, facility and actor come from the verified session only");
  assert.ok(actions.includes("uuid.test(trip.trim())"),"trip id validated before it is sent");
  assert.ok(actions.includes("idempotencyKey:newKey()"),"each exception submission carries an idempotency key");
- assert.ok(!/\/costs|utilization|provider-callbacks/.test(actions));
+ // PA-13 / PA-15: trip costs and the utilisation report are on the transport request screen (S02); the GPS callback is never browser-reachable.
+ assert.ok(!/provider-callbacks/.test(actions));
+ assert.ok(actions.includes('if(screenId==="M25-S02")return <><TripCosts/><Utilisation/></>;')&&panel.includes('if(screenId==="M25-S02")return <TransportActionsPanel screenId={screenId}/>;'));
+ assert.ok(actions.includes("defaultCurrency")&&actions.includes("noCurrency"),"the currency comes from the facility profile; without it nothing is sent");
  for(const s of ["aria-invalid","role=\"alert\"","role=\"status\"","htmlFor="])assert.ok(actions.includes(s),s);
  assert.ok(langText.includes("Résolue")&&langText.includes("Réponse du conducteur"),"EN/FR labels");
 });

@@ -156,7 +156,12 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         response="{\"encounterId\":"+json(summary.encounterId().toString())+
            ",\"revision\":"+summary.revision()+",\"stage\":"+json(summary.stage().name())+
            ",\"onLeave\":"+summary.onLeave()+",\"notes\":"+summary.notes()+
-           ",\"observations\":"+summary.observations()+",\"auditHead\":"+json(summary.auditHead())+"}";
+           ",\"observations\":"+summary.observations()+",\"auditHead\":"+json(summary.auditHead())+
+           ",\"admissionRequested\":"+summary.admissionRequested()+",\"admissionApproved\":"+summary.admissionApproved()+
+           ",\"bedProposed\":"+summary.bedProposed()+",\"transferRequested\":"+summary.transferRequested()+
+           ",\"transferAccepted\":"+summary.transferAccepted()+
+           ",\"transferDestination\":"+(summary.transferDestination()==null?"null":json(summary.transferDestination().toString()))+
+           ",\"recordedTransferWard\":"+(summary.recordedTransferWard()==null?"null":json(summary.recordedTransferWard().toString()))+"}";
       }else if(route.resource.equals("audit")){
         long after=boundedLong(route.query(),"afterRevision",0,Integer.MAX_VALUE);
         int limit=(int)boundedLong(route.query(),"limit",50,100);

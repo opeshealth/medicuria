@@ -66,7 +66,7 @@ final class ImagingAreaPgTest {
    exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,fac,"SI1-"+fac);
   }
   for(String modality:List.of("CT","US")){
-   activate("SCREENING_PROTOCOL",modality,new LinkedHashMap<>(Map.of("synthetic","fixture-only-"+modality)));
+   activate("SCREENING_PROTOCOL",modality,new LinkedHashMap<>(Map.of("questions",List.of("q1"))));
    activate("REPORT_TEMPLATE",modality,new LinkedHashMap<>(Map.of("synthetic","fixture-only-"+modality)));
   }
   Map<String,Object> room=new LinkedHashMap<>();for(String modality:List.of("CT","US"))room.put(modality,Map.of("LOCAL",List.of("SYN-1")));

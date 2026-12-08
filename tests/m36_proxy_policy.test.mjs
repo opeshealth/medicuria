@@ -60,5 +60,5 @@ test("M36-S05 offers the diagnostic action and tells every outcome apart in Engl
   assert.equal(texts.length,2,k);assert.notEqual(texts[0],texts[1],k);
  }
  assert.ok(ui.includes('runDiagnostic:"Run authorized diagnostic"'));
- assert.ok(ui.includes("const commandId=pending??crypto.randomUUID()"),"an unconfirmed request is retried under the same command");
+ assert.ok(ui.includes("const commandId=pending??uuidV4()"),"an unconfirmed request is retried under the same command");
 });

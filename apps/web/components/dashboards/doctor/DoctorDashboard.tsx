@@ -69,6 +69,8 @@ function PatientCell({id,data,t,screen,encounter,caseId,orderId}:{id:string|null
  return <span className={styles.patient}>
   <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId} orderId={orderId}>{name??t.ref+" "+shortRef(id)}</ScreenLink>
   {name&&<span className={styles.ref}>{t.ref} {shortRef(id)}</span>}
+  {/* A refused or failed name read is said plainly; the reference alone must not look like a patient without a name. */}
+  {(n==="denied"||n==="unavailable")&&<span className={styles.muted}>{t.nameUnavailable}</span>}
   {typeof n==="object"&&n.provisional&&<Badge tone="warning">{t.provisional}</Badge>}
  </span>;
 }

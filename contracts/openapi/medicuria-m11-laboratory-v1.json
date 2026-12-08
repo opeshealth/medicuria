@@ -445,7 +445,7 @@
   "/api/v1/clinical/lab/orders/{id}": {
    "get": {
     "operationId": "getLabOrder",
-    "summary": "Order with tests and specimens",
+    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1058,6 +1058,45 @@
     }
    }
   },
+  "/api/v1/clinical/lab/critical/sweep/last": {
+   "get": {
+    "operationId": "getLastCriticalSweep",
+    "summary": "When the critical-result escalation sweep last ran in this facility (read-only)",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/orders/{id}/reports": {
    "get": {
     "operationId": "listLabReports",
@@ -1293,7 +1332,7 @@
       "description": "Not found in the scope of the verified caller"
      },
      "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+      "description": "State conflict, lost race, replay with a different body, or stale_version: the row changed since the caller read the given expectedVersion"
      },
      "422": {
       "description": "Refused by governed configuration (including configuration_empty) or by validation"
@@ -1332,6 +1371,10 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
          }
         }
        }
@@ -1367,7 +1410,7 @@
       "description": "Not found in the scope of the verified caller"
      },
      "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+      "description": "State conflict, lost race, replay with a different body, or stale_version: the row changed since the caller read the given expectedVersion"
      },
      "422": {
       "description": "Refused by governed configuration (including configuration_empty) or by validation"
@@ -1407,6 +1450,10 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
          },
          "reasonCode": {
           "type": "string",
@@ -1855,7 +1902,7 @@
       "description": "Not found in the scope of the verified caller"
      },
      "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+      "description": "State conflict, lost race, replay with a different body, or stale_version: the row changed since the caller read the given expectedVersion"
      },
      "422": {
       "description": "Refused by governed configuration (including configuration_empty) or by validation"
@@ -1907,6 +1954,10 @@
           "type": "string",
           "maxLength": 400
          },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
          "identifiersVerified": {
           "type": "array",
           "items": {
@@ -1952,7 +2003,7 @@
       "description": "Not found in the scope of the verified caller"
      },
      "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+      "description": "State conflict, lost race, replay with a different body, or stale_version: the row changed since the caller read the given expectedVersion"
      },
      "422": {
       "description": "Refused by governed configuration (including configuration_empty) or by validation"
@@ -1997,6 +2048,10 @@
          "conditionAcceptable": {
           "type": "boolean"
          },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
          "labelReadback": {
           "type": "string",
           "maxLength": 400
@@ -2037,7 +2092,7 @@
       "description": "Not found in the scope of the verified caller"
      },
      "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+      "description": "State conflict, lost race, replay with a different body, or stale_version: the row changed since the caller read the given expectedVersion"
      },
      "422": {
       "description": "Refused by governed configuration (including configuration_empty) or by validation"
@@ -2077,6 +2132,10 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
          },
          "note": {
           "type": "string",
@@ -2596,6 +2655,10 @@
          "outcomeCode": {
           "type": "string",
           "maxLength": 400
+         },
+         "reachedStaffId": {
+          "type": "string",
+          "format": "uuid"
          }
         }
        }
@@ -2857,6 +2920,82 @@
           "maxLength": 400
          },
          "reasonCode": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/reports/{id}/acknowledge": {
+   "post": {
+    "operationId": "acknowledgeLabReport",
+    "summary": "Closed-loop acknowledgement that a clinician read the latest released report version (once per version; a repeat replays)",
+    "x-required-capability": "lab:order",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "note": {
           "type": "string",
           "maxLength": 400
          }

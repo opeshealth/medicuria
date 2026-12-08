@@ -1,244 +1,181 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
-import type { Locale, MobileController } from '../src/index';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Text } from 'react-native';
+import type { OfflineView, QueueRow } from '../../offline-device-sdk/src/index.ts';
+import { MobileController } from '../src/controller.ts';
+import { dict } from '../src/i18n.ts';
+import type { Dict, Locale } from '../src/i18n.ts';
+import { mergeBy, readHeads, readPage } from '../src/paging.ts';
+import type { Head, Part } from '../src/paging.ts';
+import { Btn, Card, Chips, Field, Note, P, Row } from './kit';
 import { useSnapshot } from './SessionCard';
-import { Btn, Card, Chips, Note, P, Row, colors } from './kit';
 
-export type StaffTab = 'work' | 'patients' | 'tasks' | 'more';
+type Tab = 'S01' | 'S02' | 'S03' | 'S04' | 'S05';
+type Operation = OfflineView['operations'][number];
+type Props = { controller: MobileController; locale: Locale; uuid: () => string };
 
-const COPY = {
-  en: {
-    workTitle: 'Shift worklist',
-    workSub: 'Active bedside priorities for the current verified shift.',
-    filterPlaceholder: 'Filter patients or tasks…',
-    noServerWorklist: 'Live ward worklist synchronizes from your connected clinical cell.',
-    patientsTitle: 'Bedside NEWS2 quick calculator',
-    patientsSub: 'Compute Royal College of Physicians NEWS2 score at the bedside (decision support only).',
-    rr: 'Resp. rate (/min)',
-    spo2: 'SpO₂ (%)',
-    sbp: 'Systolic BP (mmHg)',
-    hr: 'Heart rate (/min)',
-    temp: 'Temp (°C)',
-    o2: 'Supplemental O₂',
-    yes: 'Yes',
-    no: 'No',
-    score: 'NEWS2 total',
-    bandLow: 'Low clinical risk — routine ward monitoring',
-    bandMedium: 'Medium clinical risk — urgent clinician review',
-    bandHigh: 'High clinical risk — immediate emergency assessment',
-    reset: 'Reset vitals',
-    tasksTitle: 'Shift clinical checklist',
-    tasksSub: 'Track bedside verification steps locally before recording in the EHR.',
-    addTaskPlaceholder: 'Add shift reminder…',
-    addTask: 'Add reminder',
-    done: 'Done',
-    pending: 'Pending',
-    noTasks: 'No pending shift reminders.',
-    moreTitle: 'Mobile session & safety controls',
-    facility: 'Facility scope',
-    role: 'Authorized role',
-    privacyNote: 'Screen content is automatically concealed whenever the app moves to the background.'
-  },
-  fr: {
-    workTitle: 'Liste de travail de garde',
-    workSub: 'Priorités au lit du patient pour la garde vérifiée en cours.',
-    filterPlaceholder: 'Filtrer patients ou tâches…',
-    noServerWorklist: 'La liste de service en direct se synchronise depuis votre cellule clinique connectée.',
-    patientsTitle: 'Calculateur NEWS2 au lit du patient',
-    patientsSub: 'Calcul rapide du score NEWS2 (aide à la décision clinique uniquement).',
-    rr: 'Fréq. resp. (/min)',
-    spo2: 'SpO₂ (%)',
-    sbp: 'TA systolique (mmHg)',
-    hr: 'Pouls (/min)',
-    temp: 'Temp. (°C)',
-    o2: 'O₂ supplémentaire',
-    yes: 'Oui',
-    no: 'Non',
-    score: 'Score NEWS2 total',
-    bandLow: 'Risque clinique faible — surveillance habituelle',
-    bandMedium: 'Risque clinique modéré — évaluation médicale urgente',
-    bandHigh: 'Risque clinique élevé — intervention immédiate requise',
-    reset: 'Réinitialiser les constantes',
-    tasksTitle: 'Liste de contrôle de garde',
-    tasksSub: 'Suivez vos étapes de vérification au lit du patient avant saisie au dossier.',
-    addTaskPlaceholder: 'Ajouter un rappel de garde…',
-    addTask: 'Ajouter',
-    done: 'Fait',
-    pending: 'En attente',
-    noTasks: 'Aucun rappel de garde en attente.',
-    moreTitle: 'Session mobile et contrôles de sécurité',
-    facility: 'Établissement',
-    role: 'Rôle autorisé',
-    privacyNote: 'Le contenu de l’écran est automatiquement masqué dès le passage en arrière-plan.'
-  }
-} as const;
-
-function computeNews2(rr: number, spo2: number, sbp: number, hr: number, temp: number, o2: boolean) {
-  let total = 0;
-  let singleThree = false;
-  const add = (pts: number) => {
-    total += pts;
-    if (pts === 3) singleThree = true;
-  };
-  if (rr <= 8 || rr >= 25) add(3);
-  else if (rr >= 21) add(2);
-  else if (rr <= 11) add(1);
-
-  if (spo2 <= 91) add(3);
-  else if (spo2 <= 93) add(2);
-  else if (spo2 <= 95) add(1);
-
-  if (o2) add(2);
-
-  if (sbp <= 90 || sbp >= 220) add(3);
-  else if (sbp <= 100) add(2);
-  else if (sbp <= 110) add(1);
-
-  if (hr <= 40 || hr >= 131) add(3);
-  else if (hr >= 111) add(2);
-  else if (hr <= 50 || hr >= 91) add(1);
-
-  if (temp <= 35.0) add(3);
-  else if (temp >= 39.1) add(2);
-  else if (temp <= 36.0 || temp >= 38.1) add(1);
-
-  const band: 'low' | 'medium' | 'high' = total >= 7 ? 'high' : total >= 5 || singleThree ? 'medium' : 'low';
-  return { total, band };
+function useOfflineView(c: MobileController) {
+ const [v, setV] = useState<OfflineView | null>(null);
+ useEffect(() => {
+  const d = c.offlineDevice();
+  if (!d) return;
+  let last = 0;
+  const load = () => { const n = ++last; d.view().then(x => { if (n === last) setV(x); }).catch(() => { if (n === last) setV(null); }); };
+  load();
+  const off = d.subscribe(load);
+  return () => { last++; off(); };
+ }, [c]);
+ return v;
 }
 
-export function StaffHome({
-  controller,
-  locale,
-  uuid,
-  activeTab = 'work',
-  workSlot,
-  tasksSlot
-}: {
-  controller: MobileController;
-  locale: Locale;
-  uuid: () => string;
-  activeTab?: StaffTab;
-  workSlot?: React.ReactNode;
-  tasksSlot?: React.ReactNode;
-}) {
-  const snap = useSnapshot(controller);
-  const t = COPY[locale];
-  const [rr, setRr] = useState('16');
-  const [spo2, setSpo2] = useState('98');
-  const [sbp, setSbp] = useState('120');
-  const [hr, setHr] = useState('76');
-  const [temp, setTemp] = useState('36.8');
-  const [o2, setO2] = useState<'no' | 'yes'>('no');
-  const [taskInput, setTaskInput] = useState('');
-  const [tasks, setTasks] = useState<{ id: string; title: string; done: boolean }[]>([]);
+/** M38-S01 and S02 run on the device's own encrypted queue. S03-S05 are server lists, read-only here. */
+export function StaffHome({ controller, locale, uuid }: Props) {
+ const t = dict[locale];
+ const [tab, setTab] = useState<Tab>('S01');
+ const v = useOfflineView(controller);
+ const items = (Object.keys(t.nav) as Tab[]).map(id => ({ id, label: t.nav[id] }));
+ return <>
+  <Chips items={items} active={tab} onSelect={setTab} />
+  {tab === 'S01' && <Status t={t} locale={locale} v={v} c={controller} open={() => setTab('S02')} />}
+  {tab === 'S02' && <Queue t={t} locale={locale} v={v} c={controller} uuid={uuid} />}
+  {tab === 'S03' && <ServerList t={t} c={controller} path="/conflicts" render={(x, i) => <Card key={i}><Row label={t.conflictKind} value={str(x.kind)} /><Row label={t.state_} value={str(x.status)} /><Row label={t.version} value={str(x.localBaseVersion)} /><Row label={t.headVersion} value={str(x.authoritativeVersion)} /><Row label={t.epoch} value={str(x.authoritativeEpoch)} /></Card>} />}
+  {tab === 'S04' && <ServerList t={t} c={controller} path="/transfers" render={(x, i) => <Card key={i}><Row label={t.transferFrom} value={str(x.fromOwner)} /><Row label={t.transferTo} value={str(x.toOwner)} /><Row label={t.state_} value={str(x.status)} /><Row label={t.epoch} value={str(x.fromEpoch)} /></Card>} />}
+  {tab === 'S05' && <ServerList t={t} c={controller} path="/reconciliations" render={(x, i) => <Card key={i}><Row label={t.outcome} value={str(x.outcome)} /><Row label={t.reviewer} value={str(x.reviewer)} /><Row label={t.finalVersion} value={str(x.finalVersion)} /><Row label={t.evidence} value={typeof x.evidence === 'object' ? JSON.stringify(x.evidence) : str(x.evidence)} /></Card>} />}
+ </>;
+}
+const str = (v: unknown) => v === null || v === undefined || v === '' ? '—' : String(v);
+/** "note.add" / "ATTENDANCE_CLOCK_IN" read as words; the server keeps the code. */
+const words = (v: unknown) => { const w = String(v ?? '').replace(/[._-]+/g, ' ').trim().toLowerCase(); return w ? w.charAt(0).toUpperCase() + w.slice(1) : '—'; };
 
-  const news2 = useMemo(() => {
-    const r = Number(rr), sp = Number(spo2), bp = Number(sbp), h = Number(hr), tp = Number(temp);
-    if (![r, sp, bp, h, tp].every(Number.isFinite)) return null;
-    return computeNews2(r, sp, bp, h, tp, o2 === 'yes');
-  }, [rr, spo2, sbp, hr, temp, o2]);
-
-  const addTask = () => {
-    const cleaned = taskInput.trim();
-    if (!cleaned) return;
-    setTasks(prev => [{ id: uuid(), title: cleaned, done: false }, ...prev]);
-    setTaskInput('');
-  };
-
-  if (activeTab === 'patients') {
-    const tone = news2?.band === 'high' ? 'danger' : news2?.band === 'medium' ? 'warning' : 'success';
-    const bandText = news2?.band === 'high' ? t.bandHigh : news2?.band === 'medium' ? t.bandMedium : t.bandLow;
-    return (
-      <Card title={t.patientsTitle} subtitle={t.patientsSub}>
-        <View style={s.grid}>
-          <View style={s.field}><Text style={s.label}>{t.rr}</Text><TextInput style={s.input} keyboardType="numeric" value={rr} onChangeText={setRr} /></View>
-          <View style={s.field}><Text style={s.label}>{t.spo2}</Text><TextInput style={s.input} keyboardType="numeric" value={spo2} onChangeText={setSpo2} /></View>
-          <View style={s.field}><Text style={s.label}>{t.sbp}</Text><TextInput style={s.input} keyboardType="numeric" value={sbp} onChangeText={setSbp} /></View>
-          <View style={s.field}><Text style={s.label}>{t.hr}</Text><TextInput style={s.input} keyboardType="numeric" value={hr} onChangeText={setHr} /></View>
-          <View style={s.field}><Text style={s.label}>{t.temp}</Text><TextInput style={s.input} keyboardType="decimal-pad" value={temp} onChangeText={setTemp} /></View>
-        </View>
-        <Text style={[s.label, { marginTop: 8 }]}>{t.o2}</Text>
-        <Chips items={[{ id: 'no', label: t.no }, { id: 'yes', label: t.yes }]} active={o2} onSelect={setO2} />
-        {news2 ? (
-          <Note tone={tone}>
-            {`${t.score}: ${news2.total} — ${bandText}`}
-          </Note>
-        ) : null}
-        <Btn secondary label={t.reset} onPress={() => { setRr('16'); setSpo2('98'); setSbp('120'); setHr('76'); setTemp('36.8'); setO2('no'); }} />
-      </Card>
-    );
-  }
-
-  if (activeTab === 'tasks') {
-    return (
-      <>
-        <Card title={t.tasksTitle} subtitle={t.tasksSub}>
-          <TextInput
-            style={s.input}
-            placeholder={t.addTaskPlaceholder}
-            placeholderTextColor={colors.muted}
-            value={taskInput}
-            onChangeText={setTaskInput}
-            onSubmitEditing={addTask}
-          />
-          <Btn label={t.addTask} disabled={!taskInput.trim()} onPress={addTask} />
-          {!tasks.length ? <P muted>{t.noTasks}</P> : tasks.map(item => (
-            <View key={item.id} style={s.taskRow}>
-              <Text style={[s.taskText, item.done && s.taskDone]}>{item.title}</Text>
-              <Btn
-                secondary
-                label={item.done ? t.done : t.pending}
-                onPress={() => setTasks(prev => prev.map(x => x.id === item.id ? { ...x, done: !x.done } : x))}
-              />
-            </View>
-          ))}
-        </Card>
-        {tasksSlot}
-      </>
-    );
-  }
-
-  if (activeTab === 'more') {
-    return (
-      <Card title={t.moreTitle}>
-        <Row label={t.facility} value={snap.facilityName ?? snap.scope ?? '—'} />
-        <Row label={t.role} value={snap.role ?? '—'} />
-        <Note>{t.privacyNote}</Note>
-      </Card>
-    );
-  }
-
-  return (
-    <>
-      {workSlot}
-      <Card title={t.workTitle} subtitle={t.workSub}>
-        <Note>{t.noServerWorklist}</Note>
-      </Card>
-    </>
-  );
+function Status({ t, locale, v, c, open }: { t: Dict; locale: Locale; v: OfflineView | null; c: MobileController; open: () => void }) {
+ const s = useSnapshot(c);
+ const n = v?.counts;
+ return <Card title={t.nav.S01}>
+  <Row label={t.availability} value={v ? t.indicator[v.indicator] : t.loading} />
+  <Row label={t.ownerCell} value={str(s.scope?.split('/')[0])} />
+  <Row label={t.lastSync} value={v?.lastSyncAt ? new Date(v.lastSyncAt).toLocaleString(locale) : t.never} />
+  <Row label={t.referenceData} value={v?.referenceAt ? new Date(v.referenceAt).toLocaleString(locale) : t.noReference} />
+  {n && (Object.keys(t.counts) as (keyof Dict['counts'])[]).map(k => <Row key={k} label={t.counts[k]} value={n[k]} />)}
+  {n && n.pendingDomain > 0 ? <Note alert>{t.state.PENDING_DOMAIN}</Note> : null}
+  <Btn label={t.syncNow} disabled={!v?.unlocked} onPress={() => { void c.offlineDevice()?.syncNow(); }} />
+  <Btn secondary label={t.inspect} onPress={open} />
+ </Card>;
 }
 
-const s = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  field: { width: '47%', minWidth: 130 },
-  label: { fontSize: 13, fontWeight: '600', color: colors.muted, marginBottom: 4 },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.control,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontSize: 16
-  },
-  taskRow: {
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    paddingTop: 10,
-    marginTop: 10
-  },
-  taskText: { fontSize: 15, color: colors.text, fontWeight: '500' },
-  taskDone: { textDecorationLine: 'line-through', color: colors.muted }
-});
+function RowCard({ t, locale, r }: { t: Dict; locale: Locale; r: QueueRow }) {
+ const [open, setOpen] = useState(false);
+ const known = (t.state as Record<string, string>)[r.state];
+ // Words, not codes; the duplicate-request key stays internal (audit W10-06).
+ return <Card>
+  <Row label={t.action} value={words(r.operationType) + ' · ' + words(r.recordType)} />
+  <Row label={t.state_} value={known ?? words(r.state)} />
+  {open && <><Row label={t.record} value={r.recordTag} /><Row label={t.localTime} value={new Date(r.createdLocalAt).toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-GB')} /><Row label={t.attempts} value={r.attempts} />{r.code ? <Row label={t.reason} value={words(r.code)} /> : null}</>}
+  <Btn secondary label={open ? t.close : t.open} onPress={() => setOpen(!open)} />
+ </Card>;
+}
+
+function Queue({ t, locale, v, c, uuid }: { t: Dict; locale: Locale; v: OfflineView | null; c: MobileController; uuid: () => string }) {
+ return <>
+  {v && v.rows.length === 0 ? <Card><P>{t.queueEmpty}</P></Card> : null}
+  {v?.rows.map(r => <RowCard key={r.seq} t={t} locale={locale} r={r} />)}
+  <NewChange t={t} v={v} c={c} uuid={uuid} />
+ </>;
+}
+
+/** Only contract-approved operations on server-published records can be chosen, and the SDK's admission gate still decides. */
+function NewChange({ t, v, c, uuid }: { t: Dict; v: OfflineView | null; c: MobileController; uuid: () => string }) {
+ const ops = v?.operations ?? [];
+ const [op, setOp] = useState('');
+ const current = ops.find(o => o.operationType === op) ?? ops[0];
+ if (!current) return <Card title={t.newChange}><P muted>{t.noOperations}</P></Card>;
+ return <Card title={t.newChange}>
+  <Text>{t.operation}</Text>
+  <Chips items={ops.map(o => ({ id: o.operationType, label: o.operationType }))} active={current.operationType} onSelect={setOp} />
+  {/* The key gives each change type its own records, selection, draft and requests, so nothing carries over from the previous one. */}
+  <ChangeForm key={current.operationType + '/' + current.recordType} t={t} c={c} uuid={uuid} current={current} synced={v?.lastSyncAt + '/' + v?.referenceAt} />
+ </Card>;
+}
+
+function ChangeForm({ t, c, uuid, current, synced }: { t: Dict; c: MobileController; uuid: () => string; current: Operation; synced: string }) {
+ const type = current.recordType;
+ const [list, setList] = useState<Part<Head> | null>(null);
+ const [failed, setFailed] = useState(false);
+ const [reading, setReading] = useState(false);
+ const [rec, setRec] = useState('');
+ const [field, setField] = useState('');
+ const [value, setValue] = useState('');
+ const [sending, setSending] = useState(false);
+ const [msg, setMsg] = useState<{ text: string; alert: boolean } | null>(null);
+ const request = useRef(0);
+ const pagesRead = useRef(0);
+ /** `more` continues after the pages already shown. Otherwise those pages are read again from the start. A newer request makes an older reply void. */
+ const read = useCallback(async (more: Part<Head> | null) => {
+  const n = ++request.current;
+  const api = c.offlineApi();
+  setReading(true);
+  const r = api ? await readHeads(api, type, more?.next ?? 0, more ? 0 : pagesRead.current) : null;
+  if (n !== request.current) return;
+  setReading(false); setFailed(!r?.ok);
+  if (!r?.ok) { setList(null); return; }
+  pagesRead.current = r.value.pages;
+  setList({ ...r.value, items: mergeBy(h => h.recordKey, more?.items ?? [], r.value.items) });
+ }, [c, type]);
+ useEffect(() => { void read(null); return () => { request.current++; }; }, [read, synced]);
+ const heads = (list?.items ?? []).filter(h => !h.frozen);
+ const head = heads.find(h => h.recordKey === rec);
+ const choose = (key: string) => {
+  if (sending || key === rec) return;
+  if (rec) { setField(''); setValue(''); }
+  setRec(key); setMsg(null);
+ };
+ const submit = async () => {
+  const d = c.offlineDevice();
+  if (!d || !head || head.recordType !== type || sending) return;
+  const now = Date.now();
+  setSending(true);
+  try {
+   const r = await d.createCommand({ commandId: uuid(), operationType: current.operationType, recordType: head.recordType, recordKey: head.recordKey, baseVersion: head.headVersion, baseEpoch: head.ownershipEpoch, fields: [field], payload: { [field]: value }, createdLocalAt: new Date(now).toISOString(), expiresAt: new Date(now + current.maxQueueAgeMinutes * 60_000).toISOString() });
+   setMsg(r.ok ? { text: t.queued, alert: false } : { text: t.refused + ': ' + r.code.replace(/_/g, ' '), alert: true });
+   if (r.ok) { setField(''); setValue(''); }
+  } finally { setSending(false); }
+ };
+ return <>
+  <Text>{t.chooseRecord}</Text>
+  {heads.length ? <Chips items={heads.map(h => ({ id: h.recordKey, label: h.recordKey }))} active={rec} onSelect={choose} /> : null}
+  {failed ? <><Note alert>{t.unavailable}</Note><Btn secondary label={t.retry} disabled={reading} onPress={() => { void read(null); }} /></>
+   : !list ? <P muted>{t.loading}</P> : heads.length ? null : <P muted>{list.next === null ? t.noRecords : t.noRecordsYet}</P>}
+  {list && list.next !== null ? <Btn secondary label={t.showMore} disabled={reading} onPress={() => { void read(list); }} /> : null}
+  <Field label={t.field} value={field} onChange={setField} />
+  <Field label={t.value} value={value} onChange={setValue} multiline />
+  <Btn label={t.queue} disabled={!head || !field || !value || sending} onPress={() => { void submit(); }} />
+  {msg ? <Note alert={msg.alert}>{msg.text}</Note> : null}
+ </>;
+}
+
+type Item = Record<string, unknown>;
+const LIST_PAGE = 25;
+function ServerList({ t, c, path, render }: { t: Dict; c: MobileController; path: string; render: (x: Item, i: number) => React.ReactNode }) {
+ const [state, setState] = useState<{ list: Part<Item> | null; note: string | null }>({ list: null, note: null });
+ const [reading, setReading] = useState(false);
+ const request = useRef(0);
+ const read = useCallback(async (more: Part<Item> | null) => {
+  const n = ++request.current;
+  const api = c.offlineApi();
+  if (!api) { setState({ list: null, note: t.unavailable }); return; }
+  setReading(true);
+  const r = await readPage<Item>(api, path, more?.next ?? 0, LIST_PAGE);
+  if (n !== request.current) return;
+  setReading(false);
+  if (r.ok) setState({ list: { ...r.value, items: mergeBy(x => x.id, more?.items ?? [], r.value.items) }, note: null });
+  else setState({ list: null, note: r.status === 403 ? t.noPermission : t.unavailable + ' (' + r.code.replace(/_/g, ' ') + ')' });
+ }, [c, path, t]);
+ useEffect(() => { void read(null); return () => { request.current++; }; }, [read]);
+ const { list } = state;
+ return <>
+  <Note>{t.readOnly}</Note>
+  {state.note ? <Note alert>{state.note}</Note> : null}
+  {list && list.items.length === 0 ? <Card><P muted>{t.listEmpty}</P></Card> : null}
+  {list?.items.map(render)}
+  {list && list.next !== null ? <Btn secondary label={t.showMore} disabled={reading} onPress={() => { void read(list); }} /> : null}
+  <Btn secondary label={t.refresh} onPress={() => { void read(null); }} />
+ </>;
+}

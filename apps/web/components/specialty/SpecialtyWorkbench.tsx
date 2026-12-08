@@ -21,6 +21,9 @@ import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {SPECIALTY_PACKAGES,packageName} from "../../lib/specialty/package-screens";
 import clinicalStyles from "./specialty-clinical.module.css";
+import {OwnerRecordPicker,ReferralPicker,TransferFacilityPicker,pickable} from "./SpecialtyPickers";
+import {recordNumber} from "../../lib/registry/patient-search";
+import {useStaffNames} from "../notes/use-staff-names";
 type Locale="en"|"fr";
 /** The page heading is the sidebar label of the screen. */
 const screens:{id:Screen;en:string;fr:string}[]=(["M17-S01","M17-S02","M17-S03","M17-S04"] as const).map(id=>({id,en:screenLabel(id,"en"),fr:screenLabel(id,"fr")}));
@@ -31,17 +34,17 @@ const words=(value:string)=>{const text=value.replace(/_+/g," ").toLowerCase();r
 const dictionary={
  en:{language:"Language",refresh:"Refresh",work:"Specialty episodes",select:"Open",status:"Status",pkg:"Package",
   patient:"Patient",pathway:"Approved pathway",clinician:"Responsible clinician",start:"Episode start date",
-  referral:"Referral reference (optional)",team:"Team note (optional)",enrol:"Enrol patient",all:"All",dueOnly:"Follow-up due",
+  referral:"Referral",team:"Team note (optional)",enrol:"Enrol patient",all:"All",dueOnly:"Follow-up due",
   empty:"No episodes in this list.",noConfig:"No specialty programme is active yet. An administrator must set one up before patients can be enrolled.",
   invalid:"Check the highlighted fields.",denied:"Not saved: ",success:"Saved.",
   signin:"Sign in to continue.",signinLink:"Sign in",forbidden:"You do not have access to these records. Ask your administrator.",unavailable:"The episodes could not be loaded. Nothing was changed.",
   loading:"Loading…",noSelection:"Choose an episode to continue.",kind:"Assessment type",content:"Assessment",
   record:"Record assessment",supersedes:"Corrects assessment",none:"None",startTreatment:"Start treatment and follow-up",
   followups:"Follow-ups",due:"Due date",nextDue:"Next follow-up",purpose:"Purpose",schedule:"Schedule follow-up",completed:"Mark completed",missed:"Mark missed",
-  links:"Linked orders and results",linkKind:"Type",ownerModule:"Department",extRef:"Reference",link:"Record link",
+  links:"Linked orders and results",linkKind:"Type",ownerModule:"Department",extRef:"Record",link:"Record link",
   assessments:"Assessments",history:"History",from:"From",to:"To",reason:"Reason",
   closeTitle:"Close episode",closureReason:"Closure reason",outcomeText:"Outcome summary",
-  transfer:"Receiving facility reference (optional)",close:"Close episode",cancel:"Cancel enrolment (before assessment only)",
+  transfer:"Receiving facility",close:"Close episode",cancel:"Cancel enrolment (before assessment only)",
   confirmClose:"Close this episode? Closure is final and cannot be reopened.",confirmCancel:"Cancel this enrolment? This is final.",
   config:"Programme settings",proposePkg:"Propose package activation",protocol:"Approved protocol reference",
   approve:"Approve",suspend:"Suspend",retire:"Retire",proposePath:"Propose pathway",pathCode:"Pathway code",pathVersion:"Pathway version",
@@ -53,17 +56,17 @@ const dictionary={
   noneYet:"Nothing recorded yet.",tryAgain:"Try again"},
  fr:{language:"Langue",refresh:"Actualiser",work:"Épisodes de spécialité",select:"Ouvrir",status:"État",pkg:"Programme",
   patient:"Patient",pathway:"Parcours approuvé",clinician:"Clinicien responsable",start:"Date de début",
-  referral:"Référence de l’orientation (facultatif)",team:"Note d'équipe (facultatif)",enrol:"Inscrire le patient",all:"Tous",dueOnly:"Suivi échu",
+  referral:"Orientation",team:"Note d'équipe (facultatif)",enrol:"Inscrire le patient",all:"Tous",dueOnly:"Suivi échu",
   empty:"Aucun épisode dans cette liste.",noConfig:"Aucun programme de spécialité n’est encore actif. Un administrateur doit en configurer un avant toute inscription.",
   invalid:"Vérifiez les champs signalés.",denied:"Non enregistré : ",success:"Enregistré.",
   signin:"Connectez-vous pour continuer.",signinLink:"Se connecter",forbidden:"Vous n’avez pas accès à ces dossiers. Adressez-vous à votre administrateur.",unavailable:"Les épisodes n’ont pas pu être chargés. Rien n’a été modifié.",
   loading:"Chargement…",noSelection:"Choisissez un épisode pour continuer.",kind:"Type d’évaluation",content:"Évaluation",
   record:"Enregistrer l'évaluation",supersedes:"Corrige l'évaluation",none:"Aucune",startTreatment:"Démarrer le traitement et le suivi",
   followups:"Suivis",due:"Date d’échéance",nextDue:"Prochain suivi",purpose:"Objet",schedule:"Planifier le suivi",completed:"Marquer réalisé",missed:"Marquer manqué",
-  links:"Demandes et résultats liés",linkKind:"Type",ownerModule:"Service",extRef:"Référence",link:"Enregistrer le lien",
+  links:"Demandes et résultats liés",linkKind:"Type",ownerModule:"Service",extRef:"Dossier",link:"Enregistrer le lien",
   assessments:"Évaluations",history:"Historique",from:"De",to:"Vers",reason:"Motif",
   closeTitle:"Clôturer l'épisode",closureReason:"Motif de clôture",outcomeText:"Résumé du résultat",
-  transfer:"Référence de l’établissement d’accueil (facultatif)",close:"Clôturer l'épisode",cancel:"Annuler l'inscription (avant évaluation seulement)",
+  transfer:"Établissement d’accueil",close:"Clôturer l'épisode",cancel:"Annuler l'inscription (avant évaluation seulement)",
   confirmClose:"Clôturer cet épisode ? La clôture est définitive.",confirmCancel:"Annuler cette inscription ? C'est définitif.",
   config:"Réglages des programmes",proposePkg:"Proposer l'activation d'un programme",protocol:"Référence du protocole approuvé",
   approve:"Approuver",suspend:"Suspendre",retire:"Retirer",proposePath:"Proposer un parcours",pathCode:"Code du parcours",pathVersion:"Version du parcours",
@@ -104,13 +107,18 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const current=screens.find(x=>x.id===screen)!;
  const identities=usePatientIdentities([...rows.map(r=>r.patient_ref),...(detail?[detail.patient_ref]:[])]);
  const patientName=(ref:string)=>identities[ref]?.name?patientLabel(identities[ref],lang):t.nameMissing;
- const [s02Tab,setS02Tab]=useState<"enrol"|"config">("enrol");
+ const [s02Tab,setS02Tab]=useState<"enrol"|"config">("enrol"); 
+ // A menu link to #programme-settings opens the settings tab directly (R-W4-01).
+ useEffect(()=>{const check=()=>{if(window.location.hash==="#programme-settings")setS02Tab("config");};check();window.addEventListener("hashchange",check);return()=>window.removeEventListener("hashchange",check);},[]);
  const [tried,setTried]=useState(false);
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
- const idHint=say("Copy the reference given by the receiving facility.","Copiez la référence fournie par l’établissement d’accueil.");
+ const staffList=useStaffNames();
+ // R-W4-01: who proposed and who approved each entry; a different person must approve (the service refuses the proposer).
+ const person=(id:string|null|undefined)=>id?staffList.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??say("Name not available","Nom non disponible"):"—";
+ const checkerNote=say("A different person from the proposer must approve.","Une personne autre que l’auteur de la proposition doit approuver.");
  const codeHint=say("Capital letters, digits and underscores.","Majuscules, chiffres et tirets bas.");
  const missing=(bad:boolean)=>tried&&bad?say("Complete this field.","Renseignez ce champ."):null;
- const badId=(v:string,optional?:boolean)=>tried&&!(optional&&!v)&&!uuid.test(v)?say("Choose a value from the list, or paste the complete reference.","Choisissez une valeur dans la liste ou collez la référence complète."):null;
+ const badId=(v:string,optional?:boolean)=>tried&&!(optional&&!v)&&!uuid.test(v)?say("Choose a value from the list.","Choisissez une valeur dans la liste."):null;
  const mod=(code:string)=>{const found=OWNERS.find(o=>o[0]===code);return found?found[lang==="fr"?2:1]:code;};
  const reasonText=(code:string)=>{const found=cfg?.closureReasons.find(r=>r.code===code);return found?(lang==="fr"?found.label_fr:found.label_en):code;};
  const fail=useCallback((status:number,error:string)=>{
@@ -176,7 +184,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  };
  const link=()=>{
   if(!need()||!detail)return;
-  if(!uuid.test(f.ext)||!/^M[0-9]{2}$/.test(f.owner)||f.owner==="M17"){setNotice(t.invalid);return;}
+  if(!pickable(f.owner,f.linkKind)||!uuid.test(f.ext)||!/^M[0-9]{2}$/.test(f.owner)||f.owner==="M17"){setNotice(t.invalid);return;}
   void run("link/"+detail.id,{linkKind:f.linkKind,ownerModule:f.owner,externalRef:f.ext});
  };
  const close=async()=>{
@@ -257,15 +265,16 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
        <option value="">—</option>{approvedPaths.map(p=><option key={p.id} value={p.id}>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</option>)}</select></Field>
       <StaffPicker id="m17-clinician" label={t.clinician} value={f.clinician} onChange={set("clinician")} lang={lang} required error={badId(f.clinician)}/>
       <Text lang={lang} label={t.start} type="date" value={f.start} onChange={set("start")} required error={missing(!f.start)}/>
-      <Text lang={lang} label={t.referral} value={f.referral} onChange={set("referral")} error={badId(f.referral,true)}/>
+      <ReferralPicker id="m17-referral" patient={f.patient} value={f.referral} onChange={set("referral")} lang={lang} label={t.referral}/>
       <Field label={t.team} lang={lang} wide><textarea rows={3} maxLength={240} value={f.team} onChange={e=>set("team")(e.target.value)}/></Field>
      </FormSection>
      <FormActions primary={t.enrol} icon={<UserPlus aria-hidden="true"/>} busy={busy}/>
     </form>
    </TabPanel>}
    {s02Tab==="config"&&<TabPanel idPrefix="m17-s02" tabKey="config" active>
-    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th>{say("Action","Action")}</th></tr></thead>
-     <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{packageName(p.package_code,lang)}</td><td>{p.protocol_ref}</td><td>{statusLabel(p.status,lang)}</td><td>
+    <p className={styles.muted} role="note">{checkerNote}</p>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th>{say("Proposed by","Proposé par")}</th><th>{say("Approved by","Approuvé par")}</th><th>{say("Action","Action")}</th></tr></thead>
+     <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{packageName(p.package_code,lang)}</td><td>{p.protocol_ref}</td><td>{statusLabel(p.status,lang)}</td><td>{person(p.proposed_by)}</td><td>{person(p.approved_by)}</td><td>
       {p.status!=="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
       {p.status==="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.suspend,message:`${t.suspend} ${packageName(p.package_code,lang)}?`,confirmLabel:t.suspend,tone:"danger"}).then(ok=>{if(ok)void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
      </td></tr>)}</tbody></table></div>
@@ -276,8 +285,8 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Text lang={lang} label={t.protocol} value={f.protocol} onChange={set("protocol")} required/>
      </FormSection>
      <FormActions primary={t.proposePkg} icon={<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
-    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th>{say("Action","Action")}</th></tr></thead>
-     <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{p.pathway_code} v{p.pathway_version}</td><td>{packageName(p.package_code,lang)}</td><td>{statusLabel(p.status,lang)}</td><td>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th>{say("Proposed by","Proposé par")}</th><th>{say("Approved by","Approuvé par")}</th><th>{say("Action","Action")}</th></tr></thead>
+     <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</td><td>{packageName(p.package_code,lang)}</td><td>{statusLabel(p.status,lang)}</td><td>{person(p.proposed_by)}</td><td>{person(p.approved_by)}</td><td>
       {p.status==="PROPOSED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
       {p.status==="APPROVED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${p.pathway_code} v${p.pathway_version}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
      </td></tr>)}</tbody></table></div>
@@ -303,7 +312,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
    {selector}
    {!selected&&<StateMessage kind="empty" message={t.noSelection}/>}
    {selected&&!detail&&!notice&&<StateMessage kind="loading" message={t.loading}/>}
-   {detail&&<PatientBanner name={patientName(detail.patient_ref)} demographics={`${packageName(detail.package_code,lang)} · ${statusLabel(detail.status,lang)}`} allergy={detailAllergy} lang={lang}/>}
+   {detail&&<PatientBanner name={patientName(detail.patient_ref)} identifier={recordNumber(detail.patient_ref)} demographics={`${packageName(detail.package_code,lang)} · ${statusLabel(detail.status,lang)}`} allergy={detailAllergy} lang={lang}/>}
    {detail&&<dl><div><dt>{t.pkg}</dt><dd>{packageName(detail.package_code,lang)}</dd></div><div><dt>{t.status}</dt><dd>{statusLabel(detail.status,lang)}</dd></div>
     {detail.referral_ref&&<div><dt>{lang==="fr"?"Orientation":"Referral"}</dt><dd>{t.linked}{ownerNote(detail.referral_owner_status)}</dd></div>}
     {detail.closure_reason_code&&<div><dt>{t.reason}</dt><dd>{reasonText(detail.closure_reason_code)}</dd></div>}
@@ -330,11 +339,11 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
     <ul>{detail.orderLinks.map(o=><li key={o.id}>{LINK_KINDS[o.link_kind]?.[lang==="fr"?1:0]??o.link_kind} · {mod(o.owner_module)}{ownerNote(o.owner_status)}</li>)}</ul>
     {!["CLOSED","CANCELLED"].includes(detail.status)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();link();}}>
      <FormSection legend={t.link} columns={2}>
-      <Field label={t.linkKind} lang={lang} required><select value={f.linkKind} onChange={e=>set("linkKind")(e.target.value)}>
+      <Field label={t.linkKind} lang={lang} required><select value={f.linkKind} onChange={e=>setF(v=>({...v,linkKind:e.target.value,ext:""}))}>
        {Object.entries(LINK_KINDS).map(([k,v])=><option key={k} value={k}>{v[lang==="fr"?1:0]}</option>)}</select></Field>
-      <Field label={t.ownerModule} lang={lang} required><select value={f.owner} onChange={e=>set("owner")(e.target.value)}>
+      <Field label={t.ownerModule} lang={lang} required><select value={f.owner} onChange={e=>setF(v=>({...v,owner:e.target.value,ext:""}))}>
        <option value="">—</option>{OWNERS.map(o=><option key={o[0]} value={o[0]}>{o[lang==="fr"?2:1]}</option>)}</select></Field>
-      <Text lang={lang} label={t.extRef} value={f.ext} onChange={set("ext")} required hint={say("Copy the reference from the owning record.","Copiez la référence depuis le dossier d'origine.")}/></FormSection>
+      <OwnerRecordPicker id="m17-link-record" owner={f.owner} kind={f.linkKind} patient={detail.patient_ref} value={f.ext} onChange={set("ext")} lang={lang} label={t.extRef}/></FormSection>
      <FormActions primary={t.link} icon={<Link2 aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>}
     <h2>{t.history}</h2>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.from}</th><th>{t.to}</th><th>{t.reason}</th></tr></thead>
@@ -347,7 +356,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
      <FormSection legend={t.closeTitle} columns={2}>
       <Field label={t.closureReason} lang={lang} required hint={cfg?.closureReasons.some(r=>r.active)?undefined:say("No closure reason is configured yet.","Aucun motif de clôture n'est encore configuré.")}><select value={f.reasonCode} onChange={e=>set("reasonCode")(e.target.value)}>
        <option value="">—</option>{(cfg?.closureReasons??[]).filter(r=>r.active).map(r=><option key={r.code} value={r.code}>{lang==="fr"?r.label_fr:r.label_en}</option>)}</select></Field>
-      <Text lang={lang} label={t.transfer} value={f.transfer} onChange={set("transfer")} hint={idHint}/>
+      <TransferFacilityPicker id="m17-transfer" patient={detail.patient_ref} value={f.transfer} onChange={set("transfer")} lang={lang} label={t.transfer}/>
       <Field label={t.outcomeText} lang={lang} required={detail.status==="TREATMENT_FOLLOWUP"} wide><textarea rows={5} value={f.outcome} onChange={e=>set("outcome")(e.target.value)}/></Field></FormSection>
      {detail.status==="TREATMENT_FOLLOWUP"?<FormActions primary={t.close} icon={<Check aria-hidden="true"/>} busy={busy}/>
       :<div className={styles.actions}><button type="button" className="button button-danger" disabled={busy} onClick={()=>void cancel()}><Ban aria-hidden="true"/>{t.cancel}</button></div>}

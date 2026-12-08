@@ -20,15 +20,17 @@ export function M18DocumentView({docId,locale}:{docId:M18DocId;locale:Locale}){
  const gate=m18ReleaseGate(docId);
  const intro=configuredText(docId,locale,"intro"),footer=configuredText(docId,locale,"footer");
  const other:Locale=locale==="fr"?"en":"fr";
+ // The catalogue French title comes first (audit I18N-04); the shared print wording is the fallback.
+ const title=locale==="fr"&&typeof (raw as {titleFr?:unknown}).titleFr==="string"&&(raw as {titleFr:string}).titleFr.trim()?(raw as {titleFr:string}).titleFr:tpl.title;
  return <div className={"syn-doc-app "+styles.document} lang={locale}>
   <nav className="syn-doc-toolbar" aria-label={t.title}>
-   <div><Link href={"/portal/documents?lang="+locale}><ArrowLeft className="icon-md" aria-hidden="true"/>{t.back}</Link> <span aria-hidden="true">/</span> <strong><PrintText text={tpl.title} locale={locale}/></strong></div>
+   <div><Link href={"/portal/documents?lang="+locale}><ArrowLeft className="icon-md" aria-hidden="true"/>{t.back}</Link> <span aria-hidden="true">/</span> <strong><PrintText text={title} locale={locale}/></strong></div>
    <div><Link href={portalDocumentPath(docId)+"?lang="+other} hrefLang={other}><Languages className="icon-md" aria-hidden="true"/>{t.lang}: {other.toUpperCase()}</Link>{" "}<Link href={"/portal/patient?lang="+locale}><Home className="icon-md" aria-hidden="true"/>{t.portal}</Link></div>
   </nav>
-  <main className="syn-doc-paper print-marked" data-template-id={tpl.id} aria-label={locale==="fr"?frenchText(tpl.title)??tpl.title:tpl.title}>
+  <main className="syn-doc-paper print-marked" data-template-id={tpl.id} aria-label={locale==="fr"?frenchText(title)??title:title}>
    <PrintMark id={tpl.id} title={tpl.title} locale={locale}/>
    <div className="syn-doc-sample-ribbon">{t.sample}</div>
-   <h1><PrintText text={tpl.title} locale={locale}/></h1>
+   <h1><PrintText text={title} locale={locale}/></h1>
    <p role="note">{t.readonly}</p>
    {intro?<p>{intro}</p>:<p><small>{t.notConfigured}</small></p>}
    <section aria-labelledby="gate-h"><h2 id="gate-h">{t.gate}</h2>

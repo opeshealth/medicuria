@@ -1,0 +1,18 @@
+/* M03 triage acuity policy governance panel. Flat, tokens only. */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--space-5);margin:var(--space-5) 0;min-width:0}
+.panel h2{font-size:var(--type-section-title);line-height:1.4;margin:0 0 var(--space-3)}
+.panel h3{font-size:var(--type-body);margin:var(--space-5) 0 var(--space-2)}
+.muted{color:var(--muted);font-size:var(--type-body);overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-4) 0}
+.actions button{min-height:var(--control-height)}
+.notice{border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-4);font-size:var(--type-body);overflow-wrap:anywhere}
+.tableWrap{overflow-x:auto;max-width:100%;border:1px solid var(--border);border-radius:var(--radius-card);margin:var(--space-3) 0}
+.table{border-collapse:collapse;width:100%;font-size:var(--type-body)}
+.table caption{text-align:start;font-weight:600;padding:var(--space-3) var(--space-4)}
+.table th,.table td{padding:var(--space-3) var(--space-4);text-align:start;border-bottom:1px solid var(--border);overflow-wrap:anywhere;vertical-align:top}
+.table th{background:var(--subtle);font-weight:600}
+.proposal{border-top:1px solid var(--border);margin-top:var(--space-5)}
+.history{margin:var(--space-4) 0}
+.history summary{min-height:var(--control-height);display:flex;align-items:center;cursor:pointer}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-4);margin:0;min-width:0}
+.row legend{font-weight:600;padding:0 var(--space-2)}

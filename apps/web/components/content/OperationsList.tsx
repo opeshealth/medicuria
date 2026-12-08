@@ -4,7 +4,7 @@
 // Institutional data: a selection is never deleted, only marked removed.
 import {CheckSquare,RefreshCw,Square} from "lucide-react";
 import {useState} from "react";
-import {call,newKey} from "../../lib/content/client";
+import {call} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {ActionError,Badge,Empty,FailureView,Field,Loading,Pager,styles,useContent,useLoad} from "./ui";
 
@@ -20,7 +20,7 @@ export function OperationsList(){
  const list=useLoad<ItemPage>(s=>call("GET","stock-list/operations",{signal:s,query:{kind,q:q.trim()||undefined,category:category||undefined,selected:only||undefined,page,size:25}}),[kind,q,category,only,page]);
  async function toggle(x:Item){
   if(busy)return;setBusy(true);setFailure(null);
-  const r=await call("POST","stock-list/operations-selections",{key:newKey(),body:x.selected?{add:[],remove:[x.refCode]}:{add:[x.refCode],remove:[]}});
+  const r=await call("POST","stock-list/operations-selections",{body:x.selected?{add:[],remove:[x.refCode]}:{add:[x.refCode],remove:[]}});
   setBusy(false);if(!r.ok){setFailure(r);return;}list.reload();
  }
  return <section className={styles.panel} aria-label={t("op.title")}>

@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {Activity,ArrowLeftRight,Baby,BadgeCheck,Ban,Banknote,BedDouble,BellRing,Boxes,Building2,Calculator,Check,ChevronLeft,ChevronRight,ClipboardCheck,ClipboardList,Coins,Eye,FileCheck,FileSearch,FileSignature,FileText,Files,FlaskConical,Gauge,Gift,HandCoins,HeartPulse,IdCard,Inbox as InboxIcon,LayoutDashboard,Link2,List,Lock,LogIn,Megaphone,MessageSquareWarning,Pill,Play,PlugZap,Radio,Receipt,ReceiptText,RefreshCw,RotateCw,Save,Scale,Search,Send,ShieldCheck,Stethoscope,Syringe,TriangleAlert,Undo2,UserPlus,Wallet,type LucideIcon} from "lucide-react";
 import {programmeDisplayText} from "../../lib/programmes/pages";
 import Link from "next/link";
@@ -56,12 +57,12 @@ export function Loaded<T>({c,r,reload,children}:{c:Ctx;r:Result<T>|null;reload:(
 /** One command form: one idempotency key per attempt, kept after a lost answer so a repeat is the same command. */
 export function useCommand(c:Ctx,after:()=>void){
  const [busy,setBusy]=useState(false),[fail,setFail]=useState<Failure|null>(null),[ok,setOk]=useState(false);
- const [key,setKey]=useState(()=>crypto.randomUUID());
+ const [key,setKey]=useState(()=>uuidV4());
  const run=async(path:string,body:object)=>{
   setBusy(true);setFail(null);setOk(false);
   const r=await call<Row>("POST",path,body,key);setBusy(false);
-  if(r.ok){setOk(true);setKey(crypto.randomUUID());after();return r.data;}
-  if(r.status!==0)setKey(crypto.randomUUID());
+  if(r.ok){setOk(true);setKey(uuidV4());after();return r.data;}
+  if(r.status!==0)setKey(uuidV4());
   setFail(r);return null;
  };
  const view=<>{fail&&<Problem c={c} f={fail}/>}{ok&&<div className={`${styles.banner} ${styles.bannerOk}`} role="status">{c.w("done")}</div>}</>;

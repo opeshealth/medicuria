@@ -7,9 +7,29 @@ import java.util.*;
  * code before, so nothing changes until an administrator saves another one. Pure: the caller stores the value and turns a refusal into its own error.
  */
 public record SettingSpec(String key,Type type,String labelEn,String labelFr,Object fallback,long min,long max,Set<String> locked){
- public enum Type{INTEGER,CODES}
+ public enum Type{INTEGER,CODES,WHOLE_NUMBERS,PAYER_CATEGORIES,AMOUNTS}
+ /** Names the statistics of M19 give to the parts of an invoice that no third-party payer bears; a hospital payer category may not reuse one. */
+ static final Set<String> RESERVED_PAYER_CATEGORIES=Set.of("SELF_PAY","EXEMPTION","CREDIT","UNPAID","THIRD_PARTY_UNMAPPED");
+ /** Most entries of a payer mapping: with payer references of up to 120 characters the stored value stays inside the 16 KiB of the column. */
+ static final int MAX_PAYERS=80;
  static SettingSpec number(String key,String en,String fr,long fallback,long min,long max){
   return new SettingSpec(key,Type.INTEGER,en,fr,fallback,min,max,Set.of());
+ }
+ /** 1 to {@code maxCount} strictly increasing whole numbers, each from {@code min} to {@code max}. */
+ static SettingSpec wholeNumbers(String key,String en,String fr,List<Integer> fallback,long min,long max){
+  return new SettingSpec(key,Type.WHOLE_NUMBERS,en,fr,fallback==null?null:List.copyOf(fallback),min,max,Set.of());
+ }
+ /**
+  * 1 to {@link #MAX_AMOUNTS} different positive whole amounts in minor units (cash denominations, for example), each from {@code min} to {@code max},
+  * in any order; stored largest first. Ships with no value ({@code null}): nothing is assumed about a hospital's currency until it says so.
+  */
+ static SettingSpec amounts(String key,String en,String fr,long min,long max){
+  if(min<1||max<min)throw new IllegalArgumentException("bounds");
+  return new SettingSpec(key,Type.AMOUNTS,en,fr,null,min,max,Set.of());
+ }
+ /** Payer reference to hospital payer category. Ships empty: nothing is mapped until the hospital says so. {@code min}/{@code max}: entry count. */
+ static SettingSpec payerCategories(String key,String en,String fr){
+  return new SettingSpec(key,Type.PAYER_CATEGORIES,en,fr,List.of(),0,MAX_PAYERS,Set.of());
  }
  /** A pick list. {@code maxCode} is the width of the column that stores the chosen code; locked codes carry a rule of the module and cannot be removed. */
  static SettingSpec codes(String key,String en,String fr,int maxCode,Set<String> locked,String... codeEnFr){
@@ -32,6 +52,9 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
    if(v<min||v>max)throw new IllegalArgumentException("range");
    return v;
   }
+  if(type==Type.WHOLE_NUMBERS)return checkWholeNumbers(raw);
+  if(type==Type.AMOUNTS)return checkAmounts(raw);
+  if(type==Type.PAYER_CATEGORIES)return checkPayerCategories(raw);
   if(!(raw instanceof List<?> l)||l.isEmpty()||l.size()>40)throw new IllegalArgumentException("list");
   Map<String,Map<String,String>> out=new LinkedHashMap<>();
   for(Object o:l){
@@ -39,6 +62,45 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
      out.put(c,entry(c,label(m.get("en")),label(m.get("fr"))))!=null)throw new IllegalArgumentException("code");
   }
   if(!out.keySet().containsAll(locked))throw new IllegalArgumentException("locked");
+  return List.copyOf(out.values());
+ }
+ private static final int MAX_NUMBERS=6;
+ private List<Long> checkWholeNumbers(Object raw){
+  if(!(raw instanceof List<?> l)||l.isEmpty()||l.size()>MAX_NUMBERS)throw new IllegalArgumentException("list");
+  List<Long> out=new ArrayList<>();
+  for(Object o:l){
+   if(!(o instanceof Integer||o instanceof Long))throw new IllegalArgumentException("integer");
+   long v=((Number)o).longValue();
+   if(v<min||v>max)throw new IllegalArgumentException("range");
+   if(!out.isEmpty()&&v<=out.getLast())throw new IllegalArgumentException("increasing");
+   out.add(v);
+  }
+  return List.copyOf(out);
+ }
+ static final int MAX_AMOUNTS=12;
+ private List<Long> checkAmounts(Object raw){
+  if(!(raw instanceof List<?> l)||l.isEmpty()||l.size()>MAX_AMOUNTS)throw new IllegalArgumentException("list");
+  TreeSet<Long> out=new TreeSet<>(Comparator.reverseOrder());
+  for(Object o:l){
+   if(!(o instanceof Integer||o instanceof Long))throw new IllegalArgumentException("integer");
+   long v=((Number)o).longValue();
+   if(v<min||v>max)throw new IllegalArgumentException("range");
+   if(!out.add(v))throw new IllegalArgumentException("duplicate");
+  }
+  return List.copyOf(out);
+ }
+ private static final java.util.regex.Pattern CATEGORY=java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{1,39}");
+ private List<Map<String,String>> checkPayerCategories(Object raw){
+  if(!(raw instanceof List<?> l)||l.size()<min||l.size()>max)throw new IllegalArgumentException("list");
+  Map<String,Map<String,String>> out=new LinkedHashMap<>();
+  for(Object o:l){
+   if(!(o instanceof Map<?,?> m)||m.size()!=2||!(m.get("payer") instanceof String p)||!(m.get("category") instanceof String c))throw new IllegalArgumentException("entry");
+   String payer=p.strip();
+   if(payer.isEmpty()||payer.length()>120||payer.chars().anyMatch(x->x<32||x==127))throw new IllegalArgumentException("payer");
+   if(!CATEGORY.matcher(c).matches()||RESERVED_PAYER_CATEGORIES.contains(c))throw new IllegalArgumentException("category");
+   Map<String,String> e=new LinkedHashMap<>();e.put("payer",payer);e.put("category",c);
+   if(out.put(payer,Collections.unmodifiableMap(e))!=null)throw new IllegalArgumentException("duplicate");
+  }
   return List.copyOf(out.values());
  }
  static Set<String> codesOf(Object value){
@@ -50,6 +112,10 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("key",key);m.put("type",type.name());m.put("labelEn",labelEn);m.put("labelFr",labelFr);m.put("value",value);m.put("default",shipped);
   m.put("min",min);m.put("max",max);m.put("locked",new TreeSet<>(locked));m.put("version",version);
+  // What the web editor needs to check a value before it is sent; the service checks it again.
+  if(type==Type.WHOLE_NUMBERS)m.put("maxEntries",MAX_NUMBERS);
+  if(type==Type.AMOUNTS)m.put("maxEntries",MAX_AMOUNTS);
+  if(type==Type.PAYER_CATEGORIES)m.put("reserved",new TreeSet<>(RESERVED_PAYER_CATEGORIES));
   return m;
  }
 }

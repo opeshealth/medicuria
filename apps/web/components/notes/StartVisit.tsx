@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {useRef,useState} from "react";
 import {Stethoscope} from "lucide-react";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -22,7 +23,7 @@ export function StartVisit({patient,lang,onStarted}:{patient:string;lang:"en"|"f
  const start=async()=>{
   if(pending.current)return;
   const chosen=patient.toLowerCase();
-  if(retry.current?.patient!==chosen)retry.current={patient:chosen,encounter:crypto.randomUUID()};
+  if(retry.current?.patient!==chosen)retry.current={patient:chosen,encounter:uuidV4()};
   const encounter=retry.current.encounter;
   pending.current=true;setState("saving");
   try{

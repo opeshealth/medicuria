@@ -19,7 +19,7 @@ import org.medicuria.security.TrustedSessionAdmission;
 final class LabHttpPgIntegrationTest {
  private static final String FLAG = "MEDICURIA_CC_PG_TEST";
  private final LabFixture fx = new LabFixture();
- private final UUID maker = UUID.randomUUID(), checker = UUID.randomUUID(), clinician = UUID.randomUUID(), tech = UUID.randomUUID(), verifier = UUID.randomUUID(), reader = UUID.randomUUID(), elsewhere = UUID.randomUUID();
+ private final UUID maker = UUID.randomUUID(), checker = UUID.randomUUID(), clinician = UUID.randomUUID(), tech = UUID.randomUUID(), bench = UUID.randomUUID(), verifier = UUID.randomUUID(), reader = UUID.randomUUID(), elsewhere = UUID.randomUUID();
  private final UUID receivingClinician = UUID.randomUUID();
  private HttpServer server;
  private final HttpClient client = HttpClient.newHttpClient();
@@ -30,7 +30,7 @@ final class LabHttpPgIntegrationTest {
   Assumptions.assumeTrue(LabFixture.enabled(), FLAG);
   fx.seed();
   fx.qualifyVerifier(fx.fac, verifier);
-  Map<String, UUID> actors = Map.of(tok("MAKER"), maker, tok("CHECKER"), checker, tok("CLIN"), clinician, tok("TECH"), tech, tok("VER"), verifier, tok("READ"), reader, tok("ELSE"), elsewhere, tok("RECEIVER"), receivingClinician);
+  Map<String, UUID> actors = Map.of(tok("MAKER"), maker, tok("CHECKER"), checker, tok("CLIN"), clinician, tok("TECH"), tech, tok("BENCH"), bench, tok("VER"), verifier, tok("READ"), reader, tok("ELSE"), elsewhere, tok("RECEIVER"), receivingClinician);
   Instant now = Instant.now();
   var session = new TrustedSessionAdmission(t -> {
    UUID a = actors.get(t);
@@ -46,7 +46,7 @@ final class LabHttpPgIntegrationTest {
   if (a.equals(maker)) return Set.of("lab:config_propose", "lab:read");
   if (a.equals(checker)) return Set.of("lab:config_review", "lab:read");
   if (a.equals(clinician) || a.equals(receivingClinician)) return Set.of("lab:order", "lab:read", "lab:critical_ack");
-  if (a.equals(tech)) return Set.of("lab:specimen", "lab:result_enter", "lab:read");
+  if (a.equals(tech) || a.equals(bench)) return Set.of("lab:specimen", "lab:result_enter", "lab:read");
   if (a.equals(verifier)) return Set.of("lab:verify", "lab:release", "lab:read");
   return Set.of("lab:read");
  }
@@ -117,8 +117,10 @@ final class LabHttpPgIntegrationTest {
    String specimen = field(detail.body().substring(detail.body().indexOf("\"specimens\"")), "specimenId"), accession = field(detail.body(), "accessionNo");
    post("/specimens/" + specimen + "/collect", tok("TECH"), "\"identifiersVerified\":[\"NAME\",\"BIRTH_DATE\"],\"labelReadback\":\"LABAAAAAAAAAA\",\"containerCode\":\"SYN-CONTAINER\",\"collectedAt\":\"" + Instant.now() + "\"", 422);
    post("/specimens/" + specimen + "/collect", tok("TECH"), "\"identifiersVerified\":[\"NAME\",\"BIRTH_DATE\"],\"labelReadback\":\"" + accession + "\",\"containerCode\":\"SYN-CONTAINER\",\"collectedAt\":\"" + Instant.now() + "\"", 201);
-   post("/specimens/" + specimen + "/receive", tok("TECH"), "\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true", 201);
-   assertEquals(409, call("POST", "/specimens/" + specimen + "/receive", tok("TECH"), "{" + cmd() + ",\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true}").statusCode(), "second receipt loses");
+   // separation of duties: the collector's own receipt is refused; a second technician receives
+   assertEquals(409, call("POST", "/specimens/" + specimen + "/receive", tok("TECH"), "{" + cmd() + ",\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true}").statusCode(), "the collector cannot receive");
+   post("/specimens/" + specimen + "/receive", tok("BENCH"), "\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true", 201);
+   assertEquals(409, call("POST", "/specimens/" + specimen + "/receive", tok("BENCH"), "{" + cmd() + ",\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true}").statusCode(), "second receipt loses");
    assertTrue(call("GET", "/worklist", tok("READ"), null).body().contains(accession));
    String entry = "\"testCode\":\"SYN-T1\",\"analyteCode\":\"SYN-A1\",\"valueKind\":\"QUANTITY\",\"value\":\"5.0\",\"unit\":\"SYN-U\",\"observedAt\":\"" + Instant.now().minusSeconds(2) + "\"";
    String result = field(post("/specimens/" + specimen + "/results", tok("TECH"), entry, 201), "id");

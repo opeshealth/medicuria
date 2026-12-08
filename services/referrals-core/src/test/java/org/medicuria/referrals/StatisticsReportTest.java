@@ -132,4 +132,36 @@ class StatisticsReportTest{
   assertEquals("invalid_period",assertThrows(StatisticsReport.Refused.class,()->statistics.area(allowed,"referrals","2026-12-08","2026-12-01","UTC")).code);
   assertEquals("invalid_zone",assertThrows(StatisticsReport.Refused.class,()->statistics.area(allowed,"referrals","2026-12-01","2026-12-08","Nowhere/Land")).code);
  }
+ @Test void onceTheHospitalHasReasonGroupsTheGroupFigureIsDeclaredInsteadOfNotCaptured(){
+  var body=ReferralStatistics.declare(report(),true);
+  body.spread("referrals.by_reason_group",List.of(),"n","category");
+  for(var k:List.of("referrals.initiated","referrals.authorised","referrals.sent","referrals.accepted","referrals.rejected","referrals.transferred","referrals.attended",
+    "referrals.closed","referrals.cancelled","referrals.withdrawn","referrals.reopened","referrals.closed_with_returned_advice","referrals.escalations_raised",
+    "referrals.awaiting_response","referrals.awaiting_feedback","referrals.past_response_deadline","referrals.sent_to_decision_observations",
+    "referrals.sent_to_decision_mean_hours","referrals.sent_to_decision_median_hours","referrals.sent_to_closed_observations",
+    "referrals.sent_to_closed_mean_hours","referrals.sent_to_closed_median_hours","referrals.acceptance_rate","referrals.rejected_by_reason","referrals.withdrawn_by_reason",
+    "referrals.decided_within_deadline","referrals.decided_within_deadline_rate","referrals.returned_advice_rate","referrals.sent_to_attended_observations",
+    "referrals.sent_to_attended_mean_hours","referrals.sent_to_attended_median_hours"))body.count(k,Map.of(),0);
+  var built=body.build();
+  assertEquals(32,list(built,"indicators").size());
+  assertEquals(List.of("referrals.incoming","referrals.by_service_referred_to","referrals.counter_referral_content"),list(built,"notCaptured").stream().map(x->x.get("key")).toList());
+ }
+ @Test void reasonGroupsAreUpperCaseCodesAndUnmappedIsReserved(){
+  assertEquals(Map.of("DIAGNOSTIC_IMAGING","GROUP_B","SPECIALIST_REVIEW","GROUP_A"),
+   ReferralStatisticsSettings.checkReasonGroups(Map.of("SPECIALIST_REVIEW","GROUP_A","DIAGNOSTIC_IMAGING","GROUP_B")));
+  assertEquals(Map.of(),ReferralStatisticsSettings.checkReasonGroups(Map.of()),"an empty mapping is allowed and means not defined");
+  Map<String,Object> many=new HashMap<>();for(int i=0;i<=ReferralStatisticsSettings.MAX_REASONS;i++)many.put("R"+i,"GROUP_A");
+  for(Object bad:Arrays.asList(null,"x",List.of("A"),Map.of("specialist","GROUP_A"),Map.of("SPECIALIST_REVIEW","group a"),Map.of("SPECIALIST_REVIEW","UNMAPPED"),
+    Map.of("SPECIALIST_REVIEW",5),Map.of("SPECIALIST_REVIEW","G"),Map.of("S","GROUP_A"),Map.of("SPECIALIST_REVIEW","G".repeat(41)),many))
+   assertThrows(IllegalArgumentException.class,()->ReferralStatisticsSettings.checkReasonGroups(bad),String.valueOf(bad));
+ }
+ @Test void readingTheReasonGroupsNeedsTheStatisticsOrTheConfigurationPermission(){
+  var s=new ReferralStatisticsSettings(null,null,null);
+  var reader=new ReferralApplication.Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),Set.of("m16:read"));
+  assertEquals("permission_denied",assertThrows(ReferralApplication.Problem.class,()->s.view(reader,ReferralStatisticsSettings.REASON_GROUPS)).code);
+  var statistician=new ReferralApplication.Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),Set.of(ReferralStatistics.PERMISSION));
+  assertEquals("permission_denied",assertThrows(ReferralApplication.Problem.class,()->s.change(statistician,ReferralStatisticsSettings.REASON_GROUPS,
+   new ReferralStatisticsSettings.Change(Map.of(),0L,"Synthetic decision",UUID.randomUUID()))).code,"the statistician reads but never changes it");
+  assertTrue(ReferralApplication.PERMISSIONS.contains(ReferralStatisticsSettings.EDIT));
+ }
 }

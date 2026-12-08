@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -18,6 +19,7 @@ import {M05TaskLinks,M05_LEAVE_PROMPT} from "./M05TaskLinks";
 import {noteDraftChanged,reconcileNoteDraft,savedNotePart,type EditorDraft,type SavedNotePart} from "../../lib/m05/note-editor-state";
 import {Badge,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {Ban,ClipboardCheck,FilePlus2,FileText,Languages,PenLine,Printer,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,type LucideIcon} from "lucide-react";
+import {NoteAttachments} from "../attachments/NoteAttachments";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>};
@@ -174,7 +176,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   if(!ids||!Number.isSafeInteger(revision)||revision<0||operation!=="note.create_draft"&&!loadedCurrent){setPhase("invalid");return false;}
   if(editorDirty&&["note.request_review","note.ready_to_sign","note.sign","note.sign_amendment","note.request_cosign","note.cosign","note.entered_in_error"].includes(operation)){setMessage(x.saveFirst);return false;}
   const fingerprint=JSON.stringify({patient,encounter,note:noteId,screen,operation,inputs:Object.fromEntries(Object.entries(inputs).sort(([a],[b])=>a.localeCompare(b))),revision});
-  const commandId=retryCommand.current?.fingerprint===fingerprint?retryCommand.current.commandId:crypto.randomUUID();
+  const commandId=retryCommand.current?.fingerprint===fingerprint?retryCommand.current.commandId:uuidV4();
   retryCommand.current={fingerprint,commandId,patient,encounter,note:noteId,screen,operation,inputs:{...inputs},revision};
   commandPending.current=true;recordAbort.current?.abort();const request=++recordRequest.current;
   const original={patient,encounter,note:noteId,screen};
@@ -220,7 +222,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    if(sj.patientId!==patient||sj.encounterId!==encounter||!Number.isSafeInteger(sj.data?.revision)||sj.data.revision<0){setPhase("unavailable");return;}
    const pending=retryCommand.current;
    const retry=pending?.operation==="note.create_draft"&&pending.patient===patient&&pending.encounter===encounter&&pending.note===noteId&&pending.screen===screen;
-   const id=retry?pending.inputs.noteId:crypto.randomUUID();
+   const id=retry?pending.inputs.noteId:uuidV4();
    await send("note.create_draft",{noteId:id},id,retry?pending.revision:sj.data.revision);
   }catch{if(current()&&!controller.signal.aborted)setPhase("unavailable");}
  },[base,ids,patient,encounter,noteId,screen,confirmDiscard,send,scrubDenied]);
@@ -410,7 +412,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
      {btn(x.cosign,()=>{void confirmCommit(x.cosign).then(ok=>{if(ok)void send("note.cosign",nid);});},status==="SIGNED",UserRoundCheck)}
     </div>
     <h2>{x.amend}</h2>
-    {btn(x.amend,()=>{void (async()=>{if(!(await confirmDiscard()))return;const pending=retryCommand.current;const retry=pending?.operation==="note.start_amendment"&&pending.patient===patient&&pending.encounter===encounter&&pending.note===noteId&&pending.screen===screen;const id=retry?pending.inputs.noteId:crypto.randomUUID();void send("note.start_amendment",{noteId:id,parentId:noteId},id,retry?pending.revision:loadedRevision);})();},status==="SIGNED"||status==="AMENDED",FilePlus2)}
+    {btn(x.amend,()=>{void (async()=>{if(!(await confirmDiscard()))return;const pending=retryCommand.current;const retry=pending?.operation==="note.start_amendment"&&pending.patient===patient&&pending.encounter===encounter&&pending.note===noteId&&pending.screen===screen;const id=retry?pending.inputs.noteId:uuidV4();void send("note.start_amendment",{noteId:id,parentId:noteId},id,retry?pending.revision:loadedRevision);})();},status==="SIGNED"||status==="AMENDED",FilePlus2)}
     {status==="DRAFT"&&amendId===noteId&&<>
      <label>{x.amendText}<textarea value={amendBody} maxLength={8192} rows={6} disabled={busy} onChange={e=>{if(!commandPending.current)setAmendBody(e.target.value);}}/></label>
      {btn(x.saveAmend,()=>{void send("note.update_amendment",{...nid,body:amendBody});},amendBody.trim().length>0,Save)}
@@ -420,6 +422,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     {btn(x.error,()=>{void confirmCommit(x.error).then(ok=>{if(ok)void send("note.entered_in_error",{...nid,reason});});},reason.trim().length>0&&(status==="SIGNED"||status==="AMENDED"),Ban)}
    </>}
   </section>}
+  {note&&loadedCurrent&&phase!=="denied"&&phase!=="login"&&<NoteAttachments key={patient+":"+encounter+":"+noteId} patient={patient} encounter={encounter} noteId={noteId} lang={lang}/>}
   <M05TaskLinks from={screen} lang={lang} dirty={editorDirty}
    ctx={!busy&&loadedCurrent&&note&&loadedFor&&loadedFor.note===note.id&&loadedFor.patient===patient&&loadedFor.encounter===encounter&&phase!=="denied"&&phase!=="login"?loadedFor:null}
    targets={["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05"]}/>

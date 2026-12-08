@@ -1,4 +1,5 @@
 "use client";
+import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {Building2,Lock,Plus,ShieldCheck,Trash2,UserCheck} from "lucide-react";
 import {FacilityDateTimeInput,StaffPicker} from "../dashboards/kit/SafetyControls";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
@@ -48,6 +49,7 @@ const dict={
   addWard:"Create ward",
   needWardFields:"Enter a ward code and a ward name.",
   codeHint:"Capital letters, digits, hyphen or underscore; 32 characters at most.",
+  phStaff:"Name and role, as shown on the staff badge",phCode:"e.g. A-109",phRoom:"e.g. Bay A or side room 3",phWardCode:"e.g. ORTH-1",phWardName:"e.g. Orthopaedics ward",
   until:"Access expires (optional — leave blank for permanent)",
   badUntil:"The end time must be in the future.",
   bedSection:"Add bed to selected ward",
@@ -99,6 +101,7 @@ const dict={
   addWard:"Créer le service",
   needWardFields:"Saisissez un code et un nom de service.",
   codeHint:"Majuscules, chiffres, trait d'union ou soulignement ; 32 caractères au plus.",
+  phStaff:"Nom et fonction, comme sur le badge",phCode:"ex. A-109",phRoom:"ex. Box A ou chambre 3",phWardCode:"ex. ORTH-1",phWardName:"ex. Service d'orthopédie",
   until:"Fin d'accès (facultatif — laisser vide pour permanent)",
   badUntil:"La fin doit être dans le futur.",
   bedSection:"Ajouter un lit au service sélectionné",
@@ -142,6 +145,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
  const [wardCode,setWardCode]=useState(""),[wardName,setWardName]=useState(""),[wardSpecialty,setWardSpecialty]=useState<typeof SPECIALTIES[number]>("MEDICINE"),[wardFloor,setWardFloor]=useState("Floor 2"),[wardWing,setWardWing]=useState("East Wing");
  const [until,setUntil]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[created,setCreated]=useState("");
+ const [stale,setStale]=useState(false);
  const [grants,setGrants]=useState<StaffGrant[]>([]);
  const [canManage,setCanManage]=useState<boolean|null>(null);
 
@@ -161,6 +165,14 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
  },[ward]);
 
  useEffect(()=>{void loadGrants();},[loadGrants]);
+ /** SY-14: a 409 or 412 means the ward, bed or grant list moved on. Reload what is shown; a stale version gets the shared banner. */
+ const refused=async(status:number,code?:string|null):Promise<Phase>=>{
+  if(status===409||status===412){
+   await Promise.all([onChanged(),loadGrants()]);
+   if(isStale(status,code)){setStale(true);return "idle";}
+  }
+  return failure(status);
+ };
 
  const busy=phase==="saving";
  const CODE=/^[A-Z0-9][A-Z0-9_-]{0,31}$/;
@@ -174,39 +186,42 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
  };
 
  const createWard=async()=>{
-  if(busy||wardWhy)return;setPhase("saving");
+  if(busy||wardWhy)return;setPhase("saving");setStale(false);
   const r=await bff<{wardId:string}>("beds","POST","ward",{body:{code:wardCode,name:wardName.trim(),specialty:wardSpecialty,floor:wardFloor.trim()||"Floor 2",wing:wardWing.trim()||"Central Wing"}});
-  if(!r.ok){setPhase(failure(r.status));return;}
+  if(!r.ok){setPhase(await refused(r.status,r.error));return;}
   setWardCode("");setWardName("");setPhase("done");await onChanged();
  };
 
  const create=async()=>{
-  if(busy||createWhy)return;setPhase("saving");
+  if(busy||createWhy)return;setPhase("saving");setStale(false);
   const r=await bff<{bedId:string}>("beds","POST","bed/"+ward,{body:{code,room:room.trim()||"Main Bay"}});
-  if(!r.ok){setPhase(failure(r.status));return;}
+  if(!r.ok){setPhase(await refused(r.status,r.error));return;}
   setCreated(r.data.bedId);setCode("");setPhase("done");await onChanged();
  };
 
  const grant=async()=>{
-  if(busy||grantWhy)return;setPhase("saving");
+  if(busy||grantWhy)return;setPhase("saving");setStale(false);
   try{
    const payload:Record<string,string>={staffId:staff.toLowerCase(),privilege};
    if(until)payload.validUntil=new Date(until).toISOString();
    if(staffName.trim())payload.staffName=staffName.trim();
    const r=await fetch("/api/clinical/adt/wards/"+ward+"/staff-grants",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(payload)});
-   const nextPhase=r.status===200?"done":r.status===409?"exists":failure(r.status);
+   const code=r.ok?null:await r.clone().json().then((b:{error?:unknown;code?:unknown})=>typeof b?.error==="string"?b.error:typeof b?.code==="string"?b.code:null).catch(()=>null);
+   const nextPhase=r.status===200?"done":r.status===409&&!isStale(409,code)?"exists":await refused(r.status,code);
    setPhase(nextPhase);
    if(r.status===200){setStaff("");setStaffName("");setUntil("");await loadGrants();}
   }catch{setPhase("unavailable");}
  };
 
  const revoke=async(grantId:string)=>{
-  if(busy||!ward)return;setPhase("saving");
+  if(busy||!ward)return;setPhase("saving");setStale(false);
   try{
    const r=await fetch("/api/clinical/adt/wards/"+ward+"/staff-grants",{method:"DELETE",credentials:"same-origin",cache:"no-store",redirect:"error",
     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({grantId})});
-   setPhase(r.status===200?"revoked":failure(r.status));
+   // A grant someone else already revoked or changed: the list is reloaded and the banner says so.
+   const code=r.ok?null:await r.clone().json().then((b:{error?:unknown;code?:unknown})=>typeof b?.error==="string"?b.error:typeof b?.code==="string"?b.code:null).catch(()=>null);
+   setPhase(r.status===200?"revoked":await refused(r.status,r.status===409?code??"conflict":code));
    if(r.status===200)await loadGrants();
   }catch{setPhase("unavailable");}
  };
@@ -232,7 +247,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
      </thead>
      <tbody>
       {grants.map(g=><tr key={g.grantId}>
-       <td><strong>{g.staffName}</strong><br/><small className={styles.muted}>{g.staffId.slice(0,8)}</small></td>
+       <td><strong>{g.staffName}</strong></td>
        <td>{g.roleLabel}</td>
        <td>{privLabel(g.privilege)}</td>
        <td>{g.validUntil?showTime(g.validUntil):t.permanent}</td>
@@ -255,7 +270,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void grant();}}>
     <FormSection legend={t.grantSection} columns={2}>
      <StaffPicker id="wa-staff" label={t.staff} lang={lang} required hint={t.staffHint} value={staff} onChange={v=>setStaff(v.trim())}/>
-     <Field label={t.staffName} lang={lang}><input id="wa-staff-name" value={staffName} maxLength={120} autoComplete="off" onChange={e=>setStaffName(e.target.value)} placeholder="e.g. Clarisse Ndongo (RN)"/></Field>
+     <Field label={t.staffName} lang={lang}><input id="wa-staff-name" value={staffName} maxLength={120} autoComplete="off" onChange={e=>setStaffName(e.target.value)} placeholder={t.phStaff}/></Field>
      <Field label={t.privilege} lang={lang} required><select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p} value={p}>{privLabel(p)}</option>)}</select></Field>
      <Field label={t.until} lang={lang}><FacilityDateTimeInput id="wa-until" lang={lang} value={until} onChange={setUntil}/></Field>
     </FormSection>
@@ -265,8 +280,8 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
 
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void create();}}>
     <FormSection legend={t.bedSection} columns={2}>
-     <Field label={t.code} lang={lang} required hint={t.codeHint}><input id="wa-code" value={code} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="e.g. A-109"/></Field>
-     <Field label={t.room} lang={lang}><input id="wa-room" value={room} maxLength={60} autoComplete="off" onChange={e=>setRoom(e.target.value)} placeholder="Bay A / Side Room 3"/></Field>
+     <Field label={t.code} lang={lang} required hint={t.codeHint}><input id="wa-code" value={code} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value.toUpperCase())} placeholder={t.phCode}/></Field>
+     <Field label={t.room} lang={lang}><input id="wa-room" value={room} maxLength={60} autoComplete="off" onChange={e=>setRoom(e.target.value)} placeholder={t.phRoom}/></Field>
     </FormSection>
     <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>
     {createWhy&&<small id="wa-create-why">{createWhy}</small>}
@@ -274,8 +289,8 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
 
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void createWard();}}>
     <FormSection legend={t.newWard} columns={2}>
-     <Field label={t.wardCode} lang={lang} required hint={t.codeHint}><input id="wa-ward-code" value={wardCode} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setWardCode(e.target.value.toUpperCase())} placeholder="e.g. ORTH-1"/></Field>
-     <Field label={t.wardName} lang={lang} required><input id="wa-ward-name" value={wardName} maxLength={120} autoComplete="off" onChange={e=>setWardName(e.target.value)} placeholder="e.g. Orthopaedics Ward"/></Field>
+     <Field label={t.wardCode} lang={lang} required hint={t.codeHint}><input id="wa-ward-code" value={wardCode} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setWardCode(e.target.value.toUpperCase())} placeholder={t.phWardCode}/></Field>
+     <Field label={t.wardName} lang={lang} required><input id="wa-ward-name" value={wardName} maxLength={120} autoComplete="off" onChange={e=>setWardName(e.target.value)} placeholder={t.phWardName}/></Field>
      <Field label={t.wardSpecialty} lang={lang}><select id="wa-ward-spec" value={wardSpecialty} onChange={e=>setWardSpecialty(e.target.value as typeof SPECIALTIES[number])}>{SPECIALTIES.map(sp=><option key={sp} value={sp}>{sp}</option>)}</select></Field>
      <Field label={t.wardFloor} lang={lang}><input id="wa-ward-floor" value={wardFloor} maxLength={40} onChange={e=>setWardFloor(e.target.value)}/></Field>
      <Field label={t.wardWing} lang={lang}><input id="wa-ward-wing" value={wardWing} maxLength={60} onChange={e=>setWardWing(e.target.value)}/></Field>
@@ -285,6 +300,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
    </form>
   </>}
 
+  <StaleBanner lang={lang} show={stale}/>
   <div role="status" aria-live="polite" data-ward-admin-status={phase}>{t[phase]}{created&&phase==="done"&&<span data-created-bed={created}/>}</div>
  </section>;
 }

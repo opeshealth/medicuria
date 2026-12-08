@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {CircleCheck,ClipboardPen,Play} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,styles,toneFor,useFl,useLoad} from "./ui";
-import {call,newKey} from "../../lib/fleet/client";
+import {call} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
 import {enumLabel} from "../../lib/fleet/i18n";
 import type {Cell} from "./Fleet";
@@ -44,7 +44,7 @@ function Body(){
      {(cells.data?.items??[]).map(c=><option key={c.id} value={c.id}>{c.tenantName} · {c.cellKey} · {enumLabel(lang,"cell",c.state)}</option>)}
     </select>
    </Field>}
-   <div className={styles.actions}><ActionButton label={t("ql.start")} icon={Play} busy={busy} reason={startWhy} onClick={()=>act(call("POST",`cells/${cellId}/qualifications`,{key:newKey()}),t("ql.started"))}/></div>
+   <div className={styles.actions}><ActionButton label={t("ql.start")} icon={Play} busy={busy} reason={startWhy} onClick={()=>act(call("POST",`cells/${cellId}/qualifications`,{}),t("ql.started"))}/></div>
    <ActionError failure={fail} onReload={quals.reload}/>
    {msg&&<Notice>{msg}</Notice>}
   </section>
@@ -72,8 +72,8 @@ function Body(){
     <Field id="ql-dt" label={t("ql.detail")} wide><input id="ql-dt" className={styles.input} maxLength={300} value={detail} onChange={e=>setDetail(e.target.value)}/></Field>
    </div>
    <div className={styles.actions}>
-    <ActionButton label={t("ql.record")} icon={ClipboardPen} busy={busy} reason={recordWhy} onClick={()=>open&&act(call("POST",`qualifications/${open.id}/checks`,{body:{checkKey,result,evidenceRef:evidence.trim(),detail:detail.trim()||null},key:newKey()}),t("ql.recorded"))}/>
-    <ActionButton label={t("ql.complete")} icon={CircleCheck} tone="secondary" busy={busy} reason={completeWhy} onClick={()=>open&&act(call("POST",`qualifications/${open.id}/completion`,{body:{expectedVersion:open.version},key:newKey()}),t("ql.completed"))}/>
+    <ActionButton label={t("ql.record")} icon={ClipboardPen} busy={busy} reason={recordWhy} onClick={()=>open&&act(call("POST",`qualifications/${open.id}/checks`,{body:{checkKey,result,evidenceRef:evidence.trim(),detail:detail.trim()||null}}),t("ql.recorded"))}/>
+    <ActionButton label={t("ql.complete")} icon={CircleCheck} tone="secondary" busy={busy} reason={completeWhy} onClick={()=>open&&act(call("POST",`qualifications/${open.id}/completion`,{body:{expectedVersion:open.version}}),t("ql.completed"))}/>
    </div>
   </section>
  </>;

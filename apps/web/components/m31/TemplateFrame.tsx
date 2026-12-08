@@ -1,4 +1,5 @@
 "use client";
+import {pageLang,serverMessage} from "../../lib/clinical/server-message";
 import {LogIn,RefreshCw} from "lucide-react";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -9,6 +10,7 @@ import {STRINGS} from "../../lib/m31/template-designer";
 import {stateWord} from "../reliability/state-words";
 import {StateMessage} from "../dashboards/kit";
 import type {Item,Locale,Strings} from "../../lib/m31/template-designer";
+import {intentCall} from "../../lib/operations/intent-call.mjs";
 
 export class OperationsError extends Error{constructor(code:string,public status:number){super(code);}}
 function csrf(){
@@ -16,7 +18,7 @@ function csrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
-export async function call<T>(path:string,init?:{method:"POST";body:unknown}):Promise<T>{
+export async function call<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise<T>{
  const res=await fetch("/api/operations/proxy/"+path,{method:init?.method||"GET",credentials:"same-origin",cache:"no-store",
   headers:{"Accept":"application/json",...(init?{"Content-Type":"application/json","x-synq-ops-csrf":csrf()}:{})},
   ...(init?{body:JSON.stringify(init.body)}:{})});
@@ -25,7 +27,11 @@ export async function call<T>(path:string,init?:{method:"POST";body:unknown}):Pr
  if(!res.ok)throw new OperationsError(value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable",res.status);
  return value as T;
 }
-export const message=(e:unknown)=>e instanceof Error?e.message.replaceAll("_"," "):"";
+/** `call` with one command id per user intent (SY-13): a retry of the same action and content after a lost or failed answer repeats
+ * the same command, so the service records it once; the id is dropped after a success. Callers put any commandId in the body. */
+export const callOnce:typeof call=intentCall(call,new Map<string,string>());
+/** A refusal as one plain sentence in the screen language (the code stays visible as a support code when it has no sentence). */
+export const message=(e:unknown,lang:string=pageLang())=>e instanceof Error?serverMessage(e.message,lang):"";
 export type LoadState="loading"|"authorized"|"signin"|"forbidden"|"unavailable";
 /** Loads scoped templates and maps failures to the fail-closed states shared by M31-S02 and M31-S03. */
 export function useTemplates(){

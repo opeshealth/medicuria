@@ -128,8 +128,9 @@ export async function revokeWardPrivilegeGrant(request,wardId,options={}){
  if(!v||!exactKeys(v,["grantId"])||!canonical(v.grantId))return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"bed:manage"});
  if(scope.error)return scope.error;
- const r=await safeFetch(scope.origin,"/api/v1/clinical/adt/wards/"+wardId+"/staff-grants/"+v.grantId+"/revoke",scope.staff.bearer,scope.fetcher,
-  {method:"POST",body:{grantId:v.grantId},maxBytes:1024,passthroughStatuses:[404,409]});
+ // The service serves revoke by grant id only (POST /adt/staff-grants/{id}/revoke with an empty body); RLS scopes it to the facility.
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/adt/staff-grants/"+v.grantId+"/revoke",scope.staff.bearer,scope.fetcher,
+  {method:"POST",body:{},maxBytes:1024,passthroughStatuses:[404,409]});
  if(r.status!==200)return upstreamRefusal(r,"ward_grant_unavailable");
  return ok({wardId,grantId:v.grantId,revoked:true,facilityId:scope.staff.facilityId});
 }

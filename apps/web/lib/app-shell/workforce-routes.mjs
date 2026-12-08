@@ -10,7 +10,9 @@ export const roleHomes=Object.freeze({...Object.fromEntries(modules.map(m=>[m.id
 const byHome=new Map(Object.entries(roleHomes).map(([id,path])=>[path,id]));
 // All role-home paths are distinct; the legacy management choice remains a separate home.
 
-const billingSettingsPath="/workforce/billing/settings";
+// Billing settings are the registered screen M19-S08 (Prices and billing setup); the first address still opens them.
+const billingSettingsPath=byId.get("M19-S08")?.route??"/workforce/billing/settings";
+const oldBillingSettingsPath="/workforce/billing/settings";
 export function screenPath(id){const found=byId.get(id);if(!found)throw new Error("Unknown workstation identifier");return found.route;}
 export function screenLabel(id,lang="en"){return byId.get(id)?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
 export function moduleLabel(id,lang="en"){return (id==="SHARED"?catalog.shared:modules.find(m=>m.id===id))?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
@@ -64,8 +66,8 @@ export function billingTabForHref(href){
  const u=new URL(href||"/",ORIGIN);
  const qTab=u.searchParams.get("tab");
  if((qTab==="folios"||qTab==="ledger"||qTab==="expenses"||qTab==="verify")&&(u.pathname.startsWith("/workforce/billing")||u.pathname==="/workforce/revenue/billing"))return qTab;
- if(u.pathname===billingSettingsPath||u.pathname==="/workforce/revenue/billing"&&(u.searchParams.get("screen")==="M19-setup"||u.hash==="#setup"))return "setup";
- const id=screenIdForHref(href);return id?.startsWith("M19-")?id.slice(4):null;
+ if(u.pathname===billingSettingsPath||u.pathname===oldBillingSettingsPath||u.pathname==="/workforce/revenue/billing"&&(u.searchParams.get("screen")==="M19-setup"||u.hash==="#setup"))return "setup";
+ const id=screenIdForHref(href);return id==="M19-S08"?"setup":id?.startsWith("M19-")?id.slice(4):null;
 }
 export function patientTabForHref(href){const id=screenIdForHref(href);return id&&/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(id)?id.slice(4):null;}
 // Health-programme areas were once addressed by an abbreviation. A saved link is an input only: it redirects to the words.
@@ -80,7 +82,7 @@ export function canonicalRedirect(pathname,search){
   const area=params.getAll("area");return local(area.length===1?homePath(area[0]):"/workforce",["area","screen"]);
  }
  // A URL's registered path, not a query selector, chooses the task or work area.
- if((homeArea(pathname)||pathScreenId(pathname)||pathname===billingSettingsPath)&&(params.has("area")||params.has("screen")))return local(pathname,["area","screen"]);
+ if((homeArea(pathname)||pathScreenId(pathname)||pathname===billingSettingsPath||pathname===oldBillingSettingsPath)&&(params.has("area")||params.has("screen")))return local(pathname,["area","screen"]);
  const programme=pathname.match(/^\/workforce\/programmes\/([a-z]+)((?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?)\/?$/);
  if(programme&&Object.hasOwn(programmeAreaPaths,programme[1]))return local("/workforce/programmes/"+programmeAreaPaths[programme[1]]+programme[2],[]);
  // The staff office was once addressed by an abbreviation. A saved link is an input only: it redirects to the words.

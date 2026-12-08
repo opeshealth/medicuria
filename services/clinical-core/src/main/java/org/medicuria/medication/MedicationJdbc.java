@@ -202,10 +202,16 @@ public final class MedicationJdbc extends MedicationSupport {
  }
 
  /** S04 "Authorize reviewed order". basisRevision is the revision the reviewer saw: if the patient has moved on the answer is stale_revision and the reviewer must look again (R01, no stale authorization presented as current). */
- public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,Instant now){
+ /**
+  * S04 "Authorize reviewed order". Drug-drug interactions are screened under the same lock (MedicationInteractions): with no approved interaction content the prescriber must send
+  * interactionAcknowledgement=SCREENING_NOT_CONFIGURED ("not checked"); a finding the content marks OVERRIDE_REQUIRED needs interactionOverrideReasonCode from the content's reviewed list.
+  */
+ public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:authorize");
   if(overrideReason!=null)MedicationModel.reason(overrideReason);
-  String hash=MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason);Target t=target(a,order);UUID patient=t.patient();
+  if(interactionOverride!=null)MedicationModel.reason(interactionOverride);
+  if(interactionAck!=null&&!MedicationInteractions.ACK_NOT_CONFIGURED.equals(interactionAck))throw new SafetyRefused("invalid_request");
+  String hash=MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride);Target t=target(a,order);UUID patient=t.patient();
   return guarded(a,patient,"medication.authorize",command,auth,"medication:authorize",t.evaluator(),(rulesOf,fresh)->c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.authorize",hash);if(prior.isPresent())return prior.get();
@@ -225,6 +231,8 @@ public final class MedicationJdbc extends MedicationSupport {
     if(!g.evaluation().overridable()||!allowed.contains(overrideReason))throw new SafetyRefused("override_not_permitted");
     outcome="OVERRIDDEN";
    }else if(overrideReason!=null)throw new SafetyRefused("override_not_permitted");
+   MedicationInteractions.Screen interactions=MedicationInteractions.screen(c,a,patient,order,h.version());
+   MedicationInteractions.enforce(interactions,a,interactionAck,interactionOverride);
    if(x.highAlert()){
     var checker=SafetySql.one(c,"SELECT checked_by FROM medication_independent_checks WHERE tenant_id=? AND order_id=? AND order_version=?",r->r.getObject(1,UUID.class),a.tenantId(),order,h.version());
     if(checker.isEmpty())throw new SafetyRefused("independent_check_required");
@@ -234,10 +242,11 @@ public final class MedicationJdbc extends MedicationSupport {
    Advance adv=PatientSafetyState.advance(c,a,l,change(order,v,MedicationModel.INPUT_ACTIVE_ORDERS,MedicationModel.ENTITY_TYPE,"ORDERS_CHANGED","M08:authorize",command,auth,now),l.revision(),now);
    insertVersion(c,a,order,v,"AUTHORIZED",command,x,overrideReason,null,now,auth);
    UUID id=recordAssessment(c,a,h,v,command,"AUTHORIZE",g,outcome,"OVERRIDDEN".equals(outcome)?overrideReason:null,adv.safetyRevision(),now,auth);
+   MedicationInteractions.record(c,a,command,order,v,patient,MedicationInteractions.STAGE_PRESCRIBE,interactions,interactionOverride,now,auth);
    SafetySql.exec(c,"UPDATE medication_orders SET current_version=?,status='AUTHORIZED',authorized_by=?,assessed_post_revision=? WHERE tenant_id=? AND order_id=?",v,a.actorId(),adv.safetyRevision(),a.tenantId(),order);
    orderEvent(c,a,order,patient,v,"AUTHORIZED",adv.safetyRevision(),command);
    Map<String,Object> out=orderResult(order,v,"AUTHORIZED",l.revision());
-   out.put("postRevision",adv.safetyRevision());out.put("assessmentId",id.toString());out.put("outcome",outcome);
+   out.put("postRevision",adv.safetyRevision());out.put("assessmentId",id.toString());out.put("outcome",outcome);out.put("interactionScreening",interactions.status());
    return finish(c,a,command,"medication.authorize",hash,auth,patient,out);
   });
  }
@@ -449,6 +458,41 @@ public final class MedicationJdbc extends MedicationSupport {
     out.add(m);
    }
    return out;
+  });
+ }
+
+ // ------------------------------------------------------------------------------------------------ drug-drug interaction screening (MedicationInteractions)
+ /** What screening says about the order as it is now. Display only: authorize and the pharmacy review repeat it under the patient lock. */
+ public Map<String,Object> interactionScreen(TrustedAccessContext a,UUID order){
+  gate.authorizationRef();need(a,"medication:read");
+  return tx(c->{
+   OrderHead h=SafetySql.one(c,HEAD,MedicationSupport::head,a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found"));
+   if(outside(a,h.patientId()))throw new SafetyRefused("not_found");
+   Map<String,Object> m=new LinkedHashMap<>();
+   m.put("orderId",order.toString());m.put("orderVersion",(long)h.version());m.put("orderStatus",h.status());
+   m.putAll(MedicationInteractions.json(MedicationInteractions.screen(c,a,h.patientId(),order,h.version())));
+   m.put("pharmacyReview",MedicationInteractions.latestReview(c,a,order,h.version()));
+   // Governed override reasons of the ACTIVE rule package, so the prescriber picks one instead of typing it; empty when none is approved.
+   m.put("ruleOverrideReasonCodes",MedicationConfig.activeRules(c,a.tenantId()).map(r->r.payload().get("overrideReasonCodes")).filter(List.class::isInstance).orElse(List.of()));
+   return m;
+  });
+ }
+ /** Pharmacy verification before release: the pharmacist screens the AUTHORIZED order version, acknowledges "not configured" or records an override reason; MedicationRelease.issue requires it. */
+ public Map<String,Object> reviewInteractions(TrustedAccessContext a,UUID command,UUID order,int ifVersion,String ack,String overrideReason,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:request");
+  if(overrideReason!=null)MedicationModel.reason(overrideReason);
+  if(ack!=null&&!MedicationInteractions.ACK_NOT_CONFIGURED.equals(ack))throw new SafetyRefused("invalid_request");
+  String hash=MedicationModel.fingerprint(order,ifVersion,ack,overrideReason);UUID patient=patientOf(a,order);
+  return guarded(a,patient,"medication.interaction.review",command,auth,"medication:release:request",c->{
+   PatientSafetyState.lock(c,a,patient);
+   var prior=replay(c,a,command,"medication.interaction.review",hash);if(prior.isPresent())return prior.get();
+   OrderHead h=lockOrder(c,a,order);
+   if(!"AUTHORIZED".equals(h.status()))throw new SafetyRefused("order_not_active");
+   if(h.version()!=ifVersion)throw new SafetyRefused("stale_version");
+   var s=MedicationInteractions.screen(c,a,patient,order,h.version());
+   MedicationInteractions.enforce(s,a,ack,overrideReason);
+   UUID id=MedicationInteractions.record(c,a,command,order,h.version(),patient,MedicationInteractions.STAGE_PHARMACY,s,overrideReason,now,auth);
+   return finish(c,a,command,"medication.interaction.review",hash,auth,patient,map("screenId",id.toString(),"orderId",order.toString(),"orderVersion",(long)h.version(),"status",s.status()));
   });
  }
 

@@ -47,6 +47,22 @@ class PharmacyGateTest {
   assertThrows(IllegalStateException.class,()->HttpReleaseAuthority.config(Map.of(B,"https://cc.synthetic.test",T,"https://i.test/t",I,"c",S,SECRET)::get),"half configured stops startup");
   assertThrows(IllegalStateException.class,()->HttpReleaseAuthority.config(Map.of(B,"https://cc.synthetic.test",A,"aud",T,"https://i.test/t",I,"c",S,"short")::get),"short secret");
  }
+ @Test void m08InteractionRefusalsPassThroughUnchanged(){
+  var json=tools.jackson.databind.json.JsonMapper.builder().build();
+  for(String code:new String[]{"interaction_review_required","interaction_contraindicated"}){
+   var e=HttpReleaseAuthority.failure(new HttpReleaseAuthority.Reply(409,json.createObjectNode().put("code",code)));
+   assertEquals(code,assertInstanceOf(Violation.class,e).code(),code);
+  }
+  assertEquals("release_refused",assertInstanceOf(Violation.class,HttpReleaseAuthority.failure(new HttpReleaseAuthority.Reply(409,json.createObjectNode().put("code","Not A Code")))).code());
+ }
+ @Test void theStuckInReleaseWaitIsAGovernedWholeNumberOfHours(){
+  ConfigService.validate("STATISTICS",Map.of("hours",24));ConfigService.validate("STATISTICS",Map.of("hours",720));
+  for(Object bad:new Object[]{0,721,-1,"24",1.5})assertEquals("invalid_configuration",assertThrows(Violation.class,()->ConfigService.validate("STATISTICS",Map.of("hours",bad))).code(),String.valueOf(bad));
+  assertThrows(Violation.class,()->ConfigService.validate("STATISTICS",Map.of("hours",24,"codes",java.util.List.of("A1"))));
+  assertEquals(24,StatisticsService.DEFAULT_RELEASE_WAIT_HOURS,"the documented default until the hospital approves its own value");
+  assertEquals(168,StatisticsService.DEFAULT_MOVEMENT_WAIT_HOURS,"movements awaiting decision: the documented seven-day default until the hospital approves its own value");
+  assertTrue(ConfigService.STATISTICS_KEYS.contains(StatisticsService.MOVEMENT_WAIT_HOURS),"the movement wait is a governed statistics key");
+ }
  @Test void commandIdIsStablePerDispenseAndOperation(){
   UUID d=UUID.randomUUID();
   assertEquals(ReleaseAuthority.commandId(d,"consume"),ReleaseAuthority.commandId(d,"consume"));

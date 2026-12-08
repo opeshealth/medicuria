@@ -108,7 +108,7 @@ test("the route file is POST-only and the M03-S02 screen is a bedside intake wit
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register;
  assert.ok(canon.some(s=>s.id==="M03-S02"&&s.name==="Emergency intake"));
  const ui=read("apps/web/components/triage/EmergencyIntakeWorkbench.tsx");
- for(const marker of ["Français",'aria-live="polite"','role="status"',"htmlFor=","lang={lang}","/api/clinical/triage/emergency-intake","crypto.randomUUID()","Admission en urgence",
+ for(const marker of ["Français",'aria-live="polite"','role="status"',"htmlFor=","lang={lang}","/api/clinical/triage/emergency-intake","uuidV4()","Admission en urgence",
   'submit:"Register emergency arrival"',"Enregistrer l’arrivée en urgence",'screenPath("M03-S03")',"resultRef.current?.focus()","errorRef.current?.focus()","styles.primary"]) assert.ok(ui.includes(marker),marker);
  assert.ok(!/synthetic|certified|engineering|demo|not integrated|pas encore intégré/i.test(ui),"no engineering or demo wording on a production screen");
  assert.ok(!/disabled aria-disabled|ei-disp|openEncounter|ei-blocked/.test(ui),"no dead encounter or disposition controls");

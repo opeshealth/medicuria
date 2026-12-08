@@ -93,9 +93,10 @@ final class MedicationHttpPgIntegrationTest {
    var d=call("POST",O,tok("DOC"),draft(p));assertEquals(201,d.statusCode(),d.body());String order=field(d.body(),"orderId");long rev=rev(p);
    assertEquals(404,call("GET",O+"/"+order,tok("VIEW"),null).statusCode(),"outside the care scope");cared.add(p);
    var stale=call("POST",O+"/"+order+"/authorize",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"ifVersion\":1,\"basisRevision\":"+(rev+5)+"}");assertEquals(412,stale.statusCode(),stale.body());assertTrue(stale.body().contains("stale_revision"));
-   var ok=call("POST",O+"/"+order+"/authorize",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"ifVersion\":1,\"basisRevision\":"+rev+"}");assertEquals(200,ok.statusCode(),ok.body());assertEquals("AUTHORIZED",field(ok.body(),"status"));
+   var ok=call("POST",O+"/"+order+"/authorize",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"ifVersion\":1,\"basisRevision\":"+rev+",\"interactionAcknowledgement\":\"SCREENING_NOT_CONFIGURED\"}");assertEquals(200,ok.statusCode(),ok.body());assertEquals("AUTHORIZED",field(ok.body(),"status"));
    var detail=call("GET",O+"/"+order,tok("VIEW"),null);assertEquals(200,detail.statusCode(),detail.body());assertTrue(detail.body().contains("\"resourceType\":\"MedicationRequest\""),detail.body());
    var list=call("GET","/api/v1/medication/worklists/orders",tok("VIEW"),null);assertTrue(list.body().contains(order),list.body());
+   var review=call("POST",O+"/"+order+"/interaction-reviews",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"ifVersion\":2,\"acknowledgement\":\"SCREENING_NOT_CONFIGURED\"}");assertEquals(201,review.statusCode(),review.body());
    String dispense=UUID.randomUUID().toString();
    var issue=call("POST",O+"/"+order+"/release-tickets",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"dispenseId\":\""+dispense+"\",\"orderVersion\":2,\"patientId\":\""+p+"\",\"reservationDigest\":\""+DIGEST+"\",\"proposedQuantity\":"+q("1")+"}");assertEquals(201,issue.statusCode(),issue.body());assertEquals(DIGEST,field(issue.body(),"reservationDigest"),"contract 4.1 returns the digest");
    String ticket=field(issue.body(),"ticketId");

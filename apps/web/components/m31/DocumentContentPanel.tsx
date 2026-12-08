@@ -1,4 +1,6 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {Save} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -47,7 +49,7 @@ export function DocumentContentPanel(){
  const save=async()=>{
   if(!content||busy)return;
   const mine=epoch.current,body={values,language,expectedVersion:content.itemVersion},key=JSON.stringify(body);
-  if(attempt.current?.key!==key)attempt.current={key,commandId:crypto.randomUUID()};
+  if(attempt.current?.key!==key)attempt.current={key,commandId:uuidV4()};
   setBusy(true);setNotice("");
   try{
    const saved=await call<Content>("M31/documents/"+content.itemId+"/content",{method:"POST",body:{...body,commandId:attempt.current.commandId}});
@@ -64,7 +66,7 @@ export function DocumentContentPanel(){
   <div className={styles.opsToolbar}>
    <label className={styles.opsField}><span>{t.contentDocuments}</span>
     <select value={selected} disabled={busy} onFocus={list} onChange={e=>open(e.target.value)}><option value="">{t.select}</option>
-     {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(r.status??"").replace(/_/g," ").toLowerCase())}</option>)}</select></label>
+     {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||stateLabel(r.status,locale)}</option>)}</select></label>
   </div>
   {listFailure&&<UnreadList failure={listFailure} reading={false}/>}
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>

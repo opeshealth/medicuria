@@ -95,7 +95,7 @@ test("EN and FR cover the same keys, and every value is filled",()=>{
  assert.notEqual(dict.fr.s04,dict.en.s04);
  assert.equal(detectLang(null,"fr-CM"),"fr");assert.equal(detectLang("en","fr-CM"),"en");
  assert.equal(label("fr","st","HELD"),"Suspendue");
- assert.equal(errorText("en","no_such_code"),"no such code");
+ assert.match(errorText("en","no_such_code"),/support code: no_such_code\)$/);assert.doesNotMatch(errorText("fr","no_such_code"),/no such code/);assert.equal(label("en","st","SOME_NEW_STATE"),"Some new state");
 });
 test("the prescriber sees the dispensing status, the confirmed handover time and the quantity handed over",()=>{
  const src=read("apps/web/components/medication/MedicationWorkbench.tsx"),table=src.slice(src.indexOf("const fulfilTable="),src.indexOf("const orderPicker="));

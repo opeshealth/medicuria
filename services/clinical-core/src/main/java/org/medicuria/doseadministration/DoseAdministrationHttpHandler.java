@@ -29,6 +29,10 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/medication-administration-policies               maker: propose a DRAFT policy (medication:policy:propose)
  *   GET  /api/v1/clinical/medication-administration-policies/{v}           checker reads a DRAFT before deciding (medication:policy:approve)
  *   POST /api/v1/clinical/medication-administration-policies/{v}/approve   checker, a different actor (medication:policy:approve)
+ *   GET  /api/v1/clinical/medication-witness-requests                      "doses awaiting my witness": other people's valid checks that need a second person (medication:witness)
+ *   GET  /api/v1/clinical/medication-dose-checks/{checkId}/witness          the checker's own check: has it been witnessed yet (medication:check)
+ *   GET  /api/v1/clinical/medication-administrations/{doseId}/correction-witnesses   unused CORRECTION attestations by other people (medication:correct)
+ *   GET  /api/v1/clinical/medication-administration-pick-lists             identity methods and reason codes of the ACTIVE policy, with their reviewed wording (medication:read)
  */
 public final class DoseAdministrationHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
@@ -37,7 +41,10 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
  /** Staff worklist (dashboard): doses due or overdue in the caller's care scope. The only M09 route that takes a query: page and size, each at most once. */
  static final String WORKLIST="/api/v1/clinical/medication-administration-worklist";
  private static final Pattern WORKLIST_QUERY=Pattern.compile("^(?:page=(0|[1-9][0-9]{0,3})(?:&size=([1-9][0-9]?|100))?|size=([1-9][0-9]?|100))$");
- public static boolean handles(String rawPath){return rawPath!=null&&(ROUTE.matcher(rawPath).matches()||WORKLIST.equals(rawPath));}
+ static final String WITNESS_REQUESTS="/api/v1/clinical/medication-witness-requests",PICK_LISTS="/api/v1/clinical/medication-administration-pick-lists";
+ private static final Pattern CHECK_WITNESS=Pattern.compile("^/api/v1/clinical/medication-dose-checks/("+U+")/witness$"),CORRECTION_WITNESSES=Pattern.compile("^/api/v1/clinical/medication-administrations/("+U+")/correction-witnesses$");
+ private static boolean extra(String p){return WITNESS_REQUESTS.equals(p)||PICK_LISTS.equals(p)||CHECK_WITNESS.matcher(p).matches()||CORRECTION_WITNESSES.matcher(p).matches();}
+ public static boolean handles(String rawPath){return rawPath!=null&&(ROUTE.matcher(rawPath).matches()||WORKLIST.equals(rawPath)||extra(rawPath));}
  private static final int MAX_BODY=8192;
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final ModuleGate gate;private final DoseAdministrationPorts ports;
  public DoseAdministrationHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,ModuleGate gate,DoseAdministrationPorts ports){
@@ -90,10 +97,18 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
     if(q.group(1)!=null)page=Integer.parseInt(q.group(1));
     String sz=q.group(2)!=null?q.group(2):q.group(3);if(sz!=null)size=Integer.parseInt(sz);
    }
-   var m=ROUTE.matcher(worklist?"/api/v1/clinical/medication-dose-checks":uri.getRawPath());
+   String path=uri.getRawPath();boolean other=extra(path);
+   if(other&&uri.getRawQuery()!=null){send(x,404,problem(404,"not_found"),rid);return;}
+   var m=ROUTE.matcher(worklist||other?"/api/v1/clinical/medication-dose-checks":path);
    if(!m.matches()){send(x,404,problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod(),kind;UUID id=null;
-   if(worklist)kind=method.equals("GET")?"worklist":"";
+   if(other){
+    var cw=CHECK_WITNESS.matcher(path);var cr=CORRECTION_WITNESSES.matcher(path);
+    String k=WITNESS_REQUESTS.equals(path)?"witness-requests":PICK_LISTS.equals(path)?"pick-lists":cw.matches()?"check-witness":"correction-witnesses";
+    if(cw.matches())id=UUID.fromString(cw.group(1));else if(cr.matches())id=UUID.fromString(cr.group(1));
+    kind=method.equals("GET")?k:"";
+   }
+   else if(worklist)kind=method.equals("GET")?"worklist":"";
    else if(m.group(5)!=null){kind=m.group(6)!=null&&m.group(7)==null?(method.equals("GET")?"policy-draft":""):!method.equals("POST")?"":m.group(6)==null?"policy-propose":"policy-approve";}
    else if(m.group(1)!=null){id=UUID.fromString(m.group(1));kind=method.equals("GET")?"mar":"";}
    else if(m.group(2)!=null){kind=method.equals("POST")?m.group(2):"";}
@@ -125,6 +140,10 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
    try{
     switch(kind){
      case "worklist"->send(x,200,SafetyJson.render(svc.worklist(a,page,size,now)),rid);
+     case "witness-requests"->send(x,200,SafetyJson.render(svc.witnessRequests(a,now)),rid);
+     case "pick-lists"->send(x,200,SafetyJson.render(svc.pickLists(a,now)),rid);
+     case "check-witness"->send(x,200,SafetyJson.render(svc.checkWitness(a,id,now)),rid);
+     case "correction-witnesses"->send(x,200,SafetyJson.render(svc.correctionWitnesses(a,id,now)),rid);
      case "mar"->send(x,200,SafetyJson.render(svc.administrationRecord(a,id,now)),rid);
      case "history"->send(x,200,SafetyJson.render(svc.history(a,id,now)),rid);
      case "fhir"->send(x,200,SafetyJson.render(svc.fhir(a,id,now)),rid);

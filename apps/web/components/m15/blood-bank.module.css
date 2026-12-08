@@ -6,5 +6,9 @@
 .line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:var(--space-3)}
 .checks{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-5);margin:0;padding:0;list-style:none}
 .checks li{display:flex;align-items:center;gap:var(--space-2)}
+/* Reaction signs: one checkbox per line, at least a 44px target, as many columns as fit. */
+.signs{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:var(--space-1) var(--space-4)}
+.signs label{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);color:var(--text)}
+.signs input{flex:none}
 .reject{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3);max-width:var(--content-reading-max)}
 @media(max-width:767px){.line{grid-template-columns:minmax(0,1fr)}}

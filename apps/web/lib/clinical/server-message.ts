@@ -36,7 +36,7 @@ const KNOWN:Record<string,Pair>={
  workforce_shift_inactive:p("No active shift for this workspace. Check your shift with the person who manages your roster.","Aucune période de travail active pour cet espace. Vérifiez votre planning auprès de votre responsable."),
  module_not_authorized:p("This module is switched off on this deployment. An administrator must turn it on.","Ce module est désactivé sur ce déploiement. Un administrateur doit l’activer."),
  cell_not_integrated:NOT_SET_UP,
- stale_revision:CHANGED,stale_version:CHANGED,revision_conflict:CHANGED,version_conflict:CHANGED,
+ stale_revision:CHANGED,stale_version:CHANGED,revision_conflict:CHANGED,version_conflict:CHANGED,conflict:CHANGED,concurrent_modification:CHANGED,expected_version_mismatch:CHANGED,
  financial_clearance_required:p("Discharge blocked: settle the patient's outstanding hospital balance or obtain an approved credit or exemption first.","Sortie bloquée : réglez d’abord le solde hospitalier du patient ou obtenez un crédit ou une exonération approuvé."),
 };
 
@@ -45,7 +45,7 @@ const SUPPORT_CODE=/^[a-z0-9_.-]{1,80}$/i;
 /** True when this code has its own plain sentence (not the general one). */
 export function isKnownServerCode(code:unknown):boolean{
  if(typeof code!=="string")return false;
- return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error|_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(code);
+ return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error|_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
 }
 
 /** One plain sentence for a server refusal code, in the language of the screen. */
@@ -54,6 +54,8 @@ export function serverMessage(code:unknown,lang:string):string{
  const c=typeof code==="string"?code.trim():"";
  if(c&&Object.hasOwn(KNOWN,c))return KNOWN[c][l];
  if(/(_not_configured|_not_deployed)$/.test(c))return NOT_SET_UP[l];
+ // Audit SY-14: any version or revision conflict says to reload and check, never a bare refusal.
+ if(/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(c))return CHANGED[l];
  if(/_protocol_error$/.test(c))return NO_ANSWER[l];
  if(/(_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(c))return NOT_REACHED[l];
  const shown=SUPPORT_CODE.test(c)?c:"unknown";
@@ -61,6 +63,9 @@ export function serverMessage(code:unknown,lang:string):string{
   ?"La demande n’a pas été acceptée. Vérifiez le dossier avant de réessayer. (code d’assistance : "+shown+")"
   :"The request was not accepted. Check the record before trying again. (support code: "+shown+")";
 }
+
+/** The language the page is shown in: the shell keeps html[lang] in step with its language switch. Only for helpers that are given no language. */
+export function pageLang():Lang{return typeof document!=="undefined"&&document.documentElement.lang==="fr"?"fr":"en";}
 
 /**
  * Plain names for record states the server returns as codes (ACTIVE, DRAFT, HANDED_OVER …). These are word-for-word names of

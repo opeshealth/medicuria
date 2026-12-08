@@ -17,13 +17,13 @@ test("patient sign-out is a POST from this site only and expires only the patien
  const refuse=route.indexOf('send({error:"csrf_denied"},403)'),clear=route.indexOf("response.cookies.set(");
  assert.ok(refuse>0&&clear>refuse);
  assert.match(route,/!opsCheckOrigin\(request,config\)\|\|request\.headers\.get\("x-requested-with"\)!=="synq-m18-patient"/);
- assert.match(route,/response\.cookies\.set\(cookieName,"",\{\.\.\.opsCookieDefaults,maxAge:0\}\)/);
+ assert.match(route,/response\.cookies\.set\(cookieName,"",opsCookieOptions\(\{maxAge:0\}\)\)/);
  assert.equal(route.match(/cookies\.set\(/g).length,1,"staff cookies are not touched");
  assert.match(route,/patientCookieName\(\)/);
  assert.match(route,/"Cache-Control":"no-store"/);
  assert.ok(!/redirect|searchParams|fetch\(/.test(route),"no redirect target, no query input, no outbound call");
  // The cookie is expired with the same attributes it was set with.
- assert.match(read("apps/web/app/api/operations/auth/callback/route.ts"),/landing\.cookies\.set\(cookieName,portal\.token,\{\.\.\.opsCookieDefaults,maxAge\}\)/);
+ assert.match(read("apps/web/app/api/operations/auth/callback/route.ts"),/landing\.cookies\.set\(cookieName,portal\.token,opsCookieOptions\(\{maxAge\}\)\)/);
  // The same header the patient routes demand for every change.
  assert.match(read("apps/web/app/api/m18/patient/[...segments]/route.ts"),/"x-requested-with"\)!=="synq-m18-patient"/);
 });

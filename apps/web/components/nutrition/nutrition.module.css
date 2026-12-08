@@ -3,7 +3,7 @@
 .root{
  background:var(--canvas);color:var(--text);font-size:var(--type-body);line-height:1.5;overflow-wrap:anywhere}
 .shell{max-width:1440px;margin:0}
-.skip{position:absolute;left:-9999px;top:0;background:var(--surface);color:var(--link);padding:var(--space-3);z-index:30;border:2px solid var(--action)}
+.skip{position:absolute;left:-9999px;top:0;background:var(--surface);color:var(--link);padding:var(--space-3);z-index:var(--layer-skip);border:2px solid var(--action)}
 .skip:focus{left:12px;top:12px}
 .header{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-5);align-items:flex-start;justify-content:space-between;margin-bottom:var(--space-4)}
 .headerText{flex:1 1 320px;min-width:0}

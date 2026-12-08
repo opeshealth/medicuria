@@ -8,10 +8,10 @@ const registered=JSON.parse(readFileSync(new URL("../../../../registers/canonica
 const modules=catalog.groups.flatMap(group=>group.modules);
 const screens=[...catalog.shared.screens,...modules.flatMap(module=>module.screens)];
 
-test("canonical shell exposes exactly 258 module and 12 shared screens",()=>{
+test("canonical shell exposes exactly 260 module and 12 shared screens",()=>{
  assert.equal(catalog.shared.screens.length,12);
- assert.equal(modules.flatMap(module=>module.screens).length,258);
- assert.equal(screens.length,270);
+ assert.equal(modules.flatMap(module=>module.screens).length,260);
+ assert.equal(screens.length,272);
 });
 test("screen IDs and routes are globally unique",()=>{
  for(const key of ["id","route"]){

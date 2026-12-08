@@ -2,7 +2,7 @@
 import {Check,Save,Send,X} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,humanize,styles,toneFor,useAn,useLoad} from "./ui";
-import {call,newKey} from "../../lib/analytics/client";
+import {call} from "../../lib/analytics/client";
 import type {Failure,Page} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
 
@@ -36,16 +36,16 @@ export default function Governance(){
  };
  const parsed=parseDefinition(definition);
  const metricWhy=!KEY.test(mKey)||!mEn.trim()||!mFr.trim()||!mDomain||!unit||!from?t("disabled.input"):!num(minCell,1,1000)?t("gv.minCellBounds"):!parsed?t("gv.definitionInvalid"):null;
- const createMetric=()=>act(call("POST","metrics",{body:{metricKey:mKey,nameEn:mEn.trim(),nameFr:mFr.trim(),domain:mDomain,unit,minCell:Number(minCell),effectiveFrom:from,definition:parsed},key:newKey()}),t("gv.drafted"));
+ const createMetric=()=>act(call("POST","metrics",{body:{metricKey:mKey,nameEn:mEn.trim(),nameFr:mFr.trim(),domain:mDomain,unit,minCell:Number(minCell),effectiveFrom:from,definition:parsed}}),t("gv.drafted"));
  const keyList=keys.split(",").map(x=>x.trim()).filter(Boolean);
  const reportWhy=!KEY.test(rKey)||!rEn.trim()||!rFr.trim()||keyList.length<1||keyList.length>20||keyList.some(k=>!KEY.test(k))||!perm.trim()?t("disabled.input"):!num(maxDays,1,800)?t("gv.maxDaysBounds"):null;
- const createReport=()=>act(call("POST","reports",{body:{reportKey:rKey,nameEn:rEn.trim(),nameFr:rFr.trim(),metricKeys:keyList,maxPeriodDays:Number(maxDays),requiredPermission:perm.trim()},key:newKey()}),t("gv.drafted"));
+ const createReport=()=>act(call("POST","reports",{body:{reportKey:rKey,nameEn:rEn.trim(),nameFr:rFr.trim(),metricKeys:keyList,maxPeriodDays:Number(maxDays),requiredPermission:perm.trim()}}),t("gv.drafted"));
  const scheduleWhy=!schedule?t("disabled.select"):!num(every,15,44640)||!num(lookback,1,800)?t("gv.scheduleBounds"):null;
- const saveSchedule=()=>act(call("POST",`reports/${schedule}/schedule`,{body:{everyMinutes:Number(every),lookbackDays:Number(lookback)},key:newKey()}),t("gv.scheduled"));
+ const saveSchedule=()=>act(call("POST",`reports/${schedule}/schedule`,{body:{everyMinutes:Number(every),lookbackDays:Number(lookback)}}),t("gv.scheduled"));
  const decide=()=>{
   if(!pending)return;
   const path=pending.kind==="metric"?`metrics/${pending.id}/decision`:`reports/${pending.id}/decision`;
-  return act(call("POST",path,{body:{expectedVersion:pending.version,approve:pending.approve,note:pending.approve?undefined:note.trim()},key:newKey()}),pending.approve?t("gv.approved"):t("gv.rejected"));
+  return act(call("POST",path,{body:{expectedVersion:pending.version,approve:pending.approve,note:pending.approve?undefined:note.trim()}}),pending.approve?t("gv.approved"):t("gv.rejected"));
  };
  const nm=(x:{nameEn:string;nameFr:string})=>lang==="fr"?x.nameFr:x.nameEn;
  const decisions=(kind:"metric"|"report",x:{id:string;version:number;status:string},label:string)=>x.status==="DRAFT"&&<span className={styles.actions}>

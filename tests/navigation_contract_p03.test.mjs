@@ -5,10 +5,12 @@ import {resolveScreenId,isNavigableStatus} from "../apps/web/lib/app-shell/navig
 const read=p=>readFileSync(p,"utf8");
 const catalog=JSON.parse(read("apps/web/lib/app-shell/catalog.json"));
 const screens=[...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))];
-test("261 screen IDs have 261 stable and distinct navigation destinations",()=>{
- assert.equal(screens.length,261);
- assert.equal(new Set(screens.map(s=>s.id)).size,261);
- assert.equal(new Set(screens.map(s=>s.route)).size,261);
+// 261 canonical screens plus the later registered ones (M19-S08, M20-S07 and the screens the registers added since): 272 in all.
+const TOTAL=272;
+test("every screen ID has its own stable and distinct navigation destination",()=>{
+ assert.equal(screens.length,TOTAL);
+ assert.equal(new Set(screens.map(s=>s.id)).size,TOTAL);
+ assert.equal(new Set(screens.map(s=>s.route)).size,TOTAL);
  for(const s of screens)assert.equal(resolveScreenId(catalog,s.route),s.id,s.id+" -> "+s.route);
 });
 test("all M18 portal task deep links are distinct, valid and patient-data-free",()=>{
@@ -49,11 +51,11 @@ test("the source uses URL/history and immutable route tasks, not path-only guess
  assert.ok(m19.includes("popstate")&&m19.includes("window.history.pushState"));
 });
 
-test("operational runtime map reconciles all 261 distinct task destinations with catalog",()=>{
+test("operational runtime map reconciles every distinct task destination with the catalog",()=>{
  const map=JSON.parse(read("registers/navigation-runtime-map-v1.json"));
- assert.equal(map.expectedCount,261);
+ assert.equal(map.expectedCount,TOTAL);
  assert.equal(map.verifiedCount,0);
- assert.equal(map.entries.length,261);
+ assert.equal(map.entries.length,TOTAL);
  assert.deepEqual(new Set(map.entries.map(x=>x.screenId)),new Set(screens.map(x=>x.id)));
  for(const row of map.entries){
   const entry=screens.find(x=>x.id===row.screenId);

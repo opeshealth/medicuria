@@ -1,4 +1,3 @@
-import type {Metadata} from "next";
 import {cookies} from "next/headers";
 import {CheckIn} from "../../components/check-in/CheckIn";
 import {Logo} from "../../components/brand/Brand";
@@ -6,9 +5,10 @@ import {requestLanguage} from "../../lib/app-shell/request-language";
 import {patientCookieName} from "../../lib/m18/patient-policy";
 import {pointToken} from "../../lib/check-in/return.mjs";
 import styles from "../../components/check-in/check-in.module.css";
+import {bilingualTitle} from "../../lib/app-shell/page-title";
 
 export const dynamic="force-dynamic";
-export const metadata:Metadata={title:"Check-in · Medicuria",robots:{index:false,follow:false},referrer:"no-referrer"};
+export const generateMetadata=bilingualTitle("Check-in · Medicuria","Enregistrement · Medicuria",{robots:{index:false,follow:false},referrer:"no-referrer"});
 
 /** Opened by scanning a consultation point's QR. Public: it holds no patient data and no point data until a signed-in request succeeds. */
 export default async function CheckInPage({searchParams}:{searchParams:Promise<{point?:string|string[];lang?:string|string[]}>}){

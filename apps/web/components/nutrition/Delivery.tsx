@@ -1,10 +1,13 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {useRef,useState} from "react";
-import {call,newKey} from "../../lib/nutrition/client";
+import {call,keyFor,settle,newKey} from "../../lib/nutrition/client";
 import type {AwaitingMeal,Failure,Incident,Page,Tray} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
+import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
+import {NutritionPrintPreview} from "./PrintPreview";
 import {CheckCheck,CircleArrowUp,CircleCheck,ClipboardCheck,PackageCheck,PackagePlus,TriangleAlert,Truck,Undo2} from "lucide-react";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useStaffLabel} from "./ui";
+import {ActionButton,M26,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useStaffLabel} from "./ui";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Tab="trays"|"load"|"incidents";
@@ -25,6 +28,10 @@ function Inner(){
  const [incStatus,setIncStatus]=useState("");
  const [incPage,setIncPage]=useState(0);
  const [incForm,setIncForm]=useState<Record<string,string>>({});
+ // R-W6-02: escalation targets come from the hospital's list (nutrition settings), never typed.
+ const [incRole,setIncRole]=useState<Record<string,string>>({});
+ const roles=useFacilityCodes("/api/nutrition/proxy/facility-settings","incident_escalation_roles",[],lang,c=>stateLabel(c,lang));
+ const roleName=(code:string|null|undefined)=>code?roles.find(r=>r.code===code)?.label??stateLabel(code,lang):"";
  const loadKey=useRef(newKey());
 
  const trays=useLoad<Page<Tray>>(signal=>call("GET","trays",{signal,query:{ward:ward.trim().toUpperCase()||undefined,status:status||undefined,page,size:25}}),[ward,status,page]);
@@ -42,7 +49,10 @@ function Inner(){
   if(!r.ok){setFailure(r);refreshAll();return;}
   setDone(t("dl.done"));after?.(r.data);refreshAll();
  }
- const step=(path:string,extra?:object)=>run<Tray>(()=>call("POST",`trays/${tray!.id}/${path}`,{body:{expectedVersion:tray!.version,...extra},key:newKey()}));
+ /** Sends a command under one key per intent: a retry after a lost answer reuses it; any answer from the service settles it. */
+ const once=<T,>(intent:string,send:(key:string)=>Promise<import("../../lib/nutrition/client").Result<T>>)=>async()=>{const r=await send(keyFor(intent));settle(intent,r.status);return r;};
+ const step=(path:string,extra?:object)=>{const body={expectedVersion:tray!.version,...extra};
+  return run<Tray>(once(`tray|${tray!.id}|${path}|${JSON.stringify(body)}`,key=>call("POST",`trays/${tray!.id}/${path}`,{body,key})));};
  const why=(allowed:string[]):string|null=>!tray?t("disabled.select"):allowed.includes(tray.status)?null:t("disabled.status",{status:enumLabel(lang,"tray",tray.status)});
  const loadReason=!load.meal?t("disabled.select"):!/^[A-Z0-9_-]{3,40}$/.test(load.code.trim().toUpperCase())?t("err.malformed_request"):null;
  const deliverReason=why(["IN_TRANSIT"])??(!UUID.test(scan.ref.trim())?t("err.identity_confirmation_required"):null);
@@ -94,9 +104,9 @@ function Inner(){
       <dt>{t("common.version")}</dt><dd>{tray.version}</dd>
      </dl>
      <div className={styles.actions}>
-      <ActionButton icon={Truck} label={t("dl.dispatch")} onClick={()=>void step("dispatch")} reason={why(["LOADED"])} busy={busy}/>
-      <ActionButton icon={CheckCheck} label={t("dl.acknowledge")} tone="secondary" onClick={()=>void step("acknowledge")} reason={why(["DELIVERED"])} busy={busy}/>
-      <ActionButton icon={Undo2} label={t("dl.return")} tone="secondary" onClick={()=>void step("return")} reason={why(["LOADED","IN_TRANSIT","EXCEPTION"])} busy={busy}/>
+      <ActionButton icon={Truck} label={t("dl.dispatch")} need={M26.deliveryRecord} onClick={()=>void step("dispatch")} reason={why(["LOADED"])} busy={busy}/>
+      <ActionButton icon={CheckCheck} label={t("dl.acknowledge")} tone="secondary" need={M26.ackRecord} onClick={()=>void step("acknowledge")} reason={why(["DELIVERED"])} busy={busy}/>
+      <ActionButton icon={Undo2} label={t("dl.return")} tone="secondary" need={M26.deliveryRecord} onClick={()=>void step("return")} reason={why(["LOADED","IN_TRANSIT","EXCEPTION"])} busy={busy}/>
      </div>
      <h3>{t("dl.deliver")}</h3>
      <p className={styles.actionNote}>{t("dl.identityWarning")}</p>
@@ -106,7 +116,7 @@ function Inner(){
        <Field id="dl-method" label={t("dl.method")}><select id="dl-method" className={styles.input} value={scan.method} onChange={e=>setScan({...scan,method:e.target.value})}>
         {["WRISTBAND_SCAN","DUAL_VERBAL"].map(m=><option key={m} value={m}>{enumLabel(lang,"identity",m)}</option>)}</select></Field>
       </div>
-      <div className={styles.actions}><ActionButton icon={PackageCheck} label={t("dl.deliver")} onClick={()=>void step("deliver",{scannedPatientRef:scan.ref.trim(),identityMethod:scan.method})} reason={deliverReason} busy={busy}/></div>
+      <div className={styles.actions}><ActionButton icon={PackageCheck} label={t("dl.deliver")} need={M26.deliveryRecord} onClick={()=>void step("deliver",{scannedPatientRef:scan.ref.trim(),identityMethod:scan.method})} reason={deliverReason} busy={busy}/></div>
      </form>
      <h3>{t("dl.exception")}</h3>
      <form onSubmit={e=>{e.preventDefault();void step("exceptions",{incidentType:exc.type,severity:exc.severity,description:exc.description.trim()});}} noValidate>
@@ -117,13 +127,14 @@ function Inner(){
         {["LOW","MEDIUM","HIGH","CRITICAL"].map(x=><option key={x} value={x}>{enumLabel(lang,"severity",x)}</option>)}</select></Field>
        <Field id="dx-desc" label={t("dl.description")} wide><textarea id="dx-desc" className={styles.input} maxLength={500} value={exc.description} onChange={e=>setExc({...exc,description:e.target.value})}/></Field>
       </div>
-      <div className={styles.actions}><ActionButton icon={TriangleAlert} label={t("dl.exception")} tone="danger" onClick={()=>void step("exceptions",{incidentType:exc.type,severity:exc.severity,description:exc.description.trim()})} reason={excReason} busy={busy}/></div>
+      <div className={styles.actions}><ActionButton icon={TriangleAlert} label={t("dl.exception")} tone="danger" need={M26.deliveryRecord} onClick={()=>void step("exceptions",{incidentType:exc.type,severity:exc.severity,description:exc.description.trim()})} reason={excReason} busy={busy}/></div>
      </form>
      {(tray.incidents??[]).length>0&&<><h3>{t("dl.incidents")}</h3><ul className={styles.list}>{tray.incidents!.map(i=><li key={i.id} className={styles.card}>
       <Badge tone={toneFor(i.severity)}>{enumLabel(lang,"severity",i.severity)}</Badge> <Badge tone={toneFor(i.status)}>{enumLabel(lang,"incident",i.status)}</Badge> {enumLabel(lang,"incidentType",i.incidentType)}
       <div className={styles.hint}>{i.description}</div></li>)}</ul></>}
+     <NutritionPrintPreview kind="trays" id={tray.id}/>
      <h3>{t("dl.events")}</h3>
-     <ol className={styles.timeline}>{(tray.events??[]).map(ev=><li key={ev.eventId}><strong>{ev.action.replaceAll("_"," ")}</strong> → {enumLabel(lang,"tray",ev.toStatus)}
+     <ol className={styles.timeline}>{(tray.events??[]).map(ev=><li key={ev.eventId}><strong>{stateLabel(ev.action,lang)}</strong> → {enumLabel(lang,"tray",ev.toStatus)}
       <div className={styles.hint}>{fmtTime(lang,ev.occurredAt)} · <span>{staff(ev.actorId)}</span></div></li>)}</ol>
     </>}
    </section>
@@ -140,7 +151,7 @@ function Inner(){
       <option value="">—</option>{awaiting.data.map(m=><option key={m.id} value={m.id}>{m.patientLabel} · {m.wardCode} {m.bedCode} · {enumLabel(lang,"meal",m.mealType)} · {enumLabel(lang,"diet",m.dietCategory)}</option>)}</select></Field>
      <Field id="ld-code" label={t("dl.trayCode")}><input id="ld-code" className={`${styles.input} ${styles.mono}`} value={load.code} maxLength={40} onChange={e=>{setLoad({...load,code:e.target.value});loadKey.current=newKey();}}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton icon={PackagePlus} label={t("dl.load")} reason={loadReason} busy={busy}
+    <div className={styles.actions}><ActionButton icon={PackagePlus} label={t("dl.load")} need={M26.deliveryRecord} reason={loadReason} busy={busy}
      onClick={()=>void run<Tray>(()=>call("POST","trays",{key:loadKey.current,body:{mealServiceId:load.meal,trayCode:load.code.trim().toUpperCase()}}),d=>{loadKey.current=newKey();setLoad({meal:"",code:""});setSelected(d.id);setTab("trays");})}/></div>
    </form>}
   </section>}
@@ -157,20 +168,23 @@ function Inner(){
     {incidents.data&&incidents.data.items.length>0&&incidents.phase!=="failed"&&<>
      <ul className={styles.list}>{incidents.data.items.map(i=>{
       const f=incForm[i.id]??"";
-      const reasonEsc=i.status==="OPEN"?(/^[A-Z_]{3,40}$/.test(f.trim().toUpperCase())?null:t("err.malformed_request")):t("disabled.status",{status:enumLabel(lang,"incident",i.status)});
+      const role=incRole[i.id]??"";
+      const reasonEsc=i.status==="OPEN"?(role&&roles.some(r=>r.code===role)?null:t("err.malformed_request")):t("disabled.status",{status:enumLabel(lang,"incident",i.status)});
       const reasonRes=i.status==="RESOLVED"?t("disabled.status",{status:enumLabel(lang,"incident",i.status)}):(f.trim()?null:t("err.resolution_note_required"));
       return <li key={i.id} className={styles.card}>
        <Badge tone={toneFor(i.severity)}>{enumLabel(lang,"severity",i.severity)}</Badge> <Badge tone={toneFor(i.status)}>{enumLabel(lang,"incident",i.status)}</Badge> <strong>{enumLabel(lang,"incidentType",i.incidentType)}</strong>
        <div>{i.description}</div>
-       <div className={styles.hint}>{fmtTime(lang,i.createdAt)}{i.escalatedToRole?` · ${i.escalatedToRole}`:""}</div>
+       <div className={styles.hint}>{fmtTime(lang,i.createdAt)}{i.escalatedToRole?` · ${roleName(i.escalatedToRole)}`:""}</div>
        {i.status!=="RESOLVED"&&<div className={styles.formGrid+" "+styles.listBody}>
-        <Field id={`inc-${i.id}`} label={`${t("dl.escalateTo")} / ${t("dl.resolveNote")}`} wide><input id={`inc-${i.id}`} className={styles.input} maxLength={500} value={f} onChange={e=>setIncForm({...incForm,[i.id]:e.target.value})}/></Field>
+        {i.status==="OPEN"&&<Field id={`inc-role-${i.id}`} label={t("dl.escalateTo")}><select id={`inc-role-${i.id}`} className={styles.input} value={role} onChange={e=>setIncRole({...incRole,[i.id]:e.target.value})}>
+         <option value="">—</option>{roles.map(r=><option key={r.code} value={r.code}>{r.label}</option>)}</select></Field>}
+        <Field id={`inc-${i.id}`} label={t("dl.resolveNote")} wide><input id={`inc-${i.id}`} className={styles.input} maxLength={500} value={f} onChange={e=>setIncForm({...incForm,[i.id]:e.target.value})}/></Field>
        </div>}
        <div className={styles.actions}>
-        <ActionButton icon={CircleArrowUp} label={t("dl.escalate")} tone="secondary" reason={reasonEsc} busy={busy}
-         onClick={()=>void run(()=>call("POST",`incidents/${i.id}/escalate`,{body:{expectedVersion:i.version,toRole:f.trim().toUpperCase()},key:newKey()}))}/>
-        <ActionButton icon={CircleCheck} label={t("dl.resolve")} reason={reasonRes} busy={busy}
-         onClick={()=>void run(()=>call("POST",`incidents/${i.id}/resolve`,{body:{expectedVersion:i.version,note:f.trim()},key:newKey()}))}/>
+        <ActionButton icon={CircleArrowUp} label={t("dl.escalate")} tone="secondary" need={M26.incidentEscalate} reason={reasonEsc} busy={busy}
+         onClick={()=>{const body={expectedVersion:i.version,toRole:role};void run(once(`incident|${i.id}|escalate|${JSON.stringify(body)}`,key=>call("POST",`incidents/${i.id}/escalate`,{body,key})));}}/>
+        <ActionButton icon={CircleCheck} label={t("dl.resolve")} need={M26.incidentResolve} reason={reasonRes} busy={busy}
+         onClick={()=>{const body={expectedVersion:i.version,note:f.trim()};void run(once(`incident|${i.id}|resolve|${JSON.stringify(body)}`,key=>call("POST",`incidents/${i.id}/resolve`,{body,key})));}}/>
        </div></li>;})}</ul>
      <Pager page={incidents.data.page} size={incidents.data.size} total={incidents.data.total} onPage={setIncPage}/></>}
    </div>

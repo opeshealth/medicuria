@@ -530,6 +530,24 @@ public final class AllergyJdbc {
   });
  }
 
+ /** Checker worklist (audit R-W3-02): reconciliations of this facility still waiting for a second person, oldest first. Needs both the check and the read
+  * capability; it names patients only by identifier (the screen resolves names through the registry read) and returns no allergy content. */
+ public Map<String,Object> pending(TrustedAccessContext a,Instant now){
+  String auth=gate.authorizationRef();
+  return guarded(a,null,"allergy.read.pending",null,auth,"allergy:reconcile:check",c->{
+   need(a,"allergy:read");
+   var rows=SafetySql.query(c,"SELECT r.reconciliation_id,r.patient_id,r.context_type,r.basis_list_version,r.declared_state,r.prepared_by,r.prepared_at,"+
+    "(SELECT count(*) FROM allergy_reconciliation_lines l WHERE l.tenant_id=r.tenant_id AND l.facility_id=r.facility_id AND l.reconciliation_id=r.reconciliation_id) "+
+    "FROM allergy_reconciliations r WHERE r.tenant_id=? AND r.facility_id=? AND r.status='SUBMITTED' ORDER BY r.prepared_at,r.reconciliation_id LIMIT 100",
+    r->{Map<String,Object> x=new LinkedHashMap<>();x.put("reconciliationId",r.getString(1));x.put("patientId",r.getString(2));x.put("contextType",r.getString(3));x.put("basisListVersion",r.getLong(4));
+     x.put("declaredState",r.getString(5));x.put("preparedBy",r.getString(6));x.put("preparedAt",r.getTimestamp(7).toInstant().toString());x.put("lineCount",r.getLong(8));
+     x.put("preparedByMe",a.actorId().toString().equals(r.getString(6)));return x;},a.tenantId(),a.facilityId());
+   Map<String,Object> m=new LinkedHashMap<>();m.put("reconciliations",new ArrayList<Object>(rows));
+   SafetyAudit.record(c,a,null,AllergyModel.MODULE,"allergy.read.pending",null,auth,"OK",null);
+   return m;
+  });
+ }
+
  /** Render only the recipient-approved fields for a particular clinical list revision. */
  private static Map<String,Object> nutritionProjection(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
    Optional<Head> h=head(c,a,patient);List<Item> items=currentItems(c,a,patient);

@@ -10,6 +10,7 @@ export type PrintedDoc={
  docCode?:string;
  signature?:string;
  sha256?:string;
+ contentDigest?:string;
  qrDataUrl?:string;
  copyNo?:number;
  duplicate?:boolean;
@@ -22,6 +23,10 @@ export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:str
  const flow=useBillingFlow();
  const frame=useRef<HTMLIFrameElement>(null);
  if(!doc?.documentId)return null;
+ // What is printed on the paper and checked under "Verify": the stored copy's id, and the first 16 characters of its SHA-256 digest.
+ const docNumber=doc.docNumber||String(doc.documentId);
+ const digest=doc.contentDigest||doc.sha256||"";
+ const signature=doc.signature||(digest.length>=16?digest.slice(0,16).toUpperCase():"");
 
  return <section className={styles.previewCard} aria-label={title||t("print.previewTitle")}>
   <div className={styles.previewHead}>
@@ -35,16 +40,16 @@ export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:str
       {t("s05.copy",{n:doc.copyNo})}{doc.duplicate?` · ${t("s05.duplicate")}`:""}
      </span>}
     </div>
-    {(doc.docNumber||doc.signature)&&<p className={styles.hint}>
-     {doc.docNumber&&<><strong>{t("print.docNumber")}:</strong> <code>{doc.docNumber}</code>{" · "}</>}
-     {doc.signature&&<><strong>{t("print.signature")}:</strong> <code>{doc.signature}</code></>}
-    </p>}
+    <p className={styles.hint}>
+     <strong>{t("print.docNumber")}:</strong> <code>{docNumber}</code>
+     {signature&&<>{" · "}<strong>{t("print.signature")}:</strong> <code>{signature}</code></>}
+    </p>
    </div>
    <div className={`${styles.row} ${styles.noPrint}`}>
     <button type="button" className={styles.btn} onClick={()=>frame.current?.contentWindow?.print()}>
      <Printer aria-hidden="true"/>{t("print.printNow")}
     </button>
-    {doc.docNumber&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("verify",{docNumber:doc.docNumber,signature:doc.signature})}>
+    {signature&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("verify",{docNumber,signature})}>
      <ShieldCheck aria-hidden="true"/>{t("print.verifyDoc")}
     </button>}
     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onClose}>
@@ -54,7 +59,7 @@ export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:str
   </div>
   {doc.qrDataUrl&&<div className={styles.previewQrNote}>
    <QrCode size={15} aria-hidden="true"/>
-   <span>{t("print.docNumber")} {doc.docNumber}</span>
+   <span>{t("print.docNumber")} {docNumber}</span>
   </div>}
   <iframe
    key={String(doc.documentId)}

@@ -23,3 +23,21 @@ test("the role profile picker fills the permissions and never submits a profile 
  const submit=ui.slice(ui.indexOf("const submit="),ui.indexOf("const decide="));
  assert.ok(submit.includes("f.perms.split")&&!submit.includes("profile"));
 });
+test("SY-12: a retried M33 action reuses its key until a success or a definite refusal",async()=>{
+ const {call}=await import("../apps/web/lib/m33/client.ts");
+ const keys=[];let answer=[];
+ globalThis.fetch=async(_url,init)=>{keys.push(init.headers["Idempotency-Key"]);const [status,body]=answer.shift();
+  return {ok:status<300,status,json:async()=>body};};
+ const body={actorId:"a",reason:"x".repeat(6)};
+ answer=[[503,{}],[200,{}],[200,{}]];
+ await call("POST","grants/revoke",{body});await call("POST","grants/revoke",{body});
+ assert.equal(keys[0],keys[1],"retry after a server failure keeps the key");
+ await call("POST","grants/revoke",{body});
+ assert.notEqual(keys[2],keys[1],"after a success the same content is a new intent");
+ answer=[[422,{error:"invalid"}],[200,{}]];
+ await call("POST","grants/revoke",{body});await call("POST","grants/revoke",{body});
+ assert.notEqual(keys[4],keys[3],"a definite refusal ends the intent");
+ answer=[[200,{}]];
+ await call("POST","grants/revoke",{body,key:"caller-key"});
+ assert.equal(keys[5],"caller-key");
+});

@@ -91,6 +91,8 @@ public class PatientApi {
    @RequestHeader(value="Idempotency-Key",required=false)String key){
   return reply(patient.markRead(session(jwt),key(key),subject,id));}
 
+ @GetMapping("/me/bills/currency-names") public ResponseEntity<Map<String,Object>> currencyNames(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.currencyDisplayNames(session(jwt),subject));}
  @GetMapping("/me/bills") public ResponseEntity<Map<String,Object>> bills(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.bills(session(jwt),subject));}
  @PostMapping("/me/bills/pay") public ResponseEntity<Map<String,Object>> pay(@AuthenticationPrincipal Jwt jwt,
@@ -114,6 +116,8 @@ public class PatientApi {
    @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"appointment_requests",limit));}
  @GetMapping("/threads") public ResponseEntity<List<Object>> staffThreads(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"message_threads",limit));}
+ @GetMapping("/threads/{id}") public ResponseEntity<Map<String,Object>> staffThread(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id){return ok(patient.staffThread(staff(jwt),id));}
  @PostMapping("/appointments/{id}/decide") public ResponseEntity<Object> decide(@AuthenticationPrincipal Jwt jwt,
    @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Decision body){
   return reply(patient.decide(staff(jwt),key(key),id,body));}

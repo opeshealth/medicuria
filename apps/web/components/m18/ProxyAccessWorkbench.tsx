@@ -12,11 +12,14 @@ import {toCode} from "../../lib/m18/words";
 import styles from "./m18.module.css";
 import {Badge,Button,CheckField,ConfirmDialog,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,type Column,type Tone} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {PortalStaffDesk,useIntentKey,type DeskSection} from "./PortalStaffDesk";
 
 type Locale="en"|"fr";
 type Phase="loading"|"ready"|"error"|"signin"|"forbidden";
 type Tab="TODO"|"ACTIVE"|"ENDED"|"ALL";
+/** Care-team sections of the portal on this page; ACCESS is the family and carer access below. */
+type Section="ACCESS"|DeskSection;
 const dict={
  en:{
   intro:"Let one person see and manage the portal record of another, for example a parent for a child.",
@@ -35,7 +38,8 @@ const dict={
   select:"Open",patient:"Patient",status:"State",expires:"Ends on",open:"Action",selected:"Selected access record",none:"Open an access record from the list first.",
   invalid:"Check the patient, the account, the relationship, the references and the dates.",needRef:"Enter a reference of at least 3 characters.",needReason:"Give the reason in a few plain words.",
   failure:"The request was refused: ",ok:"Saved. The access record is now: ",
-  language:"Language",busy:"Saving"
+  language:"Language",busy:"Saving",
+  sections:"Portal work",accounts:"Portal accounts",settings:"Portal settings",access:"Family and carer access",messages:"Patient messages",bookings:"Booking requests",releases:"Result releases",corrections:"Correction requests"
  },
  fr:{
   intro:"Permettre à une personne de consulter et de gérer le dossier du portail d’une autre, par exemple un parent pour son enfant.",
@@ -54,7 +58,8 @@ const dict={
   select:"Ouvrir",patient:"Patient",status:"État",expires:"Fin",open:"Action",selected:"Accès sélectionné",none:"Ouvrez d’abord un accès dans la liste.",
   invalid:"Vérifiez le patient, le compte, le lien, les références et les dates.",needRef:"Saisissez une référence d’au moins 3 caractères.",needReason:"Indiquez le motif en quelques mots simples.",
   failure:"Demande refusée : ",ok:"Enregistré. L’accès est maintenant : ",
-  language:"Langue",busy:"Enregistrement"
+  language:"Langue",busy:"Enregistrement",
+  sections:"Travail du portail",accounts:"Comptes du portail",settings:"Paramètres du portail",access:"Accès des proches et aidants",messages:"Messages des patients",bookings:"Demandes de rendez-vous",releases:"Communication des résultats",corrections:"Demandes de correction"
  }
 } as const;
 const blank={subject:"",proxy:"",relationship:"",scopes:[] as string[],evidence:"",from:"",until:"",verifyRef:"",reason:""};
@@ -77,6 +82,7 @@ export function ProxyAccessWorkbench(){
  const [confirmRevokeOpen,setConfirmRevokeOpen]=useState(false);
  const [tab,setTab]=useState<Tab>("TODO");const [query,setQuery]=useState("");
  const [offline,setOffline]=useState(false);
+ const [section,setSection]=useState<Section>("ACCESS");
  const shown=useRef(false);
  const set=(k:Exclude<keyof Form,"scopes">)=>(v:string)=>setForm(f=>({...f,[k]:v}));
  // undefined: still reading; null: the read failed. A failed read is never shown as an empty list.
@@ -100,12 +106,15 @@ export function ProxyAccessWorkbench(){
   return()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};
  },[]);
  const fail=(text:string)=>setMessage({text,good:false});
+ // One Idempotency-Key per intent (audit SY-12): a retry of the same route and body reuses it; success or a change starts a new one.
+ const intent=useIntentKey();
  const run=async(route:string,body:object)=>{
   if(busy)return;
   setBusy(true);setMessage(null);
   try{
-   const r=await call<{status:string}>("POST",route,{body});
-   if(!r.ok){fail(t.failure+r.code.replaceAll("_"," "));return;}
+   const r=await call<{status:string}>("POST",route,{body,key:intent.key(route+"|"+JSON.stringify(body))});
+   if(!r.ok){fail(serverMessage(r.code,lang));return;}
+   intent.done();
    if(route==="proxy-grants")setForm(blank);await refresh(true);setMessage({text:t.ok+stateLabel(r.data.status,lang).toLowerCase()+".",good:true});
   }finally{setBusy(false);}
  };
@@ -161,8 +170,17 @@ export function ProxyAccessWorkbench(){
    <div><h1>{screenLabel("M18-S07",lang)}</h1><p className="text-helper">{t.intro}</p></div>
    <OutsideShell><Field label={t.language} lang={lang}><select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></Field></OutsideShell>
-   <Button icon={RefreshCw} onClick={()=>void refresh()} disabled={busy}>{t.refresh}</Button>
+   {section==="ACCESS"&&<Button icon={RefreshCw} onClick={()=>void refresh()} disabled={busy}>{t.refresh}</Button>}
   </div>
+  <TabList tabs={[{key:"ACCOUNTS" as const,label:t.accounts},{key:"ACCESS" as const,label:t.access},{key:"MESSAGES" as const,label:t.messages},{key:"BOOKINGS" as const,label:t.bookings},{key:"RELEASES" as const,label:t.releases},{key:"CORRECTIONS" as const,label:t.corrections},{key:"SETTINGS" as const,label:t.settings}]}
+   active={section} onChange={next=>{setSection(next);setMessage(null);}} label={t.sections} idPrefix="m18-section"/>
+  {section!=="ACCESS"&&<TabPanel idPrefix="m18-section" tabKey={section} active>
+   {offline&&<p role="alert" className={styles.banner} data-tone="danger">{t.offline}</p>}
+   {message&&<p role={message.good?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message.good?"good":"danger"}>{message.text}</p>}
+   <div className={styles.workbench}><PortalStaffDesk section={section} lang={lang} offline={offline} busy={busy} setBusy={setBusy} say={(text,good)=>setMessage({text,good})}/></div>
+  </TabPanel>}
+  {section==="ACCESS"&&<TabPanel idPrefix="m18-section" tabKey="ACCESS" active>
+  <div className={styles.workbench}>
   <p className={styles.note} role="note">{t.warning}</p>
   {offline&&<p role="alert" className={styles.banner} data-tone="danger">{t.offline}</p>}
   {message&&<p role={message.good?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message.good?"good":"danger"}>{message.text}</p>}
@@ -218,6 +236,8 @@ export function ProxyAccessWorkbench(){
     </form>
    </Panel>
   </>}
+  </div>
+  </TabPanel>}
   <ConfirmDialog
    open={confirmRevokeOpen&&Boolean(selected)}
    lang={lang}

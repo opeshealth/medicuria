@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {History,LayoutGrid,Table2} from "lucide-react";
@@ -7,7 +8,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {RefusalState} from "../app-shell/RefusalState";
 import {TransportActionsPanel} from "./TransportActionsPanel";
-import {codeLabel,useLabels,useT} from "../OpsLang";
+import {codeLabel,langOf,useLabels,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 
 /**
@@ -174,7 +175,7 @@ function TimelineView(){
    <div className={styles.opsTableWrap} role="region" aria-label={L.timeline} tabIndex={0}>
     <table className={styles.opsTable}>
      <thead><tr><th scope="col">{t("board.time")}</th><th scope="col">{t("board.source")}</th><th scope="col">{t("board.event")}</th><th scope="col">{t("board.detail")}</th><th scope="col">{t("board.actor")}</th></tr></thead>
-     <tbody>{data.map((r,i)=><tr key={i}><td>{when(r.at)}</td><td>{codeLabel(t,text(r.source))}</td><td>{codeLabel(t,text(r.kind))}</td><td>{text(r.detail).replaceAll("_"," ")}</td><td><small>{text(r.actor_id)}</small></td></tr>)}</tbody>
+     <tbody>{data.map((r,i)=><tr key={i}><td>{when(r.at)}</td><td>{codeLabel(t,text(r.source))}</td><td>{codeLabel(t,text(r.kind))}</td><td>{stateLabel(text(r.detail),langOf(t))}</td><td><small>{text(r.actor_id)}</small></td></tr>)}</tbody>
     </table></div>)}
  </section>;
 }
@@ -182,6 +183,7 @@ export function TransportBoardPanel({screenId}:{screenId:string}){
  useFacilityProfile();
  // the write forms live in their own component (TransportActionsPanel); this file stays read-only
  if(screenId==="M25-S01")return <BoardView/>;
+ if(screenId==="M25-S02")return <TransportActionsPanel screenId={screenId}/>;
  if(screenId==="M25-S03")return <><BoardView/><TransportActionsPanel screenId={screenId}/></>;
  if(screenId==="M25-S04"||screenId==="M25-S05")return <><TimelineView/><TransportActionsPanel screenId={screenId}/></>;
  return null;

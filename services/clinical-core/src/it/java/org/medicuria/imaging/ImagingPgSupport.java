@@ -67,7 +67,8 @@ final class ImagingPgSupport {
  ImagingJdbc svc(TrustedAccessContext a,ImagingModuleGate gate){return new ImagingJdbc(scoped(a),gate,scheduling,new RefusingPacsViewerPort());}
 
  /** Synthetic governed configuration, drafted by one person and approved by another. Content is a fixture marker, never clinical content. */
- UUID activate(String kind,String key)throws SQLException{return activate(kind,key,new LinkedHashMap<>(Map.of("synthetic","fixture-only-"+key)));}
+ // A screening protocol fixture has one synthetic question (q1) that every request answers: the service refuses a request with an unanswered question (W3-02).
+ UUID activate(String kind,String key)throws SQLException{return activate(kind,key,"SCREENING_PROTOCOL".equals(kind)?new LinkedHashMap<>(Map.of("questions",List.of("q1"))):new LinkedHashMap<>(Map.of("synthetic","fixture-only-"+key)));}
  UUID activate(String kind,String key,Map<String,Object> content)throws SQLException{
   var m=who(maker,CONFIG_MAKER);var k=who(checker,CONFIG_CHECKER);
   UUID id=svc(m).draftConfig(m,UUID.randomUUID(),kind,key,content,now).id();

@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
 public class ChargeCaptureWorker implements SmartLifecycle {
  private static final Logger LOG=LoggerFactory.getLogger(ChargeCaptureWorker.class);
  private static final String PREFIX="MEDICURIA_M19_CAPTURE_";
- private static final Duration OVERLAP=Duration.ofMinutes(15);
+ /** Governed M19 setting: minutes of already-read activity each run reads again (default 15, never less). */
+ static final String OVERLAP_SETTING="charge_capture_overlap_minutes";
  private static final int PAGE=500;
  record Source(String kind,boolean pharmacy,String sql){}
  /** Each query returns ref, code, label, patient, encounter, quantity, at. Parameters: two scope ids, then after-time and after-ref. */
@@ -97,7 +98,8 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private void read(Settings s,Source source)throws SQLException{
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   List<Timestamp> mark=core.scoped(actor,()->core.jdbc.queryForList("SELECT captured_until FROM medicuria_operations.m19_capture_cursors WHERE cell_id=? AND facility_id=? AND source_kind=?",Timestamp.class,s.cell(),s.facility(),source.kind()));
-  Instant after=mark.isEmpty()?s.from():mark.getFirst().toInstant().minus(OVERLAP);
+  long overlapMinutes=core.scoped(actor,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",OVERLAP_SETTING));
+  Instant after=mark.isEmpty()?s.from():mark.getFirst().toInstant().minus(Duration.ofMinutes(overlapMinutes));
   if(after.isBefore(s.from()))after=s.from();
   UUID afterRef=new UUID(0,0);Instant high=null;
   try(Connection c=source(s,source.pharmacy());

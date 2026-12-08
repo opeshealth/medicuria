@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {writeAdtEncounterCommand,writeWardPrivilegeGrant} from "../apps/web/lib/adt-commands.mjs";
+import {writeAdtEncounterCommand,writeWardPrivilegeGrant,revokeWardPrivilegeGrant} from "../apps/web/lib/adt-commands.mjs";
 import {writeEncounterProvisioning} from "../apps/web/lib/encounter-provisioning.mjs";
 import {writeEncounterStateCommand} from "../apps/web/lib/encounter-state-commands.mjs";
 
@@ -141,4 +141,15 @@ test("encounter-commands forwards the same command id on replay",async()=>{
  const a=await (await start(c,body)).json(),b=await (await start(c,body)).json();
  assert.equal(a.replay,false);assert.equal(b.replay,true);assert.equal(a.revision,b.revision);
  assert.deepEqual(c.commands().map(x=>JSON.parse(x.init.body).commandId),[COMMAND,COMMAND]);
+});
+test("ward grant revoke calls the path the service serves (PA-01) with an empty body",async()=>{
+ const c=cell(()=>json({revoked:true}));
+ const req=new Request(WEB+"/x",{method:"DELETE",body:JSON.stringify({grantId:COMMAND}),headers:{origin:WEB,"content-type":"application/json",cookie:"__Host-synq_ops_csrf="+CSRF,"x-synq-ops-csrf":CSRF}});
+ const r=await revokeWardPrivilegeGrant(req,WARD,{env,fetcher:c.fetcher,sessionResolver:resolver(ALL)});
+ assert.equal(r.status,200);
+ const [call]=c.commands();
+ assert.equal(call.url,CELL+`/api/v1/clinical/adt/staff-grants/${COMMAND}/revoke`);
+ assert.equal(call.init.method,"POST");
+ assert.deepEqual(JSON.parse(call.init.body),{});
+ assert.deepEqual(await r.json(),{wardId:WARD,grantId:COMMAND,revoked:true,facilityId:staff.facilityId});
 });

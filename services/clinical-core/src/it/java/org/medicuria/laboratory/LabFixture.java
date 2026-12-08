@@ -115,7 +115,9 @@ final class LabFixture {
   svc.accept(lc, UUID.randomUUID(), order, Instant.now());
   String[] sp = specimenOf(order);
   svc.collect(lc, UUID.randomUUID(), UUID.fromString(sp[0]), new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), sp[1], "SYN-CONTAINER", Instant.now()), Instant.now());
-  svc.receive(lc, UUID.randomUUID(), UUID.fromString(sp[0]), sp[1], true, Instant.now());
+  // receipt is a second technician's check (separation of duties: the collector cannot receive their own specimen)
+  var bench = ctx(UUID.randomUUID());
+  new LabOrderService(kernel(bench)).receive(bench, UUID.randomUUID(), UUID.fromString(sp[0]), sp[1], true, Instant.now());
   return new Received(patient, order, UUID.fromString(sp[0]), sp[1]);
  }
  static String[] specimenOf(UUID order) throws SQLException {

@@ -7,8 +7,8 @@ import {screens,roleHomes,canonicalRedirect,screenPath} from '../apps/web/lib/ap
 const prefixes=publicPagePrefixes;
 const code=/(?:^|\/)(?:M\d{2}(?:-S\d{2})?|G-S\d{2}|P\d{2})(?:\/|$)/i;
 test('every existing screen and all document families have distinct readable addresses',()=>{
- assert.deepEqual(Object.fromEntries(Object.entries(publicPageRoutes).map(([k,v])=>[k,Object.keys(v).length])),{catalog:270,printables:376,documents:304,portalDocuments:6,boundPrintables:6});
- assert.equal(new Set(Object.values(publicPageRoutes).flatMap(Object.values)).size,962);
+ assert.deepEqual(Object.fromEntries(Object.entries(publicPageRoutes).map(([k,v])=>[k,Object.keys(v).length])),{catalog:272,printables:376,documents:307,portalDocuments:6,boundPrintables:12});
+ assert.equal(new Set(Object.values(publicPageRoutes).flatMap(Object.values)).size,973);
  for(const [kind,entries] of Object.entries(publicPageRoutes))for(const path of Object.values(entries)){
   assert.ok(path.startsWith(prefixes[kind]));assert.match(path,/^\/[a-z0-9/-]+$/);assert.doesNotMatch(path,code);
  }

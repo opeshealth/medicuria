@@ -10,12 +10,21 @@ ROUTES = {
     ('POST', P + '/wards'), ('GET', P + '/wards/occupancy'), ('POST', P + '/wards/{id}/beds'), ('GET', P + '/wards/{id}/beds'),
     ('POST', P + '/beds/{id}/assignments'), ('POST', P + '/beds/{id}/service'),
     ('POST', P + '/bed-assignments/{id}/release'), ('POST', P + '/encounters/{id}/bed-transfer'), ('GET', P + '/encounters/{id}/bed'),
+    ('GET', P + '/wards/{id}/rounds'), ('POST', P + '/wards/{id}/rounds'), ('POST', P + '/beds/{id}/meta'),
 }
 FIELDS = {
     'createWard': {'code', 'name'}, 'addBed': {'code'}, 'assignBed': {'commandId', 'encounterId', 'patientId'},
     'setBedService': {'expectedRevision', 'inService'}, 'releaseBedAssignment': {'commandId', 'reason'},
     'transferEncounterBed': {'commandId', 'toBedId', 'reason'},
+    'setBedMarkers': {'expectedRevision', 'evs', 'iso', 'cohort', 'acuity', 'expectedDischarge'},
 }
+BOARD_JDBC = (ROOT / 'services/clinical-core/src/main/java/org/medicuria/facility/WardBoardJdbc.java').read_text(encoding='utf-8')
+
+def round_fields():
+    # The ward round body is checked as an exact key set (fixed keys plus WardBoardJdbc.CHECKS), not through allow().
+    fixed = re.search(r'new HashSet<>\(List\.of\(([^)]*)\)\);keys\.addAll\(WardBoardJdbc\.CHECKS\)', JAVA).group(1)
+    checks = re.search(r'CHECKS=List\.of\(([^)]*)\)', BOARD_JDBC).group(1)
+    return set(re.findall(r'"([A-Za-z0-9]+)"', fixed)) | set(re.findall(r'"([A-Za-z0-9]+)"', checks))
 
 def allow_lists(src):
     return {frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1))) for m in re.finditer(r'allow\(body,([^)]*)\)', src)}
@@ -24,11 +33,12 @@ class Parity(unittest.TestCase):
     def test_contract_routes_equal_handler_routes(self):
         got = {(m.upper(), re.sub(r'\{[A-Za-z]+\}', '{id}', p)) for p, ops in SPEC['paths'].items() for m in ops}
         self.assertEqual(got, ROUTES)
-        for seg in ('occupancy', 'beds', 'assignments', 'service', 'release', 'bed-transfer', 'bed-assignments'):
+        for seg in ('occupancy', 'beds', 'assignments', 'service', 'release', 'bed-transfer', 'bed-assignments', 'rounds', 'meta'):
             self.assertIn(seg, JAVA)
     def test_request_fields_equal_handler_allow_lists(self):
         got = {op['operationId']: set(op['requestBody']['content']['application/json']['schema']['properties'])
                for ops in SPEC['paths'].values() for op in ops.values() if 'requestBody' in op}
+        self.assertEqual(got.pop('recordWardRound'), round_fields())
         self.assertEqual(got, FIELDS)
         self.assertEqual(allow_lists(JAVA), {frozenset(v) for v in FIELDS.values()})
     def test_security_everywhere_and_no_client_scope(self):

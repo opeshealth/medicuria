@@ -27,7 +27,7 @@ class ReferralStatisticsPgIntegrationTest{
  private static final UUID AUTHOR=UUID.fromString("16400000-0000-4000-8000-000000000007");
  private static final UUID SENDER=UUID.fromString("16400000-0000-4000-8000-000000000008");
  private static final UUID STATISTICIAN=UUID.fromString("16400000-0000-4000-8000-000000000009");
- private JdbcTemplate admin;private ReferralStore store;private ReferralStatistics statistics;
+ private JdbcTemplate admin,runtimeJdbc;private ReferralStore store;private ReferralStatistics statistics;
  private static UUID key(){return UUID.randomUUID();}
  private static UUID id(Reply r){@SuppressWarnings("unchecked")Map<String,Object> x=(Map<String,Object>)r.body();return UUID.fromString((String)x.get("id"));}
  private Actor actor(UUID id,String...permissions){return new Actor(id,CELL,FAC,Set.of(permissions));}
@@ -40,13 +40,14 @@ class ReferralStatisticsPgIntegrationTest{
    "THEN CREATE ROLE medicuria_referral_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm16-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_referral CASCADE");
   try(Connection c=adminDb.getConnection();Statement s=c.createStatement()){
-   for(String f:List.of("V001__m16_referral_transition_evidence.sql","V002__m16_recorded_lifecycle_guards.sql","V003__m16_links_reasons_withdraw_escalation.sql","V004__m16_rejection_ownership_and_referral_fields.sql"))
+   for(String f:List.of("V001__m16_referral_transition_evidence.sql","V002__m16_recorded_lifecycle_guards.sql","V003__m16_links_reasons_withdraw_escalation.sql","V004__m16_rejection_ownership_and_referral_fields.sql","V007__m16_statistics_settings.sql"))
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=ds("medicuria_referral_runtime","m16-ci-only");
   var jdbc=new JdbcTemplate(runtime);
   store=new ReferralStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_referral_runtime",e->{});
   statistics=new ReferralStatistics(store,jdbc,Clock.systemUTC());
+  runtimeJdbc=jdbc;
  }
  private UUID proof(String kind,UUID referral){
   UUID id=key();
@@ -54,8 +55,9 @@ class ReferralStatisticsPgIntegrationTest{
    "VALUES(?,?,?,?,?,?,?,?,?,clock_timestamp()-interval '5 minutes',clock_timestamp()+interval '5 hours',repeat('a',64))",id,CELL,FAC,PATIENT,referral,DEST,kind,ISSUER,"synthetic-independent-issuer");
   return id;
  }
- private UUID draft(String urgency){
-  return id(store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),proof("PATIENT_CONSENT",null),urgency,ReferralTestData.deadline(),List.of())));
+ private UUID draft(String urgency){return draft(urgency,"SPECIALIST_REVIEW");}
+ private UUID draft(String urgency,String reason){
+  return id(store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,reason,"b".repeat(64),proof("PATIENT_CONSENT",null),urgency,ReferralTestData.deadline(),List.of())));
  }
  private UUID sent(String urgency){
   UUID id=draft(urgency);
@@ -187,5 +189,68 @@ class ReferralStatisticsPgIntegrationTest{
   assertEquals("400 invalid_period",refused(()->statistics.area(a,"referrals",null,"2026-12-08","UTC")));
   assertEquals("400 invalid_period",refused(()->statistics.area(a,"referrals","2026-12-08","2026-12-01","UTC")));
   assertEquals("400 invalid_zone",refused(()->statistics.area(a,"referrals","2026-12-01","2026-12-08","Nowhere/Land")));
+ }
+ // ------------------------------------------------------------------ the hospital's reason groups (V007)
+ private ReferralStatisticsSettings settings(){
+  return new ReferralStatisticsSettings(store,runtimeJdbc,JsonMapper.builder().build());
+ }
+ private static ReferralStatisticsSettings.Change change(Object value,long version){
+  return new ReferralStatisticsSettings.Change(value,version,"Synthetic board decision",UUID.randomUUID());
+ }
+ private static String problem(Runnable r){return assertThrows(Problem.class,r::run).code;}
+
+ @Test void reasonGroupsAreCountedOnceTheHospitalSetsThemAndUngroupedCodesStayVisible(){
+  draft("ROUTINE","SPECIALIST_REVIEW");draft("ROUTINE","SPECIALIST_REVIEW");draft("URGENT","DIAGNOSTIC_IMAGING");draft("ROUTINE","SYN_OTHER_REASON");
+  Actor statistician=actor(STATISTICIAN,ReferralStatistics.PERMISSION);
+  var before=read(statistician);
+  assertTrue(list(before,"notCaptured").stream().anyMatch(g->"referrals.by_reason_group".equals(g.get("key"))&&"NEEDS_HOSPITAL_DEFINITION".equals(g.get("reason"))),"unset: needs hospital definition");
+  assertTrue(list(before,"indicators").stream().noneMatch(i->"referrals.by_reason_group".equals(i.get("key"))));
+
+  var s=settings();
+  Actor configurer=actor(UUID.randomUUID(),ReferralStatisticsSettings.EDIT);
+  assertEquals(0L,s.view(statistician,ReferralStatisticsSettings.REASON_GROUPS).get("version"));
+  assertEquals(Boolean.FALSE,s.view(statistician,ReferralStatisticsSettings.REASON_GROUPS).get("defined"));
+  assertEquals(Boolean.FALSE,s.view(statistician,ReferralStatisticsSettings.REASON_GROUPS).get("canEdit"));
+  assertEquals("permission_denied",problem(()->s.view(actor(UUID.randomUUID(),"m16:read"),ReferralStatisticsSettings.REASON_GROUPS)));
+  assertEquals("permission_denied",problem(()->s.change(statistician,ReferralStatisticsSettings.REASON_GROUPS,change(Map.of("SPECIALIST_REVIEW","GROUP_A"),0))));
+  assertEquals("not_found",problem(()->s.change(configurer,"other_setting",change(Map.of("SPECIALIST_REVIEW","GROUP_A"),0))));
+  assertEquals("invalid_setting_value",problem(()->s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,change(Map.of("SPECIALIST_REVIEW","UNMAPPED"),0))));
+  assertEquals("invalid_setting_value",problem(()->s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,
+   new ReferralStatisticsSettings.Change(Map.of("SPECIALIST_REVIEW","GROUP_A"),0L," ",UUID.randomUUID()))),"a reason is required");
+  assertEquals("stale_version",problem(()->s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,change(Map.of("SPECIALIST_REVIEW","GROUP_A"),3))));
+
+  var first=change(Map.of("SPECIALIST_REVIEW","GROUP_A"),0);
+  assertEquals(1L,s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,first).get("version"));
+  assertEquals(1L,s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,first).get("version"),"a replayed command changes nothing");
+  assertEquals("idempotency_collision",problem(()->s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,
+   new ReferralStatisticsSettings.Change(Map.of("SPECIALIST_REVIEW","GROUP_B"),0L,"Synthetic board decision",first.commandId()))));
+  assertEquals("stale_version",problem(()->s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,change(Map.of("SPECIALIST_REVIEW","GROUP_B"),0))));
+  var second=s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,change(Map.of("SPECIALIST_REVIEW","GROUP_A","DIAGNOSTIC_IMAGING","GROUP_B"),1));
+  assertEquals(2L,second.get("version"));assertEquals(Boolean.TRUE,second.get("canEdit"));
+
+  var after=read(statistician);
+  assertTrue(list(after,"notCaptured").stream().noneMatch(g->"referrals.by_reason_group".equals(g.get("key"))));
+  assertEquals("4",value(after,"referrals.by_reason_group",Map.of()));
+  assertEquals("2",value(after,"referrals.by_reason_group",Map.of("category","GROUP_A")),"the newest version is in force");
+  assertEquals("1",value(after,"referrals.by_reason_group",Map.of("category","GROUP_B")));
+  assertEquals("1",value(after,"referrals.by_reason_group",Map.of("category",ReferralStatisticsSettings.UNMAPPED)));
+  assertEquals(1L,quality(after,"referrals.reason_codes_without_group"));
+
+  // Append-only for everyone, and the history is kept.
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_referral.statistics_settings WHERE cell_id=? AND facility_id=?",Long.class,CELL,FAC));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("UPDATE medicuria_referral.statistics_settings SET reason='changed later' WHERE cell_id=?",CELL));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_referral.statistics_settings WHERE cell_id=?",CELL));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update(
+   "INSERT INTO medicuria_referral.statistics_settings(cell_id,facility_id,setting_key,version,value,reason,changed_by,command_id) VALUES(?,?,'referral_reason_groups',9,'{}'::jsonb,'Synthetic gap',?,?)",
+   CELL,FAC,UUID.randomUUID(),UUID.randomUUID()),"no gap in versions");
+  // The runtime login may read and add, never change or remove.
+  var runtime=new JdbcTemplate(ds("medicuria_referral_runtime","m16-ci-only"));
+  assertEquals(Boolean.FALSE,runtime.queryForObject("SELECT has_table_privilege('medicuria_referral.statistics_settings','UPDATE') OR has_table_privilege('medicuria_referral.statistics_settings','DELETE')",Boolean.class));
+
+  // Another facility sees nothing of it.
+  var elsewhere=statistics.area(new Actor(STATISTICIAN,CELL,FAC_OTHER,Set.of(ReferralStatistics.PERMISSION)),"referrals",
+   LocalDate.now(ZoneOffset.UTC).minusDays(1).toString(),LocalDate.now(ZoneOffset.UTC).toString(),"UTC");
+  assertTrue(list(elsewhere,"notCaptured").stream().anyMatch(g->"referrals.by_reason_group".equals(g.get("key"))));
+  assertEquals(0L,s.view(new Actor(STATISTICIAN,CELL,FAC_OTHER,Set.of(ReferralStatistics.PERMISSION)),ReferralStatisticsSettings.REASON_GROUPS).get("version"));
  }
 }

@@ -80,7 +80,7 @@ test("canonical screens are routed to the live workstations, bilingual and acces
   for (const marker of ["Français", "aria-current", 'aria-live="polite"', 'role="status"', 'role="alert"', "htmlFor=", "aria-pressed", "lang={lang}"]) assert.ok(ui.includes(marker), file + " " + marker);
   assert.ok(!ui.includes("localStorage") && !ui.includes("sessionStorage"));
   assert.ok(!/tenantId|facilityId|actorId/.test(ui.replace(/targetPatientId|sourcePatientId/g, "")), file + " must not send scope");
-  assert.ok(ui.includes("crypto.randomUUID()"), file + " uses a fresh command id per action");
+  assert.ok(ui.includes("uuidV4()"), file + " uses a fresh command id per action");
  }
 });
 

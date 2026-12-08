@@ -193,6 +193,7 @@ public class DeliveryService {
    Map<String,Object> i=incidentLock(id,r.expectedVersion());
    if(!"OPEN".equals(i.get("status")))throw new Violation("invalid_transition");
    if(r.toRole()==null||!r.toRole().matches("[A-Z_]{3,40}"))throw new Violation("invalid_role");
+   if(!FacilitySettings.codes(db,"incident_escalation_roles").contains(r.toRole()))throw new Violation("invalid_role");
    db.jdbc.update("UPDATE medicuria_nutrition.delivery_incidents SET status='ESCALATED',escalated_to_role=?,escalated_by=?,escalated_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",r.toRole(),a.id(),id);
    db.audit(a,cmd,"INCIDENT",id,"ESCALATE","OPEN","ESCALATED",r.expectedVersion()+1,m("toRole",r.toRole()));
    return new Reply(200,db.one("SELECT * FROM medicuria_nutrition.delivery_incidents WHERE id=?",id));

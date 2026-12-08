@@ -37,4 +37,6 @@
 .matches li>span{display:grid;gap:var(--space-1);min-inline-size:0}
 .matches small{color:var(--muted);font-size:var(--type-helper)}
 /* The search form also sits in half-width columns: it stacks by its own width, not only the screen's. */
-@container (max-width:600px){.form{grid-template-columns:minmax(0,1fr)}.actions>.primary{flex:1}}
+/* Stack the search form on phones and narrow tablets (below 768px), whether the viewport or the containing panel is narrow. */
+@container (max-width:767px){.form{grid-template-columns:minmax(0,1fr)}.actions>.primary{flex:1}}
+@media (max-width:767px){.form{grid-template-columns:minmax(0,1fr)}.actions>.primary{flex:1}}

@@ -122,9 +122,12 @@ public final class BloodStore {
   a.require("m15:read");
   return scoped(a,()->{
    unitView(a,req(id));
-   return jdbc.query("SELECT kind,observation_code,observation_ref,actor_id,recorded_at FROM medicuria_operations.blood_transfusion_events "+
-    "WHERE cell_id=? AND facility_id=? AND unit_id=? ORDER BY recorded_at,event_id",
-    (rs,i)->new TransfusionEventView(rs.getString(1),rs.getString(2),rs.getString(3),rs.getObject(4,UUID.class),rs.getTimestamp(5).toInstant()),
+   return jdbc.query("SELECT kind,observation_code,observation_ref,actor_id,recorded_at,reaction_category,reaction_severity,reaction_signs,reaction_onset_at,transfusion_stopped,imputability,event_note,volume_ml "+
+    "FROM medicuria_operations.blood_transfusion_events WHERE cell_id=? AND facility_id=? AND unit_id=? ORDER BY recorded_at,event_id",
+    (rs,i)->{java.sql.Array signs=rs.getArray(8);
+     return new TransfusionEventView(rs.getString(1),rs.getString(2),rs.getString(3),rs.getObject(4,UUID.class),rs.getTimestamp(5).toInstant(),
+      rs.getString(6),rs.getString(7),signs==null?null:List.of((String[])signs.getArray()),rs.getTimestamp(9)==null?null:rs.getTimestamp(9).toInstant(),
+      (Boolean)rs.getObject(10),rs.getString(11),rs.getString(12),(Integer)rs.getObject(13));},
     a.cell(),a.facility(),id);
   });
  }
@@ -264,7 +267,12 @@ public final class BloodStore {
    String live=" WHERE cell_id=? AND facility_id=? AND revoked_at IS NULL ORDER BY valid_from DESC LIMIT 200";
    for(var r:jdbc.queryForList("SELECT location_id AS id,storage_code AS label,valid_from,valid_until FROM medicuria_operations.blood_storage_locations"+live,a.cell(),a.facility()))out.add(row("STORAGE",r));
    for(var r:jdbc.queryForList("SELECT policy_id AS id,product_code||' · '||test_code||' = '||accepted_result_code AS label,valid_from,valid_until FROM medicuria_operations.blood_screening_policy"+live,a.cell(),a.facility()))out.add(row("SCREENING",r));
-   for(var r:jdbc.queryForList("SELECT policy_id AS id,product_code||' · '||recipient_group_code||' ← '||unit_group_code||CASE WHEN crossmatch_required THEN ' · crossmatch '||crossmatch_accepted_result ELSE '' END AS label,valid_from,valid_until FROM medicuria_operations.blood_compat_policy"+live,a.cell(),a.facility()))out.add(row("COMPATIBILITY",r));
+   for(var r:jdbc.queryForList("SELECT policy_id AS id,product_code||' · '||recipient_group_code||' ← '||unit_group_code||CASE WHEN crossmatch_required THEN ' · crossmatch '||crossmatch_accepted_result ELSE '' END AS label,valid_from,valid_until,crossmatch_accepted_result FROM medicuria_operations.blood_compat_policy"+live,a.cell(),a.facility())){
+    var m=row("COMPATIBILITY",r);
+    // The accepted crossmatch result, so the laboratory form can offer the hospital's own result codes instead of free typing.
+    if(r.get("crossmatch_accepted_result")!=null)m.put("crossmatchAcceptedResult",r.get("crossmatch_accepted_result"));
+    out.add(m);
+   }
    return out;
   });
  }
@@ -425,9 +433,12 @@ public final class BloodStore {
   final Action action;
   try{action=Action.valueOf(req.action());}catch(RuntimeException e){throw new WorkflowViolation("invalid_blood_action");}
   a.require(action.permission);
-  String hash=hashParts("CHANGE",unitId,action,req.expectedVersion(),req.reasonCode(),req.storageCode(),resultsKey(req.results()),req.patientRef(),
+  String base=hashParts("CHANGE",unitId,action,req.expectedVersion(),req.reasonCode(),req.storageCode(),resultsKey(req.results()),req.patientRef(),
    req.requestRef(),req.receiverId(),req.transportRef(),req.conditionCode(),req.disposition(),req.scannedUnitRef(),req.scannedPatientRef(),
-   req.observationCode(),req.observationRef());
+   req.observationCode(),req.observationRef(),req.reaction(),req.review());
+  final String hash=req.volumeMl()==null?base:hashParts(base,"VOLUME",req.volumeMl());   // appended only when present, so earlier command hashes are unchanged
+  // Volume transfused belongs to completion only; the bound is technical (V443), not a clinical rule.
+  if(req.volumeMl()!=null&&(action!=Action.COMPLETE_TRANSFUSION||req.volumeMl()<1||req.volumeMl()>2000))throw new WorkflowViolation("invalid_blood_reference");
   Done done=scoped(a,()->{
    UUID prior=start(a,req.commandId(),hash);
    if(prior!=null){
@@ -569,16 +580,19 @@ public final class BloodStore {
      var r=reservationFor(a,unitId,"ADMINISTERED");reservation=r.id();patient=r.patient();
      String kind;String obsCode=req.observationCode()==null?null:code(req.observationCode(),80);
      String obsRef=req.observationRef()==null?null:code(req.observationRef(),160);
+     ReactionDetail rx=null;ReviewDetail rv=null;
      switch(action){
       case RECORD_OBSERVATION -> {kind="OBSERVATION";if(obsCode==null)throw new WorkflowViolation("invalid_blood_reference");}
       case REPORT_REACTION -> {
-       kind="REACTION";if(obsCode==null)throw new WorkflowViolation("invalid_blood_reference");
+       kind="REACTION";rx=reaction(req.reaction());
+       if(obsCode==null)obsCode=rx.category();
        if(r.reactionOpen())throw new WorkflowViolation("reaction_already_open");
        jdbc.update("UPDATE medicuria_operations.blood_reservations SET reaction_open=true,updated_at=clock_timestamp() WHERE reservation_id=?",reservation);
        outboxType="REACTION_ESCALATION";
       }
       case REVIEW_REACTION -> {
-       kind="REACTION_REVIEW";if(obsCode==null)throw new WorkflowViolation("invalid_blood_reference");
+       kind="REACTION_REVIEW";rv=review(req.review());
+       if(obsCode==null)obsCode=rv.imputability();
        if(!r.reactionOpen())throw new WorkflowViolation("no_open_reaction");
        UUID reporter=jdbc.queryForObject("SELECT actor_id FROM medicuria_operations.blood_transfusion_events WHERE reservation_id=? AND kind='REACTION' ORDER BY recorded_at DESC,event_id LIMIT 1",UUID.class,reservation);
        if(a.actor().equals(reporter))throw new WorkflowViolation("maker_checker_denied");
@@ -590,8 +604,21 @@ public final class BloodStore {
        closeReservation(a,reservation,"COMPLETED");
       }
      }
-     jdbc.update("INSERT INTO medicuria_operations.blood_transfusion_events (event_id,cell_id,facility_id,reservation_id,unit_id,kind,observation_code,observation_ref,actor_id) VALUES(?,?,?,?,?,?,?,?,?)",
-      UUID.randomUUID(),a.cell(),a.facility(),reservation,unitId,kind,obsCode,obsRef,a.actor());
+     String category=rx!=null?rx.category():rv!=null?rv.category():null,severity=rx!=null?rx.severity():rv!=null?rv.severity():null;
+     String note=rx!=null?rx.note():rv!=null?rv.note():null;
+     final List<String> signs=rx==null?null:rx.signs();
+     final String fKind=kind,fObs=obsCode;final ReactionDetail frx=rx;final ReviewDetail frv=rv;final UUID resId=r.id();final Integer fVol=req.volumeMl();
+     jdbc.update(con->{
+      var ps=con.prepareStatement("INSERT INTO medicuria_operations.blood_transfusion_events (event_id,cell_id,facility_id,reservation_id,unit_id,kind,observation_code,observation_ref,actor_id,"+
+       "reaction_category,reaction_severity,reaction_signs,reaction_onset_at,transfusion_stopped,imputability,event_note,volume_ml) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+      ps.setObject(1,UUID.randomUUID());ps.setObject(2,a.cell());ps.setObject(3,a.facility());ps.setObject(4,resId);ps.setObject(5,unitId);ps.setString(6,fKind);
+      ps.setString(7,fObs);ps.setString(8,obsRef);ps.setObject(9,a.actor());ps.setString(10,category);ps.setString(11,severity);
+      ps.setArray(12,signs==null?null:con.createArrayOf("text",signs.toArray()));
+      ps.setTimestamp(13,frx==null?null:Timestamp.from(frx.onsetAt()));
+      if(frx==null)ps.setNull(14,java.sql.Types.BOOLEAN);else ps.setBoolean(14,frx.transfusionStopped());
+      ps.setString(15,frv==null?null:frv.imputability());ps.setString(16,note);
+      if(fVol==null)ps.setNull(17,java.sql.Types.INTEGER);else ps.setInt(17,fVol);
+      return ps;});
     }
    }
    setState(a,u,next,storage);
@@ -612,5 +639,139 @@ public final class BloodStore {
  private void closeReservation(OperationWorkflow.Actor a,UUID reservation,String status){
   jdbc.update("UPDATE medicuria_operations.blood_reservations SET status=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND reservation_id=?",
    status,a.cell(),a.facility(),reservation);
+ }
+
+ // ---------- structured reaction (W5-05) ----------
+ /** ISBT haemovigilance categories, severity grades and imputability levels; the screen offers exactly these. Signs are codes from the same screen list. */
+ static final Set<String> REACTION_CATEGORIES=Set.of("FEBRILE_NON_HAEMOLYTIC","ALLERGIC","ANAPHYLACTIC","ACUTE_HAEMOLYTIC","DELAYED_HAEMOLYTIC","TACO","TRALI","TAD",
+  "HYPOTENSIVE","BACTERIAL_CONTAMINATION","OTHER","NOT_YET_KNOWN");
+ static final Set<String> REACTION_SEVERITIES=Set.of("NON_SEVERE","SEVERE","LIFE_THREATENING","DEATH");
+ static final Set<String> IMPUTABILITY=Set.of("DEFINITE","PROBABLE","POSSIBLE","UNLIKELY","EXCLUDED","NOT_ASSESSABLE");
+ private static String note(String v){
+  if(v==null||v.isBlank())return null;
+  String n=v.strip();
+  if(n.length()>500||n.chars().anyMatch(c->Character.isISOControl(c)&&c!='\n'))throw new WorkflowViolation("invalid_reaction_detail");
+  return n;
+ }
+ static ReactionDetail reaction(ReactionDetail d){
+  if(d==null||!REACTION_CATEGORIES.contains(d.category())||!REACTION_SEVERITIES.contains(d.severity())||d.onsetAt()==null||d.transfusionStopped()==null)
+   throw new WorkflowViolation("invalid_reaction_detail");
+  if(d.onsetAt().isAfter(Instant.now().plusSeconds(300)))throw new WorkflowViolation("invalid_reaction_detail");
+  List<String> signs=d.signs()==null?List.of():d.signs();
+  if(signs.size()>24||signs.stream().anyMatch(x->x==null||!x.matches("[A-Z0-9_]{2,40}")))throw new WorkflowViolation("invalid_reaction_detail");
+  return new ReactionDetail(d.category(),d.severity(),List.copyOf(new TreeSet<>(signs)),d.onsetAt(),d.transfusionStopped(),note(d.note()));
+ }
+ static ReviewDetail review(ReviewDetail d){
+  if(d==null||!IMPUTABILITY.contains(d.imputability())||(d.category()!=null&&!REACTION_CATEGORIES.contains(d.category()))||(d.severity()!=null&&!REACTION_SEVERITIES.contains(d.severity())))
+   throw new WorkflowViolation("invalid_reaction_detail");
+  return new ReviewDetail(d.imputability(),d.category(),d.severity(),note(d.note()));
+ }
+ /** Physician worklist: every transfusion with an open reaction, newest report first. */
+ public List<OpenReaction> openReactions(OperationWorkflow.Actor a){
+  a.require("m15:read");
+  return scoped(a,()->jdbc.query("SELECT u.unit_id,u.unit_ref,u.product_code,u.group_code,r.patient_ref,u.version,e.reaction_category,e.reaction_severity,e.transfusion_stopped,e.reaction_onset_at,e.actor_id,e.recorded_at "+
+   "FROM medicuria_operations.blood_reservations r JOIN medicuria_operations.blood_units u ON u.cell_id=r.cell_id AND u.facility_id=r.facility_id AND u.unit_id=r.unit_id "+
+   "LEFT JOIN LATERAL (SELECT * FROM medicuria_operations.blood_transfusion_events x WHERE x.reservation_id=r.reservation_id AND x.kind='REACTION' ORDER BY x.recorded_at DESC,x.event_id LIMIT 1) e ON true "+
+   "WHERE r.cell_id=? AND r.facility_id=? AND r.reaction_open AND r.status='ADMINISTERED' ORDER BY e.recorded_at DESC NULLS LAST LIMIT 200",
+   (rs,i)->new OpenReaction(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getString(4),rs.getObject(5,UUID.class),rs.getLong(6),rs.getString(7),rs.getString(8),
+    (Boolean)rs.getObject(9),rs.getTimestamp(10)==null?null:rs.getTimestamp(10).toInstant(),rs.getObject(11,UUID.class),rs.getTimestamp(12)==null?null:rs.getTimestamp(12).toInstant()),
+   a.cell(),a.facility()));
+ }
+
+ // ---------- laboratory grouping and crossmatch (W5-03): recorded by one person, verified by another ----------
+ static final String LAB_ISSUER="medicuria-m15-lab-two-person";
+ private static final String LAB_COLS="l.result_id,l.kind,l.patient_ref,l.group_code,l.unit_id,u.unit_ref,l.result_code,l.sample_ref,l.valid_until,l.recorded_by,l.recorded_at,l.status,"+
+  "l.decided_by,l.decided_at,l.decision_note,l.revoked_by,l.revoked_at,l.revoke_reason,l.row_version";
+ private static final String LAB_FROM=" FROM medicuria_operations.blood_lab_results l LEFT JOIN medicuria_operations.blood_units u ON u.cell_id=l.cell_id AND u.facility_id=l.facility_id AND u.unit_id=l.unit_id ";
+ private static Instant inst(java.sql.Timestamp t){return t==null?null:t.toInstant();}
+ private static LabResultView labRow(java.sql.ResultSet rs,int i)throws java.sql.SQLException{
+  return new LabResultView(rs.getObject(1,UUID.class),rs.getString(2),rs.getObject(3,UUID.class),rs.getString(4),rs.getObject(5,UUID.class),rs.getString(6),rs.getString(7),
+   rs.getString(8),inst(rs.getTimestamp(9)),rs.getObject(10,UUID.class),inst(rs.getTimestamp(11)),rs.getString(12),rs.getObject(13,UUID.class),inst(rs.getTimestamp(14)),
+   rs.getString(15),rs.getObject(16,UUID.class),inst(rs.getTimestamp(17)),rs.getString(18),rs.getInt(19));
+ }
+ private LabResultView labView(OperationWorkflow.Actor a,UUID id){
+  var rows=jdbc.query("SELECT "+LAB_COLS+LAB_FROM+"WHERE l.cell_id=? AND l.facility_id=? AND l.result_id=?",BloodStore::labRow,a.cell(),a.facility(),id);
+  if(rows.size()!=1)throw new WorkflowViolation("not_found");
+  return rows.getFirst();
+ }
+ public List<LabResultView> labResults(OperationWorkflow.Actor a,int limit){
+  a.require("m15:read");
+  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  return scoped(a,()->jdbc.query("SELECT "+LAB_COLS+LAB_FROM+"WHERE l.cell_id=? AND l.facility_id=? ORDER BY (l.status='RECORDED') DESC,l.recorded_at DESC,l.result_id LIMIT ?",
+   BloodStore::labRow,a.cell(),a.facility(),limit));
+ }
+ /** Maker: the laboratory types the result exactly as reported. Nothing is pre-filled and nothing counts until a second person verifies it. */
+ public LabResultView recordLab(OperationWorkflow.Actor a,LabResult r){
+  a.require("m15:intake");
+  if(r==null)throw new WorkflowViolation("invalid_blood_action");
+  UUID cmd=req(r.commandId()),patient=req(r.patientRef());
+  String kind=r.kind();
+  final String grp,result;final UUID unit;
+  if("GROUPING".equals(kind)){
+   if(r.unitId()!=null||r.resultCode()!=null)throw new WorkflowViolation("invalid_blood_reference");
+   grp=group(r.groupCode());result=null;unit=null;
+  }else if("CROSSMATCH".equals(kind)){
+   if(r.groupCode()!=null)throw new WorkflowViolation("invalid_blood_reference");
+   grp=null;result=code(r.resultCode(),80);unit=req(r.unitId());
+  }else throw new WorkflowViolation("invalid_blood_action");
+  String sample=code(r.sampleRef(),160);
+  Instant until=req(r.validUntil());
+  if(!until.isAfter(Instant.now())||until.isAfter(Instant.now().plus(java.time.Duration.ofDays(3660))))throw new WorkflowViolation("invalid_range");
+  return scoped(a,()->{
+   var prior=jdbc.queryForList("SELECT result_id,kind,patient_ref,group_code,unit_id,result_code,sample_ref,valid_until FROM medicuria_operations.blood_lab_results "+
+    "WHERE cell_id=? AND facility_id=? AND recorded_by=? AND command_id=?",a.cell(),a.facility(),a.actor(),cmd);
+   if(!prior.isEmpty()){
+    var p=prior.getFirst();
+    if(!kind.equals(p.get("kind"))||!patient.equals(p.get("patient_ref"))||!Objects.equals(grp,p.get("group_code"))||!Objects.equals(unit,p.get("unit_id"))
+       ||!Objects.equals(result,p.get("result_code"))||!sample.equals(p.get("sample_ref"))||!until.equals(((java.sql.Timestamp)p.get("valid_until")).toInstant()))
+     throw new WorkflowViolation("idempotency_collision");
+    return labView(a,(UUID)p.get("result_id"));
+   }
+   if(unit!=null)unitView(a,unit);
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.blood_lab_results(result_id,cell_id,facility_id,kind,patient_ref,group_code,unit_id,result_code,sample_ref,valid_until,recorded_by,command_id) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),kind,patient,grp,unit,result,sample,Timestamp.from(until),a.actor(),cmd);
+   return labView(a,id);
+  });
+ }
+ /** Checker: VERIFY (a different person) writes the evidence row the reservation reads; REJECT closes the result; REVOKE withdraws verified evidence, which blocks issue and administration. */
+ public LabResultView decideLab(OperationWorkflow.Actor a,UUID id,LabDecision d){
+  a.require("m15:screen_review");
+  if(d==null||d.expectedVersion()<1||d.decision()==null)throw new WorkflowViolation("invalid_blood_action");
+  String decision=d.decision();
+  if(!Set.of("VERIFY","REJECT","REVOKE").contains(decision))throw new WorkflowViolation("invalid_blood_action");
+  String note=d.note()==null||d.note().isBlank()?null:d.note().strip();
+  if(note!=null&&(note.length()>300||note.chars().anyMatch(Character::isISOControl)))throw new WorkflowViolation("invalid_blood_action");
+  if("REJECT".equals(decision)&&(note==null||note.length()<3))throw new WorkflowViolation("invalid_blood_action");
+  String reason="REVOKE".equals(decision)?code(d.reasonCode(),160):null;
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT kind,patient_ref,group_code,unit_id,result_code,sample_ref,valid_until,recorded_by,status,row_version,evidence_id FROM medicuria_operations.blood_lab_results "+
+    "WHERE cell_id=? AND facility_id=? AND result_id=? FOR UPDATE",a.cell(),a.facility(),req(id));
+   if(rows.isEmpty())throw new WorkflowViolation("not_found");
+   var p=rows.getFirst();
+   if(((Number)p.get("row_version")).intValue()!=d.expectedVersion())throw new WorkflowViolation("stale_version");
+   String status=(String)p.get("status");
+   if("REVOKE".equals(decision)){
+    if(!"VERIFIED".equals(status))throw new WorkflowViolation("invalid_state_transition");
+    jdbc.update("UPDATE medicuria_operations.blood_patient_evidence SET revoked_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND evidence_id=? AND revoked_at IS NULL",
+     a.cell(),a.facility(),p.get("evidence_id"));
+    jdbc.update("UPDATE medicuria_operations.blood_lab_results SET status='REVOKED',revoked_by=?,revoked_at=clock_timestamp(),revoke_reason=?,row_version=row_version+1 WHERE result_id=?",
+     a.actor(),reason,id);
+    return labView(a,id);
+   }
+   if(!"RECORDED".equals(status))throw new WorkflowViolation("lab_result_already_decided");
+   if(a.actor().equals(p.get("recorded_by")))throw new WorkflowViolation("second_person_required");
+   UUID evidence=null;
+   if("VERIFY".equals(decision)){
+    if(!((java.sql.Timestamp)p.get("valid_until")).toInstant().isAfter(Instant.now()))throw new WorkflowViolation("lab_result_expired");
+    evidence=UUID.randomUUID();
+    jdbc.update("INSERT INTO medicuria_operations.blood_patient_evidence(evidence_id,cell_id,facility_id,patient_ref,kind,group_code,unit_id,result_code,external_ref,authority_issuer,approved_by,valid_from,valid_until) "+
+     "VALUES(?,?,?,?,?,?,?,?,?,?,?,clock_timestamp(),?)",evidence,a.cell(),a.facility(),p.get("patient_ref"),p.get("kind"),p.get("group_code"),p.get("unit_id"),p.get("result_code"),
+     p.get("sample_ref"),LAB_ISSUER,a.actor(),p.get("valid_until"));
+   }
+   jdbc.update("UPDATE medicuria_operations.blood_lab_results SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,evidence_id=?,row_version=row_version+1 WHERE result_id=?",
+    "VERIFY".equals(decision)?"VERIFIED":"REJECTED",a.actor(),note,evidence,id);
+   return labView(a,id);
+  });
  }
 }

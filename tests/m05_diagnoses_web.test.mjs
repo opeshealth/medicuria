@@ -39,7 +39,7 @@ test("M05-S03 renders the live bilingual diagnosis workstation with clinician-on
  const bodies=ui.slice(ui.indexOf("const entry="),ui.indexOf("const active="));
  assert.ok(!/source\s*:|recordedBy|tenantId|facilityId|actorId|status\s*:|supersedes\s*:/.test(bodies), "no forged provenance or scope fields are sent");
  assert.ok(ui.includes("retry.current?.fingerprint!==fingerprint")&&ui.includes("commandId:key")&&ui.includes("\"Idempotency-Key\":command.key")&&bodies.includes("patientId:f.patient.toLowerCase()"));
- assert.ok(ui.includes("crypto.randomUUID()")&&!ui.includes("localStorage"));
+ assert.ok(ui.includes("uuidV4()")&&!ui.includes("localStorage"));
  // a differential is only offered for SUSPECTED entries and only against active diagnoses
  assert.ok(ui.includes('disabled={f.certainty!=="SUSPECTED"}')&&ui.includes("active.map"));
  // closed rows cannot be selected for correction

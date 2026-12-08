@@ -664,6 +664,288 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/wards/{wardId}/rounds": {
+   "get": {
+    "operationId": "listWardRounds",
+    "summary": "Ward rounds recorded on this ward",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "wardId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "{rounds:[...]}"
+     }
+    }
+   },
+   "post": {
+    "operationId": "recordWardRound",
+    "summary": "Record one bedside round (every field is required; the key set must match exactly)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "wardId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "bedId",
+         "roundType",
+         "checkPain",
+         "checkPosition",
+         "checkToileting",
+         "checkPossessions",
+         "checkIvSite",
+         "checkSkinFalls",
+         "painScore",
+         "news2Score",
+         "escalationNeeded",
+         "note"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "bedId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "roundType": {
+          "type": "string",
+          "enum": [
+           "NURSING_HOURLY",
+           "SHIFT_SAFETY",
+           "PHYSICIAN_ROUND",
+           "MULTIDISCIPLINARY"
+          ]
+         },
+         "checkPain": {
+          "type": "boolean"
+         },
+         "checkPosition": {
+          "type": "boolean"
+         },
+         "checkToileting": {
+          "type": "boolean"
+         },
+         "checkPossessions": {
+          "type": "boolean"
+         },
+         "checkIvSite": {
+          "type": "boolean"
+         },
+         "checkSkinFalls": {
+          "type": "boolean"
+         },
+         "painScore": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 20
+         },
+         "news2Score": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 20
+         },
+         "escalationNeeded": {
+          "type": "boolean"
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "At least 5 characters when a check is not done or escalation is raised"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Replay of the same command id: {roundId,replay:true}"
+     },
+     "201": {
+      "description": "{roundId,replay:false}"
+     },
+     "409": {
+      "description": "Command id reused with a different round, or note required"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/beds/{bedId}/meta": {
+   "post": {
+    "operationId": "setBedMarkers",
+    "summary": "Set the bed board markers (cleaning, isolation, cohort, acuity, expected discharge)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "bedId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "expectedRevision",
+         "evs",
+         "iso",
+         "cohort",
+         "acuity"
+        ],
+        "properties": {
+         "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "evs": {
+          "type": "string",
+          "enum": [
+           "CLEAN",
+           "DIRTY",
+           "IN_PROGRESS"
+          ]
+         },
+         "iso": {
+          "type": "string",
+          "enum": [
+           "NONE",
+           "CONTACT",
+           "DROPLET",
+           "AIRBORNE"
+          ]
+         },
+         "cohort": {
+          "type": "string",
+          "enum": [
+           "ANY",
+           "F",
+           "M"
+          ]
+         },
+         "acuity": {
+          "type": "string",
+          "enum": [
+           "STANDARD",
+           "HIGH",
+           "CRITICAL"
+          ]
+         },
+         "expectedDischarge": {
+          "type": "string",
+          "format": "date",
+          "description": "Empty or absent when unknown"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "{bedId,metaRevision,meta}"
+     },
+     "409": {
+      "description": "Stale marker revision"
+     }
+    }
+   }
   }
  }
 }

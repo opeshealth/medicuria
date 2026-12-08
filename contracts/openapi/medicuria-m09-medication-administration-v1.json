@@ -976,6 +976,384 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/medication-witness-requests": {
+   "get": {
+    "operationId": "getMedicationWitnessRequests",
+    "x-capability": "medication:witness",
+    "description": "Witness worklist (W1-01): valid, unexpired dose checks by OTHER staff that need a second person and have no ADMINISTRATION attestation yet, dose not recorded, in the caller's care scope; at most 200. The caller may never witness their own check (enforced again on POST medication-dose-witnesses).",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "total",
+          "more"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "properties": {
+             "checkId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "doseId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "orderVersion": {
+              "type": "integer"
+             },
+             "checkedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "checkedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "validUntil": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "verificationSource": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "scanUnavailableReason": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "medicationDisplay": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "doseValue": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "unit": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "route": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "scheduledAt": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "orderDescribed": {
+              "type": "boolean"
+             }
+            }
+           }
+          },
+          "total": {
+           "type": "integer"
+          },
+          "more": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "not_found (a query on another route)"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-dose-checks/{checkId}/witness": {
+   "get": {
+    "operationId": "getMedicationDoseCheckWitness",
+    "x-capability": "medication:check",
+    "description": "The checking nurse's own check: whether a witness is required, its validity, and the ADMINISTRATION attestation by another person (or null). Only the person who did the check may read it.",
+    "parameters": [
+     {
+      "name": "checkId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "checkId",
+          "doseId",
+          "witnessRequired",
+          "validUntil",
+          "expired",
+          "attestation"
+         ],
+         "properties": {
+          "checkId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "doseId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "witnessRequired": {
+           "type": "boolean"
+          },
+          "validUntil": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "expired": {
+           "type": "boolean"
+          },
+          "attestation": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "attestationId": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "witnessId": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "attestedAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "not_found (a query on another route)"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-administrations/{doseId}/correction-witnesses": {
+   "get": {
+    "operationId": "getMedicationCorrectionWitnesses",
+    "x-capability": "medication:correct",
+    "description": "Unused CORRECTION attestations for this dose by persons other than the caller, so the corrector picks one instead of typing an id.",
+    "parameters": [
+     {
+      "name": "doseId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "doseId",
+          "items"
+         ],
+         "properties": {
+          "doseId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "attestationId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "witnessId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "attestedAt": {
+              "type": "string",
+              "format": "date-time"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "not_found (a query on another route)"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-administration-pick-lists": {
+   "get": {
+    "operationId": "getMedicationAdministrationPickLists",
+    "x-capability": "medication:read",
+    "description": "Governed pick lists of the ACTIVE administration policy (W1-04): identity methods (manual flag), reason codes per OMITTED/REFUSED/HELD/LATE/CORRECTION, escalation outcomes, correction-witness rule, and the policy's optional reviewed EN/FR labels. Refuses policy_unconfigured (503) when no policy is active.",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "policyVersion",
+          "identityMethods",
+          "reasonCodes",
+          "escalationRequiredOutcomes",
+          "correctionWitnessRequired",
+          "downtimeProcedureConfigured",
+          "labels"
+         ],
+         "properties": {
+          "policyVersion": {
+           "type": "integer"
+          },
+          "identityMethods": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "code": {
+              "type": "string"
+             },
+             "manual": {
+              "type": "boolean"
+             }
+            }
+           }
+          },
+          "reasonCodes": {
+           "type": "object"
+          },
+          "escalationRequiredOutcomes": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "correctionWitnessRequired": {
+           "type": "boolean"
+          },
+          "downtimeProcedureConfigured": {
+           "type": "boolean"
+          },
+          "labels": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "not_found (a query on another route)"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     }
+    }
+   }
   }
  }
 }

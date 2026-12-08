@@ -70,7 +70,11 @@ test("components are wired: indicator and queue panel are mounted, discard needs
  assert.ok(panel.includes("<QueueVisibility") && panel.includes("<ConnectionIndicator"));
  assert.ok(panel.includes("enrollment-verification") && panel.includes("enrollment-reissue"));
  const qv = readFileSync(join(root, "apps/web/components/offline/QueueVisibility.tsx"), "utf8");
- assert.ok(qv.includes('role="alertdialog"') && qv.includes("setConfirm({kind:\"discard\""), "discard goes through the confirmation");
+ // The queue uses the shared modal ConfirmDialog (native <dialog> opened with showModal) instead of its own alertdialog.
+ assert.ok(/import \{ConfirmDialog\} from "\.\.\/dashboards\/kit"/.test(qv) && qv.includes("<ConfirmDialog open={confirm!==null}") && qv.includes("setConfirm({kind:\"discard\""), "discard goes through the confirmation");
+ assert.ok(/device\.discard\(pending\.seq\)/.test(qv), "discard runs only from the confirmed pending entry");
+ const kit = readFileSync(join(root, "apps/web/components/dashboards/kit/Controls.tsx"), "utf8");
+ assert.ok(kit.includes("export function ConfirmDialog") && kit.includes("showModal()"), "the shared confirmation is a modal dialog");
  assert.ok(!/onClick=\{\(\)=>void?\s*device\.discard/.test(qv), "no direct discard from a row button");
  const ind = readFileSync(join(root, "apps/web/components/offline/ConnectionIndicator.tsx"), "utf8");
  assert.ok(ind.includes('role="status"') && ind.includes('"status"'));

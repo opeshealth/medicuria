@@ -38,13 +38,26 @@ final class MaintenanceGuards {
   if(offline==null||offline!=1)throw new WorkflowViolation("asset_not_offline_for_work");
  }
 
- /** Independent inspection: the person verifying the work is never the technician who performed it. */
+ /**
+  * Independent inspection: the person verifying the work is never the assigned technician, and never the person who recorded
+  * the work complete (audit R-W8-04). The completer comes from this work order's audit trail; fail closed if it is absent.
+  */
  static void requireIndependentVerifier(JdbcTemplate jdbc,OperationWorkflow.Item verified){
   String technician=jdbc.queryForObject(
    "SELECT technician_ref FROM medicuria_operations.maintenance_orders WHERE cell_id=? AND facility_id=? AND item_id=?",
    String.class,verified.cell(),verified.facility(),verified.id());
-  if(technician==null||technician.equalsIgnoreCase(verified.lastActor().toString()))
+  java.util.List<UUID> completers=jdbc.queryForList(
+   "SELECT actor_id FROM medicuria_operations.audit_events WHERE cell_id=? AND facility_id=? AND item_id=? "+
+   "AND action='COMPLETE_WORK' AND item_version<? ORDER BY item_version DESC LIMIT 1",
+   UUID.class,verified.cell(),verified.facility(),verified.id(),verified.version());
+  requireIndependentVerifier(verified.lastActor(),technician,completers.isEmpty()?null:completers.get(0));
+ }
+ /** Database-free rule behind {@link #requireIndependentVerifier(JdbcTemplate,OperationWorkflow.Item)}. */
+ static void requireIndependentVerifier(UUID verifier,String technician,UUID completer){
+  if(technician==null||technician.equalsIgnoreCase(verifier.toString()))
    throw new WorkflowViolation("verifier_must_be_independent_of_technician");
+  if(completer==null)throw new WorkflowViolation("work_completion_not_recorded");
+  if(completer.equals(verifier))throw new WorkflowViolation("verifier_must_be_independent_of_completer");
  }
 
  /**

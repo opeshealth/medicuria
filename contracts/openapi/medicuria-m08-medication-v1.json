@@ -1173,12 +1173,173 @@
          },
          "overrideReasonCode": {
           "type": "string"
+         },
+         "interactionAcknowledgement": {
+          "type": "string",
+          "enum": [
+           "SCREENING_NOT_CONFIGURED"
+          ]
+         },
+         "interactionOverrideReasonCode": {
+          "type": "string"
          }
         }
        }
       }
      }
     }
+   }
+  },
+  "/api/v1/medication/orders/{orderId}/interaction-screen": {
+   "get": {
+    "operationId": "get_orders_orderId_interaction_screen",
+    "x-capability": "medication:read",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "orderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "description": "Drug-drug interaction screening of the order's current version against the patient's other AUTHORIZED/HELD orders, using only the hospital's ACTIVE M08_INTERACTION_CONTENT. status NOT_CONFIGURED means nothing was checked. Also returns the latest pharmacy review and the ACTIVE rule package's overrideReasonCodes (ruleOverrideReasonCodes)."
+   }
+  },
+  "/api/v1/medication/orders/{orderId}/interaction-reviews": {
+   "post": {
+    "operationId": "post_orders_orderId_interaction_reviews",
+    "x-capability": "medication:release:request",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "201": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "orderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "ifVersion"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "ifVersion": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "acknowledgement": {
+          "type": "string",
+          "enum": [
+           "SCREENING_NOT_CONFIGURED"
+          ]
+         },
+         "overrideReasonCode": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "description": "Pharmacy verification of the AUTHORIZED order version: records the interaction screening with the acknowledgement (status NOT_CONFIGURED) or an approved override reason. Release-ticket issuance refuses interaction_review_required without it."
    }
   },
   "/api/v1/medication/orders/{orderId}/reassess": {
@@ -1944,7 +2105,8 @@
           "type": "string",
           "enum": [
            "M08_RULE_PACKAGE",
-           "M08_RELEASE_POLICY"
+           "M08_RELEASE_POLICY",
+           "M08_INTERACTION_CONTENT"
           ]
          },
          "payload": {
@@ -2014,7 +2176,8 @@
        "type": "string",
        "enum": [
         "M08_RULE_PACKAGE",
-        "M08_RELEASE_POLICY"
+        "M08_RELEASE_POLICY",
+        "M08_INTERACTION_CONTENT"
        ]
       }
      },
@@ -2097,7 +2260,8 @@
        "type": "string",
        "enum": [
         "M08_RULE_PACKAGE",
-        "M08_RELEASE_POLICY"
+        "M08_RELEASE_POLICY",
+        "M08_INTERACTION_CONTENT"
        ]
       }
      },

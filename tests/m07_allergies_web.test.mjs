@@ -63,7 +63,7 @@ test("the BFF allow-list equals the OpenAPI contract route for route",()=>{
  const governed=new Set(["POST /api/v1/clinical/safety-config/{id}","GET /api/v1/clinical/safety-config/{id}/{id}","POST /api/v1/clinical/safety-config/{id}/{id}/approve"]);
  for(const s of governed)assert.ok(spec.has(s),"governed route not in contract: "+s);
  for(const s of spec)if(!s.includes("allergy-feed")&&!governed.has(s))assert.ok(bff.has(s),"contract route missing in BFF: "+s);
- assert.equal(Object.keys(VERBS).length,8);
+ assert.equal(Object.keys(VERBS).length,9);
 });
 
 test("vocabulary of the BFF equals the contract and the closed bodies refuse scope and unknown fields",()=>{
@@ -166,7 +166,7 @@ test("EN and FR cover exactly the same keys, every refusal code has text, and st
  const codes=new Set([...read("services/clinical-core/src/main/java/org/medicuria/allergy/AllergyHttpHandler.java").matchAll(/case "([a-z_]+)"(?:,"[a-z_]+")*->(?:403|404|409|412|422)/g)].flatMap(m=>[m[0].match(/"([a-z_]+)"/g)].flat()).flat().map(x=>x.replaceAll('"',"")));
  const must=["module_not_authorized","permission_denied","maker_checker_violation","not_found","duplicate_active_entry","stale_version","stale_basis","entry_closed","active_entries_exist","unreviewed_entries","terminology_unconfigured","terminology_system_not_allowed","invalid_entry","reason_required","declared_state_conflict","reconciliation_closed","cell_not_integrated"];
  for(const c of must){assert.notEqual(errorText("en",c),c.replaceAll("_"," "),"en "+c);assert.notEqual(errorText("fr",c),c.replaceAll("_"," "),"fr "+c);}
- assert.equal(errorText("en","something_unknown"),"something unknown","unknown codes degrade to the code, never to server detail");
+ assert.match(errorText("en","something_unknown"),/not accepted.*support code: something_unknown/,"unknown codes get the shared sentence with the code, never server detail");assert.match(errorText("fr","something_unknown"),/code d’assistance : something_unknown/,"and in French");
  assert.equal(label("fr","src","PATIENT"),"Patient");assert.equal(detectLang(null,"fr-CM"),"fr");assert.equal(detectLang("en","fr"),"en");assert.ok(codes.size>5);
 });
 
@@ -193,4 +193,38 @@ test("the proxy route is gated first, bounded and does not touch ops credentials
  const b=read("apps/web/lib/allergies/allergy-bff.mjs");
  assert.ok(b.indexOf("moduleAuthorized(env)")<b.indexOf("admission("));
  assert.ok(b.includes('redirect:"error"')&&b.includes('credentials:"omit"')&&b.includes("1048576"));
+});
+
+test("M07 substance comes from a terminology picker, an uncoded entry is flagged for review, and each intent keeps one command id (W3-04, W3-08)",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const ui=readFileSync("apps/web/components/allergies/AllergyWorkbench.tsx","utf8"),picker=readFileSync("apps/web/components/allergies/SubstancePicker.tsx","utf8");
+ assert.ok(ui.includes("<SubstancePicker")&&!ui.includes('label={t("system")} value={d.system}'),"no free-text system/code boxes on the entry form");
+ assert.ok(picker.includes("/api/content/proxy/concepts?")&&picker.includes("pickFail")&&picker.includes("uncodedWarning"),"terminology read, honest failure, uncoded warning");
+ assert.ok(ui.includes('t("uncodedBadge")')&&ui.includes('t("uncodedWarning")'));
+ assert.ok(!ui.includes("crypto.randomUUID")&&ui.includes("intents.id(key,body)")&&ui.includes("intents.done(key)"));
+ const java=readFileSync("services/clinical-core/src/main/java/org/medicuria/medication/M30MedicationContent.java","utf8");
+ assert.ok(java.includes("UNCODED_ALLERGY_NOT_EVALUATED"),"an uncoded active allergy reaches the prescribing check as a warning to review");
+});
+
+test("the checker worklist (R-W3-02) is the only subject-less verb, needs the check capability, and the screen fences late reads and shows a stale-version banner (SY-08, SY-09)",async()=>{
+ const calls=[];
+ const pendingReq=(caps=ALL)=>new Request("https://staff.examplehospital.cm/api/allergies/proxy/pending",{method:"GET",headers:{cookie:STAFF_COOKIE+"="+cookie(caps)}});
+ assert.equal((await handleAllergyRequest(pendingReq(),"pending",patient,null,{env,fetcher:cell(calls)})).status,404,"a subject is refused");
+ assert.equal((await handleAllergyRequest(pendingReq(),"summary",null,null,{env,fetcher:cell(calls)})).status,404,"other verbs still need one");
+ assert.equal((await handleAllergyRequest(pendingReq(["patient:view","allergy:read"]),"pending",null,null,{env,fetcher:cell(calls)})).status,404,"no check capability");
+ assert.equal(calls.filter(c=>c.url.includes("allergy-reconciliations")).length,0);
+ const ok=await handleAllergyRequest(pendingReq(),"pending",null,null,{env,fetcher:cell(calls,{reconciliations:[]})});
+ assert.equal(ok.status,200);assert.ok(calls.some(c=>c.url.endsWith("/api/v1/clinical/allergy-reconciliations")&&(c.init.method??"GET")==="GET"));
+ const route=read("apps/web/app/api/allergies/proxy/[...segments]/route.ts");
+ assert.match(route,/segments\.length===1&&segments\[0\]!=="pending"/);
+ const java=read("services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java");
+ assert.match(java,/"allergy\.read\.pending",null,auth,"allergy:reconcile:check"[\s\S]{0,40}need\(a,"allergy:read"\)/);
+ assert.match(java,/status='SUBMITTED' ORDER BY r\.prepared_at/);
+ const ui=read("apps/web/components/allergies/AllergyWorkbench.tsx");
+ assert.match(ui,/allergyCall<\{reconciliations:Pending\[\]\}>\("GET","pending"\)/);
+ assert.match(ui,/patientLabel\(queueNames\[r\.patientId\],lang\)/,"names, never identifiers");
+ assert.match(ui,/if\(patientNow\.current!==asked\)return;/);assert.match(ui,/allergyNow\.current!==asked\|\|historySeq\.current!==seq/);
+ assert.match(ui,/<select id="al-allergy" disabled=\{busy\}/);
+ assert.match(ui,/r\.status===412\|\|\(r\.status===409&&STALE\.includes\(r\.error\)\)/);assert.match(ui,/loadHistory\(true\)/);
+ for(const l of ["en","fr"])for(const k of ["queueHeading","queueEmpty","queueDenied","queueFail","queueRefresh","queueOpen","queueMine","conflict"])assert.ok(dict[l][k],l+" "+k);
 });

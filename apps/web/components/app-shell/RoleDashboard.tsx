@@ -22,10 +22,10 @@ export const HOME_TEXT={
  en:{title:"My work",refresh:"Refresh",actions:"Page actions",loading:"Loading…",failed:"Could not be loaded.",retry:"Try again",noLists:"No work lists are available for your role yet."},
  fr:{title:"Mon travail",refresh:"Actualiser",actions:"Actions de la page",loading:"Chargement…",failed:"Chargement impossible.",retry:"Réessayer",noLists:"Aucune liste de travail n’est encore disponible pour votre rôle."},
 } as const;
-/** Up to five page actions on a home; the first one is the primary (rule 2.3). */
-export const HOME_ACTION_LIMIT=5;
+/** At most three page actions on a home; the first one is the primary (rule 2.3). */
+export const HOME_ACTION_LIMIT=3;
 export type HomeAction={key:string;href:string;label:string;icon:LucideIcon};
-const noHash=(href:string)=>href.split("#")[0];
+const pathOf=(href:string)=>href.split(/[?#]/)[0];
 
 /**
  * Role home frame: the one visible h1 ("My work"), the role line, the date and Refresh, then up to three page actions
@@ -36,7 +36,7 @@ export function RoleHome({lang,role,note,controls,actions=[],onRefresh,busy,attr
  attributes?:Record<`data-${string}`,string|boolean|undefined>;now?:Date;children:ReactNode;
 }){
  const t=HOME_TEXT[lang],sidebar=useSidebarRoutes();
- const shown=actions.filter(a=>!sidebar.includes(noHash(a.href))).slice(0,HOME_ACTION_LIMIT);
+ const shown=actions.filter(a=>!sidebar.includes(pathOf(a.href))).slice(0,HOME_ACTION_LIMIT);
  const today=now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home {...attributes}>
   <header className={styles.homeHead}>
@@ -52,7 +52,7 @@ export function RoleHome({lang,role,note,controls,actions=[],onRefresh,busy,attr
    </div>
   </header>
   {shown.length>0&&<nav aria-label={t.actions} data-home-actions><ul className={styles.homeActions}>{shown.map((a,i)=>{const I=a.icon;
-   return <li key={a.key}><Link href={a.href} className={styles.homeButton} data-primary={i===0||undefined} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,noHash(a.href))}><I aria-hidden="true"/>{a.label}</Link></li>;})}</ul></nav>}
+   return <li key={a.key}><Link href={a.href} className={styles.homeButton} data-primary={i===0||undefined} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,pathOf(a.href))}><I aria-hidden="true"/>{a.label}</Link></li>;})}</ul></nav>}
   {children}
  </section>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {Check,Send} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -47,7 +48,7 @@ export function RoleRoutes({api,lang}:{api:NotificationApi;lang:"en"|"fr"}){
  const nameOf=(id:string)=>staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??t.noName;
  const person=(id:string|null)=>id?nameOf(id):"—";
  const esc=(r:string)=>r.startsWith("role:")?t.escRole+roleWords(r.slice(5)):r.startsWith("staff:")?t.escStaff+nameOf(r.slice(6)):r;
- const refusal=(e:string)=>e==="maker_checker_required"?t.twoPeople:t.refused+e.replaceAll("_"," ");
+ const refusal=(e:string)=>e==="maker_checker_required"?t.twoPeople:t.refused+serverMessage(e,lang);
  const propose=async()=>{const body=checkRoleRoute(f.role,f.resources,f.escalation,f.reason);if(!body){setNotice(t.invalid);return;}
   if(busy)return;setBusy(true);setNotice("");
   try{const r=await api<{version:number}>("POST","connectors/M37/role-routes",body);setNotice(r.ok?t.proposed+r.data.version:refusal(r.error));if(r.ok){setF({role:"",resources:"",escalation:"",reason:""});await load();}}finally{setBusy(false);}};

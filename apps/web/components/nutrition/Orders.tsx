@@ -1,11 +1,14 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {useEffect,useRef,useState} from "react";
-import {call,dietProblem,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
-import type {AuditEvent,Failure,Order,Page} from "../../lib/nutrition/client";
+import {call,dietProblem,keyFor,newKey,parseCodes,settle,validCodes} from "../../lib/nutrition/client";
+import {NutritionPrintPreview} from "./PrintPreview";
+import type {AuditEvent,Failure,Order,Page,WorklistRow} from "../../lib/nutrition/client";
+import {allergyCall} from "../../lib/allergies/client";
 import {enumLabel,errorKey,safetyLabel} from "../../lib/nutrition/i18n";
-import {Ban,Check,Pencil,Send,X} from "lucide-react";
+import {Ban,Check,Hourglass,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
 import {FacilityDateTimeInput,facilityNowInput,isoToFacilityInput} from "../dashboards/kit";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient,PatientSelect,useStaffLabel,useWardPatients} from "./ui";
+import {ActionButton,M26,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient,PatientSelect,useStaffLabel,useWardPatients} from "./ui";
 
 const DIETS=["REGULAR","DIABETIC","RENAL","CARDIAC","LOW_SODIUM","HIGH_PROTEIN","CLEAR_LIQUID","FULL_LIQUID","PUREED","NIL_BY_MOUTH"];
 const TEXTURES=["NORMAL","SOFT_BITE_SIZED","MINCED_MOIST","PUREED","LIQUIDISED","NONE"];
@@ -37,6 +40,10 @@ function Inner(){
  const [pending,setPending]=useState<null|"cancel"|"revoke">(null);
  const [reason,setReason]=useState("");
  const key=useRef(newKey());
+ // One idempotency key per decision intent: reused when the same decision is retried, renewed after an answer or a changed input.
+ const actKey=useRef<{intent:string;key:string}|null>(null);
+ // The reference of a new clinical instruction is minted once per order being written and kept until that order is accepted.
+ const newInstruction=useRef<string>(newKey());
 
  useEffect(()=>{
   const p=carriedPatient();
@@ -48,17 +55,36 @@ function Inner(){
  const history=useLoad<AuditEvent[]>(signal=>selected?call("GET",`orders/${selected}/history`,{signal}):Promise.resolve({ok:true,status:200,data:[]}),[selected,detail.data?.version]);
  const order=selected?detail.data:undefined;
  const patients=useWardPatients();
+ const formPatient=UUID.test(form.patientRef)?form.patientRef:"";
+ // The kitchen copy of the patient's verified M07 allergy record: the exact codes approval checks against.
+ const allergyRow=useLoad<WorklistRow>(signal=>formPatient?call("GET",`worklist/${formPatient}`,{signal}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[formPatient]);
+ const priorOrders=useLoad<Page<Order>>(signal=>formPatient?call("GET","orders",{signal,query:{patientRef:formPatient,page:0,size:50}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:50,total:0}}),[formPatient]);
+ const [liveAllergens,setLiveAllergens]=useState<string[]>([]);
+ useEffect(()=>{
+  // The live M07 allergy record (read API). Shown only when it can be read; the kitchen copy above stays the reference for approval.
+  setLiveAllergens([]);
+  if(!formPatient)return;
+  let live=true;
+  void allergyCall<{entries?:{clinicalStatus:string|null;verificationStatus:string;substance:{code:string|null}}[]}>("GET","summary/"+formPatient.toLowerCase()).then(r=>{
+   if(!live||!r.ok||!Array.isArray(r.data?.entries))return;
+   setLiveAllergens([...new Set(r.data.entries.filter(e=>e.clinicalStatus==="active"&&!["refuted","entered-in-error"].includes(e.verificationStatus))
+    .map(e=>(e.substance?.code??"").trim().toUpperCase()).filter(c=>/^[A-Z0-9_]{2,40}$/.test(c)))]);
+  });
+  return()=>{live=false;};
+ },[formPatient]);
+ const recordAllergens=allergyRow.phase==="ready"&&Array.isArray(allergyRow.data?.allergenCodes)?allergyRow.data!.allergenCodes!:[];
 
  const edit=<K extends keyof Form>(k:K,v:Form[K])=>{setForm(f=>({...f,[k]:v}));key.current=newKey();setFailure(null);setDone(null);};
- const restrictions=parseCodes(form.restrictions),excluded=parseCodes(form.excludedAllergens);
+ const restrictions=parseCodes(form.restrictions),excluded=[...new Set([...recordAllergens,...parseCodes(form.excludedAllergens)])];
  const problem=dietProblem(form.diet,form.texture,form.mealTiming,restrictions);
+ const clinicalRef=form.clinicalOrderRef==="new"?newInstruction.current:form.clinicalOrderRef;
  const formError:string|null=
-  !UUID.test(form.patientRef)?"err.malformed_request":!UUID.test(form.clinicalOrderRef)?"err.malformed_request":
+  !UUID.test(form.patientRef)?"err.malformed_request":!UUID.test(clinicalRef)?"err.malformed_request":
   !validCodes(restrictions,20)||!validCodes(excluded,64)?"err.malformed_request":problem?`err.${problem}`:
   mode==="amend"&&!form.reason.trim()?"err.reason_required":null;
 
  function body(){
-  return {patientRef:form.patientRef,clinicalOrderRef:form.clinicalOrderRef,diet:form.diet,texture:form.texture,restrictions,
+  return {patientRef:form.patientRef,clinicalOrderRef:clinicalRef,diet:form.diet,texture:form.texture,restrictions,
    excludedAllergens:excluded,mealTiming:form.diet==="NIL_BY_MOUTH"?[]:form.mealTiming,specialInstructions:form.specialInstructions.trim(),
    effectiveFrom:new Date(form.effectiveFrom).toISOString(),effectiveTo:form.effectiveTo?new Date(form.effectiveTo).toISOString():null};
  }
@@ -70,14 +96,18 @@ function Inner(){
    :await call<Order>("POST",`orders/${order!.id}/amend`,{body:{expectedVersion:order!.version,reason:form.reason.trim(),content:body()},key:key.current});
   setBusy(false);
   if(!r.ok){setFailure(r);return;}
-  key.current=newKey();setDone(t("or.created"));setSelected(r.data.id);setMode("new");setForm(blank(form.patientRef));list.reload();
+  key.current=newKey();if(form.clinicalOrderRef==="new")newInstruction.current=newKey();setDone(t("or.created"));setSelected(r.data.id);setMode("new");setForm(blank(form.patientRef));list.reload();
  }
  async function act(kind:"approve"|"cancel"|"revoke"){
   if(!order||busy)return;
   if(kind!=="approve"&&!reason.trim()){setFailure({ok:false,kind:"invalid",status:422,code:"reason_required",details:[]});return;}
   setBusy(true);setFailure(null);setDone(null);
-  const r=await call<Order>("POST",`orders/${order.id}/${kind}`,{body:{expectedVersion:order.version,reason:reason.trim()||undefined},key:newKey()});
+  const intent=`${kind}|${order.id}|${order.version}|${reason.trim()}`;
+  if(actKey.current?.intent!==intent)actKey.current={intent,key:newKey()};
+  const r=await call<Order>("POST",`orders/${order.id}/${kind}`,{body:{expectedVersion:order.version,reason:reason.trim()||undefined},key:actKey.current.key});
   setBusy(false);
+  // A definite answer ends the intent; a lost answer (no status) keeps the key so the retry cannot record twice.
+  if(r.ok||r.status>0)actKey.current=null;
   if(!r.ok){setFailure(r);return;}
   setPending(null);setReason("");setDone(t("or.updated"));detail.reload();list.reload();
  }
@@ -85,7 +115,7 @@ function Inner(){
   if(!order)return;
   setMode("amend");setFailure(null);setDone(null);key.current=newKey();
   setForm({patientRef:order.patientRef,clinicalOrderRef:order.clinicalOrderRef,diet:order.dietCategory,texture:order.texture,
-   restrictions:order.restrictions.join(", "),excludedAllergens:order.excludedAllergens.join(", "),mealTiming:order.mealTiming,
+   restrictions:order.restrictions.join(", "),excludedAllergens:order.excludedAllergens.filter(c=>!recordAllergens.includes(c)).join(", "),mealTiming:order.mealTiming,
    specialInstructions:order.specialInstructions,effectiveFrom:localInput(),effectiveTo:order.effectiveTo?localInput(order.effectiveTo):"",reason:""});
  }
  const why=(allowed:string[]):string|null=>!order?t("disabled.select"):allowed.includes(order.status)?null:t("disabled.status",{status:enumLabel(lang,"order",order.status)});
@@ -98,6 +128,13 @@ function Inner(){
      <select id="or-status" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
       <option value="">{t("common.any")}</option>{STATUSES.map(s=><option key={s} value={s}>{enumLabel(lang,"order",s)}</option>)}</select></Field>
     <PatientSelect id="or-patient" label={t("or.filterPatient")} any value={patient} onChange={v=>{setPatient(v);setPage(0);}}/>
+   </div>
+   {/* R-W6-02: the expiry sweep closes approved orders whose end date has passed (m26:order_expire); it is also run by the scheduler. */}
+   <div className={styles.actions}>
+    <ActionButton icon={Hourglass} tone="secondary" need={M26.orderExpire} busy={busy} label={lang==="fr"?"Clore les prescriptions échues":"Close orders past their end date"}
+     onClick={()=>{void (async()=>{setBusy(true);setFailure(null);setDone(null);const intent="orders|expiry-sweep";
+      const r=await call<{expired?:number}>("POST","orders/expiry-sweep",{body:{},key:keyFor(intent)});settle(intent,r.status);setBusy(false);
+      if(r.ok){setDone(lang==="fr"?`Prescriptions closes : ${r.data?.expired??0}.`:`Orders closed: ${r.data?.expired??0}.`);list.reload();}else setFailure(r);})();}}/>
    </div>
    <div className={styles.listBody} aria-busy={list.phase==="loading"}>
     {list.phase==="loading"&&!list.data&&<Loading/>}
@@ -120,14 +157,29 @@ function Inner(){
     <p className={styles.hint}>{t("or.clinicalOnly")}</p>
     <form onSubmit={e=>{e.preventDefault();void submit();}} noValidate>
      <div className={styles.formGrid}>
-      <PatientSelect id="of-patient" label={t("or.form.patient")} value={form.patientRef} disabled={mode==="amend"} onChange={v=>edit("patientRef",v)}/>
-      <Field id="of-ref" label={t("or.form.clinicalRef")}><input id="of-ref" className={`${styles.input} ${styles.mono}`} value={form.clinicalOrderRef} onChange={e=>edit("clinicalOrderRef",e.target.value.trim())}/></Field>
+      <PatientSelect id="of-patient" label={t("or.form.patient")} value={form.patientRef} disabled={mode==="amend"} onChange={v=>{setForm(f=>({...f,patientRef:v,clinicalOrderRef:"",excludedAllergens:""}));key.current=newKey();newInstruction.current=newKey();setFailure(null);setDone(null);}}/>
+      <Field id="of-ref" label={t("or.form.clinicalRef")} hint={t("or.form.clinicalRefHint")}><select id="of-ref" className={styles.input} value={form.clinicalOrderRef} disabled={mode==="amend"||!formPatient} onChange={e=>edit("clinicalOrderRef",e.target.value)}>
+       <option value="">—</option>
+       {mode==="new"&&<option value="new">{t("or.form.clinicalNew")}</option>}
+       {form.clinicalOrderRef&&form.clinicalOrderRef!=="new"&&!(priorOrders.data?.items??[]).some(o=>o.clinicalOrderRef===form.clinicalOrderRef)&&<option value={form.clinicalOrderRef}>{t("or.form.clinicalRef")}</option>}
+       {[...new Map((priorOrders.data?.items??[]).map(o=>[o.clinicalOrderRef,o])).values()].map(o=><option key={o.clinicalOrderRef} value={o.clinicalOrderRef}>{t("or.form.clinicalPrevious",{date:fmtTime(lang,o.createdAt),diet:enumLabel(lang,"diet",o.dietCategory)})}</option>)}
+      </select>{priorOrders.phase==="failed"&&<span className={styles.hint} role="alert">{t("state.error")} <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={priorOrders.reload}><RefreshCw aria-hidden="true"/>{t("common.retry")}</button></span>}</Field>
       <Field id="of-diet" label={t("or.form.diet")}><select id="of-diet" className={styles.input} value={form.diet} onChange={e=>edit("diet",e.target.value)}>
        {DIETS.map(d=><option key={d} value={d}>{enumLabel(lang,"diet",d)}</option>)}</select></Field>
       <Field id="of-texture" label={t("or.form.texture")}><select id="of-texture" className={styles.input} value={form.texture} onChange={e=>edit("texture",e.target.value)}>
        {TEXTURES.map(d=><option key={d} value={d}>{enumLabel(lang,"texture",d)}</option>)}</select></Field>
       <Field id="of-restr" label={t("or.form.restrictions")} hint={t("or.form.codesHint")} wide><input id="of-restr" className={styles.input} value={form.restrictions} onChange={e=>edit("restrictions",e.target.value)}/></Field>
-      <Field id="of-allergens" label={t("or.form.allergens")} hint={t("or.form.codesHint")} wide><input id="of-allergens" className={styles.input} value={form.excludedAllergens} onChange={e=>edit("excludedAllergens",e.target.value)}/></Field>
+      <fieldset className={`${styles.fieldset} ${styles.wide}`} aria-live="polite"><legend>{t("or.form.recordAllergens")}</legend>
+       {!formPatient?<p className={styles.hint}>{t("or.allergy.pickPatient")}</p>
+        :allergyRow.phase==="loading"&&!allergyRow.data?<p className={styles.hint} role="status">{t("or.allergy.loading")}</p>
+        :allergyRow.phase==="failed"?<p className={styles.actionNote} role="alert">{t("or.allergy.failed")} <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={allergyRow.reload}><RefreshCw aria-hidden="true"/>{t("common.retry")}</button></p>
+        :allergyRow.data?.noKnownAllergies?<p>{t("or.allergy.none",{date:fmtTime(lang,allergyRow.data.allergyVerifiedAt)})}</p>
+        :recordAllergens.length===0?<p className={styles.actionNote} role="status">{t("or.allergy.unknown")}</p>
+        :<><p>{t("or.allergy.listed",{date:fmtTime(lang,allergyRow.data?.allergyVerifiedAt)})}</p><p>{recordAllergens.map(c=><Badge key={c} tone="danger">{c}</Badge>)}</p></>}
+       {liveAllergens.filter(c=>!excluded.includes(c)).length>0&&<div className={styles.actionNote}>{t("or.allergy.live")} {liveAllergens.filter(c=>!excluded.includes(c)).map(c=>
+        <button key={c} type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit("excludedAllergens",[...parseCodes(form.excludedAllergens),c].join(", "))}><Plus aria-hidden="true"/>{t("or.allergy.add")}: {c}</button>)}</div>}
+      </fieldset>
+      <Field id="of-allergens" label={t("or.form.extraAllergens")} hint={t("or.form.codesHint")} wide><input id="of-allergens" className={styles.input} value={form.excludedAllergens} onChange={e=>edit("excludedAllergens",e.target.value)}/></Field>
       <fieldset className={`${styles.fieldset} ${styles.wide}`}><legend>{t("or.form.timing")}</legend>
        <div className={styles.checkRow}>{MEALS.map(m=><label key={m} className={styles.check}>
         <input type="checkbox" checked={form.mealTiming.includes(m)} disabled={form.diet==="NIL_BY_MOUTH"}
@@ -139,7 +191,7 @@ function Inner(){
      </div>
      {formError&&form.patientRef!==""&&<p className={styles.actionNote} role="status">{t(formError as any)}</p>}
      <div className={styles.actions}>
-      <ActionButton icon={mode==="new"?Send:Pencil} label={mode==="new"?t("common.submit"):t("or.amend")} onClick={()=>void submit()} reason={formError?t(formError as any):null} busy={busy}/>
+      <ActionButton icon={mode==="new"?Send:Pencil} label={mode==="new"?t("common.submit"):t("or.amend")} need={mode==="new"?M26.prescribe:M26.amend} onClick={()=>void submit()} reason={formError?t(formError as any):null} busy={busy}/>
       {mode==="amend"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setMode("new");setForm(blank(form.patientRef));}}><X aria-hidden="true"/>{t("common.cancel")}</button>}
      </div>
     </form>
@@ -168,22 +220,23 @@ function Inner(){
       <dt>{t("common.version")}</dt><dd>{order.version}</dd>
      </dl>
      <div className={styles.actions}>
-      <ActionButton icon={Check} label={t("or.approve")} onClick={()=>void act("approve")} reason={why(["PRESCRIBED"])} busy={busy}/>
-      <ActionButton icon={Pencil} label={t("or.amend")} tone="secondary" onClick={startAmend} reason={why(["APPROVED"])}/>
-      <ActionButton icon={X} label={t("or.cancel")} tone="secondary" onClick={()=>{setPending("cancel");setReason("");}} reason={why(["PRESCRIBED","APPROVED"])}/>
-      <ActionButton icon={Ban} label={t("or.revoke")} tone="danger" onClick={()=>{setPending("revoke");setReason("");}} reason={why(["APPROVED"])}/>
+      <ActionButton icon={Check} label={t("or.approve")} need={M26.approve} onClick={()=>void act("approve")} reason={why(["PRESCRIBED"])} busy={busy}/>
+      <ActionButton icon={Pencil} label={t("or.amend")} tone="secondary" need={M26.amend} onClick={startAmend} reason={why(["APPROVED"])}/>
+      <ActionButton icon={X} label={t("or.cancel")} tone="secondary" need={M26.cancel} onClick={()=>{setPending("cancel");setReason("");}} reason={why(["PRESCRIBED","APPROVED"])}/>
+      <ActionButton icon={Ban} label={t("or.revoke")} tone="danger" need={M26.revoke} onClick={()=>{setPending("revoke");setReason("");}} reason={why(["APPROVED"])}/>
      </div>
      {pending&&<form className={styles.formGrid+" "+styles.listBody} onSubmit={e=>{e.preventDefault();void act(pending);}}>
       <Field id="or-reason" label={t("or.reasonPrompt")} wide><input id="or-reason" className={styles.input} autoFocus maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
       <div className={styles.actions}>
-       <ActionButton icon={Check} label={t("or.confirm")} tone={pending==="revoke"?"danger":"primary"} onClick={()=>void act(pending)} reason={reason.trim()?null:t(errorKey("reason_required"))} busy={busy}/>
+       <ActionButton icon={Check} label={t("or.confirm")} tone={pending==="revoke"?"danger":"primary"} need={pending==="revoke"?M26.revoke:pending==="cancel"?M26.cancel:M26.approve} onClick={()=>void act(pending)} reason={reason.trim()?null:t(errorKey("reason_required"))} busy={busy}/>
        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPending(null)}><X aria-hidden="true"/>{t("common.cancel")}</button></div>
      </form>}
+     <NutritionPrintPreview kind="orders" id={order.id}/>
      <h3>{t("or.history")}</h3>
      {history.phase==="failed"&&history.failure&&<FailureView failure={history.failure} onRetry={history.reload}/>}
      {history.data&&history.data.length===0&&<p>{t("or.noHistory")}</p>}
      {history.data&&history.data.length>0&&<ol className={styles.timeline}>{history.data.map(h=><li key={h.eventId}>
-      <strong>{h.action.replaceAll("_"," ")}</strong> {h.fromStatus?`${enumLabel(lang,"order",h.fromStatus)} → `:""}{enumLabel(lang,"order",h.toStatus)} · v{h.aggregateVersion}
+      <strong>{stateLabel(h.action,lang)}</strong> {h.fromStatus?`${enumLabel(lang,"order",h.fromStatus)} → `:""}{enumLabel(lang,"order",h.toStatus)} · v{h.aggregateVersion}
       <div className={styles.hint}>{fmtTime(lang,h.occurredAt)} · <span>{staff(h.actorId)}</span></div></li>)}</ol>}
     </>}
    </section>

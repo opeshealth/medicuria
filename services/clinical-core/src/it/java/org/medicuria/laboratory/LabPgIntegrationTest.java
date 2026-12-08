@@ -101,8 +101,12 @@ final class LabPgIntegrationTest {
   svc.collect(ta, UUID.randomUUID(), specimen, good, Instant.now());
   assertEquals("COLLECTED", scalar("SELECT status FROM lab_orders WHERE order_id=?", order));
   assertEquals("specimen_state", refusal(() -> svc.collect(ta, UUID.randomUUID(), specimen, good, Instant.now())), "collected once");
-  assertEquals("label_mismatch", refusal(() -> svc.receive(ta, UUID.randomUUID(), specimen, "LABAAAAAAAAAA", true, Instant.now())));
-  assertEquals("condition_not_acceptable", refusal(() -> svc.receive(ta, UUID.randomUUID(), specimen, sp[1], false, Instant.now())));
+  // separation of duties (R-W5-02): the collector cannot receive their own specimen; receipt is a second technician's check
+  assertEquals("self_receipt_refused", refusal(() -> svc.receive(ta, UUID.randomUUID(), specimen, sp[1], true, Instant.now())));
+  var bench = fx.ctx(UUID.randomUUID());
+  var benchSvc = new LabOrderService(fx.kernel(bench));
+  assertEquals("label_mismatch", refusal(() -> benchSvc.receive(bench, UUID.randomUUID(), specimen, "LABAAAAAAAAAA", true, Instant.now())));
+  assertEquals("condition_not_acceptable", refusal(() -> benchSvc.receive(bench, UUID.randomUUID(), specimen, sp[1], false, Instant.now())));
   // rejection needs a reason from the governed set, which is empty
   assertEquals("configuration_empty", refusal(() -> svc.reject(ta, UUID.randomUUID(), specimen, "SYN_HEMOLYZED", null, Instant.now())));
   fx.configure(maker, checker, "REJECTION_REASON", LabFixture.reason("SYN_HEMOLYZED"));
@@ -119,7 +123,7 @@ final class LabPgIntegrationTest {
   // database-level positive identification: a COLLECTED row cannot be changed to a label read-back that differs from the accession (direct SQL as the runtime role)
   assertTrue(attempt(ta, "UPDATE lab_specimens SET collect_label_readback='LABAAAAAAAAAA' WHERE specimen_id=?", replacement).startsWith("23514"));
   assertTrue(attempt(ta, "UPDATE lab_specimens SET status='RECEIVED', version=version+1, received_by=?, received_at=now(), receive_label_readback='LABAAAAAAAAAA', condition_acceptable=true WHERE specimen_id=?", tech, replacement).startsWith("23514"), "a wrong label read-back cannot be received through SQL either");
-  svc.receive(ta, UUID.randomUUID(), replacement, acc2, true, Instant.now());
+  benchSvc.receive(bench, UUID.randomUUID(), replacement, acc2, true, Instant.now());
   assertEquals("RECEIVED", scalar("SELECT status FROM lab_orders WHERE order_id=?", order));
   assertTrue(count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type IN ('lab.specimen.rejected','lab.specimen.received','lab.specimen.collected','lab.order.recollect_required')", fx.tenant) >= 4);
   assertEquals(0L, count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND payload::text ~* '(name|birth|value)'", fx.tenant), "payloads carry identifiers only");
@@ -233,6 +237,12 @@ final class LabPgIntegrationTest {
   var cca = fx.ctx(clinician);
   assertEquals("read_back_required", refusal(() -> critical(clinician).acknowledge(cca, UUID.randomUUID(), UUID.fromString(n1), false, null, Instant.now())));
   assertNotNull(critical(tech).recordAttempt(sweeper, UUID.randomUUID(), UUID.fromString(n1), "SYN_PHONE", "SYN_NO_ANSWER", Instant.now()));
+  // AC-05: a call that reached someone names who received the result; any other outcome names nobody
+  assertEquals("receiver_required", refusal(() -> critical(tech).recordAttempt(sweeper, UUID.randomUUID(), UUID.fromString(n1), "SYN_PHONE", "REACHED", null, Instant.now())));
+  assertEquals("receiver_required", refusal(() -> critical(tech).recordAttempt(sweeper, UUID.randomUUID(), UUID.fromString(n1), "SYN_PHONE", "SYN_NO_ANSWER", UUID.randomUUID(), Instant.now())));
+  UUID reachedClinician = UUID.randomUUID();
+  UUID reachedAttempt = critical(tech).recordAttempt(sweeper, UUID.randomUUID(), UUID.fromString(n1), "SYN_PHONE", "REACHED", reachedClinician, Instant.now()).id();
+  assertEquals(reachedClinician.toString(), scalar("SELECT reached_staff_id::text FROM lab_critical_attempts WHERE attempt_id=?", reachedAttempt));
   critical(clinician).acknowledge(cca, UUID.randomUUID(), UUID.fromString(n1), true, "synthetic note", Instant.now());
   assertEquals("ACKNOWLEDGED", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit1));
   assertEquals(clinician.toString(), scalar("SELECT acknowledged_by::text FROM lab_critical_notifications WHERE result_id=?", crit1));
@@ -828,7 +838,8 @@ final class LabPgIntegrationTest {
   String label = scalar("SELECT accession_no FROM lab_specimens WHERE specimen_id=?", specimen);
   var svc = new LabOrderService(fx.kernel(a));
   svc.collect(a, UUID.randomUUID(), specimen, new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), label, "SYN-CONTAINER", Instant.now()), Instant.now());
-  svc.receive(a, UUID.randomUUID(), specimen, label, true, Instant.now());
+  var bench = fx.ctx(UUID.randomUUID());
+  new LabOrderService(fx.kernel(bench)).receive(bench, UUID.randomUUID(), specimen, label, true, Instant.now());
   return specimen;
  }
 

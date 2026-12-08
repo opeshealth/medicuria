@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {RefreshCw,RotateCcw,Save,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
@@ -48,7 +49,7 @@ export function useHospitalProfile(){
   const values=toSend(section);
   if(!profile||!values)return "failed";
   const content=JSON.stringify([profile.version,reason,values]);
-  if(command.current.content!==content)command.current={content,id:crypto.randomUUID()};
+  if(command.current.content!==content)command.current={content,id:uuidV4()};
   const others=profile.configured?(["profile","billing","documents"] as ProfileSectionKey[]).filter(s=>s!==section).flatMap(dirty):[];
   try{
    await call<Profile>("M29/facility-profile",{method:"PUT",body:{expectedVersion:profile.version,commandId:command.current.id,reason,values}});

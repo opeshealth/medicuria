@@ -1,4 +1,5 @@
 /** Turns a stored status name into words for the screen. Staff never read names such as CRITICAL_HIGH. */
+import { stateLabel } from "../clinical/server-message.ts";
 const WORDS: Record<string, [string, string]> = {
   CRITICAL_HIGH: ["Critical high", "Critique élevé"],
   CRITICAL_LOW: ["Critical low", "Critique bas"],
@@ -21,6 +22,5 @@ export function plainCode(value: unknown, lang: "en" | "fr" = "en"): string {
   const known = WORDS[value.trim().toUpperCase()];
   if (known) return known[lang === "fr" ? 1 : 0];
   if (!/^[A-Z0-9_]+$/.test(value)) return value;
-  const words = value.toLowerCase().replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return stateLabel(value, lang);
 }

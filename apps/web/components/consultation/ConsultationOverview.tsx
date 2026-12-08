@@ -7,7 +7,8 @@
  * flagged only when the clinical service itself marked it. A section that cannot be read says so and offers "Try again".
  */
 import Link from "next/link";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {
  AlertTriangle,BedDouble,CalendarPlus,ClipboardList,FilePlus2,FileText,FlaskConical,
  HeartPulse,Lock,LogOut,Pill,Printer,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2
@@ -242,6 +243,9 @@ export default function ConsultationOverview({
  const staff=useStaffNames();
  const identities=usePatientIdentities([patientId]);
  const [reload,setReload]=useState(0);
+ const shownVisit=useRef("");
+ // New results, dispenses and notes appear without a page reload: every minute while the page is visible and online.
+ useAutoRefresh(()=>setReload(n=>n+1),uuid.test(patientId)&&uuid.test(encounterId),60_000);
  const [activeTab,setActiveTab]=useState<TabKey>("vitals");
  const [drawer,setDrawer]=useState<DrawerKind>(null);
 
@@ -290,6 +294,11 @@ export default function ConsultationOverview({
   const abort=new AbortController(),{signal}=abort;
   const pidLower=patientId.toLowerCase();
 
+  // Audit SY-11: a timed refresh keeps what is on screen (open notes, chosen chart) and replaces it when the new answers arrive;
+  // only a different patient or visit starts again from empty.
+  const visitKey=pidLower+"/"+encounterId.toLowerCase();
+  if(shownVisit.current!==visitKey){
+  shownVisit.current=visitKey;
   setPlacement(null);setAllergies([]);setObs({});setNotes(null);setDone(false);setChart("");setOpenNotes({});
   setDxStatus("loading");setDiagnoses([]);
   setMedStatus("loading");setMedOrders([]);setDispenses({});
@@ -297,6 +306,7 @@ export default function ConsultationOverview({
   setImgStatus("loading");setImgRequests([]);setImgResults([]);
   setRefStatus("loading");setReferrals([]);
   setApptStatus("loading");setAppointments([]);
+  }
 
   void (async()=>{
    const base=`/api/clinical/longitudinal/${patientId}/${encounterId}/`;

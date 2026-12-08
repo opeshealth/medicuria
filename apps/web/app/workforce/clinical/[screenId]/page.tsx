@@ -31,6 +31,7 @@ import {SpecialtyPackageScreen} from "../../../../components/specialty/Specialty
 import {packageScreen} from "../../../../lib/specialty/package-screens";
 import type {ScreenId as M14ScreenId} from "../../../../lib/m14/m14";
 import {InsuranceWorkbench,type Screen as InsuranceScreen} from "../../../../components/insurance/InsuranceWorkbench";
+import {PayersAndPlans} from "../../../../components/insurance/PayersAndPlans";
 import {BloodBankWorkbench} from "../../../../components/m15/BloodBankWorkbench";
 import type {Screen as BloodBankScreen} from "../../../../lib/m15/screens";
 import {SpecialtyWorkbench,type Screen as SpecialtyScreen} from "../../../../components/specialty/SpecialtyWorkbench";
@@ -167,8 +168,8 @@ const extendedScreens:Record<string,{module:string;Component:typeof Configuratio
  "M28-S24":{module:"M28",Component:StatReports},"M28-S25":{module:"M28",Component:StatArchive},
  "M28-S27":{module:"M28",Component:StatTemplates},
 };
-// The register and the catalogue must list the same screens once each (270 since the statistician workspace and its two supplements were registered).
-if(allScreens.length!==270||new Set(allScreens.map(s=>s.id)).size!==270)throw new Error("CANONICAL_SCREEN_REGISTER_MISMATCH");
+// The register and the catalogue must list the same screens once each (272 since prices and billing setup and insurance payers and plans were registered).
+if(allScreens.length!==272||new Set(allScreens.map(s=>s.id)).size!==272)throw new Error("CANONICAL_SCREEN_REGISTER_MISMATCH");
 export function generateStaticParams(){return allScreens.map(s=>({screenId:s.id}));}
 export async function generateMetadata({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;const screen=allScreens.find(s=>s.id===screenId);
@@ -180,13 +181,13 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // The patient records behind a figure: the address names the figure (area, indicator, breakdown, period), never a person.
  if(screenId==="M28-S26"){
   const access=(await loadShellState()).statuses.M28;
-  if(access==="role"||access==="off")redirect("/workforce");
+  if(access==="role"||access==="off")redirect("/workforce?refused=1");
   return <StatRecords query={searchParams?await searchParams:{}}/>;
  }
  const ext=extendedScreens[screenId];
  if(ext){
   const access=(await loadShellState()).statuses[ext.module];
-  if(access==="role"||access==="off")redirect("/workforce");
+  if(access==="role"||access==="off")redirect("/workforce?refused=1");
   const Extended=ext.Component;
   return <Extended/>;
  }
@@ -194,7 +195,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(!screen)notFound();
  // A screen the signed-in role cannot open (or a switched-off module) is not shown at all: back to the person's own workspace.
  const access=(await loadShellState()).statuses[screen.module];
- if(access==="role"||access==="off")redirect("/workforce");
+ if(access==="role"||access==="off")redirect("/workforce?refused=1");
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
@@ -210,9 +211,10 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(screen.module==="M19"){
   const rawTab=searchParams?(await searchParams).tab:undefined;
   const qTab=Array.isArray(rawTab)?rawTab[0]:rawTab;
-  const m19Initial=(screenId==="M19-S01"&&(qTab==="folios"||qTab==="ledger"||qTab==="expenses"||qTab==="verify"||qTab==="setup"))?qTab:(screenId.slice(4) as BillingTab);
+  const m19Initial=(screenId==="M19-S01"&&(qTab==="folios"||qTab==="ledger"||qTab==="verify"||qTab==="setup"))?qTab:(screenId==="M19-S08"?"setup":screenId.slice(4) as BillingTab);
   return <BillingWorkbench initial={m19Initial}/>;
  }
+ if(screenId==="M20-S07")return <PayersAndPlans/>;
  if(screen.module==="M20")return <InsuranceWorkbench screen={screenId as InsuranceScreen}/>;
  if(screen.module==="M36")return <M36Workbench screen={screenId as DeviceScreen}/>;
  // M17 package screens (Issue #71 review pending): the M17 gate stays in the BFF and the service; no protocol content is built in.

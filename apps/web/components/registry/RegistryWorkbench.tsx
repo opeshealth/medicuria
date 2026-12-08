@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -16,6 +17,7 @@ import {Save,ShieldCheck,GitMerge,RefreshCw,Check} from "lucide-react";
 import {recordNumber,sexLabel,ageYears} from "../../lib/registry/patient-search";
 import s from "./patient-search.module.css";
 import {MergeGovernance} from "./MergeGovernance";
+import {CHANGE_REASONS,EVIDENCE_KINDS,codeLabel,evidenceRef,inList} from "../../lib/registry/governed-codes";
 import {IdentityProofSettings} from "./IdentityProofSettings";
 import {ProvisionalIdentity} from "./ProvisionalIdentity";
 import {RegistrationForm,type RegistrationBody} from "./RegistrationForm";
@@ -36,7 +38,7 @@ const dict={
   denied:"Not saved: ",success:"Saved.",invalid:"Check the entered values.",
   candTitle:"Possible duplicates (same name and date of birth)",candEmpty:"No possible duplicate found for this patient. This does not prove the patient is registered only once.",candUse:"Use as merge target",candNote:"A possible duplicate is never confirmed automatically, and nothing is merged without approval.",candDenied:"The duplicate list is not available to your role.",
   noSelection:"Select a patient first.",warning:"Identity changes are evidence-based and never automatic. Verification and merge decisions need a different person from the one who registered or requested.",
-  name:"Full legal name",dob:"Date of birth",birth:"Birth information",language2:"Preferred language",reasonCode:"Reason for the change (code, for example NAME_CORRECTION)",
+  name:"Full legal name",dob:"Date of birth",birth:"Birth information",language2:"Preferred language",reasonCode:"Reason for the change",chooseReason:"Choose",evidenceKind:"Kind of identity document",documentNumber:"Document number (as written on it)",
   correction:"This is a correction (changes a verified name, birth date or administrative sex)",apply:"Save demographic change",verify:"Verify identity",evidence:"Evidence reference (document or form number)",
   target:"Record to keep",request:"Propose merge (nothing is merged)",
   lineage:"Superseded demographic states",none:"No superseded states.",merged:"Merged into",
@@ -47,7 +49,7 @@ const dict={
   denied:"Non enregistré : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
   candTitle:"Doublons possibles (même nom et même date de naissance)",candEmpty:"Aucun doublon possible trouvé pour ce patient. Cela ne prouve pas qu'il n'est enregistré qu'une fois.",candUse:"Utiliser comme patient conservé",candNote:"Un doublon possible n'est jamais confirmé automatiquement, et rien n'est fusionné sans approbation.",candDenied:"La liste des doublons n'est pas accessible à votre rôle.",
   noSelection:"Sélectionnez d'abord un patient.",warning:"Les changements d'identité reposent sur des preuves et ne sont jamais automatiques. La vérification et la fusion exigent une personne différente de celle qui a enregistré ou demandé.",
-  name:"Nom légal complet",dob:"Date de naissance",birth:"Information de naissance",language2:"Langue préférée",reasonCode:"Motif du changement (code, par exemple NAME_CORRECTION)",
+  name:"Nom légal complet",dob:"Date de naissance",birth:"Information de naissance",language2:"Langue préférée",reasonCode:"Motif du changement",chooseReason:"Choisir",evidenceKind:"Type de pièce d'identité",documentNumber:"Numéro du document (tel qu'il y figure)",
   correction:"Il s'agit d'une correction (modifie un nom, une date de naissance ou un sexe administratif vérifiés)",apply:"Enregistrer la modification",verify:"Vérifier l'identité",evidence:"Référence de la preuve (numéro du document ou du formulaire)",
   target:"Dossier à conserver",request:"Proposer une fusion (rien n'est fusionné)",
   lineage:"États démographiques remplacés",none:"Aucun état remplacé.",merged:"Fusionné dans",
@@ -72,7 +74,10 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const [cands,setCands]=useState<Cand[]|null>(null),[candErr,setCandErr]=useState(false);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[created,setCreated]=useState<string|null>(null);
- const [f,setF]=useState({name:"",dob:"",birth:"KNOWN" as Birth,age:"",lang:"en",sex:"unknown" as Sex,reason:"",correction:false,evidence:"",target:"",request:"",decision:""});
+ const [f,setF]=useState({name:"",dob:"",birth:"KNOWN" as Birth,age:"",lang:"en",sex:"unknown" as Sex,reason:"",correction:false,evidence:"",evidenceKind:"",target:"",request:"",decision:""});
+ /** One command id per user intent (same action, same inputs): a retry after a lost answer replays it; a new id only after success or a changed input. */
+ const intents=useRef<Record<string,string>>({});
+ const intentId=(k:string)=>(intents.current[k]??=uuidV4());
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>setF(s=>({...s,[k]:v}));
  const current=screens.find(x=>x.id===screen)!;
  // This read only establishes that the signed-in person may work on patient identities; patients are found by search.
@@ -82,18 +87,24 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   else{setNotice(serverMessage(r.error,lang));setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{void load();},[load]);
+ // Each pick gets an epoch: the pane clears at once and a slow reply for an earlier patient is ignored.
+ const pickEpoch=useRef(0);
  const pick=async(id:string)=>{
+  const epoch=++pickEpoch.current;setSel(prev=>prev?.patientId===id?prev:null);setCands(null);setCandErr(false);
   const r=await bff<Detail>("registry","GET","read/"+id);
+  if(epoch!==pickEpoch.current)return;
   if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
-  setSel(r.data);setCands(null);setCandErr(false);
-  if(screen==="M01-S05"){const c=await bff<{items:Cand[]}>("registry","GET","candidates/"+id);if(c.ok)setCands(c.data.items);else setCandErr(true);}
+  if(r.data.patientId!==id){setNotice(t.denied+serverMessage("invalid_response",lang));return;}
+  setSel(r.data);
+  if(screen==="M01-S05"){const c=await bff<{items:Cand[]}>("registry","GET","candidates/"+id);if(epoch!==pickEpoch.current)return;if(c.ok)setCands(c.data.items);else setCandErr(true);}
   setF(s=>({...s,name:r.data.legalName||"",dob:r.data.dateOfBirth||"",birth:(BIRTH as readonly string[]).includes(r.data.birthInformation)?r.data.birthInformation as Birth:"UNKNOWN",age:r.data.estimatedAgeYears==null?"":String(r.data.estimatedAgeYears),lang:r.data.language,sex:(SEX as readonly string[]).includes(r.data.administrativeSex??"")?r.data.administrativeSex as Sex:"unknown"}));
  };
- const run=async(route:string,body:object)=>{
+ const run=async(route:string,body:object,intent="")=>{
   if(busy)return;setBusy(true);setNotice("");
   try{
    const r=await bff<Record<string,unknown>>("registry","POST",route,{body});
    if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
+   delete intents.current[intent];
    setNotice(t.success);await load();if(sel)await pick(sel.patientId);
   }finally{setBusy(false);}
  };
@@ -103,14 +114,19 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const applyDemographics=()=>{
   if(!need())return;
   const age=f.age===""?null:Number(f.age);
-  if(!reason.test(f.reason)||(f.birth==="KNOWN"&&!/^\d{4}-\d{2}-\d{2}$/.test(f.dob))||(f.birth==="ESTIMATED_AGE"&&!(age!==null&&Number.isInteger(age)&&age>=0&&age<=130))){setNotice(t.invalid);return;}
-  void run("demographics/"+sel!.patientId,{commandId:crypto.randomUUID(),expectedRevision:sel!.revision,correction:f.correction,reasonCode:f.reason,
-   legalName:f.name.trim()||null,dateOfBirth:f.birth==="KNOWN"?f.dob:null,estimatedAgeYears:f.birth==="ESTIMATED_AGE"?age:null,birthInformation:f.birth,language:f.lang,administrativeSex:f.sex});
+  if(!inList(CHANGE_REASONS,f.reason)||!reason.test(f.reason)||(f.birth==="KNOWN"&&!/^\d{4}-\d{2}-\d{2}$/.test(f.dob))||(f.birth==="ESTIMATED_AGE"&&!(age!==null&&Number.isInteger(age)&&age>=0&&age<=130))){setNotice(t.invalid);return;}
+  const body={expectedRevision:sel!.revision,correction:f.correction,reasonCode:f.reason,
+   legalName:f.name.trim()||null,dateOfBirth:f.birth==="KNOWN"?f.dob:null,estimatedAgeYears:f.birth==="ESTIMATED_AGE"?age:null,birthInformation:f.birth,language:f.lang,administrativeSex:f.sex};
+  const intent="demographics|"+sel!.patientId+"|"+JSON.stringify(body);
+  void run("demographics/"+sel!.patientId,{commandId:intentId(intent),...body},intent);
  };
- const verify=()=>{if(!need())return;if(!evidence.test(f.evidence)){setNotice(t.invalid);return;}
-  void run("verify/"+sel!.patientId,{commandId:crypto.randomUUID(),expectedRevision:sel!.revision,evidenceRef:f.evidence});};
- const propose=()=>{if(!need())return;if(!uuid.test(f.target)||f.target.toLowerCase()===sel!.patientId||!evidence.test(f.evidence)){setNotice(t.invalid);return;}
-  void run("merge-request",{commandId:crypto.randomUUID(),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:f.evidence});};
+ const proof=evidenceRef(f.evidenceKind,f.evidence);
+ const verify=()=>{if(!need())return;if(!proof||!evidence.test(proof)){setNotice(t.invalid);return;}
+  const intent="verify|"+sel!.patientId+"|"+sel!.revision+"|"+proof;
+  void run("verify/"+sel!.patientId,{commandId:intentId(intent),expectedRevision:sel!.revision,evidenceRef:proof},intent);};
+ const propose=()=>{if(!need())return;if(!uuid.test(f.target)||f.target.toLowerCase()===sel!.patientId||!proof||!evidence.test(proof)){setNotice(t.invalid);return;}
+  const intent="merge-request|"+sel!.patientId+"|"+f.target.toLowerCase()+"|"+proof;
+  void run("merge-request",{commandId:intentId(intent),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:proof},intent);};
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div><h1>{current[lang]}</h1>{screen==="M01-S02"&&<p className={styles.muted}>{t.unknownNote}</p>}</div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
@@ -122,7 +138,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&!sel&&screen!=="M01-S02"&&<Panel title={t.work} headingLevel={2}><PatientSearch lang={lang} showRegister={false} onPick={p=>void pick(p.patientId)}/></Panel>}
-  {sel&&<Panel title={t.selected} headingLevel={2} action={<button type="button" className={s.secondary} disabled={busy} aria-pressed={false} onClick={()=>attributeGuard.current(()=>{setSel(null);setCands(null);setCandErr(false);})}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>}>
+  {sel&&<Panel title={t.selected} headingLevel={2} action={<button type="button" className={s.secondary} disabled={busy} aria-pressed={false} onClick={()=>attributeGuard.current(()=>{pickEpoch.current++;setSel(null);setCands(null);setCandErr(false);})}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>}>
    <dl className={s.facts}><div><dt>{t.name}</dt><dd><strong>{sel.legalName??"—"}</strong></dd></div><div><dt>{t.record}</dt><dd className={s.mono}>{recordNumber(sel.patientId)}</dd></div>
     <div><dt>{t.status}</dt><dd><Badge tone={tone(sel.identityStatus)}>{stateLabel(sel.identityStatus,lang)}</Badge></dd></div>
     <div><dt>{t.sex}</dt><dd>{sexLabel(sel.administrativeSex,lang)}</dd></div>
@@ -140,13 +156,14 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    {f.birth==="ESTIMATED_AGE"&&<Field id="dx-age" label={t.age} value={f.age} onChange={set("age")}/>}
    <label className={styles.field} htmlFor="dx-sex">{t.sex}<select id="dx-sex" value={f.sex} onChange={e=>set("sex")(e.target.value as Sex)}><option value="male">{t.sexMale}</option><option value="female">{t.sexFemale}</option><option value="other">{t.sexOther}</option><option value="unknown">{t.sexUnknown}</option></select></label>
    <label className={styles.field} htmlFor="dx-lang">{t.language2}<select id="dx-lang" value={f.lang} onChange={e=>set("lang")(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label>
-   <Field id="dx-reason" label={t.reasonCode} value={f.reason} onChange={set("reason")}/></div>
+   <label className={styles.field} htmlFor="dx-reason">{t.reasonCode}<select id="dx-reason" value={f.reason} onChange={e=>set("reason")(e.target.value)}><option value="">{t.chooseReason}</option>{CHANGE_REASONS.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select></label></div>
    <label className={styles.field} htmlFor="dx-correction"><span><input id="dx-correction" type="checkbox" checked={f.correction} onChange={e=>set("correction")(e.target.checked)}/> {t.correction}</span></label>
    <div className={styles.actions}><button type="button" className={s.primary} disabled={busy} onClick={applyDemographics}><Save size={20} aria-hidden="true"/>{t.apply}</button></div>
-   <h3>{t.lineage}</h3>{!sel||!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>{stateLabel(h.changeKind,lang)} · {h.reasonCode} · {showTime(h.supersededAt)}</li>)}</ul>}</div>}
+   <h3>{t.lineage}</h3>{!sel||!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>{stateLabel(h.changeKind,lang)} · {codeLabel(CHANGE_REASONS,h.reasonCode,lang)} · {showTime(h.supersededAt)}</li>)}</ul>}</div>}
   {screen==="M01-S05"&&<div className={styles.panel}><div className={styles.grid}>
    <div className={styles.field}><span>{t.target}</span>{f.target?<span className={s.actions}><span className={s.mono}>{recordNumber(f.target)}</span><button type="button" className={s.secondary} onClick={()=>set("target")("")}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button></span>:<PatientSearch lang={lang} showRegister={false} onPick={p=>set("target")(p.patientId)}/>}</div>
-   <Field id="dp-evidence" label={t.evidence} value={f.evidence} onChange={set("evidence")}/></div>
+   <label className={styles.field} htmlFor="dp-evidence-kind">{t.evidenceKind}<select id="dp-evidence-kind" value={f.evidenceKind} onChange={e=>set("evidenceKind")(e.target.value)}><option value="">{t.chooseReason}</option>{EVIDENCE_KINDS.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select></label>
+   <Field id="dp-evidence" label={t.documentNumber} value={f.evidence} onChange={set("evidence")}/></div>
    <h3>{t.candTitle}</h3><p className={styles.muted}>{t.candNote}</p>
    <div aria-live="polite">{candErr?<p role="alert">{t.candDenied}</p>:!sel?<p className={styles.muted}>{t.noSelection}</p>:cands===null?null:!cands.length?<p className={styles.muted}>{t.candEmpty}</p>:
     <ul>{cands.map(c=><li key={c.patientId}><span className={s.mono}>{recordNumber(c.patientId)}</span> · {stateLabel(c.identityStatus,lang)} <button className={s.secondary} type="button" aria-pressed={f.target===c.patientId} onClick={()=>set("target")(c.patientId)}><Check size={20} aria-hidden="true"/>{t.candUse}</button></li>)}</ul>}</div>

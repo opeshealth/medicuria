@@ -3,2224 +3,3481 @@
   "fieldGroups": {
     "header": {
       "title": "Facility header",
+      "titleFr": "En-t\u00eate de l'\u00e9tablissement",
       "fields": [
         {
           "id": "facility_name",
           "label": "Facility / Hospital name",
+          "labelFr": "Nom de l'\u00e9tablissement / de l'h\u00f4pital",
           "type": "text",
           "required": "REQUIRED",
           "source": "FACILITY_PROFILE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "document_date",
           "label": "Document issue date & time",
+          "labelFr": "Date et heure d'\u00e9mission du document",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "DOCUMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "document": {
       "title": "Document control & provenance",
+      "titleFr": "Contr\u00f4le et tra\u00e7abilit\u00e9 du document",
       "fields": [
         {
           "id": "document_1",
           "label": "Document reference number",
+          "labelFr": "Num\u00e9ro de r\u00e9f\u00e9rence du document",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "DOCUMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "document_2",
           "label": "Document status",
+          "labelFr": "Statut du document",
           "type": "text",
           "required": "REQUIRED",
           "source": "DOCUMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "document_3",
           "label": "Template version & revision",
+          "labelFr": "Version et r\u00e9vision du mod\u00e8le",
           "type": "text",
           "required": "REQUIRED",
           "source": "DOCUMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "document_4",
           "label": "Issuing department / unit",
+          "labelFr": "Service / unit\u00e9 \u00e9metteur",
           "type": "text",
           "required": "REQUIRED",
           "source": "FACILITY_PROFILE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "document_5",
           "label": "Issued date & time (with timezone)",
+          "labelFr": "Date et heure d'\u00e9mission (avec fuseau horaire)",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "DOCUMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "document_6",
           "label": "Source record reference & revision",
+          "labelFr": "R\u00e9f\u00e9rence et r\u00e9vision du dossier source",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "SOURCE_SYSTEM",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "patient": {
       "title": "Patient identification",
+      "titleFr": "Identification du patient",
       "fields": [
         {
           "id": "patient_1",
           "label": "Full legal name",
+          "labelFr": "Nom l\u00e9gal complet",
           "type": "text",
           "required": "REQUIRED",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "patient_2",
           "label": "Local patient identifier (MRN)",
+          "labelFr": "Identifiant local du patient (num\u00e9ro de dossier)",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "patient_3",
           "label": "Second approved identifier / national ID",
+          "labelFr": "Deuxi\u00e8me identifiant approuv\u00e9 / num\u00e9ro d'identit\u00e9 nationale",
           "type": "identifier",
           "required": "OPTIONAL",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "patient_4",
           "label": "Date of birth or estimated age",
+          "labelFr": "Date de naissance ou \u00e2ge estim\u00e9",
           "type": "date",
           "required": "REQUIRED",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "patient_5",
           "label": "Identity verification status",
+          "labelFr": "Statut de v\u00e9rification de l'identit\u00e9",
           "type": "text",
           "required": "REQUIRED",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "identity": {
       "title": "Identity verification & stewardship",
+      "titleFr": "V\u00e9rification et gestion de l'identit\u00e9",
       "fields": [
         {
           "id": "identity_1",
           "label": "Presented identity document type & issuer",
+          "labelFr": "Type de pi\u00e8ce d'identit\u00e9 pr\u00e9sent\u00e9e et autorit\u00e9 de d\u00e9livrance",
           "type": "text",
           "required": "OPTIONAL",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "identity_2",
           "label": "Identity document reference number",
+          "labelFr": "Num\u00e9ro de la pi\u00e8ce d'identit\u00e9",
           "type": "identifier",
           "required": "OPTIONAL",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "identity_3",
           "label": "Verified legal name on record",
+          "labelFr": "Nom l\u00e9gal v\u00e9rifi\u00e9 au dossier",
           "type": "text",
           "required": "REQUIRED",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "identity_4",
           "label": "Identity governance state",
+          "labelFr": "\u00c9tat de gouvernance de l'identit\u00e9",
           "type": "text",
           "required": "REQUIRED",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "identity_5",
           "label": "Steward / registrar & verification timestamp",
+          "labelFr": "Responsable / agent d'enregistrement et horodatage de la v\u00e9rification",
           "type": "text",
           "required": "REQUIRED",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "identity_6",
           "label": "Birth information & record revision",
+          "labelFr": "Informations de naissance et r\u00e9vision du dossier",
           "type": "text",
           "required": "REQUIRED",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "encounter": {
       "title": "Encounter & care setting",
+      "titleFr": "S\u00e9jour et lieu de prise en charge",
       "fields": [
         {
           "id": "encounter_1",
           "label": "Encounter / visit identifier",
+          "labelFr": "Identifiant du s\u00e9jour / de la consultation",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "ENCOUNTER_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "encounter_2",
           "label": "Clinic, ward, room or care location",
+          "labelFr": "Consultation, service, chambre ou lieu de prise en charge",
           "type": "text",
           "required": "REQUIRED",
           "source": "ENCOUNTER_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "encounter_3",
           "label": "Admission / arrival date & time",
+          "labelFr": "Date et heure d'admission / d'arriv\u00e9e",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "ENCOUNTER_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "encounter_4",
           "label": "Care class & episode status",
+          "labelFr": "Type de prise en charge et statut de l'\u00e9pisode",
           "type": "text",
           "required": "REQUIRED",
           "source": "ENCOUNTER_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "encounter_5",
+          "label": "Encounter start",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "D\u00e9but de l'\u00e9pisode de soins"
+        },
+        {
+          "id": "encounter_6",
+          "label": "Ward/bed when relevant",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Unit\u00e9 / lit le cas \u00e9ch\u00e9ant"
         }
       ]
     },
     "provider": {
       "title": "Responsible practitioner & contact",
+      "titleFr": "Praticien responsable et coordonn\u00e9es",
       "fields": [
         {
           "id": "provider_1",
           "label": "Responsible clinician / practitioner name",
+          "labelFr": "Nom du m\u00e9decin / praticien responsable",
           "type": "text",
           "required": "REQUIRED",
           "source": "STAFF_DIRECTORY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "provider_2",
           "label": "Professional licence / registration number",
+          "labelFr": "Num\u00e9ro d'inscription \u00e0 l'Ordre / d'agr\u00e9ment professionnel",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "STAFF_DIRECTORY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "provider_3",
           "label": "Department / service unit",
+          "labelFr": "Service / unit\u00e9 de soins",
           "type": "text",
           "required": "REQUIRED",
           "source": "FACILITY_PROFILE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "provider_4",
           "label": "Service telephone",
+          "labelFr": "T\u00e9l\u00e9phone du service",
           "type": "tel",
           "required": "OPTIONAL",
           "source": "FACILITY_PROFILE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "provider_5",
           "label": "Service email / routing address",
+          "labelFr": "Adresse \u00e9lectronique / d'acheminement du service",
           "type": "email",
           "required": "OPTIONAL",
           "source": "FACILITY_PROFILE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "triage": {
       "title": "Emergency triage & acuity",
+      "titleFr": "Tri des urgences et niveau de gravit\u00e9",
       "fields": [
         {
           "id": "triage_1",
           "label": "Acuity category & triage scale",
+          "labelFr": "Niveau de gravit\u00e9 et \u00e9chelle de tri",
           "type": "text",
           "required": "REQUIRED",
           "source": "TRIAGE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "triage_2",
           "label": "Chief complaint & arrival mode",
+          "labelFr": "Motif de consultation et mode d'arriv\u00e9e",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "TRIAGE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "triage_3",
           "label": "Recorded triage vital signs",
+          "labelFr": "Signes vitaux relev\u00e9s au tri",
           "type": "table",
           "required": "REQUIRED",
           "source": "OBSERVATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "triage_4",
           "label": "Reassessment interval & escalation criteria",
+          "labelFr": "D\u00e9lai de r\u00e9\u00e9valuation et crit\u00e8res d'escalade",
           "type": "text",
           "required": "REQUIRED",
           "source": "TRIAGE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "triage_5",
           "label": "Triage disposition & receiving zone",
+          "labelFr": "Orientation apr\u00e8s tri et zone d'accueil",
           "type": "text",
           "required": "REQUIRED",
           "source": "TRIAGE_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "triage_6",
+          "label": "Escalation recipient",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Destinataire de l'escalade"
         }
       ]
     },
     "clinical": {
       "title": "Clinical assessment & plan",
+      "titleFr": "\u00c9valuation clinique et conduite \u00e0 tenir",
       "fields": [
         {
           "id": "clinical_1",
           "label": "Chief complaint & history of present illness",
+          "labelFr": "Motif de consultation et histoire de la maladie",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "CLINICAL_NOTES",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "clinical_2",
           "label": "Physical examination findings",
+          "labelFr": "Donn\u00e9es de l'examen physique",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "CLINICAL_NOTES",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "clinical_3",
           "label": "Active diagnoses & ICD/SNOMED coding",
+          "labelFr": "Diagnostics actifs et codage CIM/SNOMED",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "DIAGNOSIS_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "clinical_4",
           "label": "Clinical assessment & treatment plan",
+          "labelFr": "\u00c9valuation clinique et plan de traitement",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "CLINICAL_NOTES",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "clinical_5",
           "label": "Follow-up & safety-netting instructions",
+          "labelFr": "Consignes de suivi et signes d'alerte",
           "type": "textarea",
           "required": "OPTIONAL",
           "source": "CLINICAL_NOTES",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "observations": {
       "title": "Vital signs & physiological observations",
+      "titleFr": "Signes vitaux et param\u00e8tres physiologiques",
       "fields": [
         {
           "id": "observations_1",
           "label": "Blood pressure (systolic / diastolic mmHg)",
+          "labelFr": "Tension art\u00e9rielle (systolique / diastolique, mmHg)",
           "type": "measurement",
           "required": "REQUIRED",
           "source": "OBSERVATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "observations_2",
           "label": "Heart rate (bpm) & respiratory rate (/min)",
+          "labelFr": "Fr\u00e9quence cardiaque (bpm) et fr\u00e9quence respiratoire (/min)",
           "type": "measurement",
           "required": "REQUIRED",
           "source": "OBSERVATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "observations_3",
           "label": "Oxygen saturation SpO2 (%) & O2 therapy",
+          "labelFr": "Saturation en oxyg\u00e8ne SpO2 (%) et oxyg\u00e9noth\u00e9rapie",
           "type": "measurement",
           "required": "REQUIRED",
           "source": "OBSERVATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "observations_4",
           "label": "Body temperature (°C) & consciousness (ACVPU)",
+          "labelFr": "Temp\u00e9rature corporelle (\u00b0C) et \u00e9tat de conscience (ACVPU)",
           "type": "measurement",
           "required": "REQUIRED",
           "source": "OBSERVATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "observations_5",
           "label": "Early Warning Score (NEWS2) & alert status",
+          "labelFr": "Score d'alerte pr\u00e9coce (NEWS2) et statut d'alerte",
           "type": "text",
           "required": "REQUIRED",
           "source": "OBSERVATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
-    "allergies": {
+    "allergy": {
       "title": "Allergies & adverse reactions",
+      "titleFr": "Allergies et effets ind\u00e9sirables",
       "fields": [
         {
           "id": "allergies_1",
           "label": "Known allergies / NKDA status",
+          "labelFr": "Allergies connues / aucune allergie m\u00e9dicamenteuse connue",
           "type": "text",
           "required": "REQUIRED",
           "source": "ALLERGY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "allergies_2",
           "label": "Causative agent / substance",
+          "labelFr": "Agent / substance en cause",
           "type": "text",
           "required": "OPTIONAL",
           "source": "ALLERGY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "allergies_3",
           "label": "Reaction manifestation & severity",
+          "labelFr": "Manifestation et gravit\u00e9 de la r\u00e9action",
           "type": "text",
           "required": "OPTIONAL",
           "source": "ALLERGY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "allergies_4",
           "label": "Verification status & recorded date",
+          "labelFr": "Statut de v\u00e9rification et date d'enregistrement",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "ALLERGY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "prescription": {
       "title": "Medication prescription lines",
+      "titleFr": "Lignes de prescription m\u00e9dicamenteuse",
       "fields": [
         {
           "id": "prescription_1",
           "label": "Prescribed medications",
+          "labelFr": "M\u00e9dicaments prescrits",
           "type": "table",
           "required": "REQUIRED",
           "source": "MEDICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "prescription_2",
           "label": "Clinical indication & weight/renal check",
+          "labelFr": "Indication clinique et v\u00e9rification poids/fonction r\u00e9nale",
           "type": "text",
           "required": "REQUIRED",
           "source": "MEDICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "prescription_3",
           "label": "Allergy & interaction screening outcome",
+          "labelFr": "R\u00e9sultat du contr\u00f4le des allergies et interactions",
           "type": "text",
           "required": "REQUIRED",
           "source": "MEDICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "prescription_4",
           "label": "Dispensing validity & substitution rules",
+          "labelFr": "Validit\u00e9 de la dispensation et r\u00e8gles de substitution",
           "type": "text",
           "required": "OPTIONAL",
           "source": "MEDICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "prescription_5",
+          "label": "Prescriber and registration",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Prescripteur et num\u00e9ro d'inscription"
+        },
+        {
+          "id": "prescription_6",
+          "label": "Duration and review date",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Dur\u00e9e et date de r\u00e9\u00e9valuation"
+        },
+        {
+          "id": "prescription_7",
+          "label": "Substitution / dispense instructions",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Instructions de substitution et de d\u00e9livrance"
         }
       ]
     },
     "medAdministration": {
       "title": "Medication administration record (MAR)",
+      "titleFr": "Feuille d'administration des m\u00e9dicaments",
       "fields": [
         {
           "id": "medAdministration_1",
           "label": "Scheduled & administered doses",
+          "labelFr": "Doses pr\u00e9vues et administr\u00e9es",
           "type": "table",
           "required": "REQUIRED",
           "source": "MAR_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "medAdministration_2",
           "label": "Omitted, withheld or refused dose rationale",
+          "labelFr": "Motif de dose omise, suspendue ou refus\u00e9e",
           "type": "textarea",
           "required": "OPTIONAL",
           "source": "MAR_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "medAdministration_3",
           "label": "High-alert second-nurse witness verification",
+          "labelFr": "Double v\u00e9rification par un second infirmier (m\u00e9dicament \u00e0 haut risque)",
           "type": "text",
           "required": "OPTIONAL",
           "source": "MAR_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "medAdministration_4",
+          "label": "Administration time",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Heure d'administration"
+        },
+        {
+          "id": "medAdministration_5",
+          "label": "Route and site",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Voie et site"
+        },
+        {
+          "id": "medAdministration_6",
+          "label": "Reason for omission/hold",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Motif d'omission ou de suspension"
+        },
+        {
+          "id": "medAdministration_7",
+          "label": "Administrator and witness",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Personne qui administre et t\u00e9moin"
         }
       ]
     },
     "medicationReconcile": {
       "title": "Medication reconciliation",
+      "titleFr": "Conciliation m\u00e9dicamenteuse",
       "fields": [
         {
           "id": "medicationReconcile_1",
           "label": "Pre-admission home medications",
+          "labelFr": "Traitement habituel avant l'admission",
           "type": "table",
           "required": "REQUIRED",
           "source": "MEDICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "medicationReconcile_2",
           "label": "Reconciliation decisions & changes",
+          "labelFr": "D\u00e9cisions de conciliation et modifications",
           "type": "table",
           "required": "REQUIRED",
           "source": "MEDICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "medicationReconcile_3",
+          "label": "Discrepancies and reason",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Divergences et motif"
+        },
+        {
+          "id": "medicationReconcile_4",
+          "label": "Reconciler identity",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Identit\u00e9 du conciliateur"
+        },
+        {
+          "id": "medicationReconcile_5",
+          "label": "Verification status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Statut de v\u00e9rification"
         }
       ]
     },
     "nursing": {
       "title": "Nursing care & shift handover",
+      "titleFr": "Soins infirmiers et transmissions",
       "fields": [
         {
           "id": "nursing_1",
           "label": "Nursing care plan & active interventions",
+          "labelFr": "Plan de soins infirmiers et interventions en cours",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "NURSING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "nursing_2",
           "label": "Skin integrity, falls & mobility risk scores",
+          "labelFr": "Scores de risque d'escarre, de chute et de mobilit\u00e9",
           "type": "text",
           "required": "REQUIRED",
           "source": "NURSING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "nursing_3",
           "label": "SBAR shift handover summary",
+          "labelFr": "R\u00e9sum\u00e9 des transmissions SBAR",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "NURSING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "nursing_4",
           "label": "Outstanding nursing tasks & escalation triggers",
+          "labelFr": "Soins infirmiers en attente et crit\u00e8res d'escalade",
           "type": "textarea",
           "required": "OPTIONAL",
           "source": "NURSING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "labOrder": {
       "title": "Laboratory test request & specimen",
+      "titleFr": "Demande d'examens de laboratoire et pr\u00e9l\u00e8vement",
       "fields": [
         {
           "id": "labOrder_1",
           "label": "Requested laboratory tests",
+          "labelFr": "Examens de laboratoire demand\u00e9s",
           "type": "table",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "labOrder_2",
           "label": "Specimen identifier, type & collection time",
+          "labelFr": "Identifiant, type et heure de pr\u00e9l\u00e8vement de l'\u00e9chantillon",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "labOrder_3",
           "label": "Collector identity & fasting/clinical notes",
+          "labelFr": "Identit\u00e9 du pr\u00e9leveur et remarques (je\u00fbne / cliniques)",
           "type": "text",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "labOrder_4",
+          "label": "Priority",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Priorit\u00e9"
+        },
+        {
+          "id": "labOrder_5",
+          "label": "Ordering clinician",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Clinicien prescripteur"
+        },
+        {
+          "id": "labOrder_6",
+          "label": "Collected by",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Pr\u00e9lev\u00e9 par"
         }
       ]
     },
     "labResults": {
       "title": "Laboratory analytical results",
+      "titleFr": "R\u00e9sultats d'analyses de laboratoire",
       "fields": [
         {
           "id": "labResults_1",
           "label": "Verified laboratory results",
+          "labelFr": "R\u00e9sultats de laboratoire valid\u00e9s",
           "type": "table",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "labResults_2",
           "label": "Specimen accession number & received time",
+          "labelFr": "Num\u00e9ro d'enregistrement de l'\u00e9chantillon et heure de r\u00e9ception",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "labResults_3",
           "label": "Laboratory interpretive comment",
+          "labelFr": "Commentaire d'interpr\u00e9tation du laboratoire",
           "type": "textarea",
           "required": "OPTIONAL",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "labResults_4",
           "label": "Technical validation & medical release timestamp",
+          "labelFr": "Validation technique et horodatage de la validation biologique",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "labResults_5",
+          "label": "Method / instrument",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "M\u00e9thode / appareil"
+        },
+        {
+          "id": "labResults_6",
+          "label": "Reference intervals and critical flags",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Valeurs de r\u00e9f\u00e9rence et alertes critiques"
+        },
+        {
+          "id": "labResults_7",
+          "label": "Interpretation / remarks",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Interpr\u00e9tation / remarques"
         }
       ]
     },
     "labSafety": {
       "title": "Critical laboratory value notification",
+      "titleFr": "Notification de valeur critique de laboratoire",
       "fields": [
         {
           "id": "labSafety_1",
           "label": "Critical analyte, value & threshold breached",
+          "labelFr": "Analyte critique, valeur et seuil d\u00e9pass\u00e9",
           "type": "measurement",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "labSafety_2",
           "label": "Clinical urgency & required escalation window",
+          "labelFr": "Urgence clinique et d\u00e9lai d'escalade requis",
           "type": "text",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "labSafety_3",
           "label": "Read-back confirmation summary",
+          "labelFr": "R\u00e9sum\u00e9 de la confirmation par relecture",
           "type": "text",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "labSafety_4",
           "label": "Critical notification & read-back log",
+          "labelFr": "Journal de notification critique et de relecture",
           "type": "table",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "labSafety_5",
+          "label": "Read-back acknowledgment",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Confirmation par relecture"
+        },
+        {
+          "id": "labSafety_6",
+          "label": "Escalation timestamp",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Heure de l'escalade"
         }
       ]
     },
     "microbiology": {
       "title": "Microbiology culture & susceptibility",
+      "titleFr": "Culture microbiologique et antibiogramme",
       "fields": [
         {
           "id": "microbiology_1",
           "label": "Specimen source, Gram stain & incubation status",
+          "labelFr": "Origine de l'\u00e9chantillon, coloration de Gram et statut d'incubation",
           "type": "text",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "microbiology_2",
           "label": "Isolated organisms",
+          "labelFr": "Micro-organismes isol\u00e9s",
           "type": "table",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "microbiology_3",
           "label": "Antimicrobial susceptibility panel",
+          "labelFr": "Antibiogramme",
           "type": "table",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "microbiology_4",
+          "label": "Resistant pattern interpretation",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Interpr\u00e9tation du profil de r\u00e9sistance"
+        },
+        {
+          "id": "microbiology_5",
+          "label": "Infection control notification",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Notification au contr\u00f4le des infections"
         }
       ]
     },
     "pathology": {
       "title": "Anatomic pathology & histopathology",
+      "titleFr": "Anatomopathologie et histopathologie",
       "fields": [
         {
           "id": "pathology_1",
           "label": "Specimen site, laterality & fixative",
+          "labelFr": "Site du pr\u00e9l\u00e8vement, lat\u00e9ralit\u00e9 et fixateur",
           "type": "text",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "pathology_2",
           "label": "Macroscopic (gross) description",
+          "labelFr": "Description macroscopique",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "pathology_3",
           "label": "Microscopic findings",
+          "labelFr": "Observations microscopiques",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "pathology_4",
           "label": "Pathologic diagnosis & staging",
+          "labelFr": "Diagnostic anatomopathologique et stadification",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "pathology_5",
           "label": "Margin & lymph node status",
+          "labelFr": "Statut des marges et des ganglions lymphatiques",
           "type": "text",
           "required": "OPTIONAL",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "pathology_6",
           "label": "Ancillary immunohistochemistry & molecular studies",
+          "labelFr": "\u00c9tudes compl\u00e9mentaires d'immunohistochimie et de biologie mol\u00e9culaire",
           "type": "table",
           "required": "OPTIONAL",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
-    "radiology": {
+    "imagingReport": {
       "title": "Diagnostic imaging & radiology report",
+      "titleFr": "Imagerie diagnostique et compte rendu de radiologie",
       "fields": [
         {
           "id": "radiology_1",
           "label": "Modality, study description & accession number",
+          "labelFr": "Modalit\u00e9, description de l'examen et num\u00e9ro d'enregistrement",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "IMAGING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "radiology_2",
           "label": "Clinical indication & comparison studies",
+          "labelFr": "Indication clinique et examens de comparaison",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "IMAGING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "radiology_3",
           "label": "Technique, contrast administration & radiation dose",
+          "labelFr": "Technique, injection de produit de contraste et dose d'irradiation",
           "type": "text",
           "required": "REQUIRED",
           "source": "IMAGING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "radiology_4",
           "label": "Structured imaging findings",
+          "labelFr": "R\u00e9sultats d'imagerie structur\u00e9s",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "IMAGING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "radiology_5",
           "label": "Impression & urgent communication status",
+          "labelFr": "Conclusion et statut de la communication urgente",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "IMAGING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "pharmacy": {
       "title": "Pharmacy dispensing & counselling",
+      "titleFr": "Dispensation pharmaceutique et conseils",
       "fields": [
         {
           "id": "pharmacy_1",
           "label": "Dispense reference, batch/lot & expiry date",
+          "labelFr": "R\u00e9f\u00e9rence de dispensation, num\u00e9ro de lot et date de p\u00e9remption",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "PHARMACY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "pharmacy_2",
           "label": "Pharmacist clinical verification status",
+          "labelFr": "Statut de la validation pharmaceutique",
           "type": "text",
           "required": "REQUIRED",
           "source": "PHARMACY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "pharmacy_3",
           "label": "Patient counselling & administration instructions",
+          "labelFr": "Conseils au patient et consignes d'administration",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "PHARMACY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "pharmacy_4",
           "label": "Controlled substance register reference",
+          "labelFr": "R\u00e9f\u00e9rence au registre des stup\u00e9fiants",
           "type": "identifier",
           "required": "OPTIONAL",
           "source": "PHARMACY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "surgicalChecklist": {
       "title": "WHO surgical safety checklist",
+      "titleFr": "Liste de contr\u00f4le de s\u00e9curit\u00e9 chirurgicale de l'OMS",
       "fields": [
         {
           "id": "surgicalChecklist_1",
           "label": "Sign In — before induction of anaesthesia",
+          "labelFr": "Avant l'induction anesth\u00e9sique (Sign In)",
           "type": "table",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "surgicalChecklist_2",
           "label": "Time Out — before skin incision",
+          "labelFr": "Avant l'incision cutan\u00e9e (Time Out)",
           "type": "table",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "surgicalChecklist_3",
           "label": "Sign Out — before patient leaves operating room",
+          "labelFr": "Avant la sortie du patient du bloc op\u00e9ratoire (Sign Out)",
           "type": "table",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "surgicalChecklist_4",
+          "label": "Team briefing",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Briefing d'\u00e9quipe"
+        },
+        {
+          "id": "surgicalChecklist_5",
+          "label": "Count/implant checks",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Comptage et contr\u00f4le des implants"
+        },
+        {
+          "id": "surgicalChecklist_6",
+          "label": "Exceptions, escalations and reason",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Exceptions, escalades et motif"
         }
       ]
     },
     "procedure": {
       "title": "Operative & procedural record",
+      "titleFr": "Compte rendu op\u00e9ratoire et d'intervention",
       "fields": [
         {
           "id": "procedure_1",
           "label": "Procedure name, code & laterality",
+          "labelFr": "Nom de l'intervention, code et lat\u00e9ralit\u00e9",
           "type": "text",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "procedure_2",
           "label": "Procedure start & completion timestamps",
+          "labelFr": "Heures de d\u00e9but et de fin de l'intervention",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "procedure_3",
           "label": "Pre-operative & post-operative diagnoses",
+          "labelFr": "Diagnostics pr\u00e9op\u00e9ratoire et postop\u00e9ratoire",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "procedure_4",
           "label": "Operating surgeon & surgical team",
+          "labelFr": "Chirurgien op\u00e9rateur et \u00e9quipe chirurgicale",
           "type": "text",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "procedure_5",
           "label": "Anaesthesia summary & intraoperative monitoring",
+          "labelFr": "R\u00e9sum\u00e9 de l'anesth\u00e9sie et surveillance perop\u00e9ratoire",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "procedure_6",
           "label": "Operative findings, technique & estimated blood loss",
+          "labelFr": "Constatations op\u00e9ratoires, technique et pertes sanguines estim\u00e9es",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "procedure_7",
           "label": "Specimens, implants & surgical counts",
+          "labelFr": "Pr\u00e9l\u00e8vements, implants et comptage chirurgical",
           "type": "table",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "procedure_8",
+          "label": "Postoperative instructions",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Consignes postop\u00e9ratoires"
         }
       ]
     },
     "anesthesia": {
       "title": "Anaesthesia & recovery record",
+      "titleFr": "Fiche d'anesth\u00e9sie et de r\u00e9veil",
       "fields": [
         {
           "id": "anesthesia_1",
           "label": "ASA physical status & airway assessment",
+          "labelFr": "Classe ASA et \u00e9valuation des voies a\u00e9riennes",
           "type": "text",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "anesthesia_2",
           "label": "Anaesthesia technique & induction time",
+          "labelFr": "Technique d'anesth\u00e9sie et heure d'induction",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "anesthesia_3",
           "label": "Airway device & ventilation settings",
+          "labelFr": "Dispositif des voies a\u00e9riennes et param\u00e8tres de ventilation",
           "type": "text",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "anesthesia_4",
           "label": "Intraoperative drugs & fluids administered",
+          "labelFr": "M\u00e9dicaments et solut\u00e9s administr\u00e9s en perop\u00e9ratoire",
           "type": "table",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "anesthesia_5",
           "label": "Intraoperative physiological monitoring log",
+          "labelFr": "Relev\u00e9 de surveillance physiologique perop\u00e9ratoire",
           "type": "table",
           "required": "REQUIRED",
           "source": "SURGERY_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "anesthesia_6",
+          "label": "Recovery and handover",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9veil et transmission"
         }
       ]
     },
     "transfusion": {
       "title": "Blood bank compatibility & transfusion record",
+      "titleFr": "Compatibilit\u00e9 et fiche transfusionnelle",
       "fields": [
         {
           "id": "transfusion_1",
           "label": "Issued blood components & crossmatch details",
+          "labelFr": "Produits sanguins d\u00e9livr\u00e9s et d\u00e9tails de compatibilit\u00e9",
           "type": "table",
           "required": "REQUIRED",
           "source": "BLOOD_BANK_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "transfusion_2",
           "label": "Patient ABO/Rh & antibody screen verification",
+          "labelFr": "V\u00e9rification du groupe ABO/Rh et de la recherche d'agglutinines irr\u00e9guli\u00e8res",
           "type": "text",
           "required": "REQUIRED",
           "source": "BLOOD_BANK_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "transfusion_3",
           "label": "Issue timestamp & bedside dual-check signatures",
+          "labelFr": "Heure de d\u00e9livrance et doubles signatures du contr\u00f4le au lit du patient",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "BLOOD_BANK_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "transfusion_4",
           "label": "Bedside transfusion monitoring & reaction log",
+          "labelFr": "Surveillance transfusionnelle au lit et registre des r\u00e9actions",
           "type": "table",
           "required": "REQUIRED",
           "source": "BLOOD_BANK_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "transfusion_5",
+          "label": "Reaction/interruptions",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9action / interruptions"
+        },
+        {
+          "id": "transfusion_6",
+          "label": "Completed by and witness",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9alis\u00e9 par et t\u00e9moin"
         }
       ]
     },
     "referral": {
       "title": "Clinical referral & transfer summary",
+      "titleFr": "R\u00e9f\u00e9rence clinique et r\u00e9sum\u00e9 de transfert",
       "fields": [
         {
           "id": "referral_1",
           "label": "Receiving facility, specialty & clinician",
+          "labelFr": "\u00c9tablissement d'accueil, sp\u00e9cialit\u00e9 et m\u00e9decin destinataire",
           "type": "text",
           "required": "REQUIRED",
           "source": "REFERRAL_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "referral_2",
           "label": "Reason for referral & clinical urgency",
+          "labelFr": "Motif de la r\u00e9f\u00e9rence et degr\u00e9 d'urgence clinique",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "REFERRAL_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "referral_3",
           "label": "Relevant history, investigations & treatments given",
+          "labelFr": "Ant\u00e9c\u00e9dents pertinents, examens r\u00e9alis\u00e9s et traitements administr\u00e9s",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "REFERRAL_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "referral_4",
           "label": "Transfer readiness & escort requirements",
+          "labelFr": "Aptitude au transfert et besoins d'accompagnement",
           "type": "text",
           "required": "OPTIONAL",
           "source": "REFERRAL_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "referral_5",
+          "label": "Disclosure authority",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Autorisation de communication"
+        },
+        {
+          "id": "referral_6",
+          "label": "Acknowledgment and outcome",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Accus\u00e9 de r\u00e9ception et suite donn\u00e9e"
         }
       ]
     },
     "specialty": {
       "title": "Specialty clinical domain assessment",
+      "titleFr": "\u00c9valuation clinique de sp\u00e9cialit\u00e9",
       "fields": [
         {
           "id": "specialty_1",
           "label": "Specialty clinical domain & protocol",
+          "labelFr": "Domaine clinique de sp\u00e9cialit\u00e9 et protocole",
           "type": "text",
           "required": "REQUIRED",
           "source": "SPECIALTY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "specialty_2",
           "label": "Domain-specific structured findings & scores",
+          "labelFr": "R\u00e9sultats structur\u00e9s et scores propres au domaine",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "SPECIALTY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "specialty_3",
           "label": "Specialized care plan & risk stratification",
+          "labelFr": "Plan de soins sp\u00e9cialis\u00e9 et stratification du risque",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "SPECIALTY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "specialty_4",
           "label": "Multidisciplinary review & follow-up interval",
+          "labelFr": "Revue pluridisciplinaire et intervalle de suivi",
           "type": "text",
           "required": "OPTIONAL",
           "source": "SPECIALTY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "portal": {
       "title": "Patient portal access & proxy authorization",
+      "titleFr": "Acc\u00e8s au portail patient et procuration",
       "fields": [
         {
           "id": "portal_1",
           "label": "Portal account / invitation reference",
+          "labelFr": "R\u00e9f\u00e9rence du compte / de l'invitation au portail",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "PORTAL_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "portal_2",
           "label": "Verified communication channel (email / SMS)",
+          "labelFr": "Canal de communication v\u00e9rifi\u00e9 (courriel / SMS)",
           "type": "text",
           "required": "REQUIRED",
           "source": "PORTAL_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "portal_3",
           "label": "Proxy / delegate relationship & scope",
+          "labelFr": "Lien et \u00e9tendue de la procuration / d\u00e9l\u00e9gation",
           "type": "text",
           "required": "OPTIONAL",
           "source": "PORTAL_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "portal_4",
           "label": "Activation & identity verification checkpoints",
+          "labelFr": "\u00c9tapes d'activation et de v\u00e9rification d'identit\u00e9",
           "type": "text",
           "required": "REQUIRED",
           "source": "PORTAL_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "discharge": {
       "title": "Discharge summary & continuity of care",
+      "titleFr": "Compte rendu de sortie et continuit\u00e9 des soins",
       "fields": [
         {
           "id": "discharge_1",
           "label": "Reason for admission & primary presenting problem",
+          "labelFr": "Motif d'hospitalisation et probl\u00e8me principal",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "INPATIENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "discharge_2",
           "label": "Confirmed discharge diagnoses",
+          "labelFr": "Diagnostics de sortie confirm\u00e9s",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "DIAGNOSIS_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "discharge_3",
           "label": "Hospital course & key procedures performed",
+          "labelFr": "\u00c9volution pendant l'hospitalisation et principaux actes r\u00e9alis\u00e9s",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "CLINICAL_NOTES",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "discharge_4",
           "label": "Pending laboratory or imaging results & follow-up owner",
+          "labelFr": "R\u00e9sultats de laboratoire ou d'imagerie en attente et responsable du suivi",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "LAB_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "discharge_5",
           "label": "Discharge medications & reconciliation changes",
+          "labelFr": "Traitement de sortie et modifications de la conciliation",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "MEDICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "discharge_6",
           "label": "Follow-up appointments & red-flag warning signs",
+          "labelFr": "Rendez-vous de suivi et signes d'alerte",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "CLINICAL_NOTES",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "discharge_7",
           "label": "Discharge disposition & confirmed timestamp",
+          "labelFr": "Mode de sortie et horodatage confirm\u00e9",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "INPATIENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "education": {
       "title": "Patient preparation & care instructions",
+      "titleFr": "Pr\u00e9paration du patient et consignes de soins",
       "fields": [
         {
           "id": "education_1",
           "label": "Pre-visit fasting or preparation requirements",
+          "labelFr": "Je\u00fbne ou pr\u00e9paration requis avant la consultation",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "SCHEDULING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "education_2",
           "label": "Items, medications or documents to bring",
+          "labelFr": "Objets, m\u00e9dicaments ou documents \u00e0 apporter",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "SCHEDULING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "education_3",
           "label": "Preferred patient language & interpreter note",
+          "labelFr": "Langue pr\u00e9f\u00e9r\u00e9e du patient et besoin d'interpr\u00e8te",
           "type": "text",
           "required": "OPTIONAL",
           "source": "PATIENT_REGISTRY",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "education_4",
           "label": "Arrival check-in location & lead time",
+          "labelFr": "Lieu d'enregistrement \u00e0 l'arriv\u00e9e et d\u00e9lai d'arriv\u00e9e",
           "type": "text",
           "required": "REQUIRED",
           "source": "SCHEDULING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "education_5",
           "label": "Cancellation or rescheduling contact instructions",
+          "labelFr": "Contact pour annulation ou report du rendez-vous",
           "type": "text",
           "required": "REQUIRED",
           "source": "FACILITY_PROFILE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "education_6",
           "label": "Warning signs requiring urgent care",
+          "labelFr": "Signes d'alerte n\u00e9cessitant des soins urgents",
           "type": "textarea",
           "required": "OPTIONAL",
           "source": "CLINICAL_NOTES",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "consent": {
       "title": "Informed consent & patient rights",
+      "titleFr": "Consentement \u00e9clair\u00e9 et droits du patient",
       "fields": [
         {
           "id": "consent_1",
           "label": "Proposed procedure, treatment or data disclosure",
+          "labelFr": "Intervention, traitement ou communication de donn\u00e9es propos\u00e9s",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "CONSENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "consent_2",
           "label": "Material risks, expected benefits & alternatives explained",
+          "labelFr": "Risques importants, b\u00e9n\u00e9fices attendus et alternatives expliqu\u00e9s",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "CONSENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "consent_3",
           "label": "Decision-making capacity & interpreter confirmation",
+          "labelFr": "Capacit\u00e9 de d\u00e9cision et confirmation de l'interpr\u00e8te",
           "type": "text",
           "required": "REQUIRED",
           "source": "CONSENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "consent_4",
           "label": "Patient or legal representative decision & right to withdraw",
+          "labelFr": "D\u00e9cision du patient ou du repr\u00e9sentant l\u00e9gal et droit de r\u00e9tractation",
           "type": "text",
           "required": "REQUIRED",
           "source": "CONSENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "consent_5",
+          "label": "Opportunity for questions and responses",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Possibilit\u00e9 de poser des questions et r\u00e9ponses"
+        },
+        {
+          "id": "consent_6",
+          "label": "Voluntary decision, refusal and withdrawal explanation",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Explication de la d\u00e9cision volontaire, du refus et du retrait"
+        },
+        {
+          "id": "consent_7",
+          "label": "Capacity and language/interpreter assessment",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "\u00c9valuation de la capacit\u00e9 et des besoins de langue / interpr\u00e8te"
+        },
+        {
+          "id": "consent_8",
+          "label": "Authorized decision-maker and relationship",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "D\u00e9cideur autoris\u00e9 et lien avec le patient"
         }
       ]
     },
     "financeLines": {
       "title": "Itemized charges & fiscal breakdown",
+      "titleFr": "D\u00e9tail des prestations et ventilation fiscale",
       "fields": [
         {
           "id": "financeLines_1",
           "label": "Billable services & itemized charges",
+          "labelFr": "Prestations facturables et d\u00e9tail des frais",
           "type": "table",
           "required": "REQUIRED",
           "source": "BILLING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "financeLines_2",
           "label": "Subtotal, tax summary & applied discounts",
+          "labelFr": "Sous-total, r\u00e9capitulatif des taxes et remises appliqu\u00e9es",
           "type": "money",
           "required": "REQUIRED",
           "source": "BILLING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "financeLines_3",
           "label": "Insurance / third-party coverage portion",
+          "labelFr": "Part prise en charge par l'assurance / le tiers payant",
           "type": "money",
           "required": "OPTIONAL",
           "source": "INSURANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "financeLines_4",
           "label": "Net amount payable & invoice currency",
+          "labelFr": "Montant net \u00e0 payer et devise de la facture",
           "type": "money",
           "required": "REQUIRED",
           "source": "BILLING_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "financeLines_5",
+          "label": "Subtotal",
+          "type": "money",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Sous-total"
+        },
+        {
+          "id": "financeLines_6",
+          "label": "Grand total",
+          "type": "money",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Total g\u00e9n\u00e9ral"
+        },
+        {
+          "id": "financeLines_7",
+          "label": "Source charge references",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9f\u00e9rences des actes factur\u00e9s"
         }
       ]
     },
     "payment": {
       "title": "Payment receipt & settlement ledger",
+      "titleFr": "Re\u00e7u de paiement et journal des r\u00e8glements",
       "fields": [
         {
           "id": "payment_1",
           "label": "Receipt number & fiscal sequence",
+          "labelFr": "Num\u00e9ro de re\u00e7u et s\u00e9quence fiscale",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "BILLING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payment_2",
           "label": "Payment method & transaction reference",
+          "labelFr": "Mode de paiement et r\u00e9f\u00e9rence de transaction",
           "type": "text",
           "required": "REQUIRED",
           "source": "BILLING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payment_3",
           "label": "Amount received & remaining balance",
+          "labelFr": "Montant re\u00e7u et solde restant",
           "type": "money",
           "required": "REQUIRED",
           "source": "BILLING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payment_4",
           "label": "Cashier identity & settlement timestamp",
+          "labelFr": "Identit\u00e9 du caissier et horodatage du r\u00e8glement",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "BILLING_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "payment_5",
+          "label": "Payer reference",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9f\u00e9rence du payeur"
+        },
+        {
+          "id": "payment_6",
+          "label": "Authorization/settlement status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Statut d'autorisation et de r\u00e8glement"
+        },
+        {
+          "id": "payment_7",
+          "label": "Change and balance if cash",
+          "type": "money",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Monnaie rendue et solde en cas d'esp\u00e8ces"
         }
       ]
     },
     "payer": {
       "title": "Insurance eligibility & claims adjudication",
+      "titleFr": "\u00c9ligibilit\u00e9 \u00e0 l'assurance et liquidation des demandes",
       "fields": [
         {
           "id": "payer_1",
           "label": "Payer organization & policy / member number",
+          "labelFr": "Organisme payeur et num\u00e9ro de police / d'adh\u00e9rent",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "INSURANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payer_2",
           "label": "Pre-authorization / claim reference number",
+          "labelFr": "Num\u00e9ro d'accord pr\u00e9alable / de demande de remboursement",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "INSURANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payer_3",
           "label": "Coverage tier, co-pay & deductible terms",
+          "labelFr": "Niveau de couverture, ticket mod\u00e9rateur et franchise",
           "type": "text",
           "required": "REQUIRED",
           "source": "INSURANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payer_4",
           "label": "Adjudication status & settlement amount",
+          "labelFr": "Statut de liquidation et montant r\u00e9gl\u00e9",
           "type": "money",
           "required": "REQUIRED",
           "source": "INSURANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payer_5",
           "label": "Covered & excluded benefit lines",
+          "labelFr": "Prestations couvertes et exclues",
           "type": "table",
           "required": "REQUIRED",
           "source": "INSURANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "payer_6",
+          "label": "Claim state and adjustments",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "\u00c9tat de la demande et ajustements"
         }
       ]
     },
     "purchase": {
       "title": "Procurement & purchase order",
+      "titleFr": "Approvisionnement et bon de commande",
       "fields": [
         {
           "id": "purchase_1",
           "label": "Supplier name, tax ID & contact details",
+          "labelFr": "Nom du fournisseur, num\u00e9ro contribuable et coordonn\u00e9es",
           "type": "text",
           "required": "REQUIRED",
           "source": "PROCUREMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "purchase_2",
           "label": "Purchase order number, delivery location & due date",
+          "labelFr": "Num\u00e9ro du bon de commande, lieu de livraison et date d'\u00e9ch\u00e9ance",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "PROCUREMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "purchase_3",
           "label": "Ordered items & quantities",
+          "labelFr": "Articles et quantit\u00e9s command\u00e9s",
           "type": "table",
           "required": "REQUIRED",
           "source": "PROCUREMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "purchase_4",
           "label": "Currency, tax breakdown & gross total",
+          "labelFr": "Devise, ventilation des taxes et montant total TTC",
           "type": "table",
           "required": "REQUIRED",
           "source": "PROCUREMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "purchase_5",
+          "label": "Delivery terms and location",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Conditions et lieu de livraison"
+        },
+        {
+          "id": "purchase_6",
+          "label": "Authorization and maker-checker",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Autorisation et double contr\u00f4le"
         }
       ]
     },
     "goodsReceipt": {
       "title": "Goods received & quality inspection",
+      "titleFr": "R\u00e9ception des marchandises et contr\u00f4le qualit\u00e9",
       "fields": [
         {
           "id": "goodsReceipt_1",
           "label": "Delivery note, linked PO & supplier reference",
+          "labelFr": "Bon de livraison, bon de commande li\u00e9 et r\u00e9f\u00e9rence fournisseur",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "STORES_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "goodsReceipt_2",
           "label": "Receiving store, date & temperature/integrity check",
+          "labelFr": "Magasin de r\u00e9ception, date et contr\u00f4le temp\u00e9rature/int\u00e9grit\u00e9",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "STORES_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "goodsReceipt_3",
           "label": "Received quantities, batches & acceptance",
+          "labelFr": "Quantit\u00e9s re\u00e7ues, lots et acceptation",
           "type": "table",
           "required": "REQUIRED",
           "source": "STORES_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "goodsReceipt_4",
+          "label": "Lot/serial and expiry",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Lot, num\u00e9ro de s\u00e9rie et p\u00e9remption"
+        },
+        {
+          "id": "goodsReceipt_5",
+          "label": "Inspection results",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9sultats de l'inspection"
+        },
+        {
+          "id": "goodsReceipt_6",
+          "label": "Receiving custodian and timestamp",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9ceptionnaire et date et heure"
         }
       ]
     },
     "operationInventory": {
       "title": "Inventory stock & lot movement",
+      "titleFr": "Stock et mouvements de lots",
       "fields": [
         {
           "id": "operationInventory_1",
           "label": "Stock items, lot numbers & expiry dates",
+          "labelFr": "Articles en stock, num\u00e9ros de lot et dates de p\u00e9remption",
           "type": "table",
           "required": "REQUIRED",
           "source": "STORES_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "operationInventory_2",
           "label": "Source & destination store locations",
+          "labelFr": "Magasins d'origine et de destination",
           "type": "text",
           "required": "REQUIRED",
           "source": "STORES_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "operationInventory_3",
           "label": "Movement reason & authorization reference",
+          "labelFr": "Motif du mouvement et r\u00e9f\u00e9rence d'autorisation",
           "type": "text",
           "required": "REQUIRED",
           "source": "STORES_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "operationInventory_4",
+          "label": "Lot/serial or expiry",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Lot, num\u00e9ro de s\u00e9rie ou p\u00e9remption"
+        },
+        {
+          "id": "operationInventory_5",
+          "label": "Custodian",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "D\u00e9positaire"
+        },
+        {
+          "id": "operationInventory_6",
+          "label": "Request/issue reference",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9f\u00e9rence de la demande ou de la sortie"
         }
       ]
     },
     "inventoryAudit": {
       "title": "Physical stock count & variance audit",
+      "titleFr": "Inventaire physique et contr\u00f4le des \u00e9carts",
       "fields": [
         {
           "id": "inventoryAudit_1",
           "label": "Count cycle, store location & cut-off time",
+          "labelFr": "Cycle d'inventaire, magasin et heure d'arr\u00eat\u00e9",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "STORES_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "inventoryAudit_2",
           "label": "Stock count lines & variances",
+          "labelFr": "Lignes de comptage et \u00e9carts",
           "type": "table",
           "required": "REQUIRED",
           "source": "STORES_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "inventoryAudit_3",
           "label": "Variance investigation & adjustment approval",
+          "labelFr": "Analyse des \u00e9carts et approbation de l'ajustement",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "STORES_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "inventoryAudit_4",
+          "label": "Variance and causes",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "\u00c9carts et causes"
+        },
+        {
+          "id": "inventoryAudit_5",
+          "label": "Independent verifier",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "V\u00e9rificateur ind\u00e9pendant"
+        },
+        {
+          "id": "inventoryAudit_6",
+          "label": "Adjustment approval status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Statut d'approbation de l'ajustement"
         }
       ]
     },
     "asset": {
       "title": "Biomedical & facility asset maintenance",
+      "titleFr": "Maintenance des \u00e9quipements biom\u00e9dicaux et des installations",
       "fields": [
         {
           "id": "asset_1",
           "label": "Asset tag, serial number & manufacturer/model",
+          "labelFr": "Num\u00e9ro d'inventaire, num\u00e9ro de s\u00e9rie et fabricant/mod\u00e8le",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "MAINTENANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "asset_2",
           "label": "Installed department, criticality & warranty status",
+          "labelFr": "Service d'installation, criticit\u00e9 et statut de garantie",
           "type": "text",
           "required": "REQUIRED",
           "source": "MAINTENANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "asset_3",
           "label": "Reported fault or preventive maintenance scope",
+          "labelFr": "Panne signal\u00e9e ou \u00e9tendue de la maintenance pr\u00e9ventive",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "MAINTENANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "asset_4",
           "label": "Safety/calibration verification & return-to-service status",
+          "labelFr": "V\u00e9rification de s\u00e9curit\u00e9/\u00e9talonnage et statut de remise en service",
           "type": "text",
           "required": "REQUIRED",
           "source": "MAINTENANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "asset_5",
           "label": "Maintenance & calibration history",
+          "labelFr": "Historique de maintenance et d'\u00e9talonnage",
           "type": "table",
           "required": "REQUIRED",
           "source": "MAINTENANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "asset_6",
+          "label": "Service/next due date",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Date d'entretien et prochaine \u00e9ch\u00e9ance"
         }
       ]
     },
     "payroll": {
       "title": "Staff compensation & payroll register",
+      "titleFr": "R\u00e9mun\u00e9ration du personnel et livre de paie",
       "fields": [
         {
           "id": "payroll_1",
           "label": "Employee name, staff ID & department",
+          "labelFr": "Nom de l'employ\u00e9, matricule et service",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "HR_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payroll_2",
           "label": "Pay period, contract grade & tax/social ref",
+          "labelFr": "P\u00e9riode de paie, cat\u00e9gorie contractuelle et r\u00e9f\u00e9rence fiscale/sociale",
           "type": "text",
           "required": "REQUIRED",
           "source": "HR_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payroll_3",
           "label": "Earnings, allowances & statutory deductions",
+          "labelFr": "R\u00e9mun\u00e9rations, indemnit\u00e9s et retenues obligatoires",
           "type": "table",
           "required": "REQUIRED",
           "source": "HR_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "payroll_4",
           "label": "Gross pay, total deductions & net payable",
+          "labelFr": "Salaire brut, total des retenues et net \u00e0 payer",
           "type": "money",
           "required": "REQUIRED",
           "source": "HR_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "payroll_5",
+          "label": "Bank/payment reference",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9f\u00e9rence bancaire ou de paiement"
+        },
+        {
+          "id": "payroll_6",
+          "label": "Approval and audit status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Statut d'approbation et d'audit"
         }
       ]
     },
     "hr": {
       "title": "Human resources & workforce governance",
+      "titleFr": "Ressources humaines et gestion du personnel",
       "fields": [
         {
           "id": "hr_1",
           "label": "Staff member name, employee number & role",
+          "labelFr": "Nom de l'agent, matricule et fonction",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "HR_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "hr_2",
           "label": "Department, shift roster & supervisor",
+          "labelFr": "Service, planning de garde et sup\u00e9rieur hi\u00e9rarchique",
           "type": "text",
           "required": "REQUIRED",
           "source": "HR_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "hr_3",
           "label": "Credential, licence or leave / action details",
+          "labelFr": "Dipl\u00f4me, autorisation d'exercice ou d\u00e9tails du cong\u00e9 / de la mesure",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "HR_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "hr_4",
           "label": "Effective dates & HR approval status",
+          "labelFr": "Dates d'effet et statut d'approbation RH",
           "type": "date",
           "required": "REQUIRED",
           "source": "HR_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "hr_5",
+          "label": "Supervisor/approver",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Responsable et approbateur"
+        },
+        {
+          "id": "hr_6",
+          "label": "Confidentiality restrictions",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Restrictions de confidentialit\u00e9"
         }
       ]
     },
     "transport": {
       "title": "Patient transport & fleet dispatch",
+      "titleFr": "Transport des patients et r\u00e9partition des v\u00e9hicules",
       "fields": [
         {
           "id": "transport_1",
           "label": "Dispatch reference, vehicle/unit & crew",
+          "labelFr": "R\u00e9f\u00e9rence de la mission, v\u00e9hicule/unit\u00e9 et \u00e9quipage",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "FLEET_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "transport_2",
           "label": "Origin, destination & priority level",
+          "labelFr": "Origine, destination et niveau de priorit\u00e9",
           "type": "text",
           "required": "REQUIRED",
           "source": "FLEET_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "transport_3",
           "label": "Clinical escort, oxygen & equipment checklist",
+          "labelFr": "Accompagnement m\u00e9dical, oxyg\u00e8ne et liste de contr\u00f4le du mat\u00e9riel",
           "type": "text",
           "required": "REQUIRED",
           "source": "FLEET_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "transport_4",
           "label": "Fuel, mileage & vehicle safety sign-off",
+          "labelFr": "Carburant, kilom\u00e9trage et validation de la s\u00e9curit\u00e9 du v\u00e9hicule",
           "type": "text",
           "required": "OPTIONAL",
           "source": "FLEET_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "transport_5",
           "label": "Transport custody & milestone log",
+          "labelFr": "Garde du patient pendant le transport et journal des \u00e9tapes",
           "type": "table",
           "required": "REQUIRED",
           "source": "FLEET_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "transport_6",
+          "label": "Patient monitoring and events",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Surveillance du patient et \u00e9v\u00e9nements"
         }
       ]
     },
     "nutrition": {
       "title": "Clinical nutrition & dietary order",
+      "titleFr": "Nutrition clinique et prescription di\u00e9t\u00e9tique",
       "fields": [
         {
           "id": "nutrition_1",
           "label": "Prescribed diet code, texture & fluid restriction",
+          "labelFr": "Code du r\u00e9gime prescrit, texture et restriction hydrique",
           "type": "text",
           "required": "REQUIRED",
           "source": "NUTRITION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "nutrition_2",
           "label": "Food allergies, intolerances & cultural preferences",
+          "labelFr": "Allergies et intol\u00e9rances alimentaires, pr\u00e9f\u00e9rences culturelles",
           "type": "text",
           "required": "REQUIRED",
           "source": "ALLERGY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "nutrition_3",
           "label": "Nutritional screening score & caloric/protein targets",
+          "labelFr": "Score de d\u00e9pistage nutritionnel et objectifs caloriques/prot\u00e9iques",
           "type": "measurement",
           "required": "REQUIRED",
           "source": "NUTRITION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "nutrition_4",
           "label": "Meal delivery schedule & intake compliance",
+          "labelFr": "Horaires de distribution des repas et suivi des apports",
           "type": "textarea",
           "required": "OPTIONAL",
           "source": "NUTRITION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "mortuary": {
       "title": "Mortuary custody & release record",
+      "titleFr": "Garde et remise du corps (morgue)",
       "fields": [
         {
           "id": "mortuary_1",
           "label": "Decedent legal name, MRN & mortuary case number",
+          "labelFr": "Nom l\u00e9gal du d\u00e9funt, num\u00e9ro de dossier et num\u00e9ro de dossier de la morgue",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "MORTUARY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "mortuary_2",
           "label": "Date & time of death & certifying clinician",
+          "labelFr": "Date et heure du d\u00e9c\u00e8s et m\u00e9decin certificateur",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "MORTUARY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "mortuary_3",
           "label": "Storage bay/refrigeration unit & personal effects inventory",
+          "labelFr": "Case / unit\u00e9 de r\u00e9frig\u00e9ration et inventaire des effets personnels",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "MORTUARY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "mortuary_4",
           "label": "Chain-of-custody & body release log",
+          "labelFr": "Cha\u00eene de garde et registre de remise du corps",
           "type": "table",
           "required": "REQUIRED",
           "source": "MORTUARY_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "mortuary_5",
+          "label": "Property/inventory and seals",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Effets personnels, inventaire et scell\u00e9s"
+        },
+        {
+          "id": "mortuary_6",
+          "label": "Release recipient, authority and ID",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "B\u00e9n\u00e9ficiaire de la remise, qualit\u00e9 et pi\u00e8ce d'identit\u00e9"
         }
       ]
     },
     "analytics": {
       "title": "Analytics, KPI & executive reporting",
+      "titleFr": "Statistiques, indicateurs et rapports de direction",
       "fields": [
         {
           "id": "analytics_1",
           "label": "Report title, metric keys & reporting period",
+          "labelFr": "Titre du rapport, indicateurs et p\u00e9riode couverte",
           "type": "text",
           "required": "REQUIRED",
           "source": "ANALYTICS_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "analytics_2",
           "label": "Cohort size, suppression policy & data freshness watermark",
+          "labelFr": "Taille de la cohorte, r\u00e8gle de masquage et date d'actualisation des donn\u00e9es",
           "type": "text",
           "required": "REQUIRED",
           "source": "ANALYTICS_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "analytics_3",
           "label": "Summary indicators & variance commentary",
+          "labelFr": "Indicateurs de synth\u00e8se et commentaire sur les \u00e9carts",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "ANALYTICS_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "analytics_4",
           "label": "Export fingerprint (SHA-256) & disclosure scope",
+          "labelFr": "Empreinte de l'export (SHA-256) et p\u00e9rim\u00e8tre de diffusion",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "ANALYTICS_SERVICE",
-          "recordValue": true
+          "recordValue": false
         }
       ]
     },
     "governance": {
       "title": "Facility configuration & governance change",
+      "titleFr": "Configuration et gouvernance de l'\u00e9tablissement",
       "fields": [
         {
           "id": "governance_1",
           "label": "Policy / setting identifier & effective version",
+          "labelFr": "Identifiant de la r\u00e8gle / du param\u00e8tre et version en vigueur",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "GOVERNANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "governance_2",
           "label": "Proposed change summary & impact assessment",
+          "labelFr": "R\u00e9sum\u00e9 de la modification propos\u00e9e et analyse d'impact",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "GOVERNANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "governance_3",
           "label": "Maker-checker approval evidence & governance ref",
+          "labelFr": "Preuve de double validation (saisie / contr\u00f4le) et r\u00e9f\u00e9rence de gouvernance",
           "type": "text",
           "required": "REQUIRED",
           "source": "GOVERNANCE_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "docControl_3",
+          "label": "Review date and next review",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Date de revue et prochaine revue"
         }
       ]
     },
     "terminology": {
       "title": "Clinical terminology & formulary package",
+      "titleFr": "Terminologie clinique et formulaire",
       "fields": [
         {
           "id": "terminology_1",
           "label": "Code system, package ID & semantic version",
+          "labelFr": "Syst\u00e8me de codage, identifiant du paquet et version s\u00e9mantique",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "CONTENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "terminology_2",
           "label": "Included concepts, formulary items & mappings",
+          "labelFr": "Concepts inclus, articles du formulaire et correspondances",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "CONTENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "terminology_3",
           "label": "Clinical safety review & publication date",
+          "labelFr": "Revue de s\u00e9curit\u00e9 clinique et date de publication",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "CONTENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "terminology_4",
+          "label": "Approved rule or mapping",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e8gle ou correspondance approuv\u00e9e"
+        },
+        {
+          "id": "terminology_5",
+          "label": "Clinical review decision and date",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "D\u00e9cision et date de la revue clinique"
+        },
+        {
+          "id": "terminology_6",
+          "label": "Effective/retired status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Statut en vigueur ou retir\u00e9"
         }
       ]
     },
     "retention": {
       "title": "Document lifecycle & retention schedule",
+      "titleFr": "Cycle de vie et dur\u00e9e de conservation des documents",
       "fields": [
         {
           "id": "retention_1",
           "label": "Retention class code & statutory basis",
+          "labelFr": "Code de la classe de conservation et base l\u00e9gale",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "DOCUMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "retention_2",
           "label": "Retention duration, review date & legal hold state",
+          "labelFr": "Dur\u00e9e de conservation, date de r\u00e9vision et gel juridique",
           "type": "date",
           "required": "REQUIRED",
           "source": "DOCUMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "retention_3",
           "label": "Archival digest (SHA-256) & controlled print count",
+          "labelFr": "Empreinte d'archivage (SHA-256) et nombre d'impressions contr\u00f4l\u00e9es",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "DOCUMENT_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "docControl_6",
+          "label": "Retirement / supersession",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Retrait / remplacement"
         }
       ]
     },
     "privacy": {
       "title": "Data privacy & rights management",
+      "titleFr": "Protection des donn\u00e9es personnelles et droits",
       "fields": [
         {
           "id": "privacy_1",
           "label": "Request / incident reference & legal basis",
+          "labelFr": "R\u00e9f\u00e9rence de la demande / de l'incident et base l\u00e9gale",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "PRIVACY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "privacy_2",
           "label": "Data subject scope, disclosure categories & deadline",
+          "labelFr": "Personnes concern\u00e9es, cat\u00e9gories de donn\u00e9es communiqu\u00e9es et \u00e9ch\u00e9ance",
           "type": "date",
           "required": "REQUIRED",
           "source": "PRIVACY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "privacy_3",
           "label": "Data protection officer assessment & action taken",
+          "labelFr": "\u00c9valuation du d\u00e9l\u00e9gu\u00e9 \u00e0 la protection des donn\u00e9es et mesures prises",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "PRIVACY_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "privacy_4",
+          "label": "Recipient / disclosure scope",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Destinataire / p\u00e9rim\u00e8tre de communication"
+        },
+        {
+          "id": "privacy_5",
+          "label": "Consent or authorization reference",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9f\u00e9rence du consentement ou de l'autorisation"
+        },
+        {
+          "id": "privacy_6",
+          "label": "Decision and audit evidence",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "D\u00e9cision et preuve d'audit"
         }
       ]
     },
     "security": {
       "title": "Access control & identity security",
+      "titleFr": "Contr\u00f4le d'acc\u00e8s et s\u00e9curit\u00e9 des identit\u00e9s",
       "fields": [
         {
           "id": "security_1",
           "label": "Subject account, role grants & facility scope",
+          "labelFr": "Compte concern\u00e9, r\u00f4les attribu\u00e9s et p\u00e9rim\u00e8tre de l'\u00e9tablissement",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "IAM_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "security_2",
           "label": "Break-glass / privilege justification & expiry",
+          "labelFr": "Justification de l'acc\u00e8s d'urgence / du privil\u00e8ge et date d'expiration",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "IAM_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "security_3",
           "label": "Security officer review & audit reference",
+          "labelFr": "Revue du responsable de la s\u00e9curit\u00e9 et r\u00e9f\u00e9rence d'audit",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "IAM_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "access_6",
+          "label": "Session/MFA and access outcome",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Session / authentification multifacteur et r\u00e9sultat de l'acc\u00e8s"
         }
       ]
     },
     "audit": {
       "title": "Audit trail & compliance evidence manifest",
+      "titleFr": "Piste d'audit et preuves de conformit\u00e9",
       "fields": [
         {
           "id": "audit_1",
           "label": "Audit export range, scope & total event count",
+          "labelFr": "P\u00e9riode, p\u00e9rim\u00e8tre et nombre total d'\u00e9v\u00e9nements de l'export d'audit",
           "type": "text",
           "required": "REQUIRED",
           "source": "AUDIT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "audit_2",
           "label": "Hash-chain integrity status & manifest SHA-256",
+          "labelFr": "Statut d'int\u00e9grit\u00e9 de la cha\u00eene d'empreintes et SHA-256 du manifeste",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "AUDIT_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "audit_3",
           "label": "Legal hold & chain-of-custody attestation",
+          "labelFr": "Gel juridique et attestation de cha\u00eene de garde",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "AUDIT_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "audit_4",
+          "label": "Event type and reason",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Type d'\u00e9v\u00e9nement et motif"
+        },
+        {
+          "id": "audit_5",
+          "label": "Prior/current version references",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9f\u00e9rences des versions ant\u00e9rieure et actuelle"
+        },
+        {
+          "id": "audit_6",
+          "label": "Evidence retention and export authorization",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Conservation des preuves et autorisation d'export"
         }
       ]
     },
     "integration": {
       "title": "Interoperability & external exchange",
+      "titleFr": "Interop\u00e9rabilit\u00e9 et \u00e9changes externes",
       "fields": [
         {
           "id": "integration_1",
           "label": "Exchange standard (HL7 / FHIR / DICOM / DHIS2) & partner",
+          "labelFr": "Norme d'\u00e9change (HL7 / FHIR / DICOM / DHIS2) et partenaire",
           "type": "text",
           "required": "REQUIRED",
           "source": "INTEGRATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "integration_2",
           "label": "Message batch ID, payload digest & transmission time",
+          "labelFr": "Identifiant du lot de messages, empreinte du contenu et heure de transmission",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "INTEGRATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "integration_3",
           "label": "Acknowledgement status & reconciliation exceptions",
+          "labelFr": "Statut d'accus\u00e9 de r\u00e9ception et anomalies de rapprochement",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "INTEGRATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "integration_4",
+          "label": "Credential and rotation status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Identifiant d'acc\u00e8s et statut de rotation"
+        },
+        {
+          "id": "integration_5",
+          "label": "Retry/idempotency and delivery status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Statut des reprises, de l'idempotence et de la livraison"
+        },
+        {
+          "id": "integration_6",
+          "label": "Security review and support reference",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Revue de s\u00e9curit\u00e9 et r\u00e9f\u00e9rence d'assistance"
         }
       ]
     },
     "device": {
       "title": "Medical device connectivity & provenance",
+      "titleFr": "Connexion et tra\u00e7abilit\u00e9 des dispositifs m\u00e9dicaux",
       "fields": [
         {
           "id": "device_1",
           "label": "Device identifier, UDI & firmware version",
+          "labelFr": "Identifiant du dispositif, IUD et version du micrologiciel",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "DEVICE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "device_2",
           "label": "Assigned ward/bed & calibration certificate status",
+          "labelFr": "Service/lit affect\u00e9 et statut du certificat d'\u00e9talonnage",
           "type": "text",
           "required": "REQUIRED",
           "source": "DEVICE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "device_3",
           "label": "Gateway connection health & error log summary",
+          "labelFr": "\u00c9tat de la connexion \u00e0 la passerelle et r\u00e9sum\u00e9 du journal d'erreurs",
           "type": "text",
           "required": "REQUIRED",
           "source": "DEVICE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "device_4",
           "label": "Ingested device measurements & provenance",
+          "labelFr": "Mesures re\u00e7ues du dispositif et tra\u00e7abilit\u00e9",
           "type": "table",
           "required": "REQUIRED",
           "source": "DEVICE_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "device_5",
+          "label": "Connectivity anomalies",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Anomalies de connexion"
+        },
+        {
+          "id": "device_6",
+          "label": "Reviewer acknowledgment",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Accus\u00e9 de r\u00e9ception du relecteur"
         }
       ]
     },
     "notification": {
       "title": "Clinical alerts & escalation routing",
+      "titleFr": "Alertes cliniques et circuit d'escalade",
       "fields": [
         {
           "id": "notification_1",
           "label": "Alert trigger, severity tier & target clinical team",
+          "labelFr": "D\u00e9clencheur de l'alerte, niveau de gravit\u00e9 et \u00e9quipe clinique destinataire",
           "type": "text",
           "required": "REQUIRED",
           "source": "NOTIFICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "notification_2",
           "label": "Escalation policy & acknowledgement SLA",
+          "labelFr": "R\u00e8gle d'escalade et d\u00e9lai d'accus\u00e9 de r\u00e9ception",
           "type": "text",
           "required": "REQUIRED",
           "source": "NOTIFICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "notification_3",
           "label": "Template wording & delivery channel",
+          "labelFr": "Texte du mod\u00e8le et canal de diffusion",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "NOTIFICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "notification_4",
           "label": "Delivery & acknowledgement attempts",
+          "labelFr": "Tentatives de diffusion et d'accus\u00e9 de r\u00e9ception",
           "type": "table",
           "required": "REQUIRED",
           "source": "NOTIFICATION_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "notification_5",
+          "label": "Acknowledgment and escalation",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Accus\u00e9 de r\u00e9ception et escalade"
+        },
+        {
+          "id": "notification_6",
+          "label": "Redaction / confidentiality status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Statut de masquage et de confidentialit\u00e9"
         }
       ]
     },
     "offline": {
       "title": "Offline resilience & sync reconciliation",
+      "titleFr": "Fonctionnement hors ligne et synchronisation",
       "fields": [
         {
           "id": "offline_1",
           "label": "Edge device ID, custodian & offline window",
+          "labelFr": "Identifiant du poste, responsable et p\u00e9riode hors ligne",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "OFFLINE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "offline_2",
           "label": "Queued commands, synced records & conflict count",
+          "labelFr": "Commandes en attente, enregistrements synchronis\u00e9s et nombre de conflits",
           "type": "text",
           "required": "REQUIRED",
           "source": "OFFLINE_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "offline_3",
           "label": "Conflict resolution summary & data integrity check",
+          "labelFr": "R\u00e9sum\u00e9 de la r\u00e9solution des conflits et contr\u00f4le d'int\u00e9grit\u00e9 des donn\u00e9es",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "OFFLINE_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "offline_4",
+          "label": "Conflict and duplicate detection",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "D\u00e9tection des conflits et doublons"
+        },
+        {
+          "id": "offline_5",
+          "label": "Operator review and reconciliation",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Revue et rapprochement par l'op\u00e9rateur"
+        },
+        {
+          "id": "offline_6",
+          "label": "Release decision and evidence",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "D\u00e9cision de mise en service et preuves"
         }
       ]
     },
     "platform": {
       "title": "Platform cell & fleet operations",
+      "titleFr": "Cellule de plateforme et exploitation du parc",
       "fields": [
         {
           "id": "platform_1",
           "label": "Cell identifier, region & software release version",
+          "labelFr": "Identifiant de la cellule, r\u00e9gion et version logicielle",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "FLEET_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "platform_2",
           "label": "Tenant isolation, TLS/key posture & SLA status",
+          "labelFr": "Isolement des \u00e9tablissements, \u00e9tat TLS/cl\u00e9s et respect des niveaux de service",
           "type": "text",
           "required": "REQUIRED",
           "source": "FLEET_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "platform_3",
           "label": "Change window & rollback plan",
+          "labelFr": "Fen\u00eatre de modification et plan de retour arri\u00e8re",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "FLEET_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "platform_4",
           "label": "Automated posture & readiness checks",
+          "labelFr": "Contr\u00f4les automatiques d'\u00e9tat et de disponibilit\u00e9",
           "type": "table",
           "required": "REQUIRED",
           "source": "FLEET_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "platform_5",
+          "label": "Rollback decision and evidence",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "D\u00e9cision de retour arri\u00e8re et preuves"
+        },
+        {
+          "id": "platform_6",
+          "label": "Observed release status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "\u00c9tat observ\u00e9 de la version"
         }
       ]
     },
     "recovery": {
       "title": "Backup verification & disaster recovery",
+      "titleFr": "V\u00e9rification des sauvegardes et reprise apr\u00e8s sinistre",
       "fields": [
         {
           "id": "recovery_1",
           "label": "RPO / RTO targets & last drill outcome",
+          "labelFr": "Objectifs RPO / RTO et r\u00e9sultat du dernier exercice",
           "type": "text",
           "required": "REQUIRED",
           "source": "RELIABILITY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "recovery_2",
           "label": "Incident or failover reference & impact window",
+          "labelFr": "R\u00e9f\u00e9rence de l'incident ou de la bascule et p\u00e9riode d'impact",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "RELIABILITY_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "recovery_3",
           "label": "Backup restore points & integrity verification",
+          "labelFr": "Points de restauration des sauvegardes et v\u00e9rification d'int\u00e9grit\u00e9",
           "type": "table",
           "required": "REQUIRED",
           "source": "RELIABILITY_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "recovery_4",
+          "label": "Restore test and checksum",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Essai de restauration et somme de contr\u00f4le"
+        },
+        {
+          "id": "recovery_5",
+          "label": "Reconciliation of external effects",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Rapprochement des effets externes"
+        },
+        {
+          "id": "recovery_6",
+          "label": "Release authorization and audit",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Autorisation de mise en service et audit"
         }
       ]
     },
     "operations": {
       "title": "Operational workflow & action register",
+      "titleFr": "Processus op\u00e9rationnel et registre des actions",
       "fields": [
         {
           "id": "operations_1",
           "label": "Operational reference, department & owner",
+          "labelFr": "R\u00e9f\u00e9rence op\u00e9rationnelle, service et responsable",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "OPERATIONS_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "operations_2",
           "label": "Summary of operational findings or instructions",
+          "labelFr": "R\u00e9sum\u00e9 des constats ou consignes op\u00e9rationnels",
           "type": "textarea",
           "required": "REQUIRED",
           "source": "OPERATIONS_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "operations_3",
           "label": "Assigned operational actions & due dates",
+          "labelFr": "Actions op\u00e9rationnelles attribu\u00e9es et \u00e9ch\u00e9ances",
           "type": "table",
           "required": "REQUIRED",
           "source": "OPERATIONS_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        },
+        {
+          "id": "operations_4",
+          "label": "Assigned owner",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Responsable d\u00e9sign\u00e9"
+        },
+        {
+          "id": "operations_5",
+          "label": "Completion evidence",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Preuve d'ach\u00e8vement"
+        },
+        {
+          "id": "operations_6",
+          "label": "Exceptions and handover",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Exceptions et transmission"
         }
       ]
     },
     "signature": {
       "title": "Authorization & cryptographic sign-off",
+      "titleFr": "Autorisation et signature \u00e9lectronique",
       "fields": [
         {
           "id": "signature_1",
           "label": "Authorizing practitioner / officer full name",
+          "labelFr": "Nom complet du praticien / responsable signataire",
           "type": "text",
           "required": "REQUIRED",
           "source": "SIGNING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "signature_2",
           "label": "Role, qualification & licence / authority",
+          "labelFr": "Fonction, qualification et num\u00e9ro d'agr\u00e9ment / habilitation",
           "type": "text",
           "required": "REQUIRED",
           "source": "SIGNING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "signature_3",
           "label": "Second-person / witness countersignature (if required)",
+          "labelFr": "Contre-signature d'une seconde personne / d'un t\u00e9moin (si requise)",
           "type": "text",
           "required": "OPTIONAL",
           "source": "SIGNING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "signature_4",
           "label": "Signed date & time (UTC / facility timezone)",
+          "labelFr": "Date et heure de signature (UTC / fuseau de l'\u00e9tablissement)",
           "type": "datetime",
           "required": "REQUIRED",
           "source": "SIGNING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "signature_5",
           "label": "Digital signature ID & content SHA-256 digest",
+          "labelFr": "Identifiant de la signature \u00e9lectronique et empreinte SHA-256 du contenu",
           "type": "identifier",
           "required": "REQUIRED",
           "source": "SIGNING_SERVICE",
-          "recordValue": true
+          "recordValue": false
         },
         {
           "id": "signature_6",
           "label": "Verification status & institutional approval state",
+          "labelFr": "Statut de v\u00e9rification et \u00e9tat d'approbation institutionnelle",
           "type": "text",
           "required": "REQUIRED",
           "source": "SIGNING_SERVICE",
-          "recordValue": true
+          "recordValue": false
+        }
+      ]
+    },
+    "specimen": {
+      "title": "Specimen",
+      "titleFr": "Pr\u00e9l\u00e8vement",
+      "fields": [
+        {
+          "id": "specimen_1",
+          "label": "Specimen accession",
+          "type": "identifier",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Num\u00e9ro d'enregistrement du pr\u00e9l\u00e8vement"
+        },
+        {
+          "id": "specimen_2",
+          "label": "Specimen type and anatomical site",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Type de pr\u00e9l\u00e8vement et site anatomique"
+        },
+        {
+          "id": "specimen_3",
+          "label": "Collection timestamp",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Date et heure du pr\u00e9l\u00e8vement"
+        },
+        {
+          "id": "specimen_4",
+          "label": "Collector",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Pr\u00e9leveur"
+        },
+        {
+          "id": "specimen_5",
+          "label": "Container and transport conditions",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "R\u00e9cipient et conditions de transport"
+        },
+        {
+          "id": "specimen_6",
+          "label": "Receipt timestamp",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Horodatage de r\u00e9ception"
+        },
+        {
+          "id": "specimen_7",
+          "label": "Acceptance/rejection status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Statut d'acceptation ou de rejet"
+        }
+      ]
+    },
+    "label": {
+      "title": "Label",
+      "titleFr": "\u00c9tiquette",
+      "fields": [
+        {
+          "id": "label_1",
+          "label": "Human-readable patient identifiers",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Identifiants lisibles du patient"
+        },
+        {
+          "id": "label_2",
+          "label": "Encounter or specimen/accession identifier",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Identifiant de l'\u00e9pisode, du pr\u00e9l\u00e8vement ou de la demande"
+        },
+        {
+          "id": "label_3",
+          "label": "Print date and time",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Date et heure d'impression"
+        },
+        {
+          "id": "label_4",
+          "label": "Barcode payload source",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Source du contenu du code-barres"
+        },
+        {
+          "id": "label_5",
+          "label": "Printer stock/profile identifier",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "Identifiant du support ou du profil d'imprimante"
+        },
+        {
+          "id": "label_6",
+          "label": "Verification by staff",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false,
+          "labelFr": "V\u00e9rification par le personnel"
         }
       ]
     }

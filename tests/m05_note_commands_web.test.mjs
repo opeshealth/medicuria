@@ -97,7 +97,7 @@ test("screens M05-S02/S04/S05 route to the note workbench on the existing canoni
  const page=readFileSync("apps/web/app/workforce/clinical/[screenId]/page.tsx","utf8");
  const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");
  assert.ok(page.includes('new Set(["M05-S02","M05-S04","M05-S05"])')&&page.includes("<NoteWorkbench"));
- for(const m of ['aria-live="polite"','role="status"',"Français","lang={lang}","crypto.randomUUID()","expectedRevision:revision"])assert.ok(ui.includes(m),m);
+ for(const m of ['aria-live="polite"','role="status"',"Français","lang={lang}","uuidV4()","expectedRevision:revision"])assert.ok(ui.includes(m),m);
  assert.ok(!/tenantId|facilityId|actorId|localStorage/.test(ui));
 });
 test("note read validation requires bounded, well-formed sections",()=>{

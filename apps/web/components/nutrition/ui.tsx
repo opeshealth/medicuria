@@ -14,10 +14,18 @@ import styles from "./nutrition.module.css";
 import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/nutrition/i18n";
 import type {Key,Lang} from "../../lib/nutrition/i18n";
 import {call} from "../../lib/nutrition/client";
+import {notAllowedReason,useCapabilities,type Capabilities} from "../ui/ActionButton";
 import type {Failure,Page as ApiPage,Result,WorklistRow} from "../../lib/nutrition/client";
 
-type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean};
-const NutritionContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
+type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean;caps:Capabilities};
+const UNKNOWN_CAPS:Capabilities={phase:"unknown",can:()=>null};
+const NutritionContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,caps:UNKNOWN_CAPS});
+/** The M26 actions a nutrition screen offers. Buttons the person's role cannot use are disabled with that reason before any click. */
+export const M26={prescribe:"m26:order_prescribe",amend:"m26:order_amend",approve:"m26:order_approve",cancel:"m26:order_cancel",revoke:"m26:order_revoke",
+ planManage:"m26:plan_manage",planRelease:"m26:plan_release",prepRecord:"m26:prep_record",dispatchApprove:"m26:dispatch_approve",
+ substPropose:"m26:subst_propose",substDecide:"m26:subst_decide",deliveryRecord:"m26:delivery_record",ackRecord:"m26:ack_record",
+ incidentEscalate:"m26:incident_escalate",incidentResolve:"m26:incident_resolve",orderExpire:"m26:order_expire"} as const;
+const M26_ASKED=Object.values(M26);
 export function useNutrition(){return useContext(NutritionContext);}
 
 // Canonical workstation routes only; the legacy /workforce/nutrition/* paths just redirect here.
@@ -46,10 +54,11 @@ export function NutritionFrame({active,title,intro,children}:{active:string;titl
  },[]);
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const t=useCallback((k:Key,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
+ const caps=useCapabilities("nutrition",M26_ASKED);
  const change=(value:string)=>{
   const next:Lang=value==="fr"?"fr":"en";setLang(next);
  };
- return <NutritionContext.Provider value={{lang,t,online}}>
+ return <NutritionContext.Provider value={{lang,t,online,caps}}>
   <div className={styles.root}>
    <a className={styles.skip} href="#content">{t("skip")}</a>
    <div className={styles.shell}>
@@ -171,10 +180,11 @@ export function Pager({page,size,total,onPage}:{page:number;size:number;total:nu
   </span>
  </div>;
 }
-/** A button that is either wired to an action or disabled WITH a visible reason. */
-export function ActionButton({label,icon:Icon,onClick,reason,tone="primary",busy}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
- const {online,t}=useNutrition();
- const why=reason??(!online?t("disabled.offline"):null);
+/** A button that is either wired to an action or disabled WITH a visible reason. `need` names the M26 permission the action
+ * requires: a role without it sees the button disabled with that reason, never a refusal after the click. */
+export function ActionButton({label,icon:Icon,onClick,reason,tone="primary",busy,need}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean;need?:string}){
+ const {online,t,lang,caps}=useNutrition();
+ const why=caps.can(need)===false?notAllowedReason(lang):reason??(!online?t("disabled.offline"):null);
  const cls=tone==="danger"?styles.btnDanger:tone==="secondary"?styles.btnSecondary:"";
  const id=useId();
  return <span>

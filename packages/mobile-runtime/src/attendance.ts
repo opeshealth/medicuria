@@ -1,92 +1,60 @@
-import { apiCall } from './enrollment';
-import type { ApiClient } from './enrollment';
+import { apiCall } from "./enrollment.ts";
+import type { Api } from "./enrollment.ts";
 
-export type Direction = 'IN' | 'OUT';
-export type ScanKind = 'GATE' | 'BADGE';
-
-export interface Crossing {
-  scan: string;
-  direction: Direction;
-  key: string;
-  witnessToken?: string;
+export type Direction = "IN" | "OUT";
+export type ScanKind = "GATE" | "BADGE";
+export type Crossing = { scan: string; direction: Direction; key: string; proof?: string };
+export type GateReceipt = { commandId: string; staffNumber: string; visitId: string; direction: Direction; at: string; gate: string };
+type Outcome = { ok: true; receipt: GateReceipt } | { ok: false; reason: "denied" | "conflict" | "witness" | "retry"; retry: boolean };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export function scanKind(raw: string): ScanKind | null {
+ const [product, kind, version, id, ...rest] = raw.split(":");
+ return product === "Medicuria" && (kind === "GATE" || kind === "BADGE") && version === "1" && uuid.test(id ?? "") && !rest.length ? kind : null;
 }
-
-export type Witness = (origin: string, body: string, badge: boolean) => Promise<string>;
-
-export type CrossingResult =
-  | { ok: true; receipt: { direction: Direction; at: string; staffNumber: string } }
-  | { ok: false; retry: boolean; reason: 'retry' | 'witness' | 'conflict' | 'denied' };
-
 export function isCrossing(value: unknown): value is Crossing {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Partial<Crossing>;
-  return (
-    typeof candidate.scan === 'string' &&
-    candidate.scan.length > 0 &&
-    (candidate.direction === 'IN' || candidate.direction === 'OUT') &&
-    typeof candidate.key === 'string' &&
-    candidate.key.length > 0
-  );
+ const c = value as Partial<Crossing> | null;
+ return !!c && typeof c.scan === "string" && !!scanKind(c.scan) && (c.direction === "IN" || c.direction === "OUT") &&
+  typeof c.key === "string" && uuid.test(c.key) && (c.proof === undefined || (typeof c.proof === "string" && c.proof.length <= 220));
 }
-
-export function scanKind(data: string): ScanKind | null {
-  const trimmed = data.trim();
-  if (/^GATE:[A-Z0-9._:-]{4,}$/i.test(trimmed)) return 'GATE';
-  if (/^BADGE:[A-Z0-9._:-]{4,}$/i.test(trimmed)) return 'BADGE';
-  return null;
+function trustedOrigin(raw: string): boolean {
+ try { const url = new URL(raw); return url.protocol === "https:" && url.origin === raw; } catch { return false; }
 }
+export type Witness = (origin: string, body: string, managedIdentity: boolean) => Promise<string>;
 
-export async function recordCrossing(
-  api: ApiClient,
-  crossing: Crossing,
-  witness: Witness,
-  save: (item: Crossing) => Promise<void>,
-  isActive: () => boolean
-): Promise<CrossingResult> {
-  if (!isActive()) return { ok: false, retry: true, reason: 'retry' };
-  const kind = scanKind(crossing.scan);
-  if (!kind) return { ok: false, retry: false, reason: 'denied' };
-
-  let current = crossing;
-  if (!current.witnessToken) {
-    const challengeRes = await apiCall<{ origin?: string; challenge?: string }>(
-      api,
-      'POST',
-      '/gate/challenge',
-      { scan: current.scan, direction: current.direction, idempotencyKey: current.key }
-    );
-    if (!challengeRes.ok) {
-      if (challengeRes.status === 409) return { ok: false, retry: false, reason: 'conflict' };
-      if (challengeRes.status === 403 || challengeRes.status === 400) return { ok: false, retry: false, reason: 'denied' };
-      return { ok: false, retry: true, reason: 'retry' };
-    }
-    if (challengeRes.value.origin && challengeRes.value.challenge) {
-      try {
-        const witnessToken = await witness(challengeRes.value.origin, challengeRes.value.challenge, kind === 'BADGE');
-        current = { ...current, witnessToken };
-        await save(current);
-      } catch {
-        return { ok: false, retry: true, reason: 'witness' };
-      }
-    }
+/** A pending command is saved before transmission. Re-use its receipt or obtain fresh proof with the same idempotency key. */
+export async function recordCrossing(api: Api, command: Crossing, attest: Witness, save: (p: Crossing) => Promise<void>, live: () => boolean): Promise<Outcome> {
+ const kind = scanKind(command.scan);
+ if (!kind || !isCrossing(command)) return { ok: false, reason: "denied", retry: false };
+ const body = { scan: command.scan, direction: command.direction };
+ const refused = (status: number): Outcome => ({
+  ok: false, reason: status === 409 ? "conflict" : [400,401,403,404,422].includes(status) ? "denied" : "retry",
+  retry: ![400,401,403,404,409,422].includes(status)
+ });
+ if (!live()) return { ok: false, reason: "retry", retry: true };
+ if (!command.proof) {
+  const intent = await apiCall<{ origin: string; challenge: string }>(api, "POST", "/gate/intent", body, command.key);
+  if (!intent.ok) return refused(intent.status);
+  if (!intent.value || !trustedOrigin(intent.value.origin) || !/^[a-f0-9]{64}$/.test(intent.value.challenge) || !live()) return { ok: false, reason: "witness", retry: true };
+  try {
+   const payload = kind === "GATE" ? intent.value.challenge + "." + command.scan : intent.value.challenge;
+   const proof = await attest(intent.value.origin, payload, kind === "BADGE");
+   if (!/^[A-Za-z0-9_-]{1,48}\.\d{1,12}\.[A-Za-z0-9_-]{86}$/.test(proof)) throw new Error("invalid_gate_receipt");
+   command.proof = proof;
+   await save(command);
+  } catch { return { ok: false, reason: "witness", retry: true }; }
+ }
+ if (!live()) return { ok: false, reason: "retry", retry: true };
+ const result = await apiCall<GateReceipt>(api, "POST", "/gate/punch", { ...body, proof: command.proof }, command.key);
+ if (!result.ok) {
+  if (result.code === "gate_proof_denied") {
+   delete command.proof;
+   await save(command);
+   return { ok: false, reason: "witness", retry: true };
   }
-
-  if (!isActive()) return { ok: false, retry: true, reason: 'retry' };
-  const submitRes = await apiCall<{ direction: Direction; at: string; staffNumber: string }>(
-    api,
-    'POST',
-    '/gate/crossings',
-    {
-      scan: current.scan,
-      direction: current.direction,
-      idempotencyKey: current.key,
-      witnessToken: current.witnessToken
-    }
-  );
-  if (submitRes.ok) {
-    return { ok: true, receipt: submitRes.value };
-  }
-  if (submitRes.status === 409) return { ok: false, retry: false, reason: 'conflict' };
-  if (submitRes.status === 403 || submitRes.status === 400) return { ok: false, retry: false, reason: 'denied' };
-  return { ok: false, retry: true, reason: 'retry' };
+  return refused(result.status);
+ }
+ const r = result.value;
+ return r && r.commandId === command.key && typeof r.staffNumber === "string" && !!r.staffNumber.trim() &&
+  uuid.test(r.visitId) && r.direction === command.direction && typeof r.gate === "string" && !!r.gate && Number.isFinite(Date.parse(r.at))
+  ? { ok: true, receipt: r } : { ok: false, reason: "retry", retry: true };
 }

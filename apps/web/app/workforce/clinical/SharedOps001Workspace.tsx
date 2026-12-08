@@ -6,6 +6,7 @@ import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../../lib/clinical-bff";
+import {uuidV4} from "../../../lib/uuid";
 import {recordNumber} from "../../../lib/registry/patient-search";
 import {setPatientHandoff} from "../../../components/encounters/patient-handoff";
 import {Button,Field,FormActions,FormSection,Panel,StateMessage,WorklistTable,type Column,type StateProps} from "../../../components/dashboards/kit";
@@ -106,12 +107,11 @@ function PatientLookup({locale}:{locale:Locale}){
   if(!q&&!dob&&!phone){setStatus("invalid");return;}
   const ctl=new AbortController();ctrl.current=ctl;setStatus("loading");
   try{
-   const params=new URLSearchParams();
-   if(q)params.set("q",q);
-   if(dob)params.set("birthDate",dob);
-   if(phone)params.set("phone",phone);
-   params.set("limit","25");
-   const r=await fetch(`/api/registry/proxy/patients/search?${params.toString()}`,{...read,signal:ctl.signal});
+   // The registry serves search as POST "search" with the text in the body (never the URL); it matches on legal name and date of birth only.
+   if(!q&&!dob){setStatus("invalid");return;}
+   const r=await fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:ctl.signal,
+    headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
+    body:JSON.stringify({...(q?{legalName:q}:{}),...(dob?{dateOfBirth:dob}:{})})});
    if(ctl.signal.aborted)return;
    if(r.status===401){setStatus("signin");return;}
    if(r.status===403||r.status===404){setStatus("denied");return;}

@@ -15,7 +15,7 @@ import "./document-print.css";
 export type DocumentField={id:string;label:string;type:"table"|"text"|"identifier"|"money"|"date"|"datetime"|"measurement"|"textarea"|"tel"|"email";required:string;source:string;recordValue:boolean;columns?:string[]|null};
 export type DocumentSection={id:string;title:string;fields:DocumentField[]};
 export type DocumentTemplate={
- id:string;module:string;title:string;media:string;canonicalPrintCode:string|null;groupKeys:string[];audience:string;
+ id:string;module:string;title:string;titleFr?:string|null;media:string;canonicalPrintCode:string|null;groupKeys:string[];audience:string;
  mediaPolicy:string;release:{mode:string;clinical:string;legal:string;signatures:string;retention:string;authorization:string;dataSource:string};
  language:{primary:string;secondary:string;translationStatus:string};
  sections:DocumentSection[];
@@ -116,7 +116,9 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
  const [expanded,setExpanded]=useState(false);
  const [sampleFilled,setSampleFilled]=useState(true);
  const [lang,setLang]=useShellLanguage(),L=pick(lang),hospital=useLetterhead(lang);
- const title=lang==="fr"?frenchText(template.title)??template.title:template.title;
+ const title=lang==="fr"?(template.titleFr?.trim()||frenchText(template.title)||template.title):template.title;
+ const titleFr=template.titleFr?.trim()||undefined;
+ const titleNode=lang==="fr"&&titleFr?titleFr:<PrintText text={template.title} locale={lang}/>;
  const facilityName=hospital.name??L("Saint-Raphaël University Hospital","Centre Hospitalier Universitaire Saint-Raphaël");
  const facilityLines=hospital.lines.length?hospital.lines:[
   L("Boulevard de la République, Akwa, Douala","Boulevard de la République, Akwa, Douala"),
@@ -125,7 +127,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
  return <div className="syn-doc-app" lang={lang}>
   <a href="#syn-doc-paper" className="syn-doc-skip">{L("Skip to document","Aller au document")}</a>
   <div className="syn-doc-toolbar" aria-label={L("Template preview controls","Commandes de l'aperçu")}>
-   <div><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>{L("All document templates","Tous les modèles")}</Link><span aria-hidden="true"> / </span><strong><PrintText text={template.title} locale={lang}/></strong></div>
+   <div><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>{L("All document templates","Tous les modèles")}</Link><span aria-hidden="true"> / </span><strong>{titleNode}</strong></div>
    <div className="syn-doc-toolbar-actions">
     <button type="button" className="button-secondary" aria-pressed={sampleFilled} data-doc-sample-toggle="true" onClick={()=>setSampleFilled(v=>!v)}>
      <FileCheck2 aria-hidden="true"/>
@@ -149,7 +151,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    <p>{L("Every sheet carries a code that identifies the template. Signatures are added only when the document is issued from a patient record.","Chaque feuille porte un code qui identifie le modèle. Les signatures ne sont ajoutées que lorsque le document est délivré depuis un dossier patient.")}</p>
   </section>}
   <main id="syn-doc-paper" className="syn-doc-paper print-marked" data-template-id={template.id} data-intended-media={template.media} aria-label={title+L(" printable sample"," : modèle imprimable")}>
-   <PrintMark id={template.id} title={template.title} locale={lang}/>
+   <PrintMark id={template.id} title={template.title} titleFr={titleFr} locale={lang}/>
    <header className="syn-doc-letterhead">
     <div className="syn-doc-brand-row">
      <div className="syn-doc-seal-wrap" data-doc-official-seal="true">
@@ -168,7 +170,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    </header>
    <div className="syn-doc-sample-ribbon">{L("SAMPLE · UNISSUED · NO REAL PATIENT DATA · NOT VALID FOR CLINICAL OR FINANCIAL USE","MODÈLE · NON DÉLIVRÉ · AUCUNE DONNÉE PATIENT RÉELLE · NON VALABLE POUR UN USAGE CLINIQUE OU FINANCIER")}</div>
    <div className="syn-doc-heading">
-    <div><h1><PrintText text={template.title} locale={lang}/></h1><p>{L("Structured institutional clinical template with official Medicuria seal for hospital review and printing.","Modèle clinique institutionnel avec sceau officiel Medicuria pour relecture hospitalière et impression.")}</p></div>
+    <div><h1>{titleNode}</h1><p>{L("Structured institutional clinical template with official Medicuria seal for hospital review and printing.","Modèle clinique institutionnel avec sceau officiel Medicuria pour relecture hospitalière et impression.")}</p></div>
     <div className="syn-doc-issue-box">
      <div><span>{L("Status","Statut")}</span><strong>{sampleFilled?L("SAMPLE PREVIEW","APERÇU EXEMPLE"):L("UNISSUED SAMPLE","MODÈLE NON DÉLIVRÉ")}</strong></div>
      <div><span>{L("Document No.","N° de document")}</span><strong>{sampleFilled?"SRH-2026-00841":L("Not assigned","Non attribué")}</strong></div>

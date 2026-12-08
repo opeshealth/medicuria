@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {Save} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -20,7 +21,7 @@ export function ProviderShare({api,lang}:{api:NotificationApi;lang:"en"|"fr"}){
  const save=async()=>{const n=Number(value);
   if(!value.trim()||!Number.isInteger(n)||n<0||n+share.allocatedElsewhere>share.accountPerMinute){setNotice(t.invalid);return;}
   if(busy)return;setBusy(true);setNotice("");
-  try{const r=await api("PUT","connectors/M37/allocation",{perMinute:n,expectedRevision:share.revision});setNotice(r.ok?t.ok:t.refused+r.error.replaceAll("_"," "));if(r.ok)await load();}finally{setBusy(false);}};
+  try{const r=await api("PUT","connectors/M37/allocation",{perMinute:n,expectedRevision:share.revision});setNotice(r.ok?t.ok:t.refused+serverMessage(r.error,lang));if(r.ok)await load();}finally{setBusy(false);}};
  return <div className={styles.panel}><h2>{t.heading}</h2><p>{t.note}</p>
   <p>{t.account}: {share.accountPerMinute} · {t.kept}: {share.reservePercent}% · {t.elsewhere}: {share.allocatedElsewhere}</p>
   {share.perMinute===null&&<p className={styles.muted}>{t.unset}</p>}
@@ -43,7 +44,7 @@ export function DeliveryLimits({api,lang}:{api:NotificationApi;lang:"en"|"fr"}){
  const save=async()=>{const within=(x:string,a:number,b:number)=>/^[0-9]+$/.test(x.trim())&&Number(x)>=a&&Number(x)<=b,routine=v.routine.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean);
   if(!within(v.facility,1,100000)||!within(v.recipient,1,60)||!within(v.reserve,5,50)||routine.length>10||routine.some(x=>!/^[A-Z][A-Z0-9_]{0,19}$/.test(x)||x==="CRITICAL"||x==="EMERGENCY")){setNotice(t.invalid);return;}
   if(busy)return;setBusy(true);setNotice("");
-  try{const r=await api("PUT","connectors/M37/limits",{facilityPerMinute:Number(v.facility),recipientPerMinute:Number(v.recipient),reservePercent:Number(v.reserve),routineSeverities:routine,expectedRevision:revision});setNotice(r.ok?t.ok:t.refused+r.error.replaceAll("_"," "));if(r.ok)await load();}finally{setBusy(false);}};
+  try{const r=await api("PUT","connectors/M37/limits",{facilityPerMinute:Number(v.facility),recipientPerMinute:Number(v.recipient),reservePercent:Number(v.reserve),routineSeverities:routine,expectedRevision:revision});setNotice(r.ok?t.ok:t.refused+serverMessage(r.error,lang));if(r.ok)await load();}finally{setBusy(false);}};
  const field=(k:keyof typeof v)=><Field label={t[k]} lang={lang} wide={k==="routine"}><input id={"cfg-l-"+k} inputMode={k==="routine"?undefined:"numeric"} value={v[k]} onChange={e=>setV({...v,[k]:e.target.value})}/></Field>;
  return <div className={styles.panel}><h2>{t.heading}</h2><p>{t.note}</p><div className="form-stack"><FormSection legend={t.heading} columns={2}>{field("facility")}{field("recipient")}{field("reserve")}{field("routine")}</FormSection></div>
   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void save()}><Save className="icon-md" aria-hidden="true"/>{t.save}</button></div>

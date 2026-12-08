@@ -22,7 +22,7 @@
 .rowActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 
 /* Messages after an action stay in view while the form is scrolled. */
-.messages{position:sticky;top:var(--space-2);z-index:var(--z-sticky)}
+.messages{position:sticky;top:calc(var(--nav-top, 64px) + var(--space-2));z-index:var(--z-sticky)}
 .message{display:flex;align-items:flex-start;gap:var(--space-2);margin:0;padding:var(--space-3) var(--space-4);border:1px solid var(--success-border);border-radius:var(--radius-card);background:var(--success-bg);color:var(--success-fg)}
 .message[data-kind="problem"]{border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger-fg)}
 .message svg{flex:none;width:var(--icon-md);height:var(--icon-md);fill:none}

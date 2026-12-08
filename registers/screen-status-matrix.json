@@ -1513,6 +1513,16 @@
       "accepted": false
     },
     {
+      "id": "M19-S08",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
       "id": "M20-S01",
       "specified": "baseline",
       "designed": false,
@@ -1567,6 +1577,16 @@
       "specified": "baseline",
       "designed": false,
       "implemented": false,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
+      "id": "M20-S07",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
       "tested": false,
       "independently_reviewed": false,
       "clinically_reviewed": false,

@@ -1,4 +1,5 @@
 /** Persist only opaque work identifiers. Authorization and the final outcome belong to the service. */
+import {uuidV4} from "../uuid.ts";
 export type PendingIntent = {key:string; fingerprint:string; created:number};
 type IntentMap = Record<string,PendingIntent>;
 export type IntentStorage = {getItem:(key:string)=>string|null; setItem:(key:string,value:string)=>void};
@@ -37,7 +38,7 @@ export function referralIntents(scope:string, storage:IntentStorage, exclusive:S
      if(previous.fingerprint!==fingerprint)throw Error("referral_pending_changed");
      return previous;
     }
-    const item={key:crypto.randomUUID(),fingerprint,created:Date.now()};
+    const item={key:uuidV4(),fingerprint,created:Date.now()};
     entries[lane]=item;
     storage.setItem(root,JSON.stringify(entries)); // Commit the key before sending anything.
     return item;

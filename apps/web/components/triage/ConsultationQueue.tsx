@@ -1,7 +1,6 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
-import {useRouter} from "next/navigation";
 import catalog from "../../lib/app-shell/catalog.json";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {Check,CircleAlert,ClipboardList,Clock,CreditCard,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,UserRound,UserX,X} from "lucide-react";
@@ -20,14 +19,14 @@ type Entry={entryId:string;patientId:string;pointId:string;pointNameEn:string;po
 type Data={entries:Entry[];assignedPoints:number;hidden:number;truncated:boolean};
 type QueueStage="all"|"emergency"|"waiting"|"called"|"in_consultation";
 const TEXT={
- en:{title:"Consultation queue",retry:"Try again",updated:"Updated",loading:"Loading the queue…",failed:"The consultation queue could not be loaded. This does not mean nobody is waiting.",stale:"The last refresh failed; this list may be out of date.",
+ en:{title:"My consultation queue",retry:"Try again",updated:"Updated",loading:"Loading the queue…",failed:"The consultation queue could not be loaded. This does not mean nobody is waiting.",stale:"The last refresh failed; this list may be out of date.",
   noPoint:"You are not assigned to a consultation point. Ask the administrator.",empty:"No patient is waiting at your consultation points.",stageEmpty:"No patients in this queue stage.",hidden:"Patients waiting who are not in your care area, not shown",truncated:"The list is long; not every patient is shown.",
   tabAll:"All",tabEmergency:"Emergency",tabWaiting:"Waiting",tabCalled:"Called",tabActive:"In Consultation",tabsLabel:"Queue stages",
   emergency:"Emergency",unranked:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",waiting:"min waiting",SCAN:"Checked in by QR",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
   WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",call:"Call",recall:"Call again",noAnswer:"No answer",start:"Start consultation",resume:"Resume chart",complete:"Finish",remove:"Remove",reason:"Reason for removing",confirm:"Confirm removal",cancel:"Cancel",
   refused:"The action could not be confirmed. Check the updated queue before trying again.",
   openChart:"Open chart",view:"Triage",hide:"Hide triage",viewLoading:"Loading the triage record…",viewFailed:"The triage record could not be loaded. This does not mean nothing was recorded.",complaint:"Reason for visit",narrative:"Assessment",addenda:"Addenda",vitals:"Observations",noVitals:"No observation recorded.",unsigned:"The assessment is not signed yet.",other:"Other observation"},
- fr:{title:"File de consultation",retry:"Réessayer",updated:"Mis à jour à",loading:"Chargement de la file…",failed:"La file de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La dernière actualisation a échoué ; cette liste peut être périmée.",
+ fr:{title:"Ma file de consultation",retry:"Réessayer",updated:"Mis à jour à",loading:"Chargement de la file…",failed:"La file de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La dernière actualisation a échoué ; cette liste peut être périmée.",
   noPoint:"Vous n'êtes affecté à aucun point de consultation. Contactez l'administrateur.",empty:"Aucun patient n'attend à vos points de consultation.",stageEmpty:"Aucun patient dans cette étape.",hidden:"Patients en attente hors de votre secteur de soins, non affichés",truncated:"La liste est longue ; tous les patients ne sont pas affichés.",
   tabAll:"Tous",tabEmergency:"Urgence",tabWaiting:"En attente",tabCalled:"Appelés",tabActive:"En consultation",tabsLabel:"Étapes de la file",
   emergency:"Urgence",unranked:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",waiting:"min d'attente",SCAN:"Arrivée par code QR",TRIAGE:"Orienté par le triage",REGISTRATION:"Depuis l'accueil",
@@ -69,7 +68,9 @@ function TriageRecord({entryId,lang}:{entryId:string;lang:"en"|"fr"}){
 
 export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
  const t=TEXT[lang];
- const router=useRouter();
+ /** After START the chart opens through a client-side link (no router hook, so the queue also renders outside the app router, e.g. on role homes). */
+ const [go,setGo]=useState(""),goRef=useRef<HTMLAnchorElement>(null);
+ useEffect(()=>{if(go){goRef.current?.click();setGo("");}},[go]);
  const [data,setData]=useState<Data|null>(null),[state,setState]=useState<"loading"|"ready"|"failed"|"hidden">("loading"),[stale,setStale]=useState(false);
  const [stage,setStage]=useState<QueueStage>("all");
  const [at,setAt]=useState<Date|null>(null),[removing,setRemoving]=useState(""),[reason,setReason]=useState(""),[refused,setRefused]=useState(false),[busy,setBusy]=useState(false),[viewing,setViewing]=useState("");
@@ -100,7 +101,7 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
   await load();sending.current=false;setBusy(false);
   if(ok&&action==="START"){
    setPatientHandoff(entry.patientId);
-   router.push(chartHref(entry.patientId));
+   setGo(chartHref(entry.patientId));
   }
  }
 
@@ -124,6 +125,7 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
  const now=at?.getTime()??0;
  const retry=<button type="button" className={styles.secondary} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
  return <section className={styles.card} aria-label={t.title} data-consultation-queue>
+  {go&&<Link ref={goRef} href={go} hidden tabIndex={-1} aria-hidden="true"/>}
   <div className={styles.cardHead}>
    <h2><Stethoscope aria-hidden="true"/>{t.title}</h2>
    <div className={styles.actions}>

@@ -30,7 +30,7 @@ test("M27 workstations use a separate five-screen layout with OIDC BFF, CSRF and
   assert.match(ui,new RegExp(name));
  }
  assert.match(ui,/csrf\(\)/);
- assert.match(ui,/crypto\.randomUUID/);
+ assert.match(ui,/uuidV4\(\)/);
  assert.doesNotMatch(ui,/localStorage|sessionStorage|Bearer /);
  assert.match(ui,/role="alert"/);
  assert.match(ui,/screenId/);

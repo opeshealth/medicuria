@@ -9,7 +9,7 @@ import org.medicuria.operations.domain.WorkflowViolation;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Per-facility settings of M21, M22, M23, M25 and M27 (V200). No row means the shipped default, which is the value that was fixed in code before.
+ * Per-facility settings of M19 (V441: statistics only), M21, M22, M23, M25 and M27 (V200). No row means the shipped default, which is the value that was fixed in code before.
  * A change is versioned, audited with its reason and previous value in the same transaction, and used by the next request. Authorization,
  * facility isolation, second-person rules and security ceilings are not settings and are not listed here.
  */
@@ -18,6 +18,26 @@ public final class FacilitySettings {
  static final Map<String,List<SettingSpec>> SPECS=specs();
  private static Map<String,List<SettingSpec>> specs(){
   Map<String,List<SettingSpec>> m=new LinkedHashMap<>();
+  // M19 statistics: read by OperationsStatisticsService. The payer mapping ships empty, so the figure stays "needs hospital definition" until set.
+  m.put("M19",List.of(
+   SettingSpec.payerCategories("statistics_payer_categories","Statistics category of each third-party payer","Catégorie statistique de chaque tiers payant"),
+   SettingSpec.wholeNumbers("statistics_ageing_days","Upper limits, in days since issue, of the age bands of what is still owed",
+    "Limites supérieures, en jours depuis l'émission, des tranches d'ancienneté des montants dus",List.of(30,60,90),1,3650),
+   // Cash counting at the cashier: the notes and coins of the hospital's currency, in minor units. No default: until set, nothing is assumed.
+   SettingSpec.amounts("cash_denominations","Notes and coins counted at the cash desk, in the smallest currency unit",
+    "Billets et pièces comptés à la caisse, dans la plus petite unité monétaire",1,1_000_000_000_000L),
+   // The name shown for a currency on screens and printouts (for example the code XAF shown as FCFA). Ships empty: a currency with no
+   // entry is shown by its code; nothing is assumed about how a hospital names its money.
+   SettingSpec.codes("currency_display_names","Name shown for each currency code on screens and printouts",
+    "Nom affiché pour chaque code de devise à l'écran et sur les impressions",3,Set.of()),
+   // Charge capture (ChargeCaptureWorker): each run re-reads this many minutes of already-read clinical and pharmacy activity, so a service
+   // recorded late is still billed. Capture is idempotent, so a longer window only re-reads; the floor is the value fixed in code before,
+   // so a hospital can widen it but never make capture miss more.
+   SettingSpec.number("charge_capture_overlap_minutes","Minutes of earlier activity re-read by each charge capture run, so a service recorded late is still billed",
+    "Minutes d'activité antérieure relues à chaque capture des prestations, pour facturer une prestation enregistrée en retard",15,15,1440),
+   // Patient names on the cashier work lists are copied from registration and read again after this many minutes.
+   SettingSpec.number("patient_name_refresh_minutes","Minutes before a patient name shown on the cashier work lists is read again from registration",
+    "Minutes avant qu'un nom de patient affiché sur les listes de la caisse soit relu depuis l'enregistrement",15,1,1440)));
   m.put("M21",List.of(
    SettingSpec.codes("return_reasons","Reasons for a return to supplier","Motifs de retour au fournisseur",16,Set.of(),
     "DAMAGED","Damaged","Endommagé","WRONG_ITEM","Wrong item","Article erroné","EXCESS","Excess","Excédent","QUALITY","Quality","Qualité","OTHER","Other","Autre"),
@@ -72,7 +92,8 @@ public final class FacilitySettings {
    String.class,cell,facility,module,key);
   return rows.isEmpty()?null:s.check(READER.readValue(rows.getFirst(),Object.class));
  }
- static long number(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
+ /** The stored whole number, or the shipped default. Call inside the scoped transaction that uses it. */
+ public static long number(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
   Object v=stored(jdbc,cell,facility,module,key);
   return ((Number)(v==null?spec(module,key).fallback():v)).longValue();
  }
@@ -85,9 +106,13 @@ public final class FacilitySettings {
   return (int)(long)store.scoped(a,()->number(jdbc,a.cell(),a.facility(),module,key));
  }
  private static String lower(String module){return module.toLowerCase(Locale.ROOT);}
+ /** Edit permission per module where it is not {@code <module>:configure}: billing configuration is {@code m19:config} throughout M19. */
+ private static final Map<String,String> EDIT_PERMISSION=Map.of("M19","m19:config");
+ static String readPermission(String module){return lower(module)+":read";}
+ static String editPermission(String module){return EDIT_PERMISSION.getOrDefault(module,lower(module)+":configure");}
  public Map<String,Object> view(OperationWorkflow.Actor a,String module){
   if(module==null||!SPECS.containsKey(module))throw new WorkflowViolation("not_found");
-  a.require(lower(module)+":read");
+  a.require(readPermission(module));
   return store.scoped(a,()->viewOf(a,module));
  }
  private Map<String,Object> viewOf(OperationWorkflow.Actor a,String module){
@@ -101,12 +126,12 @@ public final class FacilitySettings {
    out.add(s.view(r==null?shipped:json.readValue((String)r.get("value"),Object.class),shipped,r==null?0:((Number)r.get("version")).longValue()));
   }
   Map<String,Object> m=new LinkedHashMap<>();
-  m.put("module",module);m.put("settings",out);m.put("canEdit",a.permissions().contains(lower(module)+":configure"));
+  m.put("module",module);m.put("settings",out);m.put("canEdit",a.permissions().contains(editPermission(module)));
   return m;
  }
  public Map<String,Object> change(OperationWorkflow.Actor a,String module,String key,Change c){
   SettingSpec s=spec(module,key);
-  a.require(lower(module)+":configure");
+  a.require(editPermission(module));
   if(c==null||c.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   String reason=c.reason()==null?"":c.reason().strip();
   if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))

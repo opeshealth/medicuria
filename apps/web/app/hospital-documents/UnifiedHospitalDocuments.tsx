@@ -6,6 +6,7 @@ import {useMemo,useState,useEffect} from "react";
 import Link from "next/link";
 import {PrintText,frenchText} from "../../components/print-marks/PrintMark";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {DocumentsEntryPoint} from "../documents/DocumentsEntryPoint";
 import {StateMessage} from "../../components/dashboards/kit";
 import "./document-library.css";
 
@@ -38,6 +39,7 @@ export default function UnifiedHospitalDocuments({items}:Props){
    <p>{L("Browse the blank document templates of the hospital. Every preview is an unissued, marked example.","Parcourez les modèles de documents vierges de l'hôpital. Chaque aperçu est un exemple non délivré et marqué.")}</p>
    <dl className="syn-unified-stats"><div><dt>{L("Document templates","Modèles de documents")}</dt><dd>{items.length}</dd></div><div><dt>{L("Hospital areas","Domaines de l'hôpital")}</dt><dd>{modules.length}</dd></div><div><dt>{L("Core hospital documents","Documents de référence")}</dt><dd>{canonical}</dd></div></dl>
   </header>
+  <DocumentsEntryPoint lang={lang==="fr"?"fr":"en"}/>
   <nav className="syn-unified-links" aria-label={L("Other catalogues","Autres catalogues")}><Link href="/ui/printables"><Files className="icon-md" aria-hidden="true"/>{L("Structured blank forms","Formulaires vierges structurés")}</Link><Link href="/documents"><FileText className="icon-md" aria-hidden="true"/>{L("PDF document samples","Modèles de documents PDF")}</Link><Link href="/ui/catalog"><Monitor className="icon-md" aria-hidden="true"/>{L("Screen catalogue","Catalogue des écrans")}</Link></nav>
   <aside className="syn-unified-warning"><strong>{L("Not approved for clinical or financial use.","Non approuvé pour un usage clinique ou financier.")}</strong><p>{L("These are blank examples, and some templates cover similar documents. No real patient, medicine, consent, payment, barcode or signature data is shown.","Ce sont des exemples vierges, et certains modèles couvrent des documents proches. Aucune donnée réelle de patient, médicament, consentement, paiement, code-barres ou signature n'est affichée.")}</p></aside>
   <section className="syn-unified-filters" aria-label={L("Document filters","Filtres des documents")}>

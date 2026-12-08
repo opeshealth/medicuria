@@ -10,7 +10,7 @@ const detailed=codes.flatMap(c=>JSON.parse(read("apps/web/app/ui/printables/cata
 const pdf=JSON.parse(read("registers/hospital-document-template-catalog-v1.json")).templates;
 const core=Array.from({length:18},(_,i)=>"P"+String(i+1).padStart(2,"0"));
 test("both document sources are intact and their union has 662 identifier records",()=>{
- assert.equal(detailed.length,376);assert.equal(pdf.length,304);
+ assert.equal(detailed.length,376);assert.equal(pdf.length,307);
  assert.equal(new Set([...detailed,...pdf].map(x=>x.id)).size,662);
  assert.equal(new Set(pdf.map(x=>x.module)).size,40);
 });

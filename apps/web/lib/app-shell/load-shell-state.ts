@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {cache} from "react";
 import {cookies} from "next/headers";
 import {OPS_COOKIE,opsConfig} from "../operations-auth";
@@ -8,6 +9,8 @@ import {verifiedClaims,type VerifiedClaims} from "./verified-claims.mjs";
 import {featureStatuses,moduleStatus,type ExchangeResult,type ModuleStatus} from "./module-status.mjs";
 import catalog from "./catalog.json";
 import {sessionTag,workspaceScopeKey} from "./scope-key.mjs";
+import {hiddenMenuEntries,resolveRoleProfile} from "./role-profile.mjs";
+import {demoLoginEnabled,demoRole} from "../demo-login.mjs";
 
 export type ShellState={
  signedIn:boolean;identityReady:boolean;
@@ -16,6 +19,12 @@ export type ShellState={
  scopeKey?:string|null;
  /** One-way tag of this sign-in. It only says whose remembered role menu the browser holds. */
  sessionTag?:string|null;
+ /** Role menu profile (role-nav.json) from verified claims or granted permissions; null when unknown. Chooses a menu only, grants nothing. */
+ roleProfile?:string|null;
+ /** Menu entries (screen ids or address prefixes) this session is known not to hold any permission for. No grant itself reaches the browser. */
+ hiddenMenu?:string[];
+ /** The signed-in person's own subject, for hiding an approve action from its proposer (presentation only; services enforce). */
+ staffId?:string|null;
 };
 
 const short=(value:unknown)=>typeof value==="string"&&value?value.slice(0,8):null;
@@ -33,8 +42,33 @@ const displayName=(claims:VerifiedClaims)=>{
 const modules=catalog.groups.flatMap(group=>group.modules);
 const services=[...new Set([...modules.map(m=>m.service).filter((s):s is ServiceName=>!!s),"programmes" as ServiceName])];
 
-/** The clinical token carries no permissions: clinical-core says which capabilities this bearer holds. Unknown stays unknown. */
+/** Per-process memory of answers that are slow to fetch and identical between page loads. Only successful answers are kept, never errors. */
+const CAPABILITY_TTL_MS=30_000,JWKS_TTL_MS=5*60_000,CAPABILITY_MAX=500;
+const capabilityCache=new Map<string,{expires:number;result:ExchangeResult}>();
+const jwksCache=new Map<string,{expires:number;value:Promise<unknown>}>();
+/** The issuer keys, shared for five minutes; requests that arrive together share one fetch, and a failed fetch is forgotten at once. */
+function cachedIssuerJwks(issuer:string):Promise<unknown>{
+ const now=Date.now(),hit=jwksCache.get(issuer);
+ if(hit&&hit.expires>now)return hit.value;
+ const value=fetchIssuerJwks(issuer);
+ jwksCache.set(issuer,{expires:now+JWKS_TTL_MS,value});
+ value.catch(()=>{if(jwksCache.get(issuer)?.value===value)jwksCache.delete(issuer);});
+ return value;
+}
+/** The capabilities of one clinical bearer, kept 30 s under a hash of the bearer (the bearer itself is never stored as a key). */
 async function clinicalCapabilities(bearer:string):Promise<ExchangeResult>{
+ const key=createHash("sha256").update(bearer).digest("hex"),now=Date.now(),hit=capabilityCache.get(key);
+ if(hit&&hit.expires>now)return hit.result;
+ const result=await fetchClinicalCapabilities(bearer);
+ if(result.ok&&Array.isArray(result.permissions)){
+  if(capabilityCache.size>=CAPABILITY_MAX)for(const [k,v] of capabilityCache)if(v.expires<=now||capabilityCache.size>=CAPABILITY_MAX)capabilityCache.delete(k);
+  capabilityCache.set(key,{expires:now+CAPABILITY_TTL_MS,result});
+ }
+ return result;
+}
+
+/** The clinical token carries no permissions: clinical-core says which capabilities this bearer holds. Unknown stays unknown. */
+async function fetchClinicalCapabilities(bearer:string):Promise<ExchangeResult>{
  const origin=process.env.MEDICURIA_CLINICAL_API_ORIGIN;
  const unknown:ExchangeResult={ok:true,permissions:null};
  if(!origin)return unknown;
@@ -64,14 +98,16 @@ async function exchangeResult(token:string,service:ServiceName,issuer:string,jwk
 
 /** Server only. Reads the HttpOnly session and turns real signals into module statuses; no token or grant reaches the browser. */
 export const loadShellState=cache(async():Promise<ShellState>=>{
- const token=(await cookies()).get(OPS_COOKIE.token)?.value;
  let config:ReturnType<typeof opsConfig>|null=null;
  try{config=opsConfig();}catch{/* identity is not configured */}
  const identityReady=!!config?.clientSecret;
+ // The session cookie and the issuer keys are independent: read both at once (the keys come from the five-minute cache).
+ const [jar,keys]=await Promise.all([cookies(),config?cachedIssuerJwks(config.issuer).then(value=>({value}),()=>null):Promise.resolve(null)]);
+ const token=jar.get(OPS_COOKIE.token)?.value;
  let claims:VerifiedClaims|null=null,jwks:unknown=null;
- if(token&&config){
-  try{jwks=await fetchIssuerJwks(config.issuer);claims=verifiedClaims(token,{issuer:config.issuer,audience:config.clientId,jwks});}
-  catch{/* issuer unreachable: treated as not signed in, the server refuses anyway */}
+ if(token&&config&&keys){
+  try{jwks=keys.value;claims=verifiedClaims(token,{issuer:config.issuer,audience:config.clientId,jwks});}
+  catch{/* invalid token or unreachable issuer: treated as not signed in, the server refuses anyway */}
  }
  const signedIn=!!claims;
  const exchanges:Record<string,ExchangeResult>={};
@@ -83,7 +119,14 @@ export const loadShellState=cache(async():Promise<ShellState>=>{
   services.forEach((service,i)=>{exchanges[service]=answers[i].result;facility=facility||answers[i].facility;});
   scopeKey=workspaceScopeKey(token,answers.map((answer,i)=>({service:services[i],scope:answer.scope??null,result:answer.result})));
  }
+ // The role menu follows the signed-in person: a role claim of the identity provider, then (synthetic stack only) the demo sign-in the
+ // issuer signed into the token, then the persona claim, then the permissions the services granted. Never the display name.
+ const known:Record<string,string[]|null>=Object.fromEntries(Object.entries(exchanges).map(([service,result])=>[service,result.ok?result.permissions??null:null]));
+ // The demo card counts only when it belongs to the persona the issuer signed in (a card of another persona is ignored).
+ const card=claims&&demoLoginEnabled(process.env)?demoRole(claims.medicuria_role):null;
+ const demo=card&&(claims?.medicuria_persona===undefined||claims.medicuria_persona===card.persona)?card:null;
+ const roleProfile=signedIn?resolveRoleProfile({claims,demoMenu:demo?.menu??null,permissions:Object.values(known).flatMap(list=>list??[])}):null;
  // Fail closed: a module whose access could not be decided ("check") is not offered in any menu, action or dashboard.
  const statuses={...Object.fromEntries(modules.map(m=>{const status=moduleStatus(m,process.env,{signedIn,identityReady},exchanges);return [m.id,status==="check"?"unreachable" as const:status];})),...featureStatuses(exchanges)};
- return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat)};
+ return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null};
 });

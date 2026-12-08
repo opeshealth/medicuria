@@ -1,3 +1,5 @@
+import {uuidV4} from "../uuid.ts";
+import {intentKey} from "../operations/intent-call.mjs";
 export type Failure={ok:false;status:number;code:string};
 export type Success<T>={ok:true;status:number;data:T};
 export type Result<T>=Success<T>|Failure;
@@ -7,12 +9,18 @@ function csrf(){
  const cookie=document.cookie.split("; ").find(c=>c.startsWith("__Host-synq_ops_csrf="));
  return cookie?decodeURIComponent(cookie.split("=").slice(1).join("=")):"";
 }
+const intents=new Map<string,string>();
 export async function call<T>(method:"GET"|"POST",path:string,opts?:{body?:unknown;key?:string;base?:string}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,code:"offline"};
  const headers:Record<string,string>={"Accept":"application/json"};
+ let intent:string|null=null;
  if(method==="POST"){
   headers["Content-Type"]="application/json";
-  headers["Idempotency-Key"]=opts?.key||crypto.randomUUID();
+  // SY-12: one key per intent. Without a caller key, a retry of the same action (same address and content) after a lost or failed
+  // answer reuses its key, so the service answers once; the key is dropped after a success or a definite refusal.
+  intent=opts?.key?null:intentKey((opts?.base??"/api/m33/grant-admin/")+path,opts?.body??{});
+  if(intent&&!intents.has(intent))intents.set(intent,uuidV4());
+  headers["Idempotency-Key"]=opts?.key||intents.get(intent as string)!;
   headers["x-synq-ops-csrf"]=csrf();
  }
  try{
@@ -20,7 +28,9 @@ export async function call<T>(method:"GET"|"POST",path:string,opts?:{body?:unkno
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let body:unknown;
   try{body=await res.json();}catch{return {ok:false,status:503,code:"invalid_response"};}
-  if(res.ok)return {ok:true,status:res.status,data:body as T};
+  if(res.ok){if(intent)intents.delete(intent);return {ok:true,status:res.status,data:body as T};}
+  // A definite refusal ends the intent; only a lost answer or a server failure keeps the key for the retry.
+  if(intent&&res.status>=400&&res.status<500&&res.status!==408&&res.status!==429)intents.delete(intent);
   const e=body as {error?:unknown};
   return {ok:false,status:res.status,code:typeof e?.error==="string"?e.error:"grant_admin_unavailable"};
  }catch{return {ok:false,status:0,code:"grant_admin_unavailable"};}

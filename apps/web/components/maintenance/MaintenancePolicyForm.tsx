@@ -1,5 +1,7 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {uuidV4} from "../../lib/uuid";
+import {serverMessage} from "../../lib/clinical/server-message";
+import {useCallback,useEffect,useState,useRef} from "react";
 import {Check,Send,X} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {useT} from "../OpsLang";
@@ -8,6 +10,7 @@ import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboard
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import actions from "../shared-pickers/actions.module.css";
 import {word} from "./MaintenancePanel";
+import {intentKey} from "../../lib/operations/intent-call.mjs";
 /**
  * M23-S03 maintenance interval settings. A proposal never applies by itself: a DIFFERENT person with m23:pm_approve decides it (maker-checker in
  * operations-core, audited in the same transaction). A facility may tighten the safe default of a safety class but never loosen it; the service refuses.
@@ -38,12 +41,16 @@ export function MaintenancePolicyForm(){
   }catch{setRows(null);setFailure({status:0,code:""});}
  },[]);
  useEffect(()=>{void load();},[load]);
+ /** One command id per intent: a retry of the same proposal reuses it (SY-06). */
+ const intents=useRef(new Map<string,string>());
  const send=async(path:string,body:Record<string,unknown>)=>{
   if(busy)return;setBusy(true);setNotice("");setError("");
   try{
-   const commandId=crypto.randomUUID();
+   const intent=intentKey(path,body);
+   let commandId=intents.current.get(intent);
+   if(!commandId){commandId=uuidV4();intents.current.set(intent,commandId);}
    const r=await fetch(base+path,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":commandId,...csrfHeader()},body:JSON.stringify({...body,commandId})});
-   if(r.ok){setNotice(t.ok);await load();}else{const e=await r.json().catch(()=>({})) as {error?:string};setError(String(e.error??r.status).replaceAll("_"," "));}
+   if(r.ok){intents.current.delete(intent);setNotice(t.ok);await load();}else{const e=await r.json().catch(()=>({})) as {error?:string};setError(serverMessage(String(e.error??r.status),l));}
   }catch{setError(t.offline);}
   finally{setBusy(false);}
  };

@@ -287,4 +287,19 @@ class StatisticsPgIntegrationTest {
   assertEquals("module_not_authorized",assertThrows(Violation.class,()->statistics.report(statistician,"pharmacy",today.toString(),today.toString(),"UTC")).code());
   assertEquals("module_not_authorized",assertThrows(Violation.class,()->statistics.areas(statistician)).code());
  }
+ /** The hospital sets its lists through the governed configuration route itself: one person proposes, a different person approves (V008, kind STATISTICS). */
+ @Test void theHospitalsListsAreProposedAndApprovedByTwoPeopleThroughGovernedConfiguration(){
+  scenario();
+  String bad=assertThrows(Violation.class,()->config.propose(maker,k(),StatisticsService.LISTS_KIND,new ConfigService.Propose("OTHER_LIST",Map.of("codes",List.of(A)),"synthetic test citation"))).code();
+  assertEquals("invalid_code",bad,"only the two lists the statistics read");
+  assertEquals("invalid_configuration",assertThrows(Violation.class,()->config.propose(maker,k(),StatisticsService.LISTS_KIND,
+   new ConfigService.Propose(StatisticsService.TRACER_MEDICINES,Map.of("codes",List.of(A,A)),"synthetic test citation"))).code(),"no repeated code");
+  UUID c=id(config.propose(maker,k(),StatisticsService.LISTS_KIND,new ConfigService.Propose(StatisticsService.TRACER_MEDICINES,Map.of("codes",List.of(A,B)),"synthetic test citation")),"configId");
+  assertTrue(notCaptured(report(statistician,today,today,Duration.ZERO)).contains(P+"tracer_medicines"),"a proposal alone is not the hospital's list");
+  assertEquals("reviewer_must_be_independent",assertThrows(Violation.class,()->config.review(maker,k(),c,new ConfigService.Review(true,null))).code());
+  config.review(checker,k(),c,new ConfigService.Review(true,null));
+  Map<String,Object> doc=report(statistician,today,today,Duration.ZERO);
+  assertFalse(notCaptured(doc).contains(P+"tracer_medicines"));
+  assertEquals("2",rate(doc,"tracer_available_at_cutoff").get("denominator"));
+ }
 }

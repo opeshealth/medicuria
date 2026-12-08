@@ -94,6 +94,8 @@ public final class DicomModalityWorklist implements ImagingPorts.ModalityWorklis
   out.put("PatientSex",e.patientSex().dicom());
   out.put("RequestedProcedureID",e.accessionNumber());
   out.put("RequestedProcedureDescription",text(e.procedureDisplay(),64));
+  // The study reference the scanner stores the images under (0020,000D, Type 1 in the Requested Procedure module). Acquisition takes the same value, so nobody types it.
+  out.put("StudyInstanceUID",ImagingJdbc.studyUidFor(e.requestId()));
   out.put("ScheduledProcedureStepSequence",List.of(step));
   return out;
  }

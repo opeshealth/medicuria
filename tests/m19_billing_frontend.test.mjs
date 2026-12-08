@@ -68,8 +68,11 @@ test("clearance and the P11 receipt register: routes, states and the official ma
  for (const l of ["en", "fr"]) for (const s of states) assert.ok(i18n.dictionaries[l]["clr.state." + s], l + s);
  for (const k of ["APPROVE", "REJECT", "REVOKE", "VERIFY"]) assert.ok(i18n.dictionaries.fr["clr.do." + k]);
  const s05 = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8").split("export function S05")[1].split("export function S06")[0];
- assert.match(s05, /body:\{locale:lang\}/);assert.match(s05, /src=\{printDocumentSrc\(String\(printed\.documentId\)\)\}/);assert.doesNotMatch(s05, /srcDoc/);assert.match(s05, /s05\.notOfficial/);
- assert.ok(!/sandbox="[^"]*allow-scripts/.test(s05), "the stored document never runs scripts");
+ const preview = readFileSync(join(web, "components/m19/PrintPreview.tsx"), "utf8");
+ assert.match(s05, /body:\{locale:lang\}/);assert.match(s05, /<PrintPreview doc=\{printed\}/);assert.doesNotMatch(s05 + preview, /srcDoc/);
+ // The stored copy is shown through the shared preview, which frames the recorded HTML and marks a copy that is not official.
+ assert.match(preview, /src=\{printDocumentSrc\(String\(doc\.documentId\)\)\}/);assert.match(preview, /s05\.notOfficial/);
+ assert.ok(!/sandbox="[^"]*allow-scripts/.test(preview), "the stored document never runs scripts");
 });
 
 test("money is formatted and parsed exactly, with no floating point", () => {
@@ -131,7 +134,9 @@ test("static UX rules: dangerous actions confirm, controls are native, no inert 
  assert.ok(/Idempotency|newKey/.test(screens), "writes carry an idempotency key");
  assert.ok(bench.includes('role="tablist"') && bench.includes("ArrowRight"), "keyboard-operable tabs");
  const route = readFileSync(join(web, "app/api/m19/proxy/[...segments]/route.ts"), "utf8");
- assert.ok(route.includes("opsCheckCsrf") && route.includes("opsCheckOrigin") && route.includes("isAllowed") && route.includes("/api/v1/operations/M19/billing/"));
+ assert.ok(route.includes("opsCheckCsrf") && route.includes("opsCheckOrigin") && route.includes("isAllowed") && route.includes("upstreamPath(path)"));
+ assert.equal(policy.upstreamPath("shifts"), "/api/v1/operations/M19/billing/shifts");
+ assert.equal(policy.upstreamPath("settings"), "/api/v1/operations/M19/facility-settings", "the one non-billing route is the M19 facility settings");
  assert.ok(readFileSync(join(web, "app/workforce/revenue/billing/page.tsx"), "utf8").includes("BillingWorkbench"));
  for (const s of ["S01", "S02", "S03", "S04", "S05", "S06", "S07"]) assert.ok(bench.includes(`<${s}/>`), s);
 });
@@ -143,6 +148,72 @@ test("the proxy forwards only to routes the M19 service really serves", () => {
  const browserFacing = mapped.filter(([, p]) => !p.startsWith("/ledger/invoices") && !p.startsWith("/ledger/accounts") && !p.startsWith("/ledger/allocations") && !p.startsWith("/ledger/encounters") && !p.startsWith("/ledger/claims") && !p.startsWith("/clearance/visits"));
  for (const [m, p] of browserFacing) assert.ok(policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} not allowed by the proxy policy`);
  for (const [m, p] of mapped.filter(x => !browserFacing.includes(x))) assert.ok(!policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} must not be browser reachable`);
+});
+
+test("every proxy route is served by BillingApi or PrintApi (no screen can call a route without a handler)", () => {
+ const dir = join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing");
+ const mapped = [];
+ for (const [file, base] of [["BillingApi.java", ""], ["PrintApi.java", "print"]]) {
+  const src = readFileSync(join(dir, file), "utf8");
+  for (const m of src.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)) mapped.push([m[1].toUpperCase(), (base ? base : "") + m[2]]);
+ }
+ const matches = (method, path) => mapped.some(([m, p]) => m === method && new RegExp("^" + p.replace(/^\//, "").replace(/\{[^}]+\}/g, "[^/]+") + "$").test(path));
+ const samples = {
+  GET: ["config/currencies", "print/templates", "verify", "accounts", `accounts/${U}`, `accounts/${U}/clearance`, "invoices", `invoices/${U}`, "disputes", "shifts", "payments", `payments/${U}`,
+   "worklists/unpaid", "worklists/uninvoiced", "worklists/unpriced", "worklists/patient-debt", `payments/${U}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals"],
+  POST: ["config/currencies", "config/currencies/CC1/approve", "print/templates", `print/templates/${U}/approve`, "accounts", `accounts/${U}/invoices`, `accounts/${U}/close`, `accounts/${U}/visit`, `accounts/${U}/coverages`,
+   `coverages/${U}/decision`, `coverages/${U}/revoke`, "charges", `charges/${U}/post`, `charges/${U}/discount`, `charges/${U}/reverse`, `invoices/${U}/issue`, `invoices/${U}/cancel`, `invoices/${U}/disputes`, `disputes/${U}/resolve`,
+   "shifts", `shifts/${U}/submit`, `shifts/${U}/close`, "payments", "payments/batch", `payments/${U}/lookup`, `payments/${U}/refunds`, `payments/${U}/receipt/print`, `payments/${U}/verification`,
+   `print/invoices/${U}`, `print/shifts/${U}`, `print/credit-notes/${U}`, "print/statements", `refunds/${U}/decision`, `refunds/${U}/settle`]
+ };
+ for (const [m, list] of Object.entries(samples)) for (const p of list) { assert.ok(policy.isAllowed(m, p), `${m} ${p} allowed`); assert.ok(matches(m, p), `${m} ${p} has a Java handler`); }
+ // Routes the screens used to call with no handler behind them are no longer reachable.
+ for (const p of ["payments/manual", "folios/census-accrue", `folios/${U}/deposits`, `folios/${U}/interim-bill`, `folios/${U}/bed-accrual`, `print/deposits/${U}`, `invoices/${U}/credit-note`, `invoices/${U}/allocations`,
+   `print/refunds/${U}`, `print/accounts/${U}/statement`, `print/accounts/${U}/preview-summary`, `print/accounts/${U}/discharge-receipt`, "print/ledger/statements", "ledger/journals", "expenses", "reconciliations", "expenses/E1/approve", "reconciliations/R1/close"])
+  assert.ok(!policy.isAllowed("POST", p), "POST " + p);
+ for (const p of [`folios/${U}`, "deposits", "ledger/statements", "ledger/aging", "expenses", "reconciliations"]) assert.ok(!policy.isAllowed("GET", p), "GET " + p);
+ // and no screen names one of them
+ const screens = readdirSync(join(web, "components/m19")).filter(f => f.endsWith(".tsx") && f !== "ExpensesReconciliationScreen.tsx").map(f => readFileSync(join(web, "components/m19", f), "utf8")).join("\n");
+ for (const dead of ["payments/manual", "folios/", "print/deposits", "credit-note\"", "/allocations\"", "print/refunds", "print/accounts", "print/ledger", "ledger/statements", "ledger/aging", "\"expenses\"", "\"reconciliations\""])
+  assert.ok(!screens.includes(dead), "a screen still calls " + dead);
+ assert.ok(!screens.includes("depositToBank"), "shift close sends only the fields the service accepts");
+});
+
+test("cash and shift settings are the hospital's, never assumed", () => {
+ const screens = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8");
+ for (const s of ["XAF_DENOMS", "2026-01-01", '"XAF"', "PHARM_KIT", "LAB_BILAN", "HOSP_JOUR"]) assert.ok(!screens.includes(s), "hard-coded: " + s);
+ assert.ok(screens.includes('call("GET","settings"') && screens.includes('x.key==="cash_denominations"'), "note values come from the M19 facility settings");
+ assert.ok(screens.includes('call("POST","shifts/"+dlg!.id+"/submit"'), "the cashier hands the drawer over; the approver counts and closes");
+ assert.ok(/useAutoRefresh\(shifts\.reload/.test(screens.split("export function S04")[1].split("export function S05")[0]), "the cashier's open-shift list refreshes");
+ // The administrator sets them on Setup, in the shared settings editor, through this module's own proxy.
+ assert.ok(screens.split("export function Setup")[1].includes('<ModuleSettingsPanel base="/api/m19/proxy/settings" lang={lang}/>'), "Setup carries the settings editor");
+ assert.equal(policy.upstreamPath("settings/cash_denominations"), "/api/v1/operations/M19/facility-settings/cash_denominations");
+ assert.ok(policy.isAllowed("GET", "settings") && policy.isAllowed("POST", "settings/cash_denominations"));
+ for (const bad of ["settings/Cash", "settings/../billing", "settings/a/b"]) assert.ok(!policy.isAllowed("POST", bad), bad);
+ assert.ok(!policy.isAllowed("GET", "settings/cash_denominations"));
+ assert.ok(policy.isSettingsChange("POST", "settings/cash_denominations") && !policy.isSettingsChange("POST", "shifts"));
+ const route = readFileSync(join(web, "app/api/m19/proxy/[...segments]/route.ts"), "utf8");
+ assert.ok(route.includes("isSettingsChange(method,path)") && route.includes("commandId:key") && route.includes("idempotency_key_mismatch"), "a settings change carries the request's idempotency key as its command id");
+});
+
+test("every billing write keeps ONE idempotency key per intent: reused on retry, new after success or changed inputs", async () => {
+ const {IntentKeys, intentOf, stableJson} = await import("../apps/web/lib/m19/intent-key.ts");
+ let n = 0; const keys = new IntentKeys(() => "k" + (++n), 3);
+ const a = intentOf("POST", "charges", {accountId: U, quantity: 1}), same = intentOf("post", "charges", {quantity: 1, accountId: U, notes: undefined});
+ assert.equal(a, same, "the same inputs in any order are the same intent");
+ assert.equal(keys.keyFor(a), "k1"); assert.equal(keys.keyFor(same), "k1", "a retry reuses the key");
+ assert.equal(keys.keyFor(intentOf("POST", "charges", {accountId: U, quantity: 2})), "k2", "changed inputs get a new key");
+ keys.settle(a); assert.equal(keys.keyFor(a), "k3", "after success the same inputs are a new intent");
+ keys.keyFor("x"); keys.keyFor("y"); assert.ok(keys.size <= 3, "bounded");
+ assert.equal(stableJson({b: [1, {d: 1, c: 2}], a: null}), '{"a":null,"b":[1,{"c":2,"d":1}]}');
+ const client = readFileSync(join(web, "lib/m19/client.ts"), "utf8");
+ assert.ok(client.includes("intents.keyFor(intent)") && client.includes("intents.settle(intent)"), "the client owns the key per intent");
+ for (const f of readdirSync(join(web, "components/m19")).filter(f => f.endsWith(".tsx") && f !== "ExpensesReconciliationScreen.tsx")) {
+  const src = readFileSync(join(web, "components/m19", f), "utf8");
+  assert.ok(!/key:\s*(k|newKey\(\))/.test(src) && !/k=>call/.test(src), f + " leaves the idempotency key to the client");
+ }
+ const screens = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8");
+ assert.ok(screens.includes("quickBk.current=newKey()") && screens.includes("businessKey:k"), "quick pay keeps one business key per invoice until confirmed");
 });
 
 test("M19 French text is written with its accents (no unaccented forms of common words)",()=>{
@@ -255,19 +326,86 @@ test("the billing screens convert typed amounts only through the safe function a
  assert.ok(!all.includes("parseMajor"), "the old conversion that needed a caller-supplied default is not used by any screen");
  assert.ok(!/digits\[/.test(all), "decimal places are read only through decimalsFor");
  assert.ok(!all.includes("Number(c.minor_digits)"), "a missing number of decimals is never coerced to 0");
- assert.equal((screens.match(/useAmount\(/g) ?? []).length, 7, "credit limit, discount, payment, cash received, refund, opening float, counted cash");
+ assert.equal((screens.match(/useAmount\(/g) ?? []).length, 8, "credit limit, discount, payment, second split part, cash received, refund, opening float, counted cash");
  for (const id of ["clr-l", "s02-da", "s04-a", "s04-r", "s06-a", "s07-f", "s07-cc"]) assert.ok(screens.includes(`<AmountField id="${id}"`), id);
- for (const v of ["const lim=useAmount(limit,cur);const minor=lim.minor;", "discMinor=dlg?.kind===\"discount\"?discAmt.minor:null;", "const minor=amt.minor;const recMinor=received===\"\"?null:rec.minor;",
+ for (const v of ["const lim=useAmount(limit,cur);const minor=lim.minor;", "discMinor=dlg?.kind===\"discount\"?discAmt.minor:null;", "const minor=amt.minor;const minor2=split?amt2.minor:0;const recMinor=received===\"\"?null:rec.minor;",
    "const amt=useAmount(amount,p?.currency);const minor=amt.minor;", "const fl=flAmt.minor;", "const cm=cmAmt.minor;"]) assert.ok(screens.includes(v), v);
  for (const b of ['body:{kind,limitMinor:kind==="CREDIT"?minor:undefined,basisRef:basis.trim(),validUntil:new Date(until).toISOString()}', "body:{discountMinor:discMinor,basisRef:basis.trim(),expectedVersion:dlg!.version}",
    "body:{invoiceId:inv,tenderCode:tender,amountMinor:minor,businessKey:bk.current,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined}", "body:{amountMinor:minor,reason:reason.trim()}",
-   "body:{currency:cur,openingFloatMinor:fl}", "body:{countedCashMinor:cm,varianceReason:why.trim()||undefined}"]) assert.ok(screens.includes(b), "request body kept: " + b);
+   "body:{currency:cur,openingFloatMinor:fl}", "body:{countedCashMinor:cm,varianceReason:why.trim()||undefined,expectedVersion:dlg!.version}"]) assert.ok(screens.includes(b), "request body kept: " + b);
  for (const guard of ["(kind===\"CREDIT\"&&(minor===null||minor<=0))", "disabled={discMinor===null||basis.trim()===\"\"}", "const bad=!invoice||!tt||minor===null||minor<=0", "if(bad||minor===null)return;",
-   "const bad=!p||minor===null||minor<=0", "if(fl===null||!cur)return;", "disabled={cm===null}"]) assert.ok(screens.includes(guard), "nothing is sent without an exact amount: " + guard);
+   "const bad=!p||minor===null||minor<=0", "if(fl===null||!cur)return;", "disabled={cm===null||(variance!==null&&variance!==0&&why.trim()===\"\")}"]) assert.ok(screens.includes(guard), "nothing is sent without an exact amount: " + guard);
  const field = ui.split("export function AmountField")[1].split("export function FailureView")[0];
  assert.ok(field.includes("disabled={amount.decimals===null}"), "amount entry is disabled while the decimal places are not known");
  assert.ok(field.includes("onClick={reloadDigits}") && field.includes('t("amount.retry")'), "the cashier can read the currency list again");
  assert.ok(ui.includes('call<unknown>("GET","config/currencies"') && ui.includes('setDigitsState("failed")') && ui.includes("decimalsFromCurrencyList(r.data)"));
  assert.ok(ui.split("export function Money")[1].split("export function When")[0].includes("decimalsFor(digits,currency)"));
- assert.ok(screens.includes('error={kind!==""&&!kindOk?t("s02.sourceKindRule"):null}') && screens.includes("const kindOk=/^[A-Za-z0-9_.:-]{1,40}$/.test(kind);"), "the source type rule is explained and unchanged");
+ // The source type is picked from a fixed list (nothing is typed); every listed code meets the service's rule.
+ const kinds = JSON.parse(screens.match(/const SOURCE_KINDS=(\[[^\]]*\]);/)[1]);
+ assert.ok(kinds.length > 0 && kinds.every(k => /^[A-Za-z0-9_.:-]{1,40}$/.test(k)), "the source types meet the service rule");
+ assert.ok(screens.includes('<select id="s02-k"') && screens.includes("SOURCE_KINDS.map(k=><option"), "the source type is chosen, not typed");
+});
+
+test("the web proxy reaches exactly the M19 routes the OpenAPI contract marks browser-reachable", () => {
+ const doc = JSON.parse(readFileSync(join(root, "contracts/openapi/medicuria-operations-m19-billing-v1.json"), "utf8"));
+ const concretize = p => p.replace("/api/v1/operations/M19/billing/", "").replace(/\{kind\}/g, "currencies").replace(/\{key\}/g, "CC1").replace(/\{[A-Za-z]+\}/g, U);
+ for (const [p, ms] of Object.entries(doc.paths)) for (const [m, op] of Object.entries(ms)) {
+  assert.equal(policy.isAllowed(m.toUpperCase(), concretize(p)), op["x-browser-reachable"], `${m.toUpperCase()} ${p}`);
+ }
+});
+
+test("billing pages and actions follow the person's billing permissions; approvals wait in one inbox", () => {
+ const bench = readFileSync(join(web, "components/m19/BillingWorkbench.tsx"), "utf8");
+ const screens = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8");
+ const inbox = readFileSync(join(web, "components/m19/ApprovalsScreen.tsx"), "utf8");
+ assert.ok(bench.includes('call<{permissions?:unknown}>("GET","me"') && bench.includes("tabAllowed(x,perms)"), "the strip offers only pages the person can use");
+ assert.ok(bench.includes("const strip=TABS.filter(x=>x===tab||(!sidebar.includes(tabPath(x))&&tabAllowed(x,perms)));"), "and still skips pages the role menu lists");
+ assert.ok(bench.includes('S04:["m19:cashier"]') && bench.includes('setup:["m19:config","m19:config_approve"]'));
+ assert.ok(bench.includes('{tab==="approvals"&&<ApprovalsScreen/>}'));
+ // a discount is requested by one person and decided by another
+ assert.ok(screens.includes('can("m19:capture")&&<button') && screens.includes('t("s02.discountPending")'));
+ assert.ok(inbox.includes('"charges/" + dlg.row.chargeId + "/discount/decision"') && inbox.includes('d.requestedByMe === true || d.capturedByMe === true'), "the requester or capturer is not offered the decision");
+ assert.ok(inbox.includes('disabled={dlg?.decision === "REJECT" && note.trim() === ""}'), "a rejection needs a reason");
+ // setup shows who proposed an entry and never offers Approve to the proposer
+ assert.ok(screens.includes('r.status==="DRAFT"&&r.proposedByMe!==true&&can("m19:config_approve")') && screens.includes('t("setup.proposedBy")'));
+ for (const k of ["tab.approvals", "approvals.title", "approvals.approveDiscount", "setup.proposedBy", "print.daily", "code.discount_decision_pending"]) {
+  assert.ok(i18n.dictionaries.en[k] && i18n.dictionaries.fr[k] && i18n.dictionaries.en[k] !== i18n.dictionaries.fr[k], k);
+ }
+});
+
+test("every billing print the service offers has a screen action", () => {
+ const screens = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8") + readFileSync(join(web, "components/m19/PatientFoliosScreen.tsx"), "utf8");
+ for (const route of ['"print/statements"', '"print/charge-requests"', '"print/advance-acknowledgments/"', '"print/cash-authorizations/"', '"print/daily-reports"', '"print/credit-notes/"', '"print/invoices/"', '"print/shifts/"', '/receipt/print"'])
+  assert.ok(screens.includes(route), route);
+ assert.ok(screens.includes('mode="iso" label={t("print.from")}'), "the report period is sent with the hospital's offset, not the browser's");
+});
+
+test("the cashier queue refreshes across tabs and the queue tabs meet the touch size without pulsing", () => {
+ const events = readFileSync(join(web, "lib/m19/queue-events.ts"), "utf8");
+ assert.ok(events.includes("new BroadcastChannel(CHANNEL)") && events.includes("window.dispatchEvent(new Event(QUEUE_EVENT))"));
+ for (const f of ["BillingWorkbench.tsx", "Screens.tsx", "PatientFoliosScreen.tsx"]) {
+  const src = readFileSync(join(web, "components/m19", f), "utf8");
+  assert.ok(src.includes("onQueueChanged(") && !src.includes('addEventListener("medicuria:m19-queue-changed"'), f);
+ }
+ const css = readFileSync(join(web, "components/m19/billing.module.css"), "utf8");
+ assert.ok(!/animation\s*:|@keyframes/.test(css), "no pulsing badges");
+ assert.ok(/\.queueTab\{[^}]*min-block-size:var\(--control-height\)[^}]*white-space:normal/.test(css), "queue tabs are 44 px and wrap long French labels");
+});
+
+test("the currency name shown is the hospital's setting, else the ISO code; nothing is assumed", () => {
+ const view = {settings: [{key: "currency_display_names", value: [{code: "XAF", en: "FCFA", fr: "FCFA"}, {code: "EUR", en: "euro", fr: "euro"}]}]};
+ assert.equal(fmt.currencyDisplayName(view, "XAF", "fr"), "FCFA");
+ assert.equal(fmt.currencyDisplayName(view, "USD", "en"), "USD", "no entry: the code");
+ assert.equal(fmt.currencyDisplayName(null, "XAF", "en"), "XAF", "not read yet: the code");
+ assert.equal(fmt.currencyDisplayName({settings: [{key: "currency_display_names", value: null}]}, "XAF"), "XAF", "never set: the code");
+ const spec = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"), "utf8");
+ assert.match(spec, /SettingSpec\.codes\("currency_display_names",[^;]*,3,Set\.of\(\)\)/, "a governed M19 setting that ships empty");
+ const ui = readFileSync(join(web, "components/m19/ui.tsx"), "utf8");
+ assert.ok(ui.includes("formatMinor(minor,known,name,lang)") && ui.includes('call<unknown>("GET","settings"'), "every amount shows the hospital's name for its currency");
+ for (const s of [readFileSync(join(web, "components/m19/Screens.tsx"), "utf8"), ui]) assert.ok(!/FCFA/.test(s), "FCFA is never hard-coded");
+});
+
+test("auto-refresh never starts a read while the previous one is still running", () => {
+ const src = readFileSync(join(web, "lib/app-shell/auto-refresh.ts"), "utf8");
+ assert.ok(src.includes("if(inFlightSince&&Date.now()-inFlightSince<everyMs*2)return;") && src.includes(".then(done,done)"));
 });

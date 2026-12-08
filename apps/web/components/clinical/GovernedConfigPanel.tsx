@@ -1,10 +1,11 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {useState} from "react";
 import {useOpsLang} from "../OpsLang";
 import {Check,Eye,FilePlus2} from "lucide-react";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {StructuredInspector} from "../dashboards/kit";
-import {stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 
 /**
  * Maker-checker screen for governed configuration. A maker proposes a DRAFT as hospital-supplied JSON; a different person reads that
@@ -41,17 +42,17 @@ export function GovernedConfigPanel({mode}:{mode:Mode}){
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
  const base=mode==="safety"?"/api/allergies/config/"+encodeURIComponent(kind):"/api/dose-administration/config/policies";
- const run=async(work:()=>Promise<void>)=>{setBusy(true);setNotice("");try{await work();}catch(e){setNotice(L.refused+(e instanceof Error?e.message.replaceAll("_"," "):""));}finally{setBusy(false);}};
+ const run=async(work:()=>Promise<void>)=>{setBusy(true);setNotice("");try{await work();}catch(e){setNotice(L.refused+(e instanceof Error?serverMessage(e.message,lang):""));}finally{setBusy(false);}};
  const propose=()=>run(async()=>{
   let parsed:unknown;
   try{parsed=JSON.parse(payload);}catch{setNotice(L.invalidJson);return;}
   if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)){setNotice(L.invalidJson);return;}
-  const r=await call<{version?:number;policyVersion?:number}>(base,"POST",{commandId:crypto.randomUUID(),evidenceRef:evidence.trim(),payload:parsed});
+  const r=await call<{version?:number;policyVersion?:number}>(base,"POST",{commandId:uuidV4(),evidenceRef:evidence.trim(),payload:parsed});
   const v=String(r.version??r.policyVersion);
   setVersion(v);setNotice(L.done+v);
  });
  const read=()=>run(async()=>{setDraft(await call<Draft>(base+"/"+encodeURIComponent(version.trim()),"GET"));});
- const approve=()=>run(async()=>{await call(base+"/"+encodeURIComponent(version.trim())+"/approve","POST",{commandId:crypto.randomUUID()});setDraft(null);setNotice(L.approved);});
+ const approve=()=>run(async()=>{await call(base+"/"+encodeURIComponent(version.trim())+"/approve","POST",{commandId:uuidV4()});setDraft(null);setNotice(L.approved);});
  const needsKind=mode==="safety"&&!kind.trim();
  const icon=(Icon:typeof Check)=><Icon className="icon-md" aria-hidden="true"/>;
  return <section aria-labelledby="governed-config-title" lang={lang} className="content-form">

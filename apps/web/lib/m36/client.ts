@@ -1,3 +1,4 @@
+import {uuidV4} from "../uuid.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const ref=/^[A-Za-z0-9_.:/-]{1,80}$/;
 export const unitRe=/^[A-Za-z0-9_.:/%^*-]{1,40}$/;
@@ -20,7 +21,7 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{query?:Reco
  if(method==="POST"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
  try{
   const r=await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin",
-   body:method==="POST"?JSON.stringify({...(opts?.body??{}),commandId:opts?.commandId??crypto.randomUUID()}):undefined});
+   body:method==="POST"?JSON.stringify({...(opts?.body??{}),commandId:opts?.commandId??uuidV4()}):undefined});
   let data:unknown;
   try{data=await r.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
   if(r.ok)return {ok:true,status:r.status,data:data as T};

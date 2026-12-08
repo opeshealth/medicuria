@@ -8,7 +8,7 @@ import {runSheet} from "./sheets";
 import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import Governance from "./Governance";
 import FeedSources from "./FeedSources";
-import {call,newKey} from "../../lib/analytics/client";
+import {call} from "../../lib/analytics/client";
 import type {Failure,Page} from "../../lib/analytics/client";
 import {enumLabel,errorKey} from "../../lib/analytics/i18n";
 
@@ -51,13 +51,13 @@ function Body(){
  const reason=!report?t("disabled.select"):!from||!to||days<1?t("disabled.input"):days>report.maxPeriodDays?t("err.invalid_period"):null;
  const run=async()=>{
   if(!report)return;setBusy(true);setFail(null);setNote(null);
-  const r=await call<Run>("POST",`reports/${report.id}/runs`,{body:{periodStart:from,periodEnd:to},key:newKey()});
+  const r=await call<Run>("POST",`reports/${report.id}/runs`,{body:{periodStart:from,periodEnd:to}});
   setBusy(false);
   if(r.ok){setNote(t("rp.requested")+" "+t("rp.queuedNote"));runs.reload();setOpen(r.data.id);}else setFail(r);
  };
  const process=async()=>{
   setBusy(true);setFail(null);setNote(null);
-  const r=await call("POST","runs/process",{query:{limit:10},key:newKey()});
+  const r=await call("POST","runs/process",{query:{limit:10}});
   setBusy(false);
   if(r.ok){runs.reload();detail.reload();}else setFail(r);
  };

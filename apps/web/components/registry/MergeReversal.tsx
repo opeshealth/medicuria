@@ -1,7 +1,11 @@
 "use client";
+import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
+import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {EVIDENCE_KINDS,MERGE_DECISION_REASONS,cleanDocumentNumber,describeEvidence,evidenceRef,inList} from "../../lib/registry/governed-codes";
 import {bff,evidence,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
@@ -25,24 +29,25 @@ export const RECORD_TYPES:Record<string,[string,string]>={
  observation_quarantine:["Observation in review","Observation en examen"],patient_identity_attributes:["Identity attribute","Attribut d'identité"],safety_input_state:["Clinical safety value","Valeur de sécurité clinique"],
  medicuria_triage_secure_events_quarantine:["Triage entry","Entrée de triage"],medicuria_longitudinal_events_quarantine:["Note or encounter entry","Note ou entrée de prise en charge"]};
 const SERVICES:Record<string,[string,string]>={scheduling:["appointments","rendez-vous"],operations:["operations","opérations"],pharmacy:["pharmacy","pharmacie"],referrals:["referrals","orientations"],insurance:["insurance","assurance"],specialty:["specialty care","soins spécialisés"],nutrition:["nutrition","nutrition"],portal:["patient portal","portail patient"],privacy:["privacy","confidentialité"]};
-const label=(map:Record<string,[string,string]>,key:string,lang:Locale)=>map[key]?.[lang==="fr"?1:0]??key.replaceAll("_"," ");
+const label=(map:Record<string,[string,string]>,key:string,lang:Locale)=>map[key]?.[lang==="fr"?1:0]??stateLabel(key,lang);
 const dict={
  en:{preview:"Effect of the reversal",returning:"Records from before the merge, which return to their original patient",ambiguous:"Records written after the merge, which a person must attribute",none:"None",restores:"Identity status after reversal",merged:"Merged",
   others:"Not checked here. Ask these services to check their own records for both patients:",list:"Records to attribute after a reversal",listNote:"Each record stays as signed. Say which patient it is about, with evidence. Another person confirms.",empty:"No record is waiting.",denied:"Your role cannot view this list.",fail:"The list is unavailable.",
   refresh:"Refresh",record:"Record",when:"Recorded",filed:"Filed under",status:"Status",open:"To attribute",proposed:"Proposed: ",choose:"Choose",about:"This record is about",original:"Restored patient",survivor:"Surviving patient",evidence:"Evidence reference",propose:"Propose",
-  why:"Decision reason code",confirm:"Confirm",back:"Return to the list",invalid:"Choose the patient and enter a valid evidence reference.",needWhy:"Enter a decision reason code.",done:"The server accepted the action.",refused:"Refused: ",shown:"Shown",of:"of"},
+  why:"Decision reason",documentNumber:"Document number",confirm:"Confirm",back:"Return to the list",invalid:"Choose the patient, the evidence type and the document number.",needWhy:"Choose a decision reason.",done:"The server accepted the action.",refused:"Refused: ",shown:"Shown",of:"of"},
  fr:{preview:"Effet de l'annulation",returning:"Éléments antérieurs à la fusion, qui reviennent à leur patient d'origine",ambiguous:"Éléments postérieurs à la fusion, qu'une personne doit attribuer",none:"Aucun",restores:"Statut d'identité après annulation",merged:"Fusionné",
   others:"Non contrôlé ici. Demandez à ces services de vérifier leurs propres dossiers pour les deux patients :",list:"Éléments à attribuer après une annulation",listNote:"Chaque élément reste tel qu'il a été signé. Indiquez le patient concerné, avec une preuve. Une autre personne confirme.",empty:"Aucun élément en attente.",denied:"Votre rôle ne permet pas de voir cette liste.",fail:"Liste indisponible.",
   refresh:"Actualiser",record:"Élément",when:"Enregistré",filed:"Classé sous",status:"Statut",open:"À attribuer",proposed:"Proposé : ",choose:"Choisir",about:"Cet élément concerne",original:"Patient rétabli",survivor:"Patient conservé",evidence:"Référence de la preuve",propose:"Proposer",
-  why:"Code du motif de décision",confirm:"Confirmer",back:"Remettre dans la liste",invalid:"Choisissez le patient et saisissez une référence de preuve valide.",needWhy:"Saisissez un code de motif de décision.",done:"Le serveur a accepté l'action.",refused:"Refusé : ",shown:"Affichés",of:"sur"}
+  why:"Motif de décision",documentNumber:"Numéro du document",confirm:"Confirmer",back:"Remettre dans la liste",invalid:"Choisissez le patient, le type de preuve et le numéro du document.",needWhy:"Choisissez un motif de décision.",done:"Le serveur a accepté l'action.",refused:"Refusé : ",shown:"Affichés",of:"sur"}
 } as const;
 const at=(v:string,lang:Locale)=>showTime(v);
 export function ReversalImpact({lang,preview}:{lang:Locale;preview:ReversalPreview}){
  useFacilityProfile();
  const t=dict[lang];
+ const who=usePatientIdentities([preview.sourcePatientId,preview.targetPatientId]);
  const list=(rows:Count[])=>rows.length?<ul>{rows.map(r=><li key={r.recordType}>{label(RECORD_TYPES,r.recordType,lang)}: {r.count}</li>)}</ul>:<p className={styles.muted}>{t.none}</p>;
  return <section data-reversal-preview={preview.impactDigest}><h3>{t.preview}</h3>
-  <p>{t.merged}: {at(preview.mergedAt,lang)} · <code>{preview.sourcePatientId.slice(0,8)}</code> → <code>{preview.targetPatientId.slice(0,8)}</code> · {t.restores}: {stateLabel(preview.restoreStatus,lang)}</p>
+  <p>{t.merged}: {at(preview.mergedAt,lang)} · {patientLabel(who[preview.sourcePatientId],lang)} → {patientLabel(who[preview.targetPatientId],lang)} · {t.restores}: {stateLabel(preview.restoreStatus,lang)}</p>
   <h4>{t.returning}</h4>{list(preview.returning)}<h4>{t.ambiguous} ({preview.ambiguousTotal})</h4>{list(preview.ambiguous)}
   <p role="note">{t.others} {preview.otherServices.map(s=>label(SERVICES,s,lang)).join(", ")}.</p></section>;
 }
@@ -56,29 +61,43 @@ export function ReversalItems({lang,turn}:{lang:Locale;turn:number}){
  },[t]);
  useEffect(()=>{void load();},[load,turn]);
  const item=data?.items.find(i=>i.itemId===pick);
+ const people=usePatientIdentities((data?.items??[]).flatMap(i=>[i.sourcePatientId,i.targetPatientId]));
+ const named=(id:string)=>patientLabel(people[id],lang);
+ const [proofKind,setProofKind]=useState("");
+ /** One command id per decision or proposal (item, version, content); kept across retries, dropped after the service answers. */
+ const intents=useRef<Record<string,string>>({});
+ const [stale,setStale]=useState(false);
  const send=async(route:string,body:object)=>{
-  if(busy||!item)return;setBusy(true);setNote("");
+  if(busy||!item)return;setBusy(true);setNote("");setStale(false);
   try{
-   const r=await bff("registry","POST",route+"/"+item.itemId,{body:{commandId:crypto.randomUUID(),expectedVersion:item.version,...body}});
-   setNote(r.ok?t.done:t.refused+serverMessage(r.error,lang));
-   if(r.ok){setPick("");setAbout("");setProof("");setWhy("");}
+   const intent=JSON.stringify([route,item.itemId,item.version,body]);
+   const commandId=(intents.current[intent]??=uuidV4());
+   const r=await bff("registry","POST",route+"/"+item.itemId,{body:{commandId,expectedVersion:item.version,...body}});
+   if(r.ok||r.status===409||r.status===422)delete intents.current[intent];
+   // SY-14: the item changed after it was opened (another reviewer, a new version): reload it with the shared banner, not a refusal.
+   const moved=!r.ok&&isStale(r.status,r.error);
+   setStale(moved);
+   setNote(r.ok?t.done:moved?"":t.refused+serverMessage(r.error,lang));
+   if(r.ok){setPick("");setAbout("");setProof("");setProofKind("");setWhy("");}
    await load();
   }finally{setBusy(false);}
  };
- const decide=(approve:boolean)=>{if(!reason.test(why)){setNote(t.needWhy);return;}void send("reversal-decision",{approve,reasonCode:why});};
- const who=(i:Item,id:string)=><>{id===i.sourcePatientId?t.original:t.survivor} <code>{id.slice(0,8)}</code></>;
+ const decide=(approve:boolean)=>{if(!inList(MERGE_DECISION_REASONS,why)||!reason.test(why)){setNote(t.needWhy);return;}void send("reversal-decision",{approve,reasonCode:why});};
+ const who=(i:Item,id:string)=><>{id===i.sourcePatientId?t.original:t.survivor}: {named(id)}</>;
  return <section aria-labelledby="ri-title"><div className={styles.head}><h2 id="ri-title">{t.list}</h2><button className={act.secondary} type="button" onClick={()=>void load()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{t.refresh}</button></div><p className={styles.muted}>{t.listNote}</p>
   {error&&<p role="alert">{error}</p>}
   {data&&!data.items.length&&<p role="status">{t.empty}</p>}
   {data&&data.items.length>0&&<><p>{t.shown} {data.items.length} {t.of} {data.total}</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.choose}</th><th>{t.record}</th><th>{t.when}</th><th>{t.filed}</th><th>{t.status}</th></tr></thead>
    <tbody>{data.items.map(i=><tr key={i.itemId}><td><button type="button" aria-pressed={pick===i.itemId} onClick={()=>{setPick(i.itemId);setAbout("");setProof("");setWhy("");setNote("");}}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.choose}</button></td>
-    <td>{label(RECORD_TYPES,i.recordType,lang)} <code>{i.recordRef.slice(0,8)}</code></td><td>{at(i.recordedAt,lang)}</td><td>{who(i,i.filedPatientId)}</td><td>{i.status==="OPEN"?t.open:<>{t.proposed}{i.assignedPatientId&&who(i,i.assignedPatientId)} · {i.evidenceRef}</>}</td></tr>)}</tbody></table></div></>}
+    <td>{label(RECORD_TYPES,i.recordType,lang)}</td><td>{at(i.recordedAt,lang)}</td><td>{who(i,i.filedPatientId)}</td><td>{i.status==="OPEN"?t.open:<>{t.proposed}{i.assignedPatientId&&who(i,i.assignedPatientId)} · {describeEvidence(i.evidenceRef??"",lang)}</>}</td></tr>)}</tbody></table></div></>}
   {item?.status==="OPEN"&&<><div className={styles.grid}>
-   <label className={styles.field} htmlFor="ri-about">{t.about}<select id="ri-about" value={about} onChange={e=>setAbout(e.target.value)}><option value="">{t.choose}</option><option value={item.sourcePatientId}>{t.original} {item.sourcePatientId.slice(0,8)}</option><option value={item.targetPatientId}>{t.survivor} {item.targetPatientId.slice(0,8)}</option></select></label>
-   <label className={styles.field} htmlFor="ri-proof">{t.evidence}<input id="ri-proof" value={proof} maxLength={200} autoComplete="off" spellCheck={false} onChange={e=>setProof(e.target.value)}/></label></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{if(!about||!evidence.test(proof)){setNote(t.invalid);return;}void send("reversal-proposal",{patientId:about,evidenceRef:proof});}}><Send className={ps.icon} size={20} aria-hidden="true"/>{t.propose}</button></div></>}
-  {item?.status==="PROPOSED"&&<><div className={styles.grid}><label className={styles.field} htmlFor="ri-why">{t.why}<input id="ri-why" value={why} maxLength={64} autoComplete="off" onChange={e=>setWhy(e.target.value)}/></label></div>
+   <label className={styles.field} htmlFor="ri-about">{t.about}<select id="ri-about" value={about} onChange={e=>setAbout(e.target.value)}><option value="">{t.choose}</option><option value={item.sourcePatientId}>{t.original}: {named(item.sourcePatientId)}</option><option value={item.targetPatientId}>{t.survivor}: {named(item.targetPatientId)}</option></select></label>
+   <label className={styles.field} htmlFor="ri-proof-kind">{t.evidence}<select id="ri-proof-kind" value={proofKind} onChange={e=>setProofKind(e.target.value)}><option value="">{t.choose}</option>{EVIDENCE_KINDS.map(k=><option key={k.code} value={k.code}>{k[lang]}</option>)}</select></label>
+   <label className={styles.field} htmlFor="ri-proof">{t.documentNumber}<input id="ri-proof" value={proof} maxLength={160} autoComplete="off" spellCheck={false} onChange={e=>setProof(cleanDocumentNumber(e.target.value))}/></label></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{const ref=evidenceRef(proofKind,proof);if(!about||!ref||!evidence.test(ref)){setNote(t.invalid);return;}void send("reversal-proposal",{patientId:about,evidenceRef:ref});}}><Send className={ps.icon} size={20} aria-hidden="true"/>{t.propose}</button></div></>}
+  {item?.status==="PROPOSED"&&<><div className={styles.grid}><label className={styles.field} htmlFor="ri-why">{t.why}<select id="ri-why" value={why} onChange={e=>setWhy(e.target.value)}><option value="">{t.choose}</option>{MERGE_DECISION_REASONS.map(r=><option key={r.code} value={r.code}>{r[lang]}</option>)}</select></label></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>decide(true)}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.confirm}</button><button className={act.secondary} type="button" disabled={busy} onClick={()=>decide(false)}><Undo2 className={ps.icon} size={20} aria-hidden="true"/>{t.back}</button></div></>}
+  <StaleBanner lang={lang} show={stale}/>
   <p role="status" aria-live="polite">{note}</p>
  </section>;
 }

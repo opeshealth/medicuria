@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../../lib/uuid";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -161,7 +162,7 @@ export default function TriageQueueWorkspace(){
  async function send(row:Row,action:string,extraBody:Record<string,string>={}){
   setNote("");
   try{
-   const r=await fetch("/api/clinical/triage/commands/"+encodeURIComponent(row.patientId)+"/"+encodeURIComponent(row.caseId),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({screen:"M03-S01",commandId:crypto.randomUUID(),expectedRevision:row.revision,action,...extraBody}),...fetchOpts});
+   const r=await fetch("/api/clinical/triage/commands/"+encodeURIComponent(row.patientId)+"/"+encodeURIComponent(row.caseId),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({screen:"M03-S01",commandId:uuidV4(),expectedRevision:row.revision,action,...extraBody}),...fetchOpts});
    if(r.status===200){await load(true);announce(action==="ASSESSMENT_BEGIN"?x2.started:c.done);return;}
    if(r.status===412){await load(true);announce(t.changed);return;}
    const code=((await r.json().catch(()=>({}))) as {code?:string}).code??"";

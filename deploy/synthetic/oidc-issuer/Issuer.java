@@ -44,7 +44,8 @@ public final class Issuer {
    * only audience its subject token may carry and the only audience it may ask for. The claims of the new token still come from the persona file.
    */
   private record ExchangeClient(String id, String secret, String subjectAudience, String targetAudience) {}
-  private record Grant(Persona p, String challenge, String redirect, String client) {}
+  /** role: the demo sign-in card the visitor chose (presentation only: it picks the menu, never a permission), or null. */
+  private record Grant(Persona p, String challenge, String redirect, String client, String role) {}
   /** A public native client: no secret, one exact redirect, and only the listed service audiences. */
   private record MobileClient(String id, String redirect, List<String> audiences) {}
   private static final Map<String, Grant> CODES = new ConcurrentHashMap<>();
@@ -105,10 +106,13 @@ public final class Issuer {
     return out;
   }
 
-  /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint. */
-  private static String session(Persona p, String client) throws Exception {
+  /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint.
+   * medicuria_persona (and medicuria_role, the chosen demo card) let the web pick the role menu; they grant nothing. Only this token carries them:
+   * service tokens keep each service's exact claim contract. */
+  private static String session(Persona p, String client, String role) throws Exception {
     long now = Instant.now().getEpochSecond();
-    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"name\":" + q(p.label) + ",\"jti\":" + q(jti())
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"name\":" + q(p.label)
+        + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + ",\"jti\":" + q(jti())
         + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
   }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
@@ -185,7 +189,9 @@ public final class Issuer {
       if (hint != null) {
         Persona hinted = personas.get(hint);
         if (hinted == null || q.get("state") == null) { send(x, 400, "text/plain", "invalid synthetic login_hint"); return; }
-        issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"));
+        // demo_role: the card chosen on the web demo panel, a plain slug; anything else is ignored.
+        String role = q.get("demo_role");
+        issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"), role != null && role.matches("[a-z][a-z-]{0,47}") ? role : null);
         return;
       }
       send(x, 200, "text/html; charset=utf-8", accountPicker(q));
@@ -195,15 +201,15 @@ public final class Issuer {
     var f = form(new String(x.getRequestBody().readNBytes(16384), StandardCharsets.UTF_8));
     Persona p = personas.get(f.get("persona"));
     if (p == null || !knownRedirect(f.get("client_id"), f.get("redirect_uri"))) { send(x, 400, "text/plain", "invalid"); return; }
-    issueCode(x, p, f.get("code_challenge"), f.get("redirect_uri"), f.get("state"), f.get("client_id"));
+    issueCode(x, p, f.get("code_challenge"), f.get("redirect_uri"), f.get("state"), f.get("client_id"), null);
   }
 
   /** The single-use, PKCE-bound authorization code, returned to the registered redirect URI. */
-  private static void issueCode(HttpExchange x, Persona p, String challenge, String redirect, String state, String client) throws IOException {
+  private static void issueCode(HttpExchange x, Persona p, String challenge, String redirect, String state, String client, String role) throws IOException {
     byte[] raw = new byte[32];
     new java.security.SecureRandom().nextBytes(raw);
     String code = B64.encodeToString(raw);
-    CODES.put(code, new Grant(p, challenge, redirect, client));
+    CODES.put(code, new Grant(p, challenge, redirect, client, role));
     x.getResponseHeaders().set("Location", redirect + "?code=" + URLEncoder.encode(code, StandardCharsets.UTF_8) + "&state=" + URLEncoder.encode(state, StandardCharsets.UTF_8));
     x.sendResponseHeaders(303, -1);
     x.close();
@@ -294,7 +300,7 @@ public final class Issuer {
       Grant g = f.get("code") == null ? null : CODES.remove(f.get("code"));
       if (g == null || !"authorization_code".equals(grant) || !g.client.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
           || f.get("code_verifier") == null || !challenge(f.get("code_verifier")).equals(g.challenge)) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(session(g.p, g.client)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      json(x, 200, "{\"access_token\":" + q(session(g.p, g.client, g.role)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
     } catch (Exception e) { json(x, 500, "{\"error\":\"server_error\"}"); }
   }
 

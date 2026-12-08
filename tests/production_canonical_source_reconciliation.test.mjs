@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=path=>readFileSync(path,"utf8");
 // Screens registered after the original 261 (fleet configuration, reliability posture and the statistician workspace); the historical lists cover the original 261 only.
-const LATER=new Set(["M39-S06","M40-S07","M28-S21","M28-S22","M28-S23","M28-S24","M28-S25","M28-S26","M28-S27"]);
+const LATER=new Set(["M39-S06","M40-S07","M28-S21","M28-S22","M28-S23","M28-S24","M28-S25","M28-S26","M28-S27","M19-S08","M20-S07"]);
 const register=JSON.parse(read("registers/canonical-screens.json")).screen_register;
 const canonical=register.filter(x=>!LATER.has(x.id));
 const modules=JSON.parse(read("registers/canonical-modules.json")).module_register;
@@ -13,7 +13,7 @@ const status=JSON.parse(read("registers/screen-status-matrix.json")).items;
 const expected=["M02-S01","M02-S02","M02-S03","M02-S04","M02-S05","M16-S01","M16-S02","M16-S03","M16-S04","M16-S05","M35-S01","M35-S02","M35-S03","M35-S04","M35-S05","M35-S06"];
 test("Canonical registry never creates extra screens or changes module assignments",()=>{
  assert.equal(canonical.length,261);assert.equal(register.length,261+LATER.size);assert.equal(modules.length,40);
- for(const x of register.filter(x=>LATER.has(x.id)))assert.ok(["M28","M39","M40"].includes(x.module),x.id);
+ for(const x of register.filter(x=>LATER.has(x.id)))assert.ok(["M19","M20","M28","M39","M40"].includes(x.module),x.id);
  assert.equal(new Set(canonical.map(x=>x.id)).size,261);
  assert.deepEqual(canonical.filter(x=>["M02","M16","M35"].includes(x.module)).map(x=>x.id).sort(),expected);
 });

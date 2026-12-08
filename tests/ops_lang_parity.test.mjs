@@ -12,13 +12,13 @@ const read = p => readFileSync(resolve(root, p), "utf8");
 
 // Every component that renders switched text. New panels must be added here so their keys are checked.
 const COMPONENTS = [
- "apps/web/components/OperationsCatalogue.tsx", "apps/web/components/MortuaryDirectory.tsx", "apps/web/components/OperationsWorkbench.tsx",
- "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx", "apps/web/components/ProcurementPanel.tsx", "apps/web/components/ProcurementExtPanel.tsx",
+ "apps/web/components/OperationsWorkbench.tsx", "apps/web/components/ProcurementPanel.tsx", "apps/web/components/ProcurementExtPanel.tsx",
  "apps/web/components/StoresControlPanel.tsx", "apps/web/components/maintenance/MaintenancePanel.tsx", "apps/web/components/maintenance/AssetDetailScreens.tsx",
  "apps/web/components/transport/TransportActionsPanel.tsx", "apps/web/components/transport/TransportBoardPanel.tsx", "apps/web/components/ProcurementGovernancePanel.tsx"
 ];
 // Keys that were already French inline before the switch existed (not part of the review queue).
-const PRE_EXISTING_FR = ["lang.label", "ops.skip", "ops.eyebrow", "ops.title", "ops.mortuaryLink", "mor.skip", "wb.records", "wb.selectClass", "wb.stockHint"];
+// The ops.* strings left with the operations catalogue page (removed in 56979e4d4; its address now redirects).
+const PRE_EXISTING_FR = ["lang.label", "wb.records", "wb.selectClass", "wb.stockHint"];
 // "col." headings are looked up by data key through columnLabel (OpsLang.tsx), like "code." through codeLabel.
 const dynamicPrefixes = ["code.", "gate.", "wbf.", "col."];
 
@@ -35,19 +35,19 @@ test("PARITY: every English key has a non-empty French value; no orphan French k
 });
 
 test("the keys listed as missing in PR #314 that are still in use have French", () => {
- // The mor.* and dir.* keys of that list were removed with the screens that read them.
- const keys = ["ops.intro", "ops.warning", "ops.modulesLabel", "ops.screenCount", "ops.screenNav", "ops.mortuaryNavLabel", "ops.mortuaryNote", "ops.footer", "lang.fallbackNotice"];
- assert.equal(keys.length, 9);
- for (const k of keys) assert.ok(i18n.fr[k] && i18n.fr[k] !== i18n.en[k], k);
+ // The mor.* and dir.* keys of that list were removed with the screens that read them; the ops.* keys with the operations
+ // catalogue page (56979e4d4). Removed keys must not linger as dead strings.
+ for (const k of ["lang.fallbackNotice"]) assert.ok(i18n.fr[k] && i18n.fr[k] !== i18n.en[k], k);
+ assert.deepEqual(Object.keys(i18n.en).filter(k => k.startsWith("ops.")), []);
 });
 
 test("lookup uses French when present and still falls back visibly to English for an unknown key", () => {
- const have = i18n.lookup("fr", "ops.title");
+ const have = i18n.lookup("fr", "wb.records");
  assert.equal(have.fellBack, false);
- assert.equal(have.text, "Modules opérationnels");
- assert.equal(i18n.lookup("fr", "ops.screenCount", {n: 5}).text, "5 écrans canoniques");
- assert.equal(i18n.lookup("en", "ops.screenCount", {n: 5}).text, "5 canonical screens");
- assert.equal(i18n.lookup("fr", "ops.intro").fellBack, false);
+ assert.equal(have.text, "Dossiers");
+ assert.equal(i18n.lookup("fr", "wb.recordN", {n: 5}).text, "Enregistrement 5");
+ assert.equal(i18n.lookup("en", "wb.recordN", {n: 5}).text, "Record 5");
+ assert.equal(i18n.lookup("fr", "lang.fallbackNotice").fellBack, false);
  assert.equal(i18n.lookup("fr", "no.such.key").fellBack, true);
  assert.equal(i18n.hasKey("code.APPROVED"), true);
  assert.equal(i18n.hasKey("code.NOPE"), false);
@@ -126,8 +126,9 @@ function triageReviewStrings() {
   values.set("m03.emergencyIntake." + key, {en, fr, source: intake});
  }
  const link = read(queue).match(/<Link\s+href=\{screenPath\("M03-S02"\)\}>\s*\{locale\s*===\s*"fr"\s*\?\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")\}/);
- assert.ok(link, "Bilingual emergency intake link in the triage queue");
- values.set("m03.queue.emergencyIntake", {en: JSON.parse(link[2]), fr: JSON.parse(link[1]), source: queue});
+ // The queue's own "Open emergency intake" link was removed in 32b074062 (the sidebar is the one place for it), so its review entry
+ // left the queue. If a bilingual link comes back, it must be queued again.
+ if (link) values.set("m03.queue.emergencyIntake", {en: JSON.parse(link[2]), fr: JSON.parse(link[1]), source: queue});
  return values;
 }
 
@@ -158,7 +159,15 @@ test("FRENCH_REVIEW_QUEUE.json lists every French string written after the switc
   assert.ok(shellSource.includes(e.fr), "role title French not found in the shell source: " + e.key);
   return [e.key, {en: e.en, fr: e.fr, source: "apps/web/components/app-shell/AppShell.tsx"}];
  }));
- const clinical = new Map([...triageReviewStrings(), ...printStrings(), ...roleTitles]);
+ // Document catalogue French titles: the text must match the catalogue entry named by the key.
+ const catalogFile = "registers/hospital-document-template-catalog-v1.json";
+ const catalog = new Map(JSON.parse(read(catalogFile)).templates.map(t => [t.id, t]));
+ const catalogTitles = new Map(queue.entries.filter(e => /^catalog\.[^.]+\.titleFr$/.test(e.key)).map(e => {
+  const t = catalog.get(e.key.split(".")[1]);
+  assert.ok(t, "catalogue template missing for " + e.key);
+  return [e.key, {en: t.title, fr: t.titleFr, source: catalogFile}];
+ }));
+ const clinical = new Map([...triageReviewStrings(), ...printStrings(), ...roleTitles, ...catalogTitles]);
  const seen = new Set();
  for (const e of queue.entries) {
   assert.ok(!seen.has(e.key), "duplicate " + e.key); seen.add(e.key);
@@ -181,14 +190,15 @@ test("a11y: switched containers declare their language; the hook sets html[lang]
  assert.match(hook, /useShellLanguage\(\)/);
  assert.match(read("apps/web/lib/app-shell/lang-sync.ts"), /document\.documentElement\.lang/);
  assert.match(read("apps/web/lib/app-shell/display-language.ts"), /LANGUAGE_PREFERENCE = "synq_lang"/);
- for (const f of ["apps/web/components/OperationsCatalogue.tsx", "apps/web/components/MortuaryDirectory.tsx", "apps/web/components/OperationsWorkbench.tsx", "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"]) {
-  assert.match(read(f), /<main[^>]*lang=\{lang\}/, f + " main element must carry lang={lang}");
+ // The operations catalogue, mortuary directory and route directory pages were removed in 56979e4d4 (their addresses redirect).
+ for (const f of ["apps/web/components/OperationsWorkbench.tsx"]) {
+  assert.match(read(f), /<(?:main|section)[^>]*lang=\{lang\}/, f + " switched container must carry lang={lang}");
  }
  const mort = read("apps/web/components/MortuaryWorkbench.tsx");
  assert.match(mort, /useOpsLang\(\)/);
  assert.match(mort, /<OpsLangSwitch/);
  assert.ok(!/useState<"en"\|"fr">/.test(mort), "MortuaryWorkbench must not keep its own language state");
- assert.match(mort, /<main[^>]*lang=\{language\}/);
+ assert.match(mort, /<(?:main|section)[^>]*lang=\{language\}/);
  for (const css of ["apps/web/app/workforce/operations/operations.module.css", "apps/web/app/workforce/mortuary/mortuary.module.css", "apps/web/components/ops-lang.css"]) {
   const text = read(css);
   assert.ok(!/text-overflow\s*:\s*ellipsis|line-clamp/.test(text), css + " must not truncate text");
@@ -209,6 +219,7 @@ test("workbench panels receive the language through the shared context, not thei
 test("root routes export a specific title", () => {
  for (const [f, t] of [["clinical/page.tsx", "Clinical workspace"], ["mortuary/page.tsx", "Mortuary"], ["nutrition/page.tsx", "Nutrition"], ["operations/page.tsx", "Operations modules"], ["patients/new/layout.tsx", "New patient registration"]]) {
   const src = read("apps/web/app/workforce/" + f);
-  assert.match(src, new RegExp(`export const metadata=\\{title:"${t}[^"]* · Medicuria"\\}`), f);
+  // Pages that only redirect keep a static title (it is never shown); real pages give it in the request language (I18N-08).
+  assert.match(src, new RegExp(`export const metadata=\\{title:"${t}[^"]* · Medicuria"\\}|export const generateMetadata=bilingualTitle\\("${t}[^"]* · Medicuria","[^"]+ · Medicuria"\\)`), f);
  }
 });

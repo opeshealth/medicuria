@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {Ban,Check,Eraser,Languages,RotateCcw,Send,X} from "lucide-react";
 import {stateLabel,observationStep} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -92,7 +93,7 @@ function useEncounter(props:ObservationPaneProps={},lang="en"){
   try{
    for(let i=0;i<steps.length;i++){
     try{
-     const r=await fetch(base+"/observation-lifecycle",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
+     const r=await fetch(base+"/observation-lifecycle",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:uuidV4(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
      if(activeScope.current!==requested)return false;
      if(r.status!==200){if([401,403,404].includes(r.status)){deny(r.status);return false;}const why=await observationReason(r,lang);if(activeScope.current!==requested)return false;if(i>0){setPhase("unavailable");setMessage(partial+" "+observationStep(steps[i].operation,lang)+(why?". "+why:""));setRevision(rev);return false;}setPhase(phaseFor(r.status));setMessage(why);return false;}
      const j=await r.json();if(!Number.isSafeInteger(j.revision)||j.revision<1){setPhase("unavailable");return false;}rev=j.revision;
@@ -237,7 +238,7 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
   if(!Number.isFinite(measured.getTime())){e.setPhase("invalid");return;}
   // The same draft keeps its id when it is submitted again, so a critical value whose alert answer was lost raises no second alert.
   const key=original.id+"|"+measured.toISOString()+"|"+value.trim();
-  if(draft.current?.key!==key)draft.current={key,id:crypto.randomUUID()};
+  if(draft.current?.key!==key)draft.current={key,id:uuidV4()};
   const observationId=draft.current.id;
   const ok=await e.run([
    {operation:"observation.capture_correction",inputs:{observationId,priorId:original.id,code:original.code,unit:original.unit,value:value.trim(),measuredAt:measured.toISOString()}},

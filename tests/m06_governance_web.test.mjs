@@ -179,7 +179,7 @@ test("screens M06-S01/S02/S03 use the existing canonical routes with live region
  const cap=readFileSync("apps/web/components/observations/ObservationCapture.tsx","utf8");
  const gov=readFileSync("apps/web/components/observations/ObservationGovernance.tsx","utf8");
  for(const src of [cap,gov]){
-  for(const m of ['aria-live="polite"','role="status"',"Français","lang={lang}","crypto.randomUUID()"])assert.ok(src.includes(m),m);
+  for(const m of ['aria-live="polite"','role="status"',"Français","lang={lang}","uuidV4()"])assert.ok(src.includes(m),m);
   assert.ok(!/tenantId|facilityId|actorId|localStorage|sessionStorage/.test(src));
   assert.ok(!/(?:lower|upper|min|max|threshold)\s*[:=]\s*-?\d/i.test(src.replace(/maxLength=\{\d+\}/g,"")),"no hardcoded numeric clinical bound");
  }

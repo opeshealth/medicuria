@@ -58,10 +58,14 @@ const evidenceRequests=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-reques
 const evidenceDecision=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests/"+uuid+"/decision$");
 extraGet.push(evidenceRequests);
 extraPost.push(evidenceRequests,evidenceDecision);
-// M27-S01 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. Settings are not proxied here.
+// M27-S01 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation.
 const m27Evidence=/^M27\/authority-evidence\/requests$/;
 extraGet.push(m27Evidence);
 extraPost.push(m27Evidence,new RegExp("^M27/authority-evidence/requests/"+uuid+"/(?:decision|revocation)$"));
+// PA-05/PA-07: the M27 evidence settings (approved issuers, longest validity): read, propose, and a different person's decision.
+// The service requires m27:evidence_configure to propose or decide and refuses the proposer (independent_checker_required).
+extraGet.push(/^M27\/authority-evidence\/settings$/);
+extraPost.push(/^M27\/authority-evidence\/settings\/(?:issuers|max_validity_days)(?:\/[1-9][0-9]{0,8}\/decision)?$/);
 extraQuery.push({test:p=>m27Evidence.test(p),keys:["state"],validate:(sp,url)=>{
  const st=sp.get("state");
  if(st!==null){if(!/^(?:PENDING|ISSUED|REJECTED|REVOKED)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
@@ -116,12 +120,15 @@ extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],val
 }});
 // ===== proxy slot M22 end =====
 // ===== proxy slot M23 begin =====
-// M23 holds, asset history, calibration, work-order costs/parts/service refs, occurrence link/completion and reports. Planner/plan/policy writes stay unproxied.
+// M23 holds, asset history, calibration, work-order costs/parts/service refs, occurrence link/completion and reports.
 const m23Maint="^M23/maintenance/";
 const m23ExtraRead=new RegExp(m23Maint+"(?:holds|reports/lifecycle|reports/availability|assets/"+uuid+"/history|work-orders/"+uuid+"/parts)$");
 const m23ExtraWrite=new RegExp(m23Maint+"(?:assets/"+uuid+"/(?:holds|calibrations)|holds/"+uuid+"/release|work-orders/"+uuid+"/(?:service-references|costs|parts)|occurrences/"+uuid+"/(?:work-order|completion))$");
 extraGet.push(m23ExtraRead);
 extraPost.push(m23ExtraWrite);
+// PA-05/PA-12: M23-S03 maintenance plans. Propose a plan or a new version (m23:pm_propose), the second-person decision (m23:pm_approve,
+// maker-checker refused by the service) and the planner's generate/escalate runs (m23:pm_plan_run). The service enforces every permission.
+extraPost.push(new RegExp(m23Maint+"(?:plans|plans/"+uuid+"/versions|plans/"+uuid+"/versions/[1-9][0-9]{0,5}/decision|planner/(?:generate|escalate))$"));
 extraLimited.push(/^M23\/maintenance\/(?:holds|reports\/availability|assets\/[^/]+\/history|work-orders\/[^/]+\/parts)$/);
 extraQuery.push({test:p=>p==="M23/maintenance/holds",keys:["activeOnly"],validate:(sp,url)=>{
  const a=sp.get("activeOnly");
@@ -141,7 +148,7 @@ const m25Reads=new RegExp("^M25/transport/(?:board|trips/"+uuid+"/timeline)$");
 extraGet.push(m25Reads);
 extraLimited.push(m25Reads);
 extraQuery.push({test:p=>p==="M25/transport/board",keys:["staleAfterMinutes"]});
-// M25 execution and exceptions: driver dispatch response, trip event log, exception raise/resolve/list. Costs, utilization and the GPS callback are NOT proxied.
+// M25 execution and exceptions: driver dispatch response, trip event log, exception raise/resolve/list. The GPS callback is NOT proxied.
 const m25Trip="^M25/transport/trips/"+uuid+"/";
 const m25Writes=new RegExp(m25Trip+"(?:dispatch-response|events|exceptions)$|^M25/transport/exceptions/"+uuid+"/resolve$");
 const m25ExtraReads=new RegExp(m25Trip+"events$|^M25/transport/exceptions$");
@@ -152,6 +159,15 @@ extraQuery.push({test:p=>p==="M25/transport/exceptions",keys:["state","tripId"],
  const st=sp.get("state"),trip=sp.get("tripId");
  if(st!==null){if(!/^(?:OPEN|CLOSED|ALL)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
  if(trip!==null){if(!new RegExp("^"+uuid+"$").test(trip))return "invalid_filter";url.searchParams.set("tripId",trip);}
+ return null;
+}});
+// PA-13 / PA-15: trip cost references (m25:cost, enforced by the service) and the vehicle utilisation report (bounded range, at most 366 days).
+extraPost.push(new RegExp(m25Trip+"costs$"));
+extraGet.push(/^M25\/transport\/reports\/utilization$/);
+extraQuery.push({test:p=>p==="M25/transport/reports/utilization",keys:["from","to"],validate:(sp,url)=>{
+ const f=sp.get("from"),t=sp.get("to");
+ if(!f||!t||!isoInstant.test(f)||!isoInstant.test(t))return "invalid_range";
+ url.searchParams.set("from",f);url.searchParams.set("to",t);
  return null;
 }});
 // ===== proxy slot M25 end =====
@@ -206,6 +222,8 @@ const m27Summary=/^M27\/cases\/reports\/summary$/;
 extraGet.push(m27ReleaseRecord,m27Summary);
 // Read-only pick lists for the intake and custody forms (on-shift receivers; decedents with current intake proofs).
 extraGet.push(/^M27\/(?:custody-receivers|intake-candidates)$/);
+// Evidence already in force that the next step (or an intake) can use, so the officer picks it; and the non-clinical mortality reference of a decedent. Read only.
+extraGet.push(new RegExp("^M27/cases/"+uuid+"/evidence-options$"),new RegExp("^M27/decedents/"+uuid+"/(?:intake-evidence|mortality-reference)$"));
 
 // ===== proxy slot M27 end =====
 // ===== proxy slot M14 begin =====
@@ -310,11 +328,21 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   try{const parsed=JSON.parse(body);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();}
   catch{return send("invalid_json",400);}
  }
+ // M37 writes carry the browser's per-intent Idempotency-Key to the service (audit SY-12), so a retried acknowledgement or dispatch
+ // is one command. The key is optional for compatibility, but a key that is present must be a UUID; it is forwarded unchanged.
+ let idempotencyKey:string|null=null;
+ if(method!=="GET"&&path.startsWith("connectors/M37/")){
+  const key=request.headers.get("idempotency-key");
+  if(key!==null){
+   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key))return send("invalid_idempotency_key",400);
+   idempotencyKey=key;
+  }
+ }
  try{
   const upstream=await fetch(url,{
    method,
    headers:{"Authorization":"Bearer "+token,"Accept":"application/json",
-    ...(method!=="GET"?{"Content-Type":"application/json"}:{})},
+    ...(method!=="GET"?{"Content-Type":"application/json"}:{}),...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{})},
    ...(method!=="GET"?{body}:{}),
    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)
   });

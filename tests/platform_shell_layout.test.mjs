@@ -102,15 +102,16 @@ test("unavailable modules remain non-navigable after visual cleanup",()=>{
  const rail=html.match(/<aside[^>]*>([\s\S]*?)<\/aside>/)?.[1]||"";
  assert.doesNotMatch(rail,/Clinical notes and diagnoses|data-status=/);
  assert.ok(!html.includes('href="'+screenPath("M05-S01")+'"'));
- assert.match(html,/Clinical release not approved/);
+ // The visible release banner was removed from the shared screens (56979e4d4); the page still carries its not-certified marker.
  assert.match(html,/data-acceptance="partial-not-certified"/);
 });
 
 test("navigation styles preserve spacing, selected marker, outline icons and wrapping",()=>{
- assert.match(css,/grid-template-columns:248px minmax\(0,1fr\)/);
+ // Widths are named once on .shell (--side-width); the grid uses the name, not a literal.
+ assert.match(css,/--side-width:\d+px/);assert.match(css,/grid-template-columns:var\(--side-width\) minmax\(0,1fr\)/);
  assert.match(css,/border-inline-start:3px solid transparent/);
- assert.match(css,/border-inline-start-color:var\(--surface\)/);
- assert.match(css,/@media\(max-width:1199px\)/);
+ assert.match(css,/aria-current="page"\]\{[^}]*border-inline-start-color:var\(--nav-selected-fg/);
+ assert.match(css,/@media\(min-width:768px\) and \(max-width:1199px\)/);
  assert.doesNotMatch(workspaceCss,/grid-template-columns:(260|214)px/);
  for(const styles of [css,workspaceCss]){
   assert.doesNotMatch(styles,/(?:box|text)-shadow:(?!none\b)|linear-gradient\(|radial-gradient\(|transform\s*:\s*scale\(|text-overflow\s*:\s*ellipsis|overflow-x\s*:\s*hidden/);

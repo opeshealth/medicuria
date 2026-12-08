@@ -84,7 +84,8 @@ final class LabOrderingDoctorPgIntegrationTest {
   UUID received = UUID.fromString(scalar("SELECT specimen_id::text FROM lab_specimens WHERE order_id=? AND specimen_type_code='SYN-SPECIMEN'", order));
   String label = scalar("SELECT accession_no FROM lab_specimens WHERE specimen_id=?", received);
   orders(ta).collect(ta, UUID.randomUUID(), received, new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), label, "SYN-CONTAINER", Instant.now()), Instant.now());
-  orders(ta).receive(ta, UUID.randomUUID(), received, label, true, Instant.now());
+  var bench = fx.ctx(UUID.randomUUID());
+  orders(bench).receive(bench, UUID.randomUUID(), received, label, true, Instant.now());
   var d = doctor(UUID.randomUUID(), patient);
   assertEquals(Set.of(received.toString()), ids(orders(d).worklist(d), "specimenId"));
   var outside = doctor(UUID.randomUUID(), UUID.randomUUID());

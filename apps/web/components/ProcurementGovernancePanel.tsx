@@ -1,4 +1,6 @@
 "use client";
+import {uuidV4} from "../lib/uuid";
+import {stateLabel} from "../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {useT} from "./OpsLang";
@@ -6,6 +8,7 @@ import {Outcome,Table,isWhole,message,useItems,useRead,useRun,whole,type Call,ty
 import {Check,FilePlus,ListChecks,Send} from "lucide-react";
 import actions from "./shared-pickers/actions.module.css";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
+import {useIntentCall} from "../lib/operations/use-intent-call";
 
 type CodeRow={code:string;version:number;label_en:string;label_fr:string};
 type CodeSet={codeSet:string;field:string;configured:boolean;active:CodeRow[]};
@@ -13,6 +16,9 @@ type CodeSets={sets:CodeSet[];versions:Row[];audit:Row[]};
 type Policy={minQuotes:number|null;activeVersion:number|null;versions:Row[];audit:Row[]};
 const CODE=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const SETS=["URGENCY","DEPARTMENT","DELIVERY_NEED","PAYMENT_TERMS"];
+/** Names of the governed code lists in the screen language; a list added later is shown through the shared state names. */
+const SET_NAMES:Record<string,[string,string]>={URGENCY:["Urgency","Urgence"],DEPARTMENT:["Department","Service"],DELIVERY_NEED:["Delivery need","Besoin de livraison"],PAYMENT_TERMS:["Payment terms","Conditions de paiement"]};
+const setName=(s:string,lang:string)=>SET_NAMES[s]?.[lang==="fr"?1:0]??stateLabel(s,lang);
 const BASE="M21/procurement/";
 const SUPPLIER_FACTS=["supplier_ref","currency","orders","total_minor","quantity_received","quantity_accepted","quantity_returned"];
 function pick(rows:Row[],keys:string[]):Row[]{return rows.map(r=>Object.fromEntries(keys.map(k=>[k,r[k]??null])));}
@@ -29,7 +35,8 @@ export function ProcurementCodeDatalists({call}:{call:Call}){
  </datalist>)}</>;
 }
 
-function PolicySection({call}:{call:Call}){
+function PolicySection({call:rawCall}:{call:Call}){
+ const call=useIntentCall(rawCall);
  const {t,lang}=useT();
  const {notice,error,busy,run}=useRun();
  const [policy,setPolicy]=useState<Policy|null>(null);
@@ -51,7 +58,7 @@ function PolicySection({call}:{call:Call}){
   </>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
     const min=p.minQuotes.trim();
-    await call(BASE+"policy",{method:"POST",body:{commandId:crypto.randomUUID(),reason:p.reason.trim(),minQuotes:min===""?null:whole(min)}});
+    await call(BASE+"policy",{method:"POST",body:{commandId:uuidV4(),reason:p.reason.trim(),minQuotes:min===""?null:whole(min)}});
     setP({minQuotes:"",reason:""});await load();
    },t("m21g.proposed"));}}>
    <RequiredNote lang={lang}/>
@@ -62,7 +69,7 @@ function PolicySection({call}:{call:Call}){
    <FormActions primary={t("m21g.propose")} icon={<Send size={20} aria-hidden="true"/>} busy={busy} disabled={!p.reason.trim()||(p.minQuotes.trim()!==""&&!(Number(p.minQuotes)>=1&&Number(p.minQuotes)<=20))}/>
   </form>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
-    await call(BASE+"policy/"+whole(a.version)+"/activate",{method:"POST",body:{commandId:crypto.randomUUID(),reason:a.reason.trim()}});
+    await call(BASE+"policy/"+whole(a.version)+"/activate",{method:"POST",body:{commandId:uuidV4(),reason:a.reason.trim()}});
     setA({version:"",reason:""});await load();
    },t("m21g.activated"));}}>
    <FormSection legend={t("m21g.activate")} columns={2}>
@@ -76,7 +83,8 @@ function PolicySection({call}:{call:Call}){
  </section>;
 }
 
-function CodeSetSection({call}:{call:Call}){
+function CodeSetSection({call:rawCall}:{call:Call}){
+ const call=useIntentCall(rawCall);
  const {t,lang}=useT();
  const {notice,error,busy,run}=useRun();
  const [view,setView]=useState<CodeSets|null>(null);
@@ -90,19 +98,19 @@ function CodeSetSection({call}:{call:Call}){
  },[call]);
  useEffect(()=>{load();},[load]);
  const pending=(view?.versions??[]).filter(v=>!v.activated);
- const setOptions=SETS.map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>);
+ const setOptions=SETS.map(s=><option key={s} value={s}>{setName(s,lang)}</option>);
  return <section aria-labelledby="m21-codes-heading">
   <h5 id="m21-codes-heading">{t("m21g.codeSets")}</h5>
   <p className={styles.caption}>{t("m21g.emptyNote")}</p>
   <Outcome notice={notice} error={err?t("m21g.unavailable",{detail:err}):error}/>
   {view&&<>
-   {view.sets.map(s=><div key={s.codeSet}><h6>{s.codeSet.replaceAll("_"," ")}</h6>
+   {view.sets.map(s=><div key={s.codeSet}><h6>{setName(s.codeSet,lang)}</h6>
     {s.active.length===0?<p className={styles.caption}>{t("m21g.noActive")}</p>:<Table rows={s.active} label={s.codeSet}/>}</div>)}
    <h6>{t("m21g.versions")}</h6><Table rows={view.versions} label={t("m21g.versions")}/>
    <h6>{t("m21g.audit")}</h6><Table rows={view.audit} label={t("m21g.audit")}/>
   </>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
-    await call(BASE+"code-sets/"+p.codeSet+"/codes",{method:"POST",body:{commandId:crypto.randomUUID(),code:p.code.trim(),active:!p.retire,
+    await call(BASE+"code-sets/"+p.codeSet+"/codes",{method:"POST",body:{commandId:uuidV4(),code:p.code.trim(),active:!p.retire,
      labelEn:p.labelEn.trim()||null,labelFr:p.labelFr.trim()||null,reason:p.reason.trim()}});
     setP(empty);await load();
    },t("m21g.proposed"));}}>
@@ -121,13 +129,13 @@ function CodeSetSection({call}:{call:Call}){
   </form>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const v=a.pick===""?undefined:pending[Number(a.pick)];if(!v)return;run(async()=>{
     await call(BASE+"code-sets/"+String(v.code_set)+"/codes/"+encodeURIComponent(String(v.code))+"/versions/"+Number(v.version)+"/activate",
-     {method:"POST",body:{commandId:crypto.randomUUID(),reason:a.reason.trim()}});
+     {method:"POST",body:{commandId:uuidV4(),reason:a.reason.trim()}});
     setA({pick:"",reason:""});await load();
    },t("m21g.activated"));}}>
    <FormSection legend={t("m21g.activate")} columns={2}>
     <Field label={t("m21g.version")} lang={lang} required><select value={a.pick} onChange={e=>setA(o=>({...o,pick:e.target.value}))}>
      <option value="">{lang==="fr"?"Choisir une proposition en attente":"Select a pending proposal"}</option>
-     {pending.map((v,i)=><option key={i} value={i}>{String(v.code_set).replaceAll("_"," ")+" · "+String(v.code)+" · "+String(v.version)}</option>)}</select></Field>
+     {pending.map((v,i)=><option key={i} value={i}>{setName(String(v.code_set),lang)+" · "+String(v.code)+" · "+String(v.version)}</option>)}</select></Field>
     <Field label={t("m21g.reason")} lang={lang} required><input value={a.reason} maxLength={500} onChange={e=>setA(o=>({...o,reason:e.target.value}))}/></Field>
    </FormSection>
    <FormActions primary={t("m21g.activate")} icon={<Check size={20} aria-hidden="true"/>} busy={busy} disabled={a.pick===""||!pending[Number(a.pick)]||!a.reason.trim()}/>
@@ -201,7 +209,8 @@ export function QuotationComparisonPanel({call,itemId,status}:{call:Call;itemId:
 }
 
 /** Supplier contract register (screen M21-S06). Evidence only; it creates no ordering rule. */
-export function ProcurementContractsPanel({call,supplierId}:{call:Call;supplierId:string}){
+export function ProcurementContractsPanel({call:rawCall,supplierId}:{call:Call;supplierId:string}){
+ const call=useIntentCall(rawCall);
  const {t}=useT();
  const url=BASE+"suppliers/"+supplierId+"/contracts";
  const {lang}=useT();
@@ -217,7 +226,7 @@ export function ProcurementContractsPanel({call,supplierId}:{call:Call;supplierI
   <Table rows={list.data} failure={list.failure} reading={list.reading} label={t("m21g.contracts")}/>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ready)return;run(async()=>{
     const ceiling=c.ceiling.trim();
-    await call(url,{method:"POST",body:{commandId:crypto.randomUUID(),contractRef:c.contractRef.trim(),currency:c.currency,
+    await call(url,{method:"POST",body:{commandId:uuidV4(),contractRef:c.contractRef.trim(),currency:c.currency,
      ceilingMinor:ceiling===""?null:whole(ceiling),validFrom:c.validFrom,validUntil:c.validUntil}});
     setC(empty);await list.load();
    },t("m21g.contractRecorded"));}}>

@@ -3,7 +3,7 @@ import {useState} from "react";
 import {ArrowRightLeft,MousePointerClick,RefreshCw} from "lucide-react";
 import {stateWord} from "../reliability/state-words";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,Pager,fmtTime,styles,toneFor,useFl,useLoad} from "./ui";
-import {call,newKey} from "../../lib/fleet/client";
+import {call} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
 import {enumLabel} from "../../lib/fleet/i18n";
 
@@ -30,7 +30,7 @@ function Body(){
  const why=!cell?t("disabled.select"):!to?t("disabled.input"):reason.trim().length<5?t("disabled.input"):null;
  const apply=async()=>{
   if(!cell)return;setBusy(true);setFail(null);setMsg(null);
-  const r=await call("POST",`cells/${cell.id}/transition`,{body:{expectedVersion:cell.version,to,reason:reason.trim()},key:newKey()});
+  const r=await call("POST",`cells/${cell.id}/transition`,{body:{expectedVersion:cell.version,to,reason:reason.trim()}});
   setBusy(false);
   if(r.ok){setMsg(t("fl.transitioned"));setTo("");setReason("");cells.reload();tenants.reload();}else setFail(r);
  };

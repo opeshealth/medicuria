@@ -8,6 +8,8 @@ cd "$(dirname "$0")"
 export MSYS_NO_PATHCONV=1
 DC=(docker compose -f compose.yaml -f compose.e2e.yaml)
 [ "${MEDICURIA_SYNTHETIC_FAILOVER:-}" = 1 ] && DC+=(-f compose.ha.yaml)
+# Optional site overlay, e.g. compose.live.yaml on the live server (ports bound for the reverse proxy).
+[ -n "${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE:-}" ] && DC+=(-f "$MEDICURIA_SYNTHETIC_EXTRA_COMPOSE")
 DC+=(--profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
 # Services built from source. Databases, the router and one-off init jobs are never swapped here.
 BUILDABLE=" oidc-issuer clinical-core operations-core scheduling-core privacy-core web analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core programmes-core reliability-core referrals-core analytics-feed audit-relay hr-payroll-core nutrition-core pharmacy-core specialty-core insurance-core portal-core "

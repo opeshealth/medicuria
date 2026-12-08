@@ -1274,6 +1274,33 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    }
   },
+  "/api/v1/pharmacy/exceptions/sweep-status": {
+   "get": {
+    "description": "Read-only: when the exceptions sweep last ran in this facility, from the audit chain (EXCEPTION_SWEEP/RUN). ran=false when it never ran; otherwise lastRunAt, ranBy, configured, opened and escalated.",
+    "operationId": "lastSweep",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
   "/api/v1/pharmacy/exceptions/{id}/proposal": {
    "post": {
     "operationId": "proposeOutcome",

@@ -17,7 +17,7 @@ function csrf(){
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
 export async function api<T>(method:"GET"|"POST",route:string,opts?:{
- body?:unknown;query?:Record<string,number|string>;command?:{key:string;scope:string}
+ body?:unknown;query?:Record<string,number|string>;command?:{key:string;scope:string};signal?:AbortSignal
 }):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&navigator.onLine===false)
   return {ok:false,error:"offline",status:0};
@@ -34,7 +34,7 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{
   headers["x-synq-ops-csrf"]=csrf();
  }
  try{
-  const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",
+  const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",signal:opts?.signal,
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let value:unknown;
   try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}

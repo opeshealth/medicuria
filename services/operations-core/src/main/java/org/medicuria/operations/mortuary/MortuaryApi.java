@@ -34,6 +34,14 @@ public final class MortuaryApi {
  public List<IntakeCandidateView> intakeCandidates(@AuthenticationPrincipal Jwt jwt){
   return store.intakeCandidates(admission.requireAuthoritativeGrant(jwt));
  }
+ @GetMapping("/cases/{id}/evidence-options")
+ public List<EvidenceOptionView> evidenceOptions(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){
+  return store.evidenceOptions(admission.requireAuthoritativeGrant(jwt),id);
+ }
+ @GetMapping("/decedents/{decedentRef}/intake-evidence")
+ public List<EvidenceOptionView> intakeEvidence(@PathVariable UUID decedentRef,@AuthenticationPrincipal Jwt jwt){
+  return store.intakeEvidence(admission.requireAuthoritativeGrant(jwt),decedentRef);
+ }
  @PostMapping("/cases")
  @ResponseStatus(HttpStatus.CREATED)
  public CaseView receive(@RequestBody Intake request,@AuthenticationPrincipal Jwt jwt){

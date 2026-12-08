@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useEffect,useRef,useState} from "react";
 import {bff,evidence,uuid} from "../../lib/clinical-bff";
@@ -38,7 +39,7 @@ const dict={
 } as const;
 /** Body for POST identity-proof, or null when the chosen check is incomplete. Only the fields of that check are sent. */
 export function proofBody(purpose:ProofPurpose,kind:Kind,f:{name:string;dob:string;code:string;value:string;ref:string;relation:string;document:string}){
- const base={commandId:crypto.randomUUID(),purpose,evidenceKind:kind};
+ const base={commandId:uuidV4(),purpose,evidenceKind:kind};
  switch(kind){
   case "DEMOGRAPHICS":return f.name.trim()&&/^\d{4}-\d{2}-\d{2}$/.test(f.dob)?{...base,legalName:f.name.trim(),dateOfBirth:f.dob}:null;
   case "MRN":return code.test(f.code)&&f.value.trim()?{...base,identifierCode:f.code,identifierValue:f.value.trim()}:null;

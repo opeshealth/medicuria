@@ -56,6 +56,22 @@ public final class BloodApi {
  public List<ScreeningView> screening(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return store.screening(admission.requireAuthoritativeGrant(jwt),id);}
  @GetMapping("/units/{id}/transfusion")
  public List<TransfusionEventView> transfusion(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return store.transfusion(admission.requireAuthoritativeGrant(jwt),id);}
+ /** Laboratory grouping and crossmatch: recorded by one person (m15:intake), verified, rejected or withdrawn by another (m15:screen_review). */
+ @GetMapping("/lab-results")
+ public List<LabResultView> labResults(@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){return store.labResults(admission.requireAuthoritativeGrant(jwt),limit);}
+ @PostMapping("/lab-results") @ResponseStatus(HttpStatus.CREATED)
+ public LabResultView recordLab(@RequestBody LabResult request,@AuthenticationPrincipal Jwt jwt){
+  if(request==null||request.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  return store.recordLab(admission.requireAuthoritativeGrant(jwt),request);
+ }
+ @PostMapping("/lab-results/{id}/decision")
+ public LabResultView decideLab(@PathVariable UUID id,@RequestBody LabDecision request,@AuthenticationPrincipal Jwt jwt){
+  if(request==null||request.expectedVersion()<1)throw new WorkflowViolation("invalid_blood_action");
+  return store.decideLab(admission.requireAuthoritativeGrant(jwt),id,request);
+ }
+ /** Physician worklist: transfusions with an open reaction waiting for review. */
+ @GetMapping("/open-reactions")
+ public List<OpenReaction> openReactions(@AuthenticationPrincipal Jwt jwt){return store.openReactions(admission.requireAuthoritativeGrant(jwt));}
  @GetMapping("/units/{id}/trace")
  public List<TraceView> trace(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return store.trace(admission.requireAuthoritativeGrant(jwt),id);}
 }

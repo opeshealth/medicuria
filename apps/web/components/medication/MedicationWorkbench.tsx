@@ -1,4 +1,8 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
+import {RecordLink} from "../record-detail/RecordDetail";
+import {DETAIL_TEXT} from "../record-detail/record-detail-text";
+import {recordPath} from "../record-detail/detail-routes.mjs";
 import {Check,ChevronRight,ClipboardCheck,ClipboardList,FilePen,FileText,Plus,Printer,RotateCcw,RotateCw,Save,Send,ShieldCheck,Trash2,UserCheck,UserRoundSearch,X} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -10,7 +14,8 @@ import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
-import {dict,errorText,label,type Lang,type Key} from "./medication-i18n";
+import {dict,errorText,label,refusalText,type Lang,type Key} from "./medication-i18n";
+import {InteractionPanel,type InteractionChoice,type InteractionScreen} from "./InteractionPanel";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
@@ -62,6 +67,8 @@ const W={
  listFailedBody:{en:"This does not mean there is nothing to do. Try again.",fr:"Cela ne signifie pas qu'il n'y a rien à faire. Réessayez."},
  listStale:{en:"The list could not be refreshed and may be out of date.",fr:"La liste n'a pas pu être actualisée et n'est peut-être plus à jour."},
  retry:{en:"Try again",fr:"Réessayer"},
+ conflictTitle:{en:"This prescription changed while you were working",fr:"Cette prescription a changé pendant votre travail"},
+ reload:{en:"Reload the prescription",fr:"Recharger la prescription"},
  search:{en:"Search by patient or medicine",fr:"Rechercher par patient ou médicament"},
  tabAll:{en:"All orders",fr:"Toutes les prescriptions"},
  emptyList:{en:"No medication order is waiting.",fr:"Aucune prescription en attente."},
@@ -131,6 +138,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [query,setQuery]=useState("");const [listTab,setListTab]=useState<"all"|"review"|"stop">("all");
  const [s04Tab,setS04Tab]=useState<"review"|"settings">("review");
  const [pendingAuthorize,setPendingAuthorize]=useState(false);
+ const [ixChoice,setIxChoice]=useState<InteractionChoice>({ready:false});const [ixScreen,setIxScreen]=useState<InteractionScreen|null>(null);
+ const [dxRetry,setDxRetry]=useState(0);
  // A patient handed over from the screen before is not asked for again; the picker appears only when no patient came with the task.
  const [pickPatient,setPickPatient]=useState(true);
  const [savedEditor,setSavedEditor]=useState(()=>JSON.stringify(blankEditor()));
@@ -177,16 +186,18 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    })
    .catch(()=>{if(live)setEncDx({encounter:encId,state:"unavailable",rows:[]});});
   return()=>{live=false;};
- },[screen,editor.encounter]);
- const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setError(errorText(lang,code)===code.replaceAll("_"," ")?serverMessage(code,lang):errorText(lang,code));setStatus("");};
+ },[screen,editor.encounter,dxRetry]);
+ // A conflict (someone changed the order or the patient's safety data meanwhile) is its own banner with "Reload", not a generic refusal.
+ const [conflict,setConflict]=useState(false);
+ const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setConflict(["stale_version","stale_revision","conflict","illegal_state"].includes(code));setError(refusalText(lang,code,serverMessage));setStatus("");};
  const send=useCallback(async <T,>(key:string,route:string,body:Record<string,unknown>):Promise<T|null>=>{
-  const commandId=pending.current[key]??(pending.current[key]=crypto.randomUUID());
+  const commandId=pending.current[key]??(pending.current[key]=uuidV4());
   const r=await medicationCall<T>("POST",route,{commandId,...body});
   if(r.ok){delete pending.current[key];return r.data;}
   if(r.status!==0&&r.status!==503)delete pending.current[key];
   fail(r.error);return null;
  },[lang]);
- const run=async(work:()=>Promise<unknown>)=>{setBusy(true);setError("");setRefusal("");setStatus(t("loading"));try{await work();}finally{setBusy(false);setStatus(s=>s===t("loading")?"":s);}};
+ const run=async(work:()=>Promise<unknown>)=>{setBusy(true);setError("");setConflict(false);setRefusal("");setStatus(t("loading"));try{await work();}finally{setBusy(false);setStatus(s=>s===t("loading")?"":s);}};
  // The list is read when the screen opens and again by itself; a failed refresh keeps the rows on screen and says they may be out of date.
  const readRows=async()=>{const r=await medicationCall<{items:Row[]}>("GET",screen==="M08-S07"?"queue":"worklist");if(r.ok){setRows(r.data.items);setListFail(null);}else{setListFail({status:r.status,code:r.error});if(isRefusalCode(r.error))setRefusal(r.error);}};
  useAutoRefresh(readRows,!busy&&(screen==="M08-S01"||screen==="M08-S07"));
@@ -220,7 +231,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const setLine=(i:number,patch:Partial<Line>)=>setLines(ls=>ls.map((l,n)=>n===i?{...l,...patch}:l));
 /** Another patient: nothing read or entered for the previous one stays on screen. */
  const choosePatient=(id:string)=>{setPatient(id);setEncounter("");setRecons([]);setReconRead(false);setReconFail(null);setLines([blankLine()]);if(screen==="M08-S02"&&id)void run(()=>loadRecons(id));};
- const chooseOrder=(id:string)=>{setOrder(id);setDetail(null);setError("");if(id)void run(()=>loadDetail(id));};
+ const chooseOrder=(id:string)=>{setOrder(id);setDetail(null);setError("");setOverride("");setIxScreen(null);setIxChoice({ready:false});if(id)void run(()=>loadDetail(id));};
  const orderLink=(id:string)=><Link href={here("M08-S05")} onClick={go(here("M08-S05"),{order:id})} data-m08-order-link="M08-S05" style={wrap}><ChevronRight className="icon-sm" aria-hidden="true"/>{t("open")}</Link>;
  const clinicalHref=(target:"M05-S01"|"M05-S02",patientId:string,encounterId:string)=>{const qs=new URLSearchParams({patientId,encounterId}).toString();return `${screenPath(target)}?${qs}`;};
  const carryClinical=(patientId:string,encounterId:string,forM08=false)=>{setEncounterContext({patient:patientId,encounter:encounterId});setPatientHandoff(patientId);if(forM08)handOff({patient:patientId});};
@@ -264,7 +275,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const reassess=(r:Row)=>void run(async()=>{const z=await send<{outcome:string}>("reassess-"+r.orderId,"reassess/"+r.orderId,{});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));await readRows();}});
  const columns:Column<Row>[]=[
   {key:"patient",label:t("patient"),render:r=><span style={wrap}>{name(r.patientId)}</span>},
-  {key:"medication",label:t(screen==="M08-S07"?"affectedOrder":"medication"),render:r=><span style={wrap}>{r.medication}<br/>{orderLink(r.orderId)}</span>},
+  {key:"medication",label:t(screen==="M08-S07"?"affectedOrder":"medication"),render:r=><span style={wrap}>{r.medication}<br/>{orderLink(r.orderId)} <RecordLink href={recordPath("prescription",r.orderId)} label={DETAIL_TEXT[lang].openRecord}/></span>},
   {key:"status",label:t("status"),render:r=><Badge tone={r.status==="AUTHORIZED"?"good":r.status==="HELD"?"warning":undefined}>{label(lang,"st",r.status)}</Badge>},
   {key:"priority",label:t("priority"),render:r=><Badge tone={priorityTone(r.priority)}>{stateLabel(r.priority,lang)}</Badge>},
   {key:"prescriber",label:t(screen==="M08-S07"?"responsible":"prescriber"),render:r=><span style={wrap}>{who(r.prescriberId)}</span>},
@@ -277,14 +288,16 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   ]),
  ];
  const retryList=<div className={styles.actions}><button className={actions.secondary} type="button" onClick={()=>void readRows()}><RotateCw aria-hidden="true"/>{W.retry[lang]}</button></div>;
- const listFailure=listFail?(errorText(lang,listFail.code)===listFail.code.replaceAll("_"," ")?serverMessage(listFail.code,lang):errorText(lang,listFail.code)):"";
+ const listFailure=listFail?refusalText(lang,listFail.code,serverMessage):"";
 
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}
   {refusal==="module_not_authorized"&&<StateMessage kind="unavailable" message={errorText(lang,refusal)}/>}
   <div aria-live="polite" aria-atomic="true">{status&&<p className={styles.notice} role="status">{status}</p>}</div>
-  {error&&<p role="alert" className={styles.warning}>{error}</p>}
+  {error&&(conflict&&uuid.test(order)
+   ?<div role="alert"><StateMessage kind="error" title={W.conflictTitle[lang]} message={error} action={<button className={actions.secondary} type="button" disabled={busy} onClick={()=>{setConflict(false);void run(()=>loadDetail(order));}}><RotateCw aria-hidden="true"/>{W.reload[lang]}</button>}/></div>
+   :<p role="alert" className={styles.warning}>{error}</p>)}
 
   {listScreen&&<section aria-label={t(screen==="M08-S01"?"s01":"s07")}>
    {screen==="M08-S07"&&<div className={styles.panel}><p className={styles.muted}>{t("contentReviewHint")}</p><div className={styles.actions}><button className="button" type="button" disabled={busy} onClick={()=>void contentReview()}><ClipboardCheck aria-hidden="true"/>{t("contentReview")}</button></div>
@@ -359,7 +372,10 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
          {encDx.rows.map(d=><option key={d.diagnosisId} value={d.diagnosisId}>{d.code} · {d.display}</option>)}
         </select>
        </KitField>
-      :<Field id="e-dx" lang={lang} wide label={t("diagnosis")} value={editor.diagnosis} onChange={set("diagnosis")}/>}</FormSection>
+      :<div className="field field-wide"><p>{t("diagnosis")}</p>{encDx.state==="loading"?<StateMessage kind="loading" message={t("loading")}/>
+        :encDx.state==="unavailable"?<StateMessage kind="error" message={t("dxLoadFailed")} action={<button className={actions.secondary} type="button" onClick={()=>setDxRetry(n=>n+1)}><RotateCw aria-hidden="true"/>{W.retry[lang]}</button>}/>
+        :encDx.state==="ok"?<StateMessage kind="empty" message={t("dxNone")}/>
+        :<StateMessage kind="empty" message={t("dxPickEncounter")}/>}</div>}</FormSection>
     <FormSection legend={t("weight")} columns={2} note={t("tripleHint")}>
      <Field id="e-w" lang={lang} numeric wide label={t("weight")} value={editor.weight} onChange={set("weight")}/><TerminologyPicker id="e-w2" lang={lang} systemLabel={t("weightSystem")} codeLabel={t("weightUnit")} system={editor.weightSystem} code={editor.weightUnit} onChange={(sys,c)=>setEditor(x=>({...x,weightSystem:sys,weightUnit:c}))}/></FormSection>
     <FormActions primary={t("saveDraft")} primaryClassName={created?actions.secondary:"button"} icon={<Save aria-hidden="true"/>} busy={busy} secondary={
@@ -376,9 +392,13 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <h3>{t("findings")}</h3>{latest.findings.length===0?<p>{t("none")}</p>:<ul className={styles.warning}>{latest.findings.map((f,i)=><li key={i} style={wrap}><Badge tone="warning">{stateLabel(f.severity,lang)}</Badge> {stateLabel(f.code,lang)}{f.detailRef&&!uuid.test(f.detailRef)?" · "+f.detailRef:""}</li>)}</ul>}
     <p className={styles.muted}>{t("ruleVersion")}: {latest.rulePackageVersion}</p></>}
    <p>{t("reviewedRevision")}: {detail.currentRevision}</p>
-   <div className="form-stack"><FormSection legend={t("overrideReason")}><Field id="md-ov" lang={lang} label={t("overrideReason")} value={override} onChange={setOverride}/></FormSection></div>
+   <InteractionPanel orderId={detail.orderId} orderVersion={detail.version} lang={lang} mode="prescribe" onChoice={setIxChoice} onScreen={setIxScreen}/>
+   {latest?.outcome==="REVIEW_REQUIRED"&&<div className="form-stack"><FormSection legend={t("overrideReason")}>{!ixScreen
+     ?<StateMessage kind="loading" message={t("loading")}/>
+     :(ixScreen.ruleOverrideReasonCodes??[]).length===0?<StateMessage kind="unavailable" message={t("overrideNone")}/>
+     :<Select id="md-ov" lang={lang} label={t("overrideReason")} value={override} options={["",...(ixScreen.ruleOverrideReasonCodes??[])]} show={v=>v?stateLabel(v,lang):t("selectOne")} onChange={setOverride}/>}</FormSection></div>}
    <div className={styles.actions}>
-    <button className={detail.status==="AUTHORIZED"?actions.secondary:"button"} type="button" disabled={busy||!latest} onClick={()=>setPendingAuthorize(true)}><Check aria-hidden="true"/>{t("authorize")}</button>
+    <button className={detail.status==="AUTHORIZED"?actions.secondary:"button"} type="button" disabled={busy||!latest||(detail.status!=="AUTHORIZED"&&!ixChoice.ready)} onClick={()=>setPendingAuthorize(true)}><Check aria-hidden="true"/>{t("authorize")}</button>
     {detail.highAlert&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("check-"+detail.orderId+detail.version,"check/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><UserCheck aria-hidden="true"/>{t("independentCheck")}</button>}
    </div></section>}
    {detail&&<section className={styles.panel} aria-labelledby="md-iss"><h2 id="md-iss">{t("issueDoses")}</h2>
@@ -432,7 +452,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    onConfirm={()=>{
     setPendingAuthorize(false);
     const d=detail;if(!d)return;
-    void run(async()=>{if(await send("auth-"+d.orderId+d.version,"authorize/"+d.orderId,{ifVersion:d.version,basisRevision:d.currentRevision,...(override.trim()?{overrideReasonCode:override.trim()}:{})})){setStatus(t("saved"));await loadDetail(d.orderId);}});
+    void run(async()=>{if(await send("auth-"+d.orderId+d.version+"-"+override+"-"+(ixChoice.acknowledgement??"")+"-"+(ixChoice.overrideReasonCode??""),"authorize/"+d.orderId,{ifVersion:d.version,basisRevision:d.currentRevision,...(override.trim()&&latest?.outcome==="REVIEW_REQUIRED"?{overrideReasonCode:override.trim()}:{}),...(ixChoice.acknowledgement?{interactionAcknowledgement:ixChoice.acknowledgement}:{}),...(ixChoice.overrideReasonCode?{interactionOverrideReasonCode:ixChoice.overrideReasonCode}:{})})){setStatus(t("saved"));await loadDetail(d.orderId);}});
    }}
   />
   <ConfirmDialog open={Boolean(pendingLeave)} lang={lang} tone="danger" title={lang==="fr"?"Modifications non enregistrées":"Unsaved changes"} message={LEAVE[lang]} confirmLabel={lang==="fr"?"Quitter sans enregistrer":"Leave without saving"} cancelLabel={lang==="fr"?"Rester sur cet écran":"Stay on this screen"} onCancel={()=>setPendingLeave(null)} onConfirm={()=>{const next=pendingLeave;setPendingLeave(null);if(next){handOff(next.ctx);router.push(next.href);}}}/>

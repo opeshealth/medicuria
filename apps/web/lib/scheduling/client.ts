@@ -1,3 +1,4 @@
+import {clientIntents,requestIntent} from "../uuid.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export type Result<T>={ok:true;status:number;data:T}|{ok:false;status:number;error:string};
@@ -12,7 +13,7 @@ function csrf(){
  return part?decodeURIComponent(part.slice("__Host-synq_ops_csrf=".length)):"";
 }
 export async function api<T>(method:"GET"|"POST",route:string,
-   options?:{body?:object;query?:Record<string,string|number>}):Promise<Result<T>>{
+   options?:{body?:object;query?:Record<string,string|number>;signal?:AbortSignal;idempotencyKey?:string}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&navigator.onLine===false)
   return {ok:false,status:0,error:"offline"};
  const qs=new URLSearchParams();
@@ -21,12 +22,15 @@ export async function api<T>(method:"GET"|"POST",route:string,
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){
   headers["Content-Type"]="application/json";
-  headers["Idempotency-Key"]=crypto.randomUUID();
+  // One key per user intent: the caller keeps it across retries (SY-12). Without one, the same request reuses its key until a definite answer.
+  if(options?.idempotencyKey!==undefined&&!uuid.test(options.idempotencyKey))return {ok:false,status:0,error:"invalid_idempotency_key"};
+  headers["Idempotency-Key"]=options?.idempotencyKey??clientIntents.id(requestIntent(method,route,options?.body));
   headers["x-synq-ops-csrf"]=csrf();
  }
  try{
-  const r=await fetch(url,{method,headers,credentials:"same-origin",cache:"no-store",
+  const r=await fetch(url,{method,headers,credentials:"same-origin",cache:"no-store",signal:options?.signal,
    body:method==="POST"?JSON.stringify(options?.body??{}):undefined});
+  if(method==="POST"&&!options?.idempotencyKey)clientIntents.settle(requestIntent(method,route,options?.body),r.status);
   let data:unknown;
   try{data=await r.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
   if(r.ok)return {ok:true,status:r.status,data:data as T};

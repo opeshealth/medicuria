@@ -1,13 +1,20 @@
 @import "../../../packages/ux-core/src/action-colors.css";
 
-/* Clinical typography stack: crisp local/system sans with zero broken font requests. */
+/* Inter 4.1, unmodified SIL OFL 1.1 assets. Served locally, including offline hospital deployments. */
+@font-face{font-family:Inter;src:url('/fonts/inter/InterVariable.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:Inter;src:url('/fonts/inter/InterVariable-Italic.woff2') format('woff2');font-style:italic;font-weight:100 900;font-display:swap}
+
 /* ==========================================================================
-   DESIGN TOKENS (Refined Clinical Glass + High-Contrast Hospital Data Surfaces)
+   DESIGN TOKENS (docs/ui/UI_RULES.md, section 4). The only source of colour, type size, spacing, radius, icon size and control height.
+   Each group gives the tokens to use. "Older names" at the end are aliases that screens still use: each one points at a token
+   above, so change the value above and never the alias. Dark mode (end of this file) overrides the tokens above only.
+   Action colours (--action, --action-hover, --action-pressed, --on-action, --action-disabled, --on-action-disabled) and their older
+   names (--button-fill, --button-label) are set in packages/ux-core/src/action-colors.css, imported on line 1.
+   Every text colour below reaches 4.5:1 on every background it is paired with (ratios in components/dashboards/kit/README.md).
    ========================================================================== */
 :root{color-scheme:light;
- /* Surfaces: cool clinical glass canvas, crisp data cards, quiet band, row hover, row pressed, dialog backdrop. */
- --canvas:#F2F6F9;--surface:#FFFFFF;--surface-subtle:#F4F7FA;--surface-hover:#EEF4FA;--surface-pressed:#E2EAF2;--overlay:rgba(15,23,42,.48);
- --glass-surface:rgba(255,255,255,.82);--glass-border:rgba(15,23,42,.09);--glass-blur:blur(16px) saturate(145%);
+ /* Surfaces: page, card, quiet band, row hover, row pressed, backdrop behind a dialog. */
+ --canvas:#F7F5F0;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--surface-hover:#F5F7FA;--surface-pressed:#E2E8F0;--overlay:rgba(15,23,42,.48);
  /* Text: body, supporting, headings and outlined-button labels, links. */
  --text:#172B4D;--muted:#526174;--navy:#073656;--link:#0B4AA2;
  /* Lines: card and divider, stronger divider, input and outlined-button edge (3:1 on the surface), focus ring. */
@@ -35,11 +42,24 @@
  --radius-card:8px;--radius-control:6px;--radius-tag:4px;
  /* Icon scale (lucide, stroke 2): inside dense text, default (buttons, menus, tables), page-level, empty-state. */
  --icon-sm:16px;--icon-md:20px;--icon-lg:24px;--icon-xl:32px;--icon-stroke:2;
- /* Sizes: one control height for buttons, inputs, selects and tabs. */
- --control-height:44px;--badge-height:24px;--card-padding:16px;--card-padding-compact:12px;--card-gap:12px;
+ /* Sizes: one control height for buttons, inputs, selects and tabs; bedside and touch controls use the 48px bedside height. */
+ --control-height:44px;--control-height-bedside:48px;--badge-height:24px;--card-padding:16px;--card-padding-compact:12px;--card-gap:12px;
  --table-row-height:48px;--table-row-clinical:56px;--content-form-max:960px;--content-reading-max:760px;--content-dashboard-max:1600px;
- /* Layers, lowest to highest. */
- --z-base:0;--z-sticky:10;--z-dropdown:30;--z-drawer-backdrop:40;--z-drawer:50;--z-modal-backdrop:60;--z-modal:70;--z-toast:80;--z-tooltip:90;
+ /* Layers: the ONE stacking scale, lowest to highest. Never a raw z-index number in a stylesheet.
+    sticky (table heads, sticky form actions) < menu (dropdowns, popovers) < bar (sticky top bar) < drawer < modal < toast < tooltip < skip link.
+    The skip link is highest so a focused "Skip to content" is never hidden under the bar or a dialog (WCAG 2.4.11). */
+ --layer-base:0;--layer-sticky:10;--layer-menu:30;--layer-bar:40;--layer-drawer-backdrop:45;--layer-drawer:50;
+ --layer-modal-backdrop:60;--layer-modal:70;--layer-toast:80;--layer-tooltip:85;--layer-skip:90;
+ /* Older --z-* names: aliases of the scale above. */
+ --z-base:var(--layer-base);--z-sticky:var(--layer-sticky);--z-dropdown:var(--layer-menu);--z-drawer-backdrop:var(--layer-drawer-backdrop);--z-drawer:var(--layer-drawer);
+ --z-modal-backdrop:var(--layer-modal-backdrop);--z-modal:var(--layer-modal);--z-toast:var(--layer-toast);--z-tooltip:var(--layer-tooltip);
+ /* Breakpoints. Custom properties cannot be read inside @media, so these values are the contract and media queries repeat them literally:
+      small phone (max-width:359px) · narrow phone (max-width:600px) · phone (max-width:767px) · tablet (min-width:768px)
+      laptop (min-width:1024px) · desktop (min-width:1200px; below it max-width:1199px) · wide (min-width:1440px)
+    Acceptance widths: 375, 768, 1024, 1280 and 1440 px. Use only these edges in new CSS and fold other widths into the nearest one when a
+    file is touched. Inside a card or panel prefer a container query (the kit panel is an inline-size container) or a wrapping flex/grid
+    (minmax(min(100%,Npx),1fr)), because the sidebar already takes part of the window. */
+ --bp-small-phone:360px;--bp-narrow:600px;--bp-tablet:768px;--bp-laptop:1024px;--bp-desktop:1200px;--bp-wide:1440px;
  /* The one permitted shadow: menus and popovers that float over the page. Never on cards, buttons, badges or dialogs with a backdrop. */
  --shadow-floating:0 4px 12px rgba(0,0,0,.12);
  /* Older names. Aliases only: each resolves to a token above. Sizes that used to differ (36px and 48px controls, 12px and 13px text,
@@ -52,18 +72,18 @@
  --type-small:var(--type-helper);--lh-small:var(--lh-helper);--type-label:var(--type-helper);--type-subheading:var(--type-helper);--type-meta:var(--type-helper);--lh-meta:var(--lh-helper);
  --type-kpi:var(--type-page-title);--lh-kpi:var(--lh-page-title);--type-kpi-dense:var(--type-page-title-mobile);--lh-kpi-dense:var(--lh-page-title-mobile);
  --radius:var(--radius-card);--radius-dialog:var(--radius-card);--radius-sm:var(--radius-control);--radius-status:var(--radius-tag);
- --tab-height:var(--control-height);--table-head-height:var(--control-height);--control-height-small:var(--control-height);--control-height-touch:var(--control-height);
+ --tab-height:var(--control-height);--table-head-height:var(--control-height);--control-height-small:var(--control-height);--control-height-touch:var(--control-height-bedside);
  --icon-xs:var(--icon-sm);--icon-table:var(--icon-md)}
 
 /* Prototype shell. Used only by preview/*.html and the tests/test_*.py that load them, plus .entry (error pages), .breadcrumb and
    .skip-link. The signed-in shell is components/app-shell. Remove this block together with preview/. */
-.eyebrow{font-size:14px;font-weight:700;letter-spacing:.04em;color:var(--muted)}.shell{display:grid;grid-template-columns:248px minmax(0,1fr);grid-template-rows:64px minmax(0,1fr);min-height:100vh}.topbar{grid-column:1/-1;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:24px;padding:0 24px;min-width:0}.brand{font-weight:800;color:var(--navy);font-size:20px;text-decoration:none;white-space:nowrap}.topbar-context{font-size:14px;color:var(--muted);min-width:0;overflow-wrap:anywhere}.sidebar{background:var(--navy);color:#fff;padding:26px 18px;min-width:0}.sidebar-label{font-size:12px;font-weight:700;letter-spacing:.07em;color:#fff}.sidebar-empty{font-size:14px;line-height:1.6;color:#fff}.sidebar a{display:block;color:#fff;min-height:44px;padding:10px;border-radius:8px}.back-link{margin-top:20px}.main{padding:32px clamp(16px,3vw,48px);min-width:0;max-width:1440px;width:100%}.breadcrumb{color:var(--muted);font-size:14px}.lead{max-width:75ch}.task-panel,.secondary-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:24px;margin:24px 0;max-width:1000px}.task-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 24px;align-items:center}.task-panel p{margin:6px 0}.task-panel .hint{grid-column:1/-1;color:var(--muted);font-size:14px}.secondary-panel{background:var(--subtle)}.skip-link{position:absolute;left:-9999px;top:8px;background:#fff;padding:12px;z-index:10}.skip-link:focus{left:12px}.mobile-bottom{display:none}.entry{min-height:100vh;display:grid;place-items:center;padding:24px}
+.eyebrow{font-size:14px;font-weight:700;letter-spacing:.04em;color:var(--muted)}.shell{display:grid;grid-template-columns:248px minmax(0,1fr);grid-template-rows:64px minmax(0,1fr);min-height:100vh}.topbar{grid-column:1/-1;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:24px;padding:0 24px;min-width:0}.brand{font-weight:800;color:var(--navy);font-size:20px;text-decoration:none;white-space:nowrap}.topbar-context{font-size:14px;color:var(--muted);min-width:0;overflow-wrap:anywhere}.sidebar{background:var(--navy);color:#fff;padding:26px 18px;min-width:0}.sidebar-label{font-size:12px;font-weight:700;letter-spacing:.07em;color:#fff}.sidebar-empty{font-size:14px;line-height:1.6;color:#fff}.sidebar a{display:block;color:#fff;min-height:44px;padding:10px;border-radius:8px}.back-link{margin-top:20px}.main{padding:32px clamp(16px,3vw,48px);min-width:0;max-width:1440px;width:100%}.breadcrumb{color:var(--muted);font-size:14px}.lead{max-width:75ch}.task-panel,.secondary-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:24px;margin:24px 0;max-width:1000px}.task-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 24px;align-items:center}.task-panel p{margin:6px 0}.task-panel .hint{grid-column:1/-1;color:var(--muted);font-size:14px}.secondary-panel{background:var(--subtle)}.skip-link{position:absolute;left:-9999px;top:8px;background:#fff;padding:12px;z-index:var(--layer-skip)}.skip-link:focus{left:12px}.mobile-bottom{display:none}.entry{min-height:100vh;display:grid;place-items:center;padding:24px}
 /* ==========================================================================
    BASE ELEMENTS. Flat: 1px borders and spacing, no shadows or gradients.
    ========================================================================== */
 *,*::before,*::after{box-sizing:border-box}
-html{font-family:"Plus Jakarta Sans","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;line-height:var(--lh-body)}
-body{margin:0;background:radial-gradient(ellipse 90% 45% at 85% 0%,rgba(14,116,144,.06),transparent 60%),var(--canvas);color:var(--text)}
+html{font-family:Inter,system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:var(--lh-body)}
+body{margin:0;background:var(--canvas);color:var(--text)}
 a{color:var(--link);text-underline-offset:3px}
 button,input,select,textarea{font:inherit}
 :focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -117,7 +137,7 @@ button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="tru
 .icon-sm{width:var(--icon-sm);height:var(--icon-sm)}.icon-md{width:var(--icon-md);height:var(--icon-md)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media(max-width:1199px){.shell{grid-template-columns:200px minmax(0,1fr)}}
-@media(max-width:767px){.shell{display:block;padding-bottom:72px}.topbar{min-height:64px;padding:12px 16px;align-items:flex-start;flex-direction:column;gap:2px}.sidebar{display:none}.main{padding:24px 16px}h1{font-size:24px}.task-panel{display:block;padding:18px}.task-panel button{margin-top:16px;width:100%}.mobile-bottom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);min-height:64px;padding-bottom:env(safe-area-inset-bottom);z-index:5}.mobile-bottom a,.mobile-bottom span{min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 4px;color:var(--text);font-size:14px;overflow-wrap:anywhere}}
+@media(max-width:767px){.shell{display:block;padding-bottom:72px}.topbar{min-height:64px;padding:12px 16px;align-items:flex-start;flex-direction:column;gap:2px}.sidebar{display:none}.main{padding:24px 16px}h1{font-size:24px}.task-panel{display:block;padding:18px}.task-panel button{margin-top:16px;width:100%}.mobile-bottom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);min-height:64px;padding-bottom:env(safe-area-inset-bottom);z-index:var(--layer-bar)}.mobile-bottom a,.mobile-bottom span{min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 4px;color:var(--text);font-size:14px;overflow-wrap:anywhere}}
 /* P02-B0002: bilingual controls and text scaling without layout clipping. */
 .visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:clip}
 /* WCAG 2.2 SC 2.4.11, technique C43: skip destinations and focused content scroll clear of the sticky staff header.
@@ -174,7 +194,7 @@ html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-paddi
  .mobile-bottom button{min-height:56px;height:100%;border:0;border-radius:0;background:var(--surface);color:var(--text);font-size:14px;padding:8px 4px;line-height:1.4;overflow-wrap:anywhere}
  .mobile-bottom button[aria-expanded="true"]{border-top:3px solid var(--action);font-weight:700}
  .mobile-bottom button:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
- .mobile-more-panel{display:block;position:fixed;bottom:calc(64px + env(safe-area-inset-bottom));left:env(safe-area-inset-left);right:env(safe-area-inset-right);max-height:min(55dvh,calc(100dvh - 112px));min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card) var(--radius-card) 0 0;padding:20px max(16px,env(safe-area-inset-left)) 20px max(16px,env(safe-area-inset-right));z-index:6;overflow-wrap:anywhere}
+ .mobile-more-panel{display:block;position:fixed;bottom:calc(64px + env(safe-area-inset-bottom));left:env(safe-area-inset-left);right:env(safe-area-inset-right);max-height:min(55dvh,calc(100dvh - 112px));min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card) var(--radius-card) 0 0;padding:20px max(16px,env(safe-area-inset-left)) 20px max(16px,env(safe-area-inset-right));z-index:var(--layer-menu);overflow-wrap:anywhere}
  .mobile-more-panel h2{font-size:20px;line-height:1.4}
  .mobile-more-panel p{overflow-wrap:anywhere}
  .mobile-more-panel button{min-width:48px;min-height:48px;flex-shrink:0}
@@ -275,12 +295,10 @@ html body dialog:modal :is(h2,h3){font-size:var(--type-section-title);line-heigh
 :where(table,td,th,time,[data-kpi],[data-dashboard-card] strong){font-variant-numeric:tabular-nums}
 :where(td,th){vertical-align:middle}
 
-/* Deployment Manager & clinical loading skeleton shimmer states. */
-@keyframes medicuria-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-.data-skeleton{display:block;min-height:1rem;border-radius:var(--radius-control);background:linear-gradient(90deg,var(--surface-subtle) 25%,var(--surface-hover) 50%,var(--surface-subtle) 75%);background-size:200% 100%;animation:medicuria-shimmer 1.5s ease-in-out infinite}
+/* Loading placeholders: flat, still blocks the size of the content they stand for (no gradient, no shimmer). */
+.data-skeleton{display:block;min-height:1rem;border-radius:var(--radius-control);background:var(--surface-subtle);border:1px solid var(--border)}
 .data-skeleton-row{height:44px;width:100%}
 .data-skeleton-card{height:120px;width:100%;border-radius:var(--radius-card)}
-@media(prefers-reduced-motion:reduce){.data-skeleton{animation:none}}
 
 /* Print: strip navigation chrome and interactive controls when printing clinical screens. */
 /* Statistics preview: while it is open, printing shows its in-flow print copy alone (a direct child of body). */
@@ -293,7 +311,7 @@ html body dialog:modal :is(h2,h3){font-size:var(--type-section-title);line-heigh
   body{background:#FFFFFF!important;color:#000000!important;font-size:11pt}
   .shell{display:block!important;min-height:auto!important;padding:0!important}
   .main{padding:0!important;max-width:none!important}
-  :where(.card,.panel,table){break-inside:avoid;border-color:#94A3B8!important;box-shadow:none!important}
+  :where(.card,.panel,table){break-inside:avoid;border-color:#94A3B8!important}
 }
 
 /* ==========================================================================

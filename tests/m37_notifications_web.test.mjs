@@ -99,7 +99,10 @@ test("UI states are exactly the database notification_jobs.state CHECK (no BOUNC
  // the failures view offers only states that exist and are failure-like, and the server (not the browser) filters
  const fail=[...ui.match(/const FAILURE_STATES=\[([^\]]+)\]/)[1].matchAll(/"([A-Z_]+)"/g)].map(m=>m[1]);
  assert.ok(fail.every(x=>db_states.includes(x)));
- assert.ok(!ui.includes("rows.filter("));
+ // The only rows.filter( allowed is "select all" for bulk acknowledgement (commit 41a08e2e0): it picks ids to tick,
+ // it never hides rows, so the list shown is still exactly what the server returned.
+ const selectAll='rows.filter(j=>["DELIVERED","ESCALATED"].includes(j.state)).map(j=>j.item_id)';
+ assert.ok(!ui.split(selectAll).join("").includes("rows.filter("));
  // the Java service validates the same set
  const java=read("services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java");
  const jstates=[...java.match(/Set<String> STATES=Set\.of\(([^)]+)\)/)[1].matchAll(/"([A-Z_]+)"/g)].map(m=>m[1]);

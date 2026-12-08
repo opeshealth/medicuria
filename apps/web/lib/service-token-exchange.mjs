@@ -46,6 +46,8 @@ export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntri
   while(cache.size>=maxEntries)cache.delete(cache.keys().next().value);
   cache.set(key,{token,expiresAt});
  };
+ // One issuer round trip per session and audience at a time: a page that opens 15 reads at once waits on the same exchange instead of making 15.
+ const inflight=new Map();
  return async function exchange(subjectToken,service,{audiences,clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds}){
   if(typeof subjectToken!=="string"||!bearerShape.test(subjectToken))return denied(401,"identity_denied");
   const envName=AUDIENCE_ENV[service],audience=envName?audiences[envName]:undefined;
@@ -55,6 +57,13 @@ export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntri
   const cached=cache.get(key);
   if(cached&&cached.expiresAt>now())return Object.freeze({ok:true,token:cached.token});
   cache.delete(key);
+  const pending=inflight.get(key);
+  if(pending)return pending;
+  const request=issue(subjectToken,service,audience,key,{clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds});
+  inflight.set(key,request);
+  try{return await request;}finally{if(inflight.get(key)===request)inflight.delete(key);}
+ };
+ async function issue(subjectToken,service,audience,key,{clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds}){
   let response;
   try{
    response=await fetcher(tokenEndpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json"},
@@ -74,5 +83,5 @@ export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntri
   const until=cacheUntil(body.access_token,service,lifetime,now(),maxLoginAgeSeconds);
   if(until>now())remember(key,body.access_token,until);
   return Object.freeze({ok:true,token:body.access_token});
- };
+ }
 }

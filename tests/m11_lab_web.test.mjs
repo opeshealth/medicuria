@@ -30,12 +30,14 @@ test("the laboratory BFF allows exactly the documented routes", () => {
  let gets=0,posts=0;
  for (const [path,ops] of Object.entries(spec.paths)) for (const method of Object.keys(ops)) {
   const concrete=path.slice(base.length).replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED");
+  // the instrument/LIS submission route is server-to-server only and must not be reachable from the browser (PA-14)
+  if (concrete==="results/submissions") { assert.ok(!lab.policy("POST",concrete)&&!lab.policy("GET",concrete),"server-to-server route closed"); continue; }
   assert.ok(lab.policy(method.toUpperCase(),concrete), method+" "+concrete);
   assert.ok(!lab.policy(method==="get"?"POST":"GET",concrete)||concrete==="orders"||concrete==="config/TEST", "method confusion on "+concrete);
   if (method==="get") gets++; else posts++;
   assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED"));
  }
- assert.equal(gets,19);
+ assert.equal(gets,20);
  assert.equal(posts,24);
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);
@@ -57,8 +59,11 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
  assert.ok(page.includes('screen.module==="M11"')&&page.includes("<LabWorkbench screen={screenId as LabScreen}/>"));
  for (const c of canon) assert.ok(ui.includes('"'+c.id+'"'), c.id);
  for (const [en,fr] of [["Laboratory orders","Demandes de laboratoire"],["Specimen receipt and rejection","Réception et rejet d'échantillon"],["Critical result acknowledgement","Accusé de réception des résultats critiques"],["Laboratory report and amendment","Rapport de laboratoire et rectification"]]) assert.ok(ui.includes(en)&&ui.includes(fr), en);
- for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"<Field ","<PatientBanner","<StateMessage","<TabList","lang={lang}","<WorklistTable","crypto.randomUUID()",'bff<','"lab"','"module_not_authorized"','"cell_not_integrated"']) assert.ok(ui.includes(marker), marker);
+ for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"<Field ","<PatientBanner","<StateMessage","<TabList","lang={lang}","<WorklistTable","uuidV4()","commands.current[intent]??=","idempotencyKey:commandId",'bff<','"lab"','"module_not_authorized"','"cell_not_integrated"']) assert.ok(ui.includes(marker), marker);
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
+ // One command id per user intent (SY-04): reused on retry, freed only by a definite answer; never a fresh id on every call.
+ assert.ok(!/commandId\s*:\s*crypto\.randomUUID\(\)/.test(ui),"no per-call command id");
+ assert.ok(ui.includes("if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];"),"the id is freed only by a definite answer");
  // no scope, provenance or server-derived member can be sent from the browser
  assert.ok(!/tenantId|facilityId|actorId|[{,]\s*(enteredBy|verifiedBy|interpretation|status)\s*:/.test(code.join(" ")), "no forged scope or flag members in request bodies");
  // no clinical vocabulary, unit, range or threshold literal
@@ -81,4 +86,11 @@ test("the shared BFF client knows the lab base and nothing else changed in it", 
 test("clinical laboratory order workbench mounts the authorized expected-result queue",()=>{
  const workbench=read("apps/web/components/lab/LabWorkbench.tsx");
  assert.ok(workbench.includes("onOrders&&")&&workbench.includes('<ExpectedResultWorklist lang={lang}/>'));
+});
+
+test("lab codes read as words in the staff language, and a new order tells billing", () => {
+ const text=readFileSync("apps/web/components/lab/lab-text.ts","utf8"),bench=readFileSync("apps/web/components/lab/LabWorkbench.tsx","utf8");
+ assert.doesNotMatch(text,/replaceAll\("_"," "\)/);
+ assert.match(text,/export function plainCode\(code:string,lang:Lang="en"\):string\{[\s\S]*?return stateLabel\(code,lang\);\n\}/);
+ assert.match(bench,/setTestQuery\(""\);announceQueueChanged\(\);/);
 });

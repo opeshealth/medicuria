@@ -51,7 +51,8 @@ final class LabExpectedResultPgIntegrationTest {
   String[] sp=specimenOf(order);
   UUID sample=UUID.fromString(sp[0]);
   service.collect(tech,id(),sample,new LabOrderService.Collection(List.of("NAME","BIRTH_DATE"),sp[1],"SYN-CONTAINER",now),now);
-  service.receive(tech,id(),sample,sp[1],true,now);
+  var bench=fx.ctx(id());
+  new LabOrderService(fx.kernel(bench)).receive(bench,id(),sample,sp[1],true,now);
   UUID result=new LabResultService(fx.kernel(tech)).enter(tech,id(),sample,new LabResultService.Entry(code,"SYN-A1","QUANTITY","4","SYN-U",null,now),now).id();
   var verifier=fx.ctx(id()); fx.qualifyVerifier(fx.fac,verifier.actorId());
   new LabResultService(fx.kernel(verifier)).verify(verifier,id(),result,"VERIFIED",null,now);

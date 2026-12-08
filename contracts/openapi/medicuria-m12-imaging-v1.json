@@ -473,18 +473,49 @@
          "expectedVersion": {
           "type": "integer",
           "minimum": 0
+         },
+         "contrastGiven": {
+           "type": "boolean",
+           "description": "Whether contrast was given. Required when the request needs contrast (otherwise 422 contrast_answer_required)."
+         },
+         "contrastAgent": {
+           "type": "string",
+           "maxLength": 120,
+           "description": "Required when contrastGiven is true; only allowed then."
+         },
+         "contrastVolumeMl": {
+           "type": "string",
+           "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
+           "description": "Contrast volume in mL, as a decimal string; only when contrastGiven is true."
+         },
+         "ctdiVolMgy": {
+           "type": "string",
+           "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
+           "description": "CTDIvol in mGy, as a decimal string."
+         },
+         "dlpMgyCm": {
+           "type": "string",
+           "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
+           "description": "Dose-length product in mGy.cm, as a decimal string."
+         },
+         "dapGyCm2": {
+           "type": "string",
+           "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
+           "description": "Dose-area product in Gy.cm2, as a decimal string."
+         },
+         "fluoroSeconds": {
+           "type": "integer",
+           "minimum": 0
          }
         },
         "required": [
-         "commandId",
-         "studyInstanceUid",
-         "outcome",
-         "modalityCode",
-         "numberOfSeries",
-         "numberOfInstances",
-         "performedAt",
-         "identityConfirmed",
-         "expectedVersion"
+          "commandId",
+          "outcome",
+          "numberOfSeries",
+          "numberOfInstances",
+          "performedAt",
+          "identityConfirmed",
+          "expectedVersion"
         ]
        }
       }

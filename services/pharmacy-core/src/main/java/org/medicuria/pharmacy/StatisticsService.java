@@ -5,7 +5,6 @@ import static org.medicuria.pharmacy.StatisticsReport.by;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -88,6 +87,22 @@ public class StatisticsService {
   * defined the list, so the figure is not captured; it is never read as an empty list or as zero.
   */
  public static final String LISTS_KIND="STATISTICS",TRACER_MEDICINES="TRACER_MEDICINES",LOSS_REASONS="LOSS_REASONS";
+ /**
+  * How long a dispense may wait for a release decision or ticket before the data-quality count lists it as stuck: governed configuration of kind STATISTICS,
+  * key RELEASE_WAIT_HOURS, body {"hours":1..720}, set in the pharmacy settings (maker-checker). Until the hospital approves one, the documented default of
+  * {@value #DEFAULT_RELEASE_WAIT_HOURS} hours applies; the report names the hours it used, so the figure never hides its definition.
+  */
+ public static final String RELEASE_WAIT_HOURS="RELEASE_WAIT_HOURS";
+ static final int DEFAULT_RELEASE_WAIT_HOURS=24;
+ /** Same rule for stock movement requests awaiting a decision: key MOVEMENT_WAIT_HOURS, body {"hours":1..720}, documented default {@value #DEFAULT_MOVEMENT_WAIT_HOURS} hours (7 days). */
+ public static final String MOVEMENT_WAIT_HOURS="MOVEMENT_WAIT_HOURS";
+ static final int DEFAULT_MOVEMENT_WAIT_HOURS=168;
+ private int releaseWaitHours(){return waitHours(RELEASE_WAIT_HOURS,DEFAULT_RELEASE_WAIT_HOURS);}
+ private int waitHours(String key,int fallback){
+  var found=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind=? AND config_key=? AND status='ACTIVE'",LISTS_KIND,key);
+  if(found.size()==1&&found.getFirst().get("body") instanceof Map<?,?> body&&body.get("hours") instanceof Number n&&n.intValue()>=1&&n.intValue()<=720)return n.intValue();
+  return fallback;
+ }
  private static final java.util.regex.Pattern LIST_CODE=java.util.regex.Pattern.compile("^[A-Z0-9_.-]{1,80}$");
  /** The codes of the one active list, sorted and without repeats, or null when the hospital has not defined it (no active version, or no well-formed code in it). */
  private List<String> hospitalList(String key){
@@ -318,15 +333,16 @@ public class StatisticsService {
 
  private long one(String sql,Object...args){return Objects.requireNonNull(db.jdbc.queryForObject(sql,Long.class,args));}
  private void quality(StatisticsReport r,Instant cutoff,LocalDate today){
-  r.quality(P+"dispenses_stuck_in_release","Dispenses waiting for a release decision or a release ticket for more than 24 hours",
-    "Délivrances en attente d'une décision ou d'un ticket de libération depuis plus de 24 heures",
-    one("SELECT count(*) FROM "+S+"dispenses WHERE status IN ('CONSUME_PENDING','RELEASE_REQUESTED') AND status_changed_at<?",db.ts(cutoff.minus(Duration.ofHours(24)))))
+  int waitHours=releaseWaitHours(),movementHours=waitHours(MOVEMENT_WAIT_HOURS,DEFAULT_MOVEMENT_WAIT_HOURS);
+  r.quality(P+"dispenses_stuck_in_release","Dispenses waiting for a release decision or a release ticket for more than "+waitHours+" hours",
+    "Délivrances en attente d'une décision ou d'un ticket de libération depuis plus de "+waitHours+" heures",
+    one("SELECT count(*) FROM "+S+"dispenses WHERE status IN ('CONSUME_PENDING','RELEASE_REQUESTED') AND status_changed_at<?",db.ts(cutoff.minusSeconds(waitHours*3600L))))
    .quality(P+"open_dispense_exceptions","Dispensing exceptions not yet resolved","Exceptions de délivrance non encore résolues",
     one("SELECT count(*) FROM "+S+"dispense_exceptions WHERE status<>'RESOLVED'"))
    .quality(P+"expired_batches_with_stock","Batches past their expiry date with stock on hand","Lots périmés ayant encore du stock",
     one("SELECT count(*) FROM "+S+"batches b WHERE b.expiry_date<? AND EXISTS(SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id AND s.on_hand>0)",today))
-   .quality(P+"movements_awaiting_decision","Stock movement requests awaiting a decision for more than 7 days","Demandes de mouvement de stock en attente de décision depuis plus de 7 jours",
-    one("SELECT count(*) FROM "+S+"movement_requests WHERE status='PROPOSED' AND proposed_at<?",db.ts(cutoff.minus(Duration.ofDays(7)))))
+   .quality(P+"movements_awaiting_decision","Stock movement requests awaiting a decision for more than "+movementHours+" hours","Demandes de mouvement de stock en attente de décision depuis plus de "+movementHours+" heures",
+    one("SELECT count(*) FROM "+S+"movement_requests WHERE status='PROPOSED' AND proposed_at<?",db.ts(cutoff.minusSeconds(movementHours*3600L))))
    .quality(P+"negative_balances","Stock balances that are negative or reserved beyond the stock on hand","Soldes de stock négatifs ou réservés au-delà du stock disponible",
     one("SELECT count(*) FROM "+S+"stock_balances WHERE on_hand<0 OR reserved<0 OR reserved>on_hand"));
  }

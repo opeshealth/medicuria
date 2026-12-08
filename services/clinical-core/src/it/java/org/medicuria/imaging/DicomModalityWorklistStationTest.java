@@ -29,6 +29,14 @@ final class DicomModalityWorklistStationTest {
   var tags=w.tags(entry("CT-ROOM-1",null));
   assertTrue(tags.containsKey("PatientSex"));assertEquals("",tags.get("PatientSex"));
  }
+ /** W5-07: the scanner gets the study reference, so the acquisition takes it from the worklist instead of a typed value. DICOM PS3.5 B.2 (2.25 root), at most 64 characters. */
+ @Test void theWorklistCarriesTheStudyInstanceUidDerivedFromTheRequest(){
+  var w=worklist(null);var e=entry("CT-ROOM-1");
+  Object uid=w.tags(e).get("StudyInstanceUID");
+  assertEquals(ImagingJdbc.studyUidFor(e.requestId()),uid);
+  assertTrue(((String)uid).matches("2[.]25[.][1-9][0-9]*")&&((String)uid).length()<=64,String.valueOf(uid));
+  assertEquals("2.25.340282366920938463463374607431768211455",ImagingJdbc.studyUidFor(new UUID(-1L,-1L)),"the largest id still fits the 64-character limit");
+ }
  @SuppressWarnings("unchecked")
  private static Map<String,Object> step(Map<String,Object> tags){return ((List<Map<String,Object>>)tags.get("ScheduledProcedureStepSequence")).get(0);}
 

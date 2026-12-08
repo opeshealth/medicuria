@@ -479,11 +479,25 @@ final class BillingPgTest {
   UUID acct=f.account();
   code("zero_value_charge",()->f.billing.capture(f.c(f.clerk),f.m("accountId",acct.toString(),"chargeCode","CC0","quantity",1,"sourceKind","ORDER","sourceRef","z")));
   var ch=f.billing.capture(f.c(f.clerk),f.m("accountId",acct.toString(),"chargeCode","CC1","quantity",1,"sourceKind","ORDER","sourceRef","d1"));UUID id=f.id(ch,"chargeId");
+  // a discount is requested by one person and decided by another (V444)
+  code("no_discount_request",()->f.billing.decideDiscount(f.c(f.discounter),id,f.m("decision","APPROVE")));
+  code("discount_exceeds_charge",()->f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",1000,"basisRef","TEST-POLICY")));
+  code("capability_denied",()->f.billing.requestDiscount(f.c(f.discounter),id,f.m("discountMinor",100,"basisRef","TEST-POLICY")));
+  f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",300,"basisRef","TEST-POLICY"));
+  code("discount_already_requested",()->f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",200,"basisRef","TEST-POLICY")));
+  code("discount_decision_pending",()->f.billing.post(f.c(f.clerk),id,f.m()));
   var selfDisc=new OperationWorkflow.Actor(f.clerk.actor(),f.cell,f.fac,Set.of("m19:discount_approve"));
-  code("maker_checker_violation",()->f.billing.applyDiscount(f.c(selfDisc),id,f.m("discountMinor",100,"basisRef","TEST-POLICY")));
-  code("discount_exceeds_charge",()->f.billing.applyDiscount(f.c(f.discounter),id,f.m("discountMinor",1000,"basisRef","TEST-POLICY")));
-  var d=f.billing.applyDiscount(f.c(f.discounter),id,f.m("discountMinor",200,"basisRef","TEST-POLICY"));
+  code("maker_checker_violation",()->f.billing.decideDiscount(f.c(selfDisc),id,f.m("decision","APPROVE")));
+  code("reason_required",()->f.billing.decideDiscount(f.c(f.discounter),id,f.m("decision","REJECT")));
+  f.billing.decideDiscount(f.c(f.discounter),id,f.m("decision","REJECT","note","not in policy"));
+  assertEquals(1000L,((Number)admin().queryForObject("SELECT net_minor FROM medicuria_operations.m19_charges WHERE charge_id=?",Long.class,id)).longValue());
+  // no discount can be written straight to the row without an approved request
+  assertTrue(chain(assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m19_charges SET discount_minor=5,discount_basis_ref='x',discount_approved_by=gen_random_uuid(),net_minor=net_minor-5,tax_minor=((net_minor-5)*COALESCE(tax_rate_bp,0)+5000)/10000,version=version+1 WHERE charge_id=?",id))).contains("m19_charge_discount_needs_request"));
+  f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",200,"basisRef","TEST-POLICY"));
+  assertEquals(1,f.billing.pendingDiscounts(f.discounter).size());
+  var d=f.billing.decideDiscount(f.c(f.discounter),id,f.m("decision","APPROVE"));
   assertEquals(800L,((Number)d.get("netMinor")).longValue());assertEquals(80L,((Number)d.get("taxMinor")).longValue());
+  assertEquals(0,f.billing.pendingDiscounts(f.discounter).size());
   code("invalid_state",()->f.billing.reverseCharge(f.c(f.clerk),id,f.m("reason","r")));   // only POSTED charges reverse
   f.billing.post(f.c(f.clerk),id,f.m());
   assertTrue(chain(assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m19_charges SET unit_price_minor=1 WHERE charge_id=?",id))).contains("m19_charge_frozen"));

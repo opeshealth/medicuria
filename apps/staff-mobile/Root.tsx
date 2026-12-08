@@ -3,34 +3,28 @@ import { AppState, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-n
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import App from './App';
 import { GateAttendance } from './GateAttendance';
-import OfflinePanel, { configureOfflineRuntime } from './OfflinePanel';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import OfflinePanel, { OfflineStatusLine, configureOfflineRuntime } from './OfflinePanel';
 import { createController, newUuid } from './nativeOffline';
 import { SessionCard, useSnapshot } from '../../packages/mobile-runtime/ui/SessionCard';
 import { StaffHome } from '../../packages/mobile-runtime/ui/StaffHome';
-import type { StaffTab } from '../../packages/mobile-runtime/ui/StaffHome';
+import { useSavedLocale } from '../../packages/mobile-runtime/ui/locale';
 import { BottomNav, Chips, colors } from '../../packages/mobile-runtime/ui/kit';
 import type { Locale } from '../../packages/mobile-runtime/src/index';
 
+/* Every tab holds real work (restored after commit ac03920fc replaced the runtime with placeholders): the offline queue of
+ * this device, attendance at the gate, and the session with its device controls. */
+type StaffTab = 'work' | 'attendance' | 'more';
 const STAFF_TABS: Record<Locale, readonly { id: StaffTab; label: string }[]> = {
- en: [
-  { id: 'work', label: 'Work' },
-  { id: 'patients', label: 'Patients' },
-  { id: 'tasks', label: 'Tasks' },
-  { id: 'more', label: 'More' }
- ],
- fr: [
-  { id: 'work', label: 'Travail' },
-  { id: 'patients', label: 'Patients' },
-  { id: 'tasks', label: 'Tâches' },
-  { id: 'more', label: 'Plus' }
- ]
+ en: [{ id: 'work', label: 'Offline work' }, { id: 'attendance', label: 'Attendance' }, { id: 'more', label: 'Session' }],
+ fr: [{ id: 'work', label: 'Travail hors ligne' }, { id: 'attendance', label: 'Présence' }, { id: 'more', label: 'Session' }]
 };
 
 /** Decides what is on screen: the locked shell until the server says the session and device are READY, the working screens after. Content is covered while backgrounded. */
 export default function Root() {
  const [controller] = useState(() => createController('staff', configureOfflineRuntime));
  const snap = useSnapshot(controller);
- const [locale, setLocale] = useState<Locale>('en');
+ const [locale, setLocale] = useSavedLocale(AsyncStorage, 'staff');
  const [activeTab, setActiveTab] = useState<StaffTab>('work');
  const [foreground, setForeground] = useState(AppState.currentState === 'active');
  useEffect(() => {
@@ -51,20 +45,14 @@ export default function Root() {
   <View style={s.header}>
    <View>
     <Text style={s.brand}>Medicuria</Text>
-    <Text style={s.context} numberOfLines={1}>{snap.facilityName ?? snap.scope ?? (locale === 'fr' ? 'Personnel' : 'Staff')}</Text>
+    <OfflineStatusLine locale={locale} />
    </View>
    <Chips items={[{ id: 'en', label: 'EN' }, { id: 'fr', label: 'FR' }]} active={locale} onSelect={setLocale} />
   </View>
   <ScrollView style={s.scroller} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-   {activeTab === 'more' ? <SessionCard controller={controller} locale={locale} /> : null}
-   <StaffHome
-    controller={controller}
-    locale={locale}
-    uuid={newUuid}
-    activeTab={activeTab}
-    workSlot={<GateAttendance key={[snap.userId, snap.scope, snap.deviceId].join(':')} controller={controller} locale={locale} />}
-    tasksSlot={<OfflinePanel locale={locale} />}
-   />
+   {activeTab === 'work' ? <StaffHome controller={controller} locale={locale} uuid={newUuid} /> : null}
+   {activeTab === 'attendance' ? <GateAttendance key={[snap.userId, snap.scope, snap.deviceId].join(':')} controller={controller} locale={locale} /> : null}
+   {activeTab === 'more' ? <><SessionCard controller={controller} locale={locale} /><OfflinePanel locale={locale} /></> : null}
   </ScrollView>
   <BottomNav
    items={STAFF_TABS[locale]}
@@ -77,9 +65,8 @@ export default function Root() {
 const s = StyleSheet.create({
  safe: { flex: 1, backgroundColor: colors.canvas },
  scroller: { flex: 1 },
- header: { backgroundColor: colors.surface, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 60, justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.border },
- brand: { fontSize: 19, fontWeight: '700', color: colors.navy },
- context: { fontSize: 12, color: colors.muted, marginTop: 1 },
+ header: { backgroundColor: colors.surface, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 64, justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.border },
+ brand: { fontSize: 20, fontWeight: '700', color: colors.navy },
  content: { padding: 16, paddingBottom: 24 }
 });
 

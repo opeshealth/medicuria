@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {Check,History,Send,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,Pager,styles,toneFor,useFl,useLoad} from "./ui";
-import {call,newKey} from "../../lib/fleet/client";
+import {call} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
 import {enumLabel} from "../../lib/fleet/i18n";
 import {StructuredInspector} from "../dashboards/kit";
@@ -34,12 +34,12 @@ function Body(){
  };
  const parsed=parseSettings(text);
  const proposeWhy=!cell?t("disabled.select"):!parsed?t("cf.badJson"):reason.trim().length<5?t("disabled.input"):null;
- const propose=()=>act(call("POST",`cells/${cell}/configs`,{body:{config:parsed,reason:reason.trim()},key:newKey()}),t("cf.proposed"));
+ const propose=()=>act(call("POST",`cells/${cell}/configs`,{body:{config:parsed,reason:reason.trim()}}),t("cf.proposed"));
  const confirm=()=>{
   if(!pending)return;const c=pending.cfg;
-  if(pending.kind==="approve")return act(call("POST",`configs/${c.id}/decision`,{body:{expectedVersion:c.version,approve:true},key:newKey()}),t("cf.approved"));
-  if(pending.kind==="reject")return act(call("POST",`configs/${c.id}/decision`,{body:{expectedVersion:c.version,approve:false,reason:rejectReason.trim()},key:newKey()}),t("cf.rejected"));
-  return act(call("POST",`cells/${cell}/configs/rollback`,{body:{toVersionNo:c.versionNo,reason:reason.trim()},key:newKey()}),t("cf.rolledBack"));
+  if(pending.kind==="approve")return act(call("POST",`configs/${c.id}/decision`,{body:{expectedVersion:c.version,approve:true}}),t("cf.approved"));
+  if(pending.kind==="reject")return act(call("POST",`configs/${c.id}/decision`,{body:{expectedVersion:c.version,approve:false,reason:rejectReason.trim()}}),t("cf.rejected"));
+  return act(call("POST",`cells/${cell}/configs/rollback`,{body:{toVersionNo:c.versionNo,reason:reason.trim()}}),t("cf.rolledBack"));
  };
  const rollbackWhy=reason.trim().length<5?t("disabled.input"):null;
  const rejectWhy=rejectReason.trim().length<5?t("disabled.input"):null;

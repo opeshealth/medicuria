@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -71,7 +72,7 @@ export function EmergencyIntakeWorkbench(){
  const locked=busy||pending!==null||done!==null;
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{if(!locked)setF(s=>({...s,[k]:v}));};
  const body=()=>{
-  const name=f.name.trim();const out:Record<string,unknown>={commandId:crypto.randomUUID(),arrivalMode:f.arrival,birthInformation:f.birth,language:f.lang};
+  const name=f.name.trim();const out:Record<string,unknown>={commandId:uuidV4(),arrivalMode:f.arrival,birthInformation:f.birth,language:f.lang};
   if(name)out.legalName=name;
   if(f.birth==="KNOWN")out.dateOfBirth=f.dob.trim();
   if(f.birth==="ESTIMATED_AGE")out.estimatedAgeYears=Number(f.age);
@@ -117,7 +118,7 @@ export function EmergencyIntakeWorkbench(){
   const text=concern.trim();
   if(!done||!text||concernState==="busy")return;
   const key=done.caseId+"|"+text;
-  if(concernId.current?.key!==key)concernId.current={key,id:crypto.randomUUID()};
+  if(concernId.current?.key!==key)concernId.current={key,id:uuidV4()};
   setConcernState("busy");
   try{
    const res=await fetch("/api/clinical/triage/commands/"+done.patientId+"/"+done.caseId,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",

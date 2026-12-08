@@ -79,8 +79,17 @@ public final class LabOrderService {
   });
  }
 
+ /**
+  * Optimistic concurrency (audit SY-04): when the caller states the version of the row it acted on, a row changed since is refused
+  * with stale_version instead of being acted on blind. A replay of the same command is answered before this check.
+  */
+ static void expectVersion(Integer expected, Object actual) {
+  if (expected != null && !expected.equals(actual)) throw new Refused("stale_version");
+ }
+
+ public Result accept(TrustedAccessContext a, UUID command, UUID orderId, Instant now) { return accept(a, command, orderId, null, now); }
  /** The laboratory accepts the order: one specimen (stable id + accession) per distinct specimen type of the ordered tests. */
- public Result accept(TrustedAccessContext a, UUID command, UUID orderId, Instant now) {
+ public Result accept(TrustedAccessContext a, UUID command, UUID orderId, Integer expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:specimen");
   String d = digest("lab.order.accept", orderId.toString());
   return k.tx(c -> {
@@ -89,6 +98,7 @@ public final class LabOrderService {
    Object[] o = one(c, "SELECT status, version, patient_id FROM lab_orders WHERE order_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getInt(2), r.getObject(3, UUID.class)}, orderId);
    if (o == null) throw new Refused("not_found");
    if (!"REQUESTED".equals(o[0])) throw new Refused("order_state");
+   expectVersion(expectedVersion, o[1]);
    k.checkPatient(c, a, (UUID) o[2]);
    List<String> types = query(c, "SELECT DISTINCT cv.specimen_type_code FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id WHERE i.order_id = ? ORDER BY 1", r -> r.getString(1), orderId);
    if (types.isEmpty()) throw new Refused("order_state");
@@ -105,7 +115,8 @@ public final class LabOrderService {
   });
  }
 
- public Result cancel(TrustedAccessContext a, UUID command, UUID orderId, String reasonCode, Instant now) {
+ public Result cancel(TrustedAccessContext a, UUID command, UUID orderId, String reasonCode, Instant now) { return cancel(a, command, orderId, reasonCode, null, now); }
+ public Result cancel(TrustedAccessContext a, UUID command, UUID orderId, String reasonCode, Integer expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:order");
   if (reasonCode == null || !REASON.matcher(reasonCode).matches()) throw new Refused("invalid_reason");
   String d = digest("lab.order.cancel", orderId.toString(), reasonCode);
@@ -119,6 +130,7 @@ public final class LabOrderService {
    lockPanel(c, a, orderId);
    Integer version = one(c, "SELECT version FROM lab_orders WHERE order_id = ? AND status IN ('REQUESTED','ACCEPTED','RECOLLECT_REQUIRED') FOR UPDATE", r -> r.getInt(1), orderId);
    if (version == null) throw new Refused("order_state");
+   expectVersion(expectedVersion, version);
    // an order with a collected specimen cannot be cancelled: the specimen exists and must be rejected / processed
    if (one(c, "SELECT 1 FROM lab_specimens WHERE order_id = ? AND status IN ('COLLECTED','RECEIVED') LIMIT 1", r -> 1, orderId) != null) throw new Refused("order_state");
    exec(c, "UPDATE lab_orders SET status='CANCELLED', version=version+1, cancelled_by=?, cancelled_at=?, cancel_reason_code=? WHERE order_id=?", a.actorId(), now, reasonCode, orderId);
@@ -129,7 +141,8 @@ public final class LabOrderService {
  }
 
  // ---------------------------------------------------------------- slice 2: collection / receipt / rejection
- public Result collect(TrustedAccessContext a, UUID command, UUID specimenId, Collection col, Instant now) {
+ public Result collect(TrustedAccessContext a, UUID command, UUID specimenId, Collection col, Instant now) { return collect(a, command, specimenId, col, null, now); }
+ public Result collect(TrustedAccessContext a, UUID command, UUID specimenId, Collection col, Integer expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:specimen");
   if (col == null || col.identifiersVerified() == null || col.identifiersVerified().size() < 2 || col.identifiersVerified().size() > 6
       || new HashSet<>(col.identifiersVerified()).size() != col.identifiersVerified().size()
@@ -144,6 +157,7 @@ public final class LabOrderService {
     r -> new Object[]{r.getString(1), r.getInt(2), r.getString(3), r.getObject(4, UUID.class), r.getObject(5, UUID.class), r.getString(6), r.getTimestamp(7).toInstant()}, specimenId);
    if (s == null) throw new Refused("not_found");
    if (!"AWAITING_COLLECTION".equals(s[0])) throw new Refused("specimen_state");
+   expectVersion(expectedVersion, s[1]);
    if (!Set.of("ACCEPTED", "COLLECTED", "RECOLLECT_REQUIRED").contains(s[5])) throw new Refused("order_state");
    k.checkPatient(c, a, (UUID) s[4]);
    if (!s[2].equals(col.labelReadback())) throw new Refused("label_mismatch");
@@ -157,18 +171,22 @@ public final class LabOrderService {
   });
  }
 
- public Result receive(TrustedAccessContext a, UUID command, UUID specimenId, String labelReadback, boolean conditionAcceptable, Instant now) {
+ public Result receive(TrustedAccessContext a, UUID command, UUID specimenId, String labelReadback, boolean conditionAcceptable, Instant now) { return receive(a, command, specimenId, labelReadback, conditionAcceptable, null, now); }
+ public Result receive(TrustedAccessContext a, UUID command, UUID specimenId, String labelReadback, boolean conditionAcceptable, Integer expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:specimen");
   if (labelReadback == null || !ACCESSION.matcher(labelReadback).matches()) throw new Refused("invalid_receipt");
   String d = digest("lab.specimen.receive", specimenId.toString(), labelReadback, String.valueOf(conditionAcceptable));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.specimen.receive", d);
    if (done != null) return new Result(done, true);
-   Object[] s = one(c, "SELECT status, version, accession_no, order_id, patient_id FROM lab_specimens WHERE specimen_id = ?",
-    r -> new Object[]{r.getString(1), r.getInt(2), r.getString(3), r.getObject(4, UUID.class), r.getObject(5, UUID.class)}, specimenId);
+   Object[] s = one(c, "SELECT status, version, accession_no, order_id, patient_id, collected_by FROM lab_specimens WHERE specimen_id = ?",
+    r -> new Object[]{r.getString(1), r.getInt(2), r.getString(3), r.getObject(4, UUID.class), r.getObject(5, UUID.class), r.getObject(6, UUID.class)}, specimenId);
    if (s == null) throw new Refused("not_found");
    if (!"COLLECTED".equals(s[0])) throw new Refused("specimen_state");
+   expectVersion(expectedVersion, s[1]);
    k.checkPatient(c, a, (UUID) s[4]);
+   // Separation of duties (audit R-W5-02): receipt at the bench is a second person's check of the collection, never the collector's own.
+   if (a.actorId().equals(s[5])) throw new Refused("self_receipt_refused");
    if (!s[2].equals(labelReadback)) throw new Refused("label_mismatch");
    if (!conditionAcceptable) throw new Refused("condition_not_acceptable");
    // the status predicate makes a concurrent second decision (receive or reject) lose; it blocks on the row lock and then matches zero rows
@@ -182,7 +200,8 @@ public final class LabOrderService {
  }
 
  /** Rejection at receipt. The reason must belong to the governed set; the replacement specimen (recollection task) is created in the same transaction. */
- public Result reject(TrustedAccessContext a, UUID command, UUID specimenId, String reasonCode, String note, Instant now) {
+ public Result reject(TrustedAccessContext a, UUID command, UUID specimenId, String reasonCode, String note, Instant now) { return reject(a, command, specimenId, reasonCode, note, null, now); }
+ public Result reject(TrustedAccessContext a, UUID command, UUID specimenId, String reasonCode, String note, Integer expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:specimen");
   if (reasonCode == null || !REASON.matcher(reasonCode).matches() || (note != null && (note.isBlank() || note.length() > 300))) throw new Refused("invalid_reason");
   String d = digest("lab.specimen.reject", specimenId.toString(), reasonCode, String.valueOf(note));
@@ -193,6 +212,7 @@ public final class LabOrderService {
     r -> new Object[]{r.getString(1), r.getInt(2), r.getObject(3, UUID.class), r.getObject(4, UUID.class), r.getString(5)}, specimenId);
    if (s == null) throw new Refused("not_found");
    if (!"COLLECTED".equals(s[0])) throw new Refused("specimen_state");
+   expectVersion(expectedVersion, s[1]);
    k.checkPatient(c, a, (UUID) s[3]);
    Object[] reason = LabConfigService.active(c, "REJECTION_REASON", null, null, null, reasonCode);
    if (reason == null) {
@@ -267,8 +287,10 @@ public final class LabOrderService {
  private static final String ORDER_COLS = "order_id,patient_id,encounter_id,ordering_clinician_id,priority,indication,collection_constraints,status,version,requested_at,accepted_at";
  private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt");
  private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "testCodes");
- private static final LabKernel.RowMap<Map<String, Object>> SPECIMEN_ROW = LabRows.map("specimenId", "orderId", "patientId", "accessionNo", "specimenTypeCode", "replacesSpecimenId", "status", "version", "containerCode", "collectedAt", "receivedAt", "rejectedAt", "rejectReasonCode", "identifiersVerified");
- private static final String SPECIMEN_COLS = "specimen_id,order_id,patient_id,accession_no,specimen_type_code,replaces_specimen_id,status,version,container_code,collected_at,received_at,rejected_at,reject_reason_code,identifiers_verified";
+ private static final LabKernel.RowMap<Map<String, Object>> SPECIMEN_ROW = LabRows.map("specimenId", "orderId", "patientId", "accessionNo", "specimenTypeCode", "replacesSpecimenId", "status", "version", "containerCode", "collectedAt", "receivedAt", "rejectedAt", "rejectReasonCode", "identifiersVerified", "collectedByName");
+ private static final String SPECIMEN_COLS = "specimen_id,order_id,patient_id,accession_no,specimen_type_code,replaces_specimen_id,status,version,container_code,collected_at,received_at,rejected_at,reject_reason_code,identifiers_verified,"
+  // The collector as the registered practitioner name of this facility (M05 registry, same runtime scope); null when not collected or not registered, never the staff id.
+  + "(SELECT pr.display_name FROM practitioner_registry pr WHERE pr.tenant_id = lab_specimens.tenant_id AND pr.facility_id = lab_specimens.facility_id AND pr.practitioner_id = lab_specimens.collected_by) AS collected_by_name";
 
  public List<Map<String, Object>> listOrders(TrustedAccessContext a, String status, UUID patientId) {
   k.guard(a, "lab:read");

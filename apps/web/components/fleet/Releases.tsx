@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {Check,CircleAlert,Eye,MousePointerClick,Play,Plus,Square,StepForward,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,fmtTime,styles,toneFor,useFl,useLoad} from "./ui";
-import {call,newKey} from "../../lib/fleet/client";
+import {call} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
 import {enumLabel} from "../../lib/fleet/i18n";
 import type {Cell} from "./Fleet";
@@ -45,15 +45,15 @@ function Body(){
     <Field required id="rl-mn" label={`${t("rl.schemas")} (min)`}><input id="rl-mn" inputMode="numeric" className={styles.input} value={minS} onChange={e=>setMinS(e.target.value)}/></Field>
     <Field required id="rl-mx" label={`${t("rl.schemas")} (max)`}><input id="rl-mx" inputMode="numeric" className={styles.input} value={maxS} onChange={e=>setMaxS(e.target.value)}/></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("rl.create")} icon={Plus} busy={busy} reason={createWhy} onClick={()=>act(call("POST","releases",{body:{releaseKey:key,artifactDigest:digest,minSchema:Number(minS),maxSchema:Number(maxS)},key:newKey()}),t("rl.created"))}/></div>
+   <div className={styles.actions}><ActionButton label={t("rl.create")} icon={Plus} busy={busy} reason={createWhy} onClick={()=>act(call("POST","releases",{body:{releaseKey:key,artifactDigest:digest,minSchema:Number(minS),maxSchema:Number(maxS)}}),t("rl.created"))}/></div>
    {manifests.phase==="loading"&&!manifests.data?<Loading/>:manifests.phase==="failed"||!manifests.data?<FailureView failure={manifests.failure!} onRetry={manifests.reload}/>:
     manifests.data.items.length===0?<Empty message="rl.manifestNone" hint={false}/>:
     <ul className={styles.list}>{manifests.data.items.map(m=><li key={m.id} className={styles.card}>
      <strong>{m.releaseKey}</strong> <Badge tone={toneFor(m.status)}>{enumLabel(lang,"manifest",m.status)}</Badge>
      <p className={styles.hint}>{t("rl.schemas")}: {m.minSchema}–{m.maxSchema} · <span className={styles.mono}>{m.artifactDigest.slice(0,16)}…</span></p>
      <div className={styles.actions}>
-      <ActionButton label={t("rl.decide")} icon={Check} busy={busy} reason={m.status!=="DRAFT"?t("disabled.status",{status:enumLabel(lang,"manifest",m.status)}):null} onClick={()=>act(call("POST",`releases/${m.id}/decision`,{body:{expectedVersion:m.version,approve:true},key:newKey()}))}/>
-      <ActionButton label={t("rl.rejectIt")} icon={X} tone="danger" busy={busy} reason={m.status!=="DRAFT"?t("disabled.status",{status:enumLabel(lang,"manifest",m.status)}):null} onClick={()=>act(call("POST",`releases/${m.id}/decision`,{body:{expectedVersion:m.version,approve:false},key:newKey()}))}/>
+      <ActionButton label={t("rl.decide")} icon={Check} busy={busy} reason={m.status!=="DRAFT"?t("disabled.status",{status:enumLabel(lang,"manifest",m.status)}):null} onClick={()=>act(call("POST",`releases/${m.id}/decision`,{body:{expectedVersion:m.version,approve:true}}))}/>
+      <ActionButton label={t("rl.rejectIt")} icon={X} tone="danger" busy={busy} reason={m.status!=="DRAFT"?t("disabled.status",{status:enumLabel(lang,"manifest",m.status)}):null} onClick={()=>act(call("POST",`releases/${m.id}/decision`,{body:{expectedVersion:m.version,approve:false}}))}/>
      </div>
     </li>)}</ul>}
   </section>
@@ -67,7 +67,7 @@ function Body(){
     <fieldset className={styles.fieldset}><legend>{t("rl.canary")}</legend>{(cells.data?.items??[]).map(c=><label key={c.id} className={styles.checkRow}><input type="checkbox" checked={canary.includes(c.id)} onChange={()=>toggle(canary,setCanary,c.id)}/> {c.tenantName} · {c.cellKey} · schema {c.schemaVersion}</label>)}</fieldset>
     <fieldset className={styles.fieldset}><legend>{t("rl.rest")}</legend>{(cells.data?.items??[]).map(c=><label key={c.id} className={styles.checkRow}><input type="checkbox" checked={rest.includes(c.id)} onChange={()=>toggle(rest,setRest,c.id)}/> {c.tenantName} · {c.cellKey}</label>)}</fieldset>
    </div>}
-   <div className={styles.actions}><ActionButton label={t("rl.start")} icon={Play} busy={busy} reason={startWhy} onClick={()=>act(call("POST","rollouts",{body:{manifestId,stages:rest.length?[canary,rest]:[canary]},key:newKey()}),t("rl.started"))}/></div>
+   <div className={styles.actions}><ActionButton label={t("rl.start")} icon={Play} busy={busy} reason={startWhy} onClick={()=>act(call("POST","rollouts",{body:{manifestId,stages:rest.length?[canary,rest]:[canary]}}),t("rl.started"))}/></div>
    <ActionError failure={fail} onReload={()=>{manifests.reload();rollouts.reload();detail.reload();}}/>
    {msg&&<Notice>{msg}</Notice>}
   </section>
@@ -101,10 +101,10 @@ function Body(){
      <Field id="rl-sr" label={t("rl.stopReason")} wide><input id="rl-sr" className={styles.input} maxLength={300} value={stopWhy} onChange={e=>setStopWhy(e.target.value)}/></Field>
     </div>
     <div className={styles.actions}>
-     <ActionButton label={t("rl.deployed")} icon={Check} busy={busy} reason={!live?t("disabled.status",{status:enumLabel(lang,"rollout",ro.status)}):!rcell?t("disabled.select"):!evRef.trim()||!HEX.test(evDigest)?t("disabled.input"):null} onClick={()=>rcell&&act(call("POST",`rollouts/${ro.id}/cells/${rcell.targetCell}/evidence`,{body:{status:"DEPLOYED",evidenceRef:evRef.trim(),artifactDigest:evDigest},key:newKey()}))}/>
-     <ActionButton label={t("rl.failedDeploy")} icon={CircleAlert} tone="danger" busy={busy} reason={!live?t("disabled.status",{status:enumLabel(lang,"rollout",ro.status)}):!rcell?t("disabled.select"):!evRef.trim()||!HEX.test(evDigest)?t("disabled.input"):null} onClick={()=>rcell&&act(call("POST",`rollouts/${ro.id}/cells/${rcell.targetCell}/evidence`,{body:{status:"FAILED",evidenceRef:evRef.trim(),artifactDigest:evDigest},key:newKey()}))}/>
-     <ActionButton label={t("rl.advance")} icon={StepForward} tone="secondary" busy={busy} reason={!live?t("disabled.status",{status:enumLabel(lang,"rollout",ro.status)}):stageIncomplete?t("err.stage_incomplete"):null} onClick={()=>act(call("POST",`rollouts/${ro.id}/advance`,{body:{expectedVersion:ro.version},key:newKey()}))}/>
-     <ActionButton label={t("rl.stop")} icon={Square} tone="danger" busy={busy} reason={!live?t("disabled.status",{status:enumLabel(lang,"rollout",ro.status)}):stopWhy.trim().length<5?t("disabled.input"):null} onClick={()=>act(call("POST",`rollouts/${ro.id}/stop`,{body:{expectedVersion:ro.version,reason:stopWhy.trim()},key:newKey()}))}/>
+     <ActionButton label={t("rl.deployed")} icon={Check} busy={busy} reason={!live?t("disabled.status",{status:enumLabel(lang,"rollout",ro.status)}):!rcell?t("disabled.select"):!evRef.trim()||!HEX.test(evDigest)?t("disabled.input"):null} onClick={()=>rcell&&act(call("POST",`rollouts/${ro.id}/cells/${rcell.targetCell}/evidence`,{body:{status:"DEPLOYED",evidenceRef:evRef.trim(),artifactDigest:evDigest}}))}/>
+     <ActionButton label={t("rl.failedDeploy")} icon={CircleAlert} tone="danger" busy={busy} reason={!live?t("disabled.status",{status:enumLabel(lang,"rollout",ro.status)}):!rcell?t("disabled.select"):!evRef.trim()||!HEX.test(evDigest)?t("disabled.input"):null} onClick={()=>rcell&&act(call("POST",`rollouts/${ro.id}/cells/${rcell.targetCell}/evidence`,{body:{status:"FAILED",evidenceRef:evRef.trim(),artifactDigest:evDigest}}))}/>
+     <ActionButton label={t("rl.advance")} icon={StepForward} tone="secondary" busy={busy} reason={!live?t("disabled.status",{status:enumLabel(lang,"rollout",ro.status)}):stageIncomplete?t("err.stage_incomplete"):null} onClick={()=>act(call("POST",`rollouts/${ro.id}/advance`,{body:{expectedVersion:ro.version}}))}/>
+     <ActionButton label={t("rl.stop")} icon={Square} tone="danger" busy={busy} reason={!live?t("disabled.status",{status:enumLabel(lang,"rollout",ro.status)}):stopWhy.trim().length<5?t("disabled.input"):null} onClick={()=>act(call("POST",`rollouts/${ro.id}/stop`,{body:{expectedVersion:ro.version,reason:stopWhy.trim()}}))}/>
     </div>
    </>}
   </section>

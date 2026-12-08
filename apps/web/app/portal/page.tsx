@@ -2,8 +2,9 @@ import Link from "next/link";
 import {ArrowRight, Files, House, Languages, LogIn, UserRound} from "lucide-react";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import styles from "../../components/m18/portal-entry.module.css";
+import {bilingualTitle} from "../../lib/app-shell/page-title";
 
-export const metadata={title:"Medicuria patient portal",robots:{index:false,follow:false}};
+export const generateMetadata=bilingualTitle("Medicuria patient portal","Portail patient Medicuria",{robots:{index:false,follow:false}});
 
 const copy={
  en:{

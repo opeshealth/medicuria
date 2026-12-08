@@ -72,6 +72,13 @@ test("status is never available without a positive grant",()=>{
  assert.equal(moduleStatus(open,env,signed,{operations:{ok:false,status:503,error:"service_token_not_configured"}}),"setup");
 });
 
+test("own workday grants (m24:self_*) never open the HR module",()=>{
+ const hr={...open,id:"M24",permissionPrefixes:["m24:"]};
+ assert.equal(moduleStatus(hr,env,signed,ok(["m24:self_gate_scan","m24:self_workday_read"])),"role");
+ assert.equal(moduleStatus(hr,env,signed,ok(["m24:self_workday_read","m24:staff_read"])),"available");
+ assert.equal(moduleStatus({...hr,permissionPrefixes:["m24:self_"]},env,signed,ok(["m24:self_workday_read"])),"available");
+});
+
 test("refusals are classified by true cause",()=>{
  assert.equal(refusalKind(503,"module_not_authorized"),"off");
  assert.equal(refusalKind(403,"service_access_denied"),"role");
@@ -111,7 +118,9 @@ test("claims are only returned for a token signed by the pinned issuer key",()=>
 
 test("the shell receives statuses only, never tokens or grants",()=>{
  const load=read("apps/web/lib/app-shell/load-shell-state.ts");
- assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses,scopeKey,sessionTag:sessionTag\(claims\?\.sub,claims\?\.auth_time\?\?claims\?\.iat\)\}/);
+ assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses,scopeKey,sessionTag:sessionTag\(claims\?\.sub,claims\?\.auth_time\?\?claims\?\.iat\),roleProfile,hiddenMenu:signedIn\?hiddenMenuEntries\(known\):\[\],staffId:signedIn&&typeof claims\?\.sub==="string"\?claims\.sub:null\}/);
+ // The role menu profile and the hidden menu entries are names of menus and screens only, never a grant or a token.
+ assert.doesNotMatch(load,/hiddenMenu:[^,]*permissions/);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
  assert.ok(!shell.includes("medicuria_permissions"));
  assert.ok(shell.includes("csrfHeader()"));

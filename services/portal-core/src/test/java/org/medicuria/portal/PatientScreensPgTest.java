@@ -175,6 +175,12 @@ class PatientScreensPgTest {
   ps.post(sess(patientAcct),key(),null,id,new PatientPost("TEST_TEAM","Follow up",List.of()));
   assertEquals(3,((List<?>)ps.thread(sess(patientAcct),null,id).get("messages")).size());
   assertEquals("not_found",code(()->ps.thread(sess(strangerAcct),null,id)));
+  // Staff read the conversation they answer; a role without the reply permission never reads message text.
+  var staffView=ps.staffThread(who(B),id);
+  assertEquals(3,((List<?>)staffView.get("messages")).size());
+  assertEquals(PATIENT.toString(),staffView.get("subjectRef"));
+  assertEquals("permission_denied",code(()->ps.staffThread(new Actor(B,CELL,FAC,Set.of("m18:read")),id)));
+  assertEquals("not_found",code(()->ps.staffThread(new Actor(B,CELL,OTHER_FAC,Rules.PERMISSIONS),id)));
   assertEquals("too_many_attachments",code(()->new Post("x",List.of("AAA","BBB","CCC","DDD","EEE","FFF"))));
   assertEquals("invalid_text",code(()->new Post("   ",List.of())));
   assertThrows(Exception.class,()->new JdbcTemplate(runtime).execute("DELETE FROM medicuria_portal.messages"));
@@ -205,7 +211,14 @@ class PatientScreensPgTest {
   var pending=store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-REF-9"));
   store.approveRelease(who(B),key(),rid(pending),new Version(1));
   assertEquals("no_live_proxy_grant",code(()->ps.record(sess(caregiverAcct),PATIENT)));
+  assertTrue(((List<?>)ps.home(sess(caregiverAcct),null).get("proxySubjects")).isEmpty(),"no grant: nobody to act for");
   proxyGrant(List.of("VIEW_RECORD"));
+  // The portal lists only the people this account was granted; there is no typed reference.
+  var dependants=(List<?>)ps.home(sess(caregiverAcct),null).get("proxySubjects");
+  assertEquals(1,dependants.size());
+  assertEquals(PATIENT.toString(),((Map<?,?>)dependants.get(0)).get("patientId"));
+  assertEquals("TEST_RELATIONSHIP",((Map<?,?>)dependants.get(0)).get("relationship"));
+  assertTrue(((List<?>)ps.home(sess(strangerAcct),null).get("proxySubjects")).isEmpty());
   assertEquals(1,((List<?>)ps.record(sess(caregiverAcct),PATIENT).get("items")).size());
   assertEquals("scope_not_granted",code(()->ps.threads(sess(caregiverAcct),PATIENT)));
   assertEquals("scope_not_granted",code(()->ps.appointments(sess(caregiverAcct),PATIENT)));
@@ -239,9 +252,16 @@ class PatientScreensPgTest {
   @SuppressWarnings("unchecked") var p=(Map<String,Object>)ps.preferences(sess(patientAcct),null).get("preferences");
   assertEquals("en",p.get("languageCode"));assertEquals(2,((Number)p.get("version")).intValue());
   assertEquals("invalid_language",code(()->new Preferences(null,0,"EN us",List.of(),List.of())));
-  var c=ps.requestCorrection(sess(patientAcct),key(),new Correction(null,"RECORD-FIELD-REF","STATEMENT-REF-1"));
+  // A correction starts from an item the patient was shown: an unreleased reference is refused.
+  assertEquals("result_not_released",code(()->ps.requestCorrection(sess(patientAcct),key(),
+   new Correction(null,"RECORD-FIELD-REF","The allergy listed is not mine."))));
+  assertEquals("invalid_text",code(()->new Correction(null,"RECORD-FIELD-REF","  ")));
+  var rel=store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RECORD-FIELD-REF"));
+  store.approveRelease(who(B),key(),rid(rel),new Version(1));
+  var c=ps.requestCorrection(sess(patientAcct),key(),new Correction(null,"RECORD-FIELD-REF","The allergy listed is not mine."));
   assertEquals("OPEN",body(c).get("status"));
   assertEquals(1,ps.corrections(sess(patientAcct),null).size());
+  assertEquals("The allergy listed is not mine.",((Map<?,?>)ps.corrections(sess(patientAcct),null).get(0)).get("statementText"));
   assertEquals("ACCEPTED",body(store.resolveCorrection(who(B),key(),rid(c),new Resolution(1,true,"APPLIED"))).get("status"));
   assertEquals("no_live_proxy_grant",code(()->ps.preferences(sess(strangerAcct),PATIENT)));
  }

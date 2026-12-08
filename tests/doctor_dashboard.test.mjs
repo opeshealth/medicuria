@@ -154,13 +154,17 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  assert.match(html,/Synthetic Patient One/);assert.match(html,/MED-A · Bed 12/);assert.match(html,/3 d/);assert.match(html,/High-risk allergy/);
  assert.match(html,/Name not available/,"a refused name read shows the reference only");assert.match(html,/Ref\. 00000000/);
  assert.match(html,/Critical value/);assert.match(html,/Critical lab results to acknowledge/);assert.match(html,/Act now/);
- assert.match(html,/OPD-3/);assert.match(html,/Co-sign/);assert.match(html,/LAP-CHOLE/);assert.match(html,/Readiness not confirmed/);
- const med=html.slice(html.indexOf('data-doctor-panel="orders"'));
- assert.match(med.slice(0,600),/data-phase="unavailable"/);assert.doesNotMatch(med.slice(0,600),/Nothing waiting/);
- assert.match(html,/data-doctor-panel="referrals" data-phase="empty"/);
+ // 2026-12-08: the patient lists are tabs of one card; only the open tab's rows are rendered (the surgeon test below opens the
+ // theatre list). Each closed tab shows its count, and a list that could not be read shows no count rather than a zero.
+ assert.match(html,/Co-sign/);
+ const tab=key=>{const at=html.indexOf('id="doctor-tab-'+key+'"');return at<0?"":html.slice(at,html.indexOf("</button>",at));};
+ assert.match(tab("clinic"),/<span class="tabCount">1<\/span>/);assert.match(tab("theatre"),/<span class="tabCount">1<\/span>/);
+ assert.ok(tab("orders"),"the orders tab is offered");assert.doesNotMatch(tab("orders"),/tabCount/,"an unread list never reads as zero");
+ assert.match(tab("referrals"),/<span class="tabCount">0<\/span>/);assert.doesNotMatch(html,/Nothing waiting/);
  assert.doesNotMatch(html,/data-doctor-panel="triage"/,"a module the session cannot open has no panel");
  const hrefs=[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
- assert.ok(hrefs.length>10);for(const h of hrefs)assert.ok([...routes.values()].includes(h),h);
+ // Rows open their canonical screen with the patient and encounter as context (opaque identifiers, no names); the path is canonical.
+ assert.ok(hrefs.length>10);for(const h of hrefs)assert.ok([...routes.values()].includes(h.split("?")[0]),h);
  assert.match(html,/href="\/workforce\/clinical-notes\/note-editor"[^>]*>.*?New note/,"new note quick action");
  assert.match(html,/New order/);
  assert.match(html,/No medical record number scheme|no medical record number scheme/);
@@ -201,7 +205,8 @@ test("the workforce home switches to the doctor dashboard only for clinician are
  const doctor=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M05",state:STATE}));
  assert.match(doctor,/data-doctor-dashboard/);assert.doesNotMatch(doctor,/data-role-dashboard/);
  const lab=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M28",state:STATE}));
- assert.doesNotMatch(lab,/data-doctor-dashboard/);assert.match(lab,/data-role-dashboard/);
+ // M28 now has its own main worklist on the generic role home (FallbackRoleWidgets), so the generic home marker is checked.
+ assert.doesNotMatch(lab,/data-doctor-dashboard/);assert.match(lab,/data-role-home/);
 });
 
 test("doctor styles use tokens only: no hex colours, shadows, gradients or text under 20px",()=>{

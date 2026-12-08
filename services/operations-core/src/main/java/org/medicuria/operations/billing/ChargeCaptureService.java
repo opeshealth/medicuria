@@ -94,10 +94,14 @@ public class ChargeCaptureService {
  // ------------------------------------------------------------------ display names, for patients with billing items only
  public List<UUID> patientsNeedingNames(UUID cell,UUID facility,int max){
   OperationWorkflow.Actor a=principal(cell,facility);
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT p.patient_ref FROM (SELECT patient_ref FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND status='OPEN' "+
+  return core.scoped(a,()->{
+   // Governed M19 setting patient_name_refresh_minutes (default 15).
+   long refresh=org.medicuria.operations.FacilitySettings.number(core.jdbc,cell,facility,"M19","patient_name_refresh_minutes");
+   return core.jdbc.queryForList("SELECT p.patient_ref FROM (SELECT patient_ref FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND status='OPEN' "+
    "UNION SELECT patient_ref FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND status='UNPRICED') p "+
    "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=? AND l.facility_id=? AND l.patient_ref=p.patient_ref "+
-   "WHERE l.patient_ref IS NULL OR l.refreshed_at<clock_timestamp()-interval '15 minutes' ORDER BY l.refreshed_at NULLS FIRST LIMIT ?",UUID.class,cell,facility,cell,facility,cell,facility,max));
+   "WHERE l.patient_ref IS NULL OR l.refreshed_at<clock_timestamp()-make_interval(mins=>?) ORDER BY l.refreshed_at NULLS FIRST LIMIT ?",UUID.class,cell,facility,cell,facility,cell,facility,(int)refresh,max);
+  });
  }
  public void label(UUID cell,UUID facility,UUID patient,String name){
   OperationWorkflow.Actor a=principal(cell,facility);
@@ -123,6 +127,23 @@ public class ChargeCaptureService {
    "WHERE c.cell_id=? AND c.facility_id=? AND c.status IN('CALCULATED','POSTED')",
    "SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",c.description,c.quantity,c.currency,(c.net_minor+c.tax_minor) AS \"amountMinor\",c.status,c.created_at AS \"createdAt\" ",
    "ORDER BY c.created_at,c.charge_id");
+ }
+ /**
+  * What each OPEN account still owes, for the patient folios: charges not yet on an invoice ("unbilled") and the patient share still due on
+  * ISSUED invoices ("billed due"). {@code unclearedOnly} keeps the accounts with something owed. M19 does not know admissions, wards or beds,
+  * so no admission state is reported here.
+  */
+ public Map<String,Object> patientDebt(OperationWorkflow.Actor a,boolean unclearedOnly,int offset,int limit){
+  String c="WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id ";
+  return page(a,offset,limit,"PATIENT_DEBT",
+   "FROM medicuria_operations.m19_accounts a CROSS JOIN LATERAL (SELECT "+
+    "(SELECT COALESCE(sum(x.net_minor+x.tax_minor),0) FROM medicuria_operations.m19_charges x "+c+"AND x.status IN('CALCULATED','POSTED')) AS wip,"+
+    "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor),0) FROM medicuria_operations.m19_invoices x "+c+"AND x.status='ISSUED') AS due) d "+
+   NAME_JOIN.formatted("a")+
+   "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'"+(unclearedOnly?" AND d.wip+d.due>0":""),
+   "SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",a.encounter_ref AS \"encounterRef\",a.currency,a.created_at AS \"openedAt\","+
+   "d.wip AS \"unbilledWipMinor\",d.due AS \"billedDueMinor\",(d.wip+d.due) AS \"outstandingDebtMinor\",(d.wip+d.due=0) AS cleared ",
+   "ORDER BY (d.wip+d.due) DESC,a.created_at,a.account_id");
  }
  /** Services that could not be priced. */
  public Map<String,Object> unpriced(OperationWorkflow.Actor a,int offset,int limit){

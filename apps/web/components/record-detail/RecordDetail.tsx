@@ -1,0 +1,187 @@
+"use client";
+/**
+ * Shared frame of the one-record pages: a way back to the list, one h1, the record's own facts as the service returned them,
+ * its history when the service keeps one, and links to related work. Reads go only through the authenticated same-origin
+ * proxies; the reference is checked before any read; nothing about the record is written to the address bar beyond the record
+ * page itself, to browser storage or to logs. Each failure has its own wording: not found, not permitted, signed out,
+ * switched off, not set up, offline and unavailable.
+ */
+import Link from "next/link";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {ArrowLeft,ExternalLink,FolderOpen} from "lucide-react";
+import {Panel,PatientBanner,StateMessage} from "../dashboards/kit";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {recordNumber} from "../../lib/registry/patient-search";
+import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {setPatientHandoff} from "../encounters/patient-handoff";
+import {useStaffNames} from "../notes/use-staff-names";
+import {RECORD_PAGES,validRecordId,type RecordKind} from "./detail-routes.mjs";
+import {DETAIL_TEXT,type DetailText,type Lang} from "./record-detail-text";
+import css from "./record-detail.module.css";
+
+export type Row=Record<string,unknown>;
+export const s=(v:unknown)=>v==null?"":String(v);
+export const rows=(v:unknown):Row[]=>Array.isArray(v)?v.filter((x):x is Row=>!!x&&typeof x==="object"):[];
+export type Failure="notfound"|"denied"|"signin"|"off"|"setup"|"offline"|"unavailable";
+export type Read<T>={ok:true;data:T}|{ok:false;failure:Failure};
+
+/** The plain reason a read failed, from the HTTP status and the error word the proxy returned. */
+export function failureOf(status:number,code:string):Failure{
+ if(status===0&&code==="offline")return "offline";
+ if(status===401)return "signin";
+ if(status===403)return "denied";
+ if(status===404)return "notfound";
+ if(code==="module_not_authorized")return "off";
+ if(status===422||code==="cell_not_integrated"||/(_not_configured|_not_deployed)$/.test(code))return "setup";
+ return "unavailable";
+}
+
+/** One same-origin GET through an allow-listed proxy. The path is built by the caller from a reference already checked. */
+export async function readJson<T>(path:string):Promise<Read<T>>{
+ if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,failure:"offline"};
+ try{
+  const res=await fetch(path,{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"});
+  let body:unknown=null;
+  try{body=await res.json();}catch{return {ok:false,failure:res.ok?"unavailable":failureOf(res.status,"")};}
+  if(res.ok)return {ok:true,data:body as T};
+  const err=body as {error?:unknown;code?:unknown}|null;
+  const code=typeof err?.code==="string"?err.code:typeof err?.error==="string"?err.error:"";
+  return {ok:false,failure:failureOf(res.status,code)};
+ }catch{return {ok:false,failure:"unavailable"};}
+}
+
+/** Reads one record when the page opens. The reference is checked first: a malformed one is "not found" and nothing is fetched. */
+export function useRecord<T>(id:string,load:(id:string)=>Promise<Read<T>>){
+ const [state,setState]=useState<{kind:"loading"}|{kind:"ready";data:T}|{kind:"failed";failure:Failure}>({kind:"loading"});
+ const ticket=useRef(0);
+ const reload=useCallback(async()=>{
+  const mine=++ticket.current;
+  if(!validRecordId(id)){setState({kind:"failed",failure:"notfound"});return;}
+  setState(previous=>previous.kind==="ready"?previous:{kind:"loading"});
+  const r=await load(id.toLowerCase());
+  if(mine!==ticket.current)return;
+  setState(r.ok?{kind:"ready",data:r.data}:{kind:"failed",failure:r.failure});
+ },[id,load]);
+ useEffect(()=>{void reload();return()=>{ticket.current++;};},[reload]);
+ return {state,reload};
+}
+
+/** A part of the record read separately (its history, its lines). A failed part says so and never hides the rest. */
+export function usePart<T>(enabled:boolean,load:()=>Promise<Read<T>>){
+ const [part,setPart]=useState<{kind:"loading"}|{kind:"ready";data:T}|{kind:"failed";failure:Failure}>({kind:"loading"});
+ useEffect(()=>{
+  if(!enabled)return;
+  let live=true;
+  void load().then(r=>{if(live)setPart(r.ok?{kind:"ready",data:r.data}:{kind:"failed",failure:r.failure});});
+  return()=>{live=false;};
+ },[enabled,load]);
+ return part;
+}
+
+export function useDetailText():{lang:Lang;t:DetailText}{
+ useFacilityProfile();
+ const [lang]=useShellLanguage();
+ return {lang,t:DETAIL_TEXT[lang]};
+}
+
+/** A date and time in the hospital's zone and format, or "Not recorded". */
+export function useWhen(){
+ const {t}=useDetailText();
+ return useCallback((v:unknown)=>{const text=s(v);return text&&Number.isFinite(Date.parse(text))?showTime(text):t.notRecorded;},[t]);
+}
+
+/** Staff are shown by name from the practitioner list; a person not on that list is "Staff member", never a reference. */
+export function useWho(){
+ const {t}=useDetailText();
+ const staff=useStaffNames();
+ const byId=useMemo(()=>new Map(staff.people.map(p=>[p.practitionerId.toLowerCase(),p.displayName])),[staff.people]);
+ return useCallback((v:unknown)=>{const id=s(v).toLowerCase();return id?byId.get(id)??t.staffMember:t.notRecorded;},[byId,t]);
+}
+
+const FAILURE_TEXT:Record<Failure,[keyof DetailText,keyof DetailText,"error"|"denied"|"login"|"unavailable"]>={
+ notfound:["notFoundTitle","notFound","error"],denied:["deniedTitle","denied","denied"],signin:["signinTitle","signin","login"],
+ off:["offTitle","off","unavailable"],setup:["setupTitle","setup","unavailable"],offline:["offlineTitle","offline","unavailable"],unavailable:["unavailableTitle","unavailable","unavailable"],
+};
+export function FailureMessage({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
+ const {lang,t}=useDetailText();
+ const [title,body,kind]=FAILURE_TEXT[failure];
+ const retry=failure==="unavailable"||failure==="offline";
+ return <StateMessage kind={kind} title={t[title]} message={t[body]} lang={lang} onRetry={retry?onRetry:undefined} retryLabel={t.retry}
+  action={failure==="signin"?<Link className="button-secondary" href="/login"><ExternalLink aria-hidden="true"/>{lang==="fr"?"Se connecter":"Sign in"}</Link>:undefined}/>;
+}
+
+/** The page frame. `kind` names the record so the way back goes to the list it is opened from. */
+export function RecordPage({kind,title,lead,state,onRetry,actions,children}:{
+ kind:RecordKind;title:string;lead?:string;state:{kind:"loading"}|{kind:"ready"}|{kind:"failed";failure:Failure};onRetry:()=>void;actions?:ReactNode;children?:ReactNode;
+}){
+ const {lang,t}=useDetailText();
+ const list=RECORD_PAGES[kind].list;
+ return <article className={css.page} lang={lang} data-record-kind={kind}>
+  <Link className={"button-quiet "+css.back} href={screenPath(list)}><ArrowLeft aria-hidden="true"/>{t.backTo} {screenLabel(list,lang).toLowerCase()}</Link>
+  <header className={css.head}>
+   <div><h1>{title}</h1>{lead&&<p className={css.lead}>{lead}</p>}</div>
+   {state.kind==="ready"&&actions&&<div className={css.actions}>{actions}</div>}
+  </header>
+  <div aria-live="polite">
+   {state.kind==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
+   {state.kind==="failed"&&<FailureMessage failure={state.failure} onRetry={onRetry}/>}
+  </div>
+  {state.kind==="ready"&&children}
+ </article>;
+}
+
+export type Fact={label:string;value:ReactNode;hidden?:boolean};
+/** The record's fields. An empty value reads "Not recorded"; nothing is made up. */
+export function Facts({title,facts}:{title?:string;facts:Fact[]}){
+ const {t}=useDetailText();
+ const shown=facts.filter(f=>!f.hidden);
+ return <Panel title={title??t.summary}>
+  <dl className={css.facts}>{shown.map(f=><div key={f.label}><dt>{f.label}</dt><dd>{f.value===""||f.value==null?<span className={css.empty}>{t.notRecorded}</span>:f.value}</dd></div>)}</dl>
+ </Panel>;
+}
+
+export type TimelineEvent={key:string;at:unknown;title:string;detail?:string};
+/** The record's history, oldest first, as the service recorded it. */
+export function Timeline({title,events,state,onRetry}:{title?:string;events:TimelineEvent[];state?:{kind:"loading"}|{kind:"failed";failure:Failure};onRetry?:()=>void}){
+ const {lang,t}=useDetailText();
+ const when=useWhen();
+ const sorted=[...events].sort((a,b)=>(Date.parse(s(a.at))||0)-(Date.parse(s(b.at))||0));
+ return <Panel title={title??t.history}>
+  {state?.kind==="loading"?<StateMessage kind="loading" message={t.loading} lang={lang}/>
+   :state?.kind==="failed"?<StateMessage kind="unavailable" message={t.sectionFailed} lang={lang} onRetry={onRetry} retryLabel={t.retry}/>
+   :!sorted.length?<StateMessage kind="empty" message={t.noHistory} lang={lang}/>
+   :<ol className={css.timeline}>{sorted.map(e=><li key={e.key}><time dateTime={s(e.at)||undefined}>{when(e.at)}</time><div><strong>{e.title}</strong>{e.detail&&<p>{e.detail}</p>}</div></li>)}</ol>}
+ </Panel>;
+}
+
+/** The patient of the record: name, age, record number and allergy flag, with the chart one click away (carried in memory, not in the address). */
+export function RecordPatient({patientId,detail}:{patientId:unknown;detail?:string}){
+ const {lang,t}=useDetailText();
+ const id=s(patientId).toLowerCase(),known=validRecordId(id);
+ const who=usePatientIdentities(known?[id]:[]);
+ const allergy=usePatientAllergyStatus(known?id:null,lang);
+ if(!known)return null;
+ return <PatientBanner name={patientLabel(who[id],lang)} identifier={recordNumber(id)} demographics={detail} allergy={allergy} lang={lang}
+  action={<Link className="button-secondary" href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(id)}><FolderOpen aria-hidden="true"/>{t.openChart}</Link>}/>;
+}
+
+export type RelatedLink={href:string;label:string;onClick?:()=>void};
+/** Related work: the source list and other records this one points to. */
+export function Related({links}:{links:RelatedLink[]}){
+ const {t}=useDetailText();
+ if(!links.length)return null;
+ return <Panel title={t.related}>
+  <ul className={css.links}>{links.map(l=><li key={l.href+l.label}><Link className={css.link} href={l.href} onClick={l.onClick}><ExternalLink aria-hidden="true"/>{l.label}</Link></li>)}</ul>
+ </Panel>;
+}
+
+/** A link from a list row to the record's own page. */
+export function RecordLink({href,label}:{href:string|null;label:string}){
+ if(!href)return null;
+ return <Link className="button-quiet" href={href}><ExternalLink aria-hidden="true"/>{label}</Link>;
+}
+
+export {css as detailCss};

@@ -15,12 +15,12 @@ const layout=read("apps/web/app/documents/DocumentRenderer.tsx");
 const styles=read("apps/web/app/documents/document-print.css");
 const list=read("apps/web/app/documents/DocumentCatalog.tsx");
 
-test("304 distinct documented template IDs in all forty modules",()=>{
- assert.equal(docs.length,304);
- assert.equal(new Set(docs.map(x=>x.id)).size,304);
+test("307 distinct documented template IDs in all forty modules",()=>{
+ assert.equal(docs.length,307);
+ assert.equal(new Set(docs.map(x=>x.id)).size,307);
  assert.equal(new Set(docs.map(x=>x.module)).size,40);
  assert.equal(manifest.summary.canonical,18);
- assert.equal(manifest.summary.extensions,286);
+ assert.equal(manifest.summary.extensions,289);
  for(const [code,label] of Object.entries(manifest.canonicalP01toP18)){
   const match=docs.filter(x=>x.id===code);
   assert.equal(match.length,1,code);
@@ -38,10 +38,11 @@ test("each template has full field sets, safe access and no clinical release",()
   assert.ok(resolved.sections.every(s=>s.fields.length>=4),doc.id);
   assert.ok(resolved.sections.flatMap(s=>s.fields).every(f=>f.recordValue===false),doc.id);
   assert.equal(doc.release.mode,"SAMPLE_ONLY");
-  assert.equal(doc.release.legal,"UNREVIEWED");
-  assert.equal(doc.release.signatures,"UNVERIFIED");
+  // Release wording follows the runtime constant DOCUMENT_RELEASE (apps/web/app/documents/document-runtime.mjs): NOT_AUTHORIZED, NOT_LEGALLY_VALID, POLICY_PENDING. It is as closed as the earlier UNREVIEWED/UNVERIFIED/POLICY_REQUIRED wording; nothing is released.
+  assert.equal(doc.release.legal,"NOT_AUTHORIZED");
+  assert.equal(doc.release.signatures,"NOT_LEGALLY_VALID");
   assert.equal(doc.release.dataSource,"NO_LIVE_DATA");
-  assert.equal(doc.release.retention,"POLICY_REQUIRED");
+  assert.equal(doc.release.retention,"POLICY_PENDING");
   assert.equal(doc.release.authorization,"SERVER_REQUIRED");
   assert.equal(doc.integrity.requiresAudit,true);
   assert.equal(doc.integrity.requiresVersion,true);
@@ -109,4 +110,9 @@ test("template search, module/media filters, canonical filter and list navigatio
  }
  assert.ok(read("apps/web/app/documents/[templateId]/page.tsx").includes("generateStaticParams"));
  assert.ok(read("apps/web/app/documents/page.tsx").includes("DocumentCatalog"));
+});
+test("I18N-04: a template's catalogue French title is shown first in French",()=>{
+ assert.match(layout,/template\.titleFr\?\.trim\(\)\|\|frenchText\(template\.title\)/);
+ assert.match(layout,/lang==="fr"&&titleFr\?titleFr:<PrintText text=\{template\.title\}/);
+ assert.match(layout,/<PrintMark id=\{template\.id\} title=\{template\.title\} titleFr=\{titleFr\}/);
 });

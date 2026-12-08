@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -7,7 +8,7 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowRightLeft,BedDouble,Check,ClipboardCheck,ClipboardPlus,LogIn,Play,RefreshCw,Send,ShieldCheck,UserCheck,X,type LucideIcon} from "lucide-react";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
-import {csrfHeader,uuid} from "../../lib/clinical-bff";
+import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
 import {BedPicker,WardPicker} from "../shared-pickers/pickers";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import workspace from "./encounter-workspace.module.css";
@@ -34,7 +35,11 @@ const dict={
   transferTitle:"Transfer",transferNote:"One person requests the transfer to a ward; a different person accepts it.",destWard:"Destination ward",needWardDest:"Choose a destination ward.",requestTransfer:"Request transfer",acceptTransfer:"Accept transfer",cancelTransfer:"Cancel transfer",recordTransfer:"Record completed transfer",
   planTitle:"Discharge plan",plan:"Discharge plan",needPlan:"Enter the discharge plan.",submitPlan:"Submit discharge plan",planNote:"The plan is saved as you write it. The patient needs a responsible clinician and must not be on leave.",
   authTitle:"Discharge authorization",authority:"Authorized by (name and title)",needAuthority:"Enter who authorizes the discharge.",authorize:"Authorize discharge",needPlanned2:"Only possible after a discharge plan has been submitted.",authNote:"Authorizing ends the visit: the patient is discharged.",
-  journey:"Discharge steps",confirmLeave:"Changing patient will clear what you entered here. Continue?",confirmTitle:"Authorize discharge"},
+  journey:"Discharge steps",confirmLeave:"Changing patient will clear what you entered here. Continue?",confirmTitle:"Authorize discharge",
+  alreadyRequested:"An admission has already been requested for this visit.",noAdmissionRequest:"No admission request is waiting for approval.",alreadyApproved:"This admission is already approved.",needApproved:"Possible only after the admission is approved.",bedAlready:"A bed is already proposed for this visit.",
+  transferPending:"A transfer is already requested for this visit.",noTransfer:"No transfer is requested for this visit.",alreadyAccepted:"This transfer is already accepted.",needAccepted:"Possible only after the transfer is accepted.",
+  pendingAdmission:"Admission requested, waiting for approval by a different person.",approvedAdmission:"Admission approved.",pendingTransfer:"Transfer to {w} requested, waiting for acceptance.",acceptedTransfer:"Transfer to {w} accepted, waiting to be recorded.",recordedWard:"Last recorded transfer: {w}.",
+  unknownWard:"ward not found in the ward list",confirmApprove:"Approve the admission for this visit? You must not be the person who requested it.",confirmAccept:"Accept the transfer of this patient to {w}?",confirmCancel:"Cancel the requested transfer to {w}?",confirmRecord:"Record that the patient has moved to {w}?"},
  fr:{language:"Langue",refresh:"Actualiser",stage:"État de la consultation",loading:"Ouverture de la consultation.",saving:"Enregistrement.",done:"Enregistré.",
   signin:"Votre session est terminée. Reconnectez-vous pour continuer.",denied:"Cette consultation n’est pas dans vos soins, ou votre rôle ne permet pas cette action.",conflict:"Cette étape n’est pas possible à ce stade de la consultation, ou quelqu’un vient de la modifier. Actualisez et vérifiez.",invalid:"Vérifiez votre saisie.",
   unavailable:"Le résultat n’a pas pu être confirmé. Votre saisie est conservée. Actualisez la consultation avant de poursuivre.",
@@ -46,14 +51,37 @@ const dict={
   transferTitle:"Transfert",transferNote:"Une personne demande le transfert vers un service ; une autre personne l’accepte.",destWard:"Service de destination",needWardDest:"Choisissez un service de destination.",requestTransfer:"Demander le transfert",acceptTransfer:"Accepter le transfert",cancelTransfer:"Annuler le transfert",recordTransfer:"Enregistrer le transfert effectué",
   planTitle:"Plan de sortie",plan:"Plan de sortie",needPlan:"Saisissez le plan de sortie.",submitPlan:"Soumettre le plan de sortie",planNote:"Le plan est enregistré tel que vous l’écrivez. Le patient doit avoir un clinicien responsable et ne pas être en permission.",
   authTitle:"Autorisation de sortie",authority:"Autorisée par (nom et fonction)",needAuthority:"Indiquez qui autorise la sortie.",authorize:"Autoriser la sortie",needPlanned2:"Possible uniquement après la soumission d’un plan de sortie.",authNote:"L’autorisation met fin à la consultation : le patient sort.",
-  journey:"Étapes de la sortie",confirmLeave:"Changer de patient effacera votre saisie sur cet écran. Continuer ?",confirmTitle:"Autoriser la sortie"}
+  journey:"Étapes de la sortie",confirmLeave:"Changer de patient effacera votre saisie sur cet écran. Continuer ?",confirmTitle:"Autoriser la sortie",
+  alreadyRequested:"Une admission a déjà été demandée pour cette consultation.",noAdmissionRequest:"Aucune demande d’admission n’attend d’approbation.",alreadyApproved:"Cette admission est déjà approuvée.",needApproved:"Possible uniquement après l’approbation de l’admission.",bedAlready:"Un lit est déjà proposé pour cette consultation.",
+  transferPending:"Un transfert est déjà demandé pour cette consultation.",noTransfer:"Aucun transfert n’est demandé pour cette consultation.",alreadyAccepted:"Ce transfert est déjà accepté.",needAccepted:"Possible uniquement après l’acceptation du transfert.",
+  pendingAdmission:"Admission demandée, en attente d’approbation par une autre personne.",approvedAdmission:"Admission approuvée.",pendingTransfer:"Transfert vers {w} demandé, en attente d’acceptation.",acceptedTransfer:"Transfert vers {w} accepté, en attente d’enregistrement.",recordedWard:"Dernier transfert enregistré : {w}.",
+  unknownWard:"service absent de la liste des services",confirmApprove:"Approuver l’admission pour cette consultation ? Vous ne devez pas être la personne qui l’a demandée.",confirmAccept:"Accepter le transfert de ce patient vers {w} ?",confirmCancel:"Annuler le transfert demandé vers {w} ?",confirmRecord:"Enregistrer que le patient a rejoint {w} ?"}
 } as const;
 type Dict=(typeof dict)[Locale];
+
+type Adt={admissionRequested:boolean;admissionApproved:boolean;bedProposed:boolean;transferRequested:boolean;transferAccepted:boolean;transferDestination:string|null;recordedTransferWard:string|null};
+const readAdt=(d:Record<string,unknown>):Adt|null=>{
+ const b=(k:string)=>typeof d[k]==="boolean"?d[k] as boolean:null;
+ const flags=[b("admissionRequested"),b("admissionApproved"),b("bedProposed"),b("transferRequested"),b("transferAccepted")];
+ if(flags.some(f=>f===null))return null;
+ const id=(k:string)=>typeof d[k]==="string"&&uuid.test(d[k] as string)?(d[k] as string):null;
+ return {admissionRequested:flags[0]!,admissionApproved:flags[1]!,bedProposed:flags[2]!,transferRequested:flags[3]!,transferAccepted:flags[4]!,transferDestination:id("transferDestination"),recordedTransferWard:id("recordedTransferWard")};
+};
+/** Ward names for showing a destination ward: the stored identifier is never shown to staff. */
+function useWardNames(){
+ const [wards,setWards]=useState<Record<string,string>|null>(null);
+ useEffect(()=>{let live=true;void bff<{wards:{wardId:string;ward:string;name:string}[]}>("beds","GET","occupancy").then(r=>{
+  if(live&&r.ok&&Array.isArray(r.data.wards))setWards(Object.fromEntries(r.data.wards.map(w=>[w.wardId,w.name&&w.name!==w.ward?w.ward+" · "+w.name:w.ward])));});
+  return()=>{live=false;};},[]);
+ return wards;
+}
 
 type EmbeddedEncounter={initialContext?:EncounterContext|null;externalBusy?:boolean;onBusyChange?:(busy:boolean)=>void;onCommandComplete?:()=>void;onAccessDenied?:()=>void};
 function useEncounter(options:EmbeddedEncounter={}){
  const [patient,assignPatient]=useState(""),[encounter,assignEncounter]=useState("");
  const [revision,setRevision]=useState<number|null>(null),[stage,setStage]=useState("");
+ /** ADT workflow flags from the summary (null when the cell does not report them: the server still enforces every step). */
+ const [adt,setAdt]=useState<Adt|null>(null);
  const [phase,setPhase]=useState<Phase>("idle"),[detail,setDetail]=useState("");
  const [loadedFor,setLoadedFor]=useState("");const [autoLoad,setAutoLoad]=useState(false);
  const epoch=useRef(0),pending=useRef(false),scope=useRef({patient,encounter});scope.current={patient,encounter};
@@ -63,19 +91,19 @@ function useEncounter(options:EmbeddedEncounter={}){
  const suppliedCurrent=options.initialContext===undefined||!!options.initialContext&&options.initialContext.patient===patient&&options.initialContext.encounter===encounter;
  const base="/api/clinical/longitudinal/"+patient.toLowerCase()+"/"+encounter.toLowerCase();
  const failure=(status:number):Phase=>status===401?"signin":status===403||status===404?"denied":status===409?"conflict":status===400?"invalid":"unavailable";
- const clear=()=>{epoch.current++;setRevision(null);setStage("");setLoadedFor("");setDetail("");setPhase("idle");retry.current=null;minimumRevision.current=0;};
+ const clear=()=>{epoch.current++;setRevision(null);setStage("");setAdt(null);setLoadedFor("");setDetail("");setPhase("idle");retry.current=null;minimumRevision.current=0;};
  const change=(next:{patient:string;encounter:string})=>{if(pending.current)return;void Promise.resolve(guard.current()).then(ok=>{if(!ok||pending.current)return;clear();scope.current=next;assignPatient(next.patient);assignEncounter(next.encounter);setAutoLoad(uuid.test(next.patient)&&uuid.test(next.encounter));});};
  const scrub=(status:number)=>{clear();scope.current={patient:"",encounter:""};assignPatient("");assignEncounter("");setPhase(failure(status));options.onAccessDenied?.();};
  useEffect(()=>{handed.current=options.initialContext===undefined?(takeHandedPatient()??handed.current):options.initialContext;clear();if(!handed.current){scope.current={patient:"",encounter:""};assignPatient("");assignEncounter("");}if(handed.current){const value=handed.current;scope.current=value;assignPatient(value.patient);assignEncounter(value.encounter);setAutoLoad(true);}return()=>{epoch.current++;};},[options.initialContext]);
  const read=useCallback(async():Promise<boolean>=>{
-  const request=++epoch.current,original={patient,encounter};setRevision(null);setStage("");setLoadedFor("");
+  const request=++epoch.current,original={patient,encounter};setRevision(null);setStage("");setAdt(null);setLoadedFor("");
   const current=()=>request===epoch.current&&scope.current.patient===original.patient&&scope.current.encounter===original.encounter;
   const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error"});
   if(!current())return false;
   if(r.status!==200){if([401,403,404].includes(r.status))scrub(r.status);else setPhase(failure(r.status));return false;}
   const j=await r.json();if(!current())return false;
   if(j.patientId!==patient||j.encounterId!==encounter||!Number.isSafeInteger(j.data?.revision)||j.data.revision<minimumRevision.current||typeof j.data?.stage!=="string"){setPhase("unavailable");return false;}
-  setRevision(j.data.revision);setStage(j.data.stage);setLoadedFor(patient+"/"+encounter);minimumRevision.current=0;handed.current=null;return true;
+  setRevision(j.data.revision);setStage(j.data.stage);setAdt(readAdt(j.data));setLoadedFor(patient+"/"+encounter);minimumRevision.current=0;handed.current=null;return true;
  },[base,patient,encounter]);
  const load=useCallback(async()=>{
   if(pending.current)return;if(!ids){setPhase("invalid");return;}
@@ -85,7 +113,7 @@ function useEncounter(options:EmbeddedEncounter={}){
  const command=useCallback(async(route:"encounter-commands"|"adt-commands",operation:string,inputs:Record<string,string>)=>{
   if(!suppliedCurrent||options.externalBusy||pending.current||revision===null||loadedFor!==scopeKey||scope.current.patient!==patient||scope.current.encounter!==encounter)return;
   const request=++epoch.current,original={patient,encounter};const current=()=>request===epoch.current&&scope.current.patient===original.patient&&scope.current.encounter===original.encounter;
-  const key=JSON.stringify({patient,encounter,route,operation,inputs,revision});if(retry.current?.key!==key)retry.current={key,commandId:crypto.randomUUID()};
+  const key=JSON.stringify({patient,encounter,route,operation,inputs,revision});if(retry.current?.key!==key)retry.current={key,commandId:uuidV4()};
   pending.current=true;setPhase("saving");setDetail("");
   try{
    const r=await fetch(base+"/"+route,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:retry.current.commandId,expectedRevision:revision,operation,inputs})});
@@ -103,7 +131,7 @@ function useEncounter(options:EmbeddedEncounter={}){
   options.onBusyChange?.(phase==="loading"||phase==="saving");
   return ()=>options.onBusyChange?.(false);
  },[phase,options.onBusyChange]);
- return {patient,encounter,change,revision:loadedFor===scopeKey&&suppliedCurrent?revision:null,stage,phase,detail,load,command,guard,scopeKey,busy:!!options.externalBusy||phase==="loading"||phase==="saving"};
+ return {patient,encounter,change,revision:loadedFor===scopeKey&&suppliedCurrent?revision:null,stage,adt:loadedFor===scopeKey?adt:null,phase,detail,load,command,guard,scopeKey,busy:!!options.externalBusy||phase==="loading"||phase==="saving"};
 }
 
 type Encounter=ReturnType<typeof useEncounter>;
@@ -153,14 +181,15 @@ e.guard.current=()=>!(reason||bed||ward||clinician)||confirmAccessible(t.confirm
   <Context lang={lang} e={e} t={t} prefix="ad"/>
   <p className="form-note">{t.makerChecker}</p>
   <div className={styles.panel}><h2>{t.admissionTitle}</h2>
+   {e.adt?.admissionRequested&&<p role="status">{e.adt.admissionApproved?t.approvedAdmission:t.pendingAdmission}</p>}
    <fieldset disabled={e.busy} className="form-section" data-columns={2}><legend className="visually-hidden">{t.admissionTitle}</legend>
     <Field lang={lang} label={t.reason} wide><input id="ad-reason" value={reason} maxLength={1000} autoComplete="off" onChange={v=>setReason(v.target.value)}/></Field>
     <WardPicker id="ad-ward" lang={lang} value={ward} onChange={v=>{setWard(v);setBed("");}}/><BedPicker id="ad-bed" lang={lang} ward={ward} value={bed} onChange={setBed}/>
    </fieldset>
    <div className={styles.actions}>
-    <Action icon={ClipboardPlus} id="ad-request" label={t.request} reason={active||(reason.trim()?"":t.needReason)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_admission",{reason:reason.trim()})}/>
-    <Action secondary icon={Check} id="ad-approve" label={t.approve} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.approve_admission",{})}/>
-    <Action secondary icon={BedDouble} id="ad-propose" label={t.propose} reason={active||(bed?"":t.needBed)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.propose_bed",{bedId:bed})}/>
+    <Action icon={ClipboardPlus} id="ad-request" label={t.request} reason={active||(e.adt?.admissionRequested?t.alreadyRequested:"")||(reason.trim()?"":t.needReason)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_admission",{reason:reason.trim()})}/>
+    <Action secondary icon={Check} id="ad-approve" label={t.approve} reason={active||(e.adt&&!e.adt.admissionRequested?t.noAdmissionRequest:"")||(e.adt?.admissionApproved?t.alreadyApproved:"")} busy={e.busy} onClick={()=>{void confirmAccessible(t.confirmApprove,lang,{title:t.approve,confirmLabel:t.approve}).then(ok=>{if(ok)void e.command("adt-commands","encounter.approve_admission",{});});}}/>
+    <Action secondary icon={BedDouble} id="ad-propose" label={t.propose} reason={active||(e.adt&&!e.adt.admissionApproved?t.needApproved:"")||(e.adt?.bedProposed?t.bedAlready:"")||(bed?"":t.needBed)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.propose_bed",{bedId:bed})}/>
    </div>
   </div>
   <div className={styles.panel}><h2>{t.clinicianTitle}</h2>
@@ -183,18 +212,24 @@ function WorkbenchHeader({t,lang,setLang,screen}:{t:Dict;lang:Locale;setLang:(v:
 export function TransferCommandsPanel({lang}:{lang:Locale}){
  const t=dict[lang],e=useEncounter();
  const [ward,setWard]=useState("");
+ const wards=useWardNames();
+ const wardName=(id:string|null|undefined)=>!id?"":wards?.[id]??t.unknownWard;
+ const dest=wardName(e.adt?.transferDestination);
+ const ask=(text:string,title:string,run:()=>void,tone:"primary"|"danger"="primary")=>{void confirmAccessible(text.split("{w}").join(dest||t.unknownWard),lang,{title,confirmLabel:title,tone}).then(ok=>{if(ok)run();});};
  e.guard.current=()=>!ward||confirmAccessible(t.confirmLeave,lang);
  useEffect(()=>{setWard("");},[e.scopeKey]);
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  return <section className={styles.panel} lang={lang} aria-label={t.transferTitle}><h2>{t.transferTitle}</h2>
   <p className="form-note">{t.transferNote}</p>
   <Context lang={lang} e={e} t={t} prefix="tf"/>
+  {e.adt?.transferRequested&&<p role="status">{(e.adt.transferAccepted?t.acceptedTransfer:t.pendingTransfer).split("{w}").join(dest||t.unknownWard)}</p>}
+  {e.adt&&!e.adt.transferRequested&&e.adt.recordedTransferWard&&<p className="form-note">{t.recordedWard.split("{w}").join(wardName(e.adt.recordedTransferWard))}</p>}
   <fieldset disabled={e.busy}><WardPicker id="tf-ward" lang={lang} label={t.destWard} value={ward} onChange={setWard}/></fieldset>
   <div className={styles.actions}>
-   <Action icon={ArrowRightLeft} id="tf-request" label={t.requestTransfer} reason={active||(ward?"":t.needWardDest)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_transfer",{destinationId:ward})}/>
-   <Action secondary icon={Check} id="tf-accept" label={t.acceptTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.accept_transfer",{})}/>
-   <Action secondary icon={X} id="tf-cancel" label={t.cancelTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.cancel_transfer",{})}/>
-   <Action secondary icon={ClipboardCheck} id="tf-record" label={t.recordTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.record_accepted_transfer",{})}/>
+   <Action icon={ArrowRightLeft} id="tf-request" label={t.requestTransfer} reason={active||(e.adt?.transferRequested?t.transferPending:"")||(ward?"":t.needWardDest)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_transfer",{destinationId:ward})}/>
+   <Action secondary icon={Check} id="tf-accept" label={t.acceptTransfer} reason={active||(e.adt&&!e.adt.transferRequested?t.noTransfer:"")||(e.adt?.transferAccepted?t.alreadyAccepted:"")} busy={e.busy} onClick={()=>ask(t.confirmAccept,t.acceptTransfer,()=>void e.command("adt-commands","encounter.accept_transfer",{}))}/>
+   <Action secondary icon={X} id="tf-cancel" label={t.cancelTransfer} reason={active||(e.adt&&!e.adt.transferRequested?t.noTransfer:"")} busy={e.busy} onClick={()=>ask(t.confirmCancel,t.cancelTransfer,()=>void e.command("adt-commands","encounter.cancel_transfer",{}),"danger")}/>
+   <Action secondary icon={ClipboardCheck} id="tf-record" label={t.recordTransfer} reason={active||(e.adt&&!e.adt.transferRequested?t.noTransfer:"")||(e.adt&&e.adt.transferRequested&&!e.adt.transferAccepted?t.needAccepted:"")} busy={e.busy} onClick={()=>ask(t.confirmRecord,t.recordTransfer,()=>void e.command("adt-commands","encounter.record_accepted_transfer",{}))}/>
   </div></section>;
 }
 

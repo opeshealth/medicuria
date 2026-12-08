@@ -47,7 +47,14 @@ public final class BillingApi {
  @GetMapping("/accounts/{id}") public Map<String,Object> account(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.accountDetail(actor(jwt),id(id));}
  @PostMapping("/accounts/{id}/close") public Map<String,Object> closeAccount(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.closeAccount(cmd(jwt,k),id(id));}
  @PostMapping("/charges") public Map<String,Object> capture(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.capture(cmd(jwt,k),body);}
- @PostMapping("/charges/{id}/discount") public Map<String,Object> discount(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.applyDiscount(cmd(jwt,k),id(id),body);}
+ @PostMapping("/charges/{id}/discount") public Map<String,Object> discount(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.requestDiscount(cmd(jwt,k),id(id),body);}
+ @PostMapping("/charges/{id}/discount/decision") public Map<String,Object> discountDecision(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.decideDiscount(cmd(jwt,k),id(id),body);}
+ @GetMapping("/worklists/discount-requests") public List<Map<String,Object>> discountRequests(@AuthenticationPrincipal Jwt jwt){return billing.pendingDiscounts(actor(jwt));}
+ /** The billing permissions the caller holds, so the screen offers only the pages and actions that person can use. The service still checks every action. */
+ @GetMapping("/me") public Map<String,Object> me(@AuthenticationPrincipal Jwt jwt){
+  OperationWorkflow.Actor a=actor(jwt);
+  return Map.of("permissions",a.permissions().stream().filter(p->p.startsWith("m19:")).sorted().toList());
+ }
  @PostMapping("/charges/{id}/post") public Map<String,Object> post(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.post(cmd(jwt,k),id(id),body==null?Map.of():body);}
  @PostMapping("/charges/{id}/reverse") public Map<String,Object> reverse(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.reverseCharge(cmd(jwt,k),id(id),body);}
 
@@ -55,6 +62,10 @@ public final class BillingApi {
  @org.springframework.beans.factory.annotation.Autowired private ChargeCaptureService worklists;
  @GetMapping("/worklists/unpaid") public Map<String,Object> unpaid(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpaid(actor(jwt),offset,limit);}
  @GetMapping("/worklists/uninvoiced") public Map<String,Object> uninvoiced(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.uninvoiced(actor(jwt),offset,limit);}
+ @GetMapping("/worklists/patient-debt") public Map<String,Object> patientDebt(@RequestParam(defaultValue="ALL") String kind,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){
+  if(!kind.equals("ALL")&&!kind.equals("UNCLEARED"))throw BillingException.bad("invalid_kind");
+  return worklists.patientDebt(actor(jwt),kind.equals("UNCLEARED"),offset,limit);
+ }
  @GetMapping("/worklists/unpriced") public Map<String,Object> unpriced(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpriced(actor(jwt),offset,limit);}
 
  // ---- invoices and disputes
@@ -70,8 +81,10 @@ public final class BillingApi {
  // ---- cashier
  @PostMapping("/shifts") public Map<String,Object> openShift(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.openShift(cmd(jwt,k),body);}
  @GetMapping("/shifts") public List<Map<String,Object>> shifts(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return cashier.shifts(actor(jwt),status);}
+ @PostMapping("/shifts/{id}/submit") public Map<String,Object> submitShift(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.submitShift(cmd(jwt,k),id(id),body==null?Map.of():body);}
  @PostMapping("/shifts/{id}/close") public Map<String,Object> closeShift(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.closeShift(cmd(jwt,k),id(id),body);}
  @PostMapping("/payments") public Map<String,Object> pay(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.pay(cmd(jwt,k),body);}
+ @PostMapping("/payments/batch") public Map<String,Object> payBatch(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.payBatch(cmd(jwt,k),body);}
  @GetMapping("/payments") public List<Map<String,Object>> payments(@RequestParam(required=false) String invoiceId,@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return cashier.payments(actor(jwt),invoiceId==null?null:id(invoiceId),status);}
  @GetMapping("/payments/{id}") public Map<String,Object> payment(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return cashier.payment(actor(jwt),id(id));}
  @PostMapping("/payments/{id}/lookup") public Map<String,Object> lookup(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.lookup(cmd(jwt,k),id(id));}
@@ -94,9 +107,12 @@ public final class BillingApi {
 
  // ---- ledger reads
  @GetMapping("/ledger/trial-balance") public List<Map<String,Object>> trialBalance(@AuthenticationPrincipal Jwt jwt){return billing.trialBalance(actor(jwt));}
- @GetMapping("/ledger/journals") public List<Map<String,Object>> journals(@RequestParam(required=false) String sourceType,@RequestParam(required=false) String sourceId,@AuthenticationPrincipal Jwt jwt){
-  return billing.journals(actor(jwt),sourceType,sourceId==null?null:id(sourceId));
+ @GetMapping("/ledger/journals") public List<Map<String,Object>> journals(@RequestParam(required=false) String sourceType,@RequestParam(required=false) String sourceId,
+   @RequestParam(required=false) String kind,@RequestParam(required=false) String accountCode,@AuthenticationPrincipal Jwt jwt){
+  return billing.journals(actor(jwt),sourceType,sourceId==null?null:id(sourceId),kind==null||kind.isBlank()?null:kind,accountCode==null||accountCode.isBlank()?null:accountCode);
  }
+ /** Staff check of a printed copy (document number and verification code), or the most recent copies when no number is given. */
+ @GetMapping("/verify") public Map<String,Object> verify(@RequestParam(required=false) String doc,@RequestParam(required=false) String sig,@AuthenticationPrincipal Jwt jwt){return print.verify(actor(jwt),doc,sig);}
 
  // ---- M20 ledger interface over HTTP (same operations as {@link BillingLedgerPort})
  @GetMapping("/ledger/invoices/{id}") public InvoiceView ledgerInvoice(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.invoice(actor(jwt),id(id));}

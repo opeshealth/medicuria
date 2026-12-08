@@ -155,7 +155,7 @@ test("every control is wired or disabled with a visible reason; no dead links", 
    assert.match(m[0], /type="button"|type=\{/, `${f}: button without type`);
    if (!/role="tab"/.test(m[0]) && !/aria-pressed/.test(m[0]) && f !== "ui.tsx") assert.match(m[0], /onClick=/, `${f}: button without handler: ${m[0].slice(0, 80)}`);
   }
-  for (const m of src.matchAll(/<ActionButton\b[^>]*?\/?>/gs)) assert.match(m[0], /onClick=/, `${f}: ActionButton without handler`);
+  for (const m of src.matchAll(/<ActionButton\b(?:[^>"]|"[^"]*"|\{[^}]*\})*?\/>/gs)) assert.match(m[0], /onClick=/, `${f}: ActionButton without handler`);
  }
  const ui = read("components/content/ui.tsx");
  assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
@@ -173,7 +173,9 @@ test("retire and expiry-sweep are allow-listed only as POST and have EN/FR text 
  }
  assert.ok(read("components/content/Approvals.tsx").includes("packages/${p.id}/retire"));
  assert.ok(read("components/content/Approvals.tsx").includes("ap.retireConfirm"));
- assert.ok(read("components/content/Activation.tsx").includes("window.confirm"));
+ // The sweep asks first through the shared confirmation dialog (useConfirmDialog, commit 9ae5c57f9), not window.confirm.
+ const act = read("components/content/Activation.tsx");
+ assert.match(act, /ask\(\{title:t\("ac\.sweep"\),message:t\("ac\.sweepConfirm"\)[^}]*\}\)\.then\(ok=>\{if\(ok\)void run\(\(\)=>call<[^>]*>\("POST","activations\/expiry-sweep"/);
 });
 
 test("governance of gated modules: documented routes only, no pre-filled approval, every refusal translated", () => {

@@ -37,3 +37,16 @@ export const STATUS_TONE: Record<string, "ok" | "warn" | "bad" | "info"> = {
  DRAFT: "info", CALCULATED: "info", OPEN: "info", ACTIVE: "ok", POSTED: "ok", INVOICED: "ok", ISSUED: "ok", SETTLED: "ok", CONFIRMED: "ok", APPROVED: "ok",
  INITIATED: "warn", UNKNOWN_PENDING_LOOKUP: "warn", REQUESTED: "warn", REVERSED: "bad", CANCELLED: "bad", FAILED: "bad", REJECTED: "bad", RETIRED: "bad", REVOKED: "bad", CLOSED: "info"
 };
+/**
+ * The name a hospital shows for a currency (facility setting "currency_display_names" of M19, edited in Setup and the admin panel):
+ * for example the code XAF shown as "FCFA". With no entry for the code, or before the setting is read, the ISO code itself is shown;
+ * no name is assumed.
+ */
+export function currencyDisplayName(settings: unknown, code: string, lang: "en" | "fr" = "en"): string {
+ const list = (settings as { settings?: { key?: string; value?: unknown }[] } | null)?.settings;
+ const row = Array.isArray(list) ? list.find(s => s?.key === "currency_display_names") : undefined;
+ const entries = Array.isArray(row?.value) ? row!.value as { code?: unknown; en?: unknown; fr?: unknown }[] : [];
+ const hit = entries.find(e => e && e.code === code);
+ const name = hit ? (lang === "fr" ? hit.fr : hit.en) : null;
+ return typeof name === "string" && name.trim() !== "" ? name.trim() : code;
+}

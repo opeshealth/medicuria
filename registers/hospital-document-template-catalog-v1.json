@@ -1,6 +1,81 @@
 {
   "version": "1.0",
-  "total": 304,
+  "total": 307,
+  "canonicalP01toP18": {
+    "P01": "Patient identity card",
+    "P02": "Appointment and preparation slip",
+    "P03": "Specimen collection label",
+    "P04": "Laboratory result report",
+    "P05": "Radiology report",
+    "P06": "Prescription",
+    "P07": "Medication administration record export",
+    "P08": "Discharge summary",
+    "P09": "Referral letter",
+    "P10": "Invoice",
+    "P11": "Payment receipt",
+    "P12": "Informed consent copy",
+    "P13": "Operative summary",
+    "P14": "Transfusion monitoring record",
+    "P15": "Purchase order",
+    "P16": "Goods received note",
+    "P17": "Decedent custody and release record",
+    "P18": "Audit event export manifest"
+  },
+  "summary": {
+    "count": 307,
+    "canonical": 18,
+    "extensions": 289,
+    "modules": 40,
+    "byModule": {
+      "M01": 7,
+      "M02": 7,
+      "M03": 7,
+      "M04": 9,
+      "M05": 7,
+      "M06": 7,
+      "M07": 5,
+      "M08": 8,
+      "M09": 7,
+      "M10": 7,
+      "M11": 13,
+      "M12": 8,
+      "M13": 9,
+      "M14": 9,
+      "M15": 11,
+      "M16": 6,
+      "M17": 23,
+      "M18": 6,
+      "M19": 9,
+      "M20": 7,
+      "M21": 7,
+      "M22": 7,
+      "M23": 7,
+      "M24": 9,
+      "M25": 6,
+      "M26": 6,
+      "M27": 7,
+      "M28": 6,
+      "M29": 6,
+      "M30": 6,
+      "M31": 7,
+      "M32": 9,
+      "M33": 8,
+      "M34": 7,
+      "M35": 6,
+      "M36": 6,
+      "M37": 6,
+      "M38": 6,
+      "M39": 6,
+      "M40": 7
+    },
+    "formats": {
+      "a4": 286,
+      "a5": 10,
+      "receipt": 8,
+      "label": 2,
+      "card": 1
+    }
+  },
   "templates": [
     {
       "id": "DOC-M01-02",
@@ -49,7 +124,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient registration intake"
+      "summary": "Patient registration intake",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M01-03",
@@ -98,7 +181,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient identifier correction request"
+      "summary": "Patient identifier correction request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M01-04",
@@ -147,7 +238,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Provisional identity record"
+      "summary": "Provisional identity record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M01-05",
@@ -196,7 +295,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Duplicate identity assessment"
+      "summary": "Duplicate identity assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M01-06",
@@ -245,7 +352,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient identity merge decision record"
+      "summary": "Patient identity merge decision record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M01-07",
@@ -294,7 +409,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Next of kin and emergency contact sheet"
+      "summary": "Next of kin and emergency contact sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M02-02",
@@ -347,7 +470,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Appointment request"
+      "summary": "Appointment request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M02-03",
@@ -400,7 +531,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Booking confirmation"
+      "summary": "Booking confirmation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M02-04",
@@ -453,7 +592,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Appointment cancellation and rescheduling"
+      "summary": "Appointment cancellation and rescheduling",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M02-05",
@@ -506,7 +653,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "No show follow up record"
+      "summary": "No show follow up record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M02-06",
@@ -559,7 +714,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Waitlist placement and release form"
+      "summary": "Waitlist placement and release form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M02-07",
@@ -612,7 +775,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Procedure preparation instructions"
+      "summary": "Procedure preparation instructions",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M03-01",
@@ -663,7 +834,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Emergency triage assessment"
+      "summary": "Emergency triage assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M03-02",
@@ -714,7 +893,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Triage reassessment form"
+      "summary": "Triage reassessment form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M03-03",
@@ -765,7 +952,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Emergency transfer and handover"
+      "summary": "Emergency transfer and handover",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M03-04",
@@ -816,7 +1011,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Emergency intake provisional record"
+      "summary": "Emergency intake provisional record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M03-05",
@@ -867,7 +1070,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Emergency observation chart"
+      "summary": "Emergency observation chart",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M03-06",
@@ -918,7 +1129,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Emergency priority escalation record"
+      "summary": "Emergency priority escalation record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M03-07",
@@ -969,7 +1188,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Emergency queue and care ticket"
+      "summary": "Emergency queue and care ticket",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M04-01",
@@ -1020,7 +1247,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Inpatient admission assessment"
+      "summary": "Inpatient admission assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M04-02",
@@ -1071,7 +1306,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Admission authorization and placement"
+      "summary": "Admission authorization and placement",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M04-03",
@@ -1122,7 +1365,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Bed allocation and transfer form"
+      "summary": "Bed allocation and transfer form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M04-04",
@@ -1173,7 +1424,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Daily ward round record"
+      "summary": "Daily ward round record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M04-05",
@@ -1224,7 +1483,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical handover sheet"
+      "summary": "Clinical handover sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M04-07",
@@ -1275,7 +1542,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Discharge instructions"
+      "summary": "Discharge instructions",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M04-08",
@@ -1326,7 +1601,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Discharge against medical advice record"
+      "summary": "Discharge against medical advice record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M04-09",
@@ -1377,7 +1660,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Discharge authorization and checklist"
+      "summary": "Discharge authorization and checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M05-01",
@@ -1395,7 +1686,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "fieldGroups": [
@@ -1403,7 +1694,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -1430,7 +1721,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Initial clinical consultation note"
+      "summary": "Initial clinical consultation note",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M05-02",
@@ -1448,7 +1747,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "fieldGroups": [
@@ -1456,7 +1755,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -1483,7 +1782,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Soap progress note"
+      "summary": "Soap progress note",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M05-03",
@@ -1501,7 +1808,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "fieldGroups": [
@@ -1509,7 +1816,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -1536,7 +1843,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Problem and diagnosis register"
+      "summary": "Problem and diagnosis register",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M05-04",
@@ -1554,7 +1869,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "fieldGroups": [
@@ -1562,7 +1877,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -1589,7 +1904,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical note and signature attestation"
+      "summary": "Clinical note and signature attestation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M05-05",
@@ -1607,7 +1930,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "fieldGroups": [
@@ -1615,7 +1938,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -1642,7 +1965,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical note amendment"
+      "summary": "Clinical note amendment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M05-06",
@@ -1660,7 +1991,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "fieldGroups": [
@@ -1668,7 +1999,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -1695,7 +2026,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient encounter summary"
+      "summary": "Patient encounter summary",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M05-07",
@@ -1713,7 +2052,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "fieldGroups": [
@@ -1721,7 +2060,7 @@
         "patient",
         "encounter",
         "clinical",
-        "allergies",
+        "allergy",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -1748,7 +2087,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medical statement or certificate draft"
+      "summary": "Medical statement or certificate draft",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M06-01",
@@ -1801,7 +2148,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Vital signs observation chart"
+      "summary": "Vital signs observation chart",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M06-02",
@@ -1854,7 +2209,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Early warning observations sheet"
+      "summary": "Early warning observations sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M06-03",
@@ -1907,7 +2270,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Fluid intake and output chart"
+      "summary": "Fluid intake and output chart",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M06-04",
@@ -1960,7 +2331,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Growth and anthropometry worksheet"
+      "summary": "Growth and anthropometry worksheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M06-05",
@@ -2013,7 +2392,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Longitudinal measurements report"
+      "summary": "Longitudinal measurements report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M06-06",
@@ -2066,7 +2453,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Observation correction request"
+      "summary": "Observation correction request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M06-07",
@@ -2119,7 +2514,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Bedside equipment measurement record"
+      "summary": "Bedside equipment measurement record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M07-01",
@@ -2135,14 +2538,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
@@ -2170,7 +2573,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Allergy assessment and status form"
+      "summary": "Allergy assessment and status form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M07-02",
@@ -2186,14 +2597,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
@@ -2221,7 +2632,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Allergy reconciliation sheet"
+      "summary": "Allergy reconciliation sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M07-03",
@@ -2237,14 +2656,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
@@ -2272,7 +2691,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Adverse drug reaction documentation"
+      "summary": "Adverse drug reaction documentation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M07-04",
@@ -2288,14 +2715,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
@@ -2323,7 +2750,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Allergy status correction and provenance"
+      "summary": "Allergy status correction and provenance",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M07-05",
@@ -2339,14 +2774,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "clinical",
         "signature"
       ],
@@ -2374,7 +2809,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Allergy alert and handover summary"
+      "summary": "Allergy alert and handover summary",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M08-02",
@@ -2390,7 +2833,7 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2398,7 +2841,7 @@
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2427,7 +2870,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medication order sheet"
+      "summary": "Medication order sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M08-03",
@@ -2443,7 +2894,7 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2451,7 +2902,7 @@
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2480,7 +2931,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medication reconciliation on admission"
+      "summary": "Medication reconciliation on admission",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M08-04",
@@ -2496,7 +2955,7 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2504,7 +2963,7 @@
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2533,7 +2992,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medication reconciliation on discharge"
+      "summary": "Medication reconciliation on discharge",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M08-05",
@@ -2549,7 +3016,7 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2557,7 +3024,7 @@
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2586,7 +3053,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Dose change review request"
+      "summary": "Dose change review request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M08-06",
@@ -2602,7 +3077,7 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2610,7 +3085,7 @@
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2639,7 +3114,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "High alert medication independent check"
+      "summary": "High alert medication independent check",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M08-07",
@@ -2655,7 +3138,7 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2663,7 +3146,7 @@
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2692,7 +3175,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Prescription cancellation or hold form"
+      "summary": "Prescription cancellation or hold form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M08-08",
@@ -2708,7 +3199,7 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2716,7 +3207,7 @@
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "medicationReconcile",
         "signature"
@@ -2745,7 +3236,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Repeat prescription review"
+      "summary": "Repeat prescription review",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M09-02",
@@ -2796,7 +3295,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Bedside medication safety check"
+      "summary": "Bedside medication safety check",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M09-03",
@@ -2847,7 +3354,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Missed or refused dose form"
+      "summary": "Missed or refused dose form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M09-04",
@@ -2898,7 +3413,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Infusion administration record"
+      "summary": "Infusion administration record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M09-05",
@@ -2949,7 +3472,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Controlled medicine witness log"
+      "summary": "Controlled medicine witness log",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M09-06",
@@ -3000,7 +3531,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medication administration correction"
+      "summary": "Medication administration correction",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M09-07",
@@ -3051,7 +3590,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medication side effect observation"
+      "summary": "Medication side effect observation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M10-01",
@@ -3104,7 +3651,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Nursing admission assessment"
+      "summary": "Nursing admission assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M10-02",
@@ -3157,7 +3712,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Nursing care plan"
+      "summary": "Nursing care plan",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M10-03",
@@ -3210,7 +3773,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Nursing shift handover"
+      "summary": "Nursing shift handover",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M10-04",
@@ -3263,7 +3834,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Wound assessment and care chart"
+      "summary": "Wound assessment and care chart",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M10-05",
@@ -3316,7 +3895,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Falls prevention assessment"
+      "summary": "Falls prevention assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M10-06",
@@ -3369,7 +3956,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Pressure injury risk and skin assessment"
+      "summary": "Pressure injury risk and skin assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M10-07",
@@ -3422,7 +4017,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Nursing intervention and evaluation note"
+      "summary": "Nursing intervention and evaluation note",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-01",
@@ -3473,7 +4076,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Laboratory test request"
+      "summary": "Laboratory test request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-04",
@@ -3524,7 +4135,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Hematology results worksheet"
+      "summary": "Hematology results worksheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-05",
@@ -3575,7 +4194,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical chemistry report"
+      "summary": "Clinical chemistry report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-06",
@@ -3628,7 +4255,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Microbiology and susceptibility report"
+      "summary": "Microbiology and susceptibility report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-07",
@@ -3681,7 +4316,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Histopathology report"
+      "summary": "Histopathology report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-08",
@@ -3732,7 +4375,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Specimen rejection recollection form"
+      "summary": "Specimen rejection recollection form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-09",
@@ -3785,7 +4436,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Laboratory critical result notification"
+      "summary": "Laboratory critical result notification",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-10",
@@ -3836,7 +4495,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Laboratory result amendment"
+      "summary": "Laboratory result amendment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-11",
@@ -3887,7 +4554,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Specimen transport and chain of custody"
+      "summary": "Specimen transport and chain of custody",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-12",
@@ -3938,7 +4613,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Laboratory internal quality control record"
+      "summary": "Laboratory internal quality control record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-13",
@@ -3989,7 +4672,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Laboratory analyser maintenance log"
+      "summary": "Laboratory analyser maintenance log",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M12-01",
@@ -4006,14 +4697,14 @@
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -4040,7 +4731,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Diagnostic imaging request"
+      "summary": "Diagnostic imaging request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M12-03",
@@ -4057,14 +4756,14 @@
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -4091,16 +4790,24 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Ultrasound findings report"
+      "summary": "Ultrasound findings report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M12-04",
       "code": "DOC-M12-04",
       "module": "M12",
-      "title": "Ct or mri safety screening",
-      "titleFr": "Ct or mri safety screening",
-      "en": "Ct or mri safety screening",
-      "fr": "Ct or mri safety screening",
+      "title": "CT or MRI safety screening",
+      "titleFr": "Questionnaire de sécurité scanner ou IRM",
+      "en": "CT or MRI safety screening",
+      "fr": "Questionnaire de sécurité scanner ou IRM",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -4108,14 +4815,14 @@
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -4142,7 +4849,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Ct or mri safety screening"
+      "summary": "CT or MRI safety screening",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M12-05",
@@ -4159,7 +4874,7 @@
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "consent",
         "signature"
       ],
@@ -4167,7 +4882,7 @@
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "consent",
         "signature"
       ],
@@ -4195,7 +4910,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Contrast administration consent and screening"
+      "summary": "Contrast administration consent and screening",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M12-06",
@@ -4212,14 +4935,14 @@
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -4246,7 +4969,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Imaging study execution record"
+      "summary": "Imaging study execution record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M12-07",
@@ -4263,14 +4994,14 @@
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -4297,7 +5028,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Radiology report addendum"
+      "summary": "Radiology report addendum",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M12-08",
@@ -4314,14 +5053,14 @@
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -4348,7 +5087,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Contrast reaction and escalation"
+      "summary": "Contrast reaction and escalation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M13-01",
@@ -4401,7 +5148,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Pharmacy prescription validation sheet"
+      "summary": "Pharmacy prescription validation sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M13-02",
@@ -4454,7 +5209,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Dispensing record and release ticket"
+      "summary": "Dispensing record and release ticket",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M13-03",
@@ -4507,7 +5270,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Dispensing label and instructions"
+      "summary": "Dispensing label and instructions",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M13-04",
@@ -4560,7 +5331,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Pharmacy stock receipt"
+      "summary": "Pharmacy stock receipt",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M13-05",
@@ -4613,7 +5392,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Pharmacy stock issue and transfer"
+      "summary": "Pharmacy stock issue and transfer",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M13-06",
@@ -4666,7 +5453,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Controlled medicine register"
+      "summary": "Controlled medicine register",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M13-07",
@@ -4719,7 +5514,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Pharmacy return or disposal form"
+      "summary": "Pharmacy return or disposal form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M13-08",
@@ -4772,7 +5575,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Cold chain temperature log"
+      "summary": "Cold chain temperature log",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M13-09",
@@ -4825,7 +5636,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medication recall and quarantine notice"
+      "summary": "Medication recall and quarantine notice",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M14-01",
@@ -4880,7 +5699,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Procedure informed consent form"
+      "summary": "Procedure informed consent form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M14-02",
@@ -4933,7 +5760,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Preoperative assessment"
+      "summary": "Preoperative assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M14-03",
@@ -4986,7 +5821,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Surgical safety phase checklist"
+      "summary": "Surgical safety phase checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M14-04",
@@ -5039,7 +5882,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Anesthesia assessment and plan"
+      "summary": "Anesthesia assessment and plan",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M14-05",
@@ -5092,7 +5943,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Anesthetic record"
+      "summary": "Anesthetic record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M14-07",
@@ -5145,7 +6004,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Post anesthesia recovery and handover"
+      "summary": "Post anesthesia recovery and handover",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M14-08",
@@ -5198,7 +6065,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Implant device traceability record"
+      "summary": "Implant device traceability record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M14-09",
@@ -5251,7 +6126,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Surgical specimen transfer form"
+      "summary": "Surgical specimen transfer form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M15-01",
@@ -5300,7 +6183,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Blood product request"
+      "summary": "Blood product request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M15-02",
@@ -5349,7 +6240,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Blood grouping and compatibility worksheet"
+      "summary": "Blood grouping and compatibility worksheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M15-03",
@@ -5398,7 +6297,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Blood component issue and release"
+      "summary": "Blood component issue and release",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M15-05",
@@ -5447,7 +6354,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Transfusion reaction and investigation"
+      "summary": "Transfusion reaction and investigation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M15-06",
@@ -5496,7 +6411,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Blood product return and reconciliation"
+      "summary": "Blood product return and reconciliation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M15-07",
@@ -5545,7 +6468,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Blood unit inventory ledger"
+      "summary": "Blood unit inventory ledger",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M15-08",
@@ -5594,7 +6525,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Blood donor intake and eligibility"
+      "summary": "Blood donor intake and eligibility",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M16-02",
@@ -5647,7 +6586,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Referral receipt and acceptance"
+      "summary": "Referral receipt and acceptance",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M16-03",
@@ -5700,7 +6647,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Inter facility patient transfer"
+      "summary": "Inter facility patient transfer",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M16-04",
@@ -5753,7 +6708,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Discharge to community handover"
+      "summary": "Discharge to community handover",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M16-05",
@@ -5806,7 +6769,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Referral outcome acknowledgment"
+      "summary": "Referral outcome acknowledgment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M16-06",
@@ -5859,7 +6830,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Referral rejection or return reason"
+      "summary": "Referral rejection or return reason",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-01",
@@ -5912,7 +6891,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Specialty enrollment and pathway assignment"
+      "summary": "Specialty enrollment and pathway assignment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-02",
@@ -5965,7 +6952,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Obstetric antenatal assessment"
+      "summary": "Obstetric antenatal assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-03",
@@ -6018,7 +7013,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Obstetric labour progress chart"
+      "summary": "Obstetric labour progress chart",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-04",
@@ -6071,7 +7074,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Birth and delivery record"
+      "summary": "Birth and delivery record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-05",
@@ -6124,7 +7135,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Postnatal maternal review"
+      "summary": "Postnatal maternal review",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-06",
@@ -6177,7 +7196,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Neonatal birth and transition record"
+      "summary": "Neonatal birth and transition record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-07",
@@ -6230,7 +7257,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Pediatric assessment and growth record"
+      "summary": "Pediatric assessment and growth record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-08",
@@ -6283,7 +7318,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Pediatric immunization record review"
+      "summary": "Pediatric immunization record review",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-09",
@@ -6336,7 +7379,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Cardiology consultation and ecg summary"
+      "summary": "Cardiology consultation and ecg summary",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-10",
@@ -6389,7 +7440,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Cardiac monitoring and follow up plan"
+      "summary": "Cardiac monitoring and follow up plan",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-11",
@@ -6442,7 +7501,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Dental odontogram and oral examination"
+      "summary": "Dental odontogram and oral examination",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-12",
@@ -6495,7 +7562,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Dental procedure and materials record"
+      "summary": "Dental procedure and materials record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-13",
@@ -6548,7 +7623,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Dermatology lesion assessment"
+      "summary": "Dermatology lesion assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-14",
@@ -6601,7 +7684,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Dermatology procedure and specimen"
+      "summary": "Dermatology procedure and specimen",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-15",
@@ -6654,7 +7745,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Chronic disease review and education"
+      "summary": "Chronic disease review and education",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-16",
@@ -6707,7 +7806,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Diabetes monitoring and foot assessment"
+      "summary": "Diabetes monitoring and foot assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-17",
@@ -6760,7 +7867,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Oncology multidisciplinary review"
+      "summary": "Oncology multidisciplinary review",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-18",
@@ -6813,7 +7928,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Oncology cycle prerequisite checklist"
+      "summary": "Oncology cycle prerequisite checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-19",
@@ -6866,7 +7989,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Oncology therapy administration record"
+      "summary": "Oncology therapy administration record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-20",
@@ -6919,7 +8050,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Oncology toxicity and response assessment"
+      "summary": "Oncology toxicity and response assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-21",
@@ -6972,7 +8111,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Rehabilitation functional assessment"
+      "summary": "Rehabilitation functional assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-22",
@@ -7025,7 +8172,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Rehabilitation session treatment note"
+      "summary": "Rehabilitation session treatment note",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M17-23",
@@ -7078,16 +8233,24 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Rehabilitation progress and discharge goals"
+      "summary": "Rehabilitation progress and discharge goals",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M18-01",
       "code": "DOC-M18-01",
       "module": "M18",
       "title": "Patient portal visit summary",
-      "titleFr": "Patient portal visit summary",
+      "titleFr": "Résumé de consultation du portail patient",
       "en": "Patient portal visit summary",
-      "fr": "Patient portal visit summary",
+      "fr": "Résumé de consultation du portail patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -7129,16 +8292,24 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient portal visit summary"
+      "summary": "Patient portal visit summary",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M18-02",
       "code": "DOC-M18-02",
       "module": "M18",
       "title": "Patient health information access request",
-      "titleFr": "Patient health information access request",
+      "titleFr": "Demande d'accès du patient à ses informations de santé",
       "en": "Patient health information access request",
-      "fr": "Patient health information access request",
+      "fr": "Demande d'accès du patient à ses informations de santé",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -7180,16 +8351,24 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient health information access request"
+      "summary": "Patient health information access request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M18-03",
       "code": "DOC-M18-03",
       "module": "M18",
       "title": "Proxy caregiver access authorization",
-      "titleFr": "Proxy caregiver access authorization",
+      "titleFr": "Autorisation d'accès d'un aidant mandataire",
       "en": "Proxy caregiver access authorization",
-      "fr": "Proxy caregiver access authorization",
+      "fr": "Autorisation d'accès d'un aidant mandataire",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -7231,16 +8410,24 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Proxy caregiver access authorization"
+      "summary": "Proxy caregiver access authorization",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M18-04",
       "code": "DOC-M18-04",
       "module": "M18",
       "title": "Patient appointment reminder copy",
-      "titleFr": "Patient appointment reminder copy",
+      "titleFr": "Copie du rappel de rendez-vous du patient",
       "en": "Patient appointment reminder copy",
-      "fr": "Patient appointment reminder copy",
+      "fr": "Copie du rappel de rendez-vous du patient",
       "media": "a5",
       "mediaPolicy": "A5 slip blank specimen",
       "canonicalPrintCode": null,
@@ -7282,16 +8469,24 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient appointment reminder copy"
+      "summary": "Patient appointment reminder copy",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M18-05",
       "code": "DOC-M18-05",
       "module": "M18",
       "title": "Patient self reported health history",
-      "titleFr": "Patient self reported health history",
+      "titleFr": "Antécédents de santé déclarés par le patient",
       "en": "Patient self reported health history",
-      "fr": "Patient self reported health history",
+      "fr": "Antécédents de santé déclarés par le patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -7333,16 +8528,24 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient self reported health history"
+      "summary": "Patient self reported health history",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M18-06",
       "code": "DOC-M18-06",
       "module": "M18",
       "title": "Patient educational instruction record",
-      "titleFr": "Patient educational instruction record",
+      "titleFr": "Fiche d'instructions d'éducation du patient",
       "en": "Patient educational instruction record",
-      "fr": "Patient educational instruction record",
+      "fr": "Fiche d'instructions d'éducation du patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -7384,7 +8587,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient educational instruction record"
+      "summary": "Patient educational instruction record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M19-03",
@@ -7435,7 +8646,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Cashier shift reconciliation"
+      "summary": "Cashier shift reconciliation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M19-04",
@@ -7486,7 +8705,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Service charge request"
+      "summary": "Service charge request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M19-05",
@@ -7537,7 +8764,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Advance payment acknowledgment"
+      "summary": "Advance payment acknowledgment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M19-06",
@@ -7588,7 +8823,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Refund and credit note"
+      "summary": "Refund and credit note",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M19-07",
@@ -7639,7 +8882,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Financial statement or patient account"
+      "summary": "Financial statement or patient account",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M19-08",
@@ -7690,7 +8941,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Cash payment authorization"
+      "summary": "Cash payment authorization",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M19-09",
@@ -7741,7 +9000,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Daily cashier report"
+      "summary": "Daily cashier report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M20-01",
@@ -7792,7 +9059,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Insurance eligibility verification"
+      "summary": "Insurance eligibility verification",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M20-02",
@@ -7843,7 +9118,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Preauthorization request"
+      "summary": "Preauthorization request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M20-03",
@@ -7894,7 +9177,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Insurance claim submission summary"
+      "summary": "Insurance claim submission summary",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M20-04",
@@ -7945,7 +9236,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Claim denial and appeal worksheet"
+      "summary": "Claim denial and appeal worksheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M20-05",
@@ -7996,7 +9295,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Explanation of benefits"
+      "summary": "Explanation of benefits",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M20-06",
@@ -8047,7 +9354,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Insurance reconciliation statement"
+      "summary": "Insurance reconciliation statement",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M20-07",
@@ -8098,7 +9413,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Payer remittance advice"
+      "summary": "Payer remittance advice",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M21-01",
@@ -8147,7 +9470,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Purchase requisition"
+      "summary": "Purchase requisition",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M21-02",
@@ -8196,7 +9527,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Request for quotation"
+      "summary": "Request for quotation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M21-03",
@@ -8245,7 +9584,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Supplier quotation comparison"
+      "summary": "Supplier quotation comparison",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M21-05",
@@ -8294,7 +9641,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Supplier contract acceptance"
+      "summary": "Supplier contract acceptance",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M21-06",
@@ -8343,7 +9698,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Procurement exception approval"
+      "summary": "Procurement exception approval",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M21-07",
@@ -8392,7 +9755,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Supplier onboarding due diligence"
+      "summary": "Supplier onboarding due diligence",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M22-02",
@@ -8443,7 +9814,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Material issue requisition"
+      "summary": "Material issue requisition",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M22-03",
@@ -8494,7 +9873,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Stock transfer and receiving acknowledgment"
+      "summary": "Stock transfer and receiving acknowledgment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M22-04",
@@ -8545,7 +9932,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Stock count and variance sheet"
+      "summary": "Stock count and variance sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M22-05",
@@ -8596,7 +9991,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Lot expiry and recall report"
+      "summary": "Lot expiry and recall report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M22-06",
@@ -8647,7 +10050,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Store return and disposal record"
+      "summary": "Store return and disposal record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M22-07",
@@ -8698,7 +10109,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Warehouse temperature and condition log"
+      "summary": "Warehouse temperature and condition log",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M23-01",
@@ -8747,7 +10166,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Biomedical equipment asset register"
+      "summary": "Biomedical equipment asset register",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M23-02",
@@ -8796,7 +10223,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Preventive maintenance checklist"
+      "summary": "Preventive maintenance checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M23-03",
@@ -8845,7 +10280,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Repair and work order ticket"
+      "summary": "Repair and work order ticket",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M23-04",
@@ -8894,7 +10337,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Equipment decommission approval"
+      "summary": "Equipment decommission approval",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M23-05",
@@ -8943,7 +10394,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Facilities inspection record"
+      "summary": "Facilities inspection record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M23-06",
@@ -8992,7 +10451,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Equipment calibration certificate draft"
+      "summary": "Equipment calibration certificate draft",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M23-07",
@@ -9041,7 +10508,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Room cleaning and readiness checklist"
+      "summary": "Room cleaning and readiness checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M24-01",
@@ -9090,7 +10565,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Employee profile personnel record"
+      "summary": "Employee profile personnel record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M24-02",
@@ -9139,7 +10622,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Employment offer or contract metadata"
+      "summary": "Employment offer or contract metadata",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M24-03",
@@ -9188,7 +10679,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Staff duty roster"
+      "summary": "Staff duty roster",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M24-04",
@@ -9237,7 +10736,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Leave request and approval"
+      "summary": "Leave request and approval",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M24-05",
@@ -9286,7 +10793,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Staff payroll payslip"
+      "summary": "Staff payroll payslip",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M24-06",
@@ -9335,7 +10850,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Payroll approval and reconciliation"
+      "summary": "Payroll approval and reconciliation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M24-07",
@@ -9384,7 +10907,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Credential verification and renewal"
+      "summary": "Credential verification and renewal",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M24-08",
@@ -9433,7 +10964,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Staff performance review"
+      "summary": "Staff performance review",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M24-09",
@@ -9482,7 +11021,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Competency training certificate draft"
+      "summary": "Competency training certificate draft",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M25-01",
@@ -9531,7 +11078,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Ambulance dispatch request"
+      "summary": "Ambulance dispatch request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M25-02",
@@ -9580,7 +11135,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Ambulance trip and patient care record"
+      "summary": "Ambulance trip and patient care record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M25-03",
@@ -9629,7 +11192,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Inter facility transfer travel sheet"
+      "summary": "Inter facility transfer travel sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M25-04",
@@ -9678,7 +11249,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Ambulance vehicle safety checklist"
+      "summary": "Ambulance vehicle safety checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M25-05",
@@ -9727,7 +11306,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Ambulance incident and deviation report"
+      "summary": "Ambulance incident and deviation report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M25-06",
@@ -9776,7 +11363,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Vehicle fuel and maintenance log"
+      "summary": "Vehicle fuel and maintenance log",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M26-01",
@@ -9792,14 +11387,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
@@ -9827,7 +11422,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient dietary order"
+      "summary": "Patient dietary order",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M26-02",
@@ -9843,14 +11446,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
@@ -9878,7 +11481,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Meal production sheet"
+      "summary": "Meal production sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M26-03",
@@ -9894,14 +11505,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
@@ -9929,7 +11540,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Meal delivery and receipt record"
+      "summary": "Meal delivery and receipt record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M26-04",
@@ -9945,14 +11564,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
@@ -9980,7 +11599,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Allergen food safety incident"
+      "summary": "Allergen food safety incident",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M26-05",
@@ -9996,14 +11623,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
@@ -10031,7 +11658,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Therapeutic diet review"
+      "summary": "Therapeutic diet review",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M26-06",
@@ -10047,14 +11682,14 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "nutrition",
         "signature"
       ],
@@ -10082,7 +11717,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Food stock issue and count"
+      "summary": "Food stock issue and count",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M27-01",
@@ -10131,7 +11774,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Death documentation worksheet"
+      "summary": "Death documentation worksheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M27-02",
@@ -10180,7 +11831,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Mortuary admission and identification"
+      "summary": "Mortuary admission and identification",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M27-04",
@@ -10229,7 +11888,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Personal effects inventory and return"
+      "summary": "Personal effects inventory and return",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M27-05",
@@ -10278,7 +11945,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Postmortem request and authorization"
+      "summary": "Postmortem request and authorization",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M27-06",
@@ -10327,7 +12002,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Mortuary transfer and transport"
+      "summary": "Mortuary transfer and transport",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M27-07",
@@ -10378,7 +12061,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Unclaimed remains escalation record"
+      "summary": "Unclaimed remains escalation record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M28-01",
@@ -10427,7 +12118,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Hospital operational daily report"
+      "summary": "Hospital operational daily report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M28-02",
@@ -10476,7 +12175,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Department performance review"
+      "summary": "Department performance review",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M28-03",
@@ -10525,7 +12232,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Bed occupancy and utilization report"
+      "summary": "Bed occupancy and utilization report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M28-04",
@@ -10574,7 +12289,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient safety incident dashboard export"
+      "summary": "Patient safety incident dashboard export",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M28-05",
@@ -10623,7 +12346,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Public health aggregate statistics draft"
+      "summary": "Public health aggregate statistics draft",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M28-06",
@@ -10672,7 +12403,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Quality improvement corrective action plan"
+      "summary": "Quality improvement corrective action plan",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M29-01",
@@ -10721,7 +12460,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Facility registration profile"
+      "summary": "Facility registration profile",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M29-02",
@@ -10770,7 +12517,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Department and service setup"
+      "summary": "Department and service setup",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M29-03",
@@ -10819,7 +12574,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Ward and bed capacity register"
+      "summary": "Ward and bed capacity register",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M29-04",
@@ -10868,7 +12631,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Service catalogue and price schedule"
+      "summary": "Service catalogue and price schedule",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M29-05",
@@ -10917,7 +12688,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Operating hours and clinic roster"
+      "summary": "Operating hours and clinic roster",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M29-06",
@@ -10966,7 +12745,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Facility policy acknowledgment"
+      "summary": "Facility policy acknowledgment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M30-01",
@@ -11015,7 +12802,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical terminology change request"
+      "summary": "Clinical terminology change request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M30-02",
@@ -11064,7 +12859,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Formulary governance worksheet"
+      "summary": "Formulary governance worksheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M30-03",
@@ -11113,7 +12916,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical decision rule approval"
+      "summary": "Clinical decision rule approval",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M30-04",
@@ -11162,7 +12973,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Drug and service catalogue mapping"
+      "summary": "Drug and service catalogue mapping",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M30-05",
@@ -11211,7 +13030,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical rules release and rollback"
+      "summary": "Clinical rules release and rollback",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M30-06",
@@ -11260,7 +13087,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Terminology audit and localization"
+      "summary": "Terminology audit and localization",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M31-01",
@@ -11309,7 +13144,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Controlled form template approval"
+      "summary": "Controlled form template approval",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M31-02",
@@ -11358,7 +13201,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical document cover sheet"
+      "summary": "Clinical document cover sheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M31-03",
@@ -11407,7 +13258,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Document attachment manifest"
+      "summary": "Document attachment manifest",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M31-04",
@@ -11456,7 +13315,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Document correction addendum form"
+      "summary": "Document correction addendum form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M31-05",
@@ -11505,7 +13372,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Digital signature evidence certificate draft"
+      "summary": "Digital signature evidence certificate draft",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M31-06",
@@ -11554,7 +13429,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medical records release package manifest"
+      "summary": "Medical records release package manifest",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M31-07",
@@ -11603,7 +13486,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Template retirement and supersession notice"
+      "summary": "Template retirement and supersession notice",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M32-02",
@@ -11654,7 +13545,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "General treatment consent draft"
+      "summary": "General treatment consent draft",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M32-03",
@@ -11705,7 +13604,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Procedure specific consent draft"
+      "summary": "Procedure specific consent draft",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M32-04",
@@ -11756,7 +13663,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Consent refusal or withdrawal record"
+      "summary": "Consent refusal or withdrawal record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M32-05",
@@ -11807,7 +13722,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient data access disclosure consent"
+      "summary": "Patient data access disclosure consent",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M32-06",
@@ -11858,7 +13781,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Consent capacity and interpreter record"
+      "summary": "Consent capacity and interpreter record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M32-07",
@@ -11909,7 +13840,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Legal data disclosure request review"
+      "summary": "Legal data disclosure request review",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M32-08",
@@ -11960,7 +13899,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Restricted record redaction log"
+      "summary": "Restricted record redaction log",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M32-09",
@@ -12011,7 +13958,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient privacy notice acknowledgment"
+      "summary": "Patient privacy notice acknowledgment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M33-01",
@@ -12060,7 +14015,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Staff account access request"
+      "summary": "Staff account access request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M33-02",
@@ -12109,7 +14072,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Role and permission grant review"
+      "summary": "Role and permission grant review",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M33-03",
@@ -12158,7 +14129,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Privileged access approval"
+      "summary": "Privileged access approval",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M33-04",
@@ -12207,7 +14186,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Emergency break glass access record"
+      "summary": "Emergency break glass access record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M33-05",
@@ -12256,7 +14243,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Staff account deactivation checklist"
+      "summary": "Staff account deactivation checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M33-06",
@@ -12305,7 +14300,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Mfa recovery authorization"
+      "summary": "Mfa recovery authorization",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M33-07",
@@ -12354,7 +14357,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Quarterly access attestation"
+      "summary": "Quarterly access attestation",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M33-08",
@@ -12403,7 +14414,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Training credential eligibility check"
+      "summary": "Training credential eligibility check",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M34-02",
@@ -12452,7 +14471,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical audit trail excerpt"
+      "summary": "Clinical audit trail excerpt",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M34-03",
@@ -12501,7 +14528,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Records retention schedule"
+      "summary": "Records retention schedule",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M34-04",
@@ -12550,7 +14585,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Record deletion or legal hold request"
+      "summary": "Record deletion or legal hold request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M34-05",
@@ -12599,7 +14642,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Security incident investigation log"
+      "summary": "Security incident investigation log",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M34-06",
@@ -12648,7 +14699,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Audit review and anomaly report"
+      "summary": "Audit review and anomaly report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M34-07",
@@ -12697,7 +14756,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Data provenance lineage certificate draft"
+      "summary": "Data provenance lineage certificate draft",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M35-01",
@@ -12746,7 +14813,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Partner api onboarding request"
+      "summary": "Partner api onboarding request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M35-02",
@@ -12795,7 +14870,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Interoperability data sharing agreement draft"
+      "summary": "Interoperability data sharing agreement draft",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M35-03",
@@ -12844,7 +14927,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Fhir message reconciliation report"
+      "summary": "Fhir message reconciliation report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M35-04",
@@ -12893,7 +14984,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Interface exception and replay record"
+      "summary": "Interface exception and replay record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M35-05",
@@ -12942,7 +15041,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "External data mapping approval"
+      "summary": "External data mapping approval",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M35-06",
@@ -12991,7 +15098,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Api key lifecycle and rotation log"
+      "summary": "Api key lifecycle and rotation log",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M36-01",
@@ -13040,7 +15155,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medical device onboarding form"
+      "summary": "Medical device onboarding form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M36-02",
@@ -13089,7 +15212,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Analyzer calibration and verification log"
+      "summary": "Analyzer calibration and verification log",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M36-03",
@@ -13138,7 +15269,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Point of care test device result handoff"
+      "summary": "Point of care test device result handoff",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M36-04",
@@ -13187,7 +15326,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medical device integration incident"
+      "summary": "Medical device integration incident",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M36-05",
@@ -13236,7 +15383,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Device custody and removal record"
+      "summary": "Device custody and removal record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M36-06",
@@ -13285,7 +15440,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Device data provenance and correction"
+      "summary": "Device data provenance and correction",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M37-01",
@@ -13334,7 +15497,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Clinical critical alert acknowledgment"
+      "summary": "Clinical critical alert acknowledgment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M37-02",
@@ -13383,7 +15554,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Notification escalation and handover"
+      "summary": "Notification escalation and handover",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M37-03",
@@ -13432,7 +15611,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Communication preference form"
+      "summary": "Communication preference form",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M37-04",
@@ -13481,7 +15668,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient contact attempt record"
+      "summary": "Patient contact attempt record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M37-05",
@@ -13530,7 +15725,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Communication incident report"
+      "summary": "Communication incident report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M37-06",
@@ -13579,7 +15782,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Internal shift bulletin"
+      "summary": "Internal shift bulletin",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M38-01",
@@ -13628,7 +15839,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Local offline continuity checklist"
+      "summary": "Local offline continuity checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M38-02",
@@ -13677,7 +15896,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Pending offline draft register"
+      "summary": "Pending offline draft register",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M38-03",
@@ -13726,7 +15953,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Synchronization conflict resolution"
+      "summary": "Synchronization conflict resolution",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M38-04",
@@ -13775,7 +16010,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Source ownership transfer evidence"
+      "summary": "Source ownership transfer evidence",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M38-05",
@@ -13824,7 +16067,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Sync receipt and reconciliation report"
+      "summary": "Sync receipt and reconciliation report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M38-06",
@@ -13873,7 +16124,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Downtime care documentation packet cover"
+      "summary": "Downtime care documentation packet cover",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M39-01",
@@ -13922,7 +16181,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Hospital cell onboarding checklist"
+      "summary": "Hospital cell onboarding checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M39-02",
@@ -13971,7 +16238,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Cell release approval record"
+      "summary": "Cell release approval record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M39-03",
@@ -14020,7 +16295,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Tenant feature licensing schedule"
+      "summary": "Tenant feature licensing schedule",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M39-04",
@@ -14069,7 +16352,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Cell routing change request"
+      "summary": "Cell routing change request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M39-05",
@@ -14118,7 +16409,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Fleet rollout exception report"
+      "summary": "Fleet rollout exception report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M39-06",
@@ -14167,7 +16466,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Hospital data sovereignty assessment"
+      "summary": "Hospital data sovereignty assessment",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M40-01",
@@ -14216,7 +16523,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Backup integrity and retention report"
+      "summary": "Backup integrity and retention report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M40-02",
@@ -14265,7 +16580,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Disaster recovery test plan"
+      "summary": "Disaster recovery test plan",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M40-03",
@@ -14314,7 +16637,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "System restoration and acceptance record"
+      "summary": "System restoration and acceptance record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M40-04",
@@ -14363,7 +16694,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Service interruption report"
+      "summary": "Service interruption report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M40-05",
@@ -14412,7 +16751,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Business continuity drill checklist"
+      "summary": "Business continuity drill checklist",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M40-06",
@@ -14461,7 +16808,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Recovery event postmortem"
+      "summary": "Recovery event postmortem",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M40-07",
@@ -14510,7 +16865,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Operational service readiness signoff"
+      "summary": "Operational service readiness signoff",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P01",
@@ -14521,7 +16884,7 @@
       "en": "Patient identity card",
       "fr": "Carte d’identité patient",
       "media": "card",
-      "mediaPolicy": "Identity card proof",
+      "mediaPolicy": "CARD_PRINTER_PROFILE_REQUIRED",
       "canonicalPrintCode": "P01",
       "groupKeys": [
         "document",
@@ -14559,7 +16922,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Patient identity card"
+      "summary": "Patient identity card",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P02",
@@ -14612,7 +16983,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Appointment and preparation slip"
+      "summary": "Appointment and preparation slip",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P03",
@@ -14628,12 +17007,16 @@
       "groupKeys": [
         "document",
         "patient",
-        "labOrder"
+        "labOrder",
+        "specimen",
+        "label"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "labOrder"
+        "labOrder",
+        "specimen",
+        "label"
       ],
       "audience": "Clinical staff",
       "department": "Laboratory",
@@ -14659,7 +17042,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Specimen collection label"
+      "summary": "Specimen collection label",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P04",
@@ -14676,6 +17067,7 @@
         "document",
         "patient",
         "encounter",
+        "specimen",
         "labResults",
         "labSafety",
         "signature"
@@ -14684,6 +17076,7 @@
         "document",
         "patient",
         "encounter",
+        "specimen",
         "labResults",
         "labSafety",
         "signature"
@@ -14712,7 +17105,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Laboratory result report"
+      "summary": "Laboratory result report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P05",
@@ -14729,14 +17130,14 @@
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
         "encounter",
-        "radiology",
+        "imagingReport",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -14763,7 +17164,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Radiology report"
+      "summary": "Radiology report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P06",
@@ -14779,7 +17188,7 @@
       "groupKeys": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "provider",
         "signature"
@@ -14787,7 +17196,7 @@
       "fieldGroups": [
         "document",
         "patient",
-        "allergies",
+        "allergy",
         "prescription",
         "provider",
         "signature"
@@ -14816,7 +17225,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Prescription"
+      "summary": "Prescription",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P07",
@@ -14833,7 +17250,7 @@
         "document",
         "patient",
         "encounter",
-        "allergies",
+        "allergy",
         "medAdministration",
         "signature"
       ],
@@ -14841,7 +17258,7 @@
         "document",
         "patient",
         "encounter",
-        "allergies",
+        "allergy",
         "medAdministration",
         "signature"
       ],
@@ -14869,7 +17286,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Medication administration record export"
+      "summary": "Medication administration record export",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P08",
@@ -14920,7 +17345,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Discharge summary"
+      "summary": "Discharge summary",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P09",
@@ -14973,7 +17406,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Referral letter"
+      "summary": "Referral letter",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P10",
@@ -15026,7 +17467,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Invoice"
+      "summary": "Invoice",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P11",
@@ -15077,7 +17526,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Payment receipt"
+      "summary": "Payment receipt",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P12",
@@ -15130,7 +17587,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Informed consent copy"
+      "summary": "Informed consent copy",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P13",
@@ -15181,7 +17646,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Operative summary"
+      "summary": "Operative summary",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P14",
@@ -15232,7 +17705,186 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Transfusion monitoring record"
+      "summary": "Transfusion monitoring record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
+    },
+    {
+      "id": "HT-BLO-005",
+      "code": "HT-BLO-005",
+      "module": "M15",
+      "title": "Crossmatch verification worksheet",
+      "titleFr": "Fiche de contrôle de compatibilité",
+      "en": "Crossmatch verification worksheet",
+      "fr": "Fiche de contrôle de compatibilité",
+      "media": "a4",
+      "mediaPolicy": "A4 portrait blank specimen",
+      "canonicalPrintCode": null,
+      "groupKeys": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "fieldGroups": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "audience": "Clinical staff",
+      "department": "Blood Bank & Transfusion",
+      "departmentFr": "Banque de sang",
+      "kind": "clinical",
+      "category": "CLI",
+      "context": "patient",
+      "canonical": false,
+      "status": "prototype",
+      "release": {
+        "mode": "SAMPLE_ONLY",
+        "clinical": "DENIED",
+        "legal": "NOT_AUTHORIZED",
+        "signatures": "NOT_LEGALLY_VALID",
+        "retention": "POLICY_PENDING",
+        "authorization": "SERVER_REQUIRED",
+        "dataSource": "NO_LIVE_DATA"
+      },
+      "language": {
+        "primary": "en",
+        "secondary": "fr",
+        "translationStatus": "bilingual-preview"
+      },
+      "sections": [],
+      "pages": 1,
+      "summary": "Crossmatch verification worksheet",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
+    },
+    {
+      "id": "HT-BLO-006",
+      "code": "HT-BLO-006",
+      "module": "M15",
+      "title": "Blood issue and collection register",
+      "titleFr": "Registre de sortie des produits sanguins",
+      "en": "Blood issue and collection register",
+      "fr": "Registre de sortie des produits sanguins",
+      "media": "a4",
+      "mediaPolicy": "A4 portrait blank specimen",
+      "canonicalPrintCode": null,
+      "groupKeys": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "fieldGroups": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "audience": "Clinical staff",
+      "department": "Blood Bank & Transfusion",
+      "departmentFr": "Banque de sang",
+      "kind": "clinical",
+      "category": "CLI",
+      "context": "patient",
+      "canonical": false,
+      "status": "prototype",
+      "release": {
+        "mode": "SAMPLE_ONLY",
+        "clinical": "DENIED",
+        "legal": "NOT_AUTHORIZED",
+        "signatures": "NOT_LEGALLY_VALID",
+        "retention": "POLICY_PENDING",
+        "authorization": "SERVER_REQUIRED",
+        "dataSource": "NO_LIVE_DATA"
+      },
+      "language": {
+        "primary": "en",
+        "secondary": "fr",
+        "translationStatus": "bilingual-preview"
+      },
+      "sections": [],
+      "pages": 1,
+      "summary": "Blood issue and collection register",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
+    },
+    {
+      "id": "HT-BLO-008",
+      "code": "HT-BLO-008",
+      "module": "M15",
+      "title": "Suspected transfusion reaction report",
+      "titleFr": "Déclaration d'incident transfusionnel",
+      "en": "Suspected transfusion reaction report",
+      "fr": "Déclaration d'incident transfusionnel",
+      "media": "a4",
+      "mediaPolicy": "A4 portrait blank specimen",
+      "canonicalPrintCode": null,
+      "groupKeys": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "fieldGroups": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "audience": "Clinical staff",
+      "department": "Blood Bank & Transfusion",
+      "departmentFr": "Banque de sang",
+      "kind": "clinical",
+      "category": "CLI",
+      "context": "patient",
+      "canonical": false,
+      "status": "prototype",
+      "release": {
+        "mode": "SAMPLE_ONLY",
+        "clinical": "DENIED",
+        "legal": "NOT_AUTHORIZED",
+        "signatures": "NOT_LEGALLY_VALID",
+        "retention": "POLICY_PENDING",
+        "authorization": "SERVER_REQUIRED",
+        "dataSource": "NO_LIVE_DATA"
+      },
+      "language": {
+        "primary": "en",
+        "secondary": "fr",
+        "translationStatus": "bilingual-preview"
+      },
+      "sections": [],
+      "pages": 1,
+      "summary": "Suspected transfusion reaction report",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P15",
@@ -15279,7 +17931,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Purchase order"
+      "summary": "Purchase order",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P16",
@@ -15328,7 +17988,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Goods received note"
+      "summary": "Goods received note",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P17",
@@ -15377,7 +18045,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Decedent custody and release record"
+      "summary": "Decedent custody and release record",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "P18",
@@ -15393,11 +18069,13 @@
       "groupKeys": [
         "document",
         "audit",
+        "privacy",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "audit",
+        "privacy",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -15424,7 +18102,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Audit event export manifest"
+      "summary": "Audit event export manifest",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     }
   ],
   "documents": [
@@ -18987,10 +21673,10 @@
       "id": "DOC-M12-04",
       "code": "DOC-M12-04",
       "module": "M05",
-      "title": "Ct or mri safety screening",
-      "titleFr": "Ct or mri safety screening",
-      "en": "Ct or mri safety screening",
-      "fr": "Ct or mri safety screening",
+      "title": "CT or MRI safety screening",
+      "titleFr": "Questionnaire de sécurité scanner ou IRM",
+      "en": "CT or MRI safety screening",
+      "fr": "Questionnaire de sécurité scanner ou IRM",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -19026,7 +21712,7 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Ct or mri safety screening"
+      "summary": "CT or MRI safety screening"
     },
     {
       "id": "DOC-M12-05",
@@ -21553,9 +24239,9 @@
       "code": "DOC-M18-01",
       "module": "M05",
       "title": "Patient portal visit summary",
-      "titleFr": "Patient portal visit summary",
+      "titleFr": "Résumé de consultation du portail patient",
       "en": "Patient portal visit summary",
-      "fr": "Patient portal visit summary",
+      "fr": "Résumé de consultation du portail patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -21598,9 +24284,9 @@
       "code": "DOC-M18-02",
       "module": "M05",
       "title": "Patient health information access request",
-      "titleFr": "Patient health information access request",
+      "titleFr": "Demande d'accès du patient à ses informations de santé",
       "en": "Patient health information access request",
-      "fr": "Patient health information access request",
+      "fr": "Demande d'accès du patient à ses informations de santé",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -21643,9 +24329,9 @@
       "code": "DOC-M18-03",
       "module": "M05",
       "title": "Proxy caregiver access authorization",
-      "titleFr": "Proxy caregiver access authorization",
+      "titleFr": "Autorisation d'accès d'un aidant mandataire",
       "en": "Proxy caregiver access authorization",
-      "fr": "Proxy caregiver access authorization",
+      "fr": "Autorisation d'accès d'un aidant mandataire",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -21688,9 +24374,9 @@
       "code": "DOC-M18-04",
       "module": "M05",
       "title": "Patient appointment reminder copy",
-      "titleFr": "Patient appointment reminder copy",
+      "titleFr": "Copie du rappel de rendez-vous du patient",
       "en": "Patient appointment reminder copy",
-      "fr": "Patient appointment reminder copy",
+      "fr": "Copie du rappel de rendez-vous du patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -21733,9 +24419,9 @@
       "code": "DOC-M18-05",
       "module": "M05",
       "title": "Patient self reported health history",
-      "titleFr": "Patient self reported health history",
+      "titleFr": "Antécédents de santé déclarés par le patient",
       "en": "Patient self reported health history",
-      "fr": "Patient self reported health history",
+      "fr": "Antécédents de santé déclarés par le patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -21778,9 +24464,9 @@
       "code": "DOC-M18-06",
       "module": "M05",
       "title": "Patient educational instruction record",
-      "titleFr": "Patient educational instruction record",
+      "titleFr": "Fiche d'instructions d'éducation du patient",
       "en": "Patient educational instruction record",
-      "fr": "Patient educational instruction record",
+      "fr": "Fiche d'instructions d'éducation du patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -28927,6 +31613,153 @@
       "sections": [],
       "pages": 1,
       "summary": "Transfusion monitoring record"
+    },
+    {
+      "id": "HT-BLO-005",
+      "code": "HT-BLO-005",
+      "module": "M15",
+      "title": "Crossmatch verification worksheet",
+      "titleFr": "Fiche de contrôle de compatibilité",
+      "en": "Crossmatch verification worksheet",
+      "fr": "Fiche de contrôle de compatibilité",
+      "media": "a4",
+      "mediaPolicy": "A4 portrait blank specimen",
+      "canonicalPrintCode": null,
+      "groupKeys": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "fieldGroups": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "audience": "Clinical staff",
+      "department": "Clinical",
+      "departmentFr": "Clinique",
+      "kind": "clinical",
+      "category": "CLI",
+      "context": "patient",
+      "canonical": false,
+      "status": "prototype",
+      "release": {
+        "mode": "SAMPLE_ONLY",
+        "clinical": "DENIED",
+        "legal": "NOT_AUTHORIZED",
+        "signatures": "NOT_LEGALLY_VALID",
+        "retention": "POLICY_PENDING",
+        "authorization": "PENDING",
+        "dataSource": "NONE"
+      },
+      "language": {
+        "primary": "en",
+        "secondary": "fr",
+        "translationStatus": "bilingual-preview"
+      },
+      "sections": [],
+      "pages": 1,
+      "summary": "Crossmatch verification worksheet"
+    },
+    {
+      "id": "HT-BLO-006",
+      "code": "HT-BLO-006",
+      "module": "M15",
+      "title": "Blood issue and collection register",
+      "titleFr": "Registre de sortie des produits sanguins",
+      "en": "Blood issue and collection register",
+      "fr": "Registre de sortie des produits sanguins",
+      "media": "a4",
+      "mediaPolicy": "A4 portrait blank specimen",
+      "canonicalPrintCode": null,
+      "groupKeys": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "fieldGroups": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "audience": "Clinical staff",
+      "department": "Clinical",
+      "departmentFr": "Clinique",
+      "kind": "clinical",
+      "category": "CLI",
+      "context": "patient",
+      "canonical": false,
+      "status": "prototype",
+      "release": {
+        "mode": "SAMPLE_ONLY",
+        "clinical": "DENIED",
+        "legal": "NOT_AUTHORIZED",
+        "signatures": "NOT_LEGALLY_VALID",
+        "retention": "POLICY_PENDING",
+        "authorization": "PENDING",
+        "dataSource": "NONE"
+      },
+      "language": {
+        "primary": "en",
+        "secondary": "fr",
+        "translationStatus": "bilingual-preview"
+      },
+      "sections": [],
+      "pages": 1,
+      "summary": "Blood issue and collection register"
+    },
+    {
+      "id": "HT-BLO-008",
+      "code": "HT-BLO-008",
+      "module": "M15",
+      "title": "Suspected transfusion reaction report",
+      "titleFr": "Déclaration d'incident transfusionnel",
+      "en": "Suspected transfusion reaction report",
+      "fr": "Déclaration d'incident transfusionnel",
+      "media": "a4",
+      "mediaPolicy": "A4 portrait blank specimen",
+      "canonicalPrintCode": null,
+      "groupKeys": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "fieldGroups": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "audience": "Clinical staff",
+      "department": "Clinical",
+      "departmentFr": "Clinique",
+      "kind": "clinical",
+      "category": "CLI",
+      "context": "patient",
+      "canonical": false,
+      "status": "prototype",
+      "release": {
+        "mode": "SAMPLE_ONLY",
+        "clinical": "DENIED",
+        "legal": "NOT_AUTHORIZED",
+        "signatures": "NOT_LEGALLY_VALID",
+        "retention": "POLICY_PENDING",
+        "authorization": "PENDING",
+        "dataSource": "NONE"
+      },
+      "language": {
+        "primary": "en",
+        "secondary": "fr",
+        "translationStatus": "bilingual-preview"
+      },
+      "sections": [],
+      "pages": 1,
+      "summary": "Suspected transfusion reaction report"
     },
     {
       "id": "P15",
@@ -32669,10 +35502,10 @@
       "id": "DOC-M12-04",
       "code": "DOC-M12-04",
       "module": "M05",
-      "title": "Ct or mri safety screening",
-      "titleFr": "Ct or mri safety screening",
-      "en": "Ct or mri safety screening",
-      "fr": "Ct or mri safety screening",
+      "title": "CT or MRI safety screening",
+      "titleFr": "Questionnaire de sécurité scanner ou IRM",
+      "en": "CT or MRI safety screening",
+      "fr": "Questionnaire de sécurité scanner ou IRM",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -32708,7 +35541,7 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Ct or mri safety screening"
+      "summary": "CT or MRI safety screening"
     },
     {
       "id": "DOC-M12-05",
@@ -35235,9 +38068,9 @@
       "code": "DOC-M18-01",
       "module": "M05",
       "title": "Patient portal visit summary",
-      "titleFr": "Patient portal visit summary",
+      "titleFr": "Résumé de consultation du portail patient",
       "en": "Patient portal visit summary",
-      "fr": "Patient portal visit summary",
+      "fr": "Résumé de consultation du portail patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -35280,9 +38113,9 @@
       "code": "DOC-M18-02",
       "module": "M05",
       "title": "Patient health information access request",
-      "titleFr": "Patient health information access request",
+      "titleFr": "Demande d'accès du patient à ses informations de santé",
       "en": "Patient health information access request",
-      "fr": "Patient health information access request",
+      "fr": "Demande d'accès du patient à ses informations de santé",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -35325,9 +38158,9 @@
       "code": "DOC-M18-03",
       "module": "M05",
       "title": "Proxy caregiver access authorization",
-      "titleFr": "Proxy caregiver access authorization",
+      "titleFr": "Autorisation d'accès d'un aidant mandataire",
       "en": "Proxy caregiver access authorization",
-      "fr": "Proxy caregiver access authorization",
+      "fr": "Autorisation d'accès d'un aidant mandataire",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -35370,9 +38203,9 @@
       "code": "DOC-M18-04",
       "module": "M05",
       "title": "Patient appointment reminder copy",
-      "titleFr": "Patient appointment reminder copy",
+      "titleFr": "Copie du rappel de rendez-vous du patient",
       "en": "Patient appointment reminder copy",
-      "fr": "Patient appointment reminder copy",
+      "fr": "Copie du rappel de rendez-vous du patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -35415,9 +38248,9 @@
       "code": "DOC-M18-05",
       "module": "M05",
       "title": "Patient self reported health history",
-      "titleFr": "Patient self reported health history",
+      "titleFr": "Antécédents de santé déclarés par le patient",
       "en": "Patient self reported health history",
-      "fr": "Patient self reported health history",
+      "fr": "Antécédents de santé déclarés par le patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -35460,9 +38293,9 @@
       "code": "DOC-M18-06",
       "module": "M05",
       "title": "Patient educational instruction record",
-      "titleFr": "Patient educational instruction record",
+      "titleFr": "Fiche d'instructions d'éducation du patient",
       "en": "Patient educational instruction record",
-      "fr": "Patient educational instruction record",
+      "fr": "Fiche d'instructions d'éducation du patient",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -42609,6 +45442,153 @@
       "sections": [],
       "pages": 1,
       "summary": "Transfusion monitoring record"
+    },
+    {
+      "id": "HT-BLO-005",
+      "code": "HT-BLO-005",
+      "module": "M15",
+      "title": "Crossmatch verification worksheet",
+      "titleFr": "Fiche de contrôle de compatibilité",
+      "en": "Crossmatch verification worksheet",
+      "fr": "Fiche de contrôle de compatibilité",
+      "media": "a4",
+      "mediaPolicy": "A4 portrait blank specimen",
+      "canonicalPrintCode": null,
+      "groupKeys": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "fieldGroups": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "audience": "Clinical staff",
+      "department": "Clinical",
+      "departmentFr": "Clinique",
+      "kind": "clinical",
+      "category": "CLI",
+      "context": "patient",
+      "canonical": false,
+      "status": "prototype",
+      "release": {
+        "mode": "SAMPLE_ONLY",
+        "clinical": "DENIED",
+        "legal": "NOT_AUTHORIZED",
+        "signatures": "NOT_LEGALLY_VALID",
+        "retention": "POLICY_PENDING",
+        "authorization": "PENDING",
+        "dataSource": "NONE"
+      },
+      "language": {
+        "primary": "en",
+        "secondary": "fr",
+        "translationStatus": "bilingual-preview"
+      },
+      "sections": [],
+      "pages": 1,
+      "summary": "Crossmatch verification worksheet"
+    },
+    {
+      "id": "HT-BLO-006",
+      "code": "HT-BLO-006",
+      "module": "M15",
+      "title": "Blood issue and collection register",
+      "titleFr": "Registre de sortie des produits sanguins",
+      "en": "Blood issue and collection register",
+      "fr": "Registre de sortie des produits sanguins",
+      "media": "a4",
+      "mediaPolicy": "A4 portrait blank specimen",
+      "canonicalPrintCode": null,
+      "groupKeys": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "fieldGroups": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "audience": "Clinical staff",
+      "department": "Clinical",
+      "departmentFr": "Clinique",
+      "kind": "clinical",
+      "category": "CLI",
+      "context": "patient",
+      "canonical": false,
+      "status": "prototype",
+      "release": {
+        "mode": "SAMPLE_ONLY",
+        "clinical": "DENIED",
+        "legal": "NOT_AUTHORIZED",
+        "signatures": "NOT_LEGALLY_VALID",
+        "retention": "POLICY_PENDING",
+        "authorization": "PENDING",
+        "dataSource": "NONE"
+      },
+      "language": {
+        "primary": "en",
+        "secondary": "fr",
+        "translationStatus": "bilingual-preview"
+      },
+      "sections": [],
+      "pages": 1,
+      "summary": "Blood issue and collection register"
+    },
+    {
+      "id": "HT-BLO-008",
+      "code": "HT-BLO-008",
+      "module": "M15",
+      "title": "Suspected transfusion reaction report",
+      "titleFr": "Déclaration d'incident transfusionnel",
+      "en": "Suspected transfusion reaction report",
+      "fr": "Déclaration d'incident transfusionnel",
+      "media": "a4",
+      "mediaPolicy": "A4 portrait blank specimen",
+      "canonicalPrintCode": null,
+      "groupKeys": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "fieldGroups": [
+        "document",
+        "patient",
+        "transfusion",
+        "signature"
+      ],
+      "audience": "Clinical staff",
+      "department": "Clinical",
+      "departmentFr": "Clinique",
+      "kind": "clinical",
+      "category": "CLI",
+      "context": "patient",
+      "canonical": false,
+      "status": "prototype",
+      "release": {
+        "mode": "SAMPLE_ONLY",
+        "clinical": "DENIED",
+        "legal": "NOT_AUTHORIZED",
+        "signatures": "NOT_LEGALLY_VALID",
+        "retention": "POLICY_PENDING",
+        "authorization": "PENDING",
+        "dataSource": "NONE"
+      },
+      "language": {
+        "primary": "en",
+        "secondary": "fr",
+        "translationStatus": "bilingual-preview"
+      },
+      "sections": [],
+      "pages": 1,
+      "summary": "Suspected transfusion reaction report"
     },
     {
       "id": "P15",

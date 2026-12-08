@@ -5,7 +5,7 @@ const id="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{
 const GET_ROUTES=[
  /^home$/,/^record$/,/^record\/open$/,/^appointments$/,/^appointments\/slots$/,/^appointments\/services$/,/^threads\/teams$/,
  new RegExp("^appointments/"+id+"$"),/^threads$/,new RegExp("^threads/"+id+"$"),
- /^bills$/,/^preferences$/,/^corrections$/,/^time-zone$/
+ /^bills$/,/^bills\/currency-names$/,/^preferences$/,/^corrections$/,/^time-zone$/
 ];
 const POST_ROUTES=[
  /^appointments$/,new RegExp("^appointments/"+id+"/(cancel|check-in)$"),/^threads$/,

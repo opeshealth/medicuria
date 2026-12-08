@@ -91,7 +91,7 @@
 .roundsHeaderMeta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.875rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .textDanger{color:var(--danger);font-weight:700}
 .textGood{color:var(--success-fg,var(--success));font-weight:700}
-.subtleBtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.subtleBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:6px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .subtleBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
 .roundsNotice{margin:0;padding:10px 14px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--subtle);color:var(--navy);font-size:.875rem;font-weight:600}
 .roundsEmpty{margin:0;color:var(--muted);font-size:.875rem}
@@ -118,13 +118,13 @@
 .roundFormMeta{font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .roundFieldGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space-2)}
 .roundField{display:grid;gap:4px;font-size:.8125rem;font-weight:600;color:var(--navy)}
-.roundField input,.roundField select,.roundField textarea{min-height:40px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-weight:400}
+.roundField input,.roundField select,.roundField textarea{min-height:var(--control-height);padding:6px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-weight:400}
 .roundChecks{margin:0;padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-control)}
 .roundChecks legend{padding:0 6px;font-size:.8125rem;font-weight:700;color:var(--navy)}
 .roundCheckGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 12px}
-.roundCheckItem{display:inline-flex;align-items:center;gap:8px;min-height:36px;font-size:.84rem;color:var(--text);cursor:pointer}
+.roundCheckItem{display:inline-flex;align-items:center;gap:8px;min-height:var(--control-height);font-size:.84rem;color:var(--text);cursor:pointer}
 .roundCheckItem input{width:18px;height:18px;flex-shrink:0}
-.roundEscalate{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 12px;border:1px solid var(--danger-border,var(--danger));border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger);font-size:.84rem;font-weight:600;cursor:pointer}
+.roundEscalate{display:inline-flex;align-items:center;gap:8px;min-height:var(--control-height);padding:8px 12px;border:1px solid var(--danger-border,var(--danger));border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger);font-size:.84rem;font-weight:600;cursor:pointer}
 .roundEscalate input{width:18px;height:18px;flex-shrink:0}
 .roundSubmitRow{display:flex;justify-content:flex-start}
 
@@ -153,3 +153,8 @@
 .clearanceAlert{display:grid;gap:8px;padding:12px 14px;margin:var(--space-2) 0;border:1px solid var(--danger);border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger);font-size:.875rem}
 
 @media(forced-colors:active){.kpiTile,.bedTile,.bedSelectBtn,.bedsideChip,.wardCard,.roundBedBtn,.roundForm,.clearanceBox,.clearanceAlert{border-color:CanvasText}}
+/* Bed status filters: 44px targets everywhere, 48px on phones and touch screens (ward tablets). */
+.bedFilters>button{min-height:var(--control-height)}
+@media(max-width:767px),(pointer:coarse){.bedFilters>button{min-height:var(--control-height-bedside)}}
+/* CSS-03: the bed board is used at the bedside: on touch screens every control is 48 px (the bedside rule). */
+@media(pointer:coarse){.viewBtn,.subtleBtn,.roundField input,.roundField select,.roundField textarea,.roundCheckItem,.roundEscalate,.bedsideChip{min-height:var(--control-height-bedside)}}

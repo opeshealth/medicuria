@@ -173,11 +173,20 @@ final class BloodApiPgTest {
   step(mvc,id,nurseA,NA,act("ADMINISTER",6),200,null);
   assertTrue(view(mvc,nurseA,NA,id).contains("\"state\":\"ADMINISTERED\""));
   step(mvc,id,nurseA,NA,with(act("RECORD_OBSERVATION",7),"observationCode","OBS-SYN","observationRef","OBSREF-1"),200,null);
-  step(mvc,id,nurseA,NA,with(act("REPORT_REACTION",8),"observationCode","RXN-SYN"),200,null);
+  step(mvc,id,nurseA,NA,with(act("REPORT_REACTION",8),"observationCode","RXN-SYN"),400,"invalid_reaction_detail"); // a reaction is a structured report
+  step(mvc,id,nurseA,NA,with(act("REPORT_REACTION",8),"reaction",Map.of("category","NOT_A_CATEGORY","severity","SEVERE","onsetAt",Instant.now().toString(),"transfusionStopped",true)),400,"invalid_reaction_detail");
+  step(mvc,id,nurseA,NA,with(act("REPORT_REACTION",8),"reaction",Map.of("category","FEBRILE_NON_HAEMOLYTIC","severity","NON_SEVERE","signs",List.of("FEVER","CHILLS_RIGORS"),
+   "onsetAt",Instant.now().minusSeconds(120).toString(),"transfusionStopped",true,"note","synthetic note")),200,null);
+  assertEquals("FEBRILE_NON_HAEMOLYTIC",admin().queryForObject("SELECT reaction_category FROM medicuria_operations.blood_transfusion_events WHERE unit_id=? AND kind='REACTION'",String.class,unit));
+  as(physician,fac,PH);
+  mvc.perform(get("/api/v1/operations/M15/open-reactions")).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.unitId=='"+id+"')].severity").value("NON_SEVERE"));
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_outbox WHERE unit_id=? AND event_type='REACTION_ESCALATION'",Long.class,unit));
   step(mvc,id,nurseA,NA,act("COMPLETE_TRANSFUSION",9),409,"reaction_review_pending");
-  step(mvc,id,nurseA,PH,with(act("REVIEW_REACTION",9),"observationCode","RXN-REVIEWED"),403,null);
-  step(mvc,id,physician,PH,with(act("REVIEW_REACTION",9),"observationCode","RXN-REVIEWED"),200,null);
+  step(mvc,id,nurseA,PH,with(act("REVIEW_REACTION",9),"review",Map.of("imputability","PROBABLE")),403,null);
+  step(mvc,id,physician,PH,with(act("REVIEW_REACTION",9),"observationCode","RXN-REVIEWED"),400,"invalid_reaction_detail");
+  step(mvc,id,physician,PH,with(act("REVIEW_REACTION",9),"review",Map.of("imputability","PROBABLE")),200,null);
+  as(physician,fac,PH);
+  mvc.perform(get("/api/v1/operations/M15/open-reactions")).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.unitId=='"+id+"')]").isEmpty());
   step(mvc,id,nurseA,NA,act("COMPLETE_TRANSFUSION",10),200,null);
   step(mvc,id,nurseA,NA,with(act("RECORD_OBSERVATION",11),"observationCode","OBS-LATE"),409,"invalid_state_transition");
   as(nurseA,fac,NA);
@@ -664,5 +673,45 @@ final class BloodApiPgTest {
    evidence("race-replacement",r.status(),field(r.body(),"error"),persisted(u));
    assertEquals(409,r.status());assertEquals(HELD,persisted(u));
   }finally{pool.shutdownNow();}
+ }
+
+ /** W5-03: grouping and crossmatch typed by one person count only after a DIFFERENT person verifies them; then reserve works without any fixture evidence. */
+ @Test void labResultsRecordedByOneVerifiedByAnotherUnlockReservation()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var json=JsonMapper.builder().build();
+  policyStorage("STORE-L");policyScreening("PROD-LAB","T-ALPHA","R-OK");policyScreening("PROD-LAB","T-BETA","R-OK");
+  policyCompat("PROD-LAB","GRP-R","GRP-U",true,"XM-OK");
+  String id=create(mvc,intakeBody("UNIT-LAB-"+UUID.randomUUID(),"PROD-LAB","GRP-U",true));
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-L"),200,null);
+  UUID pat=UUID.randomUUID();String L="/api/v1/operations/M15/lab-results";
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef","REQ-L"),409,"patient_grouping_evidence_required");
+  String until=Instant.now().plusSeconds(7200).toString();
+  String grouping=json.writeValueAsString(Map.of("commandId",UUID.randomUUID().toString(),"kind","GROUPING","patientRef",pat.toString(),"groupCode","GRP-R","sampleRef","SAMPLE-1","validUntil",until));
+  as(reviewer,fac,REV);
+  mvc.perform(post(L).contentType("application/json").content(grouping)).andExpect(status().isForbidden());
+  as(intake,fac,"m15:read","m15:intake","m15:screen_review");
+  String g=mvc.perform(post(L).contentType("application/json").content(grouping)).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("RECORDED")).andReturn().getResponse().getContentAsString();
+  String gid=(String)json.readValue(g,Map.class).get("resultId");
+  mvc.perform(post(L).contentType("application/json").content(grouping)).andExpect(status().isCreated()).andExpect(jsonPath("$.resultId").value(gid)); // replay
+  // recorded but not verified: still no evidence
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef","REQ-L"),409,"patient_grouping_evidence_required");
+  as(intake,fac,"m15:read","m15:intake","m15:screen_review");
+  mvc.perform(post(L+"/"+gid+"/decision").contentType("application/json").content("{\"expectedVersion\":1,\"decision\":\"VERIFY\"}")).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("second_person_required"));
+  as(reviewer,fac,REV);
+  mvc.perform(post(L+"/"+gid+"/decision").contentType("application/json").content("{\"expectedVersion\":2,\"decision\":\"VERIFY\"}")).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("stale_version"));
+  mvc.perform(post(L+"/"+gid+"/decision").contentType("application/json").content("{\"expectedVersion\":1,\"decision\":\"VERIFY\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("VERIFIED"));
+  assertEquals(reviewer,admin().queryForObject("SELECT e.approved_by FROM medicuria_operations.blood_patient_evidence e JOIN medicuria_operations.blood_lab_results l ON l.evidence_id=e.evidence_id WHERE l.result_id=?::uuid",UUID.class,gid));
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef","REQ-L"),409,"crossmatch_evidence_required");
+  as(intake,fac,"m15:read","m15:intake");
+  String xm=mvc.perform(post(L).contentType("application/json").content(json.writeValueAsString(Map.of("commandId",UUID.randomUUID().toString(),"kind","CROSSMATCH","patientRef",pat.toString(),
+   "unitId",id,"resultCode","XM-OK","sampleRef","SAMPLE-1","validUntil",until)))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String xid=(String)json.readValue(xm,Map.class).get("resultId");
+  as(reviewer,fac,REV);
+  mvc.perform(post(L+"/"+xid+"/decision").contentType("application/json").content("{\"expectedVersion\":1,\"decision\":\"VERIFY\"}")).andExpect(status().isOk());
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef","REQ-L"),200,null);
+  // withdrawing the verified crossmatch blocks the issue
+  as(reviewer,fac,REV);
+  mvc.perform(post(L+"/"+xid+"/decision").contentType("application/json").content("{\"expectedVersion\":2,\"decision\":\"REVOKE\",\"reasonCode\":\"WRONG_SAMPLE\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED"));
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-L"),409,"evidence_revoked_or_expired");
+  assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.blood_lab_results WHERE result_id=?::uuid",gid),"the record is permanent");
  }
 }

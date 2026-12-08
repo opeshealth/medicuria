@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus} from "../../lib/ui/dialog";
 
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -8,7 +9,7 @@ import {Check,RefreshCw,X} from "lucide-react";
 import styles from "./billing.module.css";
 import {dictionaries,translate} from "../../lib/m19/i18n";
 import type {Lang} from "../../lib/m19/i18n";
-import {formatMinor,STATUS_TONE} from "../../lib/m19/format";
+import {currencyDisplayName,formatMinor,STATUS_TONE} from "../../lib/m19/format";
 import {call} from "../../lib/m19/client";
 import type {Failure,Result} from "../../lib/m19/client";
 import {amountProblem,decimalsFor,decimalsFromCurrencyList,minorOrNull,toMinor} from "../../lib/m19/amount";
@@ -20,13 +21,15 @@ import {StateMessage} from "../dashboards/kit";
 import {OutsideShell} from "../app-shell/ShellControls";
 export {styles};
 /** digits: decimal places per approved currency, from the hospital's currency list only. digitsState says whether that list has been read; reloadDigits reads it again. */
-type Ctx={lang:Lang;setLang:(l:string)=>void;t:(k:string,v?:Record<string,string|number>)=>string;online:boolean;digits:DecimalsMap;digitsState:DecimalsListState;reloadDigits:()=>void};
-const BillingContext=createContext<Ctx>({lang:"en",setLang:()=>{},t:(k,v)=>translate("en",k,v),online:true,digits:{},digitsState:"loading",reloadDigits:()=>{}});
+/** currencyName: the hospital's display name for a currency code (facility setting), or the code itself when none is set. */
+type Ctx={lang:Lang;setLang:(l:string)=>void;t:(k:string,v?:Record<string,string|number>)=>string;online:boolean;digits:DecimalsMap;digitsState:DecimalsListState;reloadDigits:()=>void;currencyName:(code:string)=>string};
+const BillingContext=createContext<Ctx>({lang:"en",setLang:()=>{},t:(k,v)=>translate("en",k,v),online:true,digits:{},digitsState:"loading",reloadDigits:()=>{},currencyName:c=>c});
 export function useBilling(){return useContext(BillingContext);}
 /** What one billing step hands to the next: the invoice to pay, payment to print, or printed document to verify. Held in memory only. */
 export type Carry={invoiceId?:string;paymentId?:string;docNumber?:string;signature?:string};
-export type BillingFlowCtx={carry:Carry;go:(tab:string,carry?:Carry)=>void;queueTotal:number;newQueueIds:string[];ackQueueAlerts:(id?:string)=>void;refreshQueue:()=>void};
-export const BillingFlow=createContext<BillingFlowCtx>({carry:{},go:()=>{},queueTotal:0,newQueueIds:[],ackQueueAlerts:()=>{},refreshQueue:()=>{}});
+/** `can`: whether the person holds a billing permission (true while unknown); used to offer only the actions they can take. The service still checks. */
+export type BillingFlowCtx={carry:Carry;go:(tab:string,carry?:Carry)=>void;queueTotal:number;newQueueIds:string[];ackQueueAlerts:(id?:string)=>void;refreshQueue:()=>void;can:(permission:string)=>boolean};
+export const BillingFlow=createContext<BillingFlowCtx>({carry:{},go:()=>{},queueTotal:0,newQueueIds:[],ackQueueAlerts:()=>{},refreshQueue:()=>{},can:()=>true});
 export function useBillingFlow(){return useContext(BillingFlow);}
 
 export function Frame({children}:{children:ReactNode}){
@@ -47,6 +50,14 @@ export function Frame({children}:{children:ReactNode}){
   });
   return()=>ctl.abort();
  },[digitsTick]);
+ // How the hospital names its currencies on screen (M19 facility setting); until read, or with no entry, the code is shown.
+ const [settingsView,setSettingsView]=useState<unknown>(null);
+ useEffect(()=>{
+  const ctl=new AbortController();
+  call<unknown>("GET","settings",{signal:ctl.signal}).then(r=>{if(!ctl.signal.aborted&&r.ok)setSettingsView(r.data);});
+  return()=>ctl.abort();
+ },[digitsTick]);
+ const currencyName=useCallback((code:string)=>currencyDisplayName(settingsView,code,lang),[settingsView,lang]);
  useEffect(()=>{
   setOnline(navigator.onLine);
   const up=()=>setOnline(true),down=()=>setOnline(false);
@@ -56,7 +67,7 @@ export function Frame({children}:{children:ReactNode}){
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const t=useCallback((k:string,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
  const change=(v:string)=>{const n:Lang=v==="fr"?"fr":"en";setLang(n);};
- return <BillingContext.Provider value={{lang,setLang:change,t,online,digits,digitsState,reloadDigits}}>
+ return <BillingContext.Provider value={{lang,setLang:change,t,online,digits,digitsState,reloadDigits,currencyName}}>
   <div className={styles.root}><OutsideShell><a className={styles.skip} href="#content">{t("skip")}</a></OutsideShell>
    <div className={styles.shell}>
     {!online&&<p role="alert" className={`${styles.notice} ${styles.noticeWarn}`}>{t("state.offline")}</p>}
@@ -65,11 +76,12 @@ export function Frame({children}:{children:ReactNode}){
 }
 
 export function Money({minor,currency}:{minor:number|string;currency:string}){
- const {lang,digits,t}=useBilling();
+ const {lang,digits,t,currencyName}=useBilling();
  const known=decimalsFor(digits,currency);
+ const name=currency?currencyName(currency):currency;
  // The number of decimal places comes from the hospital's approved currency list. Until it is known the amount is shown as stored, with a label, never guessed.
- if(known===null)return <span>{formatMinor(minor,0,currency,lang)} ({t("common.smallestUnit")})</span>;
- return <span>{formatMinor(minor,known,currency,lang)}</span>;
+ if(known===null)return <span>{formatMinor(minor,0,name,lang)} ({t("common.smallestUnit")})</span>;
+ return <span>{formatMinor(minor,known,name,lang)}</span>;
 }
 /** Date and time in the hospital's own format and time zone (hospital settings). */
 export function When({value}:{value:unknown}){
@@ -83,8 +95,8 @@ export function useOptionLabel(){
  return useCallback((code:string)=>dictionaries[lang]["opt."+code]??dictionaries.en["opt."+code]??code,[lang]);
 }
 export function Badge({status}:{status:string}){
- const {t}=useBilling();
- return <span className={`${styles.badge} ${styles[STATUS_TONE[status]??"info"]}`}>{dictionaries.en["status."+status]?t("status."+status):status.replaceAll("_"," ").toLowerCase()}</span>;
+ const {t,lang}=useBilling();
+ return <span className={`${styles.badge} ${styles[STATUS_TONE[status]??"info"]}`}>{dictionaries.en["status."+status]?t("status."+status):stateLabel(status,lang)}</span>;
 }
 /** hint: what is still missing. error: what is wrong with the value typed. Both are shown under the field and read with it. */
 export function Field({id,label,hint,error,children}:{id:string;label:string;hint?:string;error?:string|null;children:ReactElement<Record<string,unknown>>}){

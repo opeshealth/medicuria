@@ -1,9 +1,13 @@
-/** Data-bound previews of the print register (P01, P02, P08, P09, P13, P14). Values come only from the module's own authorized BFF routes.
+/** Data-bound previews of the print register (P01, P02, P03, P04, P05, P08, P09, P13, P14 and the blood bank forms HT-BLO-005/006/008). Values come only from the module's own authorized BFF routes.
  * A document whose main record is missing, refused, closed or not final is refused as a whole. A field without a value always says why;
  * it is never left blank. Release is never decided here: the issuance gate has no evidence and always blocks. */
+import {loadP03,presentP03} from "../lab/print-p03.ts";
+import {loadP04,presentP04} from "../lab/print-p04.ts";
+import {loadP05,presentP05} from "../imaging/print-p05.ts";
+import {bloodCode,loadBlood,presentBlood} from "../m15/print-blood.ts";
 export type Locale="en"|"fr";
 export type Json=Record<string,unknown>;
-export const BOUND_CODES=["P01","P02","P08","P09","P13","P14"] as const;
+export const BOUND_CODES=["P01","P02","P03","P04","P05","P08","P09","P13","P14","HT-BLO-005","HT-BLO-006","HT-BLO-008"] as const;
 export type BoundCode=(typeof BOUND_CODES)[number];
 export function isBoundCode(v:string):v is BoundCode{return (BOUND_CODES as readonly string[]).includes(v);}
 const uuidRe=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -11,7 +15,7 @@ export function validRef(v:unknown):v is string{return typeof v==="string"&&uuid
 
 export type Reply={status:number;body:unknown};
 export type Read=(url:string)=>Promise<Reply>;
-export type Reason="badRef"|"notFound"|"signin"|"forbidden"|"dark"|"unavailable"|"merged"|"noName"|"closed"|"noDischarge"|"noSummary"|"manySummaries"|"cosign"|"noOutcome";
+export type Reason="badRef"|"notFound"|"signin"|"forbidden"|"dark"|"unavailable"|"merged"|"noName"|"closed"|"noDischarge"|"noSummary"|"manySummaries"|"cosign"|"noOutcome"|"noCrossmatch"|"noIssue"|"noReaction";
 /** Why a single field or fact has no value. */
 export type Gap="noSource"|"notRecorded"|"refused"|"sourceDown"|"notIssued"|"notSigned"|"policy"|"seeSummary"|"noPreparation";
 export type Cell={value:string}|{gap:Gap};
@@ -40,6 +44,10 @@ const PATIENT="/api/registry/proxy/read/";
 
 /** Reads every source of one document for one reference. Any failure of the main record refuses the document; a failed secondary source is named in its fields. */
 export async function load(code:BoundCode,reference:string|null,read:Read):Promise<Loaded>{
+ if(code==="P03")return loadP03(reference,read);
+ if(code==="P04")return loadP04(reference,read);
+ if(code==="P05")return loadP05(reference,read);
+ const blood=bloodCode(code);if(blood)return loadBlood(blood,reference,read);
  if(!validRef(reference))return {reason:"badRef"};
  const ref=reference.toLowerCase();
  const must=async(url:string,absent:Reason="notFound")=>{
@@ -121,6 +129,10 @@ export function at(value:unknown,zone="UTC"):string{
 }
 /** Field id to cell. A template field that is absent from the result has no connected source. */
 export function present(code:BoundCode,records:Record<string,unknown>,locale:Locale):Presented{
+ if(code==="P03")return presentP03(records,locale);
+ if(code==="P04")return presentP04(records,locale);
+ if(code==="P05")return presentP05(records,locale);
+ const blood=bloodCode(code);if(blood)return presentBlood(blood,records,locale);
  const t=STRINGS[locale],word=(v:unknown)=>t["is_"+s(v)]??s(v);
  const cell=(v:unknown,gap:Gap="notRecorded"):Cell=>s(v)?{value:s(v)}:{gap};
  const fields:Record<string,Cell>={},facts:[string,Cell][]=[],texts:Presented["texts"]=[];
@@ -231,6 +243,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   closed:"Refused: this appointment is cancelled, missed or finished.",noDischarge:"Refused: no confirmed discharge is recorded for this encounter.",
   noSummary:"Refused: no signed discharge summary is available for this encounter. The note must be titled “Discharge summary” and signed.",manySummaries:"Refused: this encounter has more than one signed discharge summary. Correct the record first.",
   cosign:"Refused: the discharge summary is waiting for a countersignature.",noOutcome:"Refused: no operative outcome is recorded for this case. Planned details are not an operative summary.",
+  noCrossmatch:"Refused: no crossmatch of this unit has been verified by a second person.",noIssue:"Refused: this unit has not been issued.",noReaction:"Refused: no transfusion reaction is reported for this unit.",
   noSource:"No connected source",notRecorded:"Not recorded",refused:"Not shown: your role cannot read this source",sourceDown:"Not shown: the source service is unavailable",notIssued:"Not issued",notSigned:"Not signed",
   policy:"Not included: no hospital policy for this identifier is configured",seeSummary:"No structured source: check the signed summary text below",noPreparation:"No approved preparation instructions are connected: confirm with the service",
   changed:"The record changed after it was opened. Check the updated preview, then print again.",source:"Source record",readAt:"Read from the source",estimatedAge:"Estimated age in years:",patientRecord:"Patient record",
@@ -254,6 +267,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   closed:"Refusé : ce rendez-vous est annulé, manqué ou terminé.",noDischarge:"Refusé : aucune sortie confirmée n'est enregistrée pour cet épisode de soins.",
   noSummary:"Refusé : aucun résumé de sortie signé n'est disponible pour cet épisode de soins. La note doit être intitulée « Résumé de sortie » et signée.",manySummaries:"Refusé : cet épisode de soins comporte plusieurs résumés de sortie signés. Corrigez d'abord le dossier.",
   cosign:"Refusé : le résumé de sortie attend une contresignature.",noOutcome:"Refusé : aucun résultat opératoire n'est enregistré pour ce cas. Les données prévues ne constituent pas un compte rendu opératoire.",
+  noCrossmatch:"Refusé : aucune épreuve de compatibilité de cette unité n'a été vérifiée par une seconde personne.",noIssue:"Refusé : cette unité n'a pas été délivrée.",noReaction:"Refusé : aucune réaction transfusionnelle n'est signalée pour cette unité.",
   noSource:"Aucune source reliée",notRecorded:"Non enregistré",refused:"Non affiché : votre rôle ne permet pas de lire cette source",sourceDown:"Non affiché : le service source est indisponible",notIssued:"Non délivré",notSigned:"Non signé",
   policy:"Non inclus : aucune règle de l'hôpital n'est configurée pour cet identifiant",seeSummary:"Aucune source structurée : vérifiez le texte du résumé signé ci-dessous",noPreparation:"Aucune consigne de préparation approuvée n'est reliée : confirmez auprès du service",
   changed:"Le dossier a changé depuis son ouverture. Vérifiez l'aperçu mis à jour, puis relancez l'impression.",source:"Dossier source",readAt:"Lu à la source",estimatedAge:"Âge estimé en années :",patientRecord:"Dossier patient",

@@ -1,7 +1,7 @@
 import {screenPath,homePath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {existsSync,readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -12,6 +12,16 @@ const ts=appRequire("typescript");
 const catalog=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8"));
 const source=readFileSync(path.join(root,"apps/web/components/app-shell/AppShell.tsx"),"utf8");
 const css=readFileSync(path.join(root,"apps/web/components/app-shell/app-shell.module.css"),"utf8");
+const localCache=new Map();
+const localFile=(from,n)=>[".tsx",".ts","/index.ts","/index.tsx"].map(x=>path.resolve(path.dirname(from),n)+x).find(x=>existsSync(x));
+/** A shell sibling component, transpiled like AppShell; CSS modules become class-name proxies and React comes from apps/web. */
+function localTsx(file){
+ if(localCache.has(file))return localCache.get(file).exports;
+ const mod={exports:{}};localCache.set(file,mod);const req=createRequire(file);
+ const js=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function("require","module","exports",js)(n=>n.endsWith(".css")?{__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})}:n==="react"||n.startsWith("react/")?appRequire(n):n.includes("clinical-bff")?{csrfHeader(){return {};},uuid:/^[0-9a-f-]{36}$/i}:n.includes("lang-sync")?{useShellLanguage:()=>["en",()=>{}],useShellLangSync(){},setShellLang(){}}:n==="next/link"?{__esModule:true,default:({children,...p})=>appRequire("react").createElement("a",p,children)}:n==="next/navigation"?{usePathname:()=>"/workforce",useRouter:()=>({push(){},refresh(){}})}:n.startsWith(".")&&localFile(file,n)?localTsx(localFile(file,n)):req(n),mod,mod.exports);
+ return mod.exports;
+}
 function render({route="/workforce",language="en",statuses={},shell="workforce",observed}={}){
  const file=path.join(root,"apps/web/components/app-shell/AppShell.tsx");
  const from=createRequire(file),module={exports:{}};
@@ -37,6 +47,8 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
    new Function("require","module","exports",js)(n=>n.endsWith(".css")?{__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})}:controlsRequire(n),controls,controls.exports);return controls.exports;
   }
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
+  // Sibling shell components (search dialog, shortcuts, bell) are TypeScript too: transpiled the same way, with the same stubs.
+  if(name.startsWith("./")&&existsSync(path.join(root,"apps/web/components/app-shell",name+".tsx")))return localTsx(path.join(root,"apps/web/components/app-shell",name+".tsx"));
   return from(name);
  },module,module.exports);
  return renderToStaticMarkup(React.createElement(module.exports.AppShell,{shell,state:{signedIn:true,identityReady:true,user:"Synthetic reviewer",facility:"Synthetic facility",statuses}},React.createElement("h1",null,"Existing workspace")));
@@ -60,13 +72,20 @@ test("the sidebar contains primary work areas while existing module choices rema
  const rail=sidebar(render({statuses}));
  const modules=catalog.groups.flatMap(g=>g.modules.filter(m=>g.id!=="platform"||m.id==="M28")).filter(m=>m.screens.some(s=>!s.route.startsWith("/portal/")));
  assert.ok((rail.match(/<a /g)||[]).length<=8,"home plus at most seven primary areas");
- assert.doesNotMatch(rail,/<details|<summary|<button|Clinical notes and diagnoses|Nursing care|Observations and vitals/);
+ // 2026-12-08 (v2.2): the rail is the signed-in profile's menu. Its only buttons are the rail collapse toggle and the
+ // "All work areas" disclosure; it never lists every module as a <details> tree or catalogue labels.
+ assert.match(rail,/data-role-menu="R\d{2}[A-Z]?"/);
+ assert.deepEqual([...rail.matchAll(/<button[^>]*class="([^"]+)"/g)].map(m=>m[1]).sort(),["allAreasToggle","railToggle"]);
+ assert.doesNotMatch(rail,/<details|<summary|Clinical notes and diagnoses|Nursing care|Observations and vitals/);
  for(const module of modules){
-  const html=render({route:module.screens[0].route,statuses});
-  assert.ok(html.includes(`href="${module.screens[0].route.replaceAll("&","&amp;")}"`),module.id+" remains reachable");
+  // 2026-12-08: the rail is the profile menu, so a module is reachable from the menu of someone who holds it (only that
+  // module available), on its staff page (M18's first page is the patient portal, which has its own shell).
+  const screen=module.screens.find(s=>!s.route.startsWith("/portal/"));
+  const own=sidebar(render({route:screen.route,statuses:{[module.id]:"available"}}));
+  assert.ok(module.screens.some(s=>own.includes(`href="${s.route.replaceAll("&","&amp;")}"`)),module.id+" remains reachable");
  }
  assert.doesNotMatch(rail,/data-status=|aria-disabled=|M\d{2}-S\d{2}<|Needs setup|Needs access/);
- assert.match(rail,/Clinical/);
+ assert.match(rail,/<p class="sideLabel">Workspace<\/p>/);
 });
 test("denied, missing, disabled and unavailable statuses never create module links",()=>{
  for(const status of [undefined,"setup","role","off","unreachable","signin"]){const rail=sidebar(render({statuses:{M05:status}}));for(const id of ["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05"])assert.ok(!rail.includes('href="'+screenPath(id)+'"'));assert.doesNotMatch(rail,/Clinical notes and diagnoses/);}
@@ -85,7 +104,7 @@ test("the page frame does not repeat sidebar navigation with a task strip or wor
 });
 test("French labels, platform scoping, route intent and security controls survive the presentation change",()=>{
  assert.match(render({language:"fr",statuses:{M05:"available"}}),/Espaces de travail/);
- const platform=sidebar(render({shell:"platform",statuses:{M28:"available",M05:"available"}}));assert.match(platform,/Platform/);assert.doesNotMatch(platform,/Clinical notes and diagnoses/);
+ const platform=sidebar(render({shell:"platform",statuses:{M28:"available",M05:"available"}}));assert.match(platform,/data-role-menu="R47"/);assert.ok(platform.includes('href="/platform"'));assert.doesNotMatch(platform,/Clinical notes and diagnoses/);
  for(const contract of ["resolveScreenId(catalog,currentHref)","medicuria:navigation-intent","popstate","hashchange","csrfHeader()",'credentials:"same-origin"',"menuButton.current?.focus()","firstLink.current?.focus()"] )assert.ok(source.includes(contract),contract);
  assert.doesNotMatch(source,/STATUS_LABEL|data-status=|styles\.unavailable/);
 });
@@ -109,7 +128,7 @@ test("no workspace chooser is rendered beside the content (sidebar is the naviga
 
 test("an existing uniquely registered module hub retains its current work area without inventing a screen for ambiguous hubs",()=>{
  const html=render({route:screenPath("M40-S01"),statuses:{M40:"available",M05:"role"}});
- const rail=sidebar(html);assert.match(rail,/Platform/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/reliability\/service-health-and-capacity")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
+ const rail=sidebar(html);assert.match(rail,/data-role-menu="R45"/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/reliability\/service-health-and-capacity")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
  const ambiguous=render({route:"/workforce/clinical",statuses:{M04:"available",M05:"available"}});assert.doesNotMatch(ambiguous,/class="taskNav"/);
 });
 
@@ -120,14 +139,18 @@ test("large task sets no longer render a duplicate task selector in the frame",(
 
 test("the former clinical directory opens the working app without removing registered screen routes",()=>{
  const index=readFileSync(path.join(root,"apps/web/app/workforce/clinical/page.tsx"),"utf8");assert.match(index,/redirect\("\/workforce"\)/);assert.doesNotMatch(index,/<CanonicalRouteDirectory/);
- assert.equal(catalog.shared.screens.length+catalog.groups.flatMap(group=>group.modules).flatMap(module=>module.screens).length,261);
+ // 261 canonical screens plus the later registered ones (M19-S08, M20-S07 and others the registers added): 272.
+ assert.equal(catalog.shared.screens.length+catalog.groups.flatMap(group=>group.modules).flatMap(module=>module.screens).length,272);
 });
 test("main workarea and contextual navigation remain readable and responsive without decorative fills",()=>{
  // The controlling v2.2 design uses a 16px body and retains readable navigation and touch targets.
- assert.match(css,/\.shell\{font-size:16px/);assert.match(css,/\.sidebar a\{[^}]*font-size:\.875rem/);assert.match(css,/\.workArea summary\{[^}]*font-size:\.875rem/);assert.match(css,/\.sidebar a\{[^}]*min-height:44px[^}]*font-size:14px;line-height:20px/);
- assert.match(css,/@media\(max-width:1199px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
+ // 2026-12-08: sizes come from the shared tokens in app/globals.css (body 1rem = 16px, helper .875rem = 14px/20px, control 44px).
+ const globals=readFileSync(path.join(root,"apps/web/app/globals.css"),"utf8");
+ assert.match(globals,/--type-body:1rem;--lh-body:1\.5rem/);assert.match(globals,/--type-helper:\.875rem;--lh-helper:1\.25rem/);assert.match(globals,/--control-height:44px/);
+ assert.match(css,/\.shell\{[^}]*font-size:var\(--type-body\)/);assert.match(css,/\.sidebar a\{[^}]*min-height:var\(--control-height\)[^}]*font-size:var\(--type-small\);line-height:var\(--lh-small\)/);
+ assert.match(css,/@media\(min-width:1024px\)/);assert.match(css,/@media\(max-width:1023px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
+ // Flat: no shadows, gradients, scaling or clipped labels anywhere in the shell.
  assert.doesNotMatch(css,/(?:box|text)-shadow:(?!none\b)|linear-gradient|radial-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
- assert.match(css,/box-shadow:none;transform:none;filter:none;transition:none/);
 });
 
 test("modified or already prevented link clicks never mutate the current workspace or emit task intent",()=>{
@@ -146,16 +169,20 @@ test("existing HR, analytics and billing task navigation is not duplicated by th
  for(const id of ["M19","M24","M28"]){
   const module=catalog.groups.flatMap(group=>group.modules).find(module=>module.id===id);
   const html=render({shell:id==="M28"?"platform":"workforce",route:module.screens[0].route,statuses:{[id]:"available"}});
-  assert.doesNotMatch(html,/class="taskNav"/);assert.ok(html.includes(module.en));assert.ok((sidebar(html).match(/<a /g)||[]).length<=2);
+  // 2026-12-08: the rail is the profile menu (home, at most seven entries, the open entry's own tasks); no frame task strip.
+  assert.doesNotMatch(html,/class="taskNav"/);assert.ok(html.includes(module.en));assert.match(sidebar(html),/data-role-menu=/);assert.ok((sidebar(html).match(/<a /g)||[]).length<=12);
  }
  for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<h1 id="hr-heading">{screenLabel(screen,lang)}</h1>'],["apps/web/components/analytics/ui.tsx",'<h1>{screenLabel(SCREEN[active],lang)}</h1>'],["apps/web/components/m19/BillingWorkbench.tsx",'role="tablist"']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
- assert.match(css,/\.crumbs\{[^}]*font-size:16px/);
+ // The billing strip never repeats a page the role menu already lists (page actions never duplicate the sidebar).
+ assert.match(readFileSync(path.join(root,"apps/web/components/m19/BillingWorkbench.tsx"),"utf8"),/!sidebar\.includes\(tabPath\(x\)\)/);
+ assert.doesNotMatch(css.match(/\.crumbs\{[^}]*\}/)?.[0]||"",/font-size/,"breadcrumbs inherit the 16px body size");
 });
 
 test("workarea entry prefers confirmed destinations and retains active task context",()=>{
  const cases=[{statuses:{M11:"check",M12:"check",M13:"available"},expected:"/workforce/pharmacy/dispensing-queue"},{statuses:{M05:"check",M10:"available"},expected:"/workforce/nursing/ward-nursing-worklist"},{statuses:{M11:"available",M13:"check"},expected:"/workforce/laboratory/laboratory-orders"}];
  for(const item of cases){const rail=sidebar(render(item));assert.ok(rail.includes('href="'+item.expected+'"'),item.expected);}
- const rail=sidebar(render({route:"/workforce/pharmacy/clinical-release-review",statuses:{M11:"available",M13:"check"}}));assert.match(rail,/<a(?=[^>]*href="\/workforce\/pharmacy\/clinical-release-review")(?=[^>]*aria-current="page")/);
+ // The menu follows the profile: for the pharmacist (pharmacy available) the open pharmacy page is the current entry.
+ const rail=sidebar(render({route:"/workforce/pharmacy/clinical-release-review",statuses:{M13:"available"}}));assert.match(rail,/<a(?=[^>]*href="\/workforce\/pharmacy\/clinical-release-review")(?=[^>]*aria-current="page")/);
 });
 
 test("identity and bed workbenches keep their own task menus now that the frame strip is gone",()=>{

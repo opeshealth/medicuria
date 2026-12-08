@@ -1,25 +1,27 @@
 "use client";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {setAllergyContext,takeAllergyContext,type AllergyContext} from "./allergy-context";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
+import {createCommandIntents} from "../../lib/allergies/command-intent";
+import {SubstancePicker} from "./SubstancePicker";
 import {dict,errorText,label,type Lang,type Key} from "./allergy-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {Field as KitField,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {EncounterPicker} from "../shared-pickers/pickers";
+import {EncounterPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import actions from "../shared-pickers/actions.module.css";
-import {Check,ClipboardCheck,FilePlus2,History,ListChecks,Minus,PenLine,Plus,RefreshCcw,X} from "lucide-react";
+import {Check,ClipboardCheck,FilePlus2,History,ListChecks,Minus,PenLine,Plus,RefreshCcw,TriangleAlert,X} from "lucide-react";
 
 /**
  * M07-S01..S05 [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]. Talks only to /api/allergies/proxy (503 module_not_authorized / cell_not_integrated until enabled and integrated).
@@ -82,12 +84,9 @@ function EntryFields({prefix,d,set,lang,t,mode}:{prefix:string;d:Draft;set:(next
    <Select lang={lang} required id={prefix+"-ver"} label={t("verification")} value={d.verification} onChange={up("verification")} options={mode==="new"?["unconfirmed","presumed","confirmed"]:VERIF} render={v=>stateLabel(v,lang)}/>
    {mode==="correct"&&<Select lang={lang} id={prefix+"-clin"} label={t("clinical")} value={errorEntry?"":d.clinical} onChange={up("clinical")} options={CLIN} render={v=>stateLabel(v,lang)} disabled={errorEntry} allowEmpty emptyLabel={t("none")}/>}
   </FormSection>
-  <FormSection legend={t("sectionSubstance")} columns={2} note={t("substanceHint")}>
-   <Field lang={lang} id={prefix+"-text"} label={t("uncoded")} value={d.text} onChange={up("text")}/>
-   <Field lang={lang} id={prefix+"-sys"} label={t("system")} value={d.system} onChange={up("system")}/>
-   <Field lang={lang} id={prefix+"-code"} label={t("code")} value={d.code} onChange={up("code")}/>
-   <Field lang={lang} id={prefix+"-cver"} label={t("codeVersion")} value={d.codeVersion} onChange={up("codeVersion")}/>
-   <Field lang={lang} id={prefix+"-disp"} label={t("display")} value={d.display} onChange={up("display")}/>
+  <FormSection legend={t("sectionSubstance")} columns={2}>
+   <SubstancePicker id={prefix+"-sub"} lang={lang} value={{system:d.system,code:d.code,display:d.display,text:d.text}}
+    onChange={v=>set({...d,...v,codeVersion:v.system===d.system&&v.code===d.code?d.codeVersion:""})}/>
   </FormSection>
   <FormSection legend={t("sectionSource")} columns={2}>
    <Field lang={lang} id={prefix+"-onset"} label={t("onset")} value={d.onset} onChange={up("onset")} type="date"/>
@@ -116,7 +115,8 @@ function EntryTable({items,lang,t,detail,who}:{who:(id:string|null)=>string;item
   <thead><tr><th scope="col">{t("colSubstance")}</th><th scope="col">{t("colType")}</th><th scope="col">{t("colReactions")}</th><th scope="col">{t("colCriticality")}</th><th scope="col">{t("colClinical")}</th>
    <th scope="col">{t("colVerification")}</th><th scope="col">{t("colSource")}</th><th scope="col">{t("colRecorded")}</th><th scope="col">{t("colVersion")}</th></tr></thead>
   <tbody>{items.map(i=><tr key={i.allergyId}>
-   <td>{i.substance.system?<>{i.substance.system} | {i.substance.code}{i.substance.version?" | "+i.substance.version:""}{i.substance.display?<><br/>{i.substance.display}</>:null}</>:i.substance.text}{i.onsetOn?<><br/>{t("onsetShort")}: {i.onsetOn}</>:null}</td>
+   <td>{i.substance.system?<>{i.substance.display?<>{i.substance.display}<br/></>:null}{i.substance.system} | {i.substance.code}{i.substance.version?" | "+i.substance.version:""}</>
+    :<>{i.substance.text}<br/><strong><TriangleAlert className="icon-md" aria-hidden="true"/> {t("uncodedBadge")}</strong></>}{i.onsetOn?<><br/>{t("onsetShort")}: {i.onsetOn}</>:null}</td>
    <td>{stateLabel(i.type,lang)}{i.category?" / "+stateLabel(i.category,lang):""}</td>
    <td>{i.reactions.length?<ul>{i.reactions.map((r,k)=><li key={k}>{r.system} | {r.code}{r.display?" - "+r.display:""}{r.severity?" ("+stateLabel(r.severity,lang)+")":""}</li>)}</ul>:"-"}</td>
    <td>{i.criticality?stateLabel(i.criticality,lang):"-"}</td><td>{i.clinicalStatus?stateLabel(i.clinicalStatus,lang):"-"}</td><td>{stateLabel(i.verificationStatus,lang)}</td>
@@ -125,6 +125,9 @@ function EntryTable({items,lang,t,detail,who}:{who:(id:string|null)=>string;item
    <td>{detail(i.allergyId,t("colDetail")+" "+substanceName(i),<>v{i.version}</>)}</td></tr>)}</tbody>
  </table></div>;
 }
+
+/** Refusals that mean the record moved on since it was read (SY-08); anything else is a plain refusal. */
+const STALE=["stale_version","stale_revision","stale_basis","conflict","reconciliation_closed"];
 
 export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  useFacilityProfile();
@@ -140,6 +143,14 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const staff=useStaffNames(),who=(id:string|null)=>staffName(staff,id,lang);
  const [options,setOptions]=useState<Item[]>([]);
  const [arrived,setArrived]=useState("");
+ // SY-09: a read answers only for the patient and entry it was asked for; a late reply for an earlier choice is dropped.
+ const patientNow=useRef(patient),allergyNow=useRef(allergy),historySeq=useRef(0);
+ patientNow.current=patient;allergyNow.current=allergy;
+ // SY-08: the server refuses a change made from an outdated version (412 / 409); the screen then shows the latest version and says so.
+ const [conflict,setConflict]=useState(false);
+ type Pending={reconciliationId:string;patientId:string;contextType:string;basisListVersion:number;declaredState:string;preparedBy:string;preparedAt:string;lineCount:number;preparedByMe:boolean};
+ const [queue,setQueue]=useState<{k:"idle"|"ready"|"denied"|"fail";rows:Pending[]}>({k:"idle",rows:[]});
+ const queueNames=usePatientIdentities(queue.rows.map(r=>r.patientId));
  useEffect(()=>{
   const c=takeAllergyContext(),handed=takeHandedPatient();
   const p=c?.patient??handed?.patient??"";
@@ -151,33 +162,45 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const changeLang=(v:string)=>{const next:Lang=v==="fr"?"fr":"en";setLang(next);};
  const fail=useCallback((status:number,error:string)=>{
   setState(status===401?"signin":status===403&&error==="permission_denied"?"forbidden":isRefusalCode(error)?"refused":"error");setRefusal(error);
-  setNotice(error==="offline"?t("offline"):t("denied")+(errorText(lang,error)===error.replaceAll("_"," ")?serverMessage(error,lang):errorText(lang,error)));
+  setNotice(error==="offline"?t("offline"):t("denied")+errorText(lang,error));
  },[lang,t]);
  const patientOk=uuid.test(patient),allergyOk=uuid.test(allergy);
  const loadSummary=useCallback(async()=>{
   if(!uuid.test(patient)){setNotice(t("invalid"));return;}
+  const asked=patient;
   const r=await allergyCall<Summary>("GET","summary/"+patient.toLowerCase());
+  if(patientNow.current!==asked)return;
   if(!r.ok){setSummary(null);fail(r.status,r.error);return;}
   setSummary(r.data);setState("ready");setNotice("");
   setDispositions(Object.fromEntries(r.data.entries.filter(e=>e.clinicalStatus==="active"&&e.verificationStatus!=="refuted").map(e=>[e.allergyId,{disposition:"CONFIRM_CURRENT",reasonCode:""}])));
  },[patient,t,fail]);
  const loadRecons=useCallback(async()=>{
   if(!uuid.test(patient))return;
+  const asked=patient;
   const r=await allergyCall<{reconciliations:Recon[]}>("GET","reconciliations/"+patient.toLowerCase());
+  if(patientNow.current!==asked)return;
   if(r.ok){setRecons(r.data.reconciliations);setReconsFailure(null);}else{setRecons([]);setReconsFailure({status:r.status,code:r.error});fail(r.status,r.error);}
  },[patient,fail]);
- const loadHistory=useCallback(async()=>{
+ const loadHistory=useCallback(async(keepDraft=false)=>{
   if(!uuid.test(allergy)){setNotice(t("invalid"));return;}
+  const asked=allergy,seq=++historySeq.current;
   const r=await allergyCall<{versions:Item[];patientId:string}>("GET","history/"+allergy.toLowerCase());
+  if(allergyNow.current!==asked||historySeq.current!==seq)return;
   if(!r.ok){setVersions([]);fail(r.status,r.error);return;}
   setVersions(r.data.versions);setState("ready");setNotice("");
   const cur=r.data.versions[r.data.versions.length-1];
-  if(screen==="M07-S05"&&cur)setDraft({type:cur.type,category:cur.category??"",criticality:cur.criticality??"",verification:cur.verificationStatus,clinical:cur.clinicalStatus??"active",system:cur.substance.system??"",code:cur.substance.code??"",
+  if(screen==="M07-S05"&&cur&&!keepDraft)setDraft({type:cur.type,category:cur.category??"",criticality:cur.criticality??"",verification:cur.verificationStatus,clinical:cur.clinicalStatus??"active",system:cur.substance.system??"",code:cur.substance.code??"",
    codeVersion:cur.substance.version??"",display:cur.substance.display??"",text:cur.substance.text??"",onset:cur.onsetOn??"",sourceType:cur.sourceType,sourceRef:cur.sourceRef??"",reasonCode:"",
    reactions:cur.reactions.map(x=>({system:x.system,code:x.code,display:x.display??"",severity:x.severity??""}))});
  },[allergy,t,fail,screen]);
+ // R-W3-02: the checker's worklist of reconciliations waiting for a second person, across patients of this facility.
+ const loadQueue=useCallback(async()=>{
+  const r=await allergyCall<{reconciliations:Pending[]}>("GET","pending");
+  setQueue(r.ok?{k:"ready",rows:r.data.reconciliations}:{k:r.status===403?"denied":"fail",rows:[]});
+ },[]);
+ useEffect(()=>{if(screen==="M07-S03")void loadQueue();},[screen,loadQueue]);
 // Choosing a patient clears the previous patient's data and shows the new patient's current record and pending reconciliations.
- const choosePatient=(id:string)=>{if(id===patient)return;setPatient(id);setAllergy("");setVersions([]);setDraft(emptyDraft());setIncoming([]);setRecons([]);setReconsFailure(null);setDecisionReason("");setNotice("");setState("idle");
+ const choosePatient=(id:string)=>{if(id===patient)return;intents.clear();setConflict(false);setPatient(id);setAllergy("");setVersions([]);setDraft(emptyDraft());setIncoming([]);setRecons([]);setReconsFailure(null);setDecisionReason("");setNotice("");setState("idle");
   setAssess({kind:"NO_KNOWN_ALLERGIES",reasonCode:"",sourceType:"PATIENT",sourceRef:""});setRecon({contextType:"ADMISSION",contextRef:"",declared:"HAS_ALLERGIES",reasonCode:"",sourceType:"EXTERNAL_RECORD",sourceRef:""});};
  const detailScreen=screen==="M07-S04"||screen==="M07-S05";
  useEffect(()=>{
@@ -197,10 +220,18 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  // An entry handed over from the previous screen opens at once.
  useEffect(()=>{if(detailScreen&&uuid.test(allergy))void loadHistory();else setVersions([]);},[allergy]);
  const run=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setNotice("");try{await fn();}finally{setBusy(false);}};
- const postThen=async(route:string,body:unknown,after:()=>Promise<void>,ifMatch?:number)=>{
-  const r=await allergyCall<Record<string,unknown>>("POST",route,{body,ifMatch});
+ // One command id per intent (W3-08): a retry with the same values reuses it, so a lost reply cannot record an allergy twice.
+ const intents=useRef(createCommandIntents()).current;
+ const postThen=async(route:string,body:Record<string,unknown>,after:()=>Promise<void>,ifMatch?:number)=>{
+  const key=route+(ifMatch===undefined?"":"@"+ifMatch);
+  const r=await allergyCall<Record<string,unknown>>("POST",route,{body:{commandId:intents.id(key,body),...body},ifMatch});
+  if(!r.ok&&(r.status===412||(r.status===409&&STALE.includes(r.error)))){
+   intents.done(key);setConflict(true);setNotice("");
+   await loadSummary();if(detailScreen&&uuid.test(allergy))await loadHistory(true);if(screen==="M07-S03"){await loadRecons();await loadQueue();}
+   return;
+  }
   if(!r.ok){fail(r.status,r.error);return;}
-  setNotice(t("ok"));await after();
+  intents.done(key);setConflict(false);setNotice(t("ok"));await after();
  };
  // Same-app navigation that hands the patient or allergy to the next screen in memory (no URL query, no browser storage).
  const go=(s:AllergyScreen,ctx:AllergyContext,children:ReactNode,extra?:{key?:string;label?:string;current?:boolean;className?:string})=>
@@ -225,12 +256,24 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   <OutsideShell><nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>{const ScreenIcon=SCREEN_ICONS[s.id];return go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<><ScreenIcon className="icon-md" aria-hidden="true"/>{t(s.key)}</>,{key:s.id,current:s.id===screen});})}</nav></OutsideShell>
   <RequiredNote lang={lang}/>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {conflict&&<p role="alert" className={styles.warning} data-conflict><TriangleAlert className="icon-md" aria-hidden="true"/> {t("conflict")}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}{state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}{state==="refused"&&<div role="alert"><RefusalState code={refusal}/></div>}
+
+  {screen==="M07-S03"&&queue.k!=="idle"&&queue.k!=="denied"&&<section className={styles.panel} aria-labelledby="al-queue"><h2 id="al-queue">{t("queueHeading")}</h2>
+   <p className={styles.muted}>{t("queueHint")}</p>
+   {queue.k==="fail"?<p role="alert">{t("queueFail")}</p>:queue.rows.length===0?<p role="status" className={styles.muted}>{t("queueEmpty")}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th scope="col">{t("queuePatient")}</th><th scope="col">{t("contextType")}</th><th scope="col">{t("declared")}</th><th scope="col">{t("queueLines")}</th><th scope="col">{t("preparedBy")}</th><th scope="col">{t("queuePrepared")}</th><th scope="col"><span className="visually-hidden">{t("queueOpen")}</span></th></tr></thead>
+    <tbody>{queue.rows.map(r=><tr key={r.reconciliationId} aria-current={r.patientId===patient?"true":undefined}><td>{patientLabel(queueNames[r.patientId],lang)}</td><td>{label(lang,"ctx",r.contextType)}</td><td>{dict[lang][("state_"+r.declaredState) as Key]}</td><td>{r.lineCount}</td>
+     <td>{who(r.preparedBy)}{r.preparedByMe&&<><br/><span className={styles.muted}>{t("queueMine")}</span></>}</td><td>{showTime(r.preparedAt)}</td>
+     <td><button type="button" className={actions.secondary} disabled={busy||r.patientId===patient} onClick={()=>choosePatient(r.patientId)}><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("queueOpen")}</button></td></tr>)}</tbody></table></div>}
+   <div className={styles.actions}><button type="button" className={actions.secondary} disabled={busy} onClick={()=>void run(loadQueue)}><RefreshCcw className="icon-md" aria-hidden="true"/>{t("queueRefresh")}</button></div>
+  </section>}
+  {screen==="M07-S03"&&queue.k==="denied"&&<p className={styles.muted} role="note">{t("queueDenied")}</p>}
 
   <PatientContextBar idPrefix="al" lang={lang} patient={patient} encounter="" visitRequired={false} disabled={busy} onChange={next=>choosePatient(next.patient)}/>
   {patientOk&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(detailScreen)void run(loadHistory);else void run(async()=>{await loadSummary();if(screen==="M07-S03")await loadRecons();});}}>
    {detailScreen&&<FormSection legend={t("allergy")}>
-    <KitField label={t("allergy")} lang={lang} required hint={t("allergyHint")}><select id="al-allergy" value={allergy} onChange={e=>setAllergy(e.target.value)}>
+    <KitField label={t("allergy")} lang={lang} required hint={t("allergyHint")}><select id="al-allergy" disabled={busy} value={allergy} onChange={e=>setAllergy(e.target.value)}>
      <option value="">{t("choose")}</option>
      {allergy&&!options.some(o=>o.allergyId===allergy)&&<option value={allergy}>{allergy===arrived?t("fromPrevious"):t("selectedEntry")}</option>}
      {options.map(o=><option key={o.allergyId} value={o.allergyId}>{substanceName(o)} · {stateLabel(o.verificationStatus,lang)}</option>)}</select></KitField>
@@ -240,9 +283,10 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
 
   {screen==="M07-S01"&&<>{stateBanner}
    {summary&&<section className={styles.panel} aria-labelledby="al-entries"><h2 id="al-entries">{t("entries")}</h2>
+    {live.some(e=>!e.substance.system)&&<p className={styles.warning} role="note"><TriangleAlert className="icon-md" aria-hidden="true"/> {t("uncodedWarning")}</p>}
     {summary.entries.length?<EntryTable who={who} items={summary.entries} lang={lang} t={t} detail={(id,l,c)=>go("M07-S04",{patient,allergy:id},c,{label:l})}/>:<p role="status" className={styles.muted}>{t("noEntries")}</p>}
     <div className={styles.actions}>
-     {live.length===0&&st!=="NO_KNOWN_ALLERGIES"&&<button type="button" disabled={busy||!patientOk} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),{commandId:crypto.randomUUID(),kind:"NO_KNOWN_ALLERGIES",sourceType:"CLINICIAN"},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{lang==="fr"?"Confirmer : aucune allergie connue (NKA)":"Confirm No Known Allergies (NKA)"}</button>}
+     {live.length===0&&st!=="NO_KNOWN_ALLERGIES"&&<button type="button" disabled={busy||!patientOk} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),{kind:"NO_KNOWN_ALLERGIES",sourceType:"CLINICIAN"},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{lang==="fr"?"Confirmer : aucune allergie connue (NKA)":"Confirm No Known Allergies (NKA)"}</button>}
      {go("M07-S03",{patient},<><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("startReconciliation")}</>,{className:"button"})}{go("M07-S02",{patient},<><FilePlus2 className="icon-md" aria-hidden="true"/>{t("recordAllergy")}</>,{className:"button"})}
     </div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-assess"><h2 id="al-assess">{t("assessHeading")}</h2>
@@ -253,7 +297,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      <Select lang={lang} id="al-asrc" label={t("sourceType")} value={assess.sourceType} onChange={v=>setAssess({...assess,sourceType:v})} options={SRC} render={v=>label(lang,"src",v)}/>
      <Field lang={lang} id="al-asref" label={t("sourceRef")} value={assess.sourceRef} onChange={v=>setAssess({...assess,sourceRef:v})}/></FormSection>
     <div className={styles.actions}><button type="button" disabled={busy||live.length>0||(assess.kind==="UNKNOWN"&&!reasonPattern.test(assess.reasonCode))||(assess.reasonCode!==""&&!reasonPattern.test(assess.reasonCode))} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),
-     {commandId:crypto.randomUUID(),kind:assess.kind,sourceType:assess.sourceType,...(assess.reasonCode?{reasonCode:assess.reasonCode}:{}),...(assess.sourceRef.trim()?{sourceRef:assess.sourceRef.trim()}:{})},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{t("recordAssessment")}</button></div></section>}
+     {kind:assess.kind,sourceType:assess.sourceType,...(assess.reasonCode?{reasonCode:assess.reasonCode}:{}),...(assess.sourceRef.trim()?{sourceRef:assess.sourceRef.trim()}:{})},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{t("recordAssessment")}</button></div></section>}
   </>}
 
   {screen==="M07-S02"&&<section className={styles.panel} aria-labelledby="al-new"><h2 id="al-new">{t("recordAllergy")}</h2>
@@ -261,7 +305,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
    <div className={styles.actions}><button type="button" disabled={busy||!patientOk} onClick={()=>{
     const body=entryBody({...draft,clinical:"active"},"new");
     if(!body||!patientOk){setNotice(t("invalid"));return;}
-    void run(()=>postThen("record/"+patient.toLowerCase(),{commandId:crypto.randomUUID(),...body},async()=>{setDraft(emptyDraft());await loadSummary();}));
+    void run(()=>postThen("record/"+patient.toLowerCase(),{...body},async()=>{setDraft(emptyDraft());await loadSummary();}));
    }} className="button"><FilePlus2 className="icon-md" aria-hidden="true"/>{t("recordAllergy")}</button></div></section>}
 
   {screen==="M07-S03"&&<>{stateBanner}
@@ -289,8 +333,8 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
       lines.push({disposition:d.disposition,allergyId:e.allergyId,observedVersion:e.version,...(d.reasonCode?{reasonCode:d.reasonCode}:{})});}
      for(const d of incoming){const b=entryBody({...d,clinical:"active"},"new");if(!b){setNotice(t("invalid"));return;}lines.push({disposition:"ADD_INCOMING",incoming:b});}
      if(recon.contextRef&&!uuid.test(recon.contextRef)||(recon.declared==="UNKNOWN"&&!reasonPattern.test(recon.reasonCode))||(recon.reasonCode&&!reasonPattern.test(recon.reasonCode))){setNotice(t("invalid"));return;}
-     void run(()=>postThen("prepare/"+patient.toLowerCase(),{commandId:crypto.randomUUID(),contextType:recon.contextType,declaredState:recon.declared,sourceType:recon.sourceType,
-      ...(recon.contextRef?{contextRef:recon.contextRef.toLowerCase()}:{}),...(recon.reasonCode?{reasonCode:recon.reasonCode}:{}),...(recon.sourceRef.trim()?{sourceRef:recon.sourceRef.trim()}:{}),lines},async()=>{setIncoming([]);await loadSummary();await loadRecons();}));
+     void run(()=>postThen("prepare/"+patient.toLowerCase(),{contextType:recon.contextType,declaredState:recon.declared,sourceType:recon.sourceType,
+      ...(recon.contextRef?{contextRef:recon.contextRef.toLowerCase()}:{}),...(recon.reasonCode?{reasonCode:recon.reasonCode}:{}),...(recon.sourceRef.trim()?{sourceRef:recon.sourceRef.trim()}:{}),lines},async()=>{setIncoming([]);await loadSummary();await loadRecons();await loadQueue();}));
     }} className="button"><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("prepare")}</button></div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-recs"><h2 id="al-recs">{t("reconciliationsHeading")}</h2>
     <Field lang={lang} id="al-dec-reason" label={t("reasonCode")} value={decisionReason} onChange={setDecisionReason} hint={t("reasonHint")}/>
@@ -299,7 +343,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      <tbody>{recons.map(r=><tr key={r.reconciliationId}><td>{label(lang,"ctx",r.contextType)}</td><td>{label(lang,"rs",r.status)}</td><td>{r.basisListVersion}</td><td>{dict[lang][("state_"+r.declaredState) as Key]}</td><td>{who(r.preparedBy)}</td><td>{who(r.decidedBy)}</td>
       <td>{r.status==="SUBMITTED"&&<div className={styles.actions}>
        {(["CONFIRM","REJECT","CANCEL"] as const).map(dc=><button key={dc} type="button" disabled={busy||(dc==="REJECT"&&!reasonPattern.test(decisionReason))}
-        onClick={()=>void run(()=>postThen("decide/"+r.reconciliationId,{commandId:crypto.randomUUID(),decision:dc,...(decisionReason?{reasonCode:decisionReason}:{})},async()=>{await loadSummary();await loadRecons();}))} className={dc==="CONFIRM"?"button":actions.secondary}>
+        onClick={()=>void run(()=>postThen("decide/"+r.reconciliationId,{decision:dc,...(decisionReason?{reasonCode:decisionReason}:{})},async()=>{await loadSummary();await loadRecons();await loadQueue();}))} className={dc==="CONFIRM"?"button":actions.secondary}>
         {dc==="CONFIRM"?<Check className="icon-md" aria-hidden="true"/>:<X className="icon-md" aria-hidden="true"/>}{dc==="CONFIRM"?t("confirm"):dc==="REJECT"?t("reject"):t("cancel")}</button>)}</div>}</td></tr>)}</tbody></table></div>}
    </section>}
   </>}
@@ -319,7 +363,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
     <div className={styles.actions}><button type="button" disabled={busy||!allergyOk} onClick={()=>{
      const body=entryBody(draft,"correct");
      if(!body){setNotice(t("invalid"));return;}
-     void run(()=>postThen("correct/"+allergy.toLowerCase(),{commandId:crypto.randomUUID(),...body},loadHistory,current.version));
+     void run(()=>postThen("correct/"+allergy.toLowerCase(),{...body},loadHistory,current.version));
     }} className="button"><Check className="icon-md" aria-hidden="true"/>{t("submitCorrection")}</button></div></>}</section>}
  </section>;
 }

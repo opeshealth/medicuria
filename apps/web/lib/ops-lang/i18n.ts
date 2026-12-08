@@ -8,13 +8,6 @@ export type Lang = "en" | "fr";
 const baseEn = {
  "lang.label": "Language / Langue",
  "lang.fallbackNotice": "French is not yet available for all text on this screen. English text is shown with a dotted underline.",
- // /workforce/operations
- "ops.skip": "Skip to modules", "ops.eyebrow": "Medicuria / Hospital operations", "ops.title": "Operations modules",
- "ops.intro": "Seven hospital operations modules and 35 staff workstations, accessible after verified hospital sign-in and authorized facility and shift assignments.",
- "ops.warning": "Hospital records and actions remain inaccessible without configured identity, roster, clinical or supplier evidence and a protected operational service.",
- "ops.modulesLabel": "Seven operations modules", "ops.screenCount": "{n} workstations", "ops.screenNav": "screen navigation",
- "ops.mortuaryNavLabel": "Mortuary workstream", "ops.mortuaryLink": "Mortuary", "ops.mortuaryNote": "(five authorized workstations)",
- "ops.footer": "Secure workstations keep your sign-in on the hospital system, never in the browser. Orders and approvals require verified hospital authorizations. No automated clinical decisions.",
  // /workforce/mortuary
  // operations workbench chrome
  "wb.records": "Records", "wb.selectClass": "Select a class", "wb.stockHint": "Non-medication stores only.",
@@ -1923,17 +1916,7 @@ export type Key = keyof typeof en;
 // Only strings whose French text already existed inline in the components/pages/catalogs.
 const baseFr: Record<keyof typeof baseEn, string> = {
  "lang.label": "Language / Langue",
- "ops.skip": "Passer aux modules", "ops.eyebrow": "Medicuria / Gestion hospitalière", "ops.title": "Modules opérationnels",
- "ops.mortuaryLink": "Gestion mortuaire",
  "wb.records": "Dossiers", "wb.selectClass": "Choisir une classe", "wb.stockHint": "Magasins non médicaux uniquement.",
- "ops.intro": "Sept modules opérationnels hospitaliers et 35 postes de travail du personnel, accessibles après une connexion hospitalière vérifiée et des habilitations d'établissement et de poste autorisées.",
- "ops.warning": "Les dossiers et actions de l'hôpital restent inaccessibles sans identité configurée, tableau de service, preuves cliniques ou fournisseurs, et service opérationnel protégé.",
- "ops.modulesLabel": "Sept modules opérationnels",
- "ops.screenCount": "{n} postes de travail",
- "ops.screenNav": "navigation des écrans",
- "ops.mortuaryNavLabel": "Flux de travail de la gestion mortuaire",
- "ops.mortuaryNote": "(cinq postes de travail autorisés)",
- "ops.footer": "Les postes sécurisés conservent votre connexion sur le système de l'hôpital, jamais dans le navigateur. Les ordres et approbations exigent des autorisations institutionnelles vérifiées. Aucune décision clinique automatisée.",
  "lang.fallbackNotice": "Le français n'est pas encore disponible pour tout le texte de cet écran. Le texte anglais est affiché avec un soulignement pointillé."
 };
 export const fr: Record<Key, string> = {...baseFr, ...panelsFr};

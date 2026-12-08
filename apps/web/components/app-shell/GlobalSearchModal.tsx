@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {useEffect,useId,useMemo,useRef,useState,type KeyboardEvent} from "react";
 import {useRouter} from "next/navigation";
 import {ArrowRight,LayoutGrid,Search,UserRound,X} from "lucide-react";
@@ -104,7 +105,7 @@ export function GlobalSearchModal({
    try {
     const res = await fetch("/api/registry/proxy/search", {
      method: "POST",
-     headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID(), ...csrfHeader() },
+     headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": uuidV4(), ...csrfHeader() },
      credentials: "same-origin",
      cache: "no-store",
      body: JSON.stringify({ query: q, legalName: q, limit: 6 }),

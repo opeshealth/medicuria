@@ -24,7 +24,43 @@ public final class ImagingJdbc {
  public record Result(UUID id,boolean replayed){}
  public record RequestInput(UUID patientId,UUID encounterId,String procedureSystem,String procedureCode,String procedureDisplay,String modalityCode,String priority,
    String indication,boolean contrastRequired,String screeningOutcome,Map<String,Object> screeningAnswers){}
- public record AcquisitionInput(String studyInstanceUid,String outcome,String modalityCode,int seriesCount,int instanceCount,Instant performedAt,boolean identityConfirmed){}
+ /**
+  * What the technologist confirms at the scanner. The study reference and modality default to the ones sent on the worklist (null = take them from the request);
+  * contrast and radiation dose are recorded as stated, never computed. Dose values are decimal strings (the request JSON has integers only).
+  */
+ public record AcquisitionInput(String studyInstanceUid,String outcome,String modalityCode,int seriesCount,int instanceCount,Instant performedAt,boolean identityConfirmed,
+   Boolean contrastGiven,String contrastAgent,java.math.BigDecimal contrastVolumeMl,java.math.BigDecimal ctdiVolMgy,java.math.BigDecimal dlpMgyCm,java.math.BigDecimal dapGyCm2,Integer fluoroSeconds){
+  public AcquisitionInput(String studyInstanceUid,String outcome,String modalityCode,int seriesCount,int instanceCount,Instant performedAt,boolean identityConfirmed){
+   this(studyInstanceUid,outcome,modalityCode,seriesCount,instanceCount,performedAt,identityConfirmed,null,null,null,null,null,null,null);
+  }
+ }
+ /** Screening outcomes a requester may state. Anything but CLEARED is routed to an independent reviewer. */
+ static final Set<String> SCREENING_OUTCOMES=Set.of("CLEARED","NOT_CLEARED","UNKNOWN","REFERRED_TO_REVIEWER");
+ /**
+  * DICOM Study Instance UID of an examination, derived from its request id under the UUID root 2.25 (DICOM PS3.5 B.2). It is sent on the modality worklist
+  * (Requested Procedure, 0020,000D) so the scanner stores the study under it, and is the default reference of the acquisition: nobody types it.
+  */
+ public static String studyUidFor(UUID requestId){
+  var b=java.nio.ByteBuffer.allocate(16).putLong(requestId.getMostSignificantBits()).putLong(requestId.getLeastSignificantBits());
+  return "2.25."+new java.math.BigInteger(1,b.array());
+ }
+ /**
+  * The question codes of an approved screening protocol, in the same shapes the web form reads: {"questions":[code | {code,...}]} or a map of code to label.
+  * A question object without a code is Q1, Q2, ... by its position.
+  */
+ static List<String> screeningQuestionCodes(Object content){
+  if(!(content instanceof Map<?,?> m))return List.of();
+  List<String> out=new ArrayList<>();
+  if(m.get("questions") instanceof List<?> list){
+   for(int i=0;i<list.size();i++){
+    Object q=list.get(i);
+    out.add(q instanceof String t?t:q instanceof Map<?,?> o&&o.get("code") instanceof String c?c:"Q"+(i+1));
+   }
+   return out;
+  }
+  for(Object k:m.keySet())out.add(String.valueOf(k));
+  return out;
+ }
  public record ReportInput(String findings,String impression,String comparison,boolean criticalFinding,UUID criticalDefinitionId){}
 
  private static final Set<String> PROC_SYSTEMS=Set.of("LOINC","SNOMED-CT","RADLEX","LOCAL");
@@ -217,7 +253,8 @@ public final class ImagingJdbc {
  public List<Map<String,Object>> listConfig(TrustedAccessContext a,String kind){
   need(a,"imaging:read");
   if(!CONFIG_KINDS.contains(kind))throw new ImagingRefusal("invalid_configuration");
-  return tx((c,ref)->rows(c,"SELECT config_id,config_kind,config_key,version,status,content,drafted_by,drafted_at,approved_by,approved_at,retired_at FROM imaging_config_items WHERE config_kind=? ORDER BY config_key,version",kind));
+  // draftedByMe: the drafter cannot approve their own draft (enforced on approval); the flag lets the screen not offer it.
+  return tx((c,ref)->mine(rows(c,"SELECT config_id,config_kind,config_key,version,status,content,drafted_by,drafted_at,approved_by,approved_at,retired_at FROM imaging_config_items WHERE config_kind=? ORDER BY config_key,version",kind),"draftedBy","draftedByMe",a));
  }
 
  // ---- S02 request and screening ---------------------------------------------------------------------------------------------------------------------------
@@ -226,7 +263,7 @@ public final class ImagingJdbc {
   if(in==null||in.patientId()==null||in.encounterId()==null||!PROC_SYSTEMS.contains(in.procedureSystem())||in.procedureCode()==null||!CODE.matcher(in.procedureCode()).matches()
      ||in.procedureDisplay()==null||in.procedureDisplay().isBlank()||in.procedureDisplay().length()>200||in.modalityCode()==null||!MODALITY.matcher(in.modalityCode()).matches()
      ||!PRIORITIES.contains(in.priority())||in.indication()==null||in.indication().isBlank()||in.indication().length()>1000
-     ||!Set.of("CLEARED","REFERRED_TO_REVIEWER").contains(in.screeningOutcome())||in.screeningAnswers()==null)throw new ImagingRefusal("invalid_request");
+     ||!SCREENING_OUTCOMES.contains(in.screeningOutcome())||in.screeningAnswers()==null)throw new ImagingRefusal("invalid_request");
   String answers=ImagingJson.render(in.screeningAnswers());
   if(answers.length()>15000)throw new ImagingRefusal("invalid_request");
   return tx((c,ref)->{
@@ -236,10 +273,16 @@ public final class ImagingJdbc {
     return new Result(uid(done.get("requestId")),true);
    }
    checkPatient(c,in.patientId());
-   var protocol=one(c,"SELECT config_id FROM imaging_config_items WHERE config_kind='SCREENING_PROTOCOL' AND config_key=? AND status='ACTIVE'",in.modalityCode());
+   var protocol=one(c,"SELECT config_id,content FROM imaging_config_items WHERE config_kind='SCREENING_PROTOCOL' AND config_key=? AND status='ACTIVE'",in.modalityCode());
    if(protocol==null)throw new ImagingRefusal("screening_protocol_not_configured");
+   // Every question of the approved protocol needs an explicit answer: a screening is never sent with a question left blank (audit W3-02).
+   for(String q:screeningQuestionCodes(protocol.get("content"))){
+    Object answer=in.screeningAnswers().get(q);
+    if(!(answer instanceof String t)||t.isBlank())throw new ImagingRefusal("screening_incomplete");
+   }
    var acc=one(c,"INSERT INTO imaging_accession_counters (tenant_id,facility_id,next_value) VALUES (?,?,2) ON CONFLICT (tenant_id,facility_id) DO UPDATE SET next_value=imaging_accession_counters.next_value+1 RETURNING lpad((next_value-1)::text,12,'0') AS accession",a.tenantId(),a.facilityId());
    UUID id=UUID.randomUUID();
+   // Only an explicit CLEARED by the requester skips review; NOT_CLEARED, UNKNOWN and REFERRED go to an independent reviewer.
    String screening="CLEARED".equals(in.screeningOutcome())?"CLEARED":"PENDING_REVIEW";
    exec(c,"INSERT INTO imaging_requests (tenant_id,facility_id,request_id,command_id,patient_id,encounter_id,requester_id,accession_number,procedure_system,procedure_code,procedure_display,modality_code,priority,indication,contrast_required,screening_config_id,screening_answers,screening_state,lifecycle_state,version,created_at,updated_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,'REQUESTED',1,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,in.patientId(),in.encounterId(),a.actorId(),acc.get("accession"),in.procedureSystem(),in.procedureCode(),in.procedureDisplay().strip(),in.modalityCode(),in.priority(),
@@ -323,23 +366,33 @@ public final class ImagingJdbc {
  // ---- S04 acquisition worklist: confirm the outcome; the study is a REFERENCE (StudyInstanceUID), counts only ------------------------------------------
  public Result acquire(TrustedAccessContext a,UUID command,UUID requestId,AcquisitionInput in,Integer expectedVersion,Instant now){
   need(a,"imaging:acquire");
-  if(in==null||in.studyInstanceUid()==null||in.studyInstanceUid().length()>64||!STUDY_UID.matcher(in.studyInstanceUid()).matches()||!Set.of("COMPLETED","PARTIAL").contains(in.outcome())
-     ||in.modalityCode()==null||!MODALITY.matcher(in.modalityCode()).matches()||in.seriesCount()<0||in.seriesCount()>10000||in.instanceCount()<0||in.instanceCount()>1000000
+  if(in==null||in.studyInstanceUid()!=null&&(in.studyInstanceUid().length()>64||!STUDY_UID.matcher(in.studyInstanceUid()).matches())||!Set.of("COMPLETED","PARTIAL").contains(in.outcome())
+     ||in.modalityCode()!=null&&!MODALITY.matcher(in.modalityCode()).matches()||in.seriesCount()<0||in.seriesCount()>10000||in.instanceCount()<0||in.instanceCount()>1000000
      ||in.performedAt()==null||in.performedAt().isAfter(now.plusSeconds(300))||!in.identityConfirmed())throw new ImagingRefusal("invalid_acquisition");
+  // Contrast: an agent is named whenever contrast was given; volume and agent only then. Dose values are non-negative (recorded, never judged).
+  if(Boolean.TRUE.equals(in.contrastGiven())&&(in.contrastAgent()==null||in.contrastAgent().isBlank()||in.contrastAgent().strip().length()>120)
+     ||!Boolean.TRUE.equals(in.contrastGiven())&&(in.contrastAgent()!=null||in.contrastVolumeMl()!=null)
+     ||badNumber(in.contrastVolumeMl())||badNumber(in.ctdiVolMgy())||badNumber(in.dlpMgyCm())||badNumber(in.dapGyCm2())||in.fluoroSeconds()!=null&&(in.fluoroSeconds()<0||in.fluoroSeconds()>86400))throw new ImagingRefusal("invalid_acquisition");
   return tx((c,ref)->{
    Req r=lockRequest(c,requestId);
    if(seen(c,a,command,"ACQUIRED",requestId)!=null)return new Result(requestId,true);
    liveRequest(r);versionMatches(r,expectedVersion);
    if(!"SCHEDULED".equals(r.lifecycle()))throw new ImagingRefusal("illegal_state");
    checkPatient(c,r.patientId());
+   // A request that needs contrast must say whether it was given: an unanswered contrast question is refused, not stored as "no".
+   var contrastRequired=one(c,"SELECT contrast_required FROM imaging_requests WHERE request_id=?",requestId);
+   if(contrastRequired!=null&&Boolean.TRUE.equals(contrastRequired.get("contrastRequired"))&&in.contrastGiven()==null)throw new ImagingRefusal("contrast_answer_required");
+   String study=in.studyInstanceUid()==null?studyUidFor(requestId):in.studyInstanceUid(),modality=in.modalityCode()==null?r.modality():in.modalityCode();
    String appointmentCheck=recheckAppointment(c,a,requestId,r.patientId());
    UUID id=UUID.randomUUID();
-   exec(c,"INSERT INTO imaging_acquisitions (tenant_id,facility_id,acquisition_id,command_id,request_id,performed_by,outcome,modality_code,study_instance_uid,number_of_series,number_of_instances,identity_confirmed,performed_at,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,true,?,?,?)",
-    a.tenantId(),a.facilityId(),id,command,requestId,a.actorId(),in.outcome(),in.modalityCode(),in.studyInstanceUid(),in.seriesCount(),in.instanceCount(),in.performedAt(),now,ref);
+   exec(c,"INSERT INTO imaging_acquisitions (tenant_id,facility_id,acquisition_id,command_id,request_id,performed_by,outcome,modality_code,study_instance_uid,number_of_series,number_of_instances,identity_confirmed,performed_at,recorded_at,authorization_ref,"
+    +"contrast_given,contrast_agent,contrast_volume_ml,ctdi_vol_mgy,dlp_mgy_cm,dap_gy_cm2,fluoro_seconds) VALUES (?,?,?,?,?,?,?,?,?,?,?,true,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,requestId,a.actorId(),in.outcome(),modality,study,in.seriesCount(),in.instanceCount(),in.performedAt(),now,ref,
+    in.contrastGiven(),in.contrastAgent()==null?null:in.contrastAgent().strip(),in.contrastVolumeMl(),in.ctdiVolMgy(),in.dlpMgyCm(),in.dapGyCm2(),in.fluoroSeconds());
    int v=touch(c,a,requestId,r,"ACQUIRED",now);
    want(c,a,requestId,"ABSENT",now);
-   event(c,a,ref,requestId,command,"ACQUIRED",now,m("acquisitionId",id.toString(),"outcome",in.outcome(),"studyInstanceUid",in.studyInstanceUid(),"appointmentCheck",appointmentCheck));
-   outbox(c,a,ref,requestId,v,"imaging.acquired",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"studyInstanceUid",in.studyInstanceUid(),"outcome",in.outcome()));
+   event(c,a,ref,requestId,command,"ACQUIRED",now,m("acquisitionId",id.toString(),"outcome",in.outcome(),"studyInstanceUid",study,"appointmentCheck",appointmentCheck));
+   outbox(c,a,ref,requestId,v,"imaging.acquired",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"studyInstanceUid",study,"outcome",in.outcome()));
    return new Result(id,false);
   });
  }
@@ -662,13 +715,23 @@ public final class ImagingJdbc {
     +" WHERE r.requester_id=? AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.tenant_id=r.tenant_id AND e.facility_id=r.facility_id AND e.request_id=r.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text)"
     +" ORDER BY v.critical_finding DESC,v.verified_at,v.version_id LIMIT 200",a.actorId());
    case "modality-worklist"->rows(c,"SELECT w.request_id,r.accession_number,r.procedure_display,w.wanted,w.attempts,w.last_reason,w.updated_at FROM imaging_worklist_entries w JOIN imaging_requests r ON r.tenant_id=w.tenant_id AND r.facility_id=w.facility_id AND r.request_id=w.request_id WHERE w.confirmed_revision<w.revision ORDER BY w.updated_at,w.request_id LIMIT 200");
-   case "patient-identifiers"->rows(c,"SELECT mapping_id,patient_id,issuer,external_id,status,proposed_by,proposed_at,approved_by,approved_at,retired_at FROM imaging_patient_identifiers ORDER BY (status='PROPOSED') DESC,proposed_at DESC,mapping_id LIMIT 200");
+   case "patient-identifiers"->mine(rows(c,"SELECT mapping_id,patient_id,issuer,external_id,status,proposed_by,proposed_at,approved_by,approved_at,retired_at FROM imaging_patient_identifiers ORDER BY (status='PROPOSED') DESC,proposed_at DESC,mapping_id LIMIT 200"),"proposedBy","proposedByMe",a);
    case "requests"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests ORDER BY created_at DESC,request_id LIMIT 200");
    case "screening"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE screening_state='PENDING_REVIEW' AND cancelled_at IS NULL ORDER BY created_at,request_id LIMIT 200");
    case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
-   case "acquisition"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='SCHEDULED' ORDER BY created_at,request_id LIMIT 200");
+   // Each examination carries the study reference sent on the scanner worklist, so the acquisition form shows it instead of asking for it.
+   case "acquisition"->withStudyUid(rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='SCHEDULED' ORDER BY created_at,request_id LIMIT 200"));
    default->rows(c,"SELECT v.version_id,v.request_id,r.accession_number,r.patient_id,r.procedure_display,v.version_no,v.kind,v.author_id,v.submitted_at,v.critical_finding,v.row_version FROM imaging_report_versions v JOIN imaging_requests r ON r.tenant_id=v.tenant_id AND r.facility_id=v.facility_id AND r.request_id=v.request_id WHERE v.status='SUBMITTED' ORDER BY v.submitted_at,v.version_id LIMIT 200");
   });
+ }
+ private static boolean badNumber(java.math.BigDecimal v){return v!=null&&(v.signum()<0||v.precision()-v.scale()>8||v.scale()>4);}
+ private static List<Map<String,Object>> mine(List<Map<String,Object>> rows,String by,String flag,TrustedAccessContext a){
+  for(var r:rows)r.put(flag,a.actorId().toString().equals(r.get(by)));
+  return rows;
+ }
+ private static List<Map<String,Object>> withStudyUid(List<Map<String,Object>> rows){
+  for(var r:rows)if(r.get("requestId") instanceof String id)r.put("worklistStudyUid",studyUidFor(UUID.fromString(id)));
+  return rows;
  }
  public Map<String,Object> detail(TrustedAccessContext a,UUID requestId){
   need(a,"imaging:read");
@@ -677,7 +740,9 @@ public final class ImagingJdbc {
    if(req==null)throw new ImagingRefusal("not_found");
    Map<String,Object> out=new LinkedHashMap<>(req);
    out.put("bookings",rows(c,"SELECT booking_id,appointment_ref,resource_ref,starts_at,ends_at,status,booked_by,booked_at,released_at,release_reason_code FROM imaging_bookings WHERE request_id=? ORDER BY booked_at",requestId));
-   out.put("acquisition",one(c,"SELECT acquisition_id,performed_by,outcome,modality_code,study_instance_uid,number_of_series,number_of_instances,performed_at FROM imaging_acquisitions WHERE request_id=?",requestId));
+   out.put("acquisition",one(c,"SELECT acquisition_id,performed_by,outcome,modality_code,study_instance_uid,number_of_series,number_of_instances,performed_at,contrast_given,contrast_agent,contrast_volume_ml::text AS contrast_volume_ml,"
+    +"ctdi_vol_mgy::text AS ctdi_vol_mgy,dlp_mgy_cm::text AS dlp_mgy_cm,dap_gy_cm2::text AS dap_gy_cm2,fluoro_seconds FROM imaging_acquisitions WHERE request_id=?",requestId));
+   out.put("worklistStudyUid",studyUidFor(requestId));
    out.put("screeningReview",one(c,"SELECT reviewer_id,decision,reason_code,reviewed_at FROM imaging_screening_reviews WHERE request_id=?",requestId));
    out.put("reports",rows(c,"SELECT version_id,version_no,kind,amends_version_id,amendment_reason_code,status,findings,impression,comparison,critical_finding,critical_definition_id,author_id,authored_at,submitted_at,verified_by,verified_at,returned_by,returned_at,return_reason_code,row_version FROM imaging_report_versions WHERE request_id=? ORDER BY version_no",requestId));
    out.put("events",rows(c,"SELECT seq,event_type,actor_id,authorization_ref,occurred_at,detail,encode(digest,'hex') AS digest FROM imaging_events WHERE request_id=? ORDER BY seq",requestId));

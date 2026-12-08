@@ -1,11 +1,21 @@
 /** M13 settings: the exact body pharmacy-core ConfigService.validate accepts; null when out of bounds. Shared by the M13-S03 form and its tests. */
-export const PHARMACY_SETTING_KINDS=["PRODUCT_CONTROL","MOVEMENT_REASONS","RECIPIENT_CHECKS","PREPARATION_CHECKS","RELEASE_TIMING"] as const;
+export const PHARMACY_SETTING_KINDS=["PRODUCT_CONTROL","MOVEMENT_REASONS","RECIPIENT_CHECKS","PREPARATION_CHECKS","RELEASE_TIMING","STATISTICS"] as const;
+/** Keys of kind STATISTICS (V008): two hospital lists, and the hours after which a dispense counts as stuck in release (default 24) or a stock movement request as waiting too long (default 168). */
+export const STATISTICS_KEYS=["TRACER_MEDICINES","LOSS_REASONS","RELEASE_WAIT_HOURS","MOVEMENT_WAIT_HOURS"] as const;
 export type PharmacySettingKind=(typeof PHARMACY_SETTING_KINDS)[number];
 export const CODE=/^[A-Z0-9_]{2,64}$/;
 export function pharmacySettingBody(kind:PharmacySettingKind,f:Record<string,string>):Record<string,unknown>|null{
  if(kind==="RELEASE_TIMING"){
   const a=Number(f.unconfirmed),b=Number(f.escalation);
   return Number.isInteger(a)&&a>=1&&a<=604800&&Number.isInteger(b)&&b>=1&&b<=604800?{unconfirmedExceptionSeconds:a,escalationSeconds:b}:null;
+ }
+ if(kind==="STATISTICS"&&(f.key==="RELEASE_WAIT_HOURS"||f.key==="MOVEMENT_WAIT_HOURS")){
+  const h=Number(f.hours);
+  return Number.isInteger(h)&&h>=1&&h<=720?{hours:h}:null;
+ }
+ if(kind==="STATISTICS"){
+  const list=(f.codes??"").split(",").map(x=>x.trim()).filter(Boolean);
+  return list.length>=1&&list.length<=200&&new Set(list).size===list.length&&list.every(c=>CODE.test(c))?{codes:list}:null;
  }
  if(kind==="PRODUCT_CONTROL"){
   const q=(f.maxQty??"").trim(),u=(f.unit??"").trim();

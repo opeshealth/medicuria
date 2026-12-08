@@ -62,6 +62,8 @@ public final class MedicationRelease extends MedicationSupport {
    // Partial dispensing (22.2): consumed tickets and live undecided ones count; expired or denied ones released their share.
    BigDecimal used=SafetySql.one(c,"SELECT COALESCE(sum(k.quantity_value),0) FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? AND (d.decision='AUTHORIZED_FOR_HANDOVER' OR (d.decision IS NULL AND k.expires_at>?))",r->r.getBigDecimal(1),a.tenantId(),order,now).orElse(BigDecimal.ZERO);
    if(used.add(proposed.value()).compareTo(limit.value())>0)throw new SafetyRefused("release_quantity_exceeded");
+   // Pharmacy verification of drug-drug interactions on this exact order version (MedicationInteractions): "not configured" must have been acknowledged, a finding reviewed.
+   MedicationInteractions.requireReviewed(c,a,patient,order,h.version());
    UUID id=UUID.randomUUID();Instant expires=now.plusSeconds(ttl);
    SafetySql.exec(c,"INSERT INTO medication_release_tickets (tenant_id,facility_id,ticket_id,dispense_id,order_id,order_version,patient_id,safety_revision,rule_package_version,rule_package_hash,reservation_digest,quantity_value,quantity_unit_system,quantity_unit_code,issued_by,issued_at,expires_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,dispense,order,h.version(),patient,s.safetyRevision(),rules.version(),rules.hash(),reservationDigest,proposed.value(),proposed.unitSystem(),proposed.unitCode(),a.actorId(),now,expires,auth);

@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {CircleAlert,CircleCheck,RefreshCw,ShieldCheck} from "lucide-react";
 import {StateMessage,useConfirmDialog} from "../dashboards/kit";
@@ -65,7 +66,7 @@ export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";
   if(!await ask({title:t.set,message:t.confirm.replace("{name}",patientLabel(who[row.patientId],lang)).replace("{priority}",chosen?(lang==="fr"?chosen.labelFr:chosen.labelEn):t.priority),confirmLabel:t.set,tone:"primary"}))return;
   setBusy(true);setNotice("");
   const key=[row.caseId,row.revision,priority].join("|");
-  const commandId=commands.current.get(key)??crypto.randomUUID();commands.current.set(key,commandId);
+  const commandId=commands.current.get(key)??uuidV4();commands.current.set(key,commandId);
   try{
    const r=await fetch("/api/clinical/triage/commands/"+row.patientId+"/"+row.caseId,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
     body:JSON.stringify({screen:"M03-S03",commandId,expectedRevision:row.revision,action:"CLINICIAN_PRIORITY_SET",text:priority})});

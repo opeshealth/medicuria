@@ -26,7 +26,7 @@ META = {
     ("GET", "/orders"): ("listLabOrders", "Latest orders of the facility", "lab:read", []),
     ("GET", "/orders/status/{status}"): ("listLabOrdersByStatus", "Orders in one derived status", "lab:read", []),
     ("GET", "/patients/{id}/orders"): ("listLabOrdersOfPatient", "Orders of one patient", "lab:read", []),
-    ("GET", "/orders/{id}"): ("getLabOrder", "Order with tests and specimens", "lab:read", []),
+    ("GET", "/orders/{id}"): ("getLabOrder", "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id", "lab:read", []),
     ("POST", "/orders/{id}/accept"): ("acceptLabOrder", "Laboratory accepts the order; specimen ids and accession numbers are issued", "lab:specimen", ["lab.order.accepted", "lab.specimen.created"]),
     ("POST", "/orders/{id}/cancel"): ("cancelLabOrder", "Cancel an order before any specimen is collected", "lab:order", ["lab.order.cancelled"]),
     ("GET", "/expected-results"): ("listExpectedResults", "Assigned and offered open test items, at most 100 per page in itemId order; includes POLICY_REQUIRED items", "lab:order", []),
@@ -57,16 +57,18 @@ META = {
     ("GET", "/critical/open"): ("listOpenCriticalNotifications", "Open and escalated critical-result notifications", "lab:read", []),
     ("POST", "/critical/{id}/attempts"): ("recordCriticalAttempt", "Append a manual communication attempt", "lab:critical_ack", ["lab.critical.attempted"]),
     ("POST", "/critical/{id}/acknowledge"): ("acknowledgeCriticalResult", "Clinical acknowledgement with read-back (recipient, or any holder once escalated)", "lab:critical_ack", ["lab.critical.acknowledged"]),
+    ("GET", "/critical/sweep/last"): ("getLastCriticalSweep", "When the critical-result escalation sweep last ran in this facility (read-only)", "lab:read", []),
     ("POST", "/critical/sweep"): ("sweepCriticalEscalations", "Record the escalation (outbox event) of notifications whose configured timer has elapsed; they stay OPEN and unacknowledged (no timer = never)", "lab:critical_sweep", ["lab.critical.escalated"]),
     ("POST", "/orders/{id}/report"): ("releaseLabReport", "Release the first report of a fully verified order (FHIR DiagnosticReport shape); M31 lineage by reference", "lab:release", ["lab.report.released"]),
     ("GET", "/orders/{id}/reports"): ("listLabReports", "Report lineage of an order", "lab:read", []),
+    ("POST", "/reports/{id}/acknowledge"): ("acknowledgeLabReport", "Closed-loop acknowledgement that a clinician read the latest released report version (once per version; a repeat replays)", "lab:order", []),
     ("POST", "/reports/{id}/amendments"): ("amendLabReport", "New report version that amends the latest one; original preserved; recipients re-notified", "lab:amend", ["lab.report.amended"]),
 }
-INTEGER = {"revision", "timerSeconds", "m31DocumentVersion"}
+INTEGER = {"revision", "timerSeconds", "m31DocumentVersion", "expectedVersion"}
 BOOLEAN = {"conditionAcceptable", "readBackConfirmed"}
 ARRAY = {"tests", "identifiersVerified"}
 DATETIME = {"dueAt", "collectedAt", "observedAt"}
-UUIDS = {"recipientId", "commandId", "patientId", "encounterId", "m31DocumentId"}
+UUIDS = {"recipientId", "commandId", "patientId", "encounterId", "m31DocumentId", "reachedStaffId"}
 ENUM = {"outcome": ["CONTACTED_LAB", "NO_RESPONSE", "ESCALATED"], "decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
 
 
@@ -240,6 +242,9 @@ def build():
         }
         if method == "POST":
             op["responses"]["415"] = {"description": "Content-Type must be application/json"}
+        if "expectedVersion" in optional:
+            # optimistic concurrency (audit SY-04): the version of the order/specimen the user acted on
+            op["responses"]["409"] = {"description": "State conflict, lost race, replay with a different body, or stale_version: the row changed since the caller read the given expectedVersion"}
         params = [{"name": n, "in": "path", "required": True, "schema": {"type": "string"}} for n in re.findall(r"\{(\w+)\}", t)]
         if params:
             op["parameters"] = params

@@ -1,4 +1,5 @@
 "use client";
+import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -91,7 +92,7 @@ export function DiagnosisWorkbench(){
   if(inFlight.current||!loaded||loadedFor!==currentScope)return;
   inFlight.current=true;setBusy(true);setNotice("");const requested=currentScope;
   const fingerprint=JSON.stringify([requested,route,body]);
-  if(retry.current?.fingerprint!==fingerprint){const key=crypto.randomUUID();retry.current={fingerprint,key,body:route.startsWith("error/")?body:{commandId:key,...body}};}
+  if(retry.current?.fingerprint!==fingerprint){const key=uuidV4();retry.current={fingerprint,key,body:route.startsWith("error/")?body:{commandId:key,...body}};}
   const command=retry.current;
   try{
    const response=await fetch("/api/diagnoses/proxy/"+route,{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":command.key,...csrfHeader()},cache:"no-store",credentials:"same-origin",body:JSON.stringify(command.body)});

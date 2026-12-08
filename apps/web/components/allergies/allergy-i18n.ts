@@ -1,4 +1,5 @@
 /** EN/FR text for M07-S01..S05. Pure data (no JSX) so the parity of the two languages is machine-checked by tests/m07_allergies_web.test.mjs. No clinical vocabulary lives here. */
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message.ts";
 export type Lang="en"|"fr";
 const en={
  language:"Language",patient:"Patient",allergy:"Allergy entry",load:"Show history",loading:"Loading",reload:"Refresh",
@@ -16,6 +17,17 @@ const en={
  entries:"Entries",noEntries:"No entries are recorded. See the assessment status above; an empty list does not mean there are no allergies.",
  colSubstance:"Substance (terminology reference)",colType:"Type / category",colReactions:"Reactions and severity",colCriticality:"Criticality",colClinical:"Clinical status",colVerification:"Verification",colSource:"Source",colRecorded:"Recorded",colVersion:"Version",colDetail:"Detail",
  system:"Terminology system",code:"Code",codeVersion:"Terminology version (optional)",display:"Display text",uncoded:"Substance name (free text, when no code is used)",
+ pickList:"Substance list",pickSearch:"Search the substance",pickValue:"Substance",pickChoose:"Select",pickLoading:"Loading…",pickKept:"Entered value",
+ pickNoSystems:"No published substance list exists yet. A terminology editor must import and publish one in Terminology.",pickNoConcepts:"No substance in this list matches.",
+ pickDenied:"Your role cannot read the substance lists, so the list and code must be typed. Ask an administrator for terminology read access.",
+ pickFail:"The substance lists could not be read; this does not mean they are empty. Type the list and code instead, or try again later.",
+ uncodedSwitch:"The substance is not in any list: describe it in words",codedSwitch:"Choose the substance from a list instead",
+ uncodedWarning:"Uncoded allergy: it cannot be checked automatically against prescriptions. Prescribers will be warned to review it by hand. Code it as soon as possible.",
+ uncodedBadge:"Uncoded: review by hand",
+ queueHeading:"Waiting for a second check",queueHint:"Reconciliations of this facility that another person prepared, oldest first. Open one to check it.",queueEmpty:"No reconciliation is waiting for a check.",
+ queueDenied:"Your role cannot check reconciliations, so the waiting list is not shown.",queueFail:"The waiting list could not be read; this does not mean it is empty. Try again.",
+ queueRefresh:"Refresh the list",queueOpen:"Open to check",queuePatient:"Patient",queuePrepared:"Prepared",queueLines:"Lines",queueMine:"Prepared by you: another person must check it",
+ conflict:"Someone else changed this record after you opened it. The latest version is now shown. Check your changes against it, then submit again.",
  type:"Type",category:"Category (optional)",criticality:"Criticality (optional)",verification:"Verification status",clinical:"Clinical status",onset:"Onset date (optional)",
  sourceType:"Source of information",sourceRef:"Source reference (optional)",reasonCode:"Reason code (e.g. DATA_ENTRY_ERROR)",none:"None",
  reactionsHeading:"Reactions (terminology references)",reactionSystem:"Reaction terminology system",reactionCode:"Reaction code",reactionDisplay:"Reaction display text",severity:"Severity",addReaction:"Add reaction",removeReaction:"Remove last reaction",
@@ -64,6 +76,17 @@ const fr:Record<K,string>={
  entries:"Entrées",noEntries:"Aucune entrée enregistrée. Voir le statut d'évaluation ci-dessus ; une liste vide ne signifie pas l'absence d'allergie.",
  colSubstance:"Substance (référence de terminologie)",colType:"Type / catégorie",colReactions:"Réactions et gravité",colCriticality:"Criticité",colClinical:"Statut clinique",colVerification:"Vérification",colSource:"Source",colRecorded:"Enregistrement",colVersion:"Version",colDetail:"Détail",
  system:"Système de terminologie",code:"Code",codeVersion:"Version de la terminologie (facultatif)",display:"Libellé affiché",uncoded:"Nom de la substance (texte libre, sans code)",
+ pickList:"Liste des substances",pickSearch:"Rechercher la substance",pickValue:"Substance",pickChoose:"Choisir",pickLoading:"Chargement…",pickKept:"Valeur saisie",
+ pickNoSystems:"Aucune liste de substances publiée n'existe encore. Un éditeur de terminologie doit en importer et en publier une dans Terminologie.",pickNoConcepts:"Aucune substance de cette liste ne correspond.",
+ pickDenied:"Votre rôle ne permet pas de lire les listes de substances : la liste et le code doivent être saisis. Demandez à un administrateur l'accès en lecture à la terminologie.",
+ pickFail:"Les listes de substances n'ont pas pu être lues ; cela ne signifie pas qu'elles sont vides. Saisissez la liste et le code, ou réessayez plus tard.",
+ uncodedSwitch:"La substance ne figure dans aucune liste : la décrire en mots",codedSwitch:"Choisir plutôt la substance dans une liste",
+ uncodedWarning:"Allergie non codée : elle ne peut pas être vérifiée automatiquement lors des prescriptions. Les prescripteurs seront avertis de la vérifier eux-mêmes. Codez-la dès que possible.",
+ uncodedBadge:"Non codée : à vérifier manuellement",
+ queueHeading:"En attente d'un second contrôle",queueHint:"Rapprochements de cet établissement préparés par une autre personne, du plus ancien au plus récent. Ouvrez-en un pour le contrôler.",queueEmpty:"Aucun rapprochement n'attend de contrôle.",
+ queueDenied:"Votre rôle ne permet pas de contrôler les rapprochements : la liste d'attente n'est pas affichée.",queueFail:"La liste d'attente n'a pas pu être lue ; cela ne signifie pas qu'elle est vide. Réessayez.",
+ queueRefresh:"Actualiser la liste",queueOpen:"Ouvrir pour contrôler",queuePatient:"Patient",queuePrepared:"Préparé",queueLines:"Lignes",queueMine:"Préparé par vous : une autre personne doit le contrôler",
+ conflict:"Quelqu'un d'autre a modifié ce dossier après son ouverture. La dernière version est affichée. Comparez vos modifications, puis soumettez à nouveau.",
  type:"Type",category:"Catégorie (facultatif)",criticality:"Criticité (facultatif)",verification:"Statut de vérification",clinical:"Statut clinique",onset:"Date de début (facultatif)",
  sourceType:"Source de l'information",sourceRef:"Référence de la source (facultatif)",reasonCode:"Code du motif (ex. DATA_ENTRY_ERROR)",none:"Aucun",
  reactionsHeading:"Réactions (références de terminologie)",reactionSystem:"Système de terminologie de la réaction",reactionCode:"Code de la réaction",reactionDisplay:"Libellé de la réaction",severity:"Gravité",addReaction:"Ajouter une réaction",removeReaction:"Retirer la dernière réaction",
@@ -101,13 +124,13 @@ export function detectLang(stored:string|null,navigatorLanguage:string|undefined
  if(stored==="fr"||stored==="en")return stored;
  return (navigatorLanguage??"").toLowerCase().startsWith("fr")?"fr":"en";
 }
-/** A stable refusal code to a sentence in the chosen language; unknown codes degrade to the code text, never to raw server detail. */
+/** A stable refusal code to a sentence in the chosen language; unknown codes get the shared plain sentence with the code as a support code, never raw server detail. */
 export function errorText(lang:Lang,code:string):string{
  const key=("e_"+code) as Key;
  const table=dict[lang] as Record<string,string>;
- return table[key]??code.replaceAll("_"," ");
+ return table[key]??serverMessage(code,lang);
 }
 export function label(lang:Lang,prefix:string,value:string|null|undefined):string{
  if(!value)return "";
- return (dict[lang] as Record<string,string>)[prefix+"_"+value]??value.replaceAll("_"," ").replaceAll("-"," ");
+ return (dict[lang] as Record<string,string>)[prefix+"_"+value]??stateLabel(value,lang);
 }

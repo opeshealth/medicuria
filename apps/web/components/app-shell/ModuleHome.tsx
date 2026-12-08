@@ -23,10 +23,13 @@ import {FallbackRoleWidgets,hasFallbackRoleWidget} from "./FallbackRoleWidgets";
 import styles from "./workspace-home.module.css";
 
 type Lang="en"|"fr";
+/** Role menu profiles (role-nav.json) whose home is the ward doctor's or the nurse's dashboard. */
+const PHYSICIAN_PROFILES=new Set(["R01","R03","R04"]);
+const NURSING_PROFILES=new Set(["R06","R07","R57"]);
 type StartingTask={id:string;en:string;fr:string;icon:LucideIcon;detailEn:string;detailFr:string};
 const T={
- en:{title:"Platform operations",programmes:"Health programmes",start:"Start a task",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",empty:"No starting tasks",emptyBody:"Use the menu to find your tools.",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
- fr:{title:"Administration de la plateforme",programmes:"Programmes de santé",start:"Commencer une tâche",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",empty:"Aucune tâche de départ",emptyBody:"Utilisez le menu pour retrouver vos outils.",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
+ en:{title:"Platform operations",programmes:"Health programmes",start:"Start a task",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",refused:"That page is not part of your role, so you are back on your own work. Ask your administrator if you need it.",empty:"No starting tasks",emptyBody:"Use the menu to find your tools.",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
+ fr:{title:"Administration de la plateforme",programmes:"Programmes de santé",start:"Commencer une tâche",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",refused:"Cette page ne fait pas partie de votre rôle : vous êtes revenu à votre propre travail. Demandez à votre administrateur si vous en avez besoin.",empty:"Aucune tâche de départ",emptyBody:"Utilisez le menu pour retrouver vos outils.",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
 } as const;
 /** Starting points of the platform home (its only content). A workforce role home never lists menu destinations (rule 2.3). */
 const TASKS:readonly StartingTask[]=[
@@ -54,24 +57,23 @@ function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
  * what needs attention, the main worklist, then secondary lists. Platform: a short list of starting tasks.
  * ShellState is a server-derived visibility hint; each destination re-authorizes its request.
  */
-export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";state:ShellState;workArea?:string}){
+export function ModuleHome({scope,state,workArea,refused=false}:{scope:"workforce"|"platform";state:ShellState;workArea?:string;refused?:boolean}){
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
- const userRole=(state.user??"").toLowerCase();
- const hasPhysicianCaps=state.statuses.M05==="available"&&state.statuses.M08==="available";
- const isPhysicianUser=hasPhysicianCaps||/\b(dr\.?|doctor|physician|surgeon|specialist|médecin|chirurgien|clinician)\b/.test(userRole);
- const isClerkOrAdmission=(workArea==="M04"&&state.statuses.M01==="available"&&state.statuses.M10!=="available")||/clerk|secrétaire|admission/.test(userRole);
- // Role-aware precedence: Emergency/M06 physicians reach DoctorDashboard; triage nurses reach TriageDashboard;
- // ward clerks & admission approvers reach OfficeDashboard (reception/admission) rather than Charge Nurse.
- const triage=scope==="workforce"&&allowed&&isTriageArea(workArea)&&!isPhysicianUser;
- const clerkOffice=scope==="workforce"&&allowed&&workArea==="M04"&&isClerkOrAdmission;
- const nurse=scope==="workforce"&&allowed&&!triage&&!clerkOffice&&isNursingArea(workArea)&&!(workArea==="M06"&&isPhysicianUser);
- const doctor=scope==="workforce"&&allowed&&!triage&&!nurse&&!clerkOffice&&(isDoctorHome(workArea)||(workArea==="M03"&&isPhysicianUser)||(workArea==="M06"&&isPhysicianUser));
- const effectiveOfficeArea=clerkOffice?"M01":workArea;
- const office=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!!officeRoleFor(effectiveOfficeArea);
+ // Which home: the signed-in person's role as the server confirmed it (state.roleProfile, from verified claims or granted permissions),
+ // never words in the display name. Only when the role is unknown does the work area alone decide.
+ const profile=state.roleProfile??null;
+ const physicianProfile=profile?PHYSICIAN_PROFILES.has(profile):null;
+ const physicianByAccess=state.statuses.M05==="available"&&state.statuses.M08==="available";
+ const home=scope==="workforce"&&allowed;
+ const triage=home&&(profile?profile==="R05":isTriageArea(workArea)&&!physicianByAccess);
+ const nurse=home&&!triage&&isNursingArea(workArea)&&(profile?NURSING_PROFILES.has(profile):!(workArea==="M06"&&physicianByAccess));
+ // Surgeons, anaesthetists and specialists get the role home of their own area (theatre list, specialty worklist), not the ward doctor's.
+ const doctor=home&&!triage&&!nurse&&(physicianProfile===null?isDoctorHome(workArea):physicianProfile&&(isDoctorHome(workArea)||workArea==="M04"));
+ const office=home&&!triage&&!nurse&&!doctor&&!!officeRoleFor(workArea);
  const diagnostics=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!office?diagnosticsRole(workArea,state.statuses):null;
  const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
- const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
+ const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={workArea} lang={lang}/>
   :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>:null;
  // The generic home: status rows of the role's own lists. Not read when a dedicated home is shown.
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);
@@ -89,6 +91,7 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h1>{t.setup}</h1><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h1>{t.signin}</h1><p>{t.signinBody}</p><a className={styles.signin} href="/login"><LogIn aria-hidden="true"/>{t.signInAction}</a></div></section>
    :scope==="workforce"?<>
+    {refused&&<p className={styles.refusedNotice} role="status" data-refused-notice><ShieldCheck aria-hidden="true"/>{t.refused}</p>}
     {roleHome??<RoleHome lang={lang} role={areaName} actions={actions} onRefresh={roleWork.refresh} attributes={{"data-work-area":workArea}}>
      <RoleAlerts data={roleWork} lang={lang}/>
      {/* The main worklist: the role's own list with its rows where one is read, otherwise one status row per list. Never both (a list appears once). */}

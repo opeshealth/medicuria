@@ -8,6 +8,7 @@ import {PrintText,frenchText} from "../../components/print-marks/PrintMark";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {StateMessage} from "../../components/dashboards/kit";
 import "./document-catalog.css";
+import {DocumentsEntryPoint} from "./DocumentsEntryPoint";
 
 export type DocumentListItem={id:string;title:string;module:string;media:string;canonicalPrintCode:string|null;groupKeys:string[];audience:string};
 export function DocumentCatalog({items,groupTitles}:{items:DocumentListItem[];groupTitles:Record<string,string>}){
@@ -28,6 +29,7 @@ export function DocumentCatalog({items,groupTitles}:{items:DocumentListItem[];gr
    <p>{L("Open a template to see its blank layout and print a clearly marked sample. No clinical data, signature, legal consent or real payment record can be created here.","Ouvrez un modèle pour voir sa mise en page vierge et imprimer un exemple clairement marqué. Aucune donnée clinique, signature, consentement légal ou paiement réel ne peut être créé ici.")}</p>
    <dl className="syn-doc-library-summary"><div><dt>{L("Templates","Modèles")}</dt><dd>{items.length}</dd></div><div><dt>{L("Core hospital documents","Documents de référence")}</dt><dd>{items.filter(i=>i.canonicalPrintCode).length}</dd></div><div><dt>{L("Hospital areas","Domaines de l'hôpital")}</dt><dd>{modules.length}</dd></div></dl>
   </header>
+  <DocumentsEntryPoint lang={lang==="fr"?"fr":"en"}/>
   <nav className="syn-doc-library-links" aria-label={L("Other catalogues","Autres catalogues")}><Link href="/hospital-documents"><Library className="icon-md" aria-hidden="true"/>{L("Hospital document catalogue","Catalogue des documents hospitaliers")}</Link><Link href="/ui/printables"><Files className="icon-md" aria-hidden="true"/>{L("Structured blank forms","Formulaires vierges structurés")}</Link><Link href="/ui/catalog"><Monitor className="icon-md" aria-hidden="true"/>{L("Screen catalogue","Catalogue des écrans")}</Link><Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>{L("Care pathways","Parcours de soins")}</Link></nav>
   <section className="syn-doc-library-controls" aria-label={L("Template filters","Filtres des modèles")}>
    <div className="syn-doc-library-top"><label>{L("Search by title or section","Rechercher par titre ou rubrique")}<input type="search" autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)}/></label>

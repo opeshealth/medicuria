@@ -1,3 +1,4 @@
+import {clientIntents,requestIntent,uuidV4} from "../uuid.ts";
 // Typed browser client for the M40 proxy. Never throws for expected failures: it classifies them so
 // every screen renders loading / empty / error / offline / unauthorized / forbidden states explicitly.
 export type FailureKind =
@@ -22,7 +23,7 @@ function csrf(): string {
  return pair ? decodeURIComponent(pair.slice(CSRF_COOKIE.length + 1)) : "";
 }
 export function newKey(): string {
- return globalThis.crypto.randomUUID();
+ return uuidV4();
 }
 export function buildPath(path: string, query?: Record<string, string | number | boolean | undefined | null>): string {
  const q = new URLSearchParams();
@@ -40,13 +41,15 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (method === "POST") {
    headers["Content-Type"] = "application/json";
-   headers["Idempotency-Key"] = opts?.key ?? newKey();
+   // SY-13: without a caller key, the same request reuses one key until a definite answer.
+   headers["Idempotency-Key"] = opts?.key ?? clientIntents.id(requestIntent(method, buildPath(path, opts?.query), opts?.body));
    headers["x-synq-ops-csrf"] = csrf();
   }
   const res = await fetch(buildPath(path, opts?.query), {
    method, headers, credentials: "same-origin", cache: "no-store", signal: opts?.signal,
    body: method === "POST" ? JSON.stringify(opts?.body ?? {}) : undefined
   });
+  if (method === "POST" && !opts?.key) clientIntents.settle(requestIntent(method, buildPath(path, opts?.query), opts?.body), res.status);
   let json: any = null;
   try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
   if (res.ok) return { ok: true, status: res.status, data: json as T };

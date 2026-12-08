@@ -1,5 +1,5 @@
 .root{max-width:1440px;margin:0;font:inherit;overflow-wrap:anywhere}
-.skip{position:absolute;top:-500px;left:12px;background:#fff;padding:12px;z-index:20}
+.skip{position:absolute;top:-500px;left:12px;background:#fff;padding:12px;z-index:var(--layer-skip)}
 .skip:focus-visible{top:12px}
 .header{max-width:870px;margin-bottom:28px}.header h1{font-size:1.75rem;line-height:1.286;margin:10px 0}
 .header p{max-width:76ch;line-height:1.65}.eyebrow{font-size:14px;font-weight:750;letter-spacing:.055em;color:var(--muted);text-transform:uppercase}
@@ -133,7 +133,7 @@
 .opsSplitPreview{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start}
 @media(max-width:1100px){.opsSplitPreview{grid-template-columns:minmax(0,1fr)}}
 .opsOrderBtns{display:inline-flex;gap:6px;margin-inline-start:8px;vertical-align:middle}
-.opsOrderBtns button{min-height:36px;min-width:36px;padding:4px 8px;border:1px solid var(--control-border);border-radius:6px;background:#fff;color:var(--navy);display:inline-flex;align-items:center;justify-content:center}
+.opsOrderBtns button{min-height:var(--control-height);min-width:var(--control-height);padding:4px 8px;border:1px solid var(--control-border);border-radius:6px;background:#fff;color:var(--navy);display:inline-flex;align-items:center;justify-content:center}
 .opsOrderBtns button>svg{margin-inline-end:0}
 .opsRecordFilterBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 .opsRecordFilterBar input[type="search"]{flex:1 1 180px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--control-border);border-radius:8px;background:#fff;color:var(--text);font-size:.9375rem}

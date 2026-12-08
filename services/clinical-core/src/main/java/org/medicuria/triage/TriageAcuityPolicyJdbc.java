@@ -138,6 +138,18 @@ public final class TriageAcuityPolicyJdbc implements TriageAcuityPolicy.Source {
    return out;
   });
  }
+ /** Labels of one version (any status), in rank order, so a reviewer sees exactly what a proposal would activate. Needs triage:policy_read. */
+ public List<LabelInput> labelsOf(TrustedAccessContext a,UUID policyId){
+  need(a,"triage:policy_read");
+  return tx(a,c->{
+   List<LabelInput> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT label_code,rank,label_en,label_fr,reassess_after_seconds FROM triage_acuity_labels WHERE policy_id=? ORDER BY rank")){
+    s.setQueryTimeout(5);s.setObject(1,policyId);
+    try(ResultSet r=s.executeQuery()){while(r.next())out.add(new LabelInput(r.getString(1),r.getInt(2),r.getString(3),r.getString(4),(Integer)r.getObject(5)));}
+   }
+   return out;
+  });
+ }
  /** ACTIVE policy of the actor's facility. Database failure throws (callers fail closed); no ACTIVE policy yields empty. */
  @Override public Optional<TriageAcuityPolicy> active(TrustedAccessContext a){
   try{

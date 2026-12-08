@@ -216,7 +216,9 @@ printf "export MEDICURIA_TEST_CELL_ID='%s' MEDICURIA_TEST_TENANT_ID='%s' MEDICUR
 printf 'medicuria-synthetic-m03-clearance|%s|medicuria-synthetic-operations|%s|%s|m19:clearance_read|%s\n' "$CLEARANCE_CLIENT_SECRET" "$CELL" "$FACILITY" "$CLEARANCESVC" >> "$OUT/issuer/service_clients"
 printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
-printf 'https://%s:%s/api/operations/auth/callback' "$WEB_HOST" "$WEB_PORT" > "$OUT/issuer/redirect_uri"
+# Browsers and the web app drop the default port, so 443 is left out of the registered address or it would never match.
+if [ "$WEB_PORT" = 443 ]; then WEB_ORIGIN="https://$WEB_HOST"; else WEB_ORIGIN="https://$WEB_HOST:$WEB_PORT"; fi
+printf '%s/api/operations/auth/callback' "$WEB_ORIGIN" > "$OUT/issuer/redirect_uri"
 IDENTITYADMIN=$(uuid); CREDREC=$(uuid); CREDVER=$(uuid); SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
 # M07-M13 personas: one role per persona, no all-capability persona, and every maker and checker is a separate user.
 ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid); WARDNURSE=$(uuid)
@@ -231,7 +233,8 @@ EVREQ=$(uuid); EVISSUE=$(uuid); SURGEON=$(uuid); SURGCFG=$(uuid); BBTECH=$(uuid)
 OPS=medicuria-synthetic-operations
 EVR="m21:read,m21:evidence_request,m22:read,m22:evidence_request,m23:read,m23:evidence_request,m25:read,m25:evidence_request,m29:read,m29:evidence_request,m31:read,m31:evidence_request"
 EVI="m21:read,m21:evidence_issue,m22:read,m22:evidence_issue,m23:read,m23:evidence_issue,m25:read,m25:evidence_issue,m29:read,m29:evidence_issue,m31:read,m31:evidence_issue"
-SURGP="m14:read,m14:book,m14:schedule,m14:checklist,m14:readiness,m14:intraop,m14:anaesthesia,m14:recovery,m14:perform,m14:handover,m14:cancel,m14:sign"
+# The surgeon books, checks readiness, operates, signs and hands over. Anaesthesia, the intraoperative record and recovery belong to the anaesthetist persona (personas.catalog).
+SURGP="m14:read,m14:book,m14:schedule,m14:checklist,m14:readiness,m14:perform,m14:handover,m14:cancel,m14:sign"
 SURGCP="m14:read,m14:configure,m14:configure_approve,m14:emergency_approve,m14:emergency_record"
 BBP="m15:read,m15:intake,m15:reserve,m15:issue,m15:return,m15:discard,m15:bedside_verify,m15:administer,m15:monitor,m15:custody_receive"
 BBR="m15:read,m15:screen_review,m15:return_review,m15:reaction_review,m15:audit"
@@ -270,6 +273,9 @@ KITCH="m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:de
 PHARM=medicuria-synthetic-pharmacy
 CLIN=medicuria-synthetic-clinical
 PRIV=medicuria-synthetic-privacy
+# Single source of personas: every persona of the stack is listed in init/personas.catalog. The rows below are the personas whose grants
+# live here (catalog audience "existing"); a catalog row for a key defined here is never minted again, so this heredoc always wins.
+# tests/synthetic_personas_single_source.test.mjs fails if the two files disagree.
 cat > "$OUT/issuer/personas.txt" <<PERS
 registrar|SYNTHETIC registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|$CLIN=
 wardclerk|SYNTHETIC ward clerk|$WARD|$TENANT|$FACILITY|$CELL|$CLIN=
@@ -316,7 +322,7 @@ labtechbench|SYNTHETIC M11 bench technician without facility access|$LABTECHBENC
 pharmacistdenied|SYNTHETIC M13 pharmacist without clinical facility access|$PHARMDENIED|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read;$CLIN=
 evidencerequester|SYNTHETIC evidence requester|$EVREQ|$TENANT|$FACILITY|$CELL|$OPS=$EVR
 evidenceissuer|SYNTHETIC evidence issuer|$EVISSUE|$TENANT|$FACILITY|$CELL|$OPS=$EVI
-surgeon|SYNTHETIC M14 theatre clinician|$SURGEON|$TENANT|$FACILITY|$CELL|$OPS=$SURGP
+surgeon|SYNTHETIC M14 theatre clinician|$SURGEON|$TENANT|$FACILITY|$CELL|$OPS=$SURGP;$CLIN=
 surgeryconfig|SYNTHETIC M14 configuration approver|$SURGCFG|$TENANT|$FACILITY|$CELL|$OPS=$SURGCP
 bloodbanktech|SYNTHETIC M15 blood bank technician|$BBTECH|$TENANT|$FACILITY|$CELL|$OPS=$BBP
 bloodbankreview|SYNTHETIC M15 blood bank reviewer|$BBREVIEW|$TENANT|$FACILITY|$CELL|$OPS=$BBR
@@ -453,12 +459,12 @@ $CREDREC||authority:read,authority:record
 $CREDVER||authority:read,authority:verify
 $ALLERGYREC|P|allergy:read,allergy:record,allergy:assess,allergy:correct,allergy:reconcile
 $ALLERGYCHK|P|allergy:read,allergy:reconcile:check
-$PRESCRIBER|P|medication:read,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle
-$MEDAUTH|P|medication:read,medication:authorize,medication:override,medication:order:check,medication:reconcile:check,medication:dose:issue
+$PRESCRIBER|P|allergy:read,medication:read,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle
+$MEDAUTH|P|allergy:read,medication:read,medication:authorize,medication:override,medication:order:check,medication:reconcile:check,medication:dose:issue
 $MEDCFGMAKER||medication:read,medication:config:propose,medication:policy:propose,safety:config:propose
 $MEDCFGCHECK||medication:read,medication:config:approve,medication:policy:approve,safety:config:approve
-$MARNURSE|P|medication:read,medication:check,medication:administer,medication:correct,medication:dose:outcome
-$MARWITNESS|P|medication:read,medication:witness
+$MARNURSE|P|allergy:read,medication:read,medication:check,medication:administer,medication:correct,medication:dose:outcome
+$MARWITNESS|P|allergy:read,medication:read,medication:witness
 $WARDNURSE|P|bed:read,encounter.read,encounter.worklist,observation.read,observation.write,allergy:read,medication:read,medication:check,medication:administer,medication:dose:outcome,nursing_plan:read,nursing_task:read,nursing_task:perform,nursing_handover:read,nursing_handover:acknowledge
 $NURSEPLAN|P|nursing_plan:read,nursing_plan:write,nursing_plan:publish,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,nursing_handover:read,nursing_handover:submit,nursing_policy:read,nursing_policy:propose
 $NURSECHECK|P|nursing_plan:read,nursing_plan:review,nursing_plan:close,nursing_task:read,nursing_task:verify,nursing_task:escalate,nursing_task:cancel,nursing_handover:read,nursing_handover:acknowledge,nursing_policy:read,nursing_policy:review
@@ -476,6 +482,7 @@ $IMGCFGMAKER||imaging:read,imaging:config-draft
 $IMGCFGCHECK||imaging:read,imaging:config-approve
 $PHARMACIST||medication:read,medication:facility,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
 $PHARMDENIED||medication:read,medication:release:read
+$SURGEON|P|encounter.read,encounter.worklist,note.read,note.write,note.sign,observation.read,diagnosis:read,diagnosis:record,lab:read,medication:read,allergy:read
 EOF3
 if [ "${MEDICURIA_M05_TEST_CHARTER:-0}" = 1 ]; then
   # Only the private M05 browser job requests this separate, single-patient clinician.

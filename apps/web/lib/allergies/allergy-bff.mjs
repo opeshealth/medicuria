@@ -29,7 +29,9 @@ export const VERBS=Object.freeze({
  correct:{method:"POST",upstreamMethod:"PATCH",subject:"allergy",cap:"allergy:correct",ifMatch:true,path:id=>P+"/allergies/"+id},
  assess:{method:"POST",upstreamMethod:"POST",subject:"patient",cap:"allergy:assess",path:id=>P+"/patients/"+id+"/allergy-assessments"},
  prepare:{method:"POST",upstreamMethod:"POST",subject:"patient",cap:"allergy:reconcile",path:id=>P+"/patients/"+id+"/allergy-reconciliations"},
- decide:{method:"POST",upstreamMethod:"POST",subject:"reconciliation",cap:"allergy:reconcile:check",path:id=>P+"/allergy-reconciliations/"+id+"/decision"}
+ decide:{method:"POST",upstreamMethod:"POST",subject:"reconciliation",cap:"allergy:reconcile:check",path:id=>P+"/allergy-reconciliations/"+id+"/decision"},
+ /** Checker worklist of the facility (audit R-W3-02): the only verb without a subject; the service also requires allergy:read. */
+ pending:{method:"GET",subject:"none",cap:"allergy:reconcile:check",path:()=>P+"/allergy-reconciliations"}
 });
 
 const TYPES=["allergy","intolerance"],CATEGORIES=["food","medication","environment","biologic"],CRITICALITY=["low","high","unable-to-assess"],CLINICAL=["active","inactive","resolved"];
@@ -162,7 +164,7 @@ export async function handleAllergyRequest(request,verb,subjectId,bodyText,optio
  const env=options.env??process.env;
  if(!moduleAuthorized(env))return problem(503,"module_not_authorized");
  const spec=typeof verb==="string"&&Object.hasOwn(VERBS,verb)?VERBS[verb]:null;
- if(!spec||!validUuid(subjectId))return problem(404,"not_found");
+ if(!spec||(spec.subject==="none"?subjectId!==null:!validUuid(subjectId)))return problem(404,"not_found");
  if(request.method!==spec.method)return problem(405,"method_not_allowed");
  const url=new URL(request.url);
  if(url.search!=="")return problem(400,"invalid_request");
@@ -192,7 +194,7 @@ export async function handleAllergyRequest(request,verb,subjectId,bodyText,optio
  const capability=verb==="decide"&&body.decision==="CANCEL"?"allergy:reconcile":spec.cap;
  const scope=await admission(request,{...options,env,capability});
  if(scope.error)return scope.error;
- const path=spec.path(subjectId.toLowerCase());
+ const path=spec.path(subjectId===null?null:subjectId.toLowerCase());
  return upstream(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:spec.upstreamMethod??"GET",body,ifMatch});
 }
 export {configuredCellOrigin};

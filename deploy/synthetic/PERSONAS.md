@@ -34,6 +34,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M11 | `labtech` | M11 laboratory technician | existing | see init/secrets.sh |
 | M11 | `labverifier` | M11 result verifier | existing | see init/secrets.sh |
 | M11 | `labtechbench` | M11 bench technician without facility access | existing | see init/secrets.sh |
+| M11 | `labreceiver` | M11 second laboratory technician (specimen receipt) | clinical | none (session only) |
 | M11 | `labconfigmaker` | M11 configuration maker | existing | see init/secrets.sh |
 | M11 | `labconfigchecker` | M11 configuration checker | existing | see init/secrets.sh |
 | M12 | `imagingorder` | M12 ordering clinician | existing | see init/secrets.sh |
@@ -47,8 +48,9 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M13 | `pharmacistdenied` | M13 pharmacist without clinical facility access | existing | see init/secrets.sh |
 | M13 | `pharmacychecker` | M13 stock and configuration checker | existing | see init/secrets.sh |
 | M14 | `theatrebooker` | M14 theatre booking clerk | operations | m14:read, m14:book, m14:schedule, m14:cancel |
-| M14 | `surgeon` | M14 surgeon | operations | m14:read, m14:perform, m14:checklist, m14:handover, m14:emergency_record, m14:readiness, m14:sign |
+| M14 | `surgeon` | M14 surgeon | existing | m14:read, m14:book, m14:schedule, m14:checklist, m14:readiness, m14:perform, m14:handover, m14:cancel, m14:sign |
 | M14 | `anaesthetist` | M14 anaesthetist | operations | m14:read, m14:anaesthesia, m14:intraop, m14:recovery, m14:handover |
+| M14 | `theatrenurse` | M14 theatre nurse | operations | m14:read, m14:readiness, m14:checklist, m14:intraop, m14:handover |
 | M14 | `wardreceiver` | M14 receiving ward nurse | operations | m14:receive |
 | M14 | `theatreconfigmaker` | M14 configuration maker | operations | m14:read, m14:configure |
 | M14 | `theatreconfigchecker` | M14 configuration checker | operations | m14:read, m14:configure_approve |
@@ -62,49 +64,49 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M16 | `receivingclinician` | M16 receiving clinician | referrals | m16:read, m16:receiving_review, m16:attend, m16:close, m16:escalation_ack |
 | M16 | `referralevidencerequester` | M16 referral evidence requester | referrals | m16:read, m16:evidence_request, m16:evidence_configure |
 | M16 | `referralevidenceissuer` | M16 referral evidence issuer | referrals | m16:read, m16:evidence_issue, m16:evidence_configure |
-| M17 | `specialtyclinician` | M17 specialty clinician | specialty | m17:read, m17:enrol, m17:assess, m17:advance, m17:followup, m17:close, m17:cancel, m17:link |
+| M17 | `specialtyclinician` | M17 specialty clinician | existing | m17:read, m17:enrol, m17:assess, m17:advance, m17:followup, m17:link, m17:cancel, m17:close |
 | M17 | `specialtyconfigmaker` | M17 configuration maker | specialty | m17:read, m17:configure |
 | M17 | `specialtyconfigchecker` | M17 configuration checker | specialty | m17:read, m17:approve_config |
 | M18 | `portalsupport` | M18 portal support officer | portal | m18:read, m18:account_invite, m18:account_manage, m18:proxy_create, m18:appointment_decide, m18:correction_open, m18:message_reply, m18:access_evaluate, m18:release_request, m18:release_withdraw |
 | M18 | `portalverifier` | M18 identity and release verifier | portal | m18:read, m18:account_verify, m18:account_activate, m18:proxy_verify, m18:proxy_activate, m18:proxy_revoke, m18:release_approve, m18:correction_resolve |
 | M18 | `portaladmin` | M18 portal configuration admin | portal | m18:read, m18:config_manage |
 | M18 | `portalactivator` | M18 account activator (third person) | portal | m18:read, m18:account_activate |
-| M19 | `cashier` | M19 cashier | operations | m19:read, m19:capture, m19:cashier, m19:invoice, m19:issue, m19:print, m19:post, m19:refund_request, m19:cancel_invoice, m19:payer, m19:dispute, m19:coverage_request |
+| M19 | `cashier` | M19 cashier | existing | m19:read, m19:capture, m19:invoice, m19:issue, m19:post, m19:cashier, m19:print, m19:dispute, m19:refund_request, m19:reverse_charge, m19:config, m19:coverage_request |
 | M19 | `billingsupervisor` | M19 billing supervisor | operations | m19:read, m19:shift_approve, m19:discount_approve, m19:refund_approve, m19:reverse_charge, m19:dispute_resolve, m19:coverage_approve, m19:payment_verify |
 | M19 | `billingconfigmaker` | M19 configuration maker | operations | m19:read, m19:config |
 | M19 | `billingconfigchecker` | M19 configuration checker | operations | m19:read, m19:config_approve |
-| M20 | `insuranceclerk` | M20 insurance clerk | insurance | m20:read, m20:coverage, m20:eligibility, m20:auth_request, m20:auth_record, m20:claim_prepare, m20:claim_validate, m20:claim_submit, m20:appeal, m20:cancel |
+| M20 | `insuranceclerk` | M20 insurance clerk | insurance | m20:read, m20:coverage, m20:eligibility, m20:auth_request, m20:claim_prepare, m20:claim_validate, m20:claim_submit, m20:appeal, m20:cancel |
 | M20 | `claimsadjudicator` | M20 claims adjudicator | insurance | m20:read, m20:adjudicate, m20:settle, m20:appeal_record |
 | M20 | `adjudicationchecker` | M20 adjudication checker | insurance | m20:read, m20:adjudicate_confirm |
 | M20 | `payeradmin` | M20 payer configuration maker | insurance | m20:read, m20:configure |
 | M20 | `payeractivator` | M20 payer activation checker | insurance | m20:read, m20:payer_activate |
 | M21 | `procurement` | procurement officer | existing | see init/secrets.sh |
-| M21 | `procurementapprover` | M21 procurement approver | operations | m21:read, m21:approve, m21:close |
+| M21 | `procurementapprover` | M21 procurement approver | existing | m21:read, m21:approve, m21:match |
 | M21 | `buyer` | M21 buyer | operations | m21:read, m21:order, m21:receive, m21:match |
 | M21 | `supplierqualifier` | M21 supplier qualifier | operations | m21:read, m21:qualify, m21:configure |
-| M22 | `storekeeper` | M22 storekeeper | operations | m22:read, m22:receive, m22:issue, m22:reserve, m22:return, m22:transfer, m22:count, m22:create, m22:reorder, m22:adjust |
+| M22 | `storekeeper` | M22 storekeeper | existing | m22:read, m22:receive, m22:issue, m22:transfer, m22:count |
 | M22 | `storessupervisor` | M22 stores supervisor | operations | m22:read, m22:approve, m22:release, m22:configure |
 | M23 | `biomedtech` | M23 biomedical technician | operations | m23:read, m23:create, m23:maintenance, m23:pm_record, m23:pm_complete, m23:calibrate, m23:commission, m23:return, m23:pm_link |
 | M23 | `assetmanager` | M23 asset manager | operations | m23:read, m23:activate, m23:retire, m23:hold_place, m23:hold_release, m23:pm_propose, m23:configure |
 | M23 | `maintenanceapprover` | M23 maintenance approver | operations | m23:read, m23:pm_approve, m23:pm_plan_run, m23:audit_read |
-| M24 | `hrofficer` | M24 HR officer | hr | m24:staff_read, m24:staff_manage, m24:contract_manage, m24:roster_read, m24:attendance_review, m24:leave_read, m24:leave_request, m24:export |
-| M24 | `hrapprover` | M24 HR approver | hr | m24:staff_read, m24:staff_approve, m24:contract_approve, m24:leave_read, m24:leave_decide, m24:overtime_authorize, m24:confidential_read |
+| M24 | `hrofficer` | M24 HR officer | existing | m24:staff_read, m24:staff_manage, m24:contract_manage, m24:roster_read, m24:roster_manage, m24:leave_read, m24:leave_request |
+| M24 | `hrapprover` | M24 HR approver | existing | m24:staff_read, m24:staff_approve, m24:contract_approve, m24:roster_read, m24:roster_review, m24:leave_read, m24:leave_decide |
 | M24 | `rosterplanner` | M24 roster planner | hr | m24:roster_read, m24:roster_manage, m24:shift_authority_read, m24:attendance_capture |
 | M24 | `rosterreviewer` | M24 roster reviewer | hr | m24:roster_read, m24:roster_review |
 | M24 | `hrrulesmaker` | M24 labour rules maker | hr | m24:staff_read, m24:rules_manage |
 | M24 | `hrruleschecker` | M24 labour rules checker | hr | m24:staff_read, m24:rules_approve |
 | M24 | `payrollofficer` | M24 payroll officer | hr | m24:payroll_read, m24:comp_read, m24:payroll_prepare, m24:payment_instruct, m24:reconcile |
 | M24 | `payrollapprover` | M24 payroll approver | hr | m24:payroll_read, m24:comp_read, m24:payroll_approve, m24:payment_confirm |
-| M25 | `dispatcher` | M25 transport dispatcher | operations | m25:read, m25:create, m25:assign, m25:dispatch, m25:track, m25:cancel, m25:escalate, m25:cost |
+| M25 | `dispatcher` | M25 transport dispatcher | existing | m25:read, m25:create, m25:assign |
 | M25 | `transportcrew` | M25 transport crew member | operations | m25:read, m25:respond, m25:arrive, m25:handover, m25:complete, m25:telemetry |
 | M25 | `transportsupervisor` | M25 transport supervisor | operations | m25:read, m25:resolve, m25:configure |
-| M26 | `dietician` | M26 dietician | nutrition | m26:order_read, m26:worklist_read, m26:order_prescribe, m26:order_amend, m26:order_cancel, m26:plan_manage, m26:subst_decide, m26:clinical_feed |
+| M26 | `dietician` | M26 dietician | nutrition | m26:order_read, m26:worklist_read, m26:order_prescribe, m26:order_amend, m26:order_cancel, m26:plan_manage, m26:subst_decide |
 | M26 | `nutritionapprover` | M26 nutrition approver | nutrition | m26:order_read, m26:worklist_read, m26:order_approve, m26:order_revoke, m26:plan_release, m26:dispatch_approve, m26:incident_resolve, m26:order_expire |
 | M26 | `kitchenstaff` | M26 kitchen staff | nutrition | m26:worklist_read, m26:prep_record, m26:delivery_read, m26:subst_propose, m26:incident_escalate |
 | M26 | `deliveryporter` | M26 meal delivery porter | nutrition | m26:delivery_read, m26:delivery_record, m26:ack_record |
 | M27 | `mortuaryattendant` | M27 mortuary attendant | operations | m27:read, m27:intake, m27:identify, m27:store, m27:transfer |
-| M27 | `mortuaryreviewer` | M27 mortuary reviewer | operations | m27:read, m27:review, m27:authorize, m27:audit, m27:configure |
-| M27 | `mortuaryhandover` | M27 handover officer | operations | m27:read, m27:handover |
+| M27 | `mortuaryreviewer` | M27 mortuary reviewer | existing | m27:read, m27:review |
+| M27 | `mortuaryhandover` | M27 handover officer | existing | m27:read, m27:handover |
 | M27 | `custodyreceiver` | M27 custody receiver and witness | operations | m27:read, m27:custody_receive |
 | M27 | `mortalityreference` | M27 mortality reference officer | operations | m27:read, m27:mortality_reference |
 | M27 | `mortuaryevidencerequester` | M27 mortuary evidence requester | operations | m27:read, m27:evidence_request, m27:evidence_configure |
@@ -156,3 +158,43 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M40 | `reliabilityoperator` | M40 reliability operator | reliability | m40:health_read, m40:telemetry_read, m40:backup_read, m40:backup_record, m40:recovery_read, m40:recovery_plan, m40:recovery_operate, m40:recovery_validate, m40:incident_manage, m40:policy_manage, m40:service_manage, m40:posture_evaluate, m40:backup_create, m40:restore_request |
 | M40 | `reliabilityapprover` | M40 reliability approver | reliability | m40:health_read, m40:telemetry_read, m40:backup_read, m40:backup_verify, m40:recovery_read, m40:recovery_authorize, m40:incident_verify, m40:reopen_approve, m40:policy_approve, m40:restore_approve |
 | SHARED | `registrar` | registration clerk | existing | see init/secrets.sh |
+| M28 | `hospitaldirector` | hospital director (facility aggregates only) | analytics | m28:read_operations, m28:read_financial, m28:read_clinical, m28:report_read, m28:report_run, m28:stat_read |
+| M28 | `statsubmitter` | statistics report submitter | analytics | m28:report_read, m28:stat_read, m28:stat_submit, m28:stat_reopen, m28:stat_template_manage |
+| M24 | `gateattendant` | gate attendance clerk | hr | m24:roster_read, m24:attendance_capture, m24:gate_record |
+| M32 | `privacyclerk` | M32 consent clerk | existing | see init/secrets.sh |
+| M28 | `reportdesigner` | M28 report designer | existing | see init/secrets.sh |
+| M38 | `contractauthor` | M38 contract author | existing | see init/secrets.sh |
+| SHARED | `evidencerequester` | evidence requester | existing | see init/secrets.sh |
+| SHARED | `evidenceissuer` | evidence issuer | existing | see init/secrets.sh |
+| M14 | `surgeryconfig` | M14 configuration approver | existing | see init/secrets.sh |
+| M15 | `bloodbanktech` | M15 blood bank technician | existing | see init/secrets.sh |
+| M15 | `bloodbankreview` | M15 blood bank reviewer | existing | see init/secrets.sh |
+| M19 | `billingapprover` | M19 billing approver | existing | see init/secrets.sh |
+| M36 | `devicetech` | M36 device technician | existing | see init/secrets.sh |
+| M36 | `deviceapprover` | M36 device approver | existing | see init/secrets.sh |
+| M20 | `claimsofficer` | M20 claims officer | existing | see init/secrets.sh |
+| M20 | `claimsreviewer` | M20 adjudication reviewer | existing | see init/secrets.sh |
+| M17 | `specialtyconfig` | M17 configuration approver | existing | see init/secrets.sh |
+| SHARED | `billing` | billing officer | existing | see init/secrets.sh |
+| SHARED | `hrmanager` | HR manager | existing | see init/secrets.sh |
+| SHARED | `facilities` | facilities technician | existing | see init/secrets.sh |
+| SHARED | `driver` | transport driver | existing | see init/secrets.sh |
+| SHARED | `dietitian` | dietitian | existing | see init/secrets.sh |
+| SHARED | `mortuary` | mortuary attendant | existing | see init/secrets.sh |
+| SHARED | `itadmin` | platform administrator | existing | see init/secrets.sh |
+| SHARED | `auditor` | auditor | existing | see init/secrets.sh |
+| SHARED | `patient` | patient | existing | see init/secrets.sh |
+| M38 | `offlineoperator` | M38 mobile device operator | existing | see init/secrets.sh |
+| M38 | `deviceverifier` | M38 independent device verifier | existing | see init/secrets.sh |
+| SHARED | `portalpatient` | patient (mobile portal) | existing | see init/secrets.sh |
+| M21 | `procurementbuyer` | M21 buyer and goods receiver | existing | see init/secrets.sh |
+| M22 | `storesclerk` | M22 stores clerk | existing | see init/secrets.sh |
+| M22 | `storesapprover` | M22 stores approver | existing | see init/secrets.sh |
+| M23 | `assetofficer` | M23 asset officer | existing | see init/secrets.sh |
+| M23 | `assetapprover` | M23 commissioning and retirement approver | existing | see init/secrets.sh |
+| M27 | `mortuaryintake` | M27 mortuary intake officer | existing | see init/secrets.sh |
+| M27 | `mortuaryauthorizer` | M27 release authorizer | existing | see init/secrets.sh |
+| M27 | `mortuarycustody` | M27 custody receiver and witness | existing | see init/secrets.sh |
+| M26 | `dietplanner` | M26 diet planner | existing | see init/secrets.sh |
+| M26 | `dietchecker` | M26 diet order checker | existing | see init/secrets.sh |
+| M26 | `kitchen` | M26 kitchen and delivery | existing | see init/secrets.sh |

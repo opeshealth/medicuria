@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {ClipboardList,MousePointerClick,StepForward,Undo2} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,fmtTime,styles,toneFor,useFl,useLoad} from "./ui";
-import {call,newKey} from "../../lib/fleet/client";
+import {call} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
 import {enumLabel} from "../../lib/fleet/i18n";
 import type {Cell} from "./Fleet";
@@ -54,7 +54,7 @@ function Body(){
     <Field required id="mg-src" label={t("mg.source")}><select id="mg-src" className={styles.input} value={src} onChange={e=>setSrc(e.target.value)}><option value="">{t("common.none")}</option>{(cells.data?.items??[]).map(c=><option key={c.id} value={c.id}>{c.cellKey} · {enumLabel(lang,"cell",c.state)}</option>)}</select></Field>
     <Field required id="mg-tgt" label={t("mg.targetCell")}><select id="mg-tgt" className={styles.input} value={tgt} onChange={e=>setTgt(e.target.value)}><option value="">{t("common.none")}</option>{(cells.data?.items??[]).filter(c=>c.state==="QUALIFIED").map(c=><option key={c.id} value={c.id}>{c.cellKey} · {c.region}</option>)}</select></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("mg.planAction")} icon={ClipboardList} busy={busy} reason={planWhy} onClick={()=>act(call("POST","migrations",{body:{sourceCell:src,targetCell:tgt,routeId},key:newKey()}),t("mg.planned"))}/></div>
+   <div className={styles.actions}><ActionButton label={t("mg.planAction")} icon={ClipboardList} busy={busy} reason={planWhy} onClick={()=>act(call("POST","migrations",{body:{sourceCell:src,targetCell:tgt,routeId}}),t("mg.planned"))}/></div>
   </section>
   <section className={styles.panel} aria-labelledby="ml-h">
    <h2 id="ml-h">{t("mg.list")}</h2>
@@ -81,8 +81,8 @@ function Body(){
      <Field id="mg-rb" label={t("mg.rollbackReason")} wide><input id="mg-rb" className={styles.input} maxLength={300} value={rb} onChange={e=>setRb(e.target.value)}/></Field>
     </div>
     <div className={styles.actions}>
-     <ActionButton label={next?enumLabel(lang,"step",next):t("mg.next")} icon={StepForward} busy={busy} reason={stepWhy} onClick={()=>act(call("POST",`migrations/${m.id}/steps`,{body:body(),key:newKey()}),t("mg.done"))}/>
-     <ActionButton label={t("mg.rollback")} icon={Undo2} tone="danger" busy={busy} reason={rbWhy} onClick={()=>act(call("POST",`migrations/${m.id}/rollback`,{body:{expectedVersion:m.version,reason:rb.trim(),expectedEpoch:epoch.trim()===""?null:Number(epoch)},key:newKey()}),t("mg.done"))}/>
+     <ActionButton label={next?enumLabel(lang,"step",next):t("mg.next")} icon={StepForward} busy={busy} reason={stepWhy} onClick={()=>act(call("POST",`migrations/${m.id}/steps`,{body:body()}),t("mg.done"))}/>
+     <ActionButton label={t("mg.rollback")} icon={Undo2} tone="danger" busy={busy} reason={rbWhy} onClick={()=>act(call("POST",`migrations/${m.id}/rollback`,{body:{expectedVersion:m.version,reason:rb.trim(),expectedEpoch:epoch.trim()===""?null:Number(epoch)}}),t("mg.done"))}/>
     </div>
    </>}
    <ActionError failure={fail} onReload={()=>{routes.reload();migs.reload();}}/>

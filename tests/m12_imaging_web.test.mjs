@@ -48,7 +48,7 @@ test("the browser only receives a viewer address on the configured https origin,
 test("every viewer launch click sends a new command id and an already used launch is explained in both languages", () => {
  const ui=read(root+"components/imaging/ImagingWorkbench.tsx");
  const launch=ui.slice(ui.indexOf("const launch=async"),ui.indexOf("const reportBody="));
- assert.ok(launch.includes('"/viewer-launch",{commandId:crypto.randomUUID()}')&&launch.includes('r.error==="viewer_launch_already_used"?t.launchUsed'));
+ assert.ok(launch.includes('"/viewer-launch",{commandId:uuidV4()}')&&launch.includes('r.error==="viewer_launch_already_used"?t.launchUsed'));
  assert.equal([...ui.matchAll(/launchUsed:"/g)].length,2);
  assert.ok(ui.includes("already issued")&&ui.includes("déjà été émis"));
 });
@@ -92,7 +92,8 @@ test("M12 screens S01-S07 mount on their canonical routes only, bilingual and ac
  // no forged scope or state fields are sent; ids are generated per command; no image is rendered or stored in the browser
  const bodies=ui.slice(ui.indexOf("const submitRequest="),ui.indexOf("const requestTable="));
  assert.ok(!/tenantId|facilityId|actorId|requesterId|authorId|verifiedBy|lifecycleState|screeningState|accessionNumber\s*:/.test(bodies),"no forged scope, actor or state fields are sent");
- assert.ok(ui.includes("commandId:crypto.randomUUID()")&&!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
+ // one command id per intent (SY-01/SY-04), random even without crypto.randomUUID (plain http)
+ assert.ok(ui.includes("commandId=commands.current[key]??=uuidV4()")&&ui.includes('import {uuidV4} from "../../lib/uuid"')&&!/crypto\.randomUUID/.test(ui)&&!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
  assert.ok(!/<img|<canvas|<video|dangerouslySetInnerHTML|data:image/.test(ui),"the screens never render image data");
  // the PACS seam only reports availability and preserves metadata
  assert.ok(ui.includes("pacsUnavailable")&&ui.includes("viewer.pacs.available"));
@@ -113,14 +114,24 @@ test("EN and FR dictionaries of the M12 workbench have identical keys", () => {
  assert.deepEqual([...frk].filter(k=>!en.has(k)),[]);
 });
 
-test("the scanner worklist stays on S03 and S04, the PACS settings sit on their own administrator tab of S05, with the documented routes, in both languages",async()=>{
+test("the scanner worklist stays on S03 and S04, the PACS settings open from the menu at ?view=settings on S05, with the documented routes, in both languages",async()=>{
  const p=await import("../apps/web/lib/imaging/proxy-policy.ts"),id="00000000-0000-4000-8000-000000000001";
  for(const r of ["worklists/modality-worklist","worklists/patient-identifiers"])assert.ok(p.policy("GET",r),r);
  for(const r of ["modality-worklist/sync","patient-identifiers","patient-identifiers/"+id+"/approve","patient-identifiers/"+id+"/retire"])assert.ok(p.policy("POST",r),r);
  for(const r of ["patient-identifiers/"+id+"/delete","modality-worklist","viewer-gate/redeem","viewer-gate/check"])assert.ok(!p.policy("POST",r)&&!p.policy("GET",r),r);
  const {readFileSync}=await import("node:fs");
  const part=readFileSync(new URL("../apps/web/components/imaging/ImagingCommissioning.tsx",import.meta.url),"utf8"),bench=readFileSync(new URL("../apps/web/components/imaging/ImagingWorkbench.tsx",import.meta.url),"utf8");
- assert.match(bench,/M12-S03"\|\|screen==="M12-S04"\)&&<ScannerWorklist/);assert.match(bench,/M12-S05"&&activeTab==="settings"&&<TabPanel idPrefix="im-list" tabKey="settings" active><ImagingSettings lang={lang}\/>/);assert.match(part,/export function ImagingSettings\(\{lang\}:\{lang:Lang\}\)\{\s*return <div className=\{styles\.stack\}><PacsConnection lang=\{lang\}\/><PacsPatientNumbers lang=\{lang\}\/>/);assert.match(bench,/settingsAllowed\?\[\{key:"settings"/);
+ assert.match(bench,/M12-S03"\|\|screen==="M12-S04"\)&&<ScannerWorklist/);assert.match(bench,/settingsView=screen==="M12-S05"&&address\?\.get\("view"\)==="settings"/);assert.match(bench,/settingsAllowed\?<ImagingSettings lang=\{lang\}\/>/);assert.match(part,/export function ImagingSettings\(\{lang\}:\{lang:Lang\}\)\{\s*return <div className=\{styles\.stack\}><PacsConnection lang=\{lang\}\/><PacsPatientNumbers lang=\{lang\}\/>/);assert.doesNotMatch(bench,/key:"settings"/,"settings are a menu entry (?view=settings), not a tab that repeats the sidebar");
  const block=part.slice(part.indexOf("const dict="),part.indexOf("} as const")),keys=s=>[...s.matchAll(/(?:^|[{,\s])([A-Za-z_]+):["{]/g)].map(x=>x[1]).sort();
  const cut=block.indexOf("\n fr:{");assert.deepEqual(keys(block.slice(block.indexOf("en:{")+4,cut)),keys(block.slice(cut+5)));
+});
+
+test("Imaging words come from the shared helpers, the worklist filters by modality, and a new request tells billing", () => {
+ const part=read(root+"components/imaging/ImagingCommissioning.tsx"),bench=read(root+"components/imaging/ImagingWorkbench.tsx");
+ for(const src of [part,bench])assert.doesNotMatch(src,/replaceAll\("_"," "\)/,"codes are shown through serverMessage or stateLabel, in the staff language");
+ assert.match(part,/const reason=\(map:Record<string,string>,code:string,lang:Lang\)=>map\[code\]\?\?serverMessage\(code,lang\)/);
+ assert.match(bench,/const reasonWords=\(code:string\|null\|undefined,lang:string\)=>code\?stateLabel\(code,lang\):"—"/);
+ assert.match(bench,/<select id="im-modality" value=\{modalityFilter\}/,"modality is chosen from the modalities on the list, never typed");
+ assert.match(bench,/modalityFilter:"Show modality",allModalities:"All modalities"/);assert.match(bench,/modalityFilter:"Afficher la modalité",allModalities:"Toutes les modalités"/);
+ assert.match(bench,/setF\(initialForm\(\)\);announceQueueChanged\(\);/);
 });

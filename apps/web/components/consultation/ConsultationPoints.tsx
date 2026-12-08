@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import {uuidV4} from "../../lib/uuid";
 import {Ban,Check,Plus,Printer,QrCode,RefreshCw,RotateCw,Save,UserMinus,UserPlus,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import qrcode from "qrcode-generator";
@@ -69,7 +70,7 @@ export function ConsultationPoints({locale,departments=[]}:{locale:Lang;departme
  })();return()=>{live=false;};},[canManage]);
  /** One change. The list is read again afterwards, so a stale revision shows the latest values. Gives the message, or null when done. */
  const send:Send=async(path,body)=>{
-  const r=await request(POINTS_BASE+path,{body,headers:{...csrfHeader(),"Idempotency-Key":crypto.randomUUID()}});
+  const r=await request(POINTS_BASE+path,{body,headers:{...csrfHeader(),"Idempotency-Key":uuidV4()}});
   await load();
   return r.ok?null:problem(t,r.status,r.code);
  };

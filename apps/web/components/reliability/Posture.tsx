@@ -2,7 +2,7 @@
 import {Archive,Check,Gauge,Plus,X} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
-import {call,newKey} from "../../lib/reliability/client";
+import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 
@@ -29,14 +29,14 @@ function Body(){
   if(r.ok){setMsg(done);reloadAll();}else setFail(r);
  };
  const createWhy=basis.trim().length<3?t("disabled.input"):![rpo,rto,maxAge,drill].every(posInt)?t("disabled.input"):null;
- const create=()=>run(call("POST","backup-policies",{body:{basisRef:basis.trim(),rpoObjectiveSeconds:Number(rpo),rtoObjectiveSeconds:Number(rto),maxVerifiedBackupAgeSeconds:Number(maxAge),drillIntervalSeconds:Number(drill)},key:newKey()}),t("po.created"));
+ const create=()=>run(call("POST","backup-policies",{body:{basisRef:basis.trim(),rpoObjectiveSeconds:Number(rpo),rtoObjectiveSeconds:Number(rto),maxVerifiedBackupAgeSeconds:Number(maxAge),drillIntervalSeconds:Number(drill)}}),t("po.created"));
  const evalWhy=!/^[0-9]{2,9}$/.test(win)||Number(win)<60?t("disabled.input"):null;
  const confirm=()=>{
   if(!pending)return;
-  if(pending.kind==="evaluate")return run(call("POST","posture-evaluations",{body:{severity:sev,windowSeconds:Number(win)},key:newKey()}),t("po.evaluated"));
+  if(pending.kind==="evaluate")return run(call("POST","posture-evaluations",{body:{severity:sev,windowSeconds:Number(win)}}),t("po.evaluated"));
   const p=pending.policy!;
-  if(pending.kind==="approve")return run(call("POST",`backup-policies/${p.id}/approval`,{body:{expectedVersion:p.version},key:newKey()}),t("po.approved"));
-  return run(call("POST",`backup-policies/${p.id}/retirement`,{body:{expectedVersion:p.version},key:newKey()}),t("po.retired"));
+  if(pending.kind==="approve")return run(call("POST",`backup-policies/${p.id}/approval`,{body:{expectedVersion:p.version}}),t("po.approved"));
+  return run(call("POST",`backup-policies/${p.id}/retirement`,{body:{expectedVersion:p.version}}),t("po.retired"));
  };
  const P=post.data;
  return <>

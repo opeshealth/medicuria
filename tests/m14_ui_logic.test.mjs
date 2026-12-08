@@ -64,3 +64,13 @@ test("M14 French text is written with its accents (no unaccented forms of common
  for(const right of ["été","être","État","réveil","Résultat","contrôle","Référence","identité","opératoire","élément","préparation","Réservation"])assert.ok(fr.includes(right),"accented French present: "+right);
  assert.ok(fr.includes("Ceci enregistre que"),"the present-tense verb 'enregistre' is correct and stays unaccented");
 });
+
+test("AC-01: the operative summary print link is the readable address and appears only once the outcome is recorded",()=>{
+ const id="0f8fad5b-d9cb-469f-a165-70867728950e";
+ assert.equal(m.operativeSummaryPrintPath(id.toUpperCase(),"RECOVERY",true),"/workforce/printables/theatre/operative-summary?ref="+id);
+ assert.equal(m.operativeSummaryPrintPath(id,"COMPLETED",true),"/workforce/printables/theatre/operative-summary?ref="+id);
+ for(const state of ["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","CANCELLED"])assert.equal(m.operativeSummaryPrintPath(id,state,true),"",state);
+ assert.equal(m.operativeSummaryPrintPath(id,"RECOVERY",false),"","no outcome, no link");
+ assert.equal(m.operativeSummaryPrintPath("not-a-case","RECOVERY",true),"");
+ for(const l of ["en","fr"])assert.ok(m.STRINGS[l].printOperativeSummary,"label "+l);
+});

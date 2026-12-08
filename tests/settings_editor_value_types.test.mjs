@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {checkedValue,codeRule,parseCodes,showCodes} from "../apps/web/lib/settings/client.ts";
+import {checkedPayers,checkedValue,codeRule,parseCodes,parseWholeNumbers,payerProblem,showCodes,showPayers,showWholeNumbers} from "../apps/web/lib/settings/client.ts";
 const read=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8");
 const setting=extra=>({key:"k",labelEn:"K",labelFr:"K",value:null,default:null,min:0,max:0,locked:[],version:0,...extra});
 
@@ -61,4 +61,34 @@ test("the settings area reads one setting of a module's settings list by its key
   assert.ok(["INTEGER","CODES","TEXT","CHOICE"].includes(s.type),key);
  }
  assert.match(read("components/m29/SettingsRegister.tsx"),/s\.helpFr:s\.helpEn/);
+});
+test("a list of whole numbers (the billing age bands) is 1 to maxEntries increasing numbers within the range",()=>{
+ const days=setting({type:"WHOLE_NUMBERS",min:1,max:3650,maxEntries:6});
+ assert.deepEqual(parseWholeNumbers(days,"30, 60, 90"),[30,60,90]);
+ assert.deepEqual(parseWholeNumbers(days," 7 "),[7]);
+ assert.deepEqual(parseWholeNumbers(days,"1,2,3,4,5,3650"),[1,2,3,4,5,3650]);
+ for(const bad of ["","60, 30","30, 30","0, 30","30, 3651","1,2,3,4,5,6,7","30.5","-30","thirty"])assert.equal(parseWholeNumbers(days,bad),null,bad);
+ assert.equal(parseWholeNumbers(setting({type:"WHOLE_NUMBERS",min:1,max:10}),"1,2,3,4,5,6,7"),null,"six at most when the service does not say");
+ assert.equal(showWholeNumbers([30,60,90]),"30, 60, 90");
+ assert.deepEqual(parseWholeNumbers(days,showWholeNumbers([30,60,90])),[30,60,90],"what is shown reads back the same");
+});
+test("a payer to category mapping refuses repeated payers, bad or reserved category codes, and may be emptied",()=>{
+ const map=setting({type:"PAYER_CATEGORIES",min:0,max:80,reserved:["CREDIT","EXEMPTION","SELF_PAY","THIRD_PARTY_UNMAPPED","UNPAID"]});
+ assert.deepEqual(checkedPayers(map,[{payer:" SYN-PAYER-A ",category:"INSURANCE"},{payer:"SYN-PAYER-B",category:"STAFF_SCHEME"}]),
+  [{payer:"SYN-PAYER-A",category:"INSURANCE"},{payer:"SYN-PAYER-B",category:"STAFF_SCHEME"}]);
+ assert.deepEqual(checkedPayers(map,[]),[],"no entry: every payer is shown as not mapped");
+ assert.equal(payerProblem([{payer:"A",category:"I"}],0),"category","two characters at least");
+ for(const [list,i,why] of [[[{payer:"",category:"INSURANCE"}],0,"payer"],[[{payer:"A|B",category:"INSURANCE"}],0,"payer"],[[{payer:"x".repeat(121),category:"INSURANCE"}],0,"payer"],
+   [[{payer:"A",category:"INSURANCE"},{payer:" A",category:"PUBLIC"}],1,"payer"],[[{payer:"A",category:"not a code"}],0,"category"],[[{payer:"A",category:"UNPAID"}],0,"category"]]){
+  assert.equal(payerProblem(list,i,map.reserved),why,JSON.stringify(list));
+  assert.equal(checkedPayers(map,list),null,JSON.stringify(list));
+ }
+ assert.equal(checkedPayers({...map,max:1},[{payer:"A",category:"AB"},{payer:"B",category:"AB"}]),null,"no more lines than the service allows");
+ assert.equal(showPayers([{payer:"SYN-PAYER-A",category:"INSURANCE"}]),"SYN-PAYER-A → INSURANCE");
+});
+test("the editor renders the whole-number list and the payer mapping in both languages",()=>{
+ const panel=read("components/settings/ModuleSettingsPanel.tsx");
+ assert.match(panel,/s\.type==="WHOLE_NUMBERS"/);assert.match(panel,/s\.type==="PAYER_CATEGORIES"/);
+ assert.match(panel,/parseWholeNumbers\(s,number\)/);assert.match(panel,/checkedPayers\(s,pairs\)/);assert.match(panel,/payerProblem\(pairs,i,reserved\)/);
+ for(const lang of ["en","fr"])for(const key of ["numbersRule","badNumbers","payersRule","payer","category","badPayer","badCategory"])assert.match(panel,new RegExp(key+":"),lang+" "+key);
 });

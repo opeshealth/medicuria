@@ -1,0 +1,9 @@
+# Public synthetic stack on the live server (app.medicuria.com). Use on top of compose.yaml, compose.e2e.yaml through up-e2e.sh / upgrade.sh with
+# MEDICURIA_SYNTHETIC_EXTRA_COMPOSE=compose.live.yaml, MEDICURIA_SYNTHETIC_WEB_HOST=app.medicuria.com and MEDICURIA_SYNTHETIC_WEB_PORT=443.
+# The server's Caddy owns ports 80 and 443 and terminates the public certificate; it forwards app.medicuria.com to the TLS edge below and only the
+# sign-in step (/oidc/authorize) to the issuer. Nothing here listens on a public interface. Synthetic data and throw-away secrets only.
+services:
+  tls-edge:
+    ports: !override ["127.0.0.1:13443:8443"]
+  oidc-issuer:
+    ports: !override ["127.0.0.1:13444:443"]

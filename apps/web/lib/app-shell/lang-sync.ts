@@ -1,7 +1,7 @@
 "use client";
 
 import {createContext, useContext, useEffect, useSyncExternalStore} from "react";
-import {browserLanguage, displayLanguage, LANGUAGE_PREFERENCE, type DisplayLanguage} from "./display-language";
+import {browserLanguage, displayLanguage, LANGUAGE_PREFERENCE, queryLanguage, type DisplayLanguage} from "./display-language";
 
 export const SHELL_LANG_EVENT = "synq-lang-change";
 export const InitialShellLanguage = createContext<DisplayLanguage | null>(null);
@@ -34,8 +34,19 @@ function saveCookie(language: DisplayLanguage) {
   } catch { /* A blocked cookie still permits an in-page language change. */ }
 }
 
+/** An explicit ?lang=en|fr in the address the page was opened with is the starting language (as the server already rendered it).
+ * It is read once per page load and then kept like an in-page choice, so the switch in the shell still wins afterwards. */
+let queryChecked = false;
+function addressLanguage(): DisplayLanguage | null {
+  if (queryChecked) return null;
+  queryChecked = true;
+  try { return queryLanguage(new URLSearchParams(window.location.search)); } catch { return null; }
+}
+
 export function readShellLang(): DisplayLanguage | null {
   if (inPageChoice) return inPageChoice;
+  const fromAddress = addressLanguage();
+  if (fromAddress) { inPageChoice = fromAddress; saveCookie(fromAddress); return fromAddress; }
   const fromCookie = cookieLanguage();
   if (fromCookie) return fromCookie;
   try { return displayLanguage(window.localStorage.getItem(LANGUAGE_PREFERENCE)); }

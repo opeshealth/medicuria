@@ -1,0 +1,25 @@
+/* One-record pages: flat surfaces separated by a 1px border and spacing; tokens only. */
+.page{display:flex;flex-direction:column;gap:var(--space-4);min-width:0;max-width:100%}
+.back{align-self:flex-start}
+.head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3);min-width:0}
+.head h1{margin:0;overflow-wrap:anywhere}
+.lead{margin:var(--space-1) 0 0;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr));gap:var(--space-3) var(--space-4);margin:0}
+.facts>div{min-width:0}
+.facts dt{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.empty{color:var(--muted)}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-3)}
+.timeline li{display:grid;grid-template-columns:minmax(0,12rem) minmax(0,1fr);gap:var(--space-1) var(--space-3);padding-left:var(--space-3);border-left:1px solid var(--border-strong)}
+.timeline time{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.timeline strong{overflow-wrap:anywhere}
+.timeline p{margin:0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted);overflow-wrap:anywhere}
+.links{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.link{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--link);text-decoration:none;font-size:var(--type-body)}
+.link:hover{background:var(--surface-hover)}
+.link:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.link svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.stack{display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
+@media(max-width:767px){.timeline li{grid-template-columns:minmax(0,1fr)}}

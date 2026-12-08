@@ -3,7 +3,7 @@ import {Check,Pause,Plus,RotateCcw,Save,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,styles,toneFor,useAn,useLoad} from "./ui";
-import {call,newKey} from "../../lib/analytics/client";
+import {call} from "../../lib/analytics/client";
 import type {Failure} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
 
@@ -48,14 +48,14 @@ export default function FeedSources(){
  const confirm=()=>{
   if(!pending)return;
   const {kind,source:s}=pending,at={expectedVersion:s.version},text=note.trim()||undefined;
-  if(kind==="resubmit")return act(call("POST",`sources/${s.id}/resubmission`,{body:{...at,note:text,source:contract()},key:newKey()}),t("fs.resubmitted"));
-  if(kind==="suspend")return act(call("POST",`sources/${s.id}/suspension`,{body:{...at,approve:false,note:text},key:newKey()}),t("fs.suspended"));
-  return act(call("POST",`sources/${s.id}/verification`,{body:{...at,approve:kind==="approve",note:text},key:newKey()}),t(kind==="approve"?"fs.approved":"fs.rejected"));
+  if(kind==="resubmit")return act(call("POST",`sources/${s.id}/resubmission`,{body:{...at,note:text,source:contract()}}),t("fs.resubmitted"));
+  if(kind==="suspend")return act(call("POST",`sources/${s.id}/suspension`,{body:{...at,approve:false,note:text}}),t("fs.suspended"));
+  return act(call("POST",`sources/${s.id}/verification`,{body:{...at,approve:kind==="approve",note:text}}),t(kind==="approve"?"fs.approved":"fs.rejected"));
  };
  const confirmWhy=pending&&pending.kind!=="approve"&&note.trim().length<3?t("disabled.input"):correcting?why:null;
  const setWhy=!set||!intIn(set.runIntervalSeconds,10,3600)||!intIn(set.overlapMinutes,1,1440)||!intIn(set.batchSize,1,500)||!intIn(set.maxPages,1,1000)?t("fs.settingBounds"):null;
  const saveSettings=()=>set&&saved&&act(call("POST","feed-settings",{body:{expectedVersion:saved.version,runIntervalSeconds:Number(set.runIntervalSeconds),overlapMinutes:Number(set.overlapMinutes),
-  batchSize:Number(set.batchSize),maxPages:Number(set.maxPages)},key:newKey()}),t("fs.settingsSaved"));
+  batchSize:Number(set.batchSize),maxPages:Number(set.maxPages)}}),t("fs.settingsSaved"));
  const when=(v?:string|null)=>v?showTime(v):t("common.none");
  const statusText={PENDING:t("fs.pending"),VERIFIED:t("fs.verified"),SUSPENDED:t("fs.paused")};
  const input=(id:keyof typeof EMPTY,label:string,max:number,locked=false)=><Field id={`fs-${id}`} label={label}>
@@ -97,7 +97,7 @@ export default function FeedSources(){
    {input("ownerRef",t("fs.owner"),120)}{input("contractVersion",t("fs.contract"),5)}{input("requiredFields",t("fs.fields"),400)}
    {input("maxLatenessMinutes",t("fs.lateness"),5)}{input("maxStalenessMinutes",t("fs.staleness"),5)}
   </div>
-  {!correcting&&<div className={styles.actions}><ActionButton icon={Plus} label={t("fs.register")} busy={busy} reason={why} onClick={()=>act(call("POST","sources",{body:contract(),key:newKey()}),t("fs.registered"))}/></div>}
+  {!correcting&&<div className={styles.actions}><ActionButton icon={Plus} label={t("fs.register")} busy={busy} reason={why} onClick={()=>act(call("POST","sources",{body:contract()}),t("fs.registered"))}/></div>}
   <h3>{t("fs.settings")}</h3>
   <p className={styles.hint}>{t("fs.settingBounds")}</p>
   {settings.phase==="failed"?<FailureView failure={settings.failure!} onRetry={settings.reload}/>:<>

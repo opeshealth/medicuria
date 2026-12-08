@@ -233,6 +233,103 @@ export function sectionPayload(section: Section, status: ManagerStatus | null, i
   return entries.length ? visiblePayload(Object.fromEntries(entries)) : null;
 }
 
+/** One headline fact of a dashboard section (USER_SPECIFICATION section 17). value null = the agent or inventory did not report it;
+ * it is shown as "Not reported", never as a guess. tone marks a state that needs attention; the text always says it too. */
+export interface SectionFact {key: FactKey; value: string | number | boolean | null; tone?: "good" | "warning" | "danger"}
+export type FactKey = "factComponents" | "factCapabilities" | "factMissing" | "factCpus" | "factMemoryTotal" | "factMemoryFree" | "factOs" | "factArchitecture"
+  | "factServices" | "factWithMigrations" | "factDatabases" | "factMigrations" | "factReplication" | "factReplicationLag" | "factHa" | "factStorage"
+  | "factBackups" | "factRestoreVerified" | "factPorts" | "factServicesWithPorts" | "factGates" | "factGatesOpen" | "factProductionRelease"
+  | "factCertificates" | "factOidcServices" | "factKeyCustody" | "factVersion" | "factJdk" | "factOperations" | "factOperationsFailed"
+  | "factChecks" | "factChecksFailed" | "factAuthorized" | "factBlockers" | "factLimitations" | "factProfile" | "factCommissioned";
+const asArray = (value: unknown): unknown[] | null => Array.isArray(value) ? value : null;
+const asRecord = (value: unknown): JsonRecord | null => value && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : null;
+const stateOf = (value: unknown): string | null => {
+  const record = asRecord(value);
+  const raw = record ? record.status ?? record.state : value;
+  return typeof raw === "string" && raw ? raw : typeof raw === "boolean" ? (raw ? "ENABLED" : "DISABLED") : null;
+};
+const failing = (value: unknown) => typeof value === "string" && /^(FAIL|FAILED|ERROR|BLOCKED|DENIED|CRITICAL|REQUIRES_INTERVENTION)$/i.test(value);
+const gib = (bytes: unknown): string | null => typeof bytes === "number" && Number.isFinite(bytes) ? (bytes / 1073741824).toFixed(1) + " GiB" : null;
+
+export function sectionFacts(section: Section, status: ManagerStatus | null, inventory: JsonRecord | null, discovery: JsonRecord | null): SectionFact[] {
+  const src: Record<string, unknown> = {...inventory, ...discovery, ...status};
+  const deployables = (asArray(src.deployableServices) ?? []).map(asRecord).filter((x): x is JsonRecord => x !== null);
+  const reported = deployables.length > 0;
+  const len = (value: unknown) => asArray(value)?.length ?? null;
+  const gates = asRecord(src.productionReleaseGates);
+  const gateList = (asArray(gates?.gates) ?? asArray(src.releaseGates) ?? asArray(src.gates) ?? []).map(asRecord).filter((x): x is JsonRecord => x !== null);
+  const checks = (asArray(src.checks) ?? []).map(asRecord).filter((x): x is JsonRecord => x !== null);
+  const ops = asArray(src.operations) ?? [];
+  const failedOps = ops.filter(op => failing(asRecord(op)?.state)).length;
+  const checksFailed = checks.filter(c => failing(c.status ?? c.state ?? c.result)).length;
+  const openGates = gateList.filter(g => !/^(PASS|PASSED|OK|APPROVED|AUTHORIZED|CLOSED)$/i.test(String(g.status ?? g.state ?? ""))).length;
+  const migrations = deployables.reduce((n, d) => n + (asArray(d.migrations)?.length ?? 0), 0);
+  const ports = deployables.reduce((n, d) => n + (asArray(d.networkPorts)?.length ?? 0), 0);
+  const restore = asRecord(src.restoreVerification);
+  const tone = (state: string | null): SectionFact["tone"] => state && failing(state) ? "danger" : undefined;
+  const replication = stateOf(src.replication), ha = stateOf(src.highAvailability ?? src.ha), backups = stateOf(src.backups);
+  switch (section) {
+    case "infrastructure": return [
+      {key: "factComponents", value: len(src.infrastructureComponents ?? src.components)},
+      {key: "factCapabilities", value: len(src.deploymentCapabilities)},
+      {key: "factMissing", value: len(src.missingDeploymentComponents), tone: (len(src.missingDeploymentComponents) ?? 0) > 0 ? "warning" : undefined}];
+    case "nodes": return [
+      {key: "factCpus", value: typeof src.logicalCPUs === "number" ? src.logicalCPUs : null},
+      {key: "factMemoryTotal", value: gib(src.MemTotalBytes)},
+      {key: "factMemoryFree", value: gib(src.MemAvailableBytes)},
+      {key: "factOs", value: typeof src.distribution === "string" ? src.distribution : stateOf(src.os)},
+      {key: "factArchitecture", value: typeof src.architecture === "string" ? src.architecture : null}];
+    case "services": return [
+      {key: "factServices", value: reported ? deployables.length : len(src.services)},
+      {key: "factWithMigrations", value: reported ? deployables.filter(d => (asArray(d.migrations)?.length ?? 0) > 0).length : null}];
+    case "database": return [
+      {key: "factDatabases", value: reported ? deployables.filter(d => d.database).length : len(src.databases)},
+      {key: "factMigrations", value: reported ? migrations : len(src.migrations)}];
+    case "replication": return [
+      {key: "factReplication", value: replication, tone: tone(replication)},
+      {key: "factReplicationLag", value: typeof asRecord(src.replication)?.lagBytes === "number" ? asRecord(src.replication)!.lagBytes as number : null}];
+    case "ha": return [{key: "factHa", value: ha, tone: tone(ha)}];
+    case "storage": return [{key: "factStorage", value: len(src.disks ?? src.filesystems ?? src.storage)}];
+    case "backups": return [
+      {key: "factBackups", value: backups, tone: tone(backups)},
+      {key: "factRestoreVerified", value: typeof restore?.verifiedAt === "string" ? restore.verifiedAt : stateOf(restore)}];
+    case "recovery": return [{key: "factRestoreVerified", value: typeof restore?.verifiedAt === "string" ? restore.verifiedAt : stateOf(restore)}];
+    case "network": return [
+      {key: "factServicesWithPorts", value: reported ? deployables.filter(d => (asArray(d.networkPorts)?.length ?? 0) > 0).length : null},
+      {key: "factPorts", value: reported ? ports : len(src.ports)}];
+    case "security": return [
+      {key: "factGates", value: gateList.length || null},
+      {key: "factGatesOpen", value: gateList.length ? openGates : null, tone: openGates > 0 ? "warning" : undefined},
+      {key: "factProductionRelease", value: stateOf(gates?.hospitalProductionRelease) ?? (typeof gates?.hospitalProductionRelease === "string" ? gates.hospitalProductionRelease : null)}];
+    case "certificates": return [{key: "factCertificates", value: len(src.certificates)}];
+    case "identity": return [{key: "factOidcServices", value: reported ? deployables.filter(d => (asArray(d.sourceDependencies) ?? []).some(x => asRecord(x)?.type === "oidc")).length : null}];
+    case "keys": return [{key: "factKeyCustody", value: stateOf(asRecord(src.securityRequirements)?.keyCustody) ?? stateOf(src.kms ?? src.keyManagement)}];
+    case "updates": return [
+      {key: "factVersion", value: typeof src.version === "string" ? src.version : null},
+      {key: "factJdk", value: typeof asRecord(src.stackAuthority)?.productionJavaJdk === "string" ? asRecord(src.stackAuthority)!.productionJavaJdk as string : null}];
+    case "audit": return [
+      {key: "factOperations", value: ops.length},
+      {key: "factOperationsFailed", value: failedOps, tone: failedOps > 0 ? "danger" : undefined}];
+    case "alerts": return [
+      {key: "factChecksFailed", value: checks.length ? checksFailed : null, tone: checksFailed > 0 ? "danger" : undefined},
+      {key: "factMissing", value: len(src.missingDeploymentComponents), tone: (len(src.missingDeploymentComponents) ?? 0) > 0 ? "warning" : undefined}];
+    case "acceptance": {
+      const acceptance = asRecord(src.acceptance), blockers = asArray(acceptance?.blockers);
+      return [
+        {key: "factAuthorized", value: typeof acceptance?.productionAuthorized === "boolean" ? acceptance.productionAuthorized : null, tone: acceptance?.productionAuthorized === true ? "good" : "warning"},
+        {key: "factBlockers", value: blockers ? blockers.length : null, tone: (blockers?.length ?? 0) > 0 ? "warning" : undefined}];
+    }
+    case "diagnostics": return [
+      {key: "factChecks", value: checks.length || null},
+      {key: "factChecksFailed", value: checks.length ? checksFailed : null, tone: checksFailed > 0 ? "danger" : undefined},
+      {key: "factLimitations", value: len(src.limitations)}];
+    case "settings": return [
+      {key: "factProfile", value: typeof src.profile === "string" ? src.profile : stateOf(src.profile)},
+      {key: "factCommissioned", value: typeof src.commissioned === "boolean" ? src.commissioned : null}];
+    default: return [];
+  }
+}
+
 export const exampleDeployment = {
   apiVersion: "deployment.medicuria.io/v1",
   kind: "HospitalDeployment",

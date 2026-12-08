@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {uuid} from "../clinical-bff";
+import {cachedGetJson} from "../request-cache.mjs";
 
 const MAX_NAMES=100,PARALLEL=4;
 /** Names for the patients on a worklist, from the M01 registry read. The server decides per session and patient: a refused read
@@ -16,10 +17,11 @@ export function usePatientNames(ids:readonly (string|null|undefined)[]){
   const worker=async()=>{
    for(let id=queue.shift();id&&!controller.signal.aborted;id=queue.shift()){
     try{
-     const r=await fetch("/api/registry/proxy/read/"+id,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:controller.signal});
+     // Shared with the other panels asking for the same patient; a 200 answer is reused for 30 s, refusals and errors never are.
+     const r=await cachedGetJson("/api/registry/proxy/read/"+id,{signal:controller.signal,ttlMs:30_000});
      if(r.status===401||r.status===403||r.status===404){settled.current.add(id);continue;}
-     if(r.status!==200)continue;
-     const body=await r.json() as {patientId?:unknown;legalName?:unknown};
+     if(r.status!==200||!r.body)continue;
+     const body=r.body as {patientId?:unknown;legalName?:unknown};
      if(controller.signal.aborted||String(body.patientId).toLowerCase()!==id)continue;
      settled.current.add(id);
      const name=typeof body.legalName==="string"?body.legalName.trim().slice(0,120):"",found=id;

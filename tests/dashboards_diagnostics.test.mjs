@@ -26,7 +26,7 @@ function load(relative){
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/diagnostics.mjs"))return diag;
   if(name.endsWith("role-dashboard.mjs"))return dash;
-  if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);return load(path.relative(root,t+(existsSync(t+".ts")?".ts":".tsx")));}
+  if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);const f=[".ts",".tsx","/index.ts","/index.tsx"].map(x=>t+x).find(x=>existsSync(x));return load(path.relative(root,f??t+".tsx"));}
   if(name==="lucide-react")return appRequire(name);
   return from(name);
  },module,module.exports);return module.exports;
@@ -72,7 +72,7 @@ test("every source is an allow-listed BFF read and every panel opens a canonical
  for(const item of ["pharmacy","laboratory","imaging","bloodbank"])assert.ok(diag.SOURCES[item].length>0);
  // v2.4 quick actions: every action opens a catalogued screen of the home's own module (the module whose status selects the home), in both languages, without codes.
  const areaOf=Object.fromEntries(Object.entries(diag.DIAGNOSTICS_AREAS).map(([area,role])=>[role,area]));
- const spec={pharmacy:["M13-S01","M13-S02","M13-S03"],laboratory:["M11-S05","M11-S06","M11-S04"],imaging:["M12-S04","M12-S02","M12-S05","M12-S06","M12-S07"],bloodbank:["M15-S03","M15-S02","M15-S04"]};
+ const spec={pharmacy:["M13-S01","M13-S02","M13-S03"],laboratory:["M11-S05","M11-S06","M11-S04"],imaging:["M12-S04","M12-S02","M12-S05","M12-S06","M12-S07"],bloodbank:["M15-S05","M15-S03","M15-S02","M15-S04"]};
  assert.equal(diag.ACTION_LIMIT,5);
  for(const role of ["pharmacy","laboratory","imaging","bloodbank"]){
   const en=diag.DIAGNOSTICS_TEXT.en[role].actions,fr=diag.DIAGNOSTICS_TEXT.fr[role].actions;
@@ -201,17 +201,19 @@ test("each home renders real rows, links to canonical screens and its urgent str
   assert.match(html,new RegExp('data-diagnostics-home="'+role+'"'));assert.match(html,row);assert.match(html,en);
   assert.ok(html.includes('href="'+screenPath(screen)+'"'),role+" links "+screen);
   assert.match(html,/data-urgent-strip/);assert.match(html,/Needs attention now/);
-  for(const match of html.matchAll(/href="([^"]+)"/g))assert.ok([...routes.values()].includes(match[1]),"only canonical screen routes");
+  for(const match of html.matchAll(/href="([^"]+)"/g))assert.ok([...routes.values()].includes(match[1].split(/[?#]/)[0]),"only canonical screen routes (a row may add its own reference): "+match[1]);
   const f=view(role,"fr",reads);assert.match(f,fr);assert.match(f,/À traiter maintenant/);
  }
- const nav=html=>{const from=html.indexOf('class="actions"');return html.slice(from,html.indexOf("</nav>",from));};
+ // Page actions sit in the role home frame (RoleHome, at most three, first one primary).
+ const nav=html=>{const from=html.indexOf("data-home-actions");return from<0?"":html.slice(from,html.indexOf("</nav>",from));};
  const quick=[["pharmacy",pharmacyReads(),"M13-S02","Prepare dispensing","Préparer la dispensation",5],["laboratory",labReads(),"M11-S06","Enter results","Saisir les résultats",5],
   ["laboratory",labReads(),"M11-S04","Review specimen","Examiner l’échantillon",5],["imaging",imagingReads(),"M12-S02","Review screening","Examiner le dépistage",5],
-  ["imaging",imagingReads(),"M12-S05","Open study","Ouvrir l’étude",5],["bloodbank",bloodReads(),"M15-S03","Check compatibility and reserve","Vérifier la compatibilité et réserver",4]];
+  ["imaging",imagingReads(),"M12-S05","Open study","Ouvrir l’étude",5],["bloodbank",bloodReads(),"M15-S03","Check compatibility and reserve","Vérifier la compatibilité et réserver",4],
+  ["bloodbank",bloodReads(),"M15-S05","Bedside check before transfusion","Contrôle au chevet avant transfusion",4]];
  for(const [role,reads,screen,en,fr,count] of quick){
   const row=nav(view(role,"en",reads));
   assert.ok(row.includes('href="'+screenPath(screen)+'"'),role+" quick action opens "+screen);assert.ok(row.includes(en),role+" "+en);
-  assert.equal((row.match(/<li/g)||[]).length,count,role+" keeps one compact row");
+  assert.equal((row.match(/<li/g)||[]).length,Math.min(count,3),role+" keeps one compact row of at most three");
   assert.ok(nav(view(role,"fr",reads)).includes(fr),role+" "+fr);
  }
  assert.ok(nav(view("pharmacy","en",pharmacyReads())).indexOf("Open the dispensing queue")<nav(view("pharmacy","en",pharmacyReads())).indexOf("Prepare dispensing"),"the primary action stays first");
@@ -228,10 +230,10 @@ test("loading, empty, denied, gated and unavailable states are explicit and neve
  const denied=view("bloodbank","fr",Object.fromEntries(diag.SOURCES.bloodbank.map(s=>[s.id,{phase:"denied"}])));
  assert.match(denied,/Votre rôle ne permet pas de consulter cette liste/);assert.doesNotMatch(denied,/Rien en attente/);
  const off=view("laboratory","en",Object.fromEntries(diag.SOURCES.laboratory.map(s=>[s.id,{phase:"off"}])));
- assert.match(off,/not switched on for this hospital/);assert.match(off,/8 of your work lists could not be read/);
+ assert.match(off,/not switched on for this hospital/);assert.match(off,/Could not be loaded./,"the urgent strip says the lists could not be read (the home frame message), never zero");
  assert.doesNotMatch(off,/<p class="tileValue">0<\/p>/);
  const down=view("pharmacy","en",{...pharmacyReads(),queue:{phase:"unavailable"}});
- assert.match(down,/1 of your work lists could not be read/);assert.match(down,/Unavailable\. This list could not be read/);
+ assert.match(down,/Could not be loaded\./,"the home frame says a list could not be read (RoleHome HomeFailed, with retry)");assert.match(down,/Unavailable\. This list could not be read/);
  assert.match(view("pharmacy","en",{...pharmacyReads(),queue:{phase:"login"}}),/Sign in again/);
  const capped=view("laboratory","en",labReads());assert.match(capped,/at least 4/);
 });
@@ -245,14 +247,14 @@ test("EN and FR text have the same keys, and the French differs",()=>{
  assert.deepEqual(same,[],"untranslated: "+same.join(", "));
 });
 test("the role home shows the diagnostics home instead of the generic cards for these areas only",()=>{
- const {RoleDashboard,useRoleDashboard}=load("apps/web/components/app-shell/RoleDashboard.tsx");
- assert.equal(typeof useRoleDashboard,"function");
- const state={signedIn:true,identityReady:true,user:"u",facility:"f",statuses:{M13:"available",M11:"check"}};
- const pharmacist=renderToStaticMarkup(React.createElement(RoleDashboard,{state,lang:"en",workArea:"M13"}));
+ // The switch lives in ModuleHome (the one role-home chooser); RoleDashboard only frames a home.
+ const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
+ const state={signedIn:true,identityReady:true,user:"u",facility:"f",statuses:{M13:"available",M11:"check",M01:"available"}};
+ const pharmacist=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state,workArea:"M13"}));
  assert.match(pharmacist,/data-diagnostics-home="pharmacy"/);assert.doesNotMatch(pharmacist,/data-dashboard-card|data-role-dashboard/);
- const other=renderToStaticMarkup(React.createElement(RoleDashboard,{state,lang:"en",workArea:"M01"}));
- assert.doesNotMatch(other,/data-diagnostics-home/);assert.match(other,/data-role-dashboard/);
- const src=readFileSync(path.join(root,"apps/web/components/app-shell/RoleDashboard.tsx"),"utf8");
+ const other=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state,workArea:"M01"}));
+ assert.doesNotMatch(other,/data-diagnostics-home/);
+ const src=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
  assert.ok(src.split("\n").filter(l=>/[Dd]iagnostics/.test(l)).length<=8,"the hook stays small");
 });
 test("styles use shared tokens only: no hex colours, shadows or gradients; UI/UX v1.1 section 6 type sizes; layout is responsive",()=>{

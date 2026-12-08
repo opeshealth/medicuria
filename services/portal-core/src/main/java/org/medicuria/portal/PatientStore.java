@@ -65,8 +65,12 @@ public class PatientStore {
    channels=codes(channels);privacyFlags=codes(privacyFlags);
   }
  }
- public record Correction(UUID subject,String targetRef,String statementRef){
-  public Correction{targetRef=ref(targetRef);statementRef=ref(statementRef);}
+ /** A patient correction names a record item they were shown (a released resource) and says, in their own words, what is wrong. */
+ public record Correction(UUID subject,String targetRef,String statementText){
+  public Correction{
+   targetRef=ref(targetRef);
+   if(statementText==null||statementText.strip().length()<3||statementText.length()>2000)throw new Problem("invalid_text");
+  }
  }
  static String text(String s,int max){
   if(s==null||s.strip().isEmpty()||s.length()>max)throw new Problem("invalid_text");
@@ -85,9 +89,16 @@ public class PatientStore {
 
  private final PortalStore store;private final JdbcTemplate jdbc;private final Clock clock;
  private final ConsentPort consent;private final SlotCatalog slots;private final BillingSource billing;
+ private final CurrencyNamesSource currencyNames;
  public PatientStore(PortalStore store,JdbcTemplate jdbc,Clock clock,ConsentPort consent,SlotCatalog slots,
    BillingSource billing){
+  this(store,jdbc,clock,consent,slots,billing,(c,f)->List.of());
+ }
+ @org.springframework.beans.factory.annotation.Autowired
+ public PatientStore(PortalStore store,JdbcTemplate jdbc,Clock clock,ConsentPort consent,SlotCatalog slots,
+   BillingSource billing,CurrencyNamesSource currencyNames){
   this.store=store;this.jdbc=jdbc;this.clock=clock;this.consent=consent;this.slots=slots;this.billing=billing;
+  this.currencyNames=currencyNames;
  }
  private static Actor actor(PatientSession s){return new Actor(s.accountId(),s.cell(),s.facility(),Set.of());}
 
@@ -148,6 +159,16 @@ public class PatientStore {
    }
    out.put("subject",subject==null?null:subject.toString());
    out.put("sections",sections);
+   // The people this account may act for: live, unrevoked grants only. Names belong to M01 and are not held here.
+   Timestamp now=Timestamp.from(clock.instant());
+   Map<String,Map<String,Object>> dependants=new LinkedHashMap<>();
+   for(var g:jdbc.queryForList("SELECT subject_ref,relationship_code FROM medicuria_portal.proxy_grants WHERE cell_id=? AND facility_id=? "+
+     "AND proxy_account_id=? AND status='ACTIVE' AND effective_at<=? AND expires_at>? ORDER BY effective_at,subject_ref",
+     a.cell(),a.facility(),s.accountId(),now,now)){
+    String id=String.valueOf(g.get("subject_ref"));
+    dependants.computeIfAbsent(id,k->{Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",k);m.put("relationship",g.get("relationship_code"));return m;});
+   }
+   out.put("proxySubjects",new ArrayList<>(dependants.values()));
    return out;
   });
  }
@@ -366,6 +387,25 @@ public class PatientStore {
    return new Reply(200,out);
   });
  }
+ /** Staff side: one conversation with its messages, for the care team that answers it. Reading message text needs
+  * both m18:read and m18:message_reply, so a role that only verifies accounts never reads patient messages. */
+ public Map<String,Object> staffThread(Actor staff,UUID id){
+  staff.require("m18:read");staff.require("m18:message_reply");
+  return store.scoped(staff,()->{
+   var rows=jdbc.queryForList("SELECT subject_ref,team_code,subject_line,status,version,last_message_at,created_at "+
+    "FROM medicuria_portal.message_threads WHERE cell_id=? AND facility_id=? AND id=?",staff.cell(),staff.facility(),id);
+   if(rows.isEmpty())throw new Problem("not_found");
+   var t=rows.get(0);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("id",id.toString());out.put("subjectRef",String.valueOf(t.get("subject_ref")));
+   out.put("teamCode",t.get("team_code"));out.put("subjectLine",t.get("subject_line"));
+   out.put("status",t.get("status"));out.put("version",t.get("version"));
+   out.put("messages",jsonRows("SELECT jsonb_build_object('id',id,'senderKind',sender_kind,'body',body,"+
+    "'attachmentRefs',attachment_refs,'readAt',read_at,'createdAt',created_at)::text FROM medicuria_portal.messages "+
+    "WHERE cell_id=? AND facility_id=? AND thread_id=? ORDER BY created_at,id",staff.cell(),staff.facility(),id));
+   return out;
+  });
+ }
  /** Staff side reply by the care team. */
  public Reply reply(Actor staff,UUID key,UUID thread,Post p){
   staff.require("m18:message_reply");
@@ -386,6 +426,30 @@ public class PatientStore {
    UUID sub=authorize(s,a,requested,SCOPE_BILLING,null,false);
    return billing.statement(a.cell(),a.facility(),sub);
   });
+ }
+ /** Currency display names for the patient's bills (I18N-10). Same billing authorization as the bills; read-only; only well-formed entries
+  * (ISO 4217 code, labels of at most 80 characters) are returned, and a failing source yields an empty list so the portal shows codes. */
+ public Map<String,Object> currencyDisplayNames(PatientSession s,UUID requested){
+  Actor a=actor(s);
+  return store.scoped(a,()->{
+   authorize(s,a,requested,SCOPE_BILLING,null,false);
+   List<Map<String,String>> raw;
+   try{raw=currencyNames.names(a.cell(),a.facility());}catch(RuntimeException e){raw=List.of();}
+   return Map.<String,Object>of("currencyDisplayNames",cleanCurrencyNames(raw));
+  });
+ }
+ static List<Map<String,String>> cleanCurrencyNames(List<Map<String,String>> raw){
+  List<Map<String,String>> out=new ArrayList<>();Set<String> seen=new HashSet<>();
+  if(raw==null)return out;
+  for(Map<String,String> e:raw){
+   if(e==null||out.size()>=64)continue;
+   String code=e.get("code");
+   if(code==null||!code.matches("[A-Z]{3}")||!seen.add(code))continue;
+   Map<String,String> m=new LinkedHashMap<>();m.put("code",code);
+   for(String lang:List.of("en","fr")){String v=e.get(lang);if(v!=null&&!v.isBlank()&&v.strip().length()<=80)m.put(lang,v.strip());}
+   out.add(m);
+  }
+  return out;
  }
  public Map<String,Object> startPayment(PatientSession s,UUID paymentKey,UUID requested,String invoiceRef){
   if(paymentKey==null)throw new Problem("idempotency_key_required");
@@ -437,9 +501,12 @@ public class PatientStore {
   if(c==null)throw new Problem("invalid_correction");
   return store.command(a,key,"PATIENT_CORRECTION",c,()->{
    UUID sub=authorize(s,a,c.subject(),SCOPE_CORRECTIONS,null,false);
+   // The item must be one this person was shown: a result released for this subject.
+   String shown=store.decide(a,s.accountId(),sub,SCOPE_CORRECTIONS,c.targetRef());
+   if(!"ALLOWED".equals(shown))throw new Problem(shown.toLowerCase(Locale.ROOT));
    UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO medicuria_portal.correction_requests(id,cell_id,facility_id,subject_ref,target_ref,statement_ref,opened_by) "+
-    "VALUES(?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sub,c.targetRef(),c.statementRef(),s.accountId());
+   jdbc.update("INSERT INTO medicuria_portal.correction_requests(id,cell_id,facility_id,subject_ref,target_ref,statement_text,opened_by) "+
+    "VALUES(?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sub,c.targetRef(),c.statementText().strip(),s.accountId());
    store.event(a,key,"correction",id,"OPEN",1);
    return new Reply(201,store.result("correction_requests",a,id));
   });
@@ -448,8 +515,8 @@ public class PatientStore {
   Actor a=actor(s);
   return store.scoped(a,()->{
    UUID sub=authorize(s,a,requested,SCOPE_CORRECTIONS,null,false);
-   return jsonRows("SELECT jsonb_build_object('id',id,'targetRef',target_ref,'status',status,'resolutionCode',resolution_code,"+
-    "'createdAt',created_at)::text FROM medicuria_portal.correction_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+   return jsonRows("SELECT jsonb_build_object('id',id,'targetRef',target_ref,'statementText',statement_text,'status',status,"+
+    "'resolutionCode',resolution_code,'createdAt',created_at,'resolvedAt',resolved_at)::text FROM medicuria_portal.correction_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
     "ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),sub);
   });
  }

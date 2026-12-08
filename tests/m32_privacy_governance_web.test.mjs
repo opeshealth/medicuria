@@ -49,7 +49,7 @@ test("EN and FR dictionaries have identical keys and no empty values",()=>{
  assert.deepEqual(en.map(x=>x[0]).sort(),fr.map(x=>x[0]).sort());
  for(const [k,v] of [...en,...fr])assert.ok(String(v).trim().length>0,k);
  assert.match(failureText("fr","legal_hold_active"),/gel juridique/);
- assert.match(failureText("en","something_new"),/something new/);
+ assert.match(failureText("en","something_new"),/support code: something_new/);assert.match(failureText("fr","something_new"),/code d’assistance : something_new/);
 });
 test("governance UI: real wiring, confirmations, states, no placeholders",()=>{
  const ui=read("apps/web/components/privacy/GovernancePanels.tsx");

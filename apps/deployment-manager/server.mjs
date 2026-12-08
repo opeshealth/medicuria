@@ -275,6 +275,13 @@ async function readJsonBody(request) {
   }
 }
 
+/** "fr" or "en" only: never echoes header text into the page. */
+function pageLanguage(request) {
+  const cookie = /(?:^|;\s*)dm_lang=(en|fr)(?:;|$)/.exec(request.headers.cookie || "");
+  if (cookie) return cookie[1];
+  return /^\s*fr(?:[-_,;]|$)/i.test(request.headers["accept-language"] || "") ? "fr" : "en";
+}
+
 const staticRoutes = {
   "/": {file: "index.html", type: "text/html; charset=utf-8"},
   "/index.html": {file: "index.html", type: "text/html; charset=utf-8"},
@@ -478,8 +485,9 @@ const server = createServer(async (request, response) => {
     const staticAsset = staticRoutes[url.pathname];
     if (staticAsset) {
       const content = await readFile(path.join(distDir, staticAsset.file));
-      response.writeHead(200, {"Content-Type": staticAsset.type, "Cache-Control": "no-cache"});
-      return response.end(content);
+      response.writeHead(200, {"Content-Type": staticAsset.type, "Cache-Control": "no-cache", ...(staticAsset.file === "index.html" ? {"Vary": "Cookie, Accept-Language"} : {})});
+      // The page starts in the person's language: their saved choice (cookie), else the browser's (audit I18N-09).
+      return response.end(staticAsset.file === "index.html" ? content.toString("utf8").replace('<html lang="en">', `<html lang="${pageLanguage(request)}">`) : content);
     }
 
     if (/^\/assets\/fonts\/inter\/InterVariable(?:-Italic)?\.woff2$/.test(url.pathname)) {

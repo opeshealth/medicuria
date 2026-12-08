@@ -1,0 +1,7 @@
+export type NoteRead=(patientId:string,encounterId:string,noteId:string)=>Promise<{status:number;body:unknown}>;
+export type Resolved={body:Record<string,unknown>;error?:undefined;status?:undefined}|{error:string;status:number;body?:undefined};
+export const DOCUMENT_KINDS:string[];
+export function noteDigest(note:Record<string,unknown>):string;
+export function digestFor(readNote:NoteRead,patientId:string,encounterId:string,noteId:string):Promise<{sha256:string;error?:undefined}|{error:string;status:number}>;
+export function resolveCreate(body:unknown,readNote:NoteRead):Promise<Resolved>;
+export function resolveClose(body:unknown,readNote:NoteRead):Promise<Resolved>;

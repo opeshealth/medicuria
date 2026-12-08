@@ -9,10 +9,10 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const screenRegister=JSON.parse(read("registers/canonical-screens.json")).screen_register;
 const moduleRegister=JSON.parse(read("registers/canonical-modules.json")).module_register;
 const code=/\b(?:M\d{2}(?:-P\d{2})?(?:-S\d{2})?|G-S\d{2}|S\d{2})\b/i;
-test("all 270 registered English slugs are unique and carry bilingual labels; 40 modules remain",()=>{
- assert.equal(screenRegister.length,270);assert.equal(moduleRegister.length,40);
- assert.equal(new Set(screenRegister.map(s=>s.slug)).size,270);
- assert.equal(new Set(screens.map(s=>s.route)).size,screens.length);assert.equal(screens.length,270);for(const s of screens)assert.match(s.route,new RegExp("^/(workforce|portal)/[a-z0-9-]+/[a-z0-9-]+$"));
+test("all 272 registered English slugs are unique and carry bilingual labels; 40 modules remain",()=>{
+ assert.equal(screenRegister.length,272);assert.equal(moduleRegister.length,40);
+ assert.equal(new Set(screenRegister.map(s=>s.slug)).size,272);
+ assert.equal(new Set(screens.map(s=>s.route)).size,screens.length);assert.equal(screens.length,272);for(const s of screens)assert.match(s.route,new RegExp("^/(workforce|portal)/[a-z0-9-]+/[a-z0-9-]+$"));
  for(const s of screenRegister){
   const path=screenPath(s.id);
   assert.match(path,/^\/(workforce|portal)\/[a-z0-9-]+\/[a-z0-9-]+$/);
@@ -52,7 +52,7 @@ test("billing and patient tasks retain stable identity on history and old bookma
  for(let n=1;n<=7;n++){const tab="S0"+n;assert.equal(billingTabForHref(billingTabPath(tab)),tab);assert.equal(billingTabForHref("/workforce/revenue/billing#"+tab),tab);}
  assert.equal(billingTabForHref("/workforce/doctor"),null);
  assert.equal(billingTabForHref("/workforce/billing/settings"),"setup");
- assert.equal(canonicalRedirect("/workforce/revenue/billing","screen=M19-setup"),"/workforce/billing/settings");
+ assert.equal(canonicalRedirect("/workforce/revenue/billing","screen=M19-setup"),"/workforce/billing/prices-and-billing-setup");
  for(const s of screens.filter(s=>s.route.startsWith("/portal/patient/")))assert.equal(patientTabForHref(s.route),s.id.slice(4));
  assert.equal(patientTabForHref(screenPath("M18-S07")),null);
 });

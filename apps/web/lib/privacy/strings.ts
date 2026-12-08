@@ -1,3 +1,4 @@
+import {serverMessage} from "../clinical/server-message.ts";
 export type Locale="en"|"fr";
 /** EN/FR strings for the retention, legal-hold, erasure and disclosure-accounting lists of the privacy screens. */
 export const gov={
@@ -102,5 +103,5 @@ export const gov={
 } as const;
 export function failureText(locale:Locale,codeValue:string):string{
  const t=gov[locale];
- return t.rejected+(t.errors[codeValue]||codeValue.replaceAll("_"," "));
+ return t.rejected+(t.errors[codeValue]||serverMessage(codeValue,locale));
 }

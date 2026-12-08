@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
-import {opsCheckOrigin,opsConfig,opsCookieDefaults} from "../../../../lib/operations-auth";
+import {opsCheckOrigin,opsConfig,opsCookieOptions} from "../../../../lib/operations-auth";
 import {patientCookieName} from "../../../../lib/m18/patient-policy";
 
 /** Patient sign-out. POST only, from this site's own origin, with the header only this site's own script can send
@@ -15,7 +15,8 @@ export async function POST(request:NextRequest){
    return send({error:"csrf_denied"},403);
   const response=send({signedOut:true},200);
   const cookieName=patientCookieName();
-  if(cookieName)response.cookies.set(cookieName,"",{...opsCookieDefaults,maxAge:0});
+  // Expired with the same attributes the sign-in callback set it with (opsCookieOptions: SameSite=None in the gated demo).
+  if(cookieName)response.cookies.set(cookieName,"",opsCookieOptions({maxAge:0}));
   return response;
  }catch{return send({error:"operations_identity_unavailable"},503);}
 }

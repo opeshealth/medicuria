@@ -9,7 +9,7 @@ import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
 type Row={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
 const STATUSES=["ONBOARDING","ACTIVE","SUSPENDED","TERMINATED"] as const;
@@ -86,7 +86,7 @@ function Inner(){
       <Field id="on-c" label={t("dir.classification")}><select id="on-c" value={f.cls} onChange={e=>edit({cls:e.target.value})}>
        {["STANDARD","CONFIDENTIAL"].map(c=><option key={c} value={c}>{enumLabel(lang,"class",c)}</option>)}</select></Field>
      </FormSection>
-     <div className={styles.actions}><ActionButton icon={UserPlus} tone="primary" label={t("dir.create")} reason={onboardReason} busy={busy}
+     <div className={styles.actions}><ActionButton need={M24.staffManage} icon={UserPlus} tone="primary" label={t("dir.create")} reason={onboardReason} busy={busy}
       onClick={()=>void run(()=>call("POST","staff",{key:key.current,body:{staffNumber:f.number,givenName:f.given.trim(),familyName:f.family.trim(),departmentId:f.dept,positionId:f.pos,hireDate:f.hire,classification:f.cls,userRef:null}}),()=>{key.current=newKey();setF({...f,number:"",given:"",family:""});setDone(t("dir.create"));})}/></div></form>
    </section>
    <section className={styles.panel} aria-label={t("dir.newDept")}>
@@ -95,7 +95,7 @@ function Inner(){
      <Field id="nd-c" required label={t("dir.code")}><input id="nd-c" value={nd.code} maxLength={32} onChange={e=>setNd({...nd,code:e.target.value.trim().toUpperCase()})}/></Field>
      <Field id="nd-n" required label={t("dir.name")}><input id="nd-n" value={nd.name} maxLength={120} onChange={e=>setNd({...nd,name:e.target.value})}/></Field>
     </FormSection>
-    <div className={styles.actions}><ActionButton icon={Plus} label={t("dir.addDept")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(nd.code)&&nd.name.trim()?null:t("disabled.input")}
+    <div className={styles.actions}><ActionButton need={M24.staffManage} icon={Plus} label={t("dir.addDept")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(nd.code)&&nd.name.trim()?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","departments",{body:{code:nd.code,name:nd.name.trim()}}),()=>{setNd({code:"",name:""});setDone(t("dir.addDept"));})}/></div></form>
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.newPos")} columns={2}>
      <OfferedOperationsPicker kind="STAFF_TITLE" lang={lang} id="np-offered" onPick={(_x,name,code)=>setNp(v=>({...v,code,title:name.slice(0,120)}))}/>
@@ -104,7 +104,7 @@ function Inner(){
      <Field id="np-d" required label={t("common.department")} wide><select id="np-d" value={np.dept} onChange={e=>setNp({...np,dept:e.target.value})}>
       <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
     </FormSection>
-    <div className={styles.actions}><ActionButton icon={Plus} label={t("dir.addPos")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(np.code)&&np.title.trim()&&UUID_RE.test(np.dept)?null:t("disabled.input")}
+    <div className={styles.actions}><ActionButton need={M24.staffManage} icon={Plus} label={t("dir.addPos")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(np.code)&&np.title.trim()&&UUID_RE.test(np.dept)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","positions",{body:{code:np.code,title:np.title.trim(),departmentId:np.dept}}),()=>{setNp({code:"",title:"",dept:""});setDone(t("dir.addPos"));})}/></div></form>
    </section>
   </div>

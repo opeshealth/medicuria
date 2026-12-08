@@ -26,6 +26,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET   /api/v1/clinical/patients/{id}/allergy-reconciliations        M07-S03 list
  *   POST  /api/v1/clinical/patients/{id}/allergy-reconciliations        M07-S03 maker step
  *   POST  /api/v1/clinical/allergy-reconciliations/{id}/decision        M07-S03 checker step (CONFIRM|REJECT) or maker CANCEL
+ *   GET   /api/v1/clinical/allergy-reconciliations                    M07-S03 checker worklist: this facility's SUBMITTED reconciliations (allergy:reconcile:check + allergy:read)
  *   GET   /api/v1/clinical/patients/{id}/allergy-feed                   M26 AllergyFeed projection (pull)
  *   POST  /api/v1/clinical/safety-config/{kind}                         maker: propose a DRAFT of a governed configuration (safety:config:propose)
  *   GET   /api/v1/clinical/safety-config/{kind}/{version}               checker reads a DRAFT before deciding (safety:config:approve)
@@ -34,7 +35,7 @@ import org.medicuria.security.TrustedAccessContext;
 public final class AllergyHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/(allergies|allergy-assessments|allergy-reconciliations|allergy-feed)|allergies/("+U+")|allergy-reconciliations/("+U+")/decision|safety-config/([A-Z0-9_]{4,40})(?:/([1-9][0-9]{0,8})(/approve)?)?)$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/(allergies|allergy-assessments|allergy-reconciliations|allergy-feed)|allergies/("+U+")|allergy-reconciliations/("+U+")/decision|safety-config/([A-Z0-9_]{4,40})(?:/([1-9][0-9]{0,8})(/approve)?)?|(allergy-reconciliations))$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final int MAX_BODY=8192,MAX_CONFIG_BODY=SafetyJson.MAX_BYTES;
@@ -94,7 +95,8 @@ public final class AllergyHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod();
    String kind,key;UUID id;
-   if(m.group(5)!=null){id=null;key=m.group(6)==null?"config":m.group(7)==null?"config-draft":"config-approve";}
+   if(m.group(8)!=null){id=null;key="pending";}
+   else if(m.group(5)!=null){id=null;key=m.group(6)==null?"config":m.group(7)==null?"config-draft":"config-approve";}
    else if(m.group(1)!=null){id=UUID.fromString(m.group(1));key=m.group(2);}
    else if(m.group(3)!=null){id=UUID.fromString(m.group(3));key="entry";}
    else{id=UUID.fromString(m.group(4));key="decision";}
@@ -106,6 +108,7 @@ public final class AllergyHttpHandler implements HttpHandler {
     case "config-draft"->kind=method.equals("GET")?"config-draft":"";
     case "allergy-reconciliations"->kind=method.equals("GET")?"reconciliations":method.equals("POST")?"prepare":"";
     case "allergy-feed"->kind=method.equals("GET")?"feed":"";
+    case "pending"->kind=method.equals("GET")?"pending":"";
     case "entry"->kind=method.equals("GET")?"history":method.equals("PATCH")?"correct":"";
     default->kind=method.equals("POST")?"decide":"";
    }
@@ -140,6 +143,7 @@ public final class AllergyHttpHandler implements HttpHandler {
      case "history"->send(x,200,SafetyJson.render(svc.history(a,id,now)),rid);
      case "reconciliations"->send(x,200,SafetyJson.render(svc.reconciliations(a,id,now)),rid);
      case "feed"->send(x,200,SafetyJson.render(svc.feed(a,id,now)),rid);
+     case "pending"->send(x,200,SafetyJson.render(svc.pending(a,now)),rid);
      case "config-draft"->send(x,200,SafetyJson.render(svc.draftConfig(a,m.group(5),Integer.parseInt(m.group(6)),now)),rid);
      case "config-propose"->{
       allow(body,Set.of("commandId","evidenceRef","payload"),Set.of());

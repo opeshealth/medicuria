@@ -76,6 +76,13 @@ public final class ImagingHttpHandler implements HttpHandler {
  private static boolean bool(Map<String,Object> b,String k){if(!(b.get(k) instanceof Boolean v))throw new IllegalArgumentException(k);return v;}
  private static int integer(Map<String,Object> b,String k){if(!(b.get(k) instanceof Long v)||v<0||v>Integer.MAX_VALUE)throw new IllegalArgumentException(k);return (int)(long)v;}
  @SuppressWarnings("unchecked") private static Map<String,Object> object(Map<String,Object> b,String k){if(!(b.get(k) instanceof Map<?,?> m))throw new IllegalArgumentException(k);return (Map<String,Object>)m;}
+ /** A recorded measurement: a plain decimal string (JSON numbers here are integers only), at most 8 integer and 4 fraction digits. */
+ private static java.math.BigDecimal decimal(Map<String,Object> b,String k){
+  Object v=b.get(k);if(v==null)return null;
+  if(v instanceof Long l)return java.math.BigDecimal.valueOf(l);
+  if(!(v instanceof String s)||!s.matches("[0-9]{1,8}([.][0-9]{1,4})?"))throw new IllegalArgumentException(k);
+  return new java.math.BigDecimal(s);
+ }
  private static Instant instant(Map<String,Object> b,String k){try{return Instant.parse(text(b,k));}catch(DateTimeParseException e){throw new IllegalArgumentException(k);}}
  private static ImagingJdbc.ReportInput report(Map<String,Object> b){return new ImagingJdbc.ReportInput(text(b,"findings"),text(b,"impression"),text(b,"comparison"),bool(b,"criticalFinding"),optUuid(b,"criticalDefinitionId"));}
 
@@ -86,7 +93,7 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
         "study_already_recorded","viewer_launch_already_used","patient_identifier_conflict","screening_pending","screening_declined","study_not_acquired"->409;
    case "invalid_request","invalid_review","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","invalid_patient_identifier","report_incomplete","constraint_violation",
-        "configuration_not_active","screening_protocol_not_configured","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured"->422;
+        "configuration_not_active","screening_protocol_not_configured","screening_incomplete","contrast_answer_required","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured"->422;
    default->503; // module_not_authorized, scheduling_unavailable, worklist/pacs unavailable, unavailable
   };
  }
@@ -184,9 +191,11 @@ public final class ImagingHttpHandler implements HttpHandler {
     var booked=svc.book(a,uuid(b.get("commandId")),id,uuid(b.get("appointmentRef")),integer(b,"expectedVersion"),now);
     svc.afterScheduleChange(a,id);reply(x,booked,"bookingId",rid);}
    case "acquire"->{
-    allow(b,Set.of("commandId","studyInstanceUid","outcome","modalityCode","numberOfSeries","numberOfInstances","performedAt","identityConfirmed","expectedVersion"),Set.of());
-    var acquired=svc.acquire(a,uuid(b.get("commandId")),id,new ImagingJdbc.AcquisitionInput(text(b,"studyInstanceUid"),text(b,"outcome"),text(b,"modalityCode"),integer(b,"numberOfSeries"),
-      integer(b,"numberOfInstances"),instant(b,"performedAt"),bool(b,"identityConfirmed")),integer(b,"expectedVersion"),now);
+    // The study reference and modality default to the ones on the scanner worklist; contrast and dose are what the technologist records (W5-07).
+    allow(b,Set.of("commandId","outcome","numberOfSeries","numberOfInstances","performedAt","identityConfirmed","expectedVersion"),Set.of("studyInstanceUid","modalityCode","contrastGiven","contrastAgent","contrastVolumeMl","ctdiVolMgy","dlpMgyCm","dapGyCm2","fluoroSeconds"));
+    var acquired=svc.acquire(a,uuid(b.get("commandId")),id,new ImagingJdbc.AcquisitionInput(optText(b,"studyInstanceUid"),text(b,"outcome"),optText(b,"modalityCode"),integer(b,"numberOfSeries"),
+      integer(b,"numberOfInstances"),instant(b,"performedAt"),bool(b,"identityConfirmed"),b.get("contrastGiven")==null?null:bool(b,"contrastGiven"),optText(b,"contrastAgent"),
+      decimal(b,"contrastVolumeMl"),decimal(b,"ctdiVolMgy"),decimal(b,"dlpMgyCm"),decimal(b,"dapGyCm2"),b.get("fluoroSeconds")==null?null:integer(b,"fluoroSeconds")),integer(b,"expectedVersion"),now);
     svc.afterScheduleChange(a,id);reply(x,acquired,"acquisitionId",rid);}
    case "cancel"->{
     allow(b,Set.of("commandId","reasonCode","expectedVersion"),Set.of());

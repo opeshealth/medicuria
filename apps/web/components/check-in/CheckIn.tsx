@@ -5,6 +5,7 @@ import {FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit"
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "./check-in.module.css";
 
 type Lang="en"|"fr";
@@ -136,7 +137,9 @@ function Confirmation({lang,pointId,patientId,entryId,created,onNext}:{lang:Lang
   const r=await call<Queue>("/queue?pointId="+pointId);
   setQueue(r.ok?r.data:"failed");
  },[pointId]);
- useEffect(()=>{void read();const timer=window.setInterval(()=>void read(),15000);return()=>window.clearInterval(timer);},[read]);
+ useEffect(()=>{void read();},[read]);
+ // Audit SY-15: refresh every 15 s only while the page is visible and online, never two reads at once.
+ useAutoRefresh(read,true,15000);
  const data=queue&&queue!=="failed"?queue:null;
  const index=data?data.entries.findIndex(e=>e.entryId===entryId):-1;
  const entry=data&&index>=0?data.entries[index]:null;

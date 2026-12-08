@@ -34,7 +34,7 @@ final class MedicationPgIntegrationTest {
    var gate=new ModuleGate("M08",env::get);var off=new MedicationJdbc(s.fx.scoped(a),gate,drugs(s),s.evaluator);var relOff=new MedicationRelease(s.fx.scoped(a),gate);UUID id=UUID.randomUUID();
    refused("module_not_authorized",()->off.draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()));
    refused("module_not_authorized",()->off.worklist(a,null));
-   refused("module_not_authorized",()->off.authorize(a,UUID.randomUUID(),id,1,1,null,s.now()));
+   refused("module_not_authorized",()->off.authorize(a,UUID.randomUUID(),id,1,1,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
    refused("module_not_authorized",()->relOff.consume(a,UUID.randomUUID(),id,id,1,DIGEST,s.now()));
    refused("module_not_authorized",()->relOff.byDispense(a,id));
   }
@@ -73,14 +73,14 @@ final class MedicationPgIntegrationTest {
   long r=rev(p);
   var z=s.svc(a).requestAssessment(a,UUID.randomUUID(),o,1,s.now());
   assertEquals("INPUTS_INCOMPLETE",z.get("outcome"));assertEquals(List.of(REQUIRED),z.get("missingInputIds"));assertEquals(r,z.get("safetyRevision"));
-  refused("safety_inputs_incomplete",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,s.now()));
+  refused("safety_inputs_incomplete",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
   assertEquals("DRAFT",str("SELECT status FROM medication_orders WHERE order_id=?",o));
   assertEquals(1,n("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M08' AND operation='medication.authorize' AND outcome='REFUSED' AND detail_code='safety_inputs_incomplete'",p));
  }
 
  @Test void authorizeRecordsRevisionAndInputVersionsAndAdvances()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");
-  long r=rev(p);var z=s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,s.now());
+  long r=rev(p);var z=s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now());
   assertEquals("AUTHORIZED",z.get("status"));assertEquals(r,z.get("safetyRevision"));assertEquals(r+1,z.get("postRevision"));assertEquals(r+1,rev(p));
   assertEquals(r,n("SELECT safety_revision FROM medication_safety_assessments WHERE order_id=? AND kind='AUTHORIZE'",o));
   assertEquals(AUTH,str("SELECT authorization_ref FROM medication_safety_assessments WHERE order_id=?",o));
@@ -100,36 +100,36 @@ final class MedicationPgIntegrationTest {
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");
   long seen=rev(p);
   s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy("S9"),s.now());
-  refused("stale_revision",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,seen,null,s.now()));
-  refused("stale_version",()->s.svc(a).authorize(a,UUID.randomUUID(),o,9,rev0(p),null,s.now()));
+  refused("stale_revision",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,seen,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
+  refused("stale_version",()->s.svc(a).authorize(a,UUID.randomUUID(),o,9,rev0(p),null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
  }
  private static long rev0(UUID p){try{return rev(p);}catch(Exception e){throw new AssertionError(e);}}
  private static Entry allergy(String code){return new Entry("allergy",null,"high","confirmed","active",SUBSTANCES,code,null,"Synthetic "+code,null,List.of(new Reaction(MANIFESTATIONS,"R1","Synthetic reaction","moderate")),null,"PATIENT",null,null);}
 
  @Test void rejectAndReviewAndOverride()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");long r=rev(p);
-  s.verdict=Verdict.REJECT;refused("rule_rejected",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,"SYNTH_OVERRIDE",s.now()));
-  s.verdict=Verdict.REVIEW_REQUIRED;refused("review_required",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,s.now()));
-  refused("permission_denied",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,"SYNTH_OVERRIDE",s.now()));
+  s.verdict=Verdict.REJECT;refused("rule_rejected",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,"SYNTH_OVERRIDE",MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
+  s.verdict=Verdict.REVIEW_REQUIRED;refused("review_required",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
+  refused("permission_denied",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,"SYNTH_OVERRIDE",MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
   var over=s.fx.who(union(CAPS,Set.of("medication:override")));
-  refused("override_not_permitted",()->s.svc(over).authorize(over,UUID.randomUUID(),o,1,r,"SYNTH_UNKNOWN",s.now()));
-  s.overridable=false;refused("override_not_permitted",()->s.svc(over).authorize(over,UUID.randomUUID(),o,1,r,"SYNTH_OVERRIDE",s.now()));
-  s.overridable=true;var z=s.svc(over).authorize(over,UUID.randomUUID(),o,1,r,"SYNTH_OVERRIDE",s.now());assertEquals("OVERRIDDEN",z.get("outcome"));
+  refused("override_not_permitted",()->s.svc(over).authorize(over,UUID.randomUUID(),o,1,r,"SYNTH_UNKNOWN",MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
+  s.overridable=false;refused("override_not_permitted",()->s.svc(over).authorize(over,UUID.randomUUID(),o,1,r,"SYNTH_OVERRIDE",MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
+  s.overridable=true;var z=s.svc(over).authorize(over,UUID.randomUUID(),o,1,r,"SYNTH_OVERRIDE",MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now());assertEquals("OVERRIDDEN",z.get("outcome"));
   assertEquals("SYNTH_OVERRIDE",str("SELECT override_reason_code FROM medication_safety_assessments WHERE order_id=?",o));
  }
 
  @Test void highAlertNeedsAnIndependentCheckOfThatExactVersion()throws Exception{
   ready();s.configured();s.highAlert=true;var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID enc=UUID.randomUUID();
   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,enc),s.now()),"orderId");long r=rev(p);
-  refused("independent_check_required",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,s.now()));
+  refused("independent_check_required",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
   var chk=s.fx.who(Set.of("medication:facility","medication:order:check","medication:read"));
   var selfDouble=s.fx.who(union(CAPS,Set.of("medication:order:check")));
   refused("maker_checker_violation",()->new MedicationJdbc(s.fx.scoped(a),s.on,drugs(s),s.evaluator).independentCheck(new TrustedAccessContext(a.tenantId(),a.facilityId(),a.actorId(),selfDouble.capabilities(),Set.of()),UUID.randomUUID(),o,1,s.now()));
   s.svc(chk).independentCheck(chk,UUID.randomUUID(),o,1,s.now());
   s.svc(a).revise(a,UUID.randomUUID(),o,1,input(p,enc),s.now());
-  refused("independent_check_required",()->s.svc(a).authorize(a,UUID.randomUUID(),o,2,r,null,s.now()));
+  refused("independent_check_required",()->s.svc(a).authorize(a,UUID.randomUUID(),o,2,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
   s.svc(chk).independentCheck(chk,UUID.randomUUID(),o,2,s.now());
-  assertEquals("AUTHORIZED",s.svc(a).authorize(a,UUID.randomUUID(),o,2,r,null,s.now()).get("status"));
+  assertEquals("AUTHORIZED",s.svc(a).authorize(a,UUID.randomUUID(),o,2,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()).get("status"));
  }
 
  @Test void lifecycleIsEnforcedAndCancelOfADraftAdvancesNothing()throws Exception{
@@ -142,8 +142,8 @@ final class MedicationPgIntegrationTest {
   refused("illegal_state",()->s.svc(a).transition(a,UUID.randomUUID(),d,2,"CANCEL","SYNTH_REASON",s.now(),s.now()));
   var au=s.authorized(a,p);
   var held=s.svc(a).transition(a,UUID.randomUUID(),au.order(),au.version(),"HOLD","SYNTH_REASON",s.now(),s.now());assertEquals("HELD",held.get("status"));
-  refused("illegal_state",()->s.svc(a).authorize(a,UUID.randomUUID(),d,2,rev0(p),null,s.now()));
-  assertEquals("AUTHORIZED",s.svc(a).authorize(a,UUID.randomUUID(),au.order(),ver(held),rev(p),null,s.now()).get("status"),"resume needs a fresh assessment at the current revision");
+  refused("illegal_state",()->s.svc(a).authorize(a,UUID.randomUUID(),d,2,rev0(p),null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
+  assertEquals("AUTHORIZED",s.svc(a).authorize(a,UUID.randomUUID(),au.order(),ver(held),rev(p),null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()).get("status"),"resume needs a fresh assessment at the current revision");
   assertEquals("COMPLETED",s.svc(a).transition(a,UUID.randomUUID(),au.order(),ver(held)+1,"COMPLETE","SYNTH_REASON",s.now(),s.now()).get("status"));
  }
 
@@ -153,8 +153,8 @@ final class MedicationPgIntegrationTest {
   assertEquals(one.get("orderId"),two.get("orderId"));assertEquals(true,two.get("replay"));assertEquals(1,n("SELECT count(*) FROM medication_orders WHERE patient_id=?",p));
   refused("command_id_reused",()->s.svc(a).draft(a,c,input(p,enc),s.now()));
   UUID o=id(one,"orderId");long r=rev(p);UUID cmd=UUID.randomUUID();
-  s.svc(a).authorize(a,cmd,o,1,r,null,s.now());long after=rev(p);
-  assertEquals(true,s.svc(a).authorize(a,cmd,o,1,r,null,s.now()).get("replay"));assertEquals(after,rev(p),"no second revision");
+  s.svc(a).authorize(a,cmd,o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now());long after=rev(p);
+  assertEquals(true,s.svc(a).authorize(a,cmd,o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()).get("replay"));assertEquals(after,rev(p),"no second revision");
  }
 
  @Test void reassessmentQueueIsDrivenByTheRevisionAndClearsOnlyOnPass()throws Exception{
@@ -196,7 +196,7 @@ final class MedicationPgIntegrationTest {
  @Test void crashBeforeCommitLeavesNothing()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");long r=rev(p);
   var crash=s.svc(crashing(s.fx.scoped(a)));
-  assertThrows(SafetyRefused.class,()->crash.authorize(a,UUID.randomUUID(),o,1,r,null,s.now()));
+  assertThrows(SafetyRefused.class,()->crash.authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
   assertEquals(r,rev(p));assertEquals("DRAFT",str("SELECT status FROM medication_orders WHERE order_id=?",o));
   assertEquals(0,n("SELECT count(*) FROM medication_safety_assessments WHERE order_id=?",o));
   assertEquals(1,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND aggregate_type='medication_order'",o),"only the draft event");
@@ -209,7 +209,7 @@ final class MedicationPgIntegrationTest {
   int authorizedFirst=0,allergyFirst=0;
   for(int i=0;i<100;i++){
    UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");long r=rev(p);var b=new CyclicBarrier(2);String code="R"+i;
-   var auth=pool.submit(()->{b.await(10,TimeUnit.SECONDS);try{s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,s.now());return "ok";}catch(SafetyRefused x){return x.code();}});
+   var auth=pool.submit(()->{b.await(10,TimeUnit.SECONDS);try{s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now());return "ok";}catch(SafetyRefused x){return x.code();}});
    final int pair=i;
    var allergy=pool.submit(()->{b.await(10,TimeUnit.SECONDS);if(pair%2==0)Thread.sleep(25);return s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy(code),s.now()).safetyRevision();});
    String outcome=auth.get(60,TimeUnit.SECONDS);long allergyRev=allergy.get(60,TimeUnit.SECONDS);
@@ -242,12 +242,12 @@ final class MedicationPgIntegrationTest {
   if(allergyHoldsLock){
    first=pool.submit(()->{s.allergies(gatedConn).record(a,UUID.randomUUID(),p,allergy("F1"),s.now());return "allergy";});
    assertTrue(reached.await(20,TimeUnit.SECONDS));
-   second=pool.submit(()->{try{s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,s.now());return "ok";}catch(SafetyRefused x){return x.code();}});
+   second=pool.submit(()->{try{s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now());return "ok";}catch(SafetyRefused x){return x.code();}});
    Thread.sleep(150);go.countDown();
    assertEquals("stale_revision",second.get(30,TimeUnit.SECONDS),"barrier before commit: the order waits for the allergy, then sees it");
    assertEquals("DRAFT",str("SELECT status FROM medication_orders WHERE order_id=?",o));
   }else{
-   first=pool.submit(()->{try{s.svc(gatedConn).authorize(a,UUID.randomUUID(),o,1,r,null,s.now());return "ok";}catch(SafetyRefused x){return x.code();}});
+   first=pool.submit(()->{try{s.svc(gatedConn).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now());return "ok";}catch(SafetyRefused x){return x.code();}});
    assertTrue(reached.await(20,TimeUnit.SECONDS));
    second=pool.submit(()->{s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy("F2"),s.now());return "allergy";});
    Thread.sleep(150);go.countDown();
@@ -402,7 +402,7 @@ final class MedicationPgIntegrationTest {
    refused("not_found",()->s.svc(x).revise(x,UUID.randomUUID(),draft,1,input(p,UUID.randomUUID()),s.now()));
    refused("not_found",()->s.svc(x).requestAssessment(x,UUID.randomUUID(),draft,1,s.now()));
    refused("not_found",()->s.svc(x).independentCheck(x,UUID.randomUUID(),draft,1,s.now()));
-   refused("not_found",()->s.svc(x).authorize(x,UUID.randomUUID(),draft,1,basis,null,s.now()));
+   refused("not_found",()->s.svc(x).authorize(x,UUID.randomUUID(),draft,1,basis,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
    refused("not_found",()->s.svc(x).reassess(x,UUID.randomUUID(),au.order(),s.now()));
    refused("not_found",()->s.svc(x).transition(x,UUID.randomUUID(),au.order(),au.version(),"CANCEL","SYNTH_REASON",s.now(),s.now()));
    refused("not_found",()->s.svc(x).prepareReconciliation(x,UUID.randomUUID(),p,UUID.randomUUID(),List.of(line("CONTINUE",false)),s.now()));
@@ -482,7 +482,7 @@ final class MedicationPgIntegrationTest {
  }
  @Test void lockDoseReportsTheHighAlertFlagAndRefusesWhenDark()throws Exception{
   ready();s.configured();s.highAlert=true;var a=s.prescriber();var chk=s.fx.who(Set.of("medication:facility","medication:order:check","medication:read"));UUID p=patient();s.assessAllergy(a,p);
-  UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");s.svc(chk).independentCheck(chk,UUID.randomUUID(),o,1,s.now());s.svc(a).authorize(a,UUID.randomUUID(),o,1,rev(p),null,s.now());
+  UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");s.svc(chk).independentCheck(chk,UUID.randomUUID(),o,1,s.now());s.svc(a).authorize(a,UUID.randomUUID(),o,1,rev(p),null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now());
   UUID dose=firstDose(doses(a).issue(a,UUID.randomUUID(),o,2,List.of(T1),s.now()));
   assertEquals(Set.of(MedicationDoses.HIGH_ALERT_FLAG),s.fx.inTx(a,c->doses(a).lockDose(c,a,dose)).orElseThrow().alertFlags());
   var off=new MedicationDoses(s.fx.scoped(a),new ModuleGate("M08",Map.<String,String>of()::get));

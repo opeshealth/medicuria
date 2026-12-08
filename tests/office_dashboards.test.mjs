@@ -207,14 +207,14 @@ test("office dashboard CSS uses tokens only: no hex colours, shadows, gradients 
  assert.doesNotMatch(src,/\b(?:XAF|XOF|EUR|USD|GBP|NGN|KES)\b/,"no hospital currency is hardcoded");
 });
 
-test("v2.4 quick actions: the work area's own actions lead one row of at most five, each gated on its module",async()=>{
+test("v2.4 quick actions: the work area's own actions lead one row of at most five, each gated on its module (the home frame shows three)",async()=>{
  const row=(role,area,statuses=all)=>office.officeActions(office.OFFICE_DASHBOARDS[role],statuses,area).slice(0,office.ACTION_LIMIT).map(a=>a.screen);
  assert.equal(office.ACTION_LIMIT,5);
  assert.deepEqual(row("reception","M01"),["M01-S01","M01-S02","M02-S03","M02-S02","M02-S01"]);
  assert.deepEqual(row("reception","M02"),["M02-S02","M02-S01","M02-S04","M02-S03","M01-S02"]);
  assert.deepEqual(row("finance","M19"),["M19-S07","M20-S06","M28-S04","M19-S04","M19-S03"]);
  assert.deepEqual(row("finance","M20"),["M20-S01","M20-S04","M20-S06","M20-S02","M19-S04"]);
- assert.deepEqual(row("hr","M24"),["M24-S01","M24-S03","M24-S04","M24-S02"]);
+ assert.deepEqual(row("hr","M24"),["M24-S01","M24-S03","M24-S05","M24-S04","M24-S02"]);
  assert.deepEqual(row("stores","M21"),["M21-S02","M21-S03","M21-S04","M22-S03","M22-S02"]);
  assert.deepEqual(row("stores","M22"),["M22-S02","M22-S03","M22-S05","M21-S02","M23-S03"]);
  assert.deepEqual(row("stores","M23"),["M23-S03","M23-S04","M23-S05","M22-S03","M22-S02"]);
@@ -231,10 +231,11 @@ test("v2.4 quick actions: the work area's own actions lead one row of at most fi
  assert.deepEqual(row("reception","__proto__",{M01:"check"}),["M01-S02","M01-S01"]);
  assert.deepEqual(row("sysadmin","M33",{}),[]);
  const board=office.OFFICE_DASHBOARDS.finance,{loaded}=await loadAll(board,all,ok);
- const nav=html=>{const from=html.indexOf('class="actions"');return html.slice(from,html.indexOf("</nav>",from));};
+ // The role home frame shows at most three page actions (RoleDashboard HOME_ACTION_LIMIT), in the order chosen here.
+ const nav=html=>{const from=html.indexOf("data-home-actions");return from<0?"":html.slice(from,html.indexOf("</nav>",from));};
  const en=nav(render(board,all,loaded,"en","M19")),fr=nav(render(board,all,loaded,"fr","M19"));
- assert.equal((en.match(/<li/g)||[]).length,5,"one compact row of five");
- assert.match(en,/href="\/workforce\/billing\/cashier-shift-reconciliation"[^>]*>Review unreconciled transactions/);
+ assert.equal((en.match(/<li/g)||[]).length,3,"one compact row of three");
+ assert.match(en,/href="\/workforce\/billing\/cashier-shift-reconciliation"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Review unreconciled transactions/);
  assert.ok(en.indexOf("Review unreconciled transactions")<en.indexOf("Review denials and settlements")&&en.indexOf("Review denials and settlements")<en.indexOf("Run a report"));
  assert.match(fr,/Examiner les transactions non rapprochées/);assert.match(fr,/Lancer un rapport/);assert.doesNotMatch(fr,/Review unreconciled/);
  const cashOnly=nav(render(board,{M19:"available"},loaded,"en","M19"));

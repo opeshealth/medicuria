@@ -62,7 +62,7 @@ test("DOC-M05 printable templates are inert specimens: no markup, script URLs or
  assert.doesNotMatch(text,/javascript:|data:text\/html|\bon\w+\s*=|<script/i);
  const renderer=readFileSync("apps/web/app/documents/DocumentRenderer.tsx","utf8");
  for(const re of sinks)assert.doesNotMatch(renderer,re);
- // the specimen carries no patient data and says so
- assert.match(renderer,/NO PATIENT DATA/);
+ // the specimen carries no real patient data and says so (since 57e0bc362 the sample view fills synthetic values, so the ribbon says "NO REAL PATIENT DATA")
+ assert.match(renderer,/NO REAL PATIENT DATA/);assert.match(renderer,/AUCUNE DONNÉE PATIENT RÉELLE/);
  assert.match(renderer,/NOT ISSUED OR VALID/);
 });
