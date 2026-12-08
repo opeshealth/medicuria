@@ -543,7 +543,7 @@ export function S04(){
  // Manual payment validation
  const manAmt=useAmount(manAmount,manCur);const manRec=useAmount(manReceived,manCur);
  const manMinor=manAmt.minor;const manRecMinor=manReceived===""?null:manRec.minor;
- const manBad=!UUID_RE.test(manPatient)||!manCur||!manTt||manDesc.trim()===""||manMinor===null||manMinor<=0||(manIsCash&&(manRecMinor===null||manRecMinor<manMinor))||(!manIsCash&&!manTt?.requiresGateway&&manExt.trim()==="");
+ const manBad=!manPatient.trim()||!manCur||!manTt||manDesc.trim()===""||manMinor===null||manMinor<=0||(manIsCash&&(manRecMinor===null||manRecMinor<manMinor))||(!manIsCash&&!manTt?.requiresGateway&&manExt.trim()==="");
  const change=()=>{bk.current=newKey();act.fresh();setResult(null);};
  const pickInvoice=(row:Row)=>{
   const rowDec=decimalsFor(digits,row.currency)??0;

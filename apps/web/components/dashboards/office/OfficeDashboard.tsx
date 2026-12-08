@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,BellRing,CircleCheck,ClipboardList,FileCheck,FileText,Filter,Printer,QrCode,Search,ShieldCheck,X} from "lucide-react";
+import {AlertTriangle,ArrowRight,BellRing,Check,CircleCheck,ClipboardList,FileCheck,FileText,Filter,Printer,QrCode,Search,ShieldCheck,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -17,6 +17,7 @@ import {formatMinor} from "../../../lib/m19/format";
 import {call} from "../../../lib/m19/client";
 import {printDocumentSrc} from "../../../lib/m19/stored-print.mjs";
 import type {PrintedDoc} from "../../m19/PrintPreview";
+import {BillingWorkbench} from "../../m19/BillingWorkbench";
 import {Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
 import {MODULE_ICONS} from "../../app-shell/module-icons.mjs";
@@ -203,6 +204,19 @@ function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatient
  const [query,setQuery]=useState("");
  const [attentionOnly,setAttentionOnly]=useState(false);
  const [expanded,setExpanded]=useState(false);
+ const [markingId,setMarkingId]=useState<string|null>(null);
+
+ const markRowPaid=async(r:Record<string,unknown>)=>{
+  const invId=String(r.invoiceId??"");
+  if(!invId||markingId)return;
+  setMarkingId(invId);
+  const due=Number(r.patientDueMinor??0);
+  await call("POST",`worklists/unpaid/${encodeURIComponent(invId)}/mark-paid`,{
+   body:{tenderCode:"CASH",amountMinor:due,cashReceivedMinor:due},
+  });
+  setMarkingId(null);
+  window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
+ };
 
  const allRows=useMemo(()=>{
   if(s.phase!=="ready")return null;
@@ -224,7 +238,7 @@ function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatient
    }
    if(!term)return true;
    const pid=rowPatientId(r);
-   const pname=pid?resolvePatientName(pid)??"":"";
+   const pname=(pid?resolvePatientName(pid):null)||(typeof r.patientName==="string"?r.patientName:"");
    const cellValues=panel.columns.map(c=>cellPlain(derive((row:Record<string,unknown>,x:OfficeCtx)=>c.cell(row,x),r,ctx) as OfficeCell|null));
    return [pname,...cellValues].join(" ").toLowerCase().includes(term);
   });
@@ -237,7 +251,7 @@ function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatient
  else{
   const list=filteredRows??[];
   const shown=expanded?list:list.slice(0,MAX_ROWS);
-  const showPatientCol=(boardId==="reception"||boardId==="finance")&&allRows.some(r=>rowPatientId(r)!==null);
+  const showPatientCol=(boardId==="reception"||boardId==="finance")&&allRows.some(r=>rowPatientId(r)!==null||(typeof r.patientName==="string"&&r.patientName.trim()!==""));
   const baseColumns=panel.columns.map(c=>({key:c.key,label:c.label[ctx.lang],numeric:c.numeric,render:(r:Record<string,unknown>)=>{
    const v=derive((row:Record<string,unknown>,x:OfficeCtx)=>c.cell(row,x),r,ctx) as OfficeCell|null;
    const p=c.key==="rate"&&panel.meter?panel.meter(r):null;
@@ -247,16 +261,30 @@ function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatient
   const columns=[
    ...(showPatientCol?[{key:"_patient",label:fr?"Patient":"Patient",render:(r:Record<string,unknown>)=>{
     const pid=rowPatientId(r);
-    const resolved=pid?resolvePatientName(pid):null;
+    const resolved=(pid?resolvePatientName(pid):null)||(typeof r.patientName==="string"&&r.patientName.trim()?r.patientName:null);
     return <span className={styles.patientCell}><strong>{resolved??(fr?"Dossier patient":"Patient record")}</strong></span>;
    }}]:[]),
    ...baseColumns,
    {key:"_actions",label:fr?"Action":"Action",render:(r:Record<string,unknown>)=>{
     const tone=panel.rowTone?(derive((row:Record<string,unknown>,x:OfficeCtx)=>panel.rowTone!(row,x),r,ctx) as string|null)??undefined:undefined;
     const rowActs=actionsForOfficeRow(boardId,panel.id,r,ctx.lang,statuses,tone);
-    if(!rowActs.length)return "—";
+    const canQuickPay=boardId==="finance"&&panel.id==="paymentQueue"&&Boolean(r.invoiceId);
+    if(!rowActs.length&&!canQuickPay)return "—";
     const pid=rowPatientId(r);
+    const invId=String(r.invoiceId??"");
     return <div className={styles.rowActions}>
+     {canQuickPay&&(
+      <button
+       type="button"
+       className={styles.chipPrimary}
+       disabled={markingId===invId}
+       onClick={()=>void markRowPaid(r)}
+       data-mark-paid={invId}
+      >
+       <Check size={14} aria-hidden="true"/>
+       {markingId===invId?(fr?"Validation…":"Marking…"):(fr?"Marquer payé":"Mark Paid")}
+      </button>
+     )}
      {rowActs.map(act=>{
       const to=withParams(act.screen,act.params);
       if(!to)return null;
@@ -661,6 +689,9 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
    {lead&&figures("lead")}
    {board.id==="finance"&&<FinanceDischargeClearance loaded={loaded} ctx={ctx} resolvePatientName={resolvePatientName} onRefresh={refresh}/>}
+   {board.id==="finance"&&<section aria-label={lang==="fr"?"Atelier complet Caisse & Comptabilité SYSCOHADA":"Complete Cashier & SYSCOHADA Accounting Workbench"} data-office-billing-workbench style={{marginBlockEnd:"var(--space-5)"}}>
+    <BillingWorkbench initial="S04" embed/>
+   </section>}
    {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h2 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h2><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
    {(main.length>0||hasSide)&&<div className={styles.board}><DashboardGrid>
     {main.length>0&&<div className={styles.queue} data-span={hasSide?8:12} data-office-queue data-tabbed={main.length>1||undefined}>

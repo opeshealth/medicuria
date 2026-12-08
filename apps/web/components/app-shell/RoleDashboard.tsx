@@ -22,8 +22,8 @@ export const HOME_TEXT={
  en:{title:"My work",refresh:"Refresh",actions:"Page actions",loading:"Loading…",failed:"Could not be loaded.",retry:"Try again",noLists:"No work lists are available for your role yet."},
  fr:{title:"Mon travail",refresh:"Actualiser",actions:"Actions de la page",loading:"Chargement…",failed:"Chargement impossible.",retry:"Réessayer",noLists:"Aucune liste de travail n’est encore disponible pour votre rôle."},
 } as const;
-/** At most three page actions on a home; the first one is the primary (rule 2.3). */
-export const HOME_ACTION_LIMIT=3;
+/** Up to five page actions on a home; the first one is the primary (rule 2.3). */
+export const HOME_ACTION_LIMIT=5;
 export type HomeAction={key:string;href:string;label:string;icon:LucideIcon};
 const noHash=(href:string)=>href.split("#")[0];
 

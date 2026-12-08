@@ -21,7 +21,7 @@ type QueueRow={invoiceId:string;invoiceNumber?:string;orderSummary?:string;patie
 
 // The decimal places of each approved currency are read by Frame (ui.tsx), which also records a failed read and offers a retry.
 // No number of decimal places is assumed anywhere: an amount in a currency whose decimals are not known is neither converted nor sent.
-function Tabs({initial}:{initial:Tab}){
+function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
  const {t,lang}=useBilling();
  const pathname=usePathname();
  const [tab,setTab]=useState<Tab>(initial);
@@ -94,6 +94,7 @@ function Tabs({initial}:{initial:Tab}){
    if(!resolved||!TABS.includes(resolved as Tab))return; // Back to another workspace is not a billing tab change.
    const next=resolved as Tab;
    setTab(next);
+   if(embed)return;
    const target=new URL(billingTabPath(next),window.location.origin);
    const legacy=TABS.includes(u.hash.slice(1) as Tab);
    if(u.pathname!==target.pathname||(target.searchParams.get("tab")??"")!==(u.searchParams.get("tab")??"")||u.searchParams.has("screen")||legacy){
@@ -124,9 +125,10 @@ function Tabs({initial}:{initial:Tab}){
    window.removeEventListener("hashchange",fromLocation);
    window.removeEventListener("medicuria:navigation-intent",onIntent);
   };
- },[initial,pathname]);
+ },[initial,pathname,embed]);
  const show=useCallback((x:Tab,next:Carry)=>{
   setCarry(next);setTab(x);
+  if(embed)return;
   const target=new URL(billingTabPath(x),window.location.origin);
   const u=new URL(window.location.href);
   u.pathname=target.pathname;u.searchParams.delete("screen");
@@ -135,7 +137,7 @@ function Tabs({initial}:{initial:Tab}){
   u.hash="";
   window.history.pushState(null,"",u.pathname+u.search);
   window.dispatchEvent(new Event("medicuria:navigation-change"));
- },[]);
+ },[embed]);
  const flow=useMemo(()=>({carry,go:(x:string,next:Carry={})=>{if(TABS.includes(x as Tab))show(x as Tab,next);},queueTotal,newQueueIds,ackQueueAlerts,refreshQueue}),[carry,show,queueTotal,newQueueIds,ackQueueAlerts,refreshQueue]);
  const isVirtualTab=tab==="setup"||tab==="folios"||tab==="ledger"||tab==="expenses"||tab==="verify";
  const strip=TABS;
@@ -147,11 +149,11 @@ function Tabs({initial}:{initial:Tab}){
  const newItems=queueItems.filter(i=>newQueueIds.includes(i.invoiceId));
  return <BillingFlow.Provider value={flow}>
   <header className={styles.header}>
-   <h1 id="m19-title" className={styles.title}>{title}</h1>
+   {embed?<h2 id="m19-title" className={styles.title}>{title}</h2>:<h1 id="m19-title" className={styles.title}>{title}</h1>}
    <OutsideShell><LanguageChoice/></OutsideShell>
   </header>
   {strip.length>1&&<div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
-   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="folios"||x==="ledger"||x==="expenses"||x==="verify";const screenIdAttr=!isVirtual&&(tab===x||(isVirtualTab&&x==="S01"))?"M19-"+x:undefined;return <button key={x} data-screen-id={screenIdAttr} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
+   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="folios"||x==="ledger"||x==="expenses"||x==="verify";const screenIdAttr=!embed&&!isVirtual&&(tab===x||(isVirtualTab&&x==="S01"))?"M19-"+x:undefined;return <button key={x} data-screen-id={screenIdAttr} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
     onClick={()=>show(x,{})} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/>{t("tab."+x)}
     {x==="folios"&&admittedFolioCount>0&&<span className={styles.tabBadge}>{admittedFolioCount}</span>}
     {x==="S04"&&(newQueueIds.length>0
@@ -183,6 +185,6 @@ function LanguageChoice(){
  return <div className={styles.field}><label htmlFor="m19-lang">{t("lang.label")}</label>
   <select id="m19-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></div>;
 }
-export function BillingWorkbench({initial="S01"}:{initial?:Tab}){
- return <Frame><Tabs initial={initial}/></Frame>;
+export function BillingWorkbench({initial="S01",embed=false}:{initial?:Tab;embed?:boolean}){
+ return <Frame><Tabs initial={initial} embed={embed}/></Frame>;
 }
