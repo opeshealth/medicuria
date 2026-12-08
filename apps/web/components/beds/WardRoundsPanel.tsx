@@ -1,0 +1,371 @@
+"use client";
+import {AlertTriangle,CheckCircle2,ClipboardCheck,Clock,HeartPulse,RefreshCw,Send} from "lucide-react";
+import {useCallback,useEffect,useMemo,useState} from "react";
+import {bff} from "../../lib/clinical-bff";
+import {showTime} from "../../lib/facility-profile";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {serverMessage} from "../../lib/clinical/server-message";
+import bb from "./bed-board.module.css";
+
+type Locale="en"|"fr";
+
+export type RoundBed={
+ bedId:string;
+ bed:string;
+ room?:string;
+ patientId:string|null;
+ encounterId:string|null;
+ lastRoundAt?:string|null;
+ lastRoundBy?:string|null;
+ nextRoundDueAt?:string|null;
+ lastNews2?:number|null;
+ meta?:{evs?:string;iso?:string;acuity?:string}|null;
+};
+
+type RoundEntry={
+ roundId:string;
+ wardId:string;
+ bedId:string;
+ bed:string;
+ patientId:string|null;
+ encounterId:string|null;
+ roundType:"NURSING_HOURLY"|"SHIFT_SAFETY"|"PHYSICIAN_ROUND"|"MULTIDISCIPLINARY";
+ recordedAt:string;
+ recordedBy:string;
+ checks:{pain:boolean;position:boolean;potty:boolean;possessions:boolean;ivSite:boolean;skinFalls:boolean};
+ painScore:number|null;
+ news2Score:number|null;
+ escalationNeeded:boolean;
+ note:string;
+};
+
+const ROUND_TYPES=[
+ {id:"NURSING_HOURLY",en:"Hourly Nursing Round (4Ps)",fr:"Tournée infirmière horaire (4P)"},
+ {id:"SHIFT_SAFETY",en:"Shift Safety Round",fr:"Tournée sécurité de poste"},
+ {id:"PHYSICIAN_ROUND",en:"Physician Ward Round",fr:"Visite médicale de service"},
+ {id:"MULTIDISCIPLINARY",en:"Multidisciplinary Ward Round",fr:"Visite multidisciplinaire"},
+] as const;
+
+const CHECK_ITEMS=[
+ {key:"pain",en:"Pain assessed & controlled",fr:"Douleur évaluée et soulagée"},
+ {key:"position",en:"Position & pressure relief",fr:"Positionnement et prévention d'escarres"},
+ {key:"potty",en:"Toileting & hydration",fr:"Élimination et hydratation"},
+ {key:"possessions",en:"Call bell, rails & belongings",fr:"Sonnette, barrières et effets à portée"},
+ {key:"ivSite",en:"IV lines, dressings & infusions",fr:"Voies veineuses, pansements et perfusions"},
+ {key:"skinFalls",en:"Skin integrity & fall precautions",fr:"État cutané et prévention des chutes"},
+] as const;
+
+const dict={
+ en:{
+  title:"Nursing & multidisciplinary ward rounds",
+  subtitle:"Intentional bedside rounding tracker with 4Ps safety checklist, NEWS2 check, and signed shift log.",
+  noOccupied:"No occupied beds in this ward right now.",
+  overdue:"Overdue",
+  dueSoon:"Due soon",
+  onTrack:"On track",
+  unrounded:"Not rounded yet",
+  selectBed:"Select a bed to record a round",
+  roundType:"Round type",
+  checklist:"Bedside safety checks (4Ps & clinical safety)",
+  pain:"Pain score (0–10)",
+  news2:"Bedside NEWS2",
+  escalate:"Flag for immediate medical escalation",
+  note:"Bedside round note",
+  notePlaceholder:"Document patient comfort, vitals trend, wound/IV status, or plan updates…",
+  submit:"Sign & save ward round",
+  saving:"Saving round…",
+  saved:"Ward round recorded and next round timer updated.",
+  logTitle:"Recent ward round log",
+  noLog:"No rounds recorded for this ward yet.",
+  bed:"Bed",
+  patient:"Patient",
+  type:"Type",
+  clinician:"Recorded by",
+  time:"Time",
+  checks:"Checks",
+  summary:"Notes & score",
+  escalationBadge:"Escalation flagged",
+  refresh:"Refresh",
+  lastRound:"Last round",
+  nextDue:"Next due",
+ },
+ fr:{
+  title:"Tournées infirmières et visites de service",
+  subtitle:"Suivi des tournées intentionnelles au chevet avec liste sécurité 4P, NEWS2 et journal signé.",
+  noOccupied:"Aucun lit occupé dans ce service actuellement.",
+  overdue:"En retard",
+  dueSoon:"Bientôt due",
+  onTrack:"À jour",
+  unrounded:"Non encore visité",
+  selectBed:"Sélectionnez un lit pour enregistrer une tournée",
+  roundType:"Type de tournée",
+  checklist:"Contrôles de sécurité au chevet (4P et clinique)",
+  pain:"Score douleur (0–10)",
+  news2:"NEWS2 au chevet",
+  escalate:"Signaler une escalade médicale immédiate",
+  note:"Note de tournée au chevet",
+  notePlaceholder:"Confort du patient, évolution des constantes, pansement/voie veineuse ou conduite à tenir…",
+  submit:"Signer et enregistrer la tournée",
+  saving:"Enregistrement…",
+  saved:"Tournée enregistrée et prochaine échéance mise à jour.",
+  logTitle:"Journal récent des tournées du service",
+  noLog:"Aucune tournée enregistrée pour ce service.",
+  bed:"Lit",
+  patient:"Patient",
+  type:"Type",
+  clinician:"Enregistré par",
+  time:"Heure",
+  checks:"Contrôles",
+  summary:"Observations et score",
+  escalationBadge:"Escalade signalée",
+  refresh:"Actualiser",
+  lastRound:"Dernière tournée",
+  nextDue:"Prochaine échéance",
+ },
+} as const;
+
+function dueStatus(nextDueIso:string|null|undefined,nowMs:number):"overdue"|"soon"|"ok"|"none"{
+ if(!nextDueIso)return "none";
+ const diffMin=(Date.parse(nextDueIso)-nowMs)/60000;
+ if(!Number.isFinite(diffMin))return "none";
+ if(diffMin<0)return "overdue";
+ if(diffMin<=20)return "soon";
+ return "ok";
+}
+
+export function WardRoundsPanel({
+ wardId,
+ wardLabel,
+ beds,
+ lang,
+ onRoundRecorded,
+}:{
+ wardId:string;
+ wardLabel:string;
+ beds:RoundBed[];
+ lang:Locale;
+ onRoundRecorded?:()=>Promise<void>|void;
+}){
+ const t=dict[lang];
+ const occupied=useMemo(()=>beds.filter(b=>Boolean(b.patientId)),[beds]);
+ const [selectedBedId,setSelectedBedId]=useState<string>("");
+ const [rounds,setRounds]=useState<RoundEntry[]>([]);
+ const [loading,setLoading]=useState(false);
+ const [saving,setSaving]=useState(false);
+ const [notice,setNotice]=useState("");
+ const [roundType,setRoundType]=useState<RoundEntry["roundType"]>("NURSING_HOURLY");
+ const [checks,setChecks]=useState({pain:true,position:true,potty:true,possessions:true,ivSite:true,skinFalls:true});
+ const [painScore,setPainScore]=useState("2");
+ const [news2Score,setNews2Score]=useState("");
+ const [escalationNeeded,setEscalationNeeded]=useState(false);
+ const [note,setNote]=useState("");
+
+ const loadRounds=useCallback(async()=>{
+  if(!wardId)return;
+  setLoading(true);
+  const r=await bff<{rounds:RoundEntry[]}>("beds","GET","rounds/"+wardId);
+  if(r.ok&&Array.isArray(r.data.rounds))setRounds(r.data.rounds);
+  setLoading(false);
+ },[wardId]);
+
+ useEffect(()=>{void loadRounds();},[loadRounds]);
+
+ useEffect(()=>{
+  if(!occupied.length){setSelectedBedId("");return;}
+  if(!occupied.some(b=>b.bedId===selectedBedId)){
+   const firstDue=occupied.find(b=>dueStatus(b.nextRoundDueAt,Date.now())==="overdue")??occupied[0];
+   setSelectedBedId(firstDue.bedId);
+   setNews2Score(firstDue.lastNews2!=null?String(firstDue.lastNews2):"");
+  }
+ },[occupied,selectedBedId]);
+
+ const allPids=useMemo(()=>{
+  const s=new Set<string>();
+  for(const b of occupied)if(b.patientId)s.add(b.patientId);
+  for(const r of rounds)if(r.patientId)s.add(r.patientId);
+  return [...s];
+ },[occupied,rounds]);
+ const who=usePatientIdentities(allPids);
+
+ const selectedBed=occupied.find(b=>b.bedId===selectedBedId)??null;
+ const nowMs=Date.now();
+ const overdueCount=occupied.filter(b=>dueStatus(b.nextRoundDueAt,nowMs)==="overdue").length;
+
+ const selectBed=(b:RoundBed)=>{
+  setSelectedBedId(b.bedId);
+  setNews2Score(b.lastNews2!=null?String(b.lastNews2):"");
+  setEscalationNeeded(false);
+  setNotice("");
+ };
+
+ const submitRound=async(e:React.FormEvent)=>{
+  e.preventDefault();
+  if(!wardId||!selectedBed||saving)return;
+  setSaving(true);
+  setNotice("");
+  const r=await bff<{round:RoundEntry}>("beds","POST","rounds/"+wardId,{
+   body:{
+    bedId:selectedBed.bedId,
+    roundType,
+    checks,
+    painScore:painScore.trim()===""?null:Number(painScore),
+    news2Score:news2Score.trim()===""?null:Number(news2Score),
+    escalationNeeded,
+    note:note.trim(),
+   },
+  });
+  setSaving(false);
+  if(!r.ok){
+   setNotice(serverMessage(r.error,lang));
+   return;
+  }
+  setNote("");
+  setEscalationNeeded(false);
+  setNotice(t.saved);
+  await loadRounds();
+  await onRoundRecorded?.();
+ };
+
+ const roundTypeLabel=(code:RoundEntry["roundType"])=>ROUND_TYPES.find(x=>x.id===code)?.[lang]??code;
+
+ return <section className={bb.roundsRoot} aria-label={t.title}>
+  <div className={bb.roundsHeader}>
+   <div>
+    <h3 className={bb.roundsTitle}><ClipboardCheck size={18} aria-hidden="true"/>{t.title} — {wardLabel}</h3>
+    <p className={bb.roundsSub}>{t.subtitle}</p>
+   </div>
+   <div className={bb.roundsHeaderMeta}>
+    <span>{occupied.length} {lang==="fr"?"patients hospitalisés":"occupied beds"}</span>
+    <span aria-hidden="true">·</span>
+    <span className={overdueCount>0?bb.textDanger:bb.textGood}>{overdueCount} {t.overdue.toLowerCase()}</span>
+    <button type="button" className={bb.subtleBtn} onClick={()=>void loadRounds()} disabled={loading}>
+     <RefreshCw size={14} aria-hidden="true"/>{t.refresh}
+    </button>
+   </div>
+  </div>
+
+  {notice&&<p className={bb.roundsNotice} role="status" aria-live="polite">{notice}</p>}
+
+  {!occupied.length?<p className={bb.roundsEmpty} role="status">{t.noOccupied}</p>:<div className={bb.roundsSplit}>
+   {/* Left: Occupied Beds Rounding Queue */}
+   <div className={bb.roundsBedList} role="list" aria-label={t.selectBed}>
+    {occupied.map(b=>{
+     const ds=dueStatus(b.nextRoundDueAt,nowMs);
+     const isSel=b.bedId===selectedBedId;
+     const statusLabel=ds==="overdue"?t.overdue:ds==="soon"?t.dueSoon:ds==="ok"?t.onTrack:t.unrounded;
+     return <button key={b.bedId} type="button" role="listitem" className={bb.roundBedBtn} aria-pressed={isSel} data-due={ds} onClick={()=>selectBed(b)}>
+      <div className={bb.roundBedTop}>
+       <span className={bb.roundBedCode}>{b.bed}{b.room?` · ${b.room}`:""}</span>
+       <span className={bb.roundDueTag} data-due={ds}><Clock size={12} aria-hidden="true"/>{statusLabel}</span>
+      </div>
+      <div className={bb.roundBedPatient}>{b.patientId?patientLabel(who[b.patientId],lang):"—"}</div>
+      <div className={bb.roundBedMeta}>
+       <span>{t.lastRound}: {b.lastRoundAt?showTime(b.lastRoundAt):"—"}</span>
+       {b.lastNews2!=null&&<><span aria-hidden="true">·</span><span><HeartPulse size={12} aria-hidden="true"/> NEWS2 {b.lastNews2}</span></>}
+       {b.meta?.iso&&b.meta.iso!=="NONE"&&<><span aria-hidden="true">·</span><span>{lang==="fr"?"Isolement":"Iso"}: {b.meta.iso}</span></>}
+      </div>
+     </button>;
+    })}
+   </div>
+
+   {/* Right: Structured Bedside Rounding Form */}
+   {selectedBed&&<form className={bb.roundForm} onSubmit={e=>void submitRound(e)}>
+    <div className={bb.roundFormHead}>
+     <strong>{selectedBed.bed} — {selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—"}</strong>
+     <span className={bb.roundFormMeta}>
+      {selectedBed.lastRoundBy?`${t.lastRound}: ${selectedBed.lastRoundBy}`:t.unrounded}
+      {selectedBed.nextRoundDueAt?` · ${t.nextDue}: ${showTime(selectedBed.nextRoundDueAt)}`:""}
+     </span>
+    </div>
+
+    <div className={bb.roundFieldGrid}>
+     <label className={bb.roundField}>
+      <span>{t.roundType}</span>
+      <select value={roundType} onChange={e=>setRoundType(e.target.value as RoundEntry["roundType"])}>
+       {ROUND_TYPES.map(rt=><option key={rt.id} value={rt.id}>{rt[lang]}</option>)}
+      </select>
+     </label>
+     <label className={bb.roundField}>
+      <span>{t.pain}</span>
+      <input type="number" min={0} max={10} value={painScore} onChange={e=>setPainScore(e.target.value)}/>
+     </label>
+     <label className={bb.roundField}>
+      <span>{t.news2}</span>
+      <input type="number" min={0} max={20} value={news2Score} onChange={e=>setNews2Score(e.target.value)} placeholder="0–20"/>
+     </label>
+    </div>
+
+    <fieldset className={bb.roundChecks}>
+     <legend>{t.checklist}</legend>
+     <div className={bb.roundCheckGrid}>
+      {CHECK_ITEMS.map(item=><label key={item.key} className={bb.roundCheckItem}>
+       <input type="checkbox" checked={checks[item.key]} onChange={e=>setChecks(prev=>({...prev,[item.key]:e.target.checked}))}/>
+       <span>{item[lang]}</span>
+      </label>)}
+     </div>
+    </fieldset>
+
+    <label className={bb.roundEscalate}>
+     <input type="checkbox" checked={escalationNeeded} onChange={e=>setEscalationNeeded(e.target.checked)}/>
+     <AlertTriangle size={15} aria-hidden="true"/>
+     <span>{t.escalate}</span>
+    </label>
+
+    <label className={bb.roundField}>
+     <span>{t.note}</span>
+     <textarea rows={3} maxLength={800} value={note} onChange={e=>setNote(e.target.value)} placeholder={t.notePlaceholder}/>
+    </label>
+
+    <div className={bb.roundSubmitRow}>
+     <button type="submit" className="button" disabled={saving}>
+      <Send size={15} aria-hidden="true"/>{saving?t.saving:t.submit}
+     </button>
+    </div>
+   </form>}
+  </div>}
+
+  {/* Ward Rounding Audit Log */}
+  <div className={bb.roundsLogSection}>
+   <h4>{t.logTitle}</h4>
+   {!rounds.length?<p className={bb.roundsEmpty}>{t.noLog}</p>:<div className={bb.roundsTableWrap}>
+    <table className={bb.roundsTable}>
+     <thead>
+      <tr>
+       <th>{t.time}</th>
+       <th>{t.bed}</th>
+       <th>{t.patient}</th>
+       <th>{t.type}</th>
+       <th>{t.checks}</th>
+       <th>{t.clinician}</th>
+       <th>{t.summary}</th>
+      </tr>
+     </thead>
+     <tbody>
+      {rounds.slice(0,20).map(r=>{
+       const passed=Object.values(r.checks).filter(Boolean).length;
+       return <tr key={r.roundId} data-escalated={r.escalationNeeded||undefined}>
+        <td className={bb.tabular}>{showTime(r.recordedAt)}</td>
+        <td className={bb.tabular}><strong>{r.bed}</strong></td>
+        <td>{r.patientId?patientLabel(who[r.patientId],lang):"—"}</td>
+        <td>{roundTypeLabel(r.roundType)}</td>
+        <td className={bb.tabular}><CheckCircle2 size={13} aria-hidden="true"/> {passed}/6</td>
+        <td>{r.recordedBy}</td>
+        <td>
+         <div className={bb.roundLogSummary}>
+          <span>{r.note||"—"}</span>
+          <span className={bb.roundLogMeta}>
+           {r.painScore!=null?`Pain ${r.painScore}/10`:""}
+           {r.painScore!=null&&r.news2Score!=null?" · ":""}
+           {r.news2Score!=null?`NEWS2 ${r.news2Score}`:""}
+           {r.escalationNeeded?` · ${t.escalationBadge}`:""}
+          </span>
+         </div>
+        </td>
+       </tr>;
+      })}
+     </tbody>
+    </table>
+   </div>}
+  </div>
+ </section>;
+}

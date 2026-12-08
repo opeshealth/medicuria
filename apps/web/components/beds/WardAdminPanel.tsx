@@ -1,81 +1,290 @@
 "use client";
-import {Building2,Plus,UserCheck} from "lucide-react";
+import {Building2,Lock,Plus,ShieldCheck,Trash2,UserCheck} from "lucide-react";
 import {FacilityDateTimeInput,StaffPicker} from "../dashboards/kit/SafetyControls";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {useState} from "react";
+import {showTime} from "../../lib/facility-profile";
+import {useCallback,useEffect,useState} from "react";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
+import bb from "./bed-board.module.css";
 
-/** M04-S04 ward creation, bed creation and ward privilege grant for the selected ward, through the existing routes. The record service stays authoritative for bed:manage and for the staff member named. */
+/** M04-S04 ward creation, bed creation and ward privilege/float-pass management. Server stays authoritative for bed:manage. */
 type Locale="en"|"fr";
-type Phase="idle"|"saving"|"done"|"exists"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
-const PRIVILEGES=["ADMIT","TRANSFER","DISCHARGE"] as const;
+type Phase="idle"|"saving"|"done"|"revoked"|"exists"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
+const PRIVILEGES=["ADMIT","TRANSFER","DISCHARGE","FLOAT_ACCESS"] as const;
+const SPECIALTIES=["MEDICINE","SURGERY","ICU","MATERNITY","PEDIATRICS","EMERGENCY","ISOLATION","GENERAL"] as const;
+
+type StaffGrant={
+ grantId:string;
+ wardId:string;
+ staffId:string;
+ staffName:string;
+ roleLabel:string;
+ privilege:string;
+ grantedAt:string;
+ validUntil:string|null;
+ grantedBy:string;
+};
+
 const dict={
- en:{title:"Ward beds and staff privileges",needWard:"Select a ward first.",code:"New bed code",needCode:"Enter a bed code.",create:"Create bed",staff:"Staff account ID",staffHint:"The account identifier from your identity administrator.",newWard:"New ward",wardCode:"Ward code",wardName:"Ward name",addWard:"Create ward",needWardFields:"Enter a ward code and a ward name.",codeHint:"Capital letters, digits, hyphen or underscore; 32 characters at most.",until:"Privilege ends (optional)",badUntil:"The end time must be in the future.",bedSection:"New bed",grantSection:"Staff ward privilege",privilege:"Ward privilege",needStaff:"Enter a valid staff account ID.",grant:"Grant ward privilege",
-  idle:"No change submitted.",saving:"Submitting",done:"Accepted by the service.",exists:"This privilege is already granted. Nothing was changed.",signin:"Hospital sign-in required.",denied:"Your role cannot manage this ward.",conflict:"Refused: the record is in conflict with the current state.",invalid:"Check the entered values.",unavailable:"Ward service unavailable. Nothing was changed."},
- fr:{title:"Lits du service et droits du personnel",needWard:"Sélectionnez d'abord un service.",code:"Code du nouveau lit",needCode:"Saisissez un code de lit.",create:"Créer le lit",staff:"Identifiant du compte du personnel",staffHint:"L'identifiant de compte fourni par votre administrateur des identités.",newWard:"Nouveau service",wardCode:"Code du service",wardName:"Nom du service",addWard:"Créer le service",needWardFields:"Saisissez un code et un nom de service.",codeHint:"Majuscules, chiffres, trait d'union ou soulignement ; 32 caractères au plus.",until:"Fin du droit (facultatif)",badUntil:"La fin doit être dans le futur.",bedSection:"Nouveau lit",grantSection:"Droit du personnel sur le service",privilege:"Droit sur le service",needStaff:"Saisissez un identifiant de compte valide.",grant:"Accorder le droit sur le service",
-  idle:"Aucune modification envoyée.",saving:"Envoi",done:"Acceptée par le service.",exists:"Ce droit est déjà accordé. Rien n'a été modifié.",signin:"Connexion hospitalière requise.",denied:"Votre rôle ne permet pas de gérer ce service.",conflict:"Refusé : l'enregistrement est en conflit avec l'état actuel.",invalid:"Vérifiez les valeurs saisies.",unavailable:"Service indisponible. Rien n'a été modifié."}
+ en:{
+  title:"Ward administration & staff float-pass registry",
+  needWard:"Select a ward first.",
+  code:"New bed code",
+  room:"Room / Bay",
+  needCode:"Enter a bed code.",
+  create:"Create bed",
+  staff:"Staff account ID",
+  staffName:"Staff display name (optional)",
+  staffHint:"The account identifier from your identity administrator.",
+  newWard:"New ward",
+  wardCode:"Ward code",
+  wardName:"Ward name",
+  wardSpecialty:"Specialty",
+  wardFloor:"Floor / Level",
+  wardWing:"Wing / Block",
+  addWard:"Create ward",
+  needWardFields:"Enter a ward code and a ward name.",
+  codeHint:"Capital letters, digits, hyphen or underscore; 32 characters at most.",
+  until:"Access expires (optional — leave blank for permanent)",
+  badUntil:"The end time must be in the future.",
+  bedSection:"Add bed to selected ward",
+  grantSection:"Grant ward privilege or cross-ward float pass",
+  privilege:"Ward privilege",
+  needStaff:"Enter a valid staff account ID.",
+  grant:"Grant ward access",
+  registryTitle:"Authorized ward staff & cross-ward float passes",
+  noGrants:"No specific ward grants recorded for this unit yet.",
+  permanent:"Permanent (home ward)",
+  revoke:"Revoke",
+  readOnlyNotice:"Read-only view: creating wards, adding beds, and granting or revoking nurse float passes requires Ward Manager or Nursing Supervisor authority.",
+  colStaff:"Staff member",
+  colScope:"Role / Scope",
+  colPrivilege:"Privilege",
+  colExpiry:"Validity",
+  colAction:"Action",
+  idle:"No change submitted.",
+  saving:"Submitting…",
+  done:"Saved and authorized by the ward service.",
+  revoked:"Ward access grant revoked.",
+  exists:"This privilege is already granted. Nothing was changed.",
+  signin:"Hospital sign-in required.",
+  denied:"Your role cannot manage this ward.",
+  conflict:"Refused: the record is in conflict with the current state.",
+  invalid:"Check the entered values.",
+  unavailable:"Ward service unavailable. Nothing was changed.",
+  priv_ADMIT:"Admit patients",
+  priv_TRANSFER:"Transfer beds",
+  priv_DISCHARGE:"Authorize discharge",
+  priv_FLOAT_ACCESS:"Cross-ward float nurse pass",
+ },
+ fr:{
+  title:"Administration du service et registre des accès flottants",
+  needWard:"Sélectionnez d'abord un service.",
+  code:"Code du nouveau lit",
+  room:"Chambre / Secteur",
+  needCode:"Saisissez un code de lit.",
+  create:"Créer le lit",
+  staff:"Identifiant du compte du personnel",
+  staffName:"Nom du personnel (facultatif)",
+  staffHint:"L'identifiant de compte fourni par votre administrateur des identités.",
+  newWard:"Nouveau service",
+  wardCode:"Code du service",
+  wardName:"Nom du service",
+  wardSpecialty:"Spécialité",
+  wardFloor:"Étage / Niveau",
+  wardWing:"Aile / Bâtiment",
+  addWard:"Créer le service",
+  needWardFields:"Saisissez un code et un nom de service.",
+  codeHint:"Majuscules, chiffres, trait d'union ou soulignement ; 32 caractères au plus.",
+  until:"Fin d'accès (facultatif — laisser vide pour permanent)",
+  badUntil:"La fin doit être dans le futur.",
+  bedSection:"Ajouter un lit au service sélectionné",
+  grantSection:"Accorder un droit de service ou un laissez-passer flottant",
+  privilege:"Droit sur le service",
+  needStaff:"Saisissez un identifiant de compte valide.",
+  grant:"Accorder l'accès",
+  registryTitle:"Personnel autorisé et laissez-passer inter-services",
+  noGrants:"Aucun accès spécifique enregistré pour ce service.",
+  permanent:"Permanent (service d'affectation)",
+  revoke:"Révoquer",
+  readOnlyNotice:"Lecture seule : la création de services/lits et la gestion des laissez-passer inter-services sont réservées au responsable de service ou cadre infirmier.",
+  colStaff:"Personnel",
+  colScope:"Rôle / Périmètre",
+  colPrivilege:"Droit",
+  colExpiry:"Validité",
+  colAction:"Action",
+  idle:"Aucune modification envoyée.",
+  saving:"Envoi…",
+  done:"Enregistré et autorisé par le service.",
+  revoked:"Accès au service révoqué.",
+  exists:"Ce droit est déjà accordé. Rien n'a été modifié.",
+  signin:"Connexion hospitalière requise.",
+  denied:"Votre rôle ne permet pas de gérer ce service.",
+  conflict:"Refusé : l'enregistrement est en conflit avec l'état actuel.",
+  invalid:"Vérifiez les valeurs saisies.",
+  unavailable:"Service indisponible. Rien n'a été modifié.",
+  priv_ADMIT:"Admission patients",
+  priv_TRANSFER:"Transfert de lits",
+  priv_DISCHARGE:"Autorisation de sortie",
+  priv_FLOAT_ACCESS:"Laissez-passer infirmier flottant",
+ },
 } as const;
+
 const failure=(status:number):Phase=>status===401?"signin":status===403||status===404?"denied":status===409?"conflict":status===400||status===422?"invalid":"unavailable";
 
 export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;onChanged:()=>Promise<void>}){
  const t=dict[lang];
- const [code,setCode]=useState(""),[staff,setStaff]=useState(""),[privilege,setPrivilege]=useState<typeof PRIVILEGES[number]>("ADMIT");
- const [wardCode,setWardCode]=useState(""),[wardName,setWardName]=useState(""),[until,setUntil]=useState("");
+ const [code,setCode]=useState(""),[room,setRoom]=useState("Bay A");
+ const [staff,setStaff]=useState(""),[staffName,setStaffName]=useState(""),[privilege,setPrivilege]=useState<typeof PRIVILEGES[number]>("FLOAT_ACCESS");
+ const [wardCode,setWardCode]=useState(""),[wardName,setWardName]=useState(""),[wardSpecialty,setWardSpecialty]=useState<typeof SPECIALTIES[number]>("MEDICINE"),[wardFloor,setWardFloor]=useState("Floor 2"),[wardWing,setWardWing]=useState("East Wing");
+ const [until,setUntil]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[created,setCreated]=useState("");
+ const [grants,setGrants]=useState<StaffGrant[]>([]);
+ const [canManage,setCanManage]=useState<boolean|null>(null);
+
+ const loadGrants=useCallback(async()=>{
+  if(!ward){setGrants([]);return;}
+  try{
+   const r=await fetch("/api/clinical/adt/wards/"+ward+"/staff-grants",{method:"GET",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+   if(r.ok){
+    const data=await r.json() as {canManage?:boolean;grants?:StaffGrant[]};
+    setCanManage(Boolean(data.canManage));
+    setGrants(Array.isArray(data.grants)?data.grants:[]);
+   }else if(r.status===403){
+    setCanManage(false);
+    setGrants([]);
+   }
+  }catch{/* keep prior state */}
+ },[ward]);
+
+ useEffect(()=>{void loadGrants();},[loadGrants]);
+
  const busy=phase==="saving";
  const CODE=/^[A-Z0-9][A-Z0-9_-]{0,31}$/;
  const wardWhy=CODE.test(wardCode)&&wardName.trim()?"":t.needWardFields;
  const createWhy=!ward?t.needWard:CODE.test(code)?"":t.needCode;
  const grantWhy=!ward?t.needWard:!uuid.test(staff)?t.needStaff:until&&!(Date.parse(until)>Date.now())?t.badUntil:"";
+
+ const privLabel=(p:string)=>{
+  const k=`priv_${p}` as keyof typeof t;
+  return k in t?String(t[k]):stateLabel(p,lang);
+ };
+
  const createWard=async()=>{
   if(busy||wardWhy)return;setPhase("saving");
-  const r=await bff<{wardId:string}>("beds","POST","ward",{body:{code:wardCode,name:wardName.trim()}});
+  const r=await bff<{wardId:string}>("beds","POST","ward",{body:{code:wardCode,name:wardName.trim(),specialty:wardSpecialty,floor:wardFloor.trim()||"Floor 2",wing:wardWing.trim()||"Central Wing"}});
   if(!r.ok){setPhase(failure(r.status));return;}
   setWardCode("");setWardName("");setPhase("done");await onChanged();
  };
+
  const create=async()=>{
   if(busy||createWhy)return;setPhase("saving");
-  const r=await bff<{bedId:string}>("beds","POST","bed/"+ward,{body:{code}});
+  const r=await bff<{bedId:string}>("beds","POST","bed/"+ward,{body:{code,room:room.trim()||"Main Bay"}});
   if(!r.ok){setPhase(failure(r.status));return;}
   setCreated(r.data.bedId);setCode("");setPhase("done");await onChanged();
  };
+
  const grant=async()=>{
   if(busy||grantWhy)return;setPhase("saving");
   try{
+   const payload:Record<string,string>={staffId:staff.toLowerCase(),privilege};
+   if(until)payload.validUntil=new Date(until).toISOString();
+   if(staffName.trim())payload.staffName=staffName.trim();
    const r=await fetch("/api/clinical/adt/wards/"+ward+"/staff-grants",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({staffId:staff.toLowerCase(),privilege,...(until?{validUntil:new Date(until).toISOString()}:{})})});
-   setPhase(r.status===200?"done":r.status===409?"exists":failure(r.status));
+    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(payload)});
+   const nextPhase=r.status===200?"done":r.status===409?"exists":failure(r.status);
+   setPhase(nextPhase);
+   if(r.status===200){setStaff("");setStaffName("");setUntil("");await loadGrants();}
   }catch{setPhase("unavailable");}
  };
- return <section className={styles.panel} aria-label={t.title}><h2>{t.title}</h2>
-  <RequiredNote lang={lang}/>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void createWard();}}>
-   <FormSection legend={t.newWard} columns={2}>
-    <Field label={t.wardCode} lang={lang} required hint={t.codeHint}><input id="wa-ward-code" value={wardCode} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setWardCode(e.target.value.toUpperCase())}/></Field>
-    <Field label={t.wardName} lang={lang} required><input id="wa-ward-name" value={wardName} maxLength={120} autoComplete="off" onChange={e=>setWardName(e.target.value)}/></Field>
-   </FormSection>
-   <div className={styles.actions}><button className={act.secondary+" button"} type="submit" disabled={busy||Boolean(wardWhy)} aria-describedby={wardWhy?"wa-ward-why":undefined}><Building2 aria-hidden="true"/>{t.addWard}</button></div>
-   {wardWhy&&<small id="wa-ward-why">{wardWhy}</small>}
-  </form>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void create();}}>
-   <FormSection legend={t.bedSection} columns={2}>
-    <Field label={t.code} lang={lang} required hint={t.codeHint}><input id="wa-code" value={code} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value.toUpperCase())}/></Field>
-   </FormSection>
-   <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>
-   {createWhy&&<small id="wa-create-why">{createWhy}</small>}
-  </form>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void grant();}}>
-   <FormSection legend={t.grantSection} columns={2}>
-    <StaffPicker id="wa-staff" label={t.staff} lang={lang} required hint={t.staffHint} value={staff} onChange={v=>setStaff(v.trim())}/>
-    <Field label={t.privilege} lang={lang} required><select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p} value={p}>{stateLabel(p,lang)}</option>)}</select></Field>
-    <Field label={t.until} lang={lang}><FacilityDateTimeInput id="wa-until" lang={lang} value={until} onChange={setUntil}/></Field>
-   </FormSection>
-   <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(grantWhy)} aria-describedby={grantWhy?"wa-grant-why":undefined}><UserCheck aria-hidden="true"/>{t.grant}</button></div>
-   {grantWhy&&<small id="wa-grant-why">{grantWhy}</small>}
-  </form>
+
+ const revoke=async(grantId:string)=>{
+  if(busy||!ward)return;setPhase("saving");
+  try{
+   const r=await fetch("/api/clinical/adt/wards/"+ward+"/staff-grants",{method:"DELETE",credentials:"same-origin",cache:"no-store",redirect:"error",
+    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({grantId})});
+   setPhase(r.status===200?"revoked":failure(r.status));
+   if(r.status===200)await loadGrants();
+  }catch{setPhase("unavailable");}
+ };
+
+ return <section className={styles.panel} aria-label={t.title}>
+  <div className={bb.barHeader}>
+   <h2><ShieldCheck size={18} aria-hidden="true" style={{verticalAlign:"text-bottom",marginInlineEnd:8}}/>{t.title}</h2>
+  </div>
+
+  {/* Active Ward Staff & Cross-Ward Float-Pass Registry (visible to authorized ward readers; revocable only by bed:manage) */}
+  {ward&&<div className={bb.grantsBlock}>
+   <h3 className={bb.subHeading}>{t.registryTitle}</h3>
+   {!grants.length?<p className={styles.muted} role="status">{t.noGrants}</p>:<div className={styles.tableWrap}>
+    <table className={styles.table}>
+     <thead>
+      <tr>
+       <th>{t.colStaff}</th>
+       <th>{t.colScope}</th>
+       <th>{t.colPrivilege}</th>
+       <th>{t.colExpiry}</th>
+       {canManage&&<th>{t.colAction}</th>}
+      </tr>
+     </thead>
+     <tbody>
+      {grants.map(g=><tr key={g.grantId}>
+       <td><strong>{g.staffName}</strong><br/><small className={styles.muted}>{g.staffId.slice(0,8)}</small></td>
+       <td>{g.roleLabel}</td>
+       <td>{privLabel(g.privilege)}</td>
+       <td>{g.validUntil?showTime(g.validUntil):t.permanent}</td>
+       {canManage&&<td>
+        <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>void revoke(g.grantId)}>
+         <Trash2 size={14} aria-hidden="true"/>{t.revoke}
+        </button>
+       </td>}
+      </tr>)}
+     </tbody>
+    </table>
+   </div>}
+  </div>}
+
+  {canManage===false?<p className={bb.readOnlyGuard} role="note">
+   <Lock size={16} aria-hidden="true"/>
+   <span>{t.readOnlyNotice}</span>
+  </p>:<>
+   <RequiredNote lang={lang}/>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void grant();}}>
+    <FormSection legend={t.grantSection} columns={2}>
+     <StaffPicker id="wa-staff" label={t.staff} lang={lang} required hint={t.staffHint} value={staff} onChange={v=>setStaff(v.trim())}/>
+     <Field label={t.staffName} lang={lang}><input id="wa-staff-name" value={staffName} maxLength={120} autoComplete="off" onChange={e=>setStaffName(e.target.value)} placeholder="e.g. Clarisse Ndongo (RN)"/></Field>
+     <Field label={t.privilege} lang={lang} required><select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p} value={p}>{privLabel(p)}</option>)}</select></Field>
+     <Field label={t.until} lang={lang}><FacilityDateTimeInput id="wa-until" lang={lang} value={until} onChange={setUntil}/></Field>
+    </FormSection>
+    <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(grantWhy)} aria-describedby={grantWhy?"wa-grant-why":undefined}><UserCheck aria-hidden="true"/>{t.grant}</button></div>
+    {grantWhy&&<small id="wa-grant-why">{grantWhy}</small>}
+   </form>
+
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void create();}}>
+    <FormSection legend={t.bedSection} columns={2}>
+     <Field label={t.code} lang={lang} required hint={t.codeHint}><input id="wa-code" value={code} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="e.g. A-109"/></Field>
+     <Field label={t.room} lang={lang}><input id="wa-room" value={room} maxLength={60} autoComplete="off" onChange={e=>setRoom(e.target.value)} placeholder="Bay A / Side Room 3"/></Field>
+    </FormSection>
+    <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>
+    {createWhy&&<small id="wa-create-why">{createWhy}</small>}
+   </form>
+
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void createWard();}}>
+    <FormSection legend={t.newWard} columns={2}>
+     <Field label={t.wardCode} lang={lang} required hint={t.codeHint}><input id="wa-ward-code" value={wardCode} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setWardCode(e.target.value.toUpperCase())} placeholder="e.g. ORTH-1"/></Field>
+     <Field label={t.wardName} lang={lang} required><input id="wa-ward-name" value={wardName} maxLength={120} autoComplete="off" onChange={e=>setWardName(e.target.value)} placeholder="e.g. Orthopaedics Ward"/></Field>
+     <Field label={t.wardSpecialty} lang={lang}><select id="wa-ward-spec" value={wardSpecialty} onChange={e=>setWardSpecialty(e.target.value as typeof SPECIALTIES[number])}>{SPECIALTIES.map(sp=><option key={sp} value={sp}>{sp}</option>)}</select></Field>
+     <Field label={t.wardFloor} lang={lang}><input id="wa-ward-floor" value={wardFloor} maxLength={40} onChange={e=>setWardFloor(e.target.value)}/></Field>
+     <Field label={t.wardWing} lang={lang}><input id="wa-ward-wing" value={wardWing} maxLength={60} onChange={e=>setWardWing(e.target.value)}/></Field>
+    </FormSection>
+    <div className={styles.actions}><button className={act.secondary+" button"} type="submit" disabled={busy||Boolean(wardWhy)} aria-describedby={wardWhy?"wa-ward-why":undefined}><Building2 aria-hidden="true"/>{t.addWard}</button></div>
+    {wardWhy&&<small id="wa-ward-why">{wardWhy}</small>}
+   </form>
+  </>}
+
   <div role="status" aria-live="polite" data-ward-admin-status={phase}>{t[phase]}{created&&phase==="done"&&<span data-created-bed={created}/>}</div>
  </section>;
 }

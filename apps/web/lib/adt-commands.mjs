@@ -24,7 +24,7 @@ const OPERATIONS=new Map([
  ["encounter.submit_discharge_plan",{keys:["plan"],valid:i=>printable(i.plan,4096),capabilities:[]}],
  ["encounter.authorize_discharge",{keys:["authority"],valid:i=>printable(i.authority,256),capabilities:["encounter.discharge.authorize"]}]
 ]);
-const PRIVILEGES=new Set(["ADMIT","TRANSFER","DISCHARGE"]);
+const PRIVILEGES=new Set(["ADMIT","TRANSFER","DISCHARGE","FLOAT_ACCESS"]);
 const INSTANT=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;
 
 /** Origin, CSRF and media type, before the body is read or any upstream is called. Returns a refusal or null. */
@@ -79,6 +79,17 @@ export async function writeAdtEncounterCommand(request,patientId,encounterId,opt
  return ok({patientId,encounterId,facilityId:scope.staff.facilityId,operation:v.operation,revision:b.revision,replay:b.replay});
 }
 
+export async function readWardPrivilegeGrants(request,wardId,options={}){
+ if(!canonical(wardId))return reject(400,"invalid_request");
+ const scope=await admission(request,{...options,capability:"bed:read"});
+ if(scope.error)return scope.error;
+ const canManage=Array.isArray(scope.staff?.capabilities)&&scope.staff.capabilities.includes("bed:manage");
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/adt/wards/"+wardId+"/staff-grants",scope.staff.bearer,scope.fetcher,{method:"GET",maxBytes:65536});
+ if(r.status!==200)return upstreamRefusal(r,"ward_grant_unavailable");
+ const grants=Array.isArray(r.body?.grants)?r.body.grants:[];
+ return ok({wardId,facilityId:scope.staff.facilityId,canManage,grants});
+}
+
 export async function writeWardPrivilegeGrant(request,wardId,options={}){
  const env=options.env??process.env;
  if(!canonical(wardId))return reject(400,"invalid_request");
@@ -87,15 +98,38 @@ export async function writeWardPrivilegeGrant(request,wardId,options={}){
  const v=await readObject(request);
  if(!v)return reject(400,"invalid_request");
  const keys=Object.keys(v);
- if(!keys.includes("staffId")||!keys.includes("privilege")||!keys.every(k=>["staffId","privilege","validUntil"].includes(k))||
+ if(!keys.includes("staffId")||!keys.includes("privilege")||!keys.every(k=>["staffId","privilege","validUntil","staffName","roleLabel"].includes(k))||
     !canonical(v.staffId)||!PRIVILEGES.has(v.privilege))return reject(400,"invalid_request");
  if("validUntil" in v&&(typeof v.validUntil!=="string"||!INSTANT.test(v.validUntil)||!Number.isFinite(Date.parse(v.validUntil))))return reject(400,"invalid_request");
+ if("staffName" in v&&!printable(v.staffName,120))return reject(400,"invalid_request");
+ if("roleLabel" in v&&!printable(v.roleLabel,120))return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"bed:manage"});
  if(scope.error)return scope.error;
- const body={staffId:v.staffId,privilege:v.privilege,...("validUntil" in v?{validUntil:v.validUntil}:{})};
+ const body={
+  staffId:v.staffId,
+  privilege:v.privilege,
+  ...("validUntil" in v?{validUntil:v.validUntil}:{}),
+  ...("staffName" in v?{staffName:v.staffName.trim()}:{}),
+  ...("roleLabel" in v?{roleLabel:v.roleLabel.trim()}:{}),
+ };
  const r=await safeFetch(scope.origin,"/api/v1/clinical/adt/wards/"+wardId+"/staff-grants",scope.staff.bearer,scope.fetcher,
   {method:"POST",body,maxBytes:1024,acceptStatuses:[201],passthroughStatuses:[409,422]});
  if(r.status!==200)return upstreamRefusal(r,"ward_grant_unavailable");
  if(!exactKeys(r.body,["grantId"])||!validUuid(r.body.grantId))return reject(503,"invalid_source_record");
  return ok({wardId,grantId:r.body.grantId,facilityId:scope.staff.facilityId});
+}
+
+export async function revokeWardPrivilegeGrant(request,wardId,options={}){
+ const env=options.env??process.env;
+ if(!canonical(wardId))return reject(400,"invalid_request");
+ const refused=refuseBrowser(request,env);
+ if(refused)return refused;
+ const v=await readObject(request);
+ if(!v||!exactKeys(v,["grantId"])||!canonical(v.grantId))return reject(400,"invalid_request");
+ const scope=await admission(request,{...options,capability:"bed:manage"});
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/adt/wards/"+wardId+"/staff-grants/"+v.grantId+"/revoke",scope.staff.bearer,scope.fetcher,
+  {method:"POST",body:{grantId:v.grantId},maxBytes:1024,passthroughStatuses:[404,409]});
+ if(r.status!==200)return upstreamRefusal(r,"ward_grant_unavailable");
+ return ok({wardId,grantId:v.grantId,revoked:true,facilityId:scope.staff.facilityId});
 }

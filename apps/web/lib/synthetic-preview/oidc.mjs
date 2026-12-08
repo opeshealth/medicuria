@@ -49,9 +49,9 @@ const CLINICAL_DOCTOR = [
   "lab:read", "lab:order", "lab:critical_ack",
   "imaging:read", "imaging:order",
 ];
-const CLINICAL_NURSE = [
+const CLINICAL_WARD_NURSE = [
   "patient:read", "patient:view", "patient:search", "facility:view",
-  "encounter.read", "bed:read", "bed:manage", "adt:read",
+  "encounter.read", "encounter.write", "bed:read", "adt:read",
   "triage:read", "triage:queue", "triage:prioritize",
   "note.read", "note.write",
   "observation.read", "observation.write", "observation:alert_read", "observation:alert_ack", "observation:alert_acknowledge", "observation:alert_act", "observation:alert_escalate",
@@ -59,6 +59,17 @@ const CLINICAL_NURSE = [
   "medication:read", "medication:administer", "medication:check", "medication:witness", "medication:dose",
   "nursing_read", "nursing_write", "nursing_verify", "nursing_handover",
   "lab:read", "imaging:read",
+];
+const CLINICAL_WARD_MANAGER = [
+  ...CLINICAL_WARD_NURSE,
+  "bed:manage",
+  "encounter.admission.approve",
+  "encounter.transfer.accept",
+  "encounter.discharge.authorize",
+];
+const CLINICAL_WARD_CLERK = [
+  "patient:read", "patient:view", "patient:search", "patient:register", "patient:update", "facility:view",
+  "encounter.read", "encounter.write", "bed:read", "adt:read", "adt:admit",
 ];
 const CLINICAL_TRIAGE = [
   "patient:read", "patient:view", "patient:search", "patient:register", "facility:view",
@@ -88,7 +99,7 @@ function grantsForPersona(persona, roleId) {
   const baseHr = ["m24:attendance_self", "m24:roster_read"];
 
   const allServices = {
-    clinical: CLINICAL_DOCTOR,
+    clinical: [...CLINICAL_DOCTOR, "bed:manage"],
     scheduling: ["m02:read", "m02:write", "m02:checkin"],
     referrals: ["m16:read", "m16:write", "m16:handover"],
     pharmacy: ["pharmacy.read", "pharmacy.dispense", "pharmacy.verify", "pharmacy.stock", "medication:dispense"],
@@ -154,11 +165,35 @@ function grantsForPersona(persona, roleId) {
     };
   }
 
-  if (persona === "wardnurse" || persona === "wardmanager" || persona === "marwitness" || persona === "transfusionnurse" || persona === "transfusionphysician") {
+  if (persona === "wardmanager") {
     return {
-      clinical: CLINICAL_NURSE,
+      clinical: CLINICAL_WARD_MANAGER,
+      scheduling: ["m02:read"],
+      referrals: ["m16:read"],
       operations: [...baseOps, "m15:read", "m15:issue", "m15:transfuse", "m25:read", "m31:read"],
       nutrition: ["m26:read", "m26:delivery_read"],
+      hr: [...baseHr, "m24:roster_manage"],
+    };
+  }
+
+  if (persona === "wardnurse" || persona === "marwitness" || persona === "transfusionnurse" || persona === "transfusionphysician") {
+    return {
+      clinical: CLINICAL_WARD_NURSE,
+      scheduling: ["m02:read"],
+      referrals: ["m16:read"],
+      operations: [...baseOps, "m15:read", "m15:issue", "m15:transfuse", "m25:read", "m31:read"],
+      nutrition: ["m26:read", "m26:delivery_read"],
+      hr: baseHr,
+    };
+  }
+
+  if (persona === "wardclerk") {
+    return {
+      clinical: CLINICAL_WARD_CLERK,
+      scheduling: ["m02:read", "m02:write", "m02:checkin"],
+      referrals: ["m16:read"],
+      operations: [...baseOps, "m19:read", "m25:read", "m31:read"],
+      insurance: ["m20:read"],
       hr: baseHr,
     };
   }
@@ -197,7 +232,7 @@ function grantsForPersona(persona, roleId) {
     };
   }
 
-  if (persona === "registrar" || persona === "identityadmin" || persona === "wardclerk" || persona === "admissionapprover") {
+  if (persona === "registrar" || persona === "identityadmin" || persona === "admissionapprover") {
     return {
       clinical: CLINICAL_RECEPTION,
       scheduling: ["m02:read", "m02:write", "m02:checkin"],

@@ -12,6 +12,7 @@ import {
   getSyntheticJwks,
   handleSyntheticTokenPost,
 } from "./oidc.mjs";
+import {handleWardGet, handleWardPost} from "./ward-state.mjs";
 
 const nowIso = (offsetMin = 0) => new Date(Date.now() + offsetMin * 60000).toISOString().replace(/\.\d{3}Z$/, "Z");
 const dayOffset = (days = 0) => {
@@ -468,61 +469,9 @@ function handleClinical(path, url, method, claims) {
     return jsonRes({items, truncated: false});
   }
 
-  // 4. Beds, Wards, Census, Throughput, Encounters (M04)
-  if (path === "/api/v1/clinical/wards/occupancy" || path === "/api/v1/clinical/adt/census") {
-    return jsonRes({
-      wards: [
-        {wardId: W.medA, ward: "MED-A", name: "Internal Medicine Ward A", bedsInService: 24, bedsOutOfService: 1, occupied: 20, free: 4, occupancyPercent: 83.3},
-        {wardId: W.surgB, ward: "SURG-B", name: "Surgical Ward B", bedsInService: 20, bedsOutOfService: 0, occupied: 16, free: 4, occupancyPercent: 80.0},
-        {wardId: W.icu, ward: "ICU", name: "Intensive Care Unit", bedsInService: 8, bedsOutOfService: 0, occupied: 7, free: 1, occupancyPercent: 87.5},
-        {wardId: W.mat, ward: "MAT-1", name: "Maternity & Postnatal", bedsInService: 18, bedsOutOfService: 0, occupied: 13, free: 5, occupancyPercent: 72.2},
-      ],
-    });
-  }
-  if (path.startsWith("/api/v1/clinical/adt/throughput/")) {
-    return jsonRes({facility: {admissions: 14, discharged: 11, deceased: 0, transfersOut: 2}});
-  }
-  const boardMatch = /^\/api\/v1\/clinical\/wards\/([0-9a-f-]{36})\/beds$/i.exec(path);
-  if (boardMatch) {
-    const wid = boardMatch[1].toLowerCase();
-    if (wid === W.icu) {
-      return jsonRes({
-        beds: [
-          {bedId: "b0000001-6666-4666-8666-000000000001", bed: "ICU-01", status: "OCCUPIED", patientId: P.chidi, encounterId: E.mariama, assignedAt: nowIso(-2400)},
-          {bedId: "b0000002-6666-4666-8666-000000000002", bed: "ICU-02", status: "OCCUPIED", patientId: P.jean, encounterId: E.jean, assignedAt: nowIso(-4300)},
-          {bedId: "b0000003-6666-4666-8666-000000000003", bed: "ICU-03", status: "AVAILABLE", patientId: null, encounterId: null, assignedAt: null},
-        ],
-      });
-    }
-    return jsonRes({
-      beds: [
-        {bedId: "b1000001-6666-4666-8666-000000000001", bed: "A-104", status: "OCCUPIED", patientId: P.amadou, encounterId: E.amadou, assignedAt: nowIso(-2900)},
-        {bedId: "b1000002-6666-4666-8666-000000000002", bed: "A-105", status: "CLEANING", patientId: null, encounterId: null, assignedAt: null},
-        {bedId: "b1000003-6666-4666-8666-000000000003", bed: "A-106", status: "AVAILABLE", patientId: null, encounterId: null, assignedAt: null},
-        {bedId: "b1000004-6666-4666-8666-000000000004", bed: "A-107", status: "OCCUPIED", patientId: P.aminata, encounterId: E.aminata, assignedAt: nowIso(-1500)},
-        {bedId: "b1000005-6666-4666-8666-000000000005", bed: "A-108", status: "OCCUPIED", patientId: P.kwame, encounterId: E.kwame, assignedAt: nowIso(-180)},
-        {bedId: "b1000006-6666-4666-8666-000000000006", bed: "A-109", status: "AVAILABLE", patientId: null, encounterId: null, assignedAt: null},
-      ],
-    });
-  }
-  const placementMatch = /^\/api\/v1\/clinical\/encounters\/([0-9a-f-]{36})\/bed$/i.exec(path);
-  if (placementMatch) {
-    const place = PLACEMENTS[placementMatch[1].toLowerCase()];
-    return jsonRes(place || {ward: null, bed: null, assignedAt: null});
-  }
-  if (path === "/api/v1/clinical/encounters/worklist") {
-    const allItems = [
-      {patientId: P.jean, encounterId: E.jean, stage: "ACTIVE", revision: 1, startedAt: nowIso(-4300), updatedAt: nowIso(-20)},
-      {patientId: P.amadou, encounterId: E.amadou, stage: "ACTIVE", revision: 1, startedAt: nowIso(-2900), updatedAt: nowIso(-35)},
-      {patientId: P.aminata, encounterId: E.aminata, stage: "DISCHARGE_PLANNED", revision: 1, startedAt: nowIso(-1500), updatedAt: nowIso(-55)},
-      {patientId: P.fatoumata, encounterId: E.fatoumata, stage: "ACTIVE", revision: 1, startedAt: nowIso(-620), updatedAt: nowIso(-15)},
-      {patientId: P.kwame, encounterId: E.kwame, stage: "ACTIVE", revision: 1, startedAt: nowIso(-180), updatedAt: nowIso(-10)},
-      {patientId: P.mariama, encounterId: E.mariama, stage: "ACTIVE", revision: 1, startedAt: nowIso(-80), updatedAt: nowIso(-5)},
-    ];
-    const patientFilter = (url.searchParams.get("patient") || "").trim().toLowerCase();
-    const items = patientFilter ? allItems.filter(x => x.patientId.toLowerCase() === patientFilter) : allItems;
-    return jsonRes({items});
-  }
+  // 4. Beds, Wards, Census, Throughput, LOS, Outcomes, Rounds, Staff Grants, Encounters (M04)
+  const wardGetRes = handleWardGet(path, url, claims, jsonRes);
+  if (wardGetRes) return wardGetRes;
 
   // 5. Allergies (M07)
   const allergyMatch = /^\/api\/v1\/clinical\/(?:allergies\/)?(?:summary\/)?([0-9a-f-]{36})/i.exec(path) ||
@@ -643,25 +592,7 @@ function handleClinical(path, url, method, claims) {
     });
   }
 
-  // 9. Nursing (M10)
-  if (path.startsWith("/api/v1/clinical/nursing/")) {
-    if (path.includes("handovers")) {
-      return jsonRes({
-        handovers: [
-          {handoverId: "f3000001-bbbb-4bbb-8bbb-000000000001", patientId: P.jean, encounterId: E.jean, status: "SUBMITTED", submittedAt: nowIso(-25), situation: "Oxygen weaned from 6L to 4L; repeat ABG due at 14:00", outstandingTaskIds: ["t1", "t2"]},
-          {handoverId: "f3000002-bbbb-4bbb-8bbb-000000000002", patientId: P.amadou, encounterId: E.amadou, status: "PENDING_ACCEPTANCE", submittedAt: nowIso(-10), situation: "Hypertensive spike responded to IV labetalol; hourly neuro obs", outstandingTaskIds: ["t3"]},
-        ],
-      });
-    }
-    return jsonRes({
-      tasks: [
-        {taskId: "f4000001-bbbb-4bbb-8bbb-000000000001", patientId: P.jean, encounterId: E.jean, description: "Repeat arterial blood gas & SpO2 chart", categoryDisplay: "Vitals / NEWS2", priority: "STAT", status: "DUE", dueAt: nowIso(-20), overdue: true, critical: true, verificationPending: false},
-        {taskId: "f4000002-bbbb-4bbb-8bbb-000000000002", patientId: P.amadou, encounterId: E.amadou, description: "Hourly BP & neurological observation", categoryDisplay: "Monitoring", priority: "URGENT", status: "DUE", dueAt: nowIso(10), overdue: false, critical: true, verificationPending: true},
-        {taskId: "f4000003-bbbb-4bbb-8bbb-000000000003", patientId: P.aminata, encounterId: E.aminata, description: "Discharge education & follow-up checklist", categoryDisplay: "Discharge", priority: "ROUTINE", status: "IN_PROGRESS", dueAt: nowIso(45), overdue: false, critical: false, verificationPending: false},
-        {taskId: "f4000004-bbbb-4bbb-8bbb-000000000004", patientId: P.fatoumata, encounterId: E.fatoumata, description: "Postnatal fundus & lochia check", categoryDisplay: "Maternity", priority: "URGENT", status: "DUE", dueAt: nowIso(20), overdue: false, critical: false, verificationPending: true},
-      ],
-    });
-  }
+  // 9. Nursing (M10) — handled statefully by ward-state.mjs above
 
   // 10. Laboratory (M11)
   if (path.startsWith("/api/v1/clinical/lab/")) {
@@ -2135,6 +2066,10 @@ export async function handleSyntheticFetch(input, init = {}) {
     }
     if (service === "portal") {
       return handlePortal(url.pathname, url, method, parsedBody);
+    }
+    if (service === "clinical") {
+      const wardPostRes = handleWardPost(url.pathname, parsedBody, claims, jsonRes);
+      if (wardPostRes) return wardPostRes;
     }
     if (service === "clinical" && url.pathname === "/api/v1/clinical/patients/search") {
       const qName = String(parsedBody?.legalName || "").trim().toLowerCase();

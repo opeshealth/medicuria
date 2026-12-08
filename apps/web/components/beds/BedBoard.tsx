@@ -1,5 +1,5 @@
 "use client";
-import {Activity,ArrowRightLeft,Ban,BedDouble,BedSingle,Building2,Check,FileText,LayoutGrid,List,LogOut,Pill,Search,UserPlus} from "lucide-react";
+import {Activity,ArrowRightLeft,Ban,BedDouble,BedSingle,Check,ClipboardCheck,Clock,FileText,HeartPulse,LayoutGrid,List,LogOut,Pill,Search,UserPlus} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -11,7 +11,7 @@ import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handof
 import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {ConfirmDialog,PatientBanner,StateMessage,TabList,useConfirmDialog,type TabItem} from "../dashboards/kit";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -19,21 +19,63 @@ import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {projectionNotice,readNotice,type BedProjection} from "../../lib/beds/projection-status";
+import {equipmentInfo,resolveWardInfo} from "../../lib/beds/ward-directory";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {CensusPanel,DispositionPanel} from "./AdtPanel";
 import {WardAdminPanel} from "./WardAdminPanel";
+import {WardRoundsPanel} from "./WardRoundsPanel";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
+
 export type Screen="M04-S04"|"M04-S05";
 type Locale="en"|"fr";
-type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number};
-type Bed={bedId:string;bed:string;status:string;revision:number;assignmentId:string|null;encounterId:string|null;patientId:string|null;assignedAt:string|null};
+type Ward={
+ wardId:string;
+ ward:string;
+ wardNumber?:string;
+ name:string;
+ specialty?:string;
+ floor?:string;
+ wing?:string;
+ roundingHours?:number;
+ bedsInService:number;
+ bedsOutOfService:number;
+ occupied:number;
+ free:number;
+};
+type BedMeta={
+ evs:"CLEAN"|"DIRTY"|"IN_PROGRESS";
+ iso:"NONE"|"CONTACT"|"DROPLET"|"AIRBORNE";
+ cohort:"ANY"|"F"|"M";
+ acuity:"STANDARD"|"HIGH"|"CRITICAL";
+ expectedDischarge:string;
+};
+type Bed={
+ bedId:string;
+ bed:string;
+ room?:string;
+ status:string;
+ revision:number;
+ assignmentId:string|null;
+ encounterId:string|null;
+ patientId:string|null;
+ assignedAt:string|null;
+ equipment?:string[];
+ meta?:Partial<BedMeta>|null;
+ lastRoundAt?:string|null;
+ lastRoundBy?:string|null;
+ nextRoundDueAt?:string|null;
+ lastNews2?:number|null;
+};
+
+const DEFAULT_META:BedMeta={evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""};
+
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M04-S04",en:"Bed board",fr:"Tableau des lits"},
  {id:"M04-S05",en:"Transfer coordination",fr:"Coordination des transferts"}];
 const RELEASE=["DISCHARGED","TRANSFERRED","BED_CHANGE","ASSIGNED_IN_ERROR","DECEASED"] as const;
 const dict={
- en:{language:"Language",wards:"Wards and occupancy",beds:"Beds",select:"Select ward",bed:"Bed",state:"State",occupant:"Occupant",since:"Since",patient:"Patient",chosen:"Selected bed",noBed:"No bed selected. Select a bed in the table above.",needStay:"Choose the patient and the stay.",needFree:"Select a free, in-service bed.",needOccupied:"Select an occupied bed.",needTarget:"Select a free destination bed.",serviceTitle:"Bed service status",free:"Free",
+ en:{language:"Language",wards:"Wards and occupancy",beds:"Beds",select:"Select ward",bed:"Bed",state:"State",occupant:"Occupant",since:"Since",patient:"Patient",chosen:"Selected bed",noBed:"No bed selected. Select a bed in the ward map above.",needStay:"Choose the patient and the stay.",needFree:"Select a free, in-service bed.",needOccupied:"Select an occupied bed.",needTarget:"Select a free destination bed.",serviceTitle:"Bed service status",free:"Free",
   occupied:"Occupied",inService:"In service",outOfService:"Out of service",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
   unavailable:"Bed information could not be loaded.",denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",
   warning:"A bed holds one patient and a stay holds one bed. A transfer moves the patient completely or not at all.",
@@ -41,9 +83,10 @@ const dict={
   takeOut:"Take out of service",putIn:"Return to service",transfer:"Transfer the patient to this bed",transferReason:"Transfer reason",
   pick:"Select a bed first.",noWards:"No wards in your facility.",noBeds:"No beds in this ward.",notCertified:"Bed information is shown as recorded at your hospital.",
   lookup:"Show current bed",found:"Current bed",none:"This stay has no bed at present.",
-  all:"All",dirty:"To clean",isolation:"Isolation",filterLabel:"Filter beds by status",searchBeds:"Search bed or occupant",noMatchingBeds:"No beds match the active filter.",
-  confirmReleaseTitle:"Confirm bed release",confirmReleaseAction:"Release bed",loading:"Loading…",confirmFor:"for",yes:"Confirm",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",discharge:"Discharge",openFor:"Open for this patient"},
- fr:{language:"Langue",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant",since:"Depuis",patient:"Patient",chosen:"Lit sélectionné",noBed:"Aucun lit sélectionné. Choisissez un lit dans le tableau ci-dessus.",needStay:"Choisissez le patient et le séjour.",needFree:"Sélectionnez un lit libre et en service.",needOccupied:"Sélectionnez un lit occupé.",needTarget:"Sélectionnez un lit de destination libre.",serviceTitle:"État de service du lit",free:"Libre",
+  all:"All",dirty:"To clean",isolation:"Isolation",filterLabel:"Filter beds by status",searchBeds:"Search bed, bay or occupant",noMatchingBeds:"No beds match the active filter.",
+  confirmReleaseTitle:"Confirm bed release",confirmReleaseAction:"Release bed",loading:"Loading…",confirmFor:"for",yes:"Confirm",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",discharge:"Discharge",openFor:"Open for this patient",
+  roundsTab:"Ward rounds",floorplan:"Floor plan",table:"Table",roundOverdue:"Round overdue",roundOk:"Rounded",metaSynced:"Cleaning, isolation, cohort, acuity and discharge dates are synced across ward workstations."},
+ fr:{language:"Langue",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant",since:"Depuis",patient:"Patient",chosen:"Lit sélectionné",noBed:"Aucun lit sélectionné. Choisissez un lit dans le plan ci-dessus.",needStay:"Choisissez le patient et le séjour.",needFree:"Sélectionnez un lit libre et en service.",needOccupied:"Sélectionnez un lit occupé.",needTarget:"Sélectionnez un lit de destination libre.",serviceTitle:"État de service du lit",free:"Libre",
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Les informations sur les lits n'ont pas pu être chargées.",denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
   warning:"Un lit accueille un seul patient et un séjour occupe un seul lit. Un transfert déplace le patient entièrement ou pas du tout.",
@@ -51,10 +94,12 @@ const dict={
   takeOut:"Mettre hors service",putIn:"Remettre en service",transfer:"Transférer le patient vers ce lit",transferReason:"Motif du transfert",
   pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service dans votre établissement.",noBeds:"Aucun lit dans ce service.",notCertified:"Les informations de lit sont affichées telles qu'enregistrées dans votre établissement.",
   lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Ce séjour n'a pas de lit pour le moment.",
-  all:"Tous",dirty:"À nettoyer",isolation:"Isolement",filterLabel:"Filtrer les lits par état",searchBeds:"Rechercher un lit ou un occupant",noMatchingBeds:"Aucun lit ne correspond au filtre actif.",
-  confirmReleaseTitle:"Confirmer la libération du lit",confirmReleaseAction:"Libérer le lit",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d'administration",discharge:"Sortie",openFor:"Ouvrir pour ce patient"}
+  all:"Tous",dirty:"À nettoyer",isolation:"Isolement",filterLabel:"Filtrer les lits par état",searchBeds:"Rechercher un lit, secteur ou occupant",noMatchingBeds:"Aucun lit ne correspond au filtre actif.",
+  confirmReleaseTitle:"Confirmer la libération du lit",confirmReleaseAction:"Libérer le lit",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d'administration",discharge:"Sortie",openFor:"Ouvrir pour ce patient",
+  roundsTab:"Tournées",floorplan:"Plan",table:"Tableau",roundOverdue:"Tournée en retard",roundOk:"Visité",metaSynced:"Les repères de nettoyage, d'isolement, de cohorte, d'acuité et de sortie sont synchronisés sur le service."}
 } as const;
 type BedFilter="all"|"free"|"occupied"|"dirty"|"isolation"|"out";
+
 export function BedBoard({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
@@ -65,29 +110,45 @@ export function BedBoard({screen}:{screen:Screen}){
  const [f,setF]=useState({encounter:"",patient:"",releaseReason:"DISCHARGED" as typeof RELEASE[number],transferReason:"BED_CHANGE" as "BED_CHANGE"|"TRANSFERRED"});
  const [bedFilter,setBedFilter]=useState<BedFilter>("all");
  const [bedQuery,setBedQuery]=useState("");
- const [bedView,setBedView]=useState<"grid"|"table">("grid");
- type BedMeta={evs:"CLEAN"|"DIRTY"|"IN_PROGRESS";iso:"NONE"|"CONTACT"|"DROPLET"|"AIRBORNE";cohort:"ANY"|"F"|"M";acuity:"STANDARD"|"HIGH"|"CRITICAL";expectedDischarge:string};
- const BED_META_KEY=(w:string)=>`medicuria.bedboard.meta.v1.${w||"default"}`;
- const readBedMeta=(w:string):Record<string,BedMeta>=>{try{const raw=window.localStorage.getItem(BED_META_KEY(w));return raw?JSON.parse(raw) as Record<string,BedMeta>:{};}catch{return {};}};
+ const [bedView,setBedView]=useState<"grid"|"table"|"rounds">("grid");
  const [evsMeta,setEvsMeta]=useState<Record<string,BedMeta>>({});
- useEffect(()=>{if(ward)setEvsMeta(readBedMeta(ward));},[ward]);
- const metaOf=(id:string)=>evsMeta[id]??{evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""};
- const setMeta=(id:string,patch:Partial<BedMeta>)=>setEvsMeta(m=>{const next={...m,[id]:{...(m[id]??{evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""}),...patch}};try{if(ward)window.localStorage.setItem(BED_META_KEY(ward),JSON.stringify(next));}catch{/* storage disabled */}return next;});
  const [confirmRelease,setConfirmRelease]=useState(false);
  const {ask,dialog}=useConfirmDialog(lang),chosenName=usePatientIdentities(uuid.test(f.patient)?[f.patient]:[]);
- /** Placing or moving a patient is confirmed with the patient's name and the bed. */
+
  const sure=(label:string)=>ask({title:label,message:label+(bed?" ("+t.bed+" "+bed.bed+")":"")+" "+t.confirmFor+" "+patientLabel(chosenName[f.patient],lang)+(lang==="fr"?" ?":"?"),confirmLabel:t.yes,tone:"primary"});
  const current=screens.find(x=>x.id===screen)!;
+
+ const metaOf=(b:Bed):BedMeta=>{
+  const local=evsMeta[b.bedId];
+  return {...DEFAULT_META,...(b.meta??{}),...(local??{})};
+ };
+
+ const setMeta=async(b:Bed,patch:Partial<BedMeta>)=>{
+  const next={...metaOf(b),...patch};
+  setEvsMeta(m=>({...m,[b.bedId]:next}));
+  const r=await bff<{bedId:string;meta:BedMeta}>("beds","POST","bed-meta/"+b.bedId,{body:next});
+  if(r.ok){
+   setBeds(list=>list.map(x=>x.bedId===b.bedId?{...x,meta:r.data.meta??next}:x));
+  }
+ };
+
  const loadBeds=useCallback(async(id:string)=>{
   const r=await bff<{beds:Bed[]}>("beds","GET","board/"+id);
-  if(r.ok){setBeds(r.data.beds);setBed(p=>r.data.beds.find(b=>b.bedId===p?.bedId)||null);}
-  else{setBeds([]);setBed(null);setWard("");setNotice(t.denied+serverMessage(r.error,lang));} // never leave an earlier bed list on screen after a failed read
- },[t.denied]);
+  if(r.ok){
+   setBeds(r.data.beds);
+   setEvsMeta({});
+   setBed(p=>r.data.beds.find(b=>b.bedId===p?.bedId)||null);
+  }else{
+   setBeds([]);setBed(null);setWard("");setNotice(t.denied+serverMessage(r.error,lang));
+  }
+ },[t.denied,lang]);
+
  const load=useCallback(async()=>{
   const r=await bff<{wards:Ward[];asOf?:string;bedProjection?:BedProjection}>("beds","GET","occupancy");
   if(r.ok){const readAt=Date.now();setWards(r.data.wards);setSource({asOf:r.data.asOf,bedProjection:r.data.bedProjection,readAt});setTick(readAt);setState("ready");}
   else{setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);setNotice(serverMessage(r.error,lang));setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
- },[]);
+ },[lang]);
+
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{const id=setInterval(()=>setTick(Date.now()),15000);return()=>clearInterval(id);},[]);
  const refresh=async()=>{await load();if(ward)await loadBeds(ward);};
@@ -95,13 +156,14 @@ export function BedBoard({screen}:{screen:Screen}){
  const at=(d:Date)=>showTime(d,{seconds:true});
  const feed=source&&projectionNotice(source.bedProjection,lang,at),read=source&&readNotice(source.asOf,source.readAt,tick,lang,at);
  const chooseWard=async(id:string)=>{setWard(id);setBed(null);setBeds([]);try{if(id)window.localStorage.setItem("medicuria.nurse.ward",id);}catch{/* private mode */}if(id)await loadBeds(id);};
- // Hydrate URL/in-memory patient+encounter context once on mount (for assignment/transfer or bed highlighting).
+
  const initialPatientRef=useRef<string|null>(null);
  const initialWardRef=useRef<string|null>(null);
  useEffect(()=>{
   const q=new URLSearchParams(window.location.search);
   const qWard=q.get("ward");
   if(qWard&&uuid.test(qWard))initialWardRef.current=qWard.toLowerCase();
+  if(q.get("tab")==="rounds")setBedView("rounds");
   const qPat=q.get("patientId")??q.get("patient");
   const qEnc=q.get("encounterId")??q.get("encounter");
   const ctx=takeEncounterContext();
@@ -109,7 +171,7 @@ export function BedBoard({screen}:{screen:Screen}){
   const enc=qEnc&&uuid.test(qEnc)?qEnc.toLowerCase():ctx?.encounter??"";
   if(pat){initialPatientRef.current=pat;setF(s=>({...s,patient:s.patient||pat,encounter:s.encounter||enc}));}
  },[]);
- // Open the requested ward (?ward=), else saved nurse ward, else first ward with patients, else first ward.
+
  const opened=useRef(false);
  useEffect(()=>{
   if(opened.current||state!=="ready"||!wards.length)return;
@@ -123,16 +185,18 @@ export function BedBoard({screen}:{screen:Screen}){
   setWard(target.wardId);
   void loadBeds(target.wardId);
  },[state,wards,loadBeds]);
- // Auto-select the bed occupied by the handed-off patient once beds load.
+
  useEffect(()=>{
   if(!initialPatientRef.current||!beds.length||bed)return;
   const match=beds.find(b=>b.patientId?.toLowerCase()===initialPatientRef.current);
   if(match){setBed(match);initialPatientRef.current=null;}
  },[beds,bed]);
+
  const who=usePatientIdentities(beds.flatMap(b=>b.patientId?[b.patientId]:[]));
  const bedAllergy=usePatientAllergyStatus(bed?.patientId,lang);
  const occupantOf=(b:Bed)=>b.patientId?patientLabel(who[b.patientId],lang):"—";
  const stateOf=(b:Bed)=>b.status==="OUT_OF_SERVICE"?t.outOfService:b.assignmentId?t.occupied:t.free;
+
  const run=async(route:string,body:object)=>{
   if(busy)return;setBusy(true);setNotice("");
   try{
@@ -141,6 +205,7 @@ export function BedBoard({screen}:{screen:Screen}){
    setNotice(t.success);await load();if(ward)await loadBeds(ward);
   }finally{setBusy(false);}
  };
+
  const stay=uuid.test(f.encounter)&&uuid.test(f.patient);
  const free=!!bed&&!bed.assignmentId&&bed.status==="IN_SERVICE";
  const assignWhy=!free?t.needFree:!stay?t.needStay:"";
@@ -162,13 +227,17 @@ export function BedBoard({screen}:{screen:Screen}){
   const r=await bff<{ward:string;bed:string}>("beds","GET","placement/"+f.encounter.toLowerCase());
   setNotice(r.ok?t.found+": "+r.data.ward+" / "+r.data.bed:r.status===404?t.none:t.denied+serverMessage(r.error,lang));
  };
+
  const activeWard=wards.find(w=>w.wardId===ward);
+ const activeWardInfo=activeWard?resolveWardInfo(activeWard,lang):null;
  const bedKind=(b:Bed):"free"|"occupied"|"out"=>b.status==="OUT_OF_SERVICE"?"out":b.assignmentId?"occupied":"free";
- const dirtyBedsCount=beds.filter(b=>metaOf(b.bedId).evs!=="CLEAN").length;
- const isoBedsCount=beds.filter(b=>metaOf(b.bedId).iso!=="NONE").length;
- const freeCleanCount=beds.filter(b=>bedKind(b)==="free"&&metaOf(b.bedId).evs==="CLEAN").length;
+ const dirtyBedsCount=beds.filter(b=>metaOf(b).evs!=="CLEAN").length;
+ const isoBedsCount=beds.filter(b=>metaOf(b).iso!=="NONE").length;
+ const freeCleanCount=beds.filter(b=>bedKind(b)==="free"&&metaOf(b).evs==="CLEAN").length;
+ const overdueRoundsCount=beds.filter(b=>Boolean(b.patientId&&b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<tick)).length;
  const wardOccPct=activeWard&&activeWard.bedsInService>0?Math.round((activeWard.occupied/activeWard.bedsInService)*100):0;
  const wardPressure=activeWard&&activeWard.bedsInService>0&&activeWard.free===0?"full":wardOccPct>=85?"high":"ok";
+
  const bedTabs:TabItem<BedFilter>[]=[
   {key:"all",label:t.all,count:beds.length},
   {key:"free",label:t.free,count:beds.filter(b=>bedKind(b)==="free").length},
@@ -177,14 +246,28 @@ export function BedBoard({screen}:{screen:Screen}){
   {key:"isolation",label:t.isolation,count:isoBedsCount,urgent:isoBedsCount>0},
   {key:"out",label:t.outOfService,count:beds.filter(b=>bedKind(b)==="out").length,urgent:true}
  ];
+
  const q=bedQuery.trim().toLowerCase();
  const visibleBeds=beds.filter(b=>{
-  if(bedFilter==="dirty"&&metaOf(b.bedId).evs==="CLEAN")return false;
-  else if(bedFilter==="isolation"&&metaOf(b.bedId).iso==="NONE")return false;
+  const m=metaOf(b);
+  if(bedFilter==="dirty"&&m.evs==="CLEAN")return false;
+  else if(bedFilter==="isolation"&&m.iso==="NONE")return false;
   else if((bedFilter==="free"||bedFilter==="occupied"||bedFilter==="out")&&bedKind(b)!==bedFilter)return false;
   if(!q)return true;
-  return b.bed.toLowerCase().includes(q)||occupantOf(b).toLowerCase().includes(q);
+  return b.bed.toLowerCase().includes(q)||(b.room??"").toLowerCase().includes(q)||occupantOf(b).toLowerCase().includes(q);
  });
+
+ // Group visible beds by room/bay for clear spatial floor plan
+ const groupedBays=useMemo(()=>{
+  const map=new Map<string,Bed[]>();
+  for(const b of visibleBeds){
+   const key=b.room?.trim()||(lang==="fr"?"Secteur principal":"Main Bay");
+   const arr=map.get(key);
+   if(arr)arr.push(b);else map.set(key,[b]);
+  }
+  return [...map.entries()];
+ },[visibleBeds,lang]);
+
  const bedsideLink=(target:string,patientId:string,encounterId:string|null,label:ReactNode)=>{
   const q=new URLSearchParams({patientId:patientId.toLowerCase()});
   if(encounterId&&uuid.test(encounterId))q.set("encounterId",encounterId.toLowerCase());
@@ -198,12 +281,13 @@ export function BedBoard({screen}:{screen:Screen}){
    }
   }}>{label}</Link>;
  };
+
  const chosenBed=<>
-  <p role="status">{bed?t.chosen+": "+bed.bed+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
+  <p role="status">{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
   {bed?.patientId&&<>
    <PatientBanner
     name={occupantOf(bed)}
-    location={`${activeWard?activeWard.ward+" · ":""}${t.bed} ${bed.bed}`}
+    location={`${activeWard?`${activeWardInfo?.wardNumber??""} ${activeWard.ward} · `:""}${t.bed} ${bed.bed}`}
     demographics={bed.assignedAt?`${t.since}: ${showTime(bed.assignedAt)}`:undefined}
     allergy={bedAllergy}
     lang={lang}
@@ -216,15 +300,18 @@ export function BedBoard({screen}:{screen:Screen}){
    </nav>
   </>}
  </>;
+
  const stayPickers=(prefix:string)=><>
   <PatientPicker id={prefix+"-pat"} lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/>
   <EncounterPicker id={prefix+"-enc"} lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
  </>;
+
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div><h1>{current[lang]}</h1></div>
    <OutsideShell><label className={styles.lang} htmlFor="bb-lang">{t.language}<select id="bb-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s.id==="M04-S04"?<BedDouble className="icon-md" aria-hidden="true"/>:<ArrowRightLeft className="icon-md" aria-hidden="true"/>}{s[lang]}</Link>)}</nav></OutsideShell>
+
   <h2>{t.wards}</h2>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
@@ -234,20 +321,59 @@ export function BedBoard({screen}:{screen:Screen}){
   {state==="ready"&&feed&&read&&<div aria-live="polite" data-bed-projection-state={feed.state} data-bed-figures-old={read.old}>
    <p className={read.old?styles.warning:styles.notice}>{read.message}</p>
    <p className={feed.warn?styles.warning:styles.notice}>{feed.message}</p></div>}
+
+  {/* Specialty Ward Selector Directory Cards */}
   {state==="ready"&&<div className={styles.panel}>
-   {!wards.length?<p role="status">{t.noWards}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.select}</th><th>{t.inService}</th><th>{t.occupied}</th><th>{t.free}</th><th>{t.outOfService}</th></tr></thead>
-    <tbody>{wards.map(w=><tr key={w.wardId}><td><button className={act.secondary+" button"} type="button" aria-pressed={ward===w.wardId} onClick={()=>void chooseWard(w.wardId)}><Building2 aria-hidden="true"/>{w.ward} — {w.name}</button></td>
-     <td>{w.bedsInService}</td><td>{w.occupied}</td><td>{w.free}</td><td>{w.bedsOutOfService}</td></tr>)}</tbody></table></div>}
+   {!wards.length?<p role="status">{t.noWards}</p>:<div className={bb.wardCardGrid} role="list" aria-label={t.select}>
+    {wards.map(w=>{
+     const info=resolveWardInfo(w,lang);
+     const Icon=info.Icon;
+     const pct=w.bedsInService>0?Math.round((w.occupied/w.bedsInService)*100):0;
+     const pressure=w.bedsInService>0&&w.free===0?"full":pct>=85?"high":"ok";
+     return <button key={w.wardId} type="button" role="listitem" className={bb.wardCard} aria-pressed={ward===w.wardId} onClick={()=>void chooseWard(w.wardId)}>
+      <div className={bb.wardCardTop}>
+       <span className={bb.wardCardIdent}>
+        <span className={bb.wardIconBox} aria-hidden="true"><Icon size={16}/></span>
+        <span>{w.ward}</span>
+        <span className={bb.wardNumber}>{info.wardNumber}</span>
+       </span>
+       <span className={bb.wardOccPct} data-pressure={pressure}>{pct}%</span>
+      </div>
+      <div className={bb.wardCardName}>{w.name}</div>
+      <div className={bb.wardCardLoc}>
+       <span>{info.specialtyLabel}</span>
+       <span aria-hidden="true">·</span>
+       <span>{info.floor}</span>
+       <span aria-hidden="true">·</span>
+       <span>{info.wing}</span>
+      </div>
+      <div className={bb.meter} aria-hidden="true"><span style={{width:`${Math.min(100,pct)}%`}} data-pressure={pressure}/></div>
+      <div className={bb.wardCardCounts}>
+       <span>{w.occupied}/{w.bedsInService} {t.occupied.toLowerCase()}</span>
+       <span aria-hidden="true">·</span>
+       <span>{w.free} {t.free.toLowerCase()}</span>
+       {w.bedsOutOfService>0&&<><span aria-hidden="true">·</span><span>{w.bedsOutOfService} OOS</span></>}
+      </div>
+     </button>;
+    })}
+   </div>}
   </div>}
+
   {ward&&<div className={styles.panel}>
    <div className={bb.barHeader}>
-    <h2>{t.beds}{activeWard?` — ${activeWard.ward}${activeWard.name?" · "+activeWard.name:""}`:""}</h2>
-    <div role="tablist" aria-label={lang==="fr"?"Affichage des lits":"Bed board view"} className={bb.viewSwitch}>
-     <button type="button" role="tab" aria-selected={bedView==="grid"} className={bb.viewBtn} onClick={()=>setBedView("grid")}><LayoutGrid className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Plan":"Floor plan"}</button>
-     <button type="button" role="tab" aria-selected={bedView==="table"} className={bb.viewBtn} onClick={()=>setBedView("table")}><List className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
+    <h2>
+     {activeWardInfo&&<activeWardInfo.Icon size={20} aria-hidden="true" style={{verticalAlign:"text-bottom",marginInlineEnd:8}}/>}
+     {activeWard?`${activeWardInfo?.wardNumber??""} · ${activeWard.ward}${activeWard.name?" — "+activeWard.name:""}`:t.beds}
+    </h2>
+    <div role="tablist" aria-label={lang==="fr"?"Affichage du service":"Ward view"} className={bb.viewSwitch}>
+     <button type="button" role="tab" aria-selected={bedView==="grid"} className={bb.viewBtn} onClick={()=>setBedView("grid")}><LayoutGrid className="icon-sm" aria-hidden="true"/>{t.floorplan}</button>
+     <button type="button" role="tab" aria-selected={bedView==="table"} className={bb.viewBtn} onClick={()=>setBedView("table")}><List className="icon-sm" aria-hidden="true"/>{t.table}</button>
+     {screen==="M04-S04"&&<button type="button" role="tab" aria-selected={bedView==="rounds"} className={bb.viewBtn} onClick={()=>setBedView("rounds")}>
+      <ClipboardCheck className="icon-sm" aria-hidden="true"/>{t.roundsTab}{overdueRoundsCount>0?` (${overdueRoundsCount})`:""}
+     </button>}
     </div>
    </div>
+
    {activeWard&&<dl className={bb.kpiStrip} aria-label={lang==="fr"?"Synthèse de l’unité":"Ward occupancy and turnover summary"}>
     <div className={bb.kpiTile} data-tone={wardPressure==="full"?"urgent":wardPressure==="high"?"warn":undefined}>
      <dt>{lang==="fr"?"Occupation du service":"Ward occupancy"}</dt>
@@ -270,83 +396,115 @@ export function BedBoard({screen}:{screen:Screen}){
      <dd>{isoBedsCount}</dd>
      <span className={bb.kpiSub}>{lang==="fr"?"Précautions actives":"Active precautions"}</span>
     </div>
-   </dl>}
-   {beds.length>0&&<>
-    <TabList tabs={bedTabs} active={bedFilter} onChange={k=>setBedFilter(k as BedFilter)} label={t.filterLabel} idPrefix="bed-status"/>
-    <div className={styles.actions}>
-     <Field label={t.searchBeds} lang={lang}>
-      <input id="bb-search" type="search" value={bedQuery} onChange={e=>setBedQuery(e.target.value)} placeholder={t.searchBeds} autoComplete="off"/>
-     </Field>
+    <div className={bb.kpiTile} data-tone={overdueRoundsCount>0?"urgent":undefined}>
+     <dt>{t.roundsTab}</dt>
+     <dd>{overdueRoundsCount}</dd>
+     <span className={bb.kpiSub}>{lang==="fr"?"Tournées en retard":"Overdue rounds"}</span>
     </div>
-    <p className={styles.muted} role="note">{lang==="fr"?"Les repères de nettoyage, d'isolement, de cohorte et d'acuité sont enregistrés sur ce poste seulement.":"Cleaning, isolation, cohort and acuity marks are saved on this workstation only."}</p>
+   </dl>}
+
+   {bedView==="rounds"&&activeWard?<WardRoundsPanel
+    wardId={activeWard.wardId}
+    wardLabel={`${activeWardInfo?.wardNumber??""} ${activeWard.ward}`}
+    beds={beds}
+    lang={lang}
+    onRoundRecorded={()=>loadBeds(activeWard.wardId)}
+   />:<>
+    {beds.length>0&&<>
+     <TabList tabs={bedTabs} active={bedFilter} onChange={k=>setBedFilter(k as BedFilter)} label={t.filterLabel} idPrefix="bed-status"/>
+     <div className={styles.actions}>
+      <Field label={t.searchBeds} lang={lang}>
+       <input id="bb-search" type="search" value={bedQuery} onChange={e=>setBedQuery(e.target.value)} placeholder={t.searchBeds} autoComplete="off"/>
+      </Field>
+     </div>
+     <p className={styles.muted} role="note">{t.metaSynced}</p>
+    </>}
+    {!beds.length?<p role="status">{t.noBeds}</p>:!visibleBeds.length?<p role="status">{t.noMatchingBeds}</p>:bedView==="grid"?<>
+     {groupedBays.map(([bayName,bayBeds])=><div key={bayName} className={bb.baySection}>
+      <div className={bb.bayHeading}>
+       <span>{bayName}</span>
+       <span className={bb.bayCount}>{bayBeds.filter(x=>bedKind(x)==="occupied").length}/{bayBeds.length} {t.occupied.toLowerCase()}</span>
+      </div>
+      <div className={bb.floorplanGrid}>
+       {bayBeds.map(b=>{
+        const kind=bedKind(b),m=metaOf(b),isSel=bed?.bedId===b.bedId;
+        const roundOverdue=Boolean(b.patientId&&b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<tick);
+        return <article key={b.bedId} className={bb.bedTile} data-kind={kind} data-selected={isSel||undefined}>
+         <div className={bb.bedTileHead}>
+          <button className={bb.bedSelectBtn} type="button" aria-pressed={isSel} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/><span>{b.bed}</span></button>
+          <span className={bb.bedStateLabel} data-kind={kind}>{stateOf(b)}</span>
+         </div>
+         <div className={bb.bedOccupant}>{occupantOf(b)}</div>
+         {b.assignedAt&&<div className={bb.bedSince}>{t.since}: {showTime(b.assignedAt)}</div>}
+         {b.equipment&&b.equipment.length>0&&<div className={bb.equipLine}>
+          {b.equipment.map(eq=>{const info=equipmentInfo(eq,lang);const EqIcon=info.Icon;return <span key={eq} className={bb.equipItem}><EqIcon size={12} aria-hidden="true"/>{info.label}</span>;})}
+         </div>}
+         {b.patientId&&<div className={bb.roundStatusLine} data-due={roundOverdue?"overdue":undefined}>
+          <Clock size={12} aria-hidden="true"/>
+          <span>{roundOverdue?t.roundOverdue:b.lastRoundAt?`${t.roundOk} ${showTime(b.lastRoundAt)}`:(lang==="fr"?"Aucune tournée":"No round yet")}</span>
+          {b.lastNews2!=null&&<><span aria-hidden="true">·</span><span><HeartPulse size={12} aria-hidden="true"/> NEWS2 {b.lastNews2}</span></>}
+         </div>}
+         {(m.iso!=="NONE"||m.acuity!=="STANDARD"||m.evs!=="CLEAN")&&<div className={bb.flagRow}>
+          {m.acuity!=="STANDARD"&&<span className={bb.flagItem} data-tone="urgent">{m.acuity==="CRITICAL"?(lang==="fr"?"Acuité critique":"Critical acuity"):(lang==="fr"?"Acuité élevée":"High acuity")}</span>}
+          {m.iso!=="NONE"&&<span className={bb.flagItem} data-tone="warn">{lang==="fr"?"Isolement : ":"Isolation: "}{m.iso==="CONTACT"?"Contact":m.iso==="DROPLET"?(lang==="fr"?"Gouttelettes":"Droplet"):(lang==="fr"?"Air":"Airborne")}</span>}
+          {m.evs!=="CLEAN"&&<span className={bb.flagItem}>{m.evs==="DIRTY"?(lang==="fr"?"À nettoyer":"To clean"):(lang==="fr"?"Nettoyage en cours":"Cleaning in progress")}</span>}
+         </div>}
+         <div className={bb.metaControls}>
+          <label><span>{lang==="fr"?"Nettoyage":"Cleaning"}</span>
+           <select aria-label={`${b.bed} ${lang==="fr"?"Nettoyage":"Cleaning"}`} value={m.evs} onChange={e=>void setMeta(b,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})}>
+            <option value="CLEAN">{lang==="fr"?"Propre":"Clean"}</option>
+            <option value="DIRTY">{lang==="fr"?"À nettoyer":"To clean"}</option>
+            <option value="IN_PROGRESS">{lang==="fr"?"En cours":"In progress"}</option>
+           </select>
+          </label>
+          <label><span>{lang==="fr"?"Isolement":"Isolation"}</span>
+           <select aria-label={`${b.bed} Isolation`} value={m.iso} onChange={e=>void setMeta(b,{iso:e.target.value as "NONE"|"CONTACT"|"DROPLET"|"AIRBORNE"})}>
+            <option value="NONE">{lang==="fr"?"Aucun":"None"}</option>
+            <option value="CONTACT">{lang==="fr"?"Contact":"Contact"}</option>
+            <option value="DROPLET">{lang==="fr"?"Gouttelettes":"Droplet"}</option>
+            <option value="AIRBORNE">{lang==="fr"?"Air":"Airborne"}</option>
+           </select>
+          </label>
+          <label><span>{lang==="fr"?"Cohorte":"Cohort"}</span>
+           <select aria-label={`${b.bed} Cohort`} value={m.cohort} onChange={e=>void setMeta(b,{cohort:e.target.value as "ANY"|"F"|"M"})}>
+            <option value="ANY">{lang==="fr"?"Indifférent":"Any"}</option><option value="F">{lang==="fr"?"Femme":"Female"}</option><option value="M">{lang==="fr"?"Homme":"Male"}</option>
+           </select>
+          </label>
+          <label><span>{lang==="fr"?"Acuité":"Acuity"}</span>
+           <select aria-label={`${b.bed} Acuity`} value={m.acuity} onChange={e=>void setMeta(b,{acuity:e.target.value as "STANDARD"|"HIGH"|"CRITICAL"})}>
+            <option value="STANDARD">{lang==="fr"?"Standard":"Standard"}</option><option value="HIGH">{lang==="fr"?"Élevée":"High"}</option><option value="CRITICAL">{lang==="fr"?"Critique":"Critical"}</option>
+           </select>
+          </label>
+         </div>
+         {b.patientId&&<>
+          <label className={bb.dischargeRow}>
+           <span>{lang==="fr"?"Sortie prévue":"Expected discharge"}</span>
+           <input type="date" value={m.expectedDischarge} onChange={e=>void setMeta(b,{expectedDischarge:e.target.value})}/>
+          </label>
+          <div className={bb.bedsideBar}>
+           {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
+           {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
+           {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
+           {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
+          </div>
+         </>}
+        </article>;
+       })}
+      </div>
+     </div>)}
+    </>:<div className={styles.tableWrap}><table className={styles.table}>
+     <thead><tr><th>{t.bed}</th><th>{lang==="fr"?"Secteur":"Bay / Room"}</th><th>{t.state}</th><th>{t.occupant}</th><th>{t.since}</th><th>{t.openFor}</th></tr></thead>
+     <tbody>{visibleBeds.map(b=><tr key={b.bedId}><td><button className={bb.bedSelectBtn} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
+      <td>{b.room||"—"}</td><td>{stateOf(b)}</td><td>{occupantOf(b)}</td><td>{b.assignedAt?showTime(b.assignedAt):"—"}</td>
+      <td>{b.patientId?<div className={bb.bedsideRow}>
+       {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
+       {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
+       {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
+       {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
+      </div>:"—"}</td></tr>)}</tbody></table></div>}
    </>}
-   {!beds.length?<p role="status">{t.noBeds}</p>:!visibleBeds.length?<p role="status">{t.noMatchingBeds}</p>:bedView==="grid"?<div className={bb.floorplanGrid}>
-    {visibleBeds.map(b=>{
-     const kind=bedKind(b),m=metaOf(b.bedId),isSel=bed?.bedId===b.bedId;
-     return <article key={b.bedId} className={bb.bedTile} data-kind={kind} data-selected={isSel||undefined}>
-      <div className={bb.bedTileHead}>
-       <button className={bb.bedSelectBtn} type="button" aria-pressed={isSel} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/><span>{b.bed}</span></button>
-       <span className={bb.bedStateLabel} data-kind={kind}>{stateOf(b)}</span>
-      </div>
-      <div className={bb.bedOccupant}>{occupantOf(b)}</div>
-      {b.assignedAt&&<div className={bb.bedSince}>{t.since}: {showTime(b.assignedAt)}</div>}
-      {(m.iso!=="NONE"||m.acuity!=="STANDARD"||m.evs!=="CLEAN")&&<div className={bb.flagRow}>
-       {m.acuity!=="STANDARD"&&<span className={bb.flagItem} data-tone="urgent">{m.acuity==="CRITICAL"?(lang==="fr"?"Acuité critique":"Critical acuity"):(lang==="fr"?"Acuité élevée":"High acuity")}</span>}
-       {m.iso!=="NONE"&&<span className={bb.flagItem} data-tone="warn">{lang==="fr"?"Isolement : ":"Isolation: "}{m.iso==="CONTACT"?"Contact":m.iso==="DROPLET"?(lang==="fr"?"Gouttelettes":"Droplet"):(lang==="fr"?"Air":"Airborne")}</span>}
-       {m.evs!=="CLEAN"&&<span className={bb.flagItem}>{m.evs==="DIRTY"?(lang==="fr"?"À nettoyer":"To clean"):(lang==="fr"?"Nettoyage en cours":"Cleaning in progress")}</span>}
-      </div>}
-      <div className={bb.metaControls}>
-       <label><span>{lang==="fr"?"Nettoyage":"Cleaning"}</span>
-        <select aria-label={`${b.bed} ${lang==="fr"?"Nettoyage":"Cleaning"}`} value={m.evs} onChange={e=>setMeta(b.bedId,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})}>
-         <option value="CLEAN">{lang==="fr"?"Propre":"Clean"}</option>
-         <option value="DIRTY">{lang==="fr"?"À nettoyer":"To clean"}</option>
-         <option value="IN_PROGRESS">{lang==="fr"?"En cours":"In progress"}</option>
-        </select>
-       </label>
-       <label><span>{lang==="fr"?"Isolement":"Isolation"}</span>
-        <select aria-label={`${b.bed} Isolation`} value={m.iso} onChange={e=>setMeta(b.bedId,{iso:e.target.value as "NONE"|"CONTACT"|"DROPLET"|"AIRBORNE"})}>
-         <option value="NONE">{lang==="fr"?"Aucun":"None"}</option>
-         <option value="CONTACT">{lang==="fr"?"Contact":"Contact"}</option>
-         <option value="DROPLET">{lang==="fr"?"Gouttelettes":"Droplet"}</option>
-         <option value="AIRBORNE">{lang==="fr"?"Air":"Airborne"}</option>
-        </select>
-       </label>
-       <label><span>{lang==="fr"?"Cohorte":"Cohort"}</span>
-        <select aria-label={`${b.bed} Cohort`} value={m.cohort} onChange={e=>setMeta(b.bedId,{cohort:e.target.value as "ANY"|"F"|"M"})}>
-         <option value="ANY">{lang==="fr"?"Indifférent":"Any"}</option><option value="F">{lang==="fr"?"Femme":"Female"}</option><option value="M">{lang==="fr"?"Homme":"Male"}</option>
-        </select>
-       </label>
-       <label><span>{lang==="fr"?"Acuité":"Acuity"}</span>
-        <select aria-label={`${b.bed} Acuity`} value={m.acuity} onChange={e=>setMeta(b.bedId,{acuity:e.target.value as "STANDARD"|"HIGH"|"CRITICAL"})}>
-         <option value="STANDARD">{lang==="fr"?"Standard":"Standard"}</option><option value="HIGH">{lang==="fr"?"Élevée":"High"}</option><option value="CRITICAL">{lang==="fr"?"Critique":"Critical"}</option>
-        </select>
-       </label>
-      </div>
-      {b.patientId&&<>
-       <label className={bb.dischargeRow}>
-        <span>{lang==="fr"?"Sortie prévue":"Expected discharge"}</span>
-        <input type="date" value={m.expectedDischarge} onChange={e=>setMeta(b.bedId,{expectedDischarge:e.target.value})}/>
-       </label>
-       <div className={bb.bedsideBar}>
-        {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
-        {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
-        {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
-        {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
-       </div>
-      </>}
-     </article>;
-    })}
-   </div>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.bed}</th><th>{t.state}</th><th>{t.occupant}</th><th>{t.since}</th><th>{t.openFor}</th></tr></thead>
-    <tbody>{visibleBeds.map(b=><tr key={b.bedId}><td><button className={bb.bedSelectBtn} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
-     <td>{stateOf(b)}</td><td>{occupantOf(b)}</td><td>{b.assignedAt?showTime(b.assignedAt):"—"}</td>
-     <td>{b.patientId?<div className={bb.bedsideRow}>
-      {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
-      {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
-      {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
-      {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
-     </div>:"—"}</td></tr>)}</tbody></table></div>}
   </div>}
+
   {screen==="M04-S04"&&<div className={styles.panel}>
    {chosenBed}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(assignWhy){assign();return;}void sure(t.assign).then(ok=>{if(ok)assign();});}}>
@@ -365,6 +523,7 @@ export function BedBoard({screen}:{screen:Screen}){
    <h3>{t.serviceTitle}</h3>
    <div className={styles.actions}><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="IN_SERVICE"||!!bed.assignmentId} onClick={()=>service(false)}><Ban aria-hidden="true"/>{t.takeOut}</button><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="OUT_OF_SERVICE"} onClick={()=>service(true)}><Check aria-hidden="true"/>{t.putIn}</button></div>
   </div>}
+
   {screen==="M04-S05"&&<div className={styles.panel}>
    {chosenBed}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(transferWhy){transfer();return;}void sure(t.transfer).then(ok=>{if(ok)transfer();});}}>
@@ -377,6 +536,7 @@ export function BedBoard({screen}:{screen:Screen}){
     {transferWhy&&<small id="tc-why">{transferWhy}</small>}
    </form>
   </div>}
+
   {screen==="M04-S04"&&<WardAdminPanel lang={lang} ward={ward} onChanged={async()=>{await load();if(ward)await loadBeds(ward);}}/>}
   {screen==="M04-S04"&&<CensusPanel lang={lang}/>}
   {screen==="M04-S05"&&<TransferCommandsPanel lang={lang}/>}

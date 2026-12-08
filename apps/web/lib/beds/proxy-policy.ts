@@ -1,7 +1,7 @@
 /** M04 bed-authority browser BFF policy: documented routes only, canonical ids, no query parameters, no scope from the browser. */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
-const GET_PLACEMENT=new RegExp("^(placement|board)/"+U+"$","i");
-const POST_ID=new RegExp("^(bed|assign|service|release|transfer|outcome|outcome-confirm|outcome-withdraw|consent)/"+U+"$","i");
+const GET_PLACEMENT=new RegExp("^(placement|board|rounds)/"+U+"$","i");
+const POST_ID=new RegExp("^(bed|assign|service|release|transfer|outcome|outcome-confirm|outcome-withdraw|consent|bed-meta|rounds)/"+U+"$","i");
 // ADT workflow (census, throughput, length of stay, outcomes, admission consent): read routes take a bounded day window or a canonical id, never a query.
 const GET_WORKLIST=new RegExp("^encounter-worklist(?:/"+U+")?$","i");
 const GET_WORKLIST_PATIENT=new RegExp("^encounter-worklist-patient/"+U+"$","i");
@@ -23,13 +23,15 @@ export function upstreamRoute(route:string){
  if(GET_WORKLIST.test(route)){const after=route.split("/")[1];return base+"/encounters/worklist"+(after?"?after="+after.toLowerCase():"");}
  const w=route.match(/^(throughput|length-of-stay)\/([0-9]{1,2})$/);
  if(w&&GET_ADT.test(route))return base+"/adt/"+w[1]+"/"+w[2];
- const m=route.match(new RegExp("^(placement|board|bed|assign|service|release|transfer|outcome|outcome-confirm|outcome-withdraw|consent)/("+U+")$","i"));
+ const m=route.match(new RegExp("^(placement|board|bed|assign|service|release|transfer|outcome|outcome-confirm|outcome-withdraw|consent|bed-meta|rounds)/("+U+")$","i"));
  if(!m)return null;
  const id=m[2].toLowerCase();
  switch(m[1]){
   case "placement":return base+"/encounters/"+id+"/bed";
   case "board":return base+"/wards/"+id+"/beds";
   case "bed":return base+"/wards/"+id+"/beds";
+  case "bed-meta":return base+"/beds/"+id+"/meta";
+  case "rounds":return base+"/wards/"+id+"/rounds";
   case "assign":return base+"/beds/"+id+"/assignments";
   case "service":return base+"/beds/"+id+"/service";
   case "release":return base+"/bed-assignments/"+id+"/release";

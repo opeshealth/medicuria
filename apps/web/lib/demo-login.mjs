@@ -25,7 +25,7 @@ export const DEMO_ROLES=Object.freeze([
  role("identity-verifier","identityadmin",home("M01"),"Identity verifier (second person)","Vérificateur d’identité (seconde personne)"),
  role("ward-manager","wardmanager",home("M04"),"Ward manager","Responsable de service"),
  role("admission-approver","admissionapprover",home("M01"),"Admission approver","Approbateur des admissions"),
- role("ward-clerk","wardclerk",home("M01"),"Ward clerk","Secrétaire de service"),
+ role("ward-clerk","wardclerk",home("M04"),"Ward clerk","Secrétaire de service"),
  role("accountant","billing",home("M19"),"Accountant / Billing","Comptable / Facturation"),
  role("cashier","cashier",home("M19"),"Cashier","Caissier(ère)"),
  role("billing-approver","billingapprover",home("M19"),"Billing approver","Approbateur de facturation"),
