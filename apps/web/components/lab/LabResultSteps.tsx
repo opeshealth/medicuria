@@ -50,14 +50,14 @@ function VerificationForm({order,task,done}:{order:Row;task:OrderTask;done:()=>v
  const canRelease=order.status==="VERIFIED"&&complete&&!entered.length;
  const [back,setBack]=useState(""),[why,setWhy]=useState(""),[error,setError]=useState("");
  const describe=(r:Row)=>`${testNames(r.testCode)}, ${s(r.analyteCode)}: ${withUnit(r)}`;
- const after=()=>{done();void task.reload();};
+ const after=()=>{done();void task.reload();window.dispatchEvent(new Event("medicuria:m19-queue-changed"));};
  const verify=async(r:Row)=>{
   if(!await confirm({title:t.verify,message:`${t.verifyConfirm} ${patient} · ${describe(r)}`,confirmLabel:t.verify,tone:"primary"}))return;
-  if(await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED"}))after();
+  if(await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED",patientId:s(order.patientId),testCode:s(r.testCode),analyteCode:s(r.analyteCode)}))after();
  };
  const verifyAll=async()=>{
   if(!await confirm({title:t.verifyAll,message:`${t.verifyAllConfirm} ${patient} · ${entered.map(describe).join(" · ")}`,confirmLabel:t.verifyAll,tone:"primary"}))return;
-  for(const r of entered)if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED"}))break;
+  for(const r of entered)if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED",patientId:s(order.patientId),testCode:s(r.testCode),analyteCode:s(r.analyteCode)}))break;
   after();
  };
  const sendBack=async()=>{
@@ -67,7 +67,7 @@ function VerificationForm({order,task,done}:{order:Row;task:OrderTask;done:()=>v
  };
  const release=async()=>{
   if(!await confirm({title:t.release,message:`${t.releaseConfirm} ${patient} · ${testNames(order.tests)}`,confirmLabel:t.release,tone:"primary"}))return;
-  if(await post("orders/"+orderId+"/report")){done();task.close();}
+  if(await post("orders/"+orderId+"/report",{patientId:s(order.patientId),testDisplay:testNames(order.tests)})){window.dispatchEvent(new Event("medicuria:m19-queue-changed"));done();task.close();}
  };
  const columns:Column<Row>[]=[...base,
   {key:"entered",label:t.enteredAt,render:r=>when(r.enteredAt)},

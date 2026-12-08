@@ -381,6 +381,85 @@ export function getWardState() {
   return g.__medicuriaWardStateV2;
 }
 
+/**
+ * Automated ward management accounting trigger that intercepts
+ * - 'EMAR_DOSE_ADMINISTERED' ('eMAR dose administered')
+ * - 'ROUND_COMPLETED' ('round completed')
+ * - 'LAB_RESULT_VERIFIED' ('lab result verified')
+ * and automatically updates the admitted inpatient's unbilled WIP (SYSCOHADA 4181) ledger.
+ */
+export function dispatchWardClinicalAccountingTrigger({
+  eventType,
+  patientId,
+  encounterId = null,
+  referenceId = "",
+  label = "",
+  routeCode = "IV",
+  roundType = "NURSING_HOURLY",
+  testCode = "CBC",
+  amountMinorOverride = null,
+  actor = "Clinicien",
+}) {
+  const st = getWardState();
+  const pat = String(patientId || P.amadou).toLowerCase();
+  const activeBed = st.beds.find((b) => String(b.patientId || "").toLowerCase() === pat && b.assignmentId);
+  const ward = activeBed ? st.wards.find((w) => w.wardId === activeBed.wardId) : null;
+  const wardCode = ward?.ward || "MED-A";
+  const bedCode = activeBed?.bed || null;
+  const enc = encounterId || activeBed?.encounterId || null;
+
+  const ev = String(eventType || "").toUpperCase();
+  if (ev === "EMAR_DOSE_ADMINISTERED") {
+    const rCode = String(routeCode || "IV").toUpperCase();
+    return accrueInpatientClinicalEvent({
+      patientRef: pat,
+      encounterRef: enc,
+      wardCode,
+      bedCode,
+      chargeCode: rCode === "PO" ? "EMAR_PO" : "EMAR_IV",
+      sourceKind: "EMAR_DOSE",
+      sourceRef: referenceId || `EMAR-${randomUUID()}`,
+      description: label || `eMAR ${rCode} administré${bedCode ? ` · ${bedCode}` : ""}`,
+      quantity: 1,
+      amountMinorOverride,
+      actor,
+    });
+  }
+  if (ev === "ROUND_COMPLETED") {
+    const isMd = roundType === "PHYSICIAN_ROUND" || roundType === "MULTIDISCIPLINARY";
+    return accrueInpatientClinicalEvent({
+      patientRef: pat,
+      encounterRef: enc,
+      wardCode,
+      bedCode,
+      chargeCode: isMd ? "ROUND_MD" : "ROUND_NURS",
+      sourceKind: "WARD_ROUND",
+      sourceRef: referenceId || `ROUND-${randomUUID()}`,
+      description: label || `${isMd ? "Visite médicale / Tour" : "Tour de salle infirmier"}${bedCode ? ` · ${bedCode} (${wardCode})` : ""}`,
+      quantity: 1,
+      amountMinorOverride,
+      actor,
+    });
+  }
+  if (ev === "LAB_RESULT_VERIFIED") {
+    const tCode = String(testCode || "LAB").toUpperCase();
+    return accrueInpatientClinicalEvent({
+      patientRef: pat,
+      encounterRef: enc,
+      wardCode,
+      bedCode,
+      chargeCode: "LAB_BILAN",
+      sourceKind: "LAB_TEST",
+      sourceRef: referenceId || `LAB-VER-${randomUUID()}`,
+      description: label || `Résultat labo vérifié (${tCode})${bedCode ? ` · ${bedCode}` : ""}`,
+      quantity: 1,
+      amountMinorOverride,
+      actor,
+    });
+  }
+  return null;
+}
+
 function wardSummary(st, w) {
   const wb = st.beds.filter((b) => b.wardId === w.wardId);
   const bedsInService = wb.filter((b) => b.status === "IN_SERVICE").length;
@@ -777,16 +856,13 @@ export function handleWardPost(path, body, claims, jsonRes) {
     if (round.news2Score !== null) bed.lastNews2 = round.news2Score;
     if (bed.patientId) {
       const isMd = round.roundType === "PHYSICIAN_ROUND" || round.roundType === "MULTIDISCIPLINARY";
-      accrueInpatientClinicalEvent({
-        patientRef: bed.patientId,
-        encounterRef: bed.encounterId,
-        wardCode: ward.ward,
-        bedCode: bed.bed,
-        chargeCode: isMd ? "ROUND_MD" : "ROUND_NURS",
-        sourceKind: "WARD_ROUND",
-        sourceRef: `ROUND-${round.roundId}`,
-        description: `${isMd ? "Visite médicale / Tour" : "Tour de salle infirmier"} · ${bed.bed} (${ward.ward})`,
-        quantity: 1,
+      dispatchWardClinicalAccountingTrigger({
+        eventType: "ROUND_COMPLETED",
+        patientId: bed.patientId,
+        encounterId: bed.encounterId,
+        referenceId: `ROUND-${round.roundId}`,
+        roundType: round.roundType,
+        label: `${isMd ? "Visite médicale / Tour" : "Tour de salle infirmier"} · ${bed.bed} (${ward.ward})`,
         actor: actorName,
       });
     }

@@ -210,6 +210,22 @@ export function PatientFoliosScreen() {
     });
   };
 
+  const handlePreviewSummary = () => {
+    if (!selectedId) return;
+    void runPost<PrintedDoc>(`print/accounts/${selectedId}/preview-summary`, {locale: lang}, (doc) => {
+      setPrintedTitle(t("folios.previewSummary"));
+      setPrintedDoc(doc);
+    });
+  };
+
+  const handleDischargeReceipt = () => {
+    if (!selectedId) return;
+    void runPost<PrintedDoc>(`print/accounts/${selectedId}/discharge-receipt`, {locale: lang}, (doc) => {
+      setPrintedTitle(t("folios.dischargeReceipt"));
+      setPrintedDoc(doc);
+    });
+  };
+
   const d = detail.data ?? {};
   const m = d.metrics ?? {};
   const bedInfo = d.bedInfo ?? null;
@@ -339,6 +355,9 @@ export function PatientFoliosScreen() {
                     {t("folios.billedDue")}
                   </th>
                   <th scope="col" className={styles.num}>
+                    {t("folios.outstandingDebt")}
+                  </th>
+                  <th scope="col" className={styles.num}>
                     {t("folios.deposits")}
                   </th>
                   <th scope="col" className={styles.num}>
@@ -351,6 +370,7 @@ export function PatientFoliosScreen() {
               <tbody>
                 {items.map((row) => {
                   const isSelected = row.accountId === selectedId;
+                  const outDebt = Number(row.outstandingDebtMinor ?? (Number(row.unbilledWipMinor ?? 0) + Number(row.billedDueMinor ?? 0)));
                   return (
                     <tr key={row.accountId} className={isSelected ? styles.rowSelected : undefined}>
                       <td>
@@ -385,6 +405,11 @@ export function PatientFoliosScreen() {
                       </td>
                       <td className={styles.num}>
                         <Money minor={row.billedDueMinor ?? 0} currency={row.currency} />
+                      </td>
+                      <td className={styles.num}>
+                        <strong>
+                          <Money minor={outDebt} currency={row.currency} />
+                        </strong>
                       </td>
                       <td className={styles.num}>
                         <Money minor={row.depositsHeldMinor ?? 0} currency={row.currency} />
@@ -476,6 +501,26 @@ export function PatientFoliosScreen() {
                 >
                   <Banknote size={15} aria-hidden="true" />
                   {t("folios.payRemaining")}
+                </button>
+              )}
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                disabled={busyAction}
+                onClick={handlePreviewSummary}
+              >
+                <Eye size={15} aria-hidden="true" />
+                {t("folios.previewSummary")}
+              </button>
+              {m.cleared && (
+                <button
+                  type="button"
+                  className={styles.btn}
+                  disabled={busyAction}
+                  onClick={handleDischargeReceipt}
+                >
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  {t("folios.dischargeReceipt")}
                 </button>
               )}
               <button

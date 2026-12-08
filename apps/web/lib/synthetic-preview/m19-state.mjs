@@ -1435,11 +1435,27 @@ export function handleM19Get(path, url, jsonRes) {
                   ? "CONSULTATION"
                   : "INVOICE");
         const summary = i.orderSummary || (i.lines || []).map((l) => l.description).filter(Boolean).join(" + ") || i.invoiceNumber;
+        const acc = st.accounts.find((a) => a.accountId === i.accountId) || st.accounts.find((a) => a.patientRef === i.patientRef && a.status === "OPEN");
+        const m = acc ? computeAccountMetrics(st, acc) : null;
+        const bedInfo = findActiveBedForPatient(i.patientRef);
+        const unbilledWipMinor = m?.unbilledWipMinor ?? 0;
+        const billedDueMinor = m?.billedDueMinor ?? Number(i.patientDueMinor || 0);
+        const depositsHeldMinor = m?.depositsHeldMinor ?? 0;
+        const outstandingDebtMinor = unbilledWipMinor + billedDueMinor;
+        const netPayableMinor = m?.netPayableMinor ?? Number(i.patientDueMinor || 0);
         return {
           ...i,
           orderCategory: derivedCat,
           orderSummary: summary,
           patientName: PATIENT_LABELS[i.patientRef] || i.patientName || undefined,
+          isAdmitted: Boolean(bedInfo),
+          wardCode: bedInfo?.wardCode || acc?.wardCode || null,
+          bedCode: bedInfo?.bed || acc?.bedCode || null,
+          unbilledWipMinor,
+          billedDueMinor,
+          depositsHeldMinor,
+          outstandingDebtMinor,
+          netPayableMinor,
         };
       })
       .filter((i) => !cat || cat === "ALL" || i.orderCategory === cat);
@@ -1481,6 +1497,7 @@ export function handleM19Get(path, url, jsonRes) {
           depositsHeldMinor: m.depositsHeldMinor,
           depositsAppliedMinor: m.depositsAppliedMinor,
           grossCareMinor: m.grossCareMinor,
+          outstandingDebtMinor: m.unbilledWipMinor + m.billedDueMinor,
           netPayableMinor: m.netPayableMinor,
           netCreditRemainingMinor: m.netCreditRemainingMinor,
           cleared: m.cleared,
@@ -1491,6 +1508,7 @@ export function handleM19Get(path, url, jsonRes) {
             BED_DAY: chargesList.filter((c) => c.sourceKind === "BED_DAY" || c.sourceKind === "BED").reduce((s, c) => s + c.netMinor + (c.taxMinor || 0), 0),
             WARD_ROUND: chargesList.filter((c) => c.sourceKind === "WARD_ROUND").reduce((s, c) => s + c.netMinor + (c.taxMinor || 0), 0),
             EMAR_DOSE: chargesList.filter((c) => c.sourceKind === "EMAR_DOSE").reduce((s, c) => s + c.netMinor + (c.taxMinor || 0), 0),
+            LAB_TEST: chargesList.filter((c) => c.sourceKind === "LAB_TEST").reduce((s, c) => s + c.netMinor + (c.taxMinor || 0), 0),
             CLINICAL: chargesList.filter((c) => !["BED_DAY", "BED", "WARD_ROUND", "EMAR_DOSE"].includes(c.sourceKind)).reduce((s, c) => s + c.netMinor + (c.taxMinor || 0), 0),
           },
         };
@@ -2511,6 +2529,137 @@ export function handleM19Post(path, parsedBody, claims, jsonRes) {
             <div class="grand"><span>Solde net patient à régler</span><span>${fmtMoney(st, m.netPayableMinor, acc.currency)}</span></div>`,
         });
       },
+    );
+    return jsonRes(doc, 201);
+  }
+
+  const printPreviewSummary = /^print\/accounts\/([0-9a-f-]{36})\/preview-summary$/i.exec(sub);
+  if (printPreviewSummary) {
+    const id = printPreviewSummary[1].toLowerCase();
+    const acc = st.accounts.find((a) => a.accountId === id);
+    if (!acc) return jsonRes({error: "notfound"}, 404);
+    const tpl = st.printTemplates.find((t) => t.docCode === "DOC-M19-07") || st.printTemplates.find((t) => t.docCode === "P10") || st.printTemplates[0];
+    const m = computeAccountMetrics(st, acc);
+    const accCharges = st.charges.filter((c) => c.accountId === id && c.status !== "REVERSED");
+    const accInvs = st.invoices.filter((i) => i.accountId === id && i.status !== "CANCELLED");
+    const accDeps = (st.deposits || []).filter((d) => d.accountId === id && d.status === "CONFIRMED");
+    const bedInfo = findActiveBedForPatient(acc.patientRef);
+    const docNumber = `SUM-${acc.accountId.slice(0, 8).toUpperCase()}`;
+    const counterparty = PATIENT_LABELS[acc.patientRef] || "Patient";
+    const issuedAt = nowIso(0);
+    const outstandingDebtMinor = m.unbilledWipMinor + m.billedDueMinor;
+    const doc = registerPrintDoc(
+      st,
+      `sum-${acc.accountId.slice(0, 4)}`,
+      {
+        docNumber,
+        docCode: "DOC-M19-07",
+        title: `Synthèse des soins & décompte final ${docNumber}`,
+        counterparty,
+        amountMinor: m.netPayableMinor,
+        currency: acc.currency,
+        issuedAt,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
+        official: true,
+      },
+      ({copyNo, duplicate, issued}) => {
+        const careRows = accCharges.map(
+          (c) =>
+            `<tr><td>${escapeHtml(String(c.createdAt || issuedAt).slice(0, 10))}</td><td><strong>[${escapeHtml(c.sourceKind)}]</strong> ${escapeHtml(c.description || c.chargeCode)}</td><td class="num">${c.quantity}</td><td class="num">${escapeHtml(c.status === "INVOICED" ? "Facturé (4111)" : "En-cours WIP (4181)")}</td><td class="num">${fmtMoney(st, Number(c.netMinor) + Number(c.taxMinor || 0), c.currency)}</td></tr>`,
+        );
+        const invList = accInvs.map((i) => `${i.invoiceNumber} (${i.status})`).join(", ") || "Aucune facture émise";
+        const depList = accDeps.map((d) => `${d.receiptNumber} (${fmtMoney(st, d.amountMinor, d.currency)})`).join(", ") || "Aucune avance";
+        return renderHtmlPrint({
+          title: `SYNTHÈSE DE SÉJOUR & DÉCOMPTE FINAL N° ${docNumber}`,
+          subtitle: `Patient : ${counterparty}${bedInfo ? ` · Service ${bedInfo.wardCode} · Lit ${bedInfo.bed}` : acc.wardCode ? ` · Service ${acc.wardCode} · Lit ${acc.bedCode || "—"}` : ""} · Édité le ${issuedAt.slice(0, 10)}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: true,
+          issuer: tpl,
+          metaHtml: `<div><strong>Patient :</strong> ${escapeHtml(counterparty)}</div><div><strong>Unité / Lit :</strong> ${escapeHtml(bedInfo ? `${bedInfo.wardCode} / ${bedInfo.bed}` : `${acc.wardCode || "Externe"} / ${acc.bedCode || "—"}`)}</div><div><strong>Factures (4111) :</strong> ${escapeHtml(invList)}</div><div><strong>Provisions (4191) :</strong> ${escapeHtml(depList)}</div>`,
+          rowsHtml: `<table><thead><tr><th style="width:92px">Date</th><th>Acte clinique / Soin administré (Lits, Tours, eMAR, Labo, Imagerie)</th><th class="num">Qté</th><th class="num">Imputation OHADA</th><th class="num">Montant TTC</th></tr></thead>
+            <tbody>${careRows.join("") || `<tr><td colspan="5">Aucun soin enregistré sur ce folio.</td></tr>`}</tbody></table>`,
+          totalsHtml: `<div><span>Total soins bruts du séjour</span><span>${fmtMoney(st, m.grossCareMinor, acc.currency)}</span></div>
+            <div><span>En-cours cliniques non facturés (WIP 4181)</span><span>${fmtMoney(st, m.unbilledWipMinor, acc.currency)}</span></div>
+            <div><span>Factures émises restant dues (A/R 4111)</span><span>${fmtMoney(st, m.billedDueMinor, acc.currency)}</span></div>
+            <div><span>Dette brute en cours (4181 + 4111)</span><span>${fmtMoney(st, outstandingDebtMinor, acc.currency)}</span></div>
+            <div><span>Prise en charge assureur (4118)</span><span>- ${fmtMoney(st, m.insuredMinor, acc.currency)}</span></div>
+            <div><span>Avances disponibles (4191)</span><span>- ${fmtMoney(st, m.depositsHeldMinor, acc.currency)}</span></div>
+            <div><span>Règlements & acomptes déjà apurés</span><span>- ${fmtMoney(st, m.confirmedMinor + m.depositsAppliedMinor, acc.currency)}</span></div>
+            <div class="grand"><span>Solde net sortie (${m.cleared ? "QUITUS ACCORDÉ" : "RÈGLEMENT REQUIS"})</span><span>${fmtMoney(st, m.netPayableMinor, acc.currency)}</span></div>`,
+        });
+      },
+    );
+    return jsonRes(doc, 201);
+  }
+
+  const printDischargeReceipt = /^print\/accounts\/([0-9a-f-]{36})\/discharge-receipt$/i.exec(sub);
+  if (printDischargeReceipt) {
+    const id = printDischargeReceipt[1].toLowerCase();
+    const acc = st.accounts.find((a) => a.accountId === id);
+    if (!acc) return jsonRes({error: "notfound"}, 404);
+    const m = computeAccountMetrics(st, acc);
+    if (!m.cleared && m.netPayableMinor > 0) {
+      return jsonRes({
+        error: "financial_clearance_required",
+        code: "financial_clearance_required",
+        netPayableMinor: m.netPayableMinor,
+        unbilledWipMinor: m.unbilledWipMinor,
+        billedDueMinor: m.billedDueMinor,
+      }, 409);
+    }
+    const tpl = st.printTemplates.find((t) => t.docCode === "P11") || st.printTemplates[0];
+    const bedInfo = findActiveBedForPatient(acc.patientRef);
+    const accCharges = st.charges.filter((c) => c.accountId === id && c.status !== "REVERSED");
+    const accInvs = st.invoices.filter((i) => i.accountId === id && i.status !== "CANCELLED");
+    const docNumber = `QUIT-${acc.accountId.slice(0, 8).toUpperCase()}`;
+    const counterparty = PATIENT_LABELS[acc.patientRef] || "Patient";
+    const issuedAt = nowIso(0);
+    const doc = registerPrintDoc(
+      st,
+      `qut-${acc.accountId.slice(0, 4)}`,
+      {
+        docNumber,
+        docCode: "P11",
+        title: `Quitus financier & reçu final de sortie ${docNumber}`,
+        counterparty,
+        amountMinor: m.grossCareMinor,
+        currency: acc.currency,
+        issuedAt,
+        issuerName: tpl?.issuerName,
+        issuerTaxId: tpl?.issuerTaxId,
+        official: true,
+      },
+      ({copyNo, duplicate, issued}) =>
+        renderHtmlPrint({
+          title: `QUITUS FINANCIER & REÇU DE SORTIE N° ${docNumber}`,
+          subtitle: `Patient : ${counterparty} · Unité : ${bedInfo ? `${bedInfo.wardCode} · Lit ${bedInfo.bed}` : `${acc.wardCode || "Hospitalisation"} · ${acc.bedCode || "—"}`} · Autorisé par : ${actor}`,
+          docNumber: issued.docNumber,
+          docCode: issued.docCode,
+          signature: issued.signature,
+          qrDataUrl: issued.qrDataUrl,
+          copyNo,
+          duplicate,
+          official: true,
+          issuer: tpl,
+          metaHtml: `<div><strong>Patient :</strong> ${escapeHtml(counterparty)}</div><div><strong>Dossier :</strong> ${escapeHtml(acc.accountId.slice(0, 13))}</div><div><strong>Actes & soins :</strong> ${accCharges.length} prestation(s) · ${accInvs.length} facture(s)</div><div><strong>Statut sortie :</strong> QUITUS FINANCIER VALIDÉ (4111 / 4181 APURÉ)</div>`,
+          rowsHtml: `<table><thead><tr><th>Poste comptable SYSCOHADA</th><th>Contrôle de régularisation</th><th class="num">Montant (${escapeHtml(acc.currency)})</th></tr></thead>
+            <tbody>
+              <tr><td>Total des soins hospitaliers (Lits, Tours, eMAR, Labo, Imagerie)</td><td>Comptabilisé</td><td class="num">${fmtMoney(st, m.grossCareMinor, acc.currency)}</td></tr>
+              <tr><td>En-cours non facturés (Compte 4181)</td><td>${m.unbilledWipMinor === 0 ? "Soldé / Facturé" : "Couvert"}</td><td class="num">${fmtMoney(st, m.unbilledWipMinor, acc.currency)}</td></tr>
+              <tr><td>Créances facturées restant dues (Compte 4111)</td><td>${m.billedDueMinor === 0 ? "Entièrement réglé" : "Couvert"}</td><td class="num">${fmtMoney(st, m.billedDueMinor, acc.currency)}</td></tr>
+              <tr><td>Paiements espèces/électroniques & avances imputées (4191)</td><td>Confirmé en caisse</td><td class="num">${fmtMoney(st, m.confirmedMinor + m.depositsAppliedMinor + m.depositsHeldMinor, acc.currency)}</td></tr>
+              <tr><td>Part tiers-payant / assurance (Compte 4118)</td><td>Alloué</td><td class="num">${fmtMoney(st, m.insuredMinor, acc.currency)}</td></tr>
+            </tbody></table>`,
+          totalsHtml: `<div><span>Total soins du séjour</span><span>${fmtMoney(st, m.grossCareMinor, acc.currency)}</span></div>
+            <div><span>Solde 4111 / 4181 restant dû</span><span>${fmtMoney(st, m.netPayableMinor, acc.currency)}</span></div>
+            <div class="grand"><span>STATUT : BON DE SORTIE FINANCIER SIGNÉ (${escapeHtml(actor)})</span><span>SOLDÉ · 0 ${escapeHtml(acc.currency)}</span></div>`,
+        }),
     );
     return jsonRes(doc, 201);
   }

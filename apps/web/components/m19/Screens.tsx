@@ -397,7 +397,7 @@ function CaptureLists(){
  </>;
 }
 export function S04(){
- const {t,lang,digits}=useBilling();const act=useAction();const quickAct=useAction();const manualAct=useAction();const lookupAct=useAction();const n=useNotes();const opt=useOptionLabel();const flow=useBillingFlow();
+ const {t,lang,digits}=useBilling();const act=useAction();const quickAct=useAction();const manualAct=useAction();const lookupAct=useAction();const docAct=useAction();const interimAct=useAction();const n=useNotes();const opt=useOptionLabel();const flow=useBillingFlow();
  // An invoice handed over from invoice review is already chosen: the cashier does not look for it again.
  const [inv,setInv]=useState(flow.carry.invoiceId??"");const [q,setQ]=useState("");const [catFilter,setCatFilter]=useState<"ALL"|"MEDICATION"|"LAB_TEST"|"IMAGING"|"OTHER">("ALL");
  const [payMode,setPayMode]=useState<"queued"|"manual">("queued");
@@ -405,6 +405,7 @@ export function S04(){
  const [tender,setTender]=useState("CASH");const [amount,setAmount]=useState("");const [received,setReceived]=useState("");const [ext,setExt]=useState("");
  const [split,setSplit]=useState(false);const [tender2,setTender2]=useState("MOBILE_MONEY");const [amount2,setAmount2]=useState("");const [ext2,setExt2]=useState("");
  const [confirming,setConfirming]=useState(false);const [result,setResult]=useState<Row|null>(null);
+ const [clearanceDoc,setClearanceDoc]=useState<PrintedDoc|null>(null);const [clearanceDocTitle,setClearanceDocTitle]=useState("");
  // Direct manual payment state
  const [manPatient,setManPatient]=useState("");const [manPreset,setManPreset]=useState("");const [manCategory,setManCategory]=useState("CONSULTATION");
  const [manDesc,setManDesc]=useState("");const [manCur,setManCur]=useState("");const [manAmount,setManAmount]=useState("");
@@ -421,15 +422,15 @@ export function S04(){
  useOnlyCurrency(activeCurs,manCur,setManCur);
  const activeCodes=useMemo(()=>(chargeCodes.data??[]).filter(c=>c.status==="ACTIVE"),[chargeCodes.data]);
  const activeTariffs=useMemo(()=>(tariffs.data??[]).filter(p=>p.status==="ACTIVE"),[tariffs.data]);
- const patientDebt=useLoad<{currency?:string;summary?:{totalWipMinor?:number;admittedCount?:number}}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"INPATIENTS"}}),[act.done,quickAct.done,manualAct.done]);
+ const patientDebt=useLoad<{currency?:string;summary?:{totalWipMinor?:number;totalBilledDueMinor?:number;totalNetOutstandingMinor?:number;admittedCount?:number;unclearInpatientCount?:number};items?:Row[]}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"INPATIENTS"}}),[act.done,quickAct.done,manualAct.done,interimAct.done]);
  const invoice=(invoices.data??[]).find(i=>i.invoiceId===inv);const cur=invoice?.currency??"";
  useAutoRefresh(invoices.reload,!act.busy&&!quickAct.busy&&!manualAct.busy&&!confirming,4000);
- useAutoRefresh(patientDebt.reload,!act.busy&&!quickAct.busy&&!manualAct.busy&&!confirming,5000);
+ useAutoRefresh(patientDebt.reload,!act.busy&&!quickAct.busy&&!manualAct.busy&&!docAct.busy&&!interimAct.busy&&!confirming,4000);
  useEffect(()=>{
-  const onChanged=()=>invoices.reload();
+  const onChanged=()=>{invoices.reload();patientDebt.reload();};
   window.addEventListener("medicuria:m19-queue-changed",onChanged);
   return()=>window.removeEventListener("medicuria:m19-queue-changed",onChanged);
- },[invoices.reload]);
+ },[invoices.reload,patientDebt.reload]);
  const refName=usePatientNames(unpaid.items.filter(i=>!i.patientName).map(i=>i.patientRef));
  const catCounts=useMemo(()=>{
   const rows=invoices.data??[];
@@ -636,15 +637,17 @@ export function S04(){
    </div>}
    <Listing load={invoices} empty={filteredUnpaid.length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s04.queueTitle")}</caption>
-     <thead><tr><th scope="col">{t("s04.origin")} / {t("s03.number")}</th><th scope="col">{t("s04.patient")}</th><th scope="col">{t("s04.item")}</th><th scope="col" className={styles.num}>{t("common.balance")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <thead><tr><th scope="col">{t("s04.origin")} / {t("s03.number")}</th><th scope="col">{t("s04.patient")}</th><th scope="col">{t("s04.item")}</th><th scope="col" className={styles.num}>{t("common.balance")}</th><th scope="col" className={styles.num}>{t("s04.outstandingDebt")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{filteredUnpaid.map(i=>{
       const meta=catMeta(i.orderCategory);
       const isNew=flow.newQueueIds.includes(i.invoiceId);
+      const outDebt=Number(i.outstandingDebtMinor??(Number(i.unbilledWipMinor??0)+Number(i.patientDueMinor??0)));
       return <tr key={i.invoiceId} className={isNew?styles.queueRowNew:undefined}>
        <td><span className={`${styles.badge} ${meta.cls}`}>{meta.label}</span>{isNew&&<span className={styles.newTag}>{t("s04.newTag")}</span>}<span className={styles.refSub}>{i.invoiceNumber??"—"}</span></td>
-       <td>{shownName(i,refName)}</td>
+       <td>{shownName(i,refName)}{i.isAdmitted&&i.wardCode&&<span className={styles.refSub}>{i.wardCode} · {i.bedCode}</span>}</td>
        <td>{i.orderSummary??i.invoiceNumber??"—"}</td>
        <td className={styles.num}><Money minor={i.patientDueMinor} currency={i.currency}/></td>
+       <td className={styles.num}><strong><Money minor={outDebt} currency={i.currency}/></strong>{Number(i.unbilledWipMinor??0)>0&&<span className={styles.refSub}>4181: <Money minor={i.unbilledWipMinor} currency={i.currency}/></span>}</td>
        <td><div className={styles.rowActions}>
         <button type="button" className={styles.btn} disabled={quickAct.busy||act.busy} onClick={()=>markOrderPaid(i)}><Check aria-hidden="true"/>{t("s04.markPaid")}</button>
         <button type="button" className={`${styles.btn} ${inv===i.invoiceId&&payMode==="queued"?"":styles.btnSecondary}`} aria-pressed={inv===i.invoiceId&&payMode==="queued"} disabled={act.busy||quickAct.busy} onClick={()=>pickInvoice(i)}><Banknote aria-hidden="true"/>{t("s04.selectDetails")}</button>
@@ -652,6 +655,58 @@ export function S04(){
       </tr>;
      })}</tbody></table></div>
    </Listing><Pager list={unpaid}/></section>
+   <section className={styles.panel} aria-labelledby="s04-dc">
+    <div className={styles.toolbar}>
+     <div>
+      <div className={styles.queueHeading}>
+       <h2 id="s04-dc">{t("folios.dischargeModuleTitle")}</h2>
+       <span className={styles.liveChip}>{t("s04.liveSync")} · {Number(patientDebt.data?.summary?.admittedCount??0)}</span>
+      </div>
+      <p className={styles.hint}>{t("folios.dischargeModuleSub")}</p>
+     </div>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("folios")}>{t("folios.openFolios")}</button>
+    </div>
+    <PrintPreview doc={clearanceDoc} title={clearanceDocTitle||t("folios.previewSummary")} onClose={()=>setClearanceDoc(null)}/>
+    <Status a={docAct}/><Status a={interimAct}/>
+    <Listing load={patientDebt} empty={(patientDebt.data?.items??[]).length===0}>
+     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("folios.dischargeModuleTitle")}</caption>
+      <thead><tr>
+       <th scope="col">{t("s04.patient")}</th>
+       <th scope="col">{t("folios.wardBed")}</th>
+       <th scope="col" className={styles.num}>{t("folios.wipShort")}</th>
+       <th scope="col" className={styles.num}>{t("folios.billedDue")}</th>
+       <th scope="col" className={styles.num}>{t("folios.outstandingDebt")}</th>
+       <th scope="col" className={styles.num}>{t("folios.deposits")}</th>
+       <th scope="col" className={styles.num}>{t("folios.netPayable")}</th>
+       <th scope="col">{t("common.status")}</th>
+       <th scope="col">{t("common.actions")}</th>
+      </tr></thead>
+      <tbody>{(patientDebt.data?.items??[]).map(r=>{
+       const outDebt=Number(r.outstandingDebtMinor??(Number(r.unbilledWipMinor??0)+Number(r.billedDueMinor??0)));
+       const isCleared=Boolean(r.cleared);
+       return <tr key={r.accountId}>
+        <td><strong>{r.patientName}</strong>{r.latestCareLabel&&<span className={styles.refSub}>{r.latestCareLabel}</span>}</td>
+        <td><strong>{r.wardCode??"—"} · {r.bedCode??"—"}</strong>{r.dischargeProposed&&<span className={`${styles.badge} ${styles.warn}`}>{t("folios.dischargeProposed")}</span>}</td>
+        <td className={styles.num}><Money minor={r.unbilledWipMinor??0} currency={r.currency}/></td>
+        <td className={styles.num}><Money minor={r.billedDueMinor??0} currency={r.currency}/></td>
+        <td className={styles.num}><strong><Money minor={outDebt} currency={r.currency}/></strong></td>
+        <td className={styles.num}><Money minor={r.depositsHeldMinor??0} currency={r.currency}/></td>
+        <td className={styles.num}><strong><Money minor={r.netPayableMinor??0} currency={r.currency}/></strong></td>
+        <td><span className={`${styles.badge} ${isCleared?styles.ok:styles.warn}`}>{isCleared?t("folios.cleared"):t("folios.uncleared")}</span></td>
+        <td><div className={styles.rowActions}>
+         <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={docAct.busy||interimAct.busy} onClick={()=>void docAct.run(k=>call<PrintedDoc>("POST",`print/accounts/${r.accountId}/preview-summary`,{key:k,body:{locale:lang}}),doc=>{setClearanceDocTitle(t("folios.previewSummary"));setClearanceDoc(doc);})}><Eye aria-hidden="true"/>{t("folios.previewSummary")}</button>
+         {isCleared?(
+          <button type="button" className={styles.btn} disabled={docAct.busy||interimAct.busy} onClick={()=>void docAct.run(k=>call<PrintedDoc>("POST",`print/accounts/${r.accountId}/discharge-receipt`,{key:k,body:{locale:lang}}),doc=>{setClearanceDocTitle(t("folios.dischargeReceipt"));setClearanceDoc(doc);})}><ShieldCheck aria-hidden="true"/>{t("folios.dischargeReceipt")}</button>
+         ):Number(r.unbilledWipMinor??0)>0?(
+          <button type="button" className={styles.btn} disabled={interimAct.busy||docAct.busy} onClick={()=>void interimAct.run(k=>call<{invoice?:Row}>("POST",`folios/${r.accountId}/interim-bill`,{key:k,body:{}}),res=>{flow.refreshQueue();invoices.reload();patientDebt.reload();if(res.invoice&&Number(res.invoice.patientDueMinor??0)>0)pickInvoice(res.invoice);})}><FileCheck aria-hidden="true"/>{t("folios.settleInterim")}</button>
+         ):(
+          <button type="button" className={styles.btn} onClick={()=>{const match=(invoices.data??[]).find(i=>i.accountId===r.accountId||i.patientRef===r.patientRef);if(match)pickInvoice(match);else flow.go("folios");}}><Banknote aria-hidden="true"/>{t("folios.payRemaining")}</button>
+         )}
+        </div></td>
+       </tr>;
+      })}</tbody></table></div>
+    </Listing>
+   </section>
   <section className={styles.panel} aria-labelledby="s04-t">
    <div className={styles.toolbar}>
     <h2 id="s04-t">{payMode==="manual"?t("s04.manualTitle"):t("s04.title")}</h2>

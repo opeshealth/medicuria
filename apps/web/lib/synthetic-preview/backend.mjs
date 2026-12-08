@@ -12,8 +12,8 @@ import {
   getSyntheticJwks,
   handleSyntheticTokenPost,
 } from "./oidc.mjs";
-import {getWardState, handleWardGet, handleWardPost} from "./ward-state.mjs";
-import {accrueInpatientClinicalEvent, handleM19Get, handleM19Post, isPatientAdmitted, queueClinicalOrderForCashier} from "./m19-state.mjs";
+import {dispatchWardClinicalAccountingTrigger, getWardState, handleWardGet, handleWardPost} from "./ward-state.mjs";
+import {handleM19Get, handleM19Post, isPatientAdmitted, queueClinicalOrderForCashier} from "./m19-state.mjs";
 import {randomUUID} from "node:crypto";
 
 function getEmarStore() {
@@ -2124,18 +2124,14 @@ export async function handleSyntheticFetch(input, init = {}) {
         }
         const wardSt = getWardState();
         const activeBed = wardSt.beds.find((b) => String(b.patientId || "").toLowerCase() === patId && b.assignmentId);
-        const ward = activeBed ? wardSt.wards.find((w) => w.wardId === activeBed.wardId) : null;
         if (activeBed || isPatientAdmitted(patId)) {
-          accrueInpatientClinicalEvent({
-            patientRef: patId,
-            encounterRef: activeBed?.encounterId || null,
-            wardCode: ward?.ward || "MED-A",
-            bedCode: activeBed?.bed || null,
-            chargeCode: routeCode === "PO" ? "EMAR_PO" : "EMAR_IV",
-            sourceKind: "EMAR_DOSE",
-            sourceRef: `EMAR-${did || randomUUID()}`,
-            description: `eMAR ${routeCode}: ${medLabel}${doseLabel ? ` · ${doseLabel}` : ""}`,
-            quantity: 1,
+          dispatchWardClinicalAccountingTrigger({
+            eventType: "EMAR_DOSE_ADMINISTERED",
+            patientId: patId,
+            encounterId: activeBed?.encounterId || null,
+            referenceId: `EMAR-${did || randomUUID()}`,
+            routeCode,
+            label: `eMAR ${routeCode}: ${medLabel}${doseLabel ? ` · ${doseLabel}` : ""}`,
             actor: claims?.name || "Infirmier(ère) eMAR",
           });
         }
@@ -2228,6 +2224,58 @@ export async function handleSyntheticFetch(input, init = {}) {
           actor,
         });
         return jsonRes({orderId, status: "REQUESTED", queuedInvoiceId: queuedInv.invoiceId, queuedInvoiceNumber: queuedInv.invoiceNumber, queuedToFolio: Boolean(queuedInv.queuedToFolio)}, 201);
+      }
+
+      const labResultVerifyMatch = /^\/api\/v1\/clinical\/lab\/results\/([0-9a-f-]{36})\/verifications$/i.exec(url.pathname);
+      if (labResultVerifyMatch && parsedBody) {
+        const resId = labResultVerifyMatch[1].toLowerCase();
+        const decision = String(parsedBody.decision || "VERIFIED").toUpperCase();
+        const patId = String(parsedBody.patientId || P.amadou).toLowerCase();
+        const testCode = String(parsedBody.testCode || "TROP").toUpperCase();
+        const analyteLabel = String(parsedBody.analyteCode || parsedBody.testDisplay || testCode);
+        if (decision === "VERIFIED") {
+          const wardSt = getWardState();
+          const activeBed = wardSt.beds.find((b) => String(b.patientId || "").toLowerCase() === patId && b.assignmentId);
+          if (activeBed || isPatientAdmitted(patId)) {
+            dispatchWardClinicalAccountingTrigger({
+              eventType: "LAB_RESULT_VERIFIED",
+              patientId: patId,
+              encounterId: activeBed?.encounterId || null,
+              referenceId: `LAB-VER-${resId}`,
+              testCode,
+              label: `Validation biologique labo: ${analyteLabel}`,
+              amountMinorOverride: LAB_PRICE_MAP[testCode] || 10000,
+              actor: claims?.name || "Biologiste labo",
+            });
+          }
+        }
+        return jsonRes({resultId: resId, status: decision, verifiedAt: nowIso(0)}, 201);
+      }
+
+      const labReportReleaseMatch = /^\/api\/v1\/clinical\/lab\/orders\/([0-9a-f-]{36})\/report$/i.exec(url.pathname);
+      if (labReportReleaseMatch) {
+        const ordId = labReportReleaseMatch[1].toLowerCase();
+        const store = getOrderStore();
+        const foundOrd = store.labs.find((o) => o.orderId === ordId);
+        const patId = String(parsedBody?.patientId || foundOrd?.patientId || P.amadou).toLowerCase();
+        const testCode = String(foundOrd?.tests?.[0] || parsedBody?.testCode || "CBC").toUpperCase();
+        const panelLabel = String(foundOrd?.testDisplay || parsedBody?.testDisplay || testCode);
+        if (foundOrd) foundOrd.status = "VERIFIED";
+        const wardSt = getWardState();
+        const activeBed = wardSt.beds.find((b) => String(b.patientId || "").toLowerCase() === patId && b.assignmentId);
+        if (activeBed || isPatientAdmitted(patId)) {
+          dispatchWardClinicalAccountingTrigger({
+            eventType: "LAB_RESULT_VERIFIED",
+            patientId: patId,
+            encounterId: activeBed?.encounterId || foundOrd?.encounterId || null,
+            referenceId: `LAB-RPT-${ordId}`,
+            testCode,
+            label: `Bilan labo vérifié & publié: ${panelLabel}`,
+            amountMinorOverride: LAB_PRICE_MAP[testCode] || 10000,
+            actor: claims?.name || "Biologiste labo",
+          });
+        }
+        return jsonRes({orderId: ordId, reportId: randomUUID(), reportVersion: 1, releasedAt: nowIso(0), status: "VERIFIED"}, 201);
       }
 
       if (url.pathname === "/api/v1/imaging/requests" && parsedBody) {
