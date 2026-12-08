@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-08T23:01:42+00:00",
-  "mainShaInspected": "23d0910a461810b36f35aaf3372858b0176e5995",
+  "generatedAtUtc": "2026-12-08T23:29:29+00:00",
+  "mainShaInspected": "97d520df1939bd4823b4abc54315655fff170907",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -225,24 +225,7 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 544,
-      "title": "chore(deps): bump actions/setup-node from 7.1.0 to 7.2.0 in the actions group across 1 directory",
-      "head": "df678ea205729d221d86d75ff614b537dd6d5b08",
-      "branch": "dependabot/github_actions/actions-321546ba53",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 545,
-      "title": "Repair doctor queue, nursing and diagnostic handoffs, notification details and clinical document fields",
-      "head": "c71e486272067f5d4a05842acb3c12fde32e76dc",
-      "branch": "repair/clinical-workspaces-dec08",
-      "base": "main",
-      "draft": true
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
