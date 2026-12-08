@@ -59,7 +59,7 @@ function csrf(){
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
 type Res<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
-async function api<T>(method:"GET"|"POST"|"PUT",path:string,body?:unknown,query?:Record<string,string|number>):Promise<Res<T>>{
+export async function api<T>(method:"GET"|"POST"|"PUT",path:string,body?:unknown,query?:Record<string,string|number>):Promise<Res<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();Object.entries(query||{}).forEach(([k,v])=>qs.set(k,String(v)));
  const headers:Record<string,string>={Accept:"application/json"};

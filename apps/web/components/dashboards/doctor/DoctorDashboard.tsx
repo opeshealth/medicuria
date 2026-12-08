@@ -195,10 +195,6 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"stay",label:t.stay,numeric:true,render:p=>stayText(t,p.stay)},
     {key:"status",label:t.status,render:p=><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>},
     {key:"flags",label:t.flags,render:p=><Flags p={p} data={data} t={t}/>},
-    {key:"act",label:t.open,render:p=><span className={styles.rowActions}>
-     <ScreenLink screen="M05-S02" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Note":"Note"}</ScreenLink>
-     <ScreenLink screen="M08-S03" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Prescrire":"Rx"}</ScreenLink>
-    </span>},
    ]}/>,
   clinic:<ListPanel key="clinic" id="clinic" span={span("clinic")} title={t.clinic} hint={t.clinicHint} icon={CalendarClock} screen="M02-S01" t={t} onRetry={data.refresh} phase={ph("clinic")} rows={fClinic}
    expanded={Boolean(expandedPanels.clinic)} onToggleExpand={()=>toggleExpand("clinic")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}

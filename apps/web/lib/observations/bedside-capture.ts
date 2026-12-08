@@ -1,0 +1,32 @@
+export type VitalEntry=[code:string,value:string,unit:string];
+type Command={operation:string;inputs:Record<string,string>;expectedRevision:number;commandId:string};
+export type BedsideCapture={commands:Command[];next:number;boundary:string|null};
+
+export function prepareBedsideCapture(entries:VitalEntry[],revision:number,source:string,boundary:string|null):BedsideCapture{
+ const commands:Command[]=[];
+ const measuredAt=new Date().toISOString();
+ function add(operation:string,inputs:Record<string,string>){
+  commands.push({operation,inputs,commandId:crypto.randomUUID(),expectedRevision:revision+commands.length});
+ }
+ for(const [code,value,unit] of entries){
+  const observationId=crypto.randomUUID();
+  add(code==="CONSCIOUSNESS_AVPU"?"observation.capture_categorical":"observation.capture_numeric",{observationId,code,value,unit,measuredAt});
+  add("observation.attach_source",{observationId,source});
+  add("observation.request_verification",{observationId});
+ }
+ return {commands,next:0,boundary};
+}
+
+/** A missing acknowledgement can replay exactly the same command with its original revision. */
+export async function sendBedsideCapture(draft:BedsideCapture,send:(cmd:Command)=>Promise<Response>,current:()=>boolean){
+ while(draft.next<draft.commands.length&&current()){
+  const cmd=draft.commands[draft.next];
+  const response=await send(cmd);
+  if(!current())return "interrupted";
+  if(!response.ok)return response.status;
+  const ack=await response.json();
+  if(ack.revision!==cmd.expectedRevision+1)return "uncertain";
+  draft.next++;
+ }
+ return draft.next===draft.commands.length?"complete":"interrupted";
+}

@@ -13,4 +13,13 @@ export function takeLabTask(target:LabTask,now=Date.now()):LabContext|null{
  if(pending.target!==target)return null;
  const context=pending.context;pending=null;return {...context};
 }
-export function clearLabTask():void{pending=null;}
+export function clearLabTask():void{pending=null;critical=null;}
+
+let critical:{id:string;expires:number}|null=null;
+export function handoffCriticalNotification(id:string,now=Date.now()){
+ critical=UUID.test(id)?{id:id.toLowerCase(),expires:now+120000}:null;
+}
+export function takeCriticalNotification(now=Date.now()){
+ const value=critical;critical=null;
+ return value&&value.expires>=now?value.id:"";
+}

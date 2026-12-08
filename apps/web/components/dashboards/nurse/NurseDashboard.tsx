@@ -11,7 +11,8 @@ import {isEncounterNavigation,setEncounterContext} from "../../encounters/encoun
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {handOff as handOffDose} from "../../../lib/dose-administration/task-context";
 import {csrfHeader} from "../../../lib/clinical-bff";
-import {handoffToObservationCapture} from "../../../lib/m05/observation-handoff";
+import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
+import {handoffToObservationCapture,observationSessionBoundary} from "../../../lib/m05/observation-handoff";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
@@ -621,7 +622,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      ]}/>
     {filteredObs.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("obs")}>{expandedPanels.obs?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${filteredObs.length})`}</button></div>}
     <div ref={news2Ref}>
-     <News2QuickCard
+     <News2QuickCard key={[state.scopeKey,state.user,state.facility,occupiedBedsWithStay.some(b=>b.patientId+":"+b.encounterId===news2BedKey)?news2BedKey:""].join("|")}
       lang={lang}
       recordLabel={t.recordObs}
       occupiedBeds={occupiedBedsWithStay}
@@ -823,7 +824,10 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
  const [temp,setTemp]=useState("");
  const [o2,setO2]=useState(false);
  const [spo2Scale2,setSpo2Scale2]=useState(false);
- const [avpu,setAvpu]=useState<"A"|"C"|"V"|"P"|"U">("A");
+ const [avpu,setAvpu]=useState<""|"A"|"C"|"V"|"P"|"U">("");
+ const attempt=useRef<BedsideCapture|null>(null),writing=useRef(false),mounted=useRef(false);
+ useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
+ const [review,setReview]=useState(false);
  const [saving,setSaving]=useState(false);
  const [saveMsg,setSaveMsg]=useState<{kind:"ok"|"err";text:string}|null>(null);
  const target=occupiedBeds.find(b=>`${b.patientId}:${b.encounterId}`===selectedBedKey)??null;
@@ -831,7 +835,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
 
  // Every measurement must be typed in. A blank field is never scored as normal.
  const reading=(v:string)=>v.trim()!==""&&Number.isFinite(Number(v))?Number(v):undefined;
- const complete=[rr,spo2,sbp,hr,temp].every(v=>reading(v)!==undefined);
+ const complete=!!avpu&&[rr,spo2,sbp,hr,temp].every(v=>reading(v)!==undefined);
  const res=calculateNews2({
   respiratoryRate:reading(rr),
   spo2:reading(spo2),
@@ -840,60 +844,57 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
   systolicBp:reading(sbp),
   heartRate:reading(hr),
   temperatureC:reading(temp),
-  avpu,
+  avpu:avpu||undefined,
  });
  const tone=res.band==="high"?"urgent":res.band==="medium"||res.band==="low-medium"?"warning":"good";
  const bandLabel=res.band==="high"?(lang==="fr"?"Risque élevé":"High risk"):res.band==="medium"?(lang==="fr"?"Risque moyen":"Medium risk"):res.band==="low-medium"?(lang==="fr"?"Alerte paramètre":"Single extreme"):(lang==="fr"?"Risque faible":"Low risk");
 
  const resetReadings=()=>{
-  setRr("");setSpo2("");setSbp("");setHr("");setTemp("");setO2(false);setSpo2Scale2(false);setAvpu("A");setSaveMsg(null);
+  setRr("");setSpo2("");setSbp("");setHr("");setTemp("");setO2(false);setSpo2Scale2(false);setAvpu("");setSaveMsg(null);setReview(false);attempt.current=null;
  };
 
  const saveToObservations=async()=>{
-  if(!target||saving||!complete)return;
-  const entries:[string,string,string][]=[];
-  if(rr.trim())entries.push(["RESPIRATORY_RATE",rr.trim(),"/min"]);
-  if(spo2.trim())entries.push([o2?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",spo2.trim(),"%"]);
-  if(sbp.trim())entries.push(["BP_SYSTOLIC",sbp.trim(),"mmHg"]);
-  if(hr.trim())entries.push(["HEART_RATE",hr.trim(),"/min"]);
-  if(temp.trim())entries.push(["BODY_TEMPERATURE",temp.trim(),"°C"]);
-  if(avpu)entries.push(["CONSCIOUSNESS_AVPU",avpu,"{AVPU}"]);
-  if(!entries.length)return;
-  setSaving(true);setSaveMsg(null);
+  if(!target||!complete||review||writing.current)return;
+  const base=`/api/clinical/longitudinal/${encodeURIComponent(target.patientId)}/${encodeURIComponent(target.encounterId)}`;
+  const boundary=observationSessionBoundary();
+  const current=()=>mounted.current&&observationSessionBoundary()===boundary;
+  const checkChart=lang==="fr"?"Consultez les observations enregistrées avant de recommencer.":"Review the recorded observations before starting a new set.";
+  const uncertain=lang==="fr"?"Réponse non confirmée. Reprenez l’envoi avec les mêmes références.":"Save could not be confirmed. Retry to resume the same submission.";
+  writing.current=true;setSaving(true);setSaveMsg(null);
   try{
-   const base=`/api/clinical/longitudinal/${encodeURIComponent(target.patientId)}/${encodeURIComponent(target.encounterId)}`;
-   const sumRes=await fetch(`${base}/summary`,{credentials:"same-origin",cache:"no-store",redirect:"error"});
-   if(!sumRes.ok){setSaveMsg({kind:"err",text:lang==="fr"?"Impossible de lire le dossier de consultation (statut "+sumRes.status+").":"Unable to load encounter summary (HTTP "+sumRes.status+")."});return;}
-   const sumJson=await sumRes.json();
-   let rev=sumJson?.data?.revision;
-   if(!Number.isSafeInteger(rev)){setSaveMsg({kind:"err",text:lang==="fr"?"Révision de consultation invalide.":"Invalid encounter revision."});return;}
-   const measuredAt=new Date().toISOString();
-   let savedCount=0;
-   for(const [code,value,unit] of entries){
-    const observationId=crypto.randomUUID();
-    const steps=[
-     {operation:"observation.capture_numeric",inputs:{observationId,code,unit,value,measuredAt}},
-     {operation:"observation.attach_source",inputs:{observationId,source:`MANUAL_ENTRY:NEWS2=${res.total}${spo2Scale2?":SCALE2":""}`}},
-     {operation:"observation.request_verification",inputs:{observationId}},
-    ];
-    for(const st of steps){
-     const r=await fetch(`${base}/observation-commands`,{
-      method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-      headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-      body:JSON.stringify({...st,commandId:crypto.randomUUID(),expectedRevision:rev}),
-     });
-     if(!r.ok){setSaveMsg({kind:"err",text:lang==="fr"?`Échec d’enregistrement après ${savedCount} constante(s) (HTTP ${r.status}).`:`Save refused after ${savedCount} vital(s) (HTTP ${r.status}).`});return;}
-     const j=await r.json();
-     if(!Number.isSafeInteger(j?.revision)){setSaveMsg({kind:"err",text:lang==="fr"?"Réponse serveur inattendue.":"Unexpected server revision response."});return;}
-     rev=j.revision;
+   if(attempt.current&&attempt.current.boundary!==boundary){setReview(true);setSaveMsg({kind:"err",text:checkChart});return;}
+   if(!attempt.current){
+    const response=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error"});
+    if(!current())return;
+    const summary=response.ok?await response.json():null;
+    if(!current())return;
+    if(summary?.patientId!==target.patientId||summary?.encounterId!==target.encounterId||!Number.isSafeInteger(summary?.data?.revision)){
+     setSaveMsg({kind:"err",text:lang==="fr"?"Impossible de vérifier la consultation choisie.":"Could not verify the selected encounter."});return;
     }
-    savedCount++;
+    const entries:VitalEntry[]=[
+     ["RESPIRATORY_RATE",rr.trim(),"/min"],[o2?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",spo2.trim(),"%"],
+     ["BP_SYSTOLIC",sbp.trim(),"mmHg"],["HEART_RATE",hr.trim(),"/min"],["BODY_TEMPERATURE",temp.trim(),"°C"],
+     ["CONSCIOUSNESS_AVPU",avpu,"{AVPU}"]
+    ];
+    const source=`MANUAL_ENTRY:NEWS2=${res.total}${spo2Scale2?":SCALE2":""}`;
+    attempt.current=prepareBedsideCapture(entries,summary.data.revision,source,boundary);
    }
-   setSaveMsg({kind:"ok",text:lang==="fr"?`${savedCount} constantes NEWS2 (${res.total}) enregistrées (rév. ${rev}).`:`Saved ${savedCount} NEWS2 vitals (score ${res.total}) at rev. ${rev}.`});
+   const result=await sendBedsideCapture(attempt.current,command=>fetch(base+"/observation-commands",{
+    method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(command),
+   }),current);
+   if(!current())return;
+   if(result!=="complete"){
+    const refused=typeof result==="number"&&[400,401,403,404,409,422].includes(result);
+    setReview(refused);
+    setSaveMsg({kind:"err",text:refused?checkChart:uncertain});return;
+   }
+   resetReadings();
+   setSaveMsg({kind:"ok",text:lang==="fr"?"Constantes enregistrées et soumises à vérification.":"Vitals recorded and submitted for verification."});
    onSaved?.();
   }catch{
-   setSaveMsg({kind:"err",text:lang==="fr"?"Service d’observations indisponible.":"Observations service unavailable."});
-  }finally{setSaving(false);}
+   if(current())setSaveMsg({kind:"err",text:uncertain});
+  }finally{writing.current=false;if(mounted.current)setSaving(false);}
  };
 
  return <div className={styles.news2Card}>
@@ -908,30 +909,30 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
   <div className={styles.news2TargetRow}>
    <label className={styles.news2TargetLabel}>
     <span>{lang==="fr"?"Patient / Lit (pour enregistrement)":"Ward patient / bed (to record)"}</span>
-    <select className={styles.news2Select} value={selectedBedKey} onChange={e=>{onSelectBedKey(e.target.value);setSaveMsg(null);}}>
+    <select className={styles.news2Select} value={selectedBedKey} disabled={saving} onChange={e=>onSelectBedKey(e.target.value)}>
      <option value="">{occupiedBeds.length?(lang==="fr"?"Choisir un patient hospitalisé…":"Select occupied bed…"):(lang==="fr"?"Aucun lit occupé chargé":"No occupied beds loaded")}</option>
      {occupiedBeds.map(b=><option key={`${b.patientId}:${b.encounterId}`} value={`${b.patientId}:${b.encounterId}`}>{b.bed} · {nameOf(b.patientId)} ({patientRef(b.patientId)})</option>)}
     </select>
    </label>
-   <button type="button" className={styles.quickChip} onClick={resetReadings}><RotateCcw aria-hidden="true"/>{lang==="fr"?"Effacer":"Reset"}</button>
-   <button type="button" className="button" disabled={!target||saving||!complete} onClick={()=>void saveToObservations()}>{saving?(lang==="fr"?"Enregistrement…":"Saving…"):(lang==="fr"?"Enregistrer les constantes":"Save NEWS2 to Chart")}</button>
+   <button type="button" className={styles.quickChip} disabled={saving} onClick={resetReadings}><RotateCcw aria-hidden="true"/>{lang==="fr"?"Effacer":"Reset"}</button>
+   <button type="button" className="button" disabled={!target||saving||review||!complete} onClick={()=>void saveToObservations()}>{saving?(lang==="fr"?"Enregistrement…":"Saving…"):(lang==="fr"?"Enregistrer les constantes":"Save NEWS2 to Chart")}</button>
   </div>
   {targetAllergy?.state==="HAS_ALLERGIES"&&<p className={styles.news2Allergy} role="status">
    <ShieldAlert size={16} aria-hidden="true"/>
    <span>{targetAllergy.high?t.allergyHigh:t.allergyHas}: {targetAllergy.substances.slice(0,4).join(", ")}</span>
   </p>}
-  <div className={styles.news2Grid}>
+  <fieldset className={styles.news2Grid} disabled={!target||saving||!!attempt.current}>
    <label className={styles.news2Field}><span>{lang==="fr"?"FR /min":"RR /min"}</span><input type="number" inputMode="decimal" value={rr} onChange={e=>setRr(e.target.value)} placeholder="12–20"/></label>
    <label className={styles.news2Field}><span>SpO₂ %</span><input type="number" inputMode="decimal" value={spo2} onChange={e=>setSpo2(e.target.value)} placeholder={spo2Scale2?"88–92":"96–100"}/></label>
    <label className={styles.news2Field}><span>{lang==="fr"?"PAS mmHg":"SBP mmHg"}</span><input type="number" inputMode="decimal" value={sbp} onChange={e=>setSbp(e.target.value)} placeholder="115"/></label>
    <label className={styles.news2Field}><span>{lang==="fr"?"FC bpm":"HR bpm"}</span><input type="number" inputMode="decimal" value={hr} onChange={e=>setHr(e.target.value)} placeholder="72"/></label>
    <label className={styles.news2Field}><span>{lang==="fr"?"Temp °C":"Temp °C"}</span><input type="number" step="0.1" inputMode="decimal" value={temp} onChange={e=>setTemp(e.target.value)} placeholder="36.8"/></label>
-   <label className={styles.news2Field}><span>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as "A"|"C"|"V"|"P"|"U")}><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
-  </div>
-  <div className={styles.news2ChecksRow}>
+   <label className={styles.news2Field}><span>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as typeof avpu)}><option value="">{lang==="fr"?"Choisir":"Select"}</option><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
+  </fieldset>
+  <fieldset className={styles.news2ChecksRow} disabled={!target||saving||!!attempt.current}>
    <label className={styles.news2Check}><input type="checkbox" checked={o2} onChange={e=>setO2(e.target.checked)}/><span>{lang==="fr"?"Sous oxygène supplémentaire (+2)":"On supplemental O₂ (+2)"}</span></label>
    <label className={styles.news2Check}><input type="checkbox" checked={spo2Scale2} onChange={e=>setSpo2Scale2(e.target.checked)}/><span>{lang==="fr"?"Échelle 2 SpO₂ (BPCO 88–92 %)":"SpO₂ Scale 2 (hypercapnic 88–92%)"}</span></label>
-  </div>
+  </fieldset>
   {complete&&res.breakdown.some(b=>b.score>0)&&<div className={styles.news2Breakdown} aria-label={lang==="fr"?"Détail des points NEWS2":"NEWS2 score breakdown"}>
    {res.breakdown.filter(b=>b.score>0).map(b=><span key={b.parameter} data-high={b.score>=3||undefined}>{b.parameter}: {b.value} (+{b.score})</span>)}
   </div>}

@@ -704,6 +704,9 @@ public final class NotificationDeliveryService {
  }
  /** Messages addressed to the signed-in person, newest first. An m37:acknowledge holder also sees escalated messages of the facility, because an escalation is theirs to take. There is no parameter that names another recipient. The cursor has millisecond precision, as browsers do. */
  public List<Map<String,Object>> inbox(OperationWorkflow.Actor a,String beforeAt,UUID beforeId,int limit){
+  return inbox(a,beforeAt,beforeId,limit,null);
+ }
+ public List<Map<String,Object>> inbox(OperationWorkflow.Actor a,String beforeAt,UUID beforeId,int limit,UUID itemId){
   if(!a.permissions().contains("m37:acknowledge"))a.require("m37:inbox");
   bounded(limit);
   if((beforeAt==null)!=(beforeId==null))throw new WorkflowViolation("invalid_cursor");
@@ -716,8 +719,8 @@ public final class NotificationDeliveryService {
    "AND d.facility_id=n.facility_id AND d.item_id=n.item_id AND d.staff_ref=?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR "+
    "(n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+") OR (n.state='QUEUED' AND EXISTS(SELECT 1 FROM medicuria_operations.notification_role_holds h "+
    "WHERE h.cell_id=n.cell_id AND h.facility_id=n.facility_id AND h.item_id=n.item_id AND h.outcome='HELD'))))))) "+
-   "AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
-   a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
+   "AND (?::uuid IS NULL OR n.item_id=?::uuid) AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
+   a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
  }
  public List<Map<String,Object>> attempts(OperationWorkflow.Actor a,UUID item,int limit){
   a.require("m37:deliver");bounded(limit);

@@ -1,3 +1,4 @@
+import {stashDispense,takeDispense} from "../apps/web/components/pharmacy/task-context.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
@@ -15,12 +16,11 @@ function load(relative){
  if(name==="react"||name.startsWith("react/"))return appRequire(name);
  if(name==="next/link")return {__esModule:true,default:({children,...props})=>React.createElement("a",props,children)};
  if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
- if(name.startsWith(".")&&!path.extname(name)){const target=path.resolve(path.dirname(file),name);return load(path.relative(repository,target+(existsSync(target+".ts")?".ts":".tsx")));}
+ if(name.startsWith(".")&&!path.extname(name)){const target=path.resolve(path.dirname(file),name);return load(path.relative(repository,existsSync(target+"/index.ts")?target+"/index.ts":target+(existsSync(target+".ts")?".ts":".tsx")));}
  return from(name);};
- const expose=relative.endsWith("PharmacyWorkbench.tsx")?";module.exports.fixtureNavigation={stashDispense,takeDispense};":"";
- new Function("require","module","exports",compiled+expose)(localRequire,module,module.exports);return module.exports;
+ new Function("require","module","exports",compiled)(localRequire,module,module.exports);return module.exports;
 }
-const {PharmacyWorkbench,fixtureNavigation}=load("apps/web/components/pharmacy/PharmacyWorkbench.tsx");
+const {PharmacyWorkbench}=load("apps/web/components/pharmacy/PharmacyWorkbench.tsx");
 const read=p=>readFileSync(path.join(repository,p),"utf8"),source=read("apps/web/components/pharmacy/PharmacyWorkbench.tsx"),css=read("apps/web/components/pharmacy/pharmacy.module.css");
 const render=id=>renderToStaticMarkup(React.createElement(PharmacyWorkbench,{screen:id}));
 test("all existing pharmacy screens render readable task surfaces without a second rail or technical heading",()=>{
@@ -36,13 +36,13 @@ test("connected workflow destinations are exactly existing canonical pharmacy sc
  for(const id of ["M13-S03","M13-S04","M13-S05"])assert.ok(links.includes(screenPath(id)),id);
 });
 test("dispensing reference handoffs validate, expire and are consumed once without browser storage",()=>{
- const id="11111111-1111-4111-8111-111111111111";fixtureNavigation.stashDispense(id);assert.equal(fixtureNavigation.takeDispense(),id);assert.equal(fixtureNavigation.takeDispense(),"");fixtureNavigation.stashDispense("wrong");assert.equal(fixtureNavigation.takeDispense(),"");
- const now=Date.now;try{Date.now=()=>1000;fixtureNavigation.stashDispense(id);Date.now=()=>122000;assert.equal(fixtureNavigation.takeDispense(),"");}finally{Date.now=now;}
+ const id="11111111-1111-4111-8111-111111111111";stashDispense(id);assert.equal(takeDispense(),id);assert.equal(takeDispense(),"");stashDispense("wrong");assert.equal(takeDispense(),"");
+ const now=Date.now;try{Date.now=()=>1000;stashDispense(id);Date.now=()=>122000;assert.equal(takeDispense(),"");}finally{Date.now=now;}
  assert.doesNotMatch(source,/localStorage|sessionStorage/);
 });
 test("record reads and refusal rendering have explicit scope and pending protections",()=>{
  assert.match(source,/ticket===epoch\.current&&active\.current===requested/);assert.match(source,/s\(r\.dispenseId\)\.toLowerCase\(\)===requested/);assert.match(source,/setD\(null\);setRawId/);
- assert.match(source,/!blocked&&<fieldset key=\{screen\} disabled=\{busy\}/);assert.match(source,/if\(status===403&&!\(action&&/);assert.match(source,/_must_be_independent/);assert.match(source,/admissionDenied\.current=true;handoff=null;dispenseHandoff=null/);
+ assert.match(source,/!blocked&&<fieldset key=\{screen\} disabled=\{busy\}/);assert.match(source,/if\(status===403&&!\(action&&/);assert.match(source,/_must_be_independent/);assert.match(source,/admissionDenied\.current=true;clearPharmacySelection\(\)/);
  assert.match(source,/pending\.current\|\|admissionDenied\.current/);assert.match(source,/ask\(\{title:t\.dispense,message:t\.discard/);
 });
 test("release uncertainty and backend authorisation remain the action authority",()=>{
@@ -50,6 +50,8 @@ test("release uncertainty and backend authorisation remain the action authority"
 });
 test("pharmacy typography and responsive controls use v2.2 clinical typography",()=>{
  assert.match(css,/var\(--type-page-title\)/);assert.match(css,/var\(--type-label\)/);assert.match(css,/@media\(max-width:767px\)/);assert.match(css,/var\(--control-height-touch\)/);assert.match(css,/content:attr\(data-label\)/);
- assert.doesNotMatch(css,/box-shadow|gradient|glow|#[0-9a-fA-F]{3,8}\b|[0-9]rem|[3-9]px|[0-9]{2}px(?!\))/,"flat, and sizes and colours only from the shared tokens");
+ // Breakpoints are viewport thresholds; the token rule applies to component declarations.
+ const declarations=css.replace(/@media\([^)]*\)/g,"");
+ assert.doesNotMatch(declarations,/box-shadow|gradient|glow|#[0-9a-fA-F]{3,8}\b|[0-9]rem|[3-9]px|[0-9]{2}px(?!\))/,"flat, and sizes and colours only from the shared tokens");
  assert.match(source,/File de dispensation/);assert.match(source,/Continuer vers la remise/);
 });

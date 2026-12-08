@@ -6,7 +6,7 @@ import fieldLibrary from "../../../../registers/hospital-document-field-library.
 import type {UnifiedDocumentItem} from "./UnifiedHospitalDocuments";
 
 function buildCombinedItems():UnifiedDocumentItem[]{
- const groups:Record<string,{title:string}>=fieldLibrary.fieldGroups;
+ const groups:Record<string,{title:string;fields:readonly unknown[]}>=fieldLibrary.fieldGroups;
  const byId=new Map<string,UnifiedDocumentItem>();
  for(const t of DOCUMENT_CATALOG){
   byId.set(t.id,{
@@ -23,10 +23,10 @@ function buildCombinedItems():UnifiedDocumentItem[]{
    byId.set(t.id,{...match,sources:["structured-form","pdf-sample"],alternateHref:link});
   }else{
    byId.set(t.id,{
-    id:t.id,title:t.title,titleFr:"",module:t.module,department:t.module,
-    kind:groups[t.groupKeys[0]]?.title??"Document",
+    id:t.id,title:t.title,titleFr:t.titleFr,module:t.module,department:t.department,
+    kind:t.kind,
     sources:["pdf-sample"],href:link,
-    canonical:Boolean(t.canonicalPrintCode),fields:t.groupKeys.length
+    canonical:Boolean(t.canonicalPrintCode),fields:t.groupKeys.reduce((count,key)=>count+(groups[key]?.fields.length??0),0)
    });
   }
  }

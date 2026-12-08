@@ -266,7 +266,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
     return send("invalid_limit",400);
    url.searchParams.set("limit",limit);
   }
-  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:m37Inbox.test(path)?["beforeAt","beforeId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
+  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:m37Inbox.test(path)?["beforeAt","beforeId","itemId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
   if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)))
    return send("unsupported_filter",400);
   if(path==="M23/maintenance/calendar"){
@@ -275,6 +275,11 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
    url.searchParams.set("from",from);url.searchParams.set("to",to);
   }
   if(m37Inbox.test(path)){
+   const itemId=request.nextUrl.searchParams.get("itemId");
+   if(itemId!==null){
+    if(!new RegExp("^"+uuid+"$").test(itemId))return send("invalid_item",400);
+    url.searchParams.set("itemId",itemId);
+   }
    const beforeAt=request.nextUrl.searchParams.get("beforeAt"),beforeId=request.nextUrl.searchParams.get("beforeId");
    if((beforeAt===null)!==(beforeId===null))return send("invalid_cursor",400);
    if(beforeAt!==null&&beforeId!==null){

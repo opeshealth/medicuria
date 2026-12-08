@@ -13,6 +13,7 @@ import {useM05NavigationHandoff} from "../notes/M05TaskLinks";
 import {StartVisit} from "../notes/StartVisit";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import {EncounterStatePanel} from "./EncounterCommands";
+import {QueueTriageRecord} from "../triage/QueueTriageRecord";
 import {PatientContextBar,takeHandedPatient,type PatientVisit} from "./PatientContext";
 import workspace from "./encounter-workspace.module.css";
 
@@ -38,9 +39,13 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const [seeded,setSeeded]=useState(false),[phase,setPhase]=useState<Phase>("idle"),[stage,setStage]=useState(""),[attempt,setAttempt]=useState(0);
  const [noVisits,setNoVisits]=useState(false),[visitListKey,setVisitListKey]=useState(0);
  const opened=useRef("");
+ const [triageOpen,setTriageOpen]=useState(false);
+ const [unlinkedTicket,setUnlinkedTicket]=useState(""),[triage,setTriage]=useState<{patient:string;entry:string}|null>(null);
  useEffect(()=>{
   // Every one-use hand-over is consumed here, so an older one can never reach a later screen.
   const entry=takeClinicalWorkspaceEntry(),task=takeTaskContext(),handed=takeHandedPatient(),chosen=entry??task??handed;
+  if(entry&&!entry.encounter)setUnlinkedTicket(entry.patient);
+  if(entry?.triageEntryId)setTriage({patient:entry.patient,entry:entry.triageEntryId});
   if(chosen)setVisit({patient:chosen.patient,encounter:chosen.encounter});
   setSeeded(true);
  },[]);
@@ -67,19 +72,21 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  },[visit,attempt]);
  const again=useCallback(()=>setAttempt(n=>n+1),[]);
  const onVisitsLoaded=useCallback((rows:unknown[],listed?:boolean)=>setNoVisits(listed===true&&rows.length===0),[]);
- const sendNoteContext=useM05NavigationHandoff(phase==="ready"?visit:null);
+ const chartReady=phase==="ready"&&opened.current===visit.patient+"/"+visit.encounter;
+ const sendNoteContext=useM05NavigationHandoff(chartReady?visit:null);
  return <section className={baseStyles.root+" "+workspace.root+" "+workspace.stack} lang={lang} data-real-screen-id={screen}>
   <header className={workspace.stack}><h1>{screenLabel(screen,lang)}</h1><p className="form-note">{t.intro}</p></header>
-  {seeded&&<PatientContextBar idPrefix="cw" lang={lang} patient={visit.patient} encounter={visit.encounter} onChange={setVisit} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
+  {seeded&&<PatientContextBar idPrefix="cw" lang={lang} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{if(visit.patient!==next.patient){setTriage(null);setTriageOpen(false);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}
+  {triage&&triage.patient===visit.patient&&<details className={workspace.context} onToggle={ev=>setTriageOpen(ev.currentTarget.open)}><summary>{lang==="fr"?"Évaluation de triage":"Triage assessment"}</summary>{triageOpen&&<QueueTriageRecord key={triage.entry} entryId={triage.entry} lang={lang}/>}</details>}
   <div data-visit-status={phase}>
    {phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
    {phase==="login"&&<StateMessage kind="login" message={t.login}/>}
    {phase==="denied"&&<StateMessage kind="denied" message={t.denied}/>}
    {phase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} action={<button type="button" className="button-secondary" onClick={again}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
   </div>
-  {phase==="ready"&&<>
+  {chartReady&&<>
    <p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge></p>
    {stage==="PLANNED"&&<EncounterStatePanel embedded initialContext={visit} onCommandComplete={again}/>}
    <ConsultationOverview patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}/>

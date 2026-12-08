@@ -12,3 +12,16 @@ test("entry carries only validated UUIDs once, without browser storage",()=>{con
 test("expiry, future clocks and invalid UUIDs fail closed and consume the hint",()=>{const {api}=fixture();api.handoffClinicalWorkspace({patient:P,encounter:E},"synthetic-session-a",100);assert.equal(api.takeClinicalWorkspaceEntry(120101),null);api.handoffClinicalWorkspace({patient:P,encounter:E},"synthetic-session-a",10000);assert.equal(api.takeClinicalWorkspaceEntry(0),null);assert.equal(api.handoffClinicalWorkspace({patient:"invalid",encounter:E},"synthetic-session-a",100),false);assert.equal(api.takeClinicalWorkspaceEntry(100),null);assert.equal(api.handoffClinicalWorkspace({patient:P,encounter:E},"synthetic-session-a",NaN),false);});
 test("actor/session boundary changes reject both sending and receiving",()=>{const {api,boundary}=fixture();assert.equal(api.handoffClinicalWorkspace({patient:P,encounter:E},null,100),false);boundary("synthetic-session-b");assert.equal(api.handoffClinicalWorkspace({patient:P,encounter:E},"synthetic-session-a",100),false);boundary("synthetic-session-a");api.handoffClinicalWorkspace({patient:P,encounter:E},"synthetic-session-a",100);boundary("synthetic-session-b");assert.equal(api.takeClinicalWorkspaceEntry(101),null);boundary("synthetic-session-a");assert.equal(api.takeClinicalWorkspaceEntry(102),null);});
 test("invalid replacement and explicit clear remove an earlier hint",()=>{const {api}=fixture();api.handoffClinicalWorkspace({patient:P,encounter:E},"synthetic-session-a",100);api.handoffClinicalWorkspace(null,"synthetic-session-a",101);assert.equal(api.takeClinicalWorkspaceEntry(102),null);api.handoffClinicalWorkspace({patient:P,encounter:E},"synthetic-session-a",100);api.clearClinicalWorkspaceEntry();assert.equal(api.takeClinicalWorkspaceEntry(101),null);});
+
+test("queue navigation preserves the ticket's exact visit or explicit missing visit and triage reference",()=>{
+ const {api,boundary}=fixture();
+ for(const encounter of [E,""]){
+  assert.equal(api.handoffQueueWorkspace({patient:P,encounter,triageEntryId:E},"synthetic-session-a",100),true);
+  assert.deepEqual(JSON.parse(JSON.stringify(api.takeClinicalWorkspaceEntry(101))),{patient:P,encounter,triageEntryId:E});
+ }
+ assert.equal(api.handoffClinicalWorkspace({patient:P,encounter:""},"synthetic-session-a",100),false);
+ assert.equal(api.handoffQueueWorkspace({patient:P,encounter:"invalid"},"synthetic-session-a",100),false);
+ api.handoffQueueWorkspace({patient:P,encounter:""},"synthetic-session-a",100);
+ boundary("synthetic-session-b");
+ assert.equal(api.takeClinicalWorkspaceEntry(101),null);
+});

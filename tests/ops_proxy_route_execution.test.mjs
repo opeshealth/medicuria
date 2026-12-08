@@ -65,7 +65,7 @@ test("those routes stay POST only",async()=>{
  await refused("GET",decision,"route_denied");
  await refused("GET",activation,"route_denied");
 });
-test("the personal M37 inbox reaches the upstream by GET with a complete cursor and no other parameter",async()=>{
+test("the personal M37 inbox reaches the upstream by GET with a complete cursor or an exact item filter",async()=>{
  await reaches("GET","connectors/M37/inbox");
  await refused("POST","connectors/M37/inbox","route_denied");
  const query=async q=>{
@@ -79,7 +79,9 @@ test("the personal M37 inbox reaches the upstream by GET with a complete cursor 
  };
  const good=await query("limit=25&beforeAt=2026-12-03T05:00:00.123Z&beforeId="+uuidA);
  assert.equal(good.status,200);assert.ok(good.upstream[0].includes("beforeId="+uuidA)&&good.upstream[0].includes("limit=25"));
- for(const bad of ["beforeAt=2026-12-03T05:00:00.123Z","beforeAt=now&beforeId="+uuidA,"recipientRef="+uuidB,"limit=500"]){const r=await query(bad);assert.equal(r.status,400,bad);assert.equal(r.upstream.length,0,bad);}
+ const item=await query("limit=1&itemId="+uuidB);
+ assert.equal(item.status,200);assert.equal(new URL(item.upstream[0]).searchParams.get("itemId"),uuidB);
+ for(const bad of ["itemId=invalid","beforeAt=2026-12-03T05:00:00.123Z","beforeAt=now&beforeId="+uuidA,"recipientRef="+uuidB,"limit=500"]){const r=await query(bad);assert.equal(r.status,400,bad);assert.equal(r.upstream.length,0,bad);}
 });
 test("unlisted paths of 6 to 9 segments are refused without any upstream call",async()=>{
  for(const path of [

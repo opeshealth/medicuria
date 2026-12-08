@@ -88,7 +88,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
 }
 
 /** Picks one encounter of the chosen patient from the worklist index. */
-export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoaded}:{id:string;patient:string;value:string;onChange:(encounterId:string)=>void;lang?:PickerLocale;label?:string;onLoaded?:(rows:EncounterRow[],listed?:boolean)=>void}){
+export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoaded,autoSelectSingle=true}:{id:string;patient:string;value:string;autoSelectSingle?:boolean;onChange:(encounterId:string)=>void;lang?:PickerLocale;label?:string;onLoaded?:(rows:EncounterRow[],listed?:boolean)=>void}){
  useFacilityProfile();
  const t=text[lang];
  const [result,setResult]=useState<{patient:string;rows:EncounterRow[];note:string;ready:boolean}>({patient:"",rows:[],note:"",ready:false});
@@ -105,7 +105,7 @@ export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoa
     const valid=Array.isArray(items)&&items.every(row=>row&&row.patientId===patient&&uuid.test(row.encounterId)&&typeof row.stage==="string"&&Number.isSafeInteger(row.revision)&&row.revision>=0)&&new Set(items.map(row=>row.encounterId)).size===items.length;
     const accepted=valid?items:[];
     setResult({patient,rows:accepted,note:valid?(accepted.length?"":t.encEmpty):t.encFail,ready:valid});
-    if(valid&&accepted.length===1&&!valueRef.current)onChange(accepted[0].encounterId);
+    if(autoSelectSingle&&valid&&accepted.length===1&&!valueRef.current)onChange(accepted[0].encounterId);
     onLoaded?.(accepted,valid);
    }else{
     setResult({patient,rows:[],note:r.status===401?t.listSignin:r.status===403||r.status===404?t.encDenied:t.encFail,ready:false});
@@ -113,7 +113,7 @@ export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoa
    }
   })();
   return()=>{live=false;};
- },[patient,t,onLoaded]);
+ },[patient,t,onLoaded,autoSelectSingle]);
  const current=result.patient===patient;
  const rows=current?result.rows:[];
  const note=current?result.note:(patient?"":t.encPick);

@@ -1,3 +1,4 @@
+import {uuid as validRecordId} from "../../../../lib/clinical-bff";
 import {cookies} from "next/headers";
 import {OPS_COOKIE} from "../../../../lib/operations-auth";
 import {STAFF_TICKET_COOKIE} from "../../../../lib/opaque-staff-session.mjs";
@@ -19,6 +20,7 @@ import type {CanonicalRouteSpec} from "../UnintegratedScreen";
 import canonical from "../../../../../../registers/canonical-screens.json";
 import implementation from "../../../../../../registers/operational-screen-progress-v0.1.json";
 import {screenLabel} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {InboxNotificationDetail} from "../../../../components/notifications/InboxNotificationDetail";
 import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
@@ -164,7 +166,7 @@ export async function generateMetadata({params}:{params:Promise<{screenId:string
  const lang=await requestLanguage();
  return {title:screen||extendedScreens[screenId]?screenLabel(screenId,lang)+" · Medicuria":"Medicuria"};
 }
-export default async function OperationalScreen({params}:{params:Promise<{screenId:string}>}){
+export default async function OperationalScreen({params,searchParams}:{params:Promise<{screenId:string}>;searchParams?:Promise<Record<string,string|string[]|undefined>>}){
  const {screenId}=await params;
  const ext=extendedScreens[screenId];
  if(ext){
@@ -237,7 +239,14 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screen.module==="M32")return <PrivacyWorkbench screen={screenId as PrivacyScreen}/>;
  if(screen.module==="M34")return <AuditWorkbench screen={screenId as AuditScreen}/>;
  // M37: live delivery inbox, detail/ack, templates and consent, failures and escalation through the allow-listed operations proxy.
- if(screen.module==="M37")return <NotificationWorkbench screen={screenId as NotificationScreen}/>;
+ if(screen.module==="M37"){
+  const notification=screenId==="M37-S02"?(await searchParams)?.notification:undefined;
+  if(notification!==undefined){
+   if(typeof notification!=="string"||!validRecordId.test(notification))notFound();
+   return <InboxNotificationDetail key={notification} id={notification}/>;
+  }
+  return <NotificationWorkbench screen={screenId as NotificationScreen}/>;
+ }
  const operationsModule=opsCatalog.modules.find(x=>x.id===screen.module);
  const opsScreen=operationsModule?.screens.find(x=>x.id===screenId);
  if(operationsModule&&opsScreen){

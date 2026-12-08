@@ -2223,6 +2223,494 @@
           "recordValue": true
         }
       ]
+    },
+    "specimen": {
+      "id": "specimen",
+      "title": "Specimen",
+      "fields": [
+        {
+          "id": "specimen_1",
+          "label": "Specimen accession",
+          "type": "identifier",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "specimen_2",
+          "label": "Specimen type and anatomical site",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "specimen_3",
+          "label": "Collection timestamp",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "specimen_4",
+          "label": "Collector",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "specimen_5",
+          "label": "Container and transport conditions",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "specimen_6",
+          "label": "Receipt timestamp",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "specimen_7",
+          "label": "Acceptance/rejection status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "label": {
+      "id": "label",
+      "title": "Label",
+      "fields": [
+        {
+          "id": "label_1",
+          "label": "Human-readable patient identifiers",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "label_2",
+          "label": "Encounter or specimen/accession identifier",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "label_3",
+          "label": "Print date and time",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "label_4",
+          "label": "Barcode payload source",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "label_5",
+          "label": "Printer stock/profile identifier",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "label_6",
+          "label": "Verification by staff",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "guardian": {
+      "id": "guardian",
+      "title": "Guardian",
+      "fields": [
+        {
+          "id": "guardian_1",
+          "label": "Guardian or representative name",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "guardian_2",
+          "label": "Relationship and authority",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "guardian_3",
+          "label": "Authority verified on",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "guardian_4",
+          "label": "Scope and expiry of representation",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "guardian_5",
+          "label": "Interpreter and communication needs",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "docControl": {
+      "id": "docControl",
+      "title": "Doc Control",
+      "fields": [
+        {
+          "id": "docControl_1",
+          "label": "Template identifier and version",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_2",
+          "label": "Author/owner and approver",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_3",
+          "label": "Review date and next review",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_4",
+          "label": "Effective/expiry date",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_5",
+          "label": "Controlled copies and distribution",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_6",
+          "label": "Retirement / supersession",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "facility": {
+      "id": "facility",
+      "title": "Facility",
+      "fields": [
+        {
+          "id": "facility_1",
+          "label": "Hospital cell and facility",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_2",
+          "label": "Department and service",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_3",
+          "label": "Physical location",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_4",
+          "label": "Licensed capacity/status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_5",
+          "label": "Responsible manager",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_6",
+          "label": "Effective date and change reference",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "vitals": {
+      "id": "vitals",
+      "title": "Vitals",
+      "fields": [
+        {
+          "id": "vitals_1",
+          "label": "Measurement time",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_2",
+          "label": "Measurement site/method",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_3",
+          "label": "Temperature",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_4",
+          "label": "Pulse",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_5",
+          "label": "Blood pressure",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_6",
+          "label": "Respiratory rate",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_7",
+          "label": "Oxygen saturation",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_8",
+          "label": "Source and observer",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "imagingReport": {
+      "title": "Study",
+      "fields": [
+        {
+          "id": "imagingReport_2",
+          "label": "Study timestamp",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "imagingReport_8",
+          "label": "Radiologist sign-off status",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "allergy": {
+      "title": "Allergy assessment and source",
+      "fields": [
+        {
+          "id": "allergy_1",
+          "label": "Assessment status (known/unknown/not assessed)",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "allergy_2",
+          "label": "Substance with coded reference",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "allergy_4",
+          "label": "Severity and certainty",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "allergy_5",
+          "label": "Source and verification",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "auditDisclosure": {
+      "title": "Disclosure",
+      "fields": [
+        {
+          "id": "privacy_4",
+          "label": "Recipient / disclosure scope",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "privacy_5",
+          "label": "Consent or authorization reference",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "privacy_6",
+          "label": "Decision and audit evidence",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "custodyHandover": {
+      "title": "Custody",
+      "fields": [
+        {
+          "id": "custodyHandover_1",
+          "label": "Received date/time",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_2",
+          "label": "Sender",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_3",
+          "label": "Storage location",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_4",
+          "label": "Condition/seal",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_5",
+          "label": "Authorized recipient",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_6",
+          "label": "Legal authority and identity check",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_7",
+          "label": "Handover signatures and timestamp",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
     }
   }
 }

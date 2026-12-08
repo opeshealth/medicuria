@@ -59,10 +59,10 @@ function usePatientIdentity(patient:string):Who|null{
  return who?.patient===patient?who:null;
 }
 
-export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disabled=false,visitRequired=true,visitListKey="",onVisitsLoaded,children}:{
+export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disabled=false,visitRequired=true,autoSelectSingle=true,visitListKey="",onVisitsLoaded,children}:{
  idPrefix:string;lang:Lang;patient:string;encounter:string;onChange:(next:PatientVisit)=>void;disabled?:boolean;
  /** false on screens that work on the patient alone. */
- visitRequired?:boolean;
+ visitRequired?:boolean;autoSelectSingle?:boolean;
  /** Change it to read the patient's visits again, for example after one was opened. */
  visitListKey?:string;
  onVisitsLoaded?:(rows:EncounterRow[],listed?:boolean)=>void;
@@ -83,7 +83,7 @@ export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disa
    location={uuid.test(encounter)?t.visit+" "+recordNumber(encounter):undefined} allergy={flag} lang={lang}
    action={<button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient:"",encounter:""})}><UserRoundPen className="icon-md" aria-hidden="true"/>{t.change}</button>}/>
   {visitRequired&&!uuid.test(encounter)&&<fieldset disabled={disabled} className="form-section"><legend>{t.pickVisit}</legend>
-   <EncounterPicker key={patient+":"+visitListKey} id={idPrefix+"-encounter"} lang={lang} patient={patient} value={encounter} onChange={id=>onChange({patient,encounter:id})} onLoaded={onVisitsLoaded}/>
+   <EncounterPicker autoSelectSingle={autoSelectSingle} key={patient+":"+visitListKey} id={idPrefix+"-encounter"} lang={lang} patient={patient} value={encounter} onChange={id=>onChange({patient,encounter:id})} onLoaded={onVisitsLoaded}/>
    {children}
   </fieldset>}
  </div>;

@@ -14628,12 +14628,16 @@
       "groupKeys": [
         "document",
         "patient",
-        "labOrder"
+        "labOrder",
+        "specimen",
+        "label"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "labOrder"
+        "labOrder",
+        "specimen",
+        "label"
       ],
       "audience": "Clinical staff",
       "department": "Laboratory",
@@ -14676,6 +14680,8 @@
         "document",
         "patient",
         "encounter",
+        "provider",
+        "specimen",
         "labResults",
         "labSafety",
         "signature"
@@ -14684,6 +14690,8 @@
         "document",
         "patient",
         "encounter",
+        "provider",
+        "specimen",
         "labResults",
         "labSafety",
         "signature"
@@ -14730,6 +14738,7 @@
         "patient",
         "encounter",
         "radiology",
+        "imagingReport",
         "signature"
       ],
       "fieldGroups": [
@@ -14737,6 +14746,7 @@
         "patient",
         "encounter",
         "radiology",
+        "imagingReport",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -14779,7 +14789,9 @@
       "groupKeys": [
         "document",
         "patient",
+        "encounter",
         "allergies",
+        "allergy",
         "prescription",
         "provider",
         "signature"
@@ -14787,7 +14799,9 @@
       "fieldGroups": [
         "document",
         "patient",
+        "encounter",
         "allergies",
+        "allergy",
         "prescription",
         "provider",
         "signature"
@@ -14887,6 +14901,7 @@
         "patient",
         "encounter",
         "discharge",
+        "provider",
         "signature"
       ],
       "fieldGroups": [
@@ -14894,6 +14909,7 @@
         "patient",
         "encounter",
         "discharge",
+        "provider",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -14936,6 +14952,7 @@
       "groupKeys": [
         "document",
         "patient",
+        "encounter",
         "provider",
         "referral",
         "clinical",
@@ -14944,6 +14961,7 @@
       "fieldGroups": [
         "document",
         "patient",
+        "encounter",
         "provider",
         "referral",
         "clinical",
@@ -15092,7 +15110,9 @@
       "canonicalPrintCode": "P12",
       "groupKeys": [
         "document",
+        "docControl",
         "patient",
+        "guardian",
         "encounter",
         "consent",
         "provider",
@@ -15100,7 +15120,9 @@
       ],
       "fieldGroups": [
         "document",
+        "docControl",
         "patient",
+        "guardian",
         "encounter",
         "consent",
         "provider",
@@ -15199,6 +15221,7 @@
         "patient",
         "encounter",
         "transfusion",
+        "vitals",
         "signature"
       ],
       "fieldGroups": [
@@ -15206,6 +15229,7 @@
         "patient",
         "encounter",
         "transfusion",
+        "vitals",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -15247,11 +15271,13 @@
       "canonicalPrintCode": "P15",
       "groupKeys": [
         "document",
+        "facility",
         "purchase",
         "signature"
       ],
       "fieldGroups": [
         "document",
+        "facility",
         "purchase",
         "signature"
       ],
@@ -15294,12 +15320,14 @@
       "canonicalPrintCode": "P16",
       "groupKeys": [
         "document",
+        "facility",
         "goodsReceipt",
         "operationInventory",
         "signature"
       ],
       "fieldGroups": [
         "document",
+        "facility",
         "goodsReceipt",
         "operationInventory",
         "signature"
@@ -15343,13 +15371,17 @@
       "canonicalPrintCode": "P17",
       "groupKeys": [
         "document",
+        "patient",
         "mortuary",
+        "custodyHandover",
         "identity",
         "signature"
       ],
       "fieldGroups": [
         "document",
+        "patient",
         "mortuary",
+        "custodyHandover",
         "identity",
         "signature"
       ],
@@ -15392,12 +15424,20 @@
       "canonicalPrintCode": "P18",
       "groupKeys": [
         "document",
+        "facility",
+        "docControl",
         "audit",
+        "privacy",
+        "auditDisclosure",
         "signature"
       ],
       "fieldGroups": [
         "document",
+        "facility",
+        "docControl",
         "audit",
+        "privacy",
+        "auditDisclosure",
         "signature"
       ],
       "audience": "Clinical staff",

@@ -193,11 +193,11 @@ function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
  const {t,lang,post,busy}=useLab();
  const testNames=useTestNames(),ranges=useRanges();
  const orderId=s(order.orderId),specimens=rows(order.specimens),received=specimens.filter(x=>x.status==="RECEIVED");
- const [specimen,setSpecimen]=useState(()=>specimens.some(x=>s(x.specimenId)===task.specimenId)?task.specimenId:s(received[0]?.specimenId));
+ const [specimen,setSpecimen]=useState(()=>task.specimenId||s(received[0]?.specimenId));
  const [drafts,setDrafts]=useState<Record<string,Draft>>({}),[method,setMethod]=useState(""),[at,setAt]=useState(()=>new Date().toISOString());
  const [errors,setErrors]=useState<Record<string,string>>({});
  const lines:Line[]=rows(order.panels).flatMap(panel=>words(panel.requiredAnalytes).map(analyte=>{
-  const test=s(panel.testCode),mine=task.results.filter(r=>s(r.testCode)===test&&s(r.analyteCode)===analyte);
+  const test=s(panel.testCode),mine=task.results.filter(r=>s(r.specimenId)===specimen&&s(r.testCode)===test&&s(r.analyteCode)===analyte);
   const current=[...mine].reverse().find(r=>r.status==="ENTERED"||r.status==="VERIFIED");
   return {key:test+"|"+analyte,test,analyte,current,returned:!current&&mine.some(r=>r.status==="RETURNED")};
  }));
@@ -251,7 +251,7 @@ function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
   :!uuid.test(specimen)?<StateMessage kind="unavailable" message={t.noReceived} action={<TaskLink screen="M11-S04" context={{order:orderId}} icon={PackageCheck}>{t.doReceive}</TaskLink>}/>
   :<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
    <RequiredNote lang={lang}/>
-   {received.length>1&&<FormSection legend={t.specimen}><Field label={t.specimen} lang={lang} required><select id="le-spec" value={specimen} onChange={e=>setSpecimen(e.target.value)}>{received.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)+" · "+plainCode(s(x.specimenTypeCode))}</option>)}</select></Field></FormSection>}
+   {received.length>1&&<FormSection legend={t.specimen}><Field label={t.specimen} lang={lang} required><select id="le-spec" value={specimen} onChange={e=>{setSpecimen(e.target.value);setDrafts({});setErrors({});setMethod("");setAt(new Date().toISOString());}}>{received.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)+" · "+plainCode(s(x.specimenTypeCode))}</option>)}</select></Field></FormSection>}
    <WorklistTable caption={t.results} columns={columns} rows={lines} rowKey={line=>line.key} clinical/>
    {lines.some(line=>line.current?.status==="VERIFIED")&&<p className={css.helper}>{t.verifiedLocked}</p>}
    <FormSection legend={t.measurement} columns={2}>

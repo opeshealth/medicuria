@@ -16,6 +16,7 @@ const cache=new Map();
 const Link=React.forwardRef(function FixtureLink({href,children,...props},ref){
  return React.createElement("a",{...props,href,ref},children);
 });
+let currentPath=screenPath("G-S01");
 function load(relative){
  const file=path.join(repository,relative);
  if(cache.has(file))return cache.get(file).exports;
@@ -27,7 +28,7 @@ function load(relative){
  const localRequire=name=>{
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:Link};
-  if(name==="next/navigation")return {usePathname:()=>screenPath("G-S01"),useRouter:()=>({refresh(){}})};
+  if(name==="next/navigation")return {usePathname:()=>currentPath,useRouter:()=>({refresh(){}})};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   if(name.startsWith(".")){
    const resolved=path.resolve(path.dirname(file),name);
@@ -155,4 +156,45 @@ test("language events synchronize screens when preference storage is blocked",()
   if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
   if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
  }
+});
+
+test("referral subpages are deep links above the workspace and the sidebar stays flat",()=>{
+ currentPath=screenPath("M16-S05");
+ try{
+  const auth={...state,signedIn:true,identityReady:true,user:"Referral coordinator",scopeKey:"synthetic-only",statuses:{M16:"available",M32:"role"}};
+  const html=renderToStaticMarkup(React.createElement(AppShell,{shell:"workforce",state:auth,roleHint:"M16"},React.createElement("h1",null,"Follow-up")));
+  const aside=html.match(/<aside\b[\s\S]*?<\/aside>/)?.[0]??"";
+  const tabs=html.match(/<nav[^>]*data-workspace-pages[^>]*>([\s\S]*?)<\/nav>/)?.[1]??"";
+  assert.ok(aside.includes("Referrals &amp; care transitions"));
+  assert.ok(!aside.includes("Referral worklist")&&!aside.includes("sideTasks"));
+  for(const screen of ["M16-S01","M16-S02","M16-S03","M16-S04","M16-S05"])assert.ok(tabs.includes(screenPath(screen)),screen);
+  assert.match(tabs,/aria-current="page"/);
+  assert.ok(!html.includes(screenPath("M32-S04")));
+ }finally{currentPath=screenPath("G-S01");}
+});
+
+test("all configured workforce roles keep their task links out of the sidebar",()=>{
+ const roles=JSON.parse(readFileSync(path.join(repository,"apps/web/lib/app-shell/role-nav.json"),"utf8"));
+ const screens=new Map([...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))].map(s=>[s.id,s.route]));
+ const statuses=Object.fromEntries(catalog.groups.flatMap(g=>g.modules.map(m=>[m.id,"available"])));
+ let checked=0;
+ try{
+  for(const [area,key] of Object.entries(roles.areas)){
+   const role=roles.roles[key];
+   const auth={...state,signedIn:true,identityReady:true,user:role.name,scopeKey:"synthetic-only",statuses};
+   for(const group of role.groups){
+    if(group.ids.includes("G-S04"))continue;
+    const paths=group.ids.map(id=>screens.get(id)).filter(p=>p?.startsWith("/workforce/"));
+    if(paths.length<2)continue;
+    currentPath=paths[0];
+    const html=renderToStaticMarkup(React.createElement(AppShell,{shell:"workforce",state:auth,roleHint:area},React.createElement("h1",null,"Work area")));
+    const aside=html.match(/<aside\b[\s\S]*?<\/aside>/)?.[0]??"";
+    const nav=html.match(/<nav[^>]*data-workspace-pages[^>]*>([\s\S]*?)<\/nav>/)?.[1]??"";
+    assert.ok(!/<li[^>]*>(?:(?!<\/li>)[\s\S])*<ul\b/.test(aside),role.name+" "+group.en);
+    assert.ok(nav.includes(paths[0]),role.name+" "+group.en+" workspace link");
+    checked++;
+   }
+  }
+  assert.ok(checked>30);
+ }finally{currentPath=screenPath("G-S01");}
 });

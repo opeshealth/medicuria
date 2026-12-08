@@ -130,6 +130,7 @@ export function useOrderTask(screen:LabTask,withResults:boolean){
   const [detail,found]=await Promise.all([get<Row>("orders/"+value),withResults?get<{results:Row[]}>("orders/"+value+"/results"):Promise.resolve(null)]);
   if(mine!==ticket.current)return;
   if(!detail||s(detail.orderId)!==value||(withResults&&(!found||!Array.isArray(found.results)))){setFailed(true);return;}
+  if(specimen&&!rows(detail.specimens).some(row=>s(row.specimenId)===specimen&&row.status==="RECEIVED")){setOrder(null);setResults([]);setFailed(true);return;}
   setOrder(detail);setResults(found?.results??[]);
  },[get,withResults]);
  const close=useCallback(()=>{ticket.current++;handed.current=null;setOrderId("");setSpecimenId("");setOrder(null);setResults([]);setFailed(false);},[]);
