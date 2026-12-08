@@ -1,7 +1,7 @@
 "use client";
 import {FormActions} from "../dashboards/kit/Form";
 import {FacilityDateTimeInput} from "../dashboards/kit";
-import {Ban,Banknote,Check,ChevronLeft,ChevronRight,CircleCheck,Clock,Eye,FileCheck,Flag,Lock,Percent,Printer,Search,Send,ShieldCheck,Trash2,Undo2,X} from "lucide-react";
+import {Ban,Banknote,BellRing,Check,ChevronLeft,ChevronRight,CircleCheck,Clock,Eye,FileCheck,Flag,Lock,Percent,Printer,Search,Send,ShieldCheck,Trash2,Undo2,X} from "lucide-react";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -422,7 +422,12 @@ export function S04(){
  const activeCodes=useMemo(()=>(chargeCodes.data??[]).filter(c=>c.status==="ACTIVE"),[chargeCodes.data]);
  const activeTariffs=useMemo(()=>(tariffs.data??[]).filter(p=>p.status==="ACTIVE"),[tariffs.data]);
  const invoice=(invoices.data??[]).find(i=>i.invoiceId===inv);const cur=invoice?.currency??"";
- useAutoRefresh(invoices.reload,!act.busy&&!quickAct.busy&&!manualAct.busy&&!confirming);
+ useAutoRefresh(invoices.reload,!act.busy&&!quickAct.busy&&!manualAct.busy&&!confirming,4000);
+ useEffect(()=>{
+  const onChanged=()=>invoices.reload();
+  window.addEventListener("medicuria:m19-queue-changed",onChanged);
+  return()=>window.removeEventListener("medicuria:m19-queue-changed",onChanged);
+ },[invoices.reload]);
  const refName=usePatientNames(unpaid.items.filter(i=>!i.patientName).map(i=>i.patientRef));
  const catCounts=useMemo(()=>{
   const rows=invoices.data??[];
@@ -465,6 +470,7 @@ export function S04(){
  const pickInvoice=(row:Row)=>{
   const rowDec=decimalsFor(digits,row.currency)??0;
   const formatted=minorToMajorInput(row.patientDueMinor,rowDec);
+  flow.ackQueueAlerts(row.invoiceId);
   setPayMode("queued");
   setInv(row.invoiceId);
   setAmount(formatted);
@@ -492,6 +498,8 @@ export function S04(){
    }),
    r=>{
     setResult(r);
+    flow.ackQueueAlerts(row.invoiceId);
+    flow.refreshQueue();
     if(inv===row.invoiceId){setInv("");setAmount("");setReceived("");}
    }
   );
@@ -524,10 +532,10 @@ export function S04(){
     {invoiceId:inv,tenderCode:tender,amountMinor:minor,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined},
     {invoiceId:inv,tenderCode:tender2,amountMinor:minor2,externalRef:ext2.trim()||undefined,receivedMinor:tt2?.kind==="CASH"?minor2:undefined},
    ];
-   void act.run(()=>call<Row>("POST","payments/batch",{key:newKey(),body:{invoiceId:inv,legs}}),r=>{setResult(r.primary??r);setConfirming(false);});
+   void act.run(()=>call<Row>("POST","payments/batch",{key:newKey(),body:{invoiceId:inv,legs}}),r=>{setResult(r.primary??r);setConfirming(false);flow.ackQueueAlerts(inv);flow.refreshQueue();});
    return;
   }
-  void act.run(()=>call<Row>("POST","payments",{key:newKey(),body:{invoiceId:inv,tenderCode:tender,amountMinor:minor,businessKey:bk.current,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined}}),r=>{setResult(r);setConfirming(false);});
+  void act.run(()=>call<Row>("POST","payments",{key:newKey(),body:{invoiceId:inv,tenderCode:tender,amountMinor:minor,businessKey:bk.current,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined}}),r=>{setResult(r);setConfirming(false);flow.ackQueueAlerts(inv);flow.refreshQueue();});
  };
  const submitManual=()=>{
   if(manBad||manMinor===null)return;
@@ -561,11 +569,16 @@ export function S04(){
   return {label:t("s04.catOther"),cls:styles.catInv};
  };
  const noOpenShift=!shifts.loading&&!shifts.failure&&(shifts.data??[]).length===0;
+ const newArrivals=(invoices.data??[]).filter(i=>flow.newQueueIds.includes(i.invoiceId));
  return <>
   <section className={styles.panel} aria-labelledby="s04-u">
    <div className={styles.toolbar}>
     <div>
-     <h2 id="s04-u">{t("s04.queueTitle")}</h2>
+     <div className={styles.queueHeading}>
+      <h2 id="s04-u">{t("s04.queueTitle")}</h2>
+      <span className={styles.liveChip}>{t("s04.liveSync")} · {unpaid.total}</span>
+      {flow.newQueueIds.length>0&&<span className={`${styles.tabBadge} ${styles.tabBadgeHot}`} role="status" aria-live="polite"><BellRing size={13} aria-hidden="true"/> {t("s04.newBadge",{n:flow.newQueueIds.length})}</span>}
+     </div>
      <p className={styles.hint}>{t("s04.unpaid")} ({unpaid.total})</p>
     </div>
     <div className={styles.quickTenderBar}>
@@ -574,6 +587,19 @@ export function S04(){
      {quickTt&&!quickIsCash&&<Field id="s04-qe" label={t("s04.external")}><input id="s04-qe" className={styles.input} value={quickExt} onChange={e=>setQuickExt(e.target.value)} placeholder="TXN / POS" maxLength={80}/></Field>}
     </div>
    </div>
+   {newArrivals.length>0&&<div role="status" aria-live="polite" className={styles.liveAlertBanner}>
+    <div className={styles.liveAlertHead}>
+     <BellRing className={styles.liveAlertIcon} size={20} aria-hidden="true"/>
+     <div>
+      <strong>{t(newArrivals.length===1?"s04.newAlertOne":"s04.newAlertMany",{n:newArrivals.length})}</strong>
+      <p className={styles.liveAlertList}>{newArrivals.slice(0,3).map(i=>`${shownName(i,refName)} — ${i.orderSummary??i.invoiceNumber??""}`).join(" · ")}</p>
+     </div>
+    </div>
+    <div className={styles.row}>
+     {newArrivals.length===1&&<button type="button" className={styles.btn} disabled={quickAct.busy||act.busy} onClick={()=>markOrderPaid(newArrivals[0])}><Check aria-hidden="true"/>{t("s04.markPaid")}</button>}
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.ackQueueAlerts()}><X aria-hidden="true"/>{t("s04.ackAlert")}</button>
+    </div>
+   </div>}
    <div className={styles.queueTabs} role="group" aria-label={t("s04.origin")}>
     {([
      ["ALL",t("s04.catAll"),catCounts.ALL],
@@ -607,8 +633,9 @@ export function S04(){
      <thead><tr><th scope="col">{t("s04.origin")} / {t("s03.number")}</th><th scope="col">{t("s04.patient")}</th><th scope="col">{t("s04.item")}</th><th scope="col" className={styles.num}>{t("common.balance")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{filteredUnpaid.map(i=>{
       const meta=catMeta(i.orderCategory);
-      return <tr key={i.invoiceId}>
-       <td><span className={`${styles.badge} ${meta.cls}`}>{meta.label}</span><span className={styles.refSub}>{i.invoiceNumber??"—"}</span></td>
+      const isNew=flow.newQueueIds.includes(i.invoiceId);
+      return <tr key={i.invoiceId} className={isNew?styles.queueRowNew:undefined}>
+       <td><span className={`${styles.badge} ${meta.cls}`}>{meta.label}</span>{isNew&&<span className={styles.newTag}>{t("s04.newTag")}</span>}<span className={styles.refSub}>{i.invoiceNumber??"—"}</span></td>
        <td>{shownName(i,refName)}</td>
        <td>{i.orderSummary??i.invoiceNumber??"—"}</td>
        <td className={styles.num}><Money minor={i.patientDueMinor} currency={i.currency}/></td>

@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,CircleCheck,ClipboardList,Filter,Search,X} from "lucide-react";
+import {AlertTriangle,ArrowRight,BellRing,CircleCheck,ClipboardList,Filter,Search,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -50,7 +50,13 @@ export function useOfficeSources(board:Board|null,state:ShellState){
  const key=[state.scopeKey,state.user,state.facility,board?.id,...sources.map(s=>s.id)].join("|");
  const [loaded,setLoaded]=useState<Loaded>({});const [tick,setTick]=useState(0);const [at,setAt]=useState<Date|null>(null);
  const shown=useRef("");
- useAutoRefresh(()=>setTick(n=>n+1),sources.length>0);
+ useAutoRefresh(()=>setTick(n=>n+1),sources.length>0,board?.id==="finance"?4000:undefined);
+ useEffect(()=>{
+  if(board?.id!=="finance")return;
+  const onChanged=()=>setTick(n=>n+1);
+  window.addEventListener("medicuria:m19-queue-changed",onChanged);
+  return()=>window.removeEventListener("medicuria:m19-queue-changed",onChanged);
+ },[board?.id]);
  useEffect(()=>{
   const controller=new AbortController(),now=new Date();
   if(shown.current!==key){shown.current=key;setLoaded(Object.fromEntries(sources.map(s=>[s.id,{phase:"loading"}])));}
@@ -100,7 +106,7 @@ function actionsForOfficeRow(boardId:string,panelId:string,row:Record<string,unk
    push("M01-S01","Resolve ID","Régulariser","primary",{patientId:pid??undefined});
   }
  }else if(boardId==="finance"){
-  if(panelId==="invoices"){
+  if(panelId==="paymentQueue"||panelId==="invoices"){
    const inv=row.invoiceNumber?String(row.invoiceNumber):row.invoiceId?String(row.invoiceId):undefined;
    push("M19-S04","Take payment","Encaisser","primary",{invoice:inv,patientId:pid??undefined});
    push("M19-S03",row.disputeOpen?"Review dispute":"Invoice",row.disputeOpen?"Contestation":"Facture",row.disputeOpen?"urgent":"secondary",{invoice:inv});
@@ -356,6 +362,35 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  const tab=main.some(p=>p.id===picked)?picked:main[0]?.id;
  const hasSide=aside.length>0||(!lead&&tiles.length>0);
 
+ // Track newly arrived payment requests in real time on the Finance/Cashier dashboard.
+ const seenPayIdsRef=useRef<Set<string>|null>(null);
+ const [newPayIds,setNewPayIds]=useState<string[]>([]);
+ const unpaidRows=useMemo(()=>{
+  if(board.id!=="finance")return [] as Record<string,unknown>[];
+  const src=loaded.unpaidQueue?.phase==="ready"?loaded.unpaidQueue.body:loaded.invoices?.phase==="ready"?loaded.invoices.body:null;
+  if(!src||typeof src!=="object")return [];
+  const raw=(src as {items?:unknown}).items;
+  return Array.isArray(raw)?(raw as Record<string,unknown>[]):[];
+ },[board.id,loaded]);
+ useEffect(()=>{
+  if(board.id!=="finance")return;
+  const ready=loaded.unpaidQueue?.phase==="ready"||loaded.invoices?.phase==="ready";
+  if(!ready)return;
+  const current=new Set(unpaidRows.map(r=>String(r.invoiceId??"")).filter(Boolean));
+  if(seenPayIdsRef.current===null){seenPayIdsRef.current=current;return;}
+  const arrivals:string[]=[];
+  for(const id of current){
+   if(!seenPayIdsRef.current.has(id)){seenPayIdsRef.current.add(id);arrivals.push(id);}
+  }
+  setNewPayIds(prev=>{
+   const active=prev.filter(id=>current.has(id));
+   if(arrivals.length===0&&active.length===prev.length)return prev;
+   return [...arrivals,...active.filter(id=>!arrivals.includes(id))];
+  });
+ },[board.id,loaded,unpaidRows]);
+ const newPayItems=useMemo(()=>unpaidRows.filter(r=>newPayIds.includes(String(r.invoiceId??""))),[unpaidRows,newPayIds]);
+ const queueHref=route("M19-S04");
+
  // Batch-resolve patient names across reception/finance panels when rows expose patient UUIDs.
  const patientIds=useMemo(()=>{
   if(board.id!=="reception"&&board.id!=="finance")return [] as string[];
@@ -381,6 +416,19 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  return <RoleHome lang={lang} now={ctx.now} role={board.title[lang]} note={at?t.asOf.replace("{t}",hospitalWhen(at.toISOString(),"time")):undefined} actions={connected?actions:[]} onRefresh={connected?refresh:undefined}
   attributes={{"data-office-dashboard":board.id}}>
   {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
+   {board.id==="finance"&&newPayItems.length>0&&<div role="status" aria-live="polite" className={styles.queueAlertBanner}>
+    <div className={styles.queueAlertHead}>
+     <BellRing className={styles.queueAlertIcon} size={20} aria-hidden="true"/>
+     <div>
+      <strong>{lang==="fr"?`${newPayItems.length} nouvelle(s) demande(s) de paiement en file`:`${newPayItems.length} new payment request${newPayItems.length===1?"":"s"} in queue`}</strong>
+      <p className={styles.queueAlertMeta}>{newPayItems.slice(0,3).map(r=>{const pid=rowPatientId(r);const pname=(pid?resolvePatientName(pid):null)||(typeof r.patientName==="string"?r.patientName:"");return [pname,String(r.orderSummary??r.invoiceNumber??"")].filter(Boolean).join(" — ");}).join(" · ")}</p>
+     </div>
+    </div>
+    <div className={styles.queueAlertActions}>
+     {queueHref&&<Link className={styles.chipPrimary} href={queueHref} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,queueHref)}>{lang==="fr"?"Ouvrir la file caisse":"Open payment queue"}<ArrowRight aria-hidden="true"/></Link>}
+     <button type="button" className={styles.chipAction} onClick={()=>setNewPayIds([])}><X aria-hidden="true"/>{lang==="fr"?"Marquer vu":"Mark seen"}</button>
+    </div>
+   </div>}
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
    {lead&&figures("lead")}
    {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h2 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h2><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
@@ -393,7 +441,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
        else if(e.key==="ArrowLeft"){e.preventDefault();move((i-1+main.length)%main.length);}
        else if(e.key==="Home"){e.preventDefault();move(0);}
        else if(e.key==="End"){e.preventDefault();move(main.length-1);}
-      }}>{p.title[lang]}{n!==null&&<span> ({n})</span>}</button>;})}</div>}
+      }}>{p.title[lang]}{n!==null&&<span> ({n})</span>}{board.id==="finance"&&p.id==="paymentQueue"&&newPayIds.length>0&&<span className={styles.tabAlertBadge}>+{newPayIds.length}</span>}</button>;})}</div>}
      {main.map(p=><div key={p.id} role={main.length>1?"tabpanel":undefined} id={main.length>1?`office-panel-tab-${p.id}`:undefined} aria-labelledby={main.length>1?`office-tab-${p.id}`:undefined} hidden={p.id!==tab}><OfficePanelView boardId={board.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)} statuses={statuses} resolvePatientName={resolvePatientName}/></div>)}
     </div>}
     {hasSide&&<div className={styles.side} data-span={main.length>0?4:12}>

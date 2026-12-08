@@ -253,6 +253,7 @@ export function ConsultationDrawers({
    }
    const orderId=(body&&typeof body.orderId==="string"?body.orderId:null)??commandId;
    onRxSaved({orderId,medication:rxMed.name,doseLine,status:"ACTIVE",priority:rxFreq==="STAT"?"stat":"routine",openStop:false,reviewRequired:Boolean(allergyConflict),updatedAt:new Date().toISOString()});
+   if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
    setFeedback({ok:true,msg:fr?"Ordonnance envoyée à la pharmacie et à la file caisse.":"Prescription transmitted to Pharmacy & Cashier payment queue."});
   }catch{
    setFeedback({ok:false,msg:fr?"Échec de la prescription.":"Failed to submit prescription."});
@@ -277,6 +278,7 @@ export function ConsultationDrawers({
    }
    const orderId=(body&&typeof body.orderId==="string"?body.orderId:null)??idemKey;
    onLabSaved({orderId,status:"REQUESTED",priority:labPriority,tests:labSelected,specimenStatus:"AWAITING_COLLECTION",requestedAt:new Date().toISOString()});
+   if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
    setFeedback({ok:true,msg:fr?"Demande d’analyses envoyée au laboratoire et à la file caisse.":"Laboratory order transmitted to LIS & Cashier payment queue."});
   }catch{
    setFeedback({ok:false,msg:fr?"Échec de la demande de laboratoire.":"Failed to transmit lab order."});
@@ -301,6 +303,7 @@ export function ConsultationDrawers({
    const requestId=(body&&typeof body.requestId==="string"?body.requestId:null)??commandId;
    const accessionNumber=(body&&typeof body.accessionNumber==="string"?body.accessionNumber:null)??`IMG-${String(Date.now()).slice(-6)}`;
    onImgSaved({requestId,accessionNumber,procedureDisplay:fr?imgProc.fr:imgProc.en,modalityCode:imgProc.modality,priority:imgPriority,lifecycleState:"REQUESTED",screeningState:scrPregnant||scrContrast||scrImplant?"FLAGGED":"CLEARED"});
+   if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
    setFeedback({ok:true,msg:fr?"Demande d’imagerie envoyée à la radiologie et à la file caisse.":"Imaging request sent to Radiology & Cashier payment queue."});
   }catch{
    setFeedback({ok:false,msg:fr?"Échec de la demande d’imagerie.":"Failed to send imaging request."});

@@ -90,6 +90,19 @@ textarea.input{min-block-size:var(--space-8)}
 .catImg{color:var(--success-fg);border-color:var(--success-fg);background:var(--success-bg-v3)}
 .catInv{color:var(--secondary);border-color:var(--divider);background:var(--subtle)}
 .refSub{display:block;font-size:var(--type-helper);color:var(--muted);margin-block-start:var(--space-1)}
+.tabBadge{display:inline-flex;align-items:center;justify-content:center;min-inline-size:1.375rem;padding:0 var(--space-1);border-radius:var(--radius-tag);font-size:var(--type-helper);font-weight:700;font-variant-numeric:tabular-nums;background:var(--subtle);color:var(--text);border:1px solid var(--divider)}
+.tabBadgeHot{background:var(--danger);color:var(--on-danger);border-color:var(--danger);animation:queuePulse 1.8s ease-in-out infinite}
+.queueHeading{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.liveChip{display:inline-flex;align-items:center;gap:var(--space-1);padding:2px var(--space-2);border-radius:var(--radius-tag);font-size:var(--type-helper);font-weight:700;background:var(--info-bg-v3);color:var(--info-fg);border:1px solid var(--info-border);font-variant-numeric:tabular-nums}
+.liveAlertBanner{border:1px solid var(--warning-border);border-inline-start:4px solid var(--danger);border-radius:var(--radius-card);background:var(--warning-bg-v3);color:var(--text);padding:var(--space-3) var(--space-4);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.liveAlertHead{display:flex;align-items:flex-start;gap:var(--space-2);min-inline-size:0}
+.liveAlertIcon{color:var(--danger-fg);flex-shrink:0;margin-block-start:2px}
+.liveAlertList{font-size:var(--type-helper);color:var(--muted);margin-block-start:2px;overflow-wrap:anywhere}
+.queueRowNew{background:var(--warning-bg-v3)}
+.queueRowNew td:first-child{border-inline-start:3px solid var(--danger)}
+.newTag{display:inline-block;margin-inline-start:var(--space-1);padding:1px var(--space-1);border-radius:var(--radius-tag);font-size:.7rem;font-weight:700;background:var(--danger);color:var(--on-danger);vertical-align:middle}
+@keyframes queuePulse{0%,100%{opacity:1}50%{opacity:.68}}
+@media (prefers-reduced-motion:reduce){.tabBadgeHot{animation:none}}
 @media (max-width:767px){.totals{inline-size:100%}}
 /* Printing: only the document, never the controls. */
-@media print{.tabs,.btn,.skip,.noPrint{display:none !important}.root{background:none;color:inherit}}
+@media print{.tabs,.btn,.skip,.noPrint,.liveAlertBanner{display:none !important}.root{background:none;color:inherit}}

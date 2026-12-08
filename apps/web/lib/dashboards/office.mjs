@@ -147,6 +147,7 @@ const FINANCE={
  sources:[
   {id:"currencies",module:"M19",url:()=>"/api/m19/proxy/config/currencies",quiet:true},
   {id:"statements",module:"M19",url:()=>"/api/m19/proxy/ledger/statements",quiet:true},
+  {id:"unpaidQueue",module:"M19",url:()=>"/api/m19/proxy/worklists/unpaid",quiet:true},
   {id:"invoices",module:"M19",url:()=>"/api/m19/proxy/invoices?status=ISSUED&limit=100"},
   {id:"payments",module:"M19",url:()=>"/api/m19/proxy/payments"},
   {id:"disputes",module:"M19",url:()=>"/api/m19/proxy/disputes"},
@@ -178,6 +179,14 @@ const FINANCE={
   {id:"auths",from:["auths"],target:"M20-S03",label:L("Prior authorisations pending","Accords préalables en attente"),value:d=>{const l=items(d,"auths").filter(is("SUBMITTED")),o=l.filter(r=>r.overdue===true).length;return {value:l.length,tone:o?"urgent":undefined,badge:o?L(o+" overdue",o+" en retard"):undefined};}},
  ],
  panels:[
+  {id:"paymentQueue",from:["unpaidQueue"],span:8,target:"M19-S04",title:L("Cashier payment queue","File d’encaissement"),description:L("Prescribed medications, lab panels, imaging requests, and open bills ready for payment.","Ordonnances, bilans de laboratoire, demandes d’imagerie et factures prêtes pour encaissement."),empty:L("No pending payment request in the queue.","Aucune demande de paiement en attente."),
+   rows:d=>items(d,"unpaidQueue"),key:r=>r.invoiceId,
+   columns:[
+    {key:"origin",label:L("Origin","Origine"),cell:(r,ctx)=>{const c=String(r.orderCategory||"INVOICE");const lbl=c==="MEDICATION"?L("Medication","Médicaments"):c==="LAB_TEST"?L("Lab","Laboratoire"):c==="IMAGING"?L("Imaging","Imagerie"):c==="CONSULTATION"?L("Consultation","Consultation"):L("Invoice","Facture");return {badge:lbl[ctx.lang],tone:c==="LAB_TEST"?"warning":c==="IMAGING"?"good":"info"};}},
+    {key:"item",label:L("Prescribed item / order","Prestation / ordonnance"),cell:r=>r.orderSummary??r.invoiceNumber??""},
+    {key:"number",label:L("Ref.","Réf."),cell:r=>r.invoiceNumber??""},
+    {key:"due",label:L("Balance due","Solde dû"),numeric:true,cell:(r,ctx)=>amount(r,"patientDueMinor",ctx)},
+   ]},
   {id:"invoices",from:["invoices"],span:8,target:"M19-S03",title:L("Open invoices","Factures ouvertes"),description:L("Issued invoices not yet settled, newest first.","Factures émises non soldées, les plus récentes d’abord."),empty:L("No issued invoice is waiting for payment.","Aucune facture émise n’attend de paiement."),
    rows:d=>items(d,"invoices"),rowTone:r=>r.disputeOpen?"warning":undefined,
    columns:[{key:"number",label:L("Invoice","Facture"),cell:r=>r.invoiceNumber??""},{key:"issued",label:L("Issued","Émise le"),cell:(r,ctx)=>showDate(ctx,r.issuedAt)},

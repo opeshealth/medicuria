@@ -25,7 +25,8 @@ const BillingContext=createContext<Ctx>({lang:"en",setLang:()=>{},t:(k,v)=>trans
 export function useBilling(){return useContext(BillingContext);}
 /** What one billing step hands to the next: the invoice to pay, payment to print, or printed document to verify. Held in memory only. */
 export type Carry={invoiceId?:string;paymentId?:string;docNumber?:string;signature?:string};
-export const BillingFlow=createContext<{carry:Carry;go:(tab:string,carry?:Carry)=>void}>({carry:{},go:()=>{}});
+export type BillingFlowCtx={carry:Carry;go:(tab:string,carry?:Carry)=>void;queueTotal:number;newQueueIds:string[];ackQueueAlerts:(id?:string)=>void;refreshQueue:()=>void};
+export const BillingFlow=createContext<BillingFlowCtx>({carry:{},go:()=>{},queueTotal:0,newQueueIds:[],ackQueueAlerts:()=>{},refreshQueue:()=>{}});
 export function useBillingFlow(){return useContext(BillingFlow);}
 
 export function Frame({children}:{children:ReactNode}){

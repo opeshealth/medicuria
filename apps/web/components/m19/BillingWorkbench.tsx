@@ -1,8 +1,10 @@
 "use client";
 import {billingTabPath,billingTabForHref,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell,useSidebarRoutes} from "../app-shell/ShellControls";
-import {useCallback,useEffect,useMemo,useState} from "react";
-import {Banknote,BookOpen,Clock,FilePlus,FileText,Landmark,QrCode,Receipt,Settings,Undo2,Wallet} from "lucide-react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {ArrowRight,Banknote,BellRing,BookOpen,Clock,FilePlus,FileText,Landmark,QrCode,Receipt,Settings,Undo2,Wallet,X} from "lucide-react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {call} from "../../lib/m19/client";
 import {BillingFlow,Frame,styles,useBilling} from "./ui";
 import type {Carry} from "./ui";
 import {S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
@@ -13,6 +15,7 @@ import {VerifyPanel} from "./VerifyPanel";
 const TABS=["S01","S02","S03","S04","S05","S06","S07","ledger","expenses","verify","setup"] as const;
 export type Tab=(typeof TABS)[number];
 const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,ledger:BookOpen,expenses:Landmark,verify:QrCode,setup:Settings};
+type QueueRow={invoiceId:string;invoiceNumber?:string;orderSummary?:string;patientName?:string};
 
 // The decimal places of each approved currency are read by Frame (ui.tsx), which also records a failed read and offers a retry.
 // No number of decimal places is assumed anywhere: an amount in a currency whose decimals are not known is neither converted nor sent.
@@ -22,7 +25,55 @@ function Tabs({initial}:{initial:Tab}){
  const [tab,setTab]=useState<Tab>(initial);
  // What the previous step hands to the next one (invoice to the cashier, payment to the receipt). Memory only, cleared when another page is picked from a menu.
  const [carry,setCarry]=useState<Carry>({});
+ const [queueTotal,setQueueTotal]=useState(0);
+ const [queueItems,setQueueItems]=useState<QueueRow[]>([]);
+ const [newQueueIds,setNewQueueIds]=useState<string[]>([]);
+ const [queueTick,setQueueTick]=useState(0);
+ const seenQueueRef=useRef<Set<string>|null>(null);
+
  useEffect(()=>{setTab(initial);},[initial]);
+ useEffect(()=>{
+  const ctl=new AbortController();
+  void call<{total?:number;items?:QueueRow[]}>("GET","worklists/unpaid",{signal:ctl.signal,query:{limit:50}}).then(r=>{
+   if(ctl.signal.aborted||!r.ok||!r.data)return;
+   const items=Array.isArray(r.data.items)?r.data.items:[];
+   const total=Number(r.data.total??items.length);
+   const currentIds=new Set(items.map(i=>i.invoiceId));
+   setQueueTotal(total);
+   setQueueItems(items);
+   if(seenQueueRef.current===null){
+    seenQueueRef.current=currentIds;
+    return;
+   }
+   const arrivals:string[]=[];
+   for(const id of currentIds){
+    if(!seenQueueRef.current.has(id)){
+     seenQueueRef.current.add(id);
+     arrivals.push(id);
+    }
+   }
+   setNewQueueIds(prev=>{
+    const active=prev.filter(id=>currentIds.has(id));
+    if(arrivals.length===0&&active.length===prev.length)return prev;
+    return [...arrivals,...active.filter(id=>!arrivals.includes(id))];
+   });
+  });
+  return()=>ctl.abort();
+ },[queueTick]);
+
+ const refreshQueue=useCallback(()=>setQueueTick(n=>n+1),[]);
+ useAutoRefresh(refreshQueue,true,4000);
+ useEffect(()=>{
+  const onChanged=()=>refreshQueue();
+  window.addEventListener("medicuria:m19-queue-changed",onChanged);
+  return()=>window.removeEventListener("medicuria:m19-queue-changed",onChanged);
+ },[refreshQueue]);
+
+ const ackQueueAlerts=useCallback((id?:string)=>{
+  if(id)setNewQueueIds(prev=>prev.filter(x=>x!==id));
+  else setNewQueueIds([]);
+ },[]);
+
  useEffect(()=>{
   const fromLocation=()=>{
    const u=new URL(window.location.href);
@@ -70,7 +121,7 @@ function Tabs({initial}:{initial:Tab}){
   window.history.pushState(null,"",u.pathname+u.search);
   window.dispatchEvent(new Event("medicuria:navigation-change"));
  },[]);
- const flow=useMemo(()=>({carry,go:(x:string,next:Carry={})=>{if(TABS.includes(x as Tab))show(x as Tab,next);}}),[carry,show]);
+ const flow=useMemo(()=>({carry,go:(x:string,next:Carry={})=>{if(TABS.includes(x as Tab))show(x as Tab,next);},queueTotal,newQueueIds,ackQueueAlerts,refreshQueue}),[carry,show,queueTotal,newQueueIds,ackQueueAlerts,refreshQueue]);
  // Pages the role menu already lists are not repeated here; the strip only offers the ones the menu does not have.
  const strip=TABS.filter(x=>x===tab||!sidebar.includes(billingTabPath(x)));
  const onKey=(e:React.KeyboardEvent,i:number)=>{
@@ -78,6 +129,7 @@ function Tabs({initial}:{initial:Tab}){
   if(n>=0){e.preventDefault();show(strip[n],{});document.getElementById("m19-tab-"+strip[n])?.focus();}
  };
  const title=(tab==="setup"||tab==="ledger"||tab==="expenses"||tab==="verify")?t("tab."+tab):screenLabel("M19-"+tab,lang);
+ const newItems=queueItems.filter(i=>newQueueIds.includes(i.invoiceId));
  return <BillingFlow.Provider value={flow}>
   <header className={styles.header}>
    <h1 id="m19-title" className={styles.title}>{title}</h1>
@@ -85,7 +137,24 @@ function Tabs({initial}:{initial:Tab}){
   </header>
   {strip.length>1&&<div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
    {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="ledger"||x==="expenses"||x==="verify";return <button key={x} data-screen-id={isVirtual?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
-    onClick={()=>show(x,{})} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/>{isVirtual?t("tab."+x):t("tab."+x)}</button>;})}
+    onClick={()=>show(x,{})} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/>{t("tab."+x)}
+    {x==="S04"&&(newQueueIds.length>0
+     ?<span className={`${styles.tabBadge} ${styles.tabBadgeHot}`} aria-label={t(newQueueIds.length===1?"s04.newAlertOne":"s04.newAlertMany",{n:newQueueIds.length})}>{t("s04.newBadge",{n:newQueueIds.length})}</span>
+     :queueTotal>0?<span className={styles.tabBadge}>{queueTotal}</span>:null)}
+   </button>;})}
+  </div>}
+  {tab!=="S04"&&newItems.length>0&&<div role="status" aria-live="polite" className={styles.liveAlertBanner}>
+   <div className={styles.liveAlertHead}>
+    <BellRing className={styles.liveAlertIcon} size={20} aria-hidden="true"/>
+    <div>
+     <strong>{t(newItems.length===1?"s04.newAlertOne":"s04.newAlertMany",{n:newItems.length})}</strong>
+     <p className={styles.liveAlertList}>{newItems.slice(0,3).map(i=>[i.patientName,i.orderSummary||i.invoiceNumber].filter(Boolean).join(" — ")).join(" · ")}</p>
+    </div>
+   </div>
+   <div className={styles.row}>
+    <button type="button" className={styles.btn} onClick={()=>show("S04",{})}><ArrowRight aria-hidden="true"/>{t("s04.openQueue")}</button>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>ackQueueAlerts()}><X aria-hidden="true"/>{t("s04.ackAlert")}</button>
+   </div>
   </div>}
   <div id="m19-panel" className={styles.stack} role={strip.length>1?"tabpanel":undefined} aria-labelledby="m19-title">
    {tab==="S01"&&<S01/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<S04/>}
