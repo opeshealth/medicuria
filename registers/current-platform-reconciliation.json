@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-08T14:43:42+00:00",
-  "mainShaInspected": "edd3c2fc9bb53bc08d14813558eba5a5a7de4d12",
+  "generatedAtUtc": "2026-12-08T16:57:04+00:00",
+  "mainShaInspected": "35a15d87276da4bbb73665815412b5d8813e664a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -292,7 +292,7 @@
     },
     {
       "id": "M03",
-      "codeSignals": 12,
+      "codeSignals": 16,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
         "services/clinical-core/db/migration/V036__m03_emergency_intake.sql",
@@ -300,12 +300,12 @@
         "services/clinical-core/db/migration/V420__m03_triage_open_work_rewiden.sql",
         "services/clinical-core/db/migration/V421__m03_consultation_points_and_queue.sql",
         "services/clinical-core/db/migration/V451__m03_triage_open_patient_index.sql",
+        "services/clinical-core/db/migration/V453__m03_triage_statistics_counts.sql",
+        "services/clinical-core/db/migration/V455__m03_consultation_call_statistics_counts.sql",
         "services/clinical-core/db/runtime-authority/R035__m03_triage_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R036__m03_acuity_policy_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R037__m03_emergency_intake_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R421__m03_consultation_points_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R435__m03_consultation_eligibility_outbox.sql",
-        "services/clinical-core/db/runtime-authority/R451__m03_triage_open_patient_index_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R421__m03_consultation_points_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -318,7 +318,7 @@
     },
     {
       "id": "M04",
-      "codeSignals": 13,
+      "codeSignals": 15,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
         "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
@@ -326,12 +326,12 @@
         "services/clinical-core/db/migration/V042__m04_bed_state_projection.sql",
         "services/clinical-core/db/migration/V043__m04_encounter_worklist_index.sql",
         "services/clinical-core/db/migration/V450__m04_nutrition_context_projection.sql",
+        "services/clinical-core/db/migration/V454__m04_bed_service_history.sql",
         "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R040__m04_ward_privilege_consent_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R041__m04_encounter_outcomes_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R042__m04_bed_state_projection_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R043__m04_encounter_worklist_index_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R152__m04_bed_projection_lag_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R043__m04_encounter_worklist_index_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -791,10 +791,13 @@
     },
     {
       "id": "M28",
-      "codeSignals": 5,
+      "codeSignals": 8,
       "exampleSourcePaths": [
         "services/analytics-core/db/migration/V001__m28_analytics.sql",
         "services/analytics-core/db/migration/V009__m28_facility_settings.sql",
+        "services/analytics-core/db/migration/V011__m28_statistical_reports.sql",
+        "services/analytics-core/db/migration/V012__m28_stat_templates_identity_transmissions.sql",
+        "services/analytics-core/db/migration/V013__m28_stat_output_dhis2.sql",
         "services/analytics-feed/db/migration/V001__m28_analytics_feed_state.sql",
         "services/analytics-feed/db/migration/V002__m28_resumable_feed_scan.sql",
         "services/programmes-core/db/migration/V010__m28_programme_indicator_read.sql"
