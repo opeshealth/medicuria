@@ -6,7 +6,7 @@ import {WizardFields} from "./WizardFields";
 import {configuredNodes} from "./configuration";
 import {operationState, translate} from "./i18n";
 import type {TranslationKey} from "./i18n";
-import {containsInlineSecret, exampleDeployment, navigation, parseConfiguration, sectionPayload, visiblePayload, wizardSteps} from "./model";
+import {containsInlineSecret, exampleDeployment, findConfigurationMatches, isActiveOperationState, navigation, operationLogsPayload, parseConfiguration, sectionPayload, summarizeValidationResult, visiblePayload, wizardSteps} from "./model";
 import type {DeploymentDraft, JsonRecord, Language, ManagerStatus, Operation, Section} from "./model";
 
 const icons = {overview: Activity, installation: Wrench, infrastructure: Layers, nodes: Server, services: Layers, database: Database, replication: RefreshCw, ha: ShieldCheck, storage: HardDrive, backups: Download, recovery: RefreshCw, network: Network, security: ShieldCheck, certificates: FileText, identity: LockKeyhole, keys: KeyRound, updates: Download, audit: FileText, alerts: Bell, acceptance: ClipboardCheck, diagnostics: Wrench, settings: Settings};
@@ -22,6 +22,7 @@ function App() {
   const [discovery, setDiscovery] = useState<JsonRecord | null>(null);
   const [discoveryBusy, setDiscoveryBusy] = useState(false);
   const [checks, setChecks] = useState<unknown>(null);
+  const [validationError, setValidationError] = useState("");
   const [preflightBusy, setPreflightBusy] = useState(false);
   const [cluster, setCluster] = useState<JsonRecord | null>(null);
   const [clusterOperationId, setClusterOperationId] = useState("");
@@ -46,12 +47,15 @@ function App() {
   const [step, setStep] = useState(0);
   const [filter, setFilter] = useState("");
   const [opsFilter, setOpsFilter] = useState("");
+  const [configSearch, setConfigSearch] = useState("");
+  const [configMatchIndex, setConfigMatchIndex] = useState(0);
   const [confirmation, setConfirmation] = useState("");
   const [approval, setApproval] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const reloadDialog = useRef<HTMLDialogElement>(null);
   const cancelDialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const configTextarea = useRef<HTMLTextAreaElement>(null);
   const inventoryRequest = useRef(0);
   const inventoryActive = useRef(false);
   const csrf = status?.csrfToken || "";
@@ -79,6 +83,7 @@ function App() {
     setDiscovery(null);
     setDiscoveryBusy(false);
     setChecks(null);
+    setValidationError("");
     setPreflightBusy(false);
     setCluster(null);setClusterOperationId("");setClusterError("");
     setDatabaseObservation(null);setDatabaseError("");
@@ -164,9 +169,21 @@ function App() {
 
   async function validate() {
     let config: JsonRecord;
-    try {config = readConfig();} catch (cause) {setError((cause as Error).message); return;}
-    setBusy(true); setPreflightBusy(true); setError(""); setNotice(null);
-    try {setChecks(await api("/api/preflight", csrf, config));} catch (cause) {handleError(cause);} finally {setPreflightBusy(false); setBusy(false);}
+    try {config = readConfig();} catch (cause) {
+      const message = (cause as Error).message;
+      setError(message);
+      setValidationError(message);
+      return;
+    }
+    setBusy(true); setPreflightBusy(true); setError(""); setValidationError(""); setNotice(null);
+    try {
+      setChecks(await api("/api/preflight", csrf, config));
+    } catch (cause) {
+      handleError(cause);
+      if (!(cause instanceof ApiError && cause.status === 401)) {
+        setValidationError(cause instanceof ApiError ? cause.message : t("offline"));
+      }
+    } finally {setPreflightBusy(false); setBusy(false);}
   }
 
   async function discover() {
@@ -268,6 +285,18 @@ function App() {
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "medicuria-deployment-handover.json"; anchor.click(); URL.revokeObjectURL(url);
   }
 
+  function downloadOperationLogs() {
+    if (!selectedOperation) return;
+    const logsPayload = operationLogsPayload(selectedOperation);
+    const safeId = selectedOperation.id.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "operation";
+    const url = URL.createObjectURL(new Blob([JSON.stringify(logsPayload, null, 2)], {type: "application/json"}));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `medicuria-operation-${safeId}-logs.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   function displayedError(message: string) {
     if (message === "host_changes_not_authorized" || message === "host changes require explicit administrator startup authorization") return t("hostChangesDenied");
     return message;
@@ -305,34 +334,115 @@ function App() {
 
   function operationDetails() {
     if (!selectedOperation) return <p className="empty-inline">{t("noPlan")}</p>;
+    const normalizedState = selectedOperation.state.toUpperCase();
+    const activeProgress = isActiveOperationState(selectedOperation.state);
     return <section className="panel" aria-labelledby="operation-details">
       <h3 id="operation-details">{t("details")}</h3>
-      <dl className="summary-list"><dt>{t("operation")}</dt><dd><code>{selectedOperation.id}</code></dd><dt>{t("state")}</dt><dd><span className="status">{operationState(language, selectedOperation.state)}</span></dd></dl>
+      <dl className="summary-list">
+        <dt>{t("operation")}</dt>
+        <dd><code>{selectedOperation.id}</code></dd>
+        <dt>{t("state")}</dt>
+        <dd>
+          <div className="state-display">
+            <span className="status" data-state={normalizedState}>{operationState(language, selectedOperation.state)}</span>
+            {activeProgress && (
+              <div
+                className="state-progress"
+                role="progressbar"
+                aria-label={t("operationInProgress")}
+                aria-valuetext={operationState(language, selectedOperation.state)}
+                data-state={normalizedState}
+              >
+                <div className="state-progress-bar"/>
+              </div>
+            )}
+          </div>
+        </dd>
+      </dl>
       {selectedOperation.error && <div className="alert error"><TriangleAlert aria-hidden="true"/><p>{selectedOperation.error}</p></div>}
       {selectedOperation.steps?.length ? <ol className="checkpoints">{selectedOperation.steps.map(checkpoint => <li key={checkpoint.id}><code>{checkpoint.id}</code><span>{checkpoint.action}</span><span className="status">{checkpoint.state ? operationState(language, checkpoint.state) : t("unknown")}</span>{checkpoint.error && <span>{checkpoint.error}</span>}</li>)}</ol> : null}
       <DataView value={visiblePayload(selectedOperation)} loading={busy} label={t("operationPayload")} language={language} rawLabel={t("rawJson")}/>
       <div className="toolbar form-actions">
         <button className="primary" disabled={busy || !executionPermitted} onClick={() => {setConfirmation(""); setApproval(""); dialog.current?.showModal();}}><Check size={20} aria-hidden="true"/>{t(selectedOperation.state === "FAILED" || selectedOperation.state === "PAUSED" ? "resume" : "execute")}</button>
         <button disabled={busy || terminalStates.has(selectedOperation.state)} onClick={() => cancelDialog.current?.showModal()}><X size={20} aria-hidden="true"/>{t("cancel")}</button>
+        <button type="button" disabled={busy} onClick={downloadOperationLogs}><Download size={20} aria-hidden="true"/>{t("downloadLogs")}</button>
       </div>
       {dirty && <p className="muted">{t("draftChanged")}</p>}
       <p className="muted">{t("executionHelp")}</p>
     </section>;
   }
 
+  const configMatches = findConfigurationMatches(configuration, configSearch);
+  const activeMatchIndex = configMatches.length ? Math.min(configMatchIndex, configMatches.length - 1) : 0;
+
+  function focusConfigMatch(index: number) {
+    if (!configMatches.length) return;
+    const bounded = ((index % configMatches.length) + configMatches.length) % configMatches.length;
+    setConfigMatchIndex(bounded);
+    const match = configMatches[bounded];
+    const textarea = configTextarea.current;
+    if (!textarea || !match) return;
+    textarea.focus();
+    textarea.setSelectionRange(match.index, match.index + match.length);
+    const lineHeight = parseFloat(window.getComputedStyle(textarea).lineHeight || "22") || 22;
+    textarea.scrollTop = Math.max(0, (match.line - 3) * lineHeight);
+  }
+
+  function validationBanner() {
+    if (preflightBusy) return null;
+    if (validationError) {
+      return (
+        <div className="validation-banner" data-outcome="fail" role="status" aria-live="polite">
+          <TriangleAlert size={20} aria-hidden="true"/>
+          <div className="validation-banner-body">
+            <div className="validation-banner-header">
+              <span className="validation-badge">{t("validationFailed")}</span>
+            </div>
+            <p style={{margin:0}}>{displayedError(validationError)}</p>
+          </div>
+        </div>
+      );
+    }
+    const summary = summarizeValidationResult(checks);
+    if (!summary) return null;
+    const labelKey: TranslationKey = summary.outcome === "pass" ? "validationPassed" : summary.outcome === "warn" ? "validationWarning" : "validationFailed";
+    return (
+      <div className="validation-banner" data-outcome={summary.outcome} role="status" aria-live="polite">
+        {summary.outcome === "pass" ? <Check size={20} aria-hidden="true"/> : <TriangleAlert size={20} aria-hidden="true"/>}
+        <div className="validation-banner-body">
+          <div className="validation-banner-header">
+            <span className="validation-badge">{t(labelKey)}</span>
+            {summary.total > 0 && (
+              <span className="validation-counts">
+                {summary.passed} {t("validationPassedCount")} · {summary.warnings} {t("validationWarningCount")} · {summary.failed} {t("validationFailedCount")}
+              </span>
+            )}
+          </div>
+          {summary.messages.length > 0 && (
+            <ul className="validation-messages">
+              {summary.messages.map((message, idx) => <li key={idx}>{message}</li>)}
+            </ul>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   function wizardContent() {
     const current = wizardSteps[step];
     const editable = step >= 3 && step <= 13;
+    const showsOperationDetails = Boolean(selectedOperation && (current === "execute" || current === "summary"));
     return <>
       <div className="toolbar">
         <button disabled={busy} onClick={() => void saveDraft()}>{t("saveDraft")}</button>
         <button disabled={busy} onClick={() => reloadDraft()}>{t("reloadDraft")}</button>
+        {!showsOperationDetails && <button type="button" disabled={busy || !selectedOperation} onClick={downloadOperationLogs}><Download size={20} aria-hidden="true"/>{t("downloadLogs")}</button>}
       </div>
       <p className="muted">{t("draftVersion")} {draftLoaded ? draftVersion : t("unknown")}{unsavedDraft ? ` · ${t("draftUnsaved")}` : ""}</p>
       <div className="step-heading"><h2>{t(current)}</h2><span className="status">{step + 1} / {wizardSteps.length}</span></div>
       <p className="muted">{t(editable ? "structuredConfigurationHelp" : current === "welcome" ? "welcomeHelp" : current === "discovery" ? "discoveryHelp" : current === "review" ? "reviewHelp" : current === "execute" ? "executionHelp" : current === "synthetic" ? "syntheticHelp" : current === "summary" ? "handoverHelp" : "productionHelp")}</p>
       {current === "discovery" && <><button disabled={busy} onClick={() => void discover()}><Search aria-hidden="true" size={20}/>{t("discover")}</button>{(discovery || discoveryBusy) && <div className="panel"><DataView value={discovery} loading={discoveryBusy} label={t("discovery")} language={language} rawLabel={t("rawJson")}/></div>}</>}
-      {current === "preflight" && <><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><div className="panel">{checks || preflightBusy ? <DataView value={checks} loading={preflightBusy} skeletonVariant="table" label={t("checks")} language={language} rawLabel={t("rawJson")}/> : <p>{t("noChecks")}</p>}</div></>}
+      {current === "preflight" && <><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button>{validationBanner()}<div className="panel">{checks || preflightBusy ? <DataView value={checks} loading={preflightBusy} skeletonVariant="table" label={t("checks")} language={language} rawLabel={t("rawJson")}/> : <p>{t("noChecks")}</p>}</div></>}
       {(editable || current === "review") && (() => {
         let config: JsonRecord | null=null;
         try {config=parseConfiguration(configuration);} catch {}
@@ -341,14 +451,65 @@ function App() {
           <details className="advanced-configuration" open={config ? undefined : true}>
             <summary>{t("advancedConfiguration")}</summary>
             <div className="field form-actions">
+              <div className="config-search">
+                <label htmlFor="deployment-json-search">{t("configSearchLabel")}</label>
+                <div className="config-search-bar">
+                  <div className="config-search-input-wrap">
+                    <Search size={18} aria-hidden="true"/>
+                    <input
+                      id="deployment-json-search"
+                      type="search"
+                      value={configSearch}
+                      placeholder={t("configSearchPlaceholder")}
+                      onChange={event => {setConfigSearch(event.target.value); setConfigMatchIndex(0);}}
+                      onKeyDown={event => {
+                        if (event.key === "Enter" && configMatches.length) {
+                          event.preventDefault();
+                          focusConfigMatch(event.shiftKey ? activeMatchIndex - 1 : activeMatchIndex + 1);
+                        }
+                      }}
+                    />
+                  </div>
+                  {configSearch.trim() !== "" && (
+                    <>
+                      <span className="config-search-meta" role="status" aria-live="polite">
+                        {configMatches.length > 0 ? `${activeMatchIndex + 1} / ${configMatches.length} ${t("configSearchMatches")}` : t("configSearchNoMatches")}
+                      </span>
+                      <button type="button" disabled={!configMatches.length} onClick={() => focusConfigMatch(activeMatchIndex - 1)} aria-label={t("configSearchPrev")}><ArrowLeft size={18} aria-hidden="true"/></button>
+                      <button type="button" disabled={!configMatches.length} onClick={() => focusConfigMatch(activeMatchIndex + 1)} aria-label={t("configSearchNext")}><ArrowRight size={18} aria-hidden="true"/></button>
+                      <button type="button" onClick={() => {setConfigSearch(""); setConfigMatchIndex(0);}} aria-label={t("configSearchClear")}><X size={18} aria-hidden="true"/></button>
+                    </>
+                  )}
+                </div>
+                {configSearch.trim() !== "" && configMatches.length > 0 && (
+                  <ul className="config-matches" aria-label={t("configSearchLabel")}>
+                    {configMatches.map((match, idx) => (
+                      <li key={`${match.index}-${idx}`}>
+                        <button
+                          type="button"
+                          className="config-match-btn"
+                          aria-current={idx === activeMatchIndex ? "true" : undefined}
+                          onClick={() => focusConfigMatch(idx)}
+                        >
+                          <span className="config-match-line">{t("configSearchLine")} {match.line}</span>
+                          <span className="config-match-preview">{match.preview}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               <label htmlFor="deployment-json">{t("json")}</label>
-              <textarea id="deployment-json" disabled={busy} spellCheck={false} maxLength={1048576} value={configuration} onChange={event => {setConfiguration(event.target.value);setNotice(null);}} aria-describedby="config-help"/>
+              <textarea ref={configTextarea} id="deployment-json" disabled={busy} spellCheck={false} maxLength={1048576} value={configuration} onChange={event => {setConfiguration(event.target.value);setNotice(null);}} aria-describedby="config-help"/>
               <small id="config-help">{t("configHelp")}</small>
             </div>
           </details>
         </>;
       })()}
-      {current === "review" && <div className="toolbar form-actions"><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><button className="primary" disabled={busy} onClick={() => void savePlan()}>{t("plan")}</button></div>}
+      {current === "review" && <>
+        <div className="toolbar form-actions"><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><button className="primary" disabled={busy} onClick={() => void savePlan()}>{t("plan")}</button></div>
+        {validationBanner()}
+      </>}
       {current === "execute" && operationDetails()}
       {current === "health" && <><button disabled={busy} onClick={() => void refresh()}>{t("refresh")}</button><div className="panel"><DataView value={status?.health || status?.checks || null} loading={busy} label={t("health")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></div></>}
       {current === "synthetic" && <div className="panel"><DataView value={status?.syntheticVerification || status?.workflowEvidence || null} loading={busy} label={t("synthetic")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></div>}
