@@ -660,8 +660,8 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    </div>}
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
    {lead&&figures("lead")}
-   {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h2 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h2><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
    {board.id==="finance"&&<FinanceDischargeClearance loaded={loaded} ctx={ctx} resolvePatientName={resolvePatientName} onRefresh={refresh}/>}
+   {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h2 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h2><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
    {(main.length>0||hasSide)&&<div className={styles.board}><DashboardGrid>
     {main.length>0&&<div className={styles.queue} data-span={hasSide?8:12} data-office-queue data-tabbed={main.length>1||undefined}>
      {main.length>1&&<div className={styles.tabs} role="tablist" aria-label={t.lists}>{main.map((p,i)=>{const n=tabCount(p,loaded,ctx);const selected=p.id===tab;

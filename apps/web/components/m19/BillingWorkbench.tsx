@@ -1,6 +1,7 @@
 "use client";
 import {billingTabPath,billingTabForHref,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
-import {OutsideShell,useSidebarRoutes} from "../app-shell/ShellControls";
+import {OutsideShell} from "../app-shell/ShellControls";
+import {usePathname} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,Banknote,BedDouble,BellRing,BookOpen,Clock,FilePlus,FileText,Landmark,QrCode,Receipt,Settings,Undo2,Wallet,X} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -22,7 +23,7 @@ type QueueRow={invoiceId:string;invoiceNumber?:string;orderSummary?:string;patie
 // No number of decimal places is assumed anywhere: an amount in a currency whose decimals are not known is neither converted nor sent.
 function Tabs({initial}:{initial:Tab}){
  const {t,lang}=useBilling();
- const sidebar=useSidebarRoutes();
+ const pathname=usePathname();
  const [tab,setTab]=useState<Tab>(initial);
  // What the previous step hands to the next one (invoice to the cashier, payment to the receipt). Memory only, cleared when another page is picked from a menu.
  const [carry,setCarry]=useState<Carry>({});
@@ -33,7 +34,13 @@ function Tabs({initial}:{initial:Tab}){
  const [queueTick,setQueueTick]=useState(0);
  const seenQueueRef=useRef<Set<string>|null>(null);
 
- useEffect(()=>{setTab(initial);},[initial]);
+ useEffect(()=>{
+  if(typeof window!=="undefined"){
+   const resolved=billingTabForHref(window.location.pathname+window.location.search+window.location.hash);
+   if(resolved&&TABS.includes(resolved as Tab)){setTab(resolved as Tab);return;}
+  }
+  setTab(initial);
+ },[initial,pathname]);
  useEffect(()=>{
   const ctl=new AbortController();
   void call<{total?:number;items?:QueueRow[]}>("GET","worklists/unpaid",{signal:ctl.signal,query:{limit:50}}).then(r=>{
@@ -107,15 +114,17 @@ function Tabs({initial}:{initial:Tab}){
    if(name&&TABS.includes(name as Tab)){setCarry({});setTab(name as Tab);}
   };
   fromLocation();
+  const raf=requestAnimationFrame(fromLocation);
   window.addEventListener("popstate",fromLocation);
   window.addEventListener("hashchange",fromLocation);
   window.addEventListener("medicuria:navigation-intent",onIntent);
   return()=>{
+   cancelAnimationFrame(raf);
    window.removeEventListener("popstate",fromLocation);
    window.removeEventListener("hashchange",fromLocation);
    window.removeEventListener("medicuria:navigation-intent",onIntent);
   };
- },[initial]);
+ },[initial,pathname]);
  const show=useCallback((x:Tab,next:Carry)=>{
   setCarry(next);setTab(x);
   const target=new URL(billingTabPath(x),window.location.origin);
@@ -129,7 +138,7 @@ function Tabs({initial}:{initial:Tab}){
  },[]);
  const flow=useMemo(()=>({carry,go:(x:string,next:Carry={})=>{if(TABS.includes(x as Tab))show(x as Tab,next);},queueTotal,newQueueIds,ackQueueAlerts,refreshQueue}),[carry,show,queueTotal,newQueueIds,ackQueueAlerts,refreshQueue]);
  const isVirtualTab=tab==="setup"||tab==="folios"||tab==="ledger"||tab==="expenses"||tab==="verify";
- const strip=TABS.filter(x=>x===tab||x==="S01"||x==="S04"||!sidebar.includes(billingTabPath(x)));
+ const strip=TABS;
  const onKey=(e:React.KeyboardEvent,i:number)=>{
   const n=e.key==="ArrowRight"?(i+1)%strip.length:e.key==="ArrowLeft"?(i+strip.length-1)%strip.length:-1;
   if(n>=0){e.preventDefault();show(strip[n],{});document.getElementById("m19-tab-"+strip[n])?.focus();}

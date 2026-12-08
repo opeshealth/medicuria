@@ -159,10 +159,11 @@ const FINANCE={
  actions:[{screen:"M19-S04",...L("Take a payment","Encaisser un paiement")},{screen:"M19-S01",key:"M19-folios",query:"tab=folios",...L("Inpatient debt & folios","Encours & folios patients")},{screen:"M19-S03",...L("Review and issue invoices","Vérifier et émettre les factures")},
   {screen:"M19-S01",key:"M19-ledger",query:"tab=ledger",...L("SYSCOHADA Ledger & Reports","Comptabilité SYSCOHADA & États")},
   {screen:"M19-S01",key:"M19-expenses",query:"tab=expenses",...L("Expenses, Aging & Bank Rec.","Dépenses, Balance âgée & Rapprochement")},
+  {screen:"M19-S01",key:"M19-verify",query:"tab=verify",...L("Verify QR / Document","Vérifier QR / Document")},
   {screen:"M20-S04",...L("Prepare a claim","Préparer une demande de remboursement")},{screen:"M20-S02",...L("Request a prior authorisation","Demander un accord préalable")},
   {screen:"M19-S07",...L("Review unreconciled transactions","Examiner les transactions non rapprochées")},{screen:"M20-S06",...L("Review denials and settlements","Examiner les refus et règlements")},
   {screen:"M28-S04",...L("Run a report","Lancer un rapport")},{screen:"M20-S01",...L("Check eligibility","Vérifier l’éligibilité")}],
- lead:{M19:["M19-S04","M19-folios","M19-ledger","M19-expenses"],M20:["M20-S01","M20-S04","M20-S06"]},
+ lead:{M19:["M19-S04","M19-folios","M19-ledger","M19-expenses","M19-verify"],M20:["M20-S01","M20-S04","M20-S06"]},
  urgent:[
   {id:"lookup",from:["payments"],target:"M19-S04",text:L("{n} payments have an unknown outcome and need a lookup","{n} paiements ont un résultat inconnu et doivent être vérifiés"),one:L("1 payment has an unknown outcome and needs a lookup","1 paiement a un résultat inconnu et doit être vérifié"),count:d=>len(items(d,"payments").filter(is("UNKNOWN_PENDING_LOOKUP")))},
   {id:"disputes",from:["disputes"],target:"M19-S03",text:L("{n} invoice disputes are open","{n} contestations de facture sont ouvertes"),one:L("1 invoice dispute is open","1 contestation de facture est ouverte"),count:d=>len(items(d,"disputes").filter(is("OPEN")))},
