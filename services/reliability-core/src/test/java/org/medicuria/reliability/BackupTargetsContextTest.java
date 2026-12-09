@@ -40,9 +40,11 @@ class BackupTargetsContextTest {
   env=new LinkedHashMap<>();((Map<String,Object>)service.get("environment")).forEach((k,v)->env.put(k,String.valueOf(v)));
   String location=env.get("SPRING_CONFIG_ADDITIONAL_LOCATION");
   assertNotNull(location,"compose.yaml points reliability-core at its targets file");
-  assertTrue(location.startsWith("file:"),location);
+  // One or more comma-separated file: locations (targets.yml, server-health.yml), each mapped to its bind-mounted source.
+  List<String> hostLocations=new ArrayList<>();
+  for(String one:location.split(",")){assertTrue(one.startsWith("file:"),one);hostLocations.add("file:"+host(one.substring(5)));}
   Map<String,Object> props=new LinkedHashMap<>();
-  props.put("spring.config.additional-location","file:"+host(location.substring(5)));
+  props.put("spring.config.additional-location",String.join(",",hostLocations));
   for(String k:List.of("MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR","MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR"))props.put(k,env.get(k));
   ctx=new SpringApplicationBuilder(OnlyBackupConfig.class).web(WebApplicationType.NONE).bannerMode(Banner.Mode.OFF).logStartupInfo(false).properties(props).run();
   cfg=ctx.getBean(BackupConfig.class);
@@ -69,6 +71,26 @@ class BackupTargetsContextTest {
   Map<String,String> out=new TreeMap<>();
   Matcher m=Pattern.compile("(?m)^\\s*([a-z0-9_]+_synthetic_test)\\) echo ([a-z0-9-]+) ;;").matcher(Files.readString(SYNTHETIC.resolve("init/db-init.sh")));
   while(m.find())out.put(m.group(1),m.group(2));
+  // Databases created by the stack's other init scripts (for example staff sign-in) count too: a database the guard cannot see is never backed up.
+  for(var e:ADDON_INIT.entrySet()){
+   Matcher a=Pattern.compile("CREATE DATABASE ([a-z0-9_]+_synthetic_test)").matcher(Files.readString(SYNTHETIC.resolve("init").resolve(e.getKey())));
+   while(a.find())out.put(a.group(1),e.getValue());
+  }
+  return out;
+ }
+ /** Init scripts other than db-init.sh that create a database, and the service whose migrations build it. */
+ static final Map<String,String> ADDON_INIT=Map.of("staff-signin-init.sh","staff-signin");
+ /** Databases deliberately not M40 targets, each with its reason. Empty: every database of the stack is a target. */
+ static final Map<String,String> RECORDED_EXCLUSIONS=Map.of();
+ /** Every database any init script creates (restore_* targets and the templated loop variable aside). */
+ static Set<String> createdDatabases()throws IOException{
+  Set<String> out=new TreeSet<>(databases().keySet());
+  try(Stream<Path> files=Files.list(SYNTHETIC.resolve("init"))){
+   for(Path f:files.filter(p->p.toString().endsWith(".sh")).toList()){
+    Matcher m=Pattern.compile("CREATE DATABASE \"?([a-z0-9_]+)").matcher(Files.readString(f));
+    while(m.find())out.add(m.group(1));
+   }
+  }
   return out;
  }
  /** The data schemas a service's migrations create tables in (unqualified tables live in public). Cell write fence schemas are excluded. */
@@ -86,7 +108,7 @@ class BackupTargetsContextTest {
  }
 
  @Test void theSpringContextBindsEveryTargetFromTheDeployedFile(){
-  assertEquals(22,cfg.targets.size());
+  assertEquals(23,cfg.targets.size());
   assertEquals(cfg.names().size(),new HashSet<>(cfg.names()).size(),"names are unique");
   assertEquals(Path.of(env.get("MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR")).toAbsolutePath().normalize(),cfg.archiveDir);
   assertEquals(Path.of(env.get("MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR")).toAbsolutePath().normalize(),cfg.secretsDir);
@@ -98,6 +120,14 @@ class BackupTargetsContextTest {
   for(var e:databases().entrySet())for(String s:schemas(e.getValue()))expected.add(e.getKey()+"/"+s);
   Set<String> configured=cfg.targets.stream().map(t->db(t.jdbcUrl())+"/"+t.schema()).collect(Collectors.toCollection(TreeSet::new));
   assertEquals(expected,configured);
+ }
+
+ @Test void everyDatabaseOfTheStackIsATargetOrARecordedExclusion()throws IOException{
+  Set<String> targets=cfg.targets.stream().map(t->db(t.jdbcUrl())).collect(Collectors.toCollection(TreeSet::new));
+  Set<String> missing=new TreeSet<>(createdDatabases());
+  missing.removeAll(targets);missing.removeAll(RECORDED_EXCLUSIONS.keySet());
+  assertEquals(Set.of(),missing,"databases the stack creates that are neither a backup target nor a recorded exclusion");
+  assertTrue(targets.contains("signin_synthetic_test"),"staff sign-in (credentials, lockout state, sign-in audit) is backed up");
  }
 
  @Test void eachTargetRestoresIntoItsOwnEmptyDatabaseFromItsOwnMigrations()throws IOException{
