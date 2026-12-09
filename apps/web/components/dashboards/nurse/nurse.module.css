@@ -23,9 +23,9 @@
 .censusHeader h2 svg{width:18px;height:18px;flex-shrink:0}
 .censusSummary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0;font-size:.875rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .censusGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px}
-.censusCard{display:grid;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);text-align:start;cursor:pointer;font:inherit;transition:background-color .15s ease,border-color .15s ease}
+.censusCard{display:grid;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);text-align:start;cursor:pointer;font:inherit;text-decoration:none;transition:background-color .15s ease,border-color .15s ease}
 .censusCard:hover{background:var(--surface-hover);border-color:var(--navy)}
-.censusCard[aria-pressed="true"]{border-color:var(--navy);background:var(--subtle);outline:1px solid var(--navy);outline-offset:-2px}
+.censusCard[aria-pressed="true"],.censusCard[aria-current="true"]{border-color:var(--navy);background:var(--subtle);outline:1px solid var(--navy);outline-offset:-2px}
 .censusCardTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .censusWardIdent{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .censusIconBox{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--canvas,var(--subtle));color:var(--navy);flex-shrink:0}

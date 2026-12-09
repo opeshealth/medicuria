@@ -36,8 +36,8 @@ test('CSS-02/07/17, CSS-04, CSS-09: flat, no clamped clinical text, no pulsing',
  for(const {p,css} of screenSheets){
   // Updated 2026-12-09: the owner's 8 December shell design (restored after a211e72fa) gives the top bar and the workspace tabs a
   // frosted surface (backdrop-filter). Only those two shell rules may blur; every other screen sheet stays flat.
-  // The owner's 7-8 December consultation drawer (glass backdrop, frosted panel, navy gradient header) is their design too: exempt those rules.
-  const flatCss=/app-shell[\\/]app-shell\.module\.css$/.test(p)?css.replace(/\.(?:top|workspaceTabs)\{[^}]*\}/g,""):/consultation-overview\.css$/.test(p)?css.replace(/\.cvw-drawer(?:-backdrop|-head)?\{[^}]*\}/g,""):css;
+  // Updated 2026-12-09: the consultation drawer is flat now (user request; UI rules 4.1 win), so it has no exemption any more.
+  const flatCss=/app-shell[\\/]app-shell\.module\.css$/.test(p)?css.replace(/\.(?:top|workspaceTabs)\{[^}]*\}/g,""):css;
   assert.doesNotMatch(flatCss,/backdrop-filter|filter:\s*blur|(?:linear|radial)-gradient\(/,p);
   assert.doesNotMatch(css,/line-clamp/,p);
   assert.doesNotMatch(css,/@keyframes\s+\w*pulse/i,p);
@@ -136,7 +136,8 @@ test('CSS-06/07: consultation drawer: 44px close and inputs, 16px input text, 24
  assert.match(css,/\.cvw-drawer-close\{[^}]*width:var\(--control-height\);height:var\(--control-height\)/);
  assert.match(css,/select,textarea\)\{[^}]*font-size:var\(--type-body\)[^}]*min-height:var\(--control-height\)/);
  for(const sel of ['cvw-check','cvw-check-card'])assert.match(css,new RegExp('\\.'+sel+' input\\[type="checkbox"\\]\\{width:var\\(--icon-lg\\);height:var\\(--icon-lg\\)'),sel);
- // Updated 2026-12-09: the drawer look (glass, gradient header, shadow) is the owner's 7-8 December design and is kept; sizes stay enforced.
+ // Updated 2026-12-09: the drawer is flat and token-only (user request; UI rules 4.1, 4.2): no shadow, blur, gradient or literal colour.
+ assert.doesNotMatch(css,/box-shadow|backdrop-filter|gradient\(|#[0-9a-fA-F]{3,8}\b|rgba?\(/);
  assert.match(globals,/--icon-lg:24px/);
 });
 test('CSS-09: no pulsing badges in the office dashboard or billing',()=>{

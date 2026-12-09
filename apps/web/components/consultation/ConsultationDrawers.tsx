@@ -322,7 +322,7 @@ export function ConsultationDrawers({
  const HeaderIcon=titles[kind].icon;
 
  // Behaviour from the shared InFrontDialog (native modal: page behind inert, Tab contained, Escape and unsaved-input guard,
- // focus returned); the look is the owner's drawer, unchanged (consultation-overview.css).
+ // focus returned); the look is flat and token-only (consultation-overview.css, UI rules 4.1 and 4.2).
  return <InFrontDialog host open onClose={()=>onClose()} title={fr?titles[kind].fr:titles[kind].en} lang={locale} busy={busy} saved={feedback?.ok===true}>{({requestClose,bar})=>
  <div className="cvw-drawer-backdrop" role="presentation" onClick={e=>{if(e.target===e.currentTarget)requestClose("backdrop");}}>
   <aside className="cvw-drawer" aria-label={fr?titles[kind].fr:titles[kind].en} data-clinical-drawer={kind}>
@@ -336,7 +336,7 @@ export function ConsultationDrawers({
 
    <div className="cvw-drawer-body">
     {feedback&&<div className={feedback.ok?"cvw-drawer-ok":"cvw-drawer-err"} role="status">
-     {feedback.ok?<CheckCircle2 size={18}/>:<AlertTriangle size={18}/>}<span>{feedback.msg}</span>
+     {feedback.ok?<CheckCircle2 aria-hidden="true"/>:<AlertTriangle aria-hidden="true"/>}<span>{feedback.msg}</span>
     </div>}
 
     {kind==="note"&&<form className="cvw-form" onSubmit={submitNote}>
@@ -412,7 +412,7 @@ export function ConsultationDrawers({
       <label>{fr?"Priorité":"Priority"}<select value={labPriority} onChange={e=>setLabPriority(e.target.value)}>
        {["ROUTINE","URGENT","ASAP","STAT"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v][locale]}</option>)}
       </select></label>
-      <label className="cvw-check" style={{alignSelf:"end",paddingBottom:10}}><input type="checkbox" checked={labFasting} onChange={e=>setLabFasting(e.target.checked)}/>{fr?"Patient à jeun requis":"Fasting specimen required"}</label>
+      <label className="cvw-check cvw-check-end"><input type="checkbox" checked={labFasting} onChange={e=>setLabFasting(e.target.checked)}/>{fr?"Patient à jeun requis":"Fasting specimen required"}</label>
      </div>
      {labCatalog===null?<p role="status">{fr?"Chargement du catalogue d’analyses…":"Loading the test catalogue…"}</p>
       :labCatalog==="failed"?<p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Le catalogue d’analyses n’a pas pu être lu ; cela ne signifie pas qu’il est vide.":"The test catalogue could not be read; this does not mean it is empty."}</span></p>
@@ -486,7 +486,7 @@ export function ConsultationDrawers({
      </div>
      <article className="cvw-doc-sheet" ref={printArea}>
       <header className="cvw-doc-head">
-       <div className="cvw-doc-seal"><Seal size={64} color="#0F2C3D" id="chart-doc-seal"/></div>
+       <div className="cvw-doc-seal"><Seal size={64} id="chart-doc-seal"/></div>
        <div className="cvw-doc-inst">
         <strong>{facility.hospitalName??(fr?"Coordonnées de l’hôpital non configurées":"Hospital details not configured")}</strong>
         {facility.address&&<span>{facility.address}</span>}

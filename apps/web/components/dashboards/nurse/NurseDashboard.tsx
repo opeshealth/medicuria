@@ -31,6 +31,7 @@ import {NurseAssignmentsPanel} from "../../beds/NurseAssignmentsPanel";
 import {MyNursingTasks} from "../../nursing/MyNursingTasks";
 import {TaskAssignment} from "../../nursing/TaskAssignment";
 import {resolveWardInfo} from "../../../lib/beds/ward-directory";
+import {wardPath} from "../../../lib/beds/ward-slug.mjs";
 
 export {isNursingArea} from "../../../lib/dashboards/nurse.mjs";
 type Lang="en"|"fr";
@@ -506,7 +507,8 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      const pct=w.bedsInService>0?Math.round((w.occupied/w.bedsInService)*100):0;
      const isActive=w.wardId===home.ward;
      const pressure=w.bedsInService>0&&w.free===0?"full":pct>=85?"high":"ok";
-     return <button key={w.wardId} type="button" role="listitem" className={styles.censusCard} aria-pressed={isActive} data-pressure={pressure} onClick={()=>home.choose(w.wardId)}>
+     // Clicking a ward opens that ward's page with every bed and its state (readable address from the ward code).
+     return <Link key={w.wardId} href={wardPath(w.ward)??`${screenRoute(SCREENS.board)}?ward=${encodeURIComponent(w.wardId)}`} role="listitem" className={styles.censusCard} aria-current={isActive?"true":undefined} data-pressure={pressure}>
       <div className={styles.censusCardTop}>
        <span className={styles.censusWardIdent}>
         <span className={styles.censusIconBox} aria-hidden="true"><WIcon size={15}/></span>
@@ -528,7 +530,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
        <span aria-hidden="true">·</span>
        <span>{w.free} {t.freeBeds.toLowerCase()}</span>
       </div>
-     </button>;
+     </Link>;
     })}
    </div>
   </section>}
@@ -862,7 +864,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      rowTone={w=>w.bedsInService>0&&w.free===0?"warning":undefined}
      state={hasRows(loaded.census)&&rows<Ward>("census").length?undefined:stateOf(loaded.census?.phase,t)}
      columns={[
-      {key:"ward",label:t.ward,render:w=><span className={styles.cellStack}><strong>{w.ward}</strong>{w.name&&<span className={styles.muted}>{w.name}</span>}</span>},
+      {key:"ward",label:t.ward,render:w=><span className={styles.cellStack}><strong>{wardPath(w.ward)?<Link href={wardPath(w.ward)!}>{w.ward}</Link>:w.ward}</strong>{w.name&&<span className={styles.muted}>{w.name}</span>}</span>},
       {key:"in",label:t.inService,numeric:true,render:w=>w.bedsInService},
       {key:"occ",label:t.occupied,numeric:true,render:w=>w.occupied},
       {key:"free",label:t.freeBeds,numeric:true,render:w=>w.bedsInService>0&&w.free===0?<Badge tone="warning">{t.full}</Badge>:w.free},

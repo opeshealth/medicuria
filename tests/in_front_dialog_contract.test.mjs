@@ -13,9 +13,9 @@ const read=rel=>readFileSync(path.join(web,rel),"utf8");
 const component=read("components/dashboards/kit/InFrontDialog.tsx");
 const css=read("components/dashboards/kit/in-front-dialog.module.css");
 
-// The owner's own consultation drawer (7-8 December design: blur, gradient band, shadow) keeps its look by owner decision of
-// 2026-12-09. Only its behaviour moves to InFrontDialog, so its stylesheet is exempt from the flat-look guard below.
-const OWNER_DESIGN_EXEMPT=new Set(["components/consultation/consultation-overview.css"]);
+// Updated 2026-12-09 (user request "well formatted, well styled"): the consultation drawer is flat and token-only like every other
+// dialog (UI rules 4.1, 4.2 are the authority). Its earlier glass look (blur, gradient band, shadow) and its exemption are gone.
+const OWNER_DESIGN_EXEMPT=new Set();
 
 test("InFrontDialog is a native modal dialog: inert page, labelled, Tab contained, focus returned",()=>{
  assert.match(component,/<dialog\b/);
@@ -109,11 +109,15 @@ test("every InFrontDialog and InFrontDisclosure has a title and a language",()=>
  assert.ok(uses>=25,"conversions are in place ("+uses+")");
 });
 
-test("the owner's consultation drawer and the alert drawer keep their look but open as native modals",()=>{
+test("the consultation drawer and the alert drawer open as native modals; the drawer is flat and token-only",()=>{
  const drawer=read("components/consultation/ConsultationDrawers.tsx");
+ const drawerCss=read("components/consultation/consultation-overview.css").replace(/\/\*[\s\S]*?\*\//g,"");
+ assert.doesNotMatch(drawerCss,/box-shadow|backdrop-filter|gradient\(/,"no shadow, blur or gradient");
+ assert.doesNotMatch(drawerCss+drawer,/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/,"colours come from tokens");
+ assert.match(drawerCss,/\.cvw-drawer-backdrop\{[^}]*background:var\(--overlay\)/);
  assert.match(drawer,/<InFrontDialog host open /);
- assert.match(drawer,/className="cvw-drawer-backdrop"/,"the owner's backdrop class is kept");
- assert.match(drawer,/<aside className="cvw-drawer" aria-label=/,"the owner's drawer class is kept");
+ assert.match(drawer,/className="cvw-drawer-backdrop"/,"the drawer backdrop class is kept");
+ assert.match(drawer,/<aside className="cvw-drawer" aria-label=/,"the drawer class is kept");
  assert.doesNotMatch(drawer,/role="dialog" aria-modal="true"/,"the native dialog is the modal now");
  assert.doesNotMatch(drawer,/onClick=\{onClose\}/,"every close goes through the unsaved-input guard");
  const bell=read("components/app-shell/NotificationBell.tsx");

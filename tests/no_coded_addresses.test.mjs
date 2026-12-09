@@ -207,6 +207,8 @@ test("pages that take an identifier in their address only render behind a readab
   if(programme.test(file))continue;
   // 2026-12-09: a hospital area is addressed by its readable, administrator-chosen slug (/workforce/hospital-areas/duty-room).
   // The page must refuse anything that is not such a slug before it renders.
+  // A ward page carries the ward code in lower case (readable, e.g. /workforce/wards/w-07) and rejects anything else first.
+  if(file==="apps/web/app/workforce/wards/[ward]/page.tsx"){assert.match(read(file),/if\(!validWardSlug\(ward\)\)notFound\(\);/,file);continue;}
   if(file==="apps/web/app/workforce/hospital-areas/[area]/page.tsx"){assert.match(read(file),/if\(!codeFromSlug\(area\)\)notFound\(\);/,file);continue;}
   if(Object.hasOwn(rewritten,file)){if(rewritten[file]!=="workstation")assert.ok(config.includes(rewritten[file]+":"),file);continue;}
   // A one-record page sits under its work area's readable address; the record reference is the only variable part and the

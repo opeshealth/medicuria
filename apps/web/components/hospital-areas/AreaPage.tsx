@@ -13,6 +13,7 @@ import {Badge,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {getJson,refused,useHospitalAreas} from "./data";
+import {wardPath} from "../../lib/beds/ward-slug.mjs";
 import {KIND_ICONS,TEXT,type Lang,type Text} from "./text";
 import styles from "./hospital-areas.module.css";
 
@@ -89,7 +90,9 @@ function InpatientBlock({wardIds,lang,t}:{wardIds:string[];lang:Lang;t:Text}){
   {result.phase==="ready"&&<>
    <div className={styles.counts}>{wardIds.map(id=>{
     const w=data.wards.find(x=>String(x.wardId).toLowerCase()===id);
-    return <Badge key={id} tone={w?"info":"warning"}>{w?`${w.name||w.ward}: ${w.occupied} ${t.occupied}, ${w.free} ${t.free}`:t.wardUnknown}</Badge>;
+    const label=w?`${w.name||w.ward}: ${w.occupied} ${t.occupied}, ${w.free} ${t.free}`:t.wardUnknown,to=w?wardPath(w.ward):null;
+    // A ward opens its own page with every bed and its state.
+    return to?<Link key={id} href={to} className="button-open"><BedDouble aria-hidden="true"/>{label}</Link>:<Badge key={id} tone={w?"info":"warning"}>{label}</Badge>;
    })}</div>
    {data.beds.length===0?<StateMessage kind="empty" lang={lang} message={t.inpatientsNone}/>:
     <div className="list-rows-wrap"><table className="list-rows"><caption className="visually-hidden">{t.inpatients}</caption>
@@ -97,7 +100,7 @@ function InpatientBlock({wardIds,lang,t}:{wardIds:string[];lang:Lang;t:Text}){
      <tbody>{data.beds.map(b=>{const w=data.wards.find(x=>String(x.wardId).toLowerCase()===b.wardId);const name=patientLabel(who[b.patientId],lang);
       return <tr key={b.wardId+b.bed+b.patientId}>
        <td data-primary="" data-label={t.patient}>{name}</td>
-       <td data-label={t.ward}>{w?.name||w?.ward||"—"}</td>
+       <td data-label={t.ward}>{w&&wardPath(w.ward)?<Link href={wardPath(w.ward)!}>{w.name||w.ward}</Link>:w?.name||w?.ward||"—"}</td>
        <td data-time="" data-label={t.bed}>{b.bed}</td>
        <td data-action=""><PatientTaskLink screen="M04-S04" patient={b.patientId} className="button-open" aria-label={t.open+": "+name}><FolderOpen aria-hidden="true"/>{t.open}</PatientTaskLink></td>
       </tr>;})}</tbody></table></div>}

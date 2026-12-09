@@ -130,7 +130,8 @@ const sameCode=(a:string|null|undefined,b:string|null|undefined)=>!!a&&!!b&&a.tr
 const wardHead=(number:string|null|undefined,code:string)=>number&&number.trim()&&!sameCode(number,code)?number.trim()+" · "+code:code;
 /** L-07: a heading shows the ward name only; without a name it falls back to the number or code. */
 const wardTitle=(number:string|null|undefined,code:string,name?:string|null)=>name&&name.trim()?name.trim():wardHead(number,code);
-export function BedBoard({screen}:{screen:Screen}){
+/** fixedWard: the ward page (/workforce/wards/<ward>) shows one ward only, opens on the bed grid and titles the page with the ward. */
+export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const currencyName=useCurrencyName(lang);
@@ -142,7 +143,7 @@ export function BedBoard({screen}:{screen:Screen}){
  const [bedFilter,setBedFilter]=useState<BedFilter>("all");
  const [bedQuery,setBedQuery]=useState("");
  // Patients are always a list (owner rule): the board opens on the patient list; the floor plan of empty and occupied beds stays one tab away.
- const [bedView,setBedView]=useState<"grid"|"table"|"rounds">("table");
+ const [bedView,setBedView]=useState<"grid"|"table"|"rounds">(fixedWard?"grid":"table");
  const [evsMeta,setEvsMeta]=useState<Record<string,BedMeta>>({});
  const [confirmRelease,setConfirmRelease]=useState(false);
  const [confirmOutOfService,setConfirmOutOfService]=useState(false);
@@ -225,7 +226,8 @@ export function BedBoard({screen}:{screen:Screen}){
  useEffect(()=>{
   const q=new URLSearchParams(window.location.search);
   const qWard=q.get("ward");
-  if(qWard&&uuid.test(qWard))initialWardRef.current=qWard.toLowerCase();
+  if(fixedWard&&uuid.test(fixedWard))initialWardRef.current=fixedWard.toLowerCase();
+  else if(qWard&&uuid.test(qWard))initialWardRef.current=qWard.toLowerCase();
   if(q.get("tab")==="rounds")setBedView("rounds");
   // The shared hand-over: in memory, read once; an older address with identifiers is honoured once and cleaned.
   const handed=takeActivePatient();
@@ -490,7 +492,7 @@ export function BedBoard({screen}:{screen:Screen}){
  </>;
 
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
-  <div className={styles.head}><div><h1>{current[lang]}</h1></div>
+  <div className={styles.head}><div><h1>{fixedWard&&activeWard?wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name):current[lang]}</h1></div>
    {screen==="M04-S04"&&state==="ready"&&<div className={styles.actions}>
     <button type="button" className="button-primary" data-open-assign-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/>{t.assignBed}</button>
     <button type="button" className="button-secondary" data-open-release-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/>{t.releaseBed}</button>
@@ -510,7 +512,7 @@ export function BedBoard({screen}:{screen:Screen}){
    <p className={feed.warn?styles.warning:styles.notice}>{feed.message}</p></div>}
 
   {/* Specialty Ward Selector Directory Cards */}
-  {state==="ready"&&<div className={styles.panel}>
+  {state==="ready"&&!fixedWard&&<div className={styles.panel}>
    {!wards.length?<p role="status">{t.noWards}</p>:<div className={bb.wardCardGrid} role="list" aria-label={t.select}>
     {wards.map(w=>{
      const info=resolveWardInfo(w,lang);

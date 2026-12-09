@@ -9,10 +9,12 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {
- AlertTriangle,BedDouble,CalendarPlus,CheckCircle2,Circle,ClipboardList,FilePlus2,FileText,FlaskConical,
+ AlertTriangle,BedDouble,DoorOpen,CalendarPlus,CheckCircle2,Circle,ClipboardList,FilePlus2,FileText,FlaskConical,
  HeartPulse,Lock,LogOut,Pill,Printer,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2
 } from "lucide-react";
 import {countForVisit,progressSummary,stepState,type CountedStep} from "../../lib/consultation/consultation-progress.mjs";
+import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consultation/lab-test-names.mjs";
+import {bff} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {interpretationText} from "../../lib/observations/source-reasons.mjs";
@@ -36,12 +38,12 @@ type ReadStatus="loading"|"ready"|"denied"|"unavailable";
 type Obs={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;interpretation?:string};
 type NoteMeta={id:string;status:string;title:string;confidential:boolean};
 type FullNote={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections?:Record<string,string>};
-type Placement={ward:string|null;bed:string|null};
+type Placement={ward:string|null;bed:string|null;assignedAt:string|null};
 type AllergyItem={clinicalStatus:string|null;verificationStatus:string;criticality:string|null;substance:{display:string|null;text:string|null}};
 type Diagnosis={diagnosisId:string;code:string;display:string;certainty?:string;role?:string;status:string};
 type MedOrder={orderId:string;medication:string;doseLine:string;status:string;openStop:boolean;reviewRequired:boolean;priority?:string;updatedAt?:string;prescriberId?:string};
 type DispenseRow={dispenseId:string;status:string;quantity:string;unit:string;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnit:string|null};
-type LabOrder={orderId:string;encounter:string;requestedAt:string;status:string;tests:string[];specimenStatus:string|null};
+type LabOrder={orderId:string;encounter:string;requestedAt:string;status:string;tests:OrderTest[];specimenStatus:string|null};
 type LabResult={resultId:string;testCode:string;analyteCode:string;value:string;unit:string;interpretation:string;status:string};
 type ImagingReq={requestId:string;encounter:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;lifecycleState:string};
 type ImagingRes={id:string;requestId:string;accessionNumber:string;procedureDisplay:string;criticalFinding:boolean;verifiedAt:string|null;kind:string};
@@ -73,8 +75,9 @@ const NOTE_SECTIONS:Record<string,{en:string;fr:string}>={
 
 const T={
  en:{
-  chart:"Patient chart",thisVisit:"This visit",otherVisit:"Another visit",unknownVisit:"Visit unconfirmed",visit:"Visit",bed:"Bed",outpatient:"Outpatient, no bed",print:"Print summary",
-  allergies:"Active allergies",high:"high risk",
+  chart:"Patient chart",thisVisit:"This visit",otherVisit:"Another visit",unknownVisit:"Visit unconfirmed",visit:"Visit",bed:"Bed",ward:"Ward",outpatient:"Outpatient, no bed",admitted:"Admitted",notAdmitted:"Not admitted",since:"since",admissionUnknown:"Admission status could not be read",print:"Print summary",
+  allergies:"Active allergies",high:"high risk",context:"Patient context",allergyState:"Allergy status",allergyUnread:"Allergies could not be read. Check the patient banner or the allergy screen.",
+  sideVitals:"Latest vitals",sideMeds:"Medicines",seeVitals:"Vitals and trend",seeMeds:"All medicines",moreMeds:"more",
   steps:"Consultation steps",stepSaved:"Saved for this visit",stepTodo:"Not yet saved",progress:"steps saved for this visit",
   prescribedBy:"Prescribed by",priority:"Priority",updatedAt:"Updated",
   openLabList:"Laboratory orders",openImaging:"Imaging requests",openPharmacy:"Pharmacy dispensing",
@@ -103,8 +106,9 @@ const T={
   stage_REQUESTED:"Requested",stage_COLLECTED:"Collected",stage_RECEIVED:"Received",stage_PROCESSED:"Processed",stage_VERIFIED:"Verified"
  },
  fr:{
-  chart:"Dossier du patient",thisVisit:"Cette consultation",otherVisit:"Autre consultation",unknownVisit:"Consultation non confirmée",visit:"Consultation",bed:"Lit",outpatient:"Ambulatoire, sans lit",print:"Imprimer le résumé",
-  allergies:"Allergies actives",high:"risque élevé",
+  chart:"Dossier du patient",thisVisit:"Cette consultation",otherVisit:"Autre consultation",unknownVisit:"Consultation non confirmée",visit:"Consultation",bed:"Lit",ward:"Service",outpatient:"Ambulatoire, sans lit",admitted:"Hospitalisé",notAdmitted:"Non hospitalisé",since:"depuis le",admissionUnknown:"Le statut d’hospitalisation n’a pas pu être lu",print:"Imprimer le résumé",
+  allergies:"Allergies actives",high:"risque élevé",context:"Contexte du patient",allergyState:"Statut allergique",allergyUnread:"Les allergies n’ont pas pu être lues. Vérifiez le bandeau du patient ou l’écran des allergies.",
+  sideVitals:"Dernières constantes",sideMeds:"Médicaments",seeVitals:"Constantes et tendance",seeMeds:"Tous les médicaments",moreMeds:"de plus",
   steps:"Étapes de la consultation",stepSaved:"Enregistré pour cette consultation",stepTodo:"Pas encore enregistré",progress:"étapes enregistrées pour cette consultation",
   prescribedBy:"Prescrit par",priority:"Priorité",updatedAt:"Mis à jour",
   openLabList:"Demandes de laboratoire",openImaging:"Demandes d’imagerie",openPharmacy:"Dispensation en pharmacie",
@@ -260,8 +264,13 @@ export default function ConsultationOverview({
  },[]);
 
  // Header and vitals
- const [placement,setPlacement]=useState<Placement|null|"none">(null);
+ /** The bed of this visit: a placement, "none" (the bed service has no bed for the visit: not admitted), "unknown" (the read failed or is not permitted), null while reading. */
+ const [placement,setPlacement]=useState<Placement|null|"none"|"unknown">(null);
  const [allergies,setAllergies]=useState<AllergyItem[]>([]);
+ /** What the allergy service says about the assessment (for example not yet assessed); null while unread, "" when the read failed. */
+ const [allergyState,setAllergyState]=useState<string|null>(null);
+ /** Laboratory test names from the hospital's active test list; a test not listed keeps its code. */
+ const [testNames,setTestNames]=useState<Record<string,string>>({});
  const [obs,setObs]=useState<Record<string,Obs[]>>({});
  const [done,setDone]=useState(false);
  const [chart,setChart]=useState("");
@@ -311,7 +320,7 @@ export default function ConsultationOverview({
   const visitKey=pidLower+"/"+encounterId.toLowerCase();
   if(shownVisit.current!==visitKey){
   shownVisit.current=visitKey;
-  setPlacement(null);setAllergies([]);setObs({});setNotes(null);setDone(false);setChart("");setOpenNotes({});setReadingNote("");setSavedHere(new Set());
+  setPlacement(null);setAllergies([]);setAllergyState(null);setObs({});setNotes(null);setDone(false);setChart("");setOpenNotes({});setReadingNote("");setSavedHere(new Set());
   setDxStatus("loading");setDiagnoses([]);
   setMedStatus("loading");setMedOrders([]);setDispenses({});
   setLabStatus("loading");setLabOrders([]);setLabResults({});
@@ -329,15 +338,17 @@ export default function ConsultationOverview({
     if(r.status===200&&r.body&&typeof r.body==="object"&&!Array.isArray(r.body)){
      const b=r.body as Record<string,unknown>;
      const ward=str(b.ward)||null,bed=str(b.bed)||null;
-     setPlacement(ward||bed?{ward,bed}:"none");
+     setPlacement(ward||bed?{ward,bed,assignedAt:str(b.assignedAt)||null}:"none");
     }else if(r.status===404){setPlacement("none");}
+    else setPlacement(prev=>prev&&typeof prev==="object"?prev:"unknown");
    });
 
    // 3. Allergies
    const allergyRead=allergyCall<{assessmentState:string;entries:AllergyItem[]}>("GET","summary/"+patientId).then(r=>{
-    if(r.ok&&!signal.aborted&&r.data&&typeof r.data.assessmentState==="string"){
-     setAllergies(Array.isArray(r.data.entries)?r.data.entries:[]);
-    }
+    if(signal.aborted)return;
+    if(r.ok&&r.data&&typeof r.data.assessmentState==="string"){
+     setAllergies(Array.isArray(r.data.entries)?r.data.entries:[]);setAllergyState(r.data.assessmentState);
+    }else setAllergyState(prev=>prev??"");
    });
 
    // 4. Note index
@@ -423,8 +434,7 @@ export default function ConsultationOverview({
     if(!list){setLabStatus("unavailable");return;}
     const parsed:LabOrder[]=list.filter(belongsToPatient).map(o=>{
      const specs=Array.isArray(o.specimens)?o.specimens.filter((x):x is Record<string,unknown>=>Boolean(x&&typeof x==="object")):[];
-     const testRows=Array.isArray(o.testCodes)?o.testCodes:o.tests;
-     const tests=Array.isArray(testRows)?testRows.map(x=>typeof x==="string"?x:str((x as Record<string,unknown>)?.testCode)).filter(Boolean):[];
+     const tests=orderTests(o);
      return {
       orderId:str(o.orderId)||str(o.id),
       encounter:str(o.encounterId),requestedAt:str(o.requestedAt),
@@ -528,6 +538,12 @@ export default function ConsultationOverview({
  },[patientId,encounterId,reload]);
 
  useEffect(()=>{setChartCode("");},[chart]);
+ // Test names, read once: the same active test list the order drawer offers. A failed read keeps the codes on screen.
+ useEffect(()=>{
+  let live=true;
+  void bff<{versions?:unknown}>("lab","GET","config/TEST").then(r=>{if(live&&r.ok)setTestNames(testNameMap(r.data?.versions));});
+  return()=>{live=false;};
+ },[]);
 
  // A note opens in the detail panel over the chart; a note already read is shown again without a second read.
  const openNote=useCallback(async(noteId:string)=>{
@@ -588,7 +604,7 @@ export default function ConsultationOverview({
   dob:null,
   age:identity?.age??null,
   sex:"—",
-  wardBed:placement&&placement!=="none"?[placement.ward,placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · "):t.outpatient,
+  wardBed:placement&&typeof placement==="object"?[placement.ward,placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · "):placement==="none"?t.outpatient:"—",
   allergies:liveAllergies.map(e=>e.substance.display||e.substance.text||"").filter(Boolean),
   activeDx:activeDx.map(d=>({code:d.code,display:d.display})),
   activeMeds:medOrders.map(m=>({medication:m.medication,doseLine:m.doseLine})),
@@ -614,21 +630,16 @@ export default function ConsultationOverview({
   :<StateMessage kind="unavailable" message={t.unavailable} action={retry}/>;
  const nothing=(message:string)=><StateMessage kind="empty" message={message}/>;
 
+ // Admitted or not, from the bed service's placement of this visit: a word and an icon, never colour alone.
+ const admission=placement&&typeof placement==="object"
+  ?[t.admitted,placement.ward?`${t.ward} ${placement.ward}`:"",placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · ")+(placement.assignedAt?` ${t.since} ${showTime(placement.assignedAt)}`:"")
+  :placement==="none"?t.notAdmitted:placement==="unknown"?t.admissionUnknown:"";
+ const SIDE_MEDS=5;
  return <section className="cvw" aria-label={t.chart}>
   <div className="cvw-bar">
-   <p className="cvw-loc">{placement&&placement!=="none"?<><BedDouble aria-hidden="true"/>{[placement.ward,placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · ")}</>:placement==="none"?t.outpatient:null}</p>
+   <p className="cvw-loc" data-admission={placement&&typeof placement==="object"?"admitted":placement??"loading"} aria-live="polite">{admission&&<>{placement&&typeof placement==="object"?<BedDouble aria-hidden="true"/>:<DoorOpen aria-hidden="true"/>}{admission}</>}</p>
    <button type="button" className="button-secondary cvw-noprint" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/>{t.print}</button>
   </div>
-
-  {liveAllergies.length>0&&<div className="cvw-allergies" role="region" aria-label={t.allergies}>
-   <strong>{t.allergies} ({liveAllergies.length})</strong>
-   <ul className="cvw-inline-list">
-    {liveAllergies.map((e,i)=>{
-     const high=String(e.criticality).toLowerCase()==="high";
-     return <li key={i}><Badge tone={high?"urgent":"warning"}>{e.substance.display||e.substance.text||"—"}{high?` (${t.high})`:""}</Badge></li>;
-    })}
-   </ul>
-  </div>}
 
   {criticals.length>0&&<div className="cvw-alert" role="alert"><AlertTriangle aria-hidden="true"/><div><strong>{t.alerts}</strong><p>{criticals.map(c=>c.def[locale]).join(", ")}: {t.critNote}</p></div></div>}
 
@@ -644,12 +655,14 @@ export default function ConsultationOverview({
     const mark=state&&<span className="cvw-step-state" data-state={state}>{state==="saved"?<CheckCircle2 aria-hidden="true"/>:<Circle aria-hidden="true"/>}{state==="saved"?t.stepSaved:t.stepTodo}</span>;
     const number=<span className="cvw-step-n" aria-hidden="true">{i+1}</span>;
     if(inlineKind){
-     return <li key={key} className="cvw-step" data-step-state={state??undefined}><button type="button" data-open-drawer={inlineKind} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>setDrawer(inlineKind)}>{number}<Icon aria-hidden="true"/>{t[label]}</button>{mark}</li>;
+     return <li key={key} className="cvw-step" data-step-state={state??undefined}><button type="button" data-open-drawer={inlineKind} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>setDrawer(inlineKind)}>{number}<Icon aria-hidden="true"/><span className="cvw-step-label">{t[label]}</span></button>{mark}</li>;
     }
-    return <li key={key} className="cvw-step" data-step-state={state??undefined}><PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(key==="allergy",key==="note")}>{number}<Icon aria-hidden="true"/>{t[label]}</PatientTaskLink>{mark}</li>;
+    return <li key={key} className="cvw-step" data-step-state={state??undefined}><PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(key==="allergy",key==="note")}>{number}<Icon aria-hidden="true"/><span className="cvw-step-label">{t[label]}</span></PatientTaskLink>{mark}</li>;
    })}</ol>
   </nav>}
 
+  <div className="cvw-layout">
+  <div className="cvw-main">
   <TabList tabs={tabItems} active={activeTab} onChange={key=>setActiveTab(key as TabKey)} label={t.tabsLabel} idPrefix="chart" className="cvw-tabs"/>
 
   <TabPanel idPrefix="chart" tabKey="vitals" active={activeTab==="vitals"} className="cvw-panel">
@@ -683,7 +696,7 @@ export default function ConsultationOverview({
      <div className="cvw-table-wrap"><table className="cvw-table">
       <thead><tr><th scope="col">{t.dxCode}</th><th scope="col">{t.dxDisplay}</th><th scope="col">{t.dxCertainty}</th><th scope="col">{t.dxRole}</th></tr></thead>
       <tbody>{activeDx.map(d=><tr key={d.diagnosisId||d.code}>
-       <td>{d.code||"—"}</td><td>{d.display}</td><td>{d.certainty?stateLabel(d.certainty,locale):"—"}</td><td>{d.role?stateLabel(d.role,locale):"—"}</td>
+       <td data-label={t.dxCode}>{d.code||"—"}</td><td data-label={t.dxDisplay}>{d.display}</td><td data-label={t.dxCertainty}>{d.certainty?stateLabel(d.certainty,locale):"—"}</td><td data-label={t.dxRole}>{d.role?stateLabel(d.role,locale):"—"}</td>
       </tr>)}</tbody>
      </table></div>}
    </div>
@@ -718,21 +731,21 @@ export default function ConsultationOverview({
       const history=dispenses[o.orderId];
       const latestD=history?.[0];
       return <tr key={o.orderId}>
-       <td><strong>{o.medication}</strong>
+       <td data-label={t.colMed}><strong>{o.medication}</strong>
         {(o.prescriberId||o.priority||o.updatedAt)&&<p className="cvw-muted">{[
          o.prescriberId?t.prescribedBy+": "+staffName(staff,o.prescriberId,locale):"",
          o.priority?t.priority+": "+stateLabel(o.priority,locale):"",
          o.updatedAt?t.updatedAt+": "+showTime(o.updatedAt):""
         ].filter(Boolean).join(" · ")}</p>}</td>
-       <td>{o.doseLine}</td>
-       <td><span className="cvw-tags">
+       <td data-label={t.colDose}>{o.doseLine}</td>
+       <td data-label={t.colOrderStatus}><span className="cvw-tags">
         <Badge>{stateLabel(o.status,locale)}</Badge>
         {o.openStop&&<Badge tone="urgent">{t.openStop}</Badge>}
         {o.reviewRequired&&<Badge tone="warning">{t.reviewReq}</Badge>}
        </span></td>
-       <td>{latestD?<Badge>{stateLabel(latestD.status,locale)}</Badge>:<span className="cvw-muted">{history===undefined?t.detailNotLoaded:history===null?t.detailsUnavailable:t.noDispense}</span>}</td>
-       <td>{latestD?.handedOverAt?<span>{t.handedOver}: {latestD.handedOverQuantity??latestD.quantity} {latestD.handedOverUnit??latestD.unit} · {showTime(latestD.handedOverAt)}</span>:"—"}</td>
-       <td><PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openOrder}</PatientTaskLink></td>
+       <td data-label={t.colDispense}>{latestD?<Badge>{stateLabel(latestD.status,locale)}</Badge>:<span className="cvw-muted">{history===undefined?t.detailNotLoaded:history===null?t.detailsUnavailable:t.noDispense}</span>}</td>
+       <td data-label={t.colHandover}>{latestD?.handedOverAt?<span>{t.handedOver}: {latestD.handedOverQuantity??latestD.quantity} {latestD.handedOverUnit??latestD.unit} · {showTime(latestD.handedOverAt)}</span>:"—"}</td>
+       <td data-label={t.colOpen}><PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openOrder}</PatientTaskLink></td>
       </tr>;})}</tbody>
     </table></div>}
   </TabPanel>
@@ -750,7 +763,7 @@ export default function ConsultationOverview({
       return <article key={ord.orderId} className="cvw-card">
        <div className="cvw-card-head">
         <div>
-         <strong>{ord.tests.length?ord.tests.join(", "):t.labRef+" "+ord.orderId.slice(0,8).toUpperCase()}</strong>
+         <strong>{ord.tests.length?ord.tests.map(x=>testLabel(x,testNames)).join(", "):t.labRef+" "+ord.orderId.slice(0,8).toUpperCase()}</strong>
          {ord.specimenStatus&&<span className="cvw-muted"> · {t.colSpecimen}: {ord.specimenStatus.split(", ").map(s=>stateLabel(s,locale)).join(", ")}</span>}
         </div>
         <div className="cvw-tags">
@@ -767,11 +780,11 @@ export default function ConsultationOverview({
         <div className="cvw-table-wrap"><table className="cvw-table">
          <thead><tr><th scope="col">{t.colTests}</th><th scope="col">{t.colAnalyte}</th><th scope="col">{t.colValue}</th><th scope="col">{t.colUnit}</th><th scope="col">{t.colInterp}</th></tr></thead>
          <tbody>{resList.map(r=><tr key={r.resultId||`${r.testCode}-${r.analyteCode}`}>
-          <td>{r.testCode||"—"}</td>
-          <td>{r.analyteCode||"—"}</td>
-          <td><strong>{r.value}</strong></td>
-          <td>{r.unit||"—"}</td>
-          <td>{r.interpretation?<Badge tone={interpTone(r.interpretation)}>{interpWord(r.interpretation,locale)}</Badge>:"—"}</td>
+          <td data-label={t.colTests}>{r.testCode?testLabel(r.testCode,testNames):"—"}</td>
+          <td data-label={t.colAnalyte}>{r.analyteCode||"—"}</td>
+          <td data-label={t.colValue}><strong>{r.value}</strong></td>
+          <td data-label={t.colUnit}>{r.unit||"—"}</td>
+          <td data-label={t.colInterp}>{r.interpretation?<Badge tone={interpTone(r.interpretation)}>{interpWord(r.interpretation,locale)}</Badge>:"—"}</td>
          </tr>)}</tbody>
         </table></div>}
       </article>;})}</div>}
@@ -789,21 +802,21 @@ export default function ConsultationOverview({
        {imgRequests.map(req=>{
         const match=imgResults.find(r=>r.requestId===req.requestId);
         return <tr key={req.requestId}>
-         <td>{req.accessionNumber||"—"}</td><td>{visitLabel(req.encounter)}</td>
-         <td><strong>{req.procedureDisplay}</strong></td>
-         <td>{req.modalityCode}</td>
-         <td><Badge>{stateLabel(req.lifecycleState,locale)}</Badge></td>
-         <td>{match?<span className="cvw-tags">
+         <td data-label={t.colAccession}>{req.accessionNumber||"—"}</td><td data-label={t.visit}>{visitLabel(req.encounter)}</td>
+         <td data-label={t.colProcedure}><strong>{req.procedureDisplay}</strong></td>
+         <td data-label={t.colModality}>{req.modalityCode}</td>
+         <td data-label={t.colLifecycle}><Badge>{stateLabel(req.lifecycleState,locale)}</Badge></td>
+         <td data-label={t.colFinding}>{match?<span className="cvw-tags">
           <Badge tone={match.criticalFinding?"urgent":"good"}>{match.criticalFinding?t.criticalFinding:t.verifiedReport}</Badge>
           {match.verifiedAt&&<span className="cvw-muted">{showTime(match.verifiedAt)}</span>}
          </span>:"—"}</td>
         </tr>;})}
        {imgResults.filter(res=>!imgRequests.some(req=>req.requestId===res.requestId)).map(res=><tr key={res.id}>
-        <td>{res.accessionNumber||"—"}</td><td>{t.unknownVisit}</td>
-        <td><strong>{res.procedureDisplay}</strong></td>
-        <td>—</td>
-        <td><Badge>{stateLabel(res.kind,locale)}</Badge></td>
-        <td><span className="cvw-tags">
+        <td data-label={t.colAccession}>{res.accessionNumber||"—"}</td><td data-label={t.visit}>{t.unknownVisit}</td>
+        <td data-label={t.colProcedure}><strong>{res.procedureDisplay}</strong></td>
+        <td data-label={t.colModality}>—</td>
+        <td data-label={t.colLifecycle}><Badge>{stateLabel(res.kind,locale)}</Badge></td>
+        <td data-label={t.colFinding}><span className="cvw-tags">
          <Badge tone={res.criticalFinding?"urgent":"good"}>{res.criticalFinding?t.criticalFinding:t.verifiedReport}</Badge>
          {res.verifiedAt&&<span className="cvw-muted">{showTime(res.verifiedAt)}</span>}
         </span></td>
@@ -820,10 +833,10 @@ export default function ConsultationOverview({
      <div className="cvw-table-wrap"><table className="cvw-table">
       <thead><tr><th scope="col">{t.colUrgency}</th><th scope="col">{t.status}</th><th scope="col">{t.colSide}</th><th scope="col">{t.colUpdated}</th></tr></thead>
       <tbody>{referrals.map(r=><tr key={r.id}>
-       <td><Badge tone={r.urgency==="EMERGENCY"?"urgent":r.urgency==="URGENT"?"warning":undefined}>{stateLabel(r.urgency,locale)}</Badge></td>
-       <td><Badge>{stateLabel(r.status,locale)}</Badge></td>
-       <td>{stateLabel(r.side,locale)}</td>
-       <td>{r.updatedAt?showTime(r.updatedAt):"—"}</td>
+       <td data-label={t.colUrgency}><Badge tone={r.urgency==="EMERGENCY"?"urgent":r.urgency==="URGENT"?"warning":undefined}>{stateLabel(r.urgency,locale)}</Badge></td>
+       <td data-label={t.status}><Badge>{stateLabel(r.status,locale)}</Badge></td>
+       <td data-label={t.colSide}>{stateLabel(r.side,locale)}</td>
+       <td data-label={t.colUpdated}>{r.updatedAt?showTime(r.updatedAt):"—"}</td>
       </tr>)}</tbody>
      </table></div>}
    </div>
@@ -834,13 +847,58 @@ export default function ConsultationOverview({
      <div className="cvw-table-wrap"><table className="cvw-table">
       <thead><tr><th scope="col">{t.colWhen}</th><th scope="col">{t.colResource}</th><th scope="col">{t.status}</th></tr></thead>
       <tbody>{appointments.map(a=><tr key={a.id}>
-       <td>{a.startsAt?showTime(a.startsAt):"—"}</td>
-       <td>{a.resourceCode}</td>
-       <td><Badge>{stateLabel(a.status,locale)}</Badge></td>
+       <td data-label={t.colWhen}>{a.startsAt?showTime(a.startsAt):"—"}</td>
+       <td data-label={t.colResource}>{a.resourceCode}</td>
+       <td data-label={t.status}><Badge>{stateLabel(a.status,locale)}</Badge></td>
       </tr>)}</tbody>
      </table></div>}
    </div>
   </TabPanel>
+  </div>
+
+  {/* Context for every step: allergies, latest vitals and medicines. Beside the step on wide screens, below it on tablets and phones. */}
+  <aside className="cvw-side" aria-label={t.context}>
+   <section className="cvw-card cvw-side-card" aria-labelledby="cvw-side-allergies">
+    <h3 className="cvw-h" id="cvw-side-allergies"><ShieldAlert aria-hidden="true"/>{t.allergies}</h3>
+    {liveAllergies.length>0?<ul className="cvw-side-list">
+     {liveAllergies.map((e,i)=>{
+      const high=String(e.criticality).toLowerCase()==="high";
+      return <li key={i}><Badge tone={high?"urgent":"warning"}>{e.substance.display||e.substance.text||"—"}{high?` (${t.high})`:""}</Badge></li>;
+     })}
+    </ul>
+     :allergyState===null?<StateMessage kind="loading" message={t.loading}/>
+     :allergyState===""?<StateMessage kind="unavailable" message={t.allergyUnread}/>
+     :<p className="cvw-muted">{t.allergyState}: {stateLabel(allergyState,locale)}</p>}
+   </section>
+
+   <section className="cvw-card cvw-side-card" aria-labelledby="cvw-side-vitals">
+    <div className="cvw-card-head">
+     <h3 className="cvw-h" id="cvw-side-vitals"><HeartPulse aria-hidden="true"/>{t.sideVitals}</h3>
+    </div>
+    {tiles.length===0?(done?<p className="cvw-muted">{t.noVitals}</p>:<StateMessage kind="loading" message={t.loading}/>):
+     <dl className="cvw-side-facts">{tiles.map(({def,found})=>{
+      const first=found.map(f=>f.row).find(Boolean) as Obs;
+      const crit=found.some(f=>isCritical(f.row??undefined));
+      const value=def.key==="bp"?found.map(f=>f.row?.value??"—").join("/"):first.value;
+      return <div key={def.key} data-critical={crit||undefined}>
+       <dt>{def[locale]}</dt>
+       <dd><strong>{value}</strong>{first.unit?" "+first.unit:""}{crit&&<> <Badge tone="urgent">{t.critical}</Badge></>}<span className="cvw-tile-meta">{showTime(first.measuredAt)}</span></dd>
+      </div>;})}</dl>}
+    {tiles.length>0&&activeTab!=="vitals"&&<button type="button" className="button-quiet cvw-side-more cvw-noprint" onClick={()=>setActiveTab("vitals")}><HeartPulse aria-hidden="true"/>{t.seeVitals}</button>}
+   </section>
+
+   <section className="cvw-card cvw-side-card" aria-labelledby="cvw-side-meds">
+    <h3 className="cvw-h" id="cvw-side-meds"><Pill aria-hidden="true"/>{t.sideMeds}</h3>
+    {medStatus!=="ready"?notReady(medStatus):medOrders.length===0?<p className="cvw-muted">{t.noMeds}</p>:
+     <ul className="cvw-side-list cvw-side-rows">{medOrders.slice(0,SIDE_MEDS).map(o=><li key={o.orderId}>
+      <strong>{o.medication}</strong>
+      <span className="cvw-tile-meta">{o.doseLine}</span>
+      <span className="cvw-tags"><Badge>{stateLabel(o.status,locale)}</Badge>{o.openStop&&<Badge tone="urgent">{t.openStop}</Badge>}{o.reviewRequired&&<Badge tone="warning">{t.reviewReq}</Badge>}</span>
+     </li>)}</ul>}
+    {medStatus==="ready"&&medOrders.length>0&&activeTab!=="meds"&&<button type="button" className="button-quiet cvw-side-more cvw-noprint" onClick={()=>setActiveTab("meds")}><Pill aria-hidden="true"/>{t.seeMeds}{medOrders.length>SIDE_MEDS?` (${medOrders.length-SIDE_MEDS} ${t.moreMeds})`:""}</button>}
+   </section>
+  </aside>
+  </div>
   {(()=>{const note=notes?.find(n=>n.id===readingNote);const reader=readingNote?openNotes[readingNote]:undefined;
    return <DetailPanel open={Boolean(note)} onClose={()=>setReadingNote("")} title={note?.title||t.readNote} closeLabel={locale==="fr"?"Fermer":"Close"}>
     {reader==="loading"&&<StateMessage kind="loading" message={t.noteLoading}/>}
@@ -861,7 +919,7 @@ export default function ConsultationOverview({
    onNoteSaved={note=>{setNotes(prev=>[note,...(prev??[])]);afterSave("note","notes");}}
    onDxSaved={dx=>{setDiagnoses(prev=>[dx,...prev]);setDxStatus("ready");afterSave("dx","notes");}}
    onRxSaved={rx=>{setMedOrders(prev=>[rx,...prev]);setMedStatus("ready");afterSave("rx","meds");}}
-   onLabSaved={ord=>{setLabOrders(prev=>[{...ord,encounter:encounterId},...prev]);setLabStatus("ready");afterSave("lab","diagnostics");}}
+   onLabSaved={ord=>{setLabOrders(prev=>[{...ord,tests:ord.tests.map(code=>({code,name:""})),encounter:encounterId},...prev]);setLabStatus("ready");afterSave("lab","diagnostics");}}
    onImgSaved={req=>{setImgRequests(prev=>[{...req,encounter:encounterId},...prev]);setImgStatus("ready");afterSave("img","diagnostics");}}
   />
  </section>;
