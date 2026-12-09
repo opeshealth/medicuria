@@ -1,0 +1,174 @@
+package org.medicuria.signin;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.medicuria.signin.CredentialStore.Method;
+import org.medicuria.signin.CredentialStore.Outcome;
+
+/**
+ * Opt-in: MEDICURIA_SIGNIN_PG_TEST=1 with MEDICURIA_SIGNIN_TEST_JDBC_URL, _USER, _PASSWORD pointing at a disposable PostgreSQL.
+ * The schema is dropped and recreated before every test. Every secret here is a test value.
+ */
+class CredentialStorePgTest {
+  private static String url, user, password;
+  private static final SecretHasher HASHER = new SecretHasher();
+  private final UUID cell = UUID.randomUUID();
+  private final UUID admin = UUID.randomUUID();
+  private final Instant t0 = Instant.parse("2026-12-09T08:00:00Z");
+  private CredentialStore store;
+
+  @BeforeAll static void env() {
+    assumeTrue("1".equals(System.getenv("MEDICURIA_SIGNIN_PG_TEST")), "set MEDICURIA_SIGNIN_PG_TEST=1 with a disposable PostgreSQL");
+    url = System.getenv("MEDICURIA_SIGNIN_TEST_JDBC_URL");
+    user = System.getenv("MEDICURIA_SIGNIN_TEST_USER");
+    password = System.getenv("MEDICURIA_SIGNIN_TEST_PASSWORD");
+  }
+
+  private Connection connect() throws Exception { return DriverManager.getConnection(url, user, password); }
+
+  @BeforeEach void schema() throws Exception {
+    try (var c = connect(); var s = c.createStatement()) {
+      s.execute("DROP SCHEMA IF EXISTS medicuria_signin CASCADE");
+      s.execute(Files.readString(Path.of("db/migration/V001__staff_credentials.sql")));
+    }
+    store = new CredentialStore(this::connect, HASHER);
+    store.saveSettings(cell, new CredentialStore.Settings("PPH", 6, 5, 15, 10, true), admin, "pilot defaults for test");
+  }
+
+  private String newAccount(String oneTimePassword) throws Exception {
+    return store.createAccount(cell, UUID.randomUUID(), oneTimePassword.toCharArray(), admin);
+  }
+
+  private String ready(String pw, String pin) throws Exception {
+    String id = newAccount("first-time-test-pw");
+    assertEquals(Outcome.MUST_SET_PASSWORD_AND_PIN, store.signIn(cell, id, Method.PASSWORD, "first-time-test-pw".toCharArray(), true, t0).outcome());
+    assertEquals(CredentialStore.SetResult.OK, store.completeFirstSignIn(cell, id, "first-time-test-pw".toCharArray(), pw.toCharArray(), pin.toCharArray(), t0));
+    return id;
+  }
+
+  @Test void createdAccountGetsAFormattedUniqueStaffId() throws Exception {
+    String a = newAccount("first-time-test-pw"), b = newAccount("first-time-test-pw");
+    assertEquals("PPH-000001-" + a.charAt(a.length() - 1), a);
+    assertTrue(StaffId.isValid(a) && StaffId.isValid(b));
+    assertNotEquals(a, b);
+  }
+
+  @Test void prefixChangeAppliesToLaterIdsOnly() throws Exception {
+    String a = newAccount("first-time-test-pw");
+    store.saveSettings(cell, new CredentialStore.Settings("PPHB", 6, 5, 15, 10, true), admin, "second site opens");
+    String b = newAccount("first-time-test-pw");
+    assertTrue(a.startsWith("PPH-") && b.startsWith("PPHB-"));
+    assertEquals(2, store.settingsHistoryCount(cell));
+  }
+
+  @Test void concurrentCreationNeverRepeatsAnId() throws Exception {
+    var ids = ConcurrentHashMap.<String>newKeySet();
+    var pool = Executors.newFixedThreadPool(8);
+    for (int i = 0; i < 200; i++) pool.submit(() -> { ids.add(store.createAccount(cell, UUID.randomUUID(), "first-time-test-pw".toCharArray(), admin)); return null; });
+    pool.shutdown();
+    assertTrue(pool.awaitTermination(2, TimeUnit.MINUTES));
+    assertEquals(200, ids.size());
+  }
+
+  @Test void firstSignInRequiresPasswordAndPinBeforeAnythingElse() throws Exception {
+    String id = newAccount("first-time-test-pw");
+    assertEquals(Outcome.REFUSED, store.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0).outcome());
+    assertEquals(Outcome.MUST_SET_PASSWORD_AND_PIN, store.signIn(cell, id, Method.PASSWORD, "first-time-test-pw".toCharArray(), true, t0).outcome());
+    assertEquals(CredentialStore.SetResult.PIN_TOO_EASY, store.completeFirstSignIn(cell, id, "first-time-test-pw".toCharArray(), "new-test-password-1".toCharArray(), "123456".toCharArray(), t0));
+    assertEquals(CredentialStore.SetResult.WRONG_CURRENT_SECRET, store.completeFirstSignIn(cell, id, "wrong".toCharArray(), "new-test-password-1".toCharArray(), "402917".toCharArray(), t0));
+    assertEquals(CredentialStore.SetResult.OK, store.completeFirstSignIn(cell, id, "first-time-test-pw".toCharArray(), "new-test-password-1".toCharArray(), "402917".toCharArray(), t0));
+    assertEquals(Outcome.GRANTED, store.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0).outcome());
+    assertEquals(Outcome.GRANTED, store.signIn(cell, id, Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0).outcome());
+    assertEquals(Outcome.REFUSED, store.signIn(cell, id, Method.PASSWORD, "first-time-test-pw".toCharArray(), true, t0).outcome());
+  }
+
+  @Test void typedIdIsForgiving() throws Exception {
+    String id = ready("new-test-password-1", "402917");
+    assertEquals(Outcome.GRANTED, store.signIn(cell, id.toLowerCase().replace("-", ""), Method.PIN, "402917".toCharArray(), true, t0).outcome());
+  }
+
+  @Test void unknownIdAndWrongSecretLookTheSame() throws Exception {
+    String id = ready("new-test-password-1", "402917");
+    var unknown = store.signIn(cell, StaffId.format("PPH", 999), Method.PIN, "402917".toCharArray(), true, t0);
+    var wrong = store.signIn(cell, id, Method.PIN, "402918".toCharArray(), true, t0);
+    var garbage = store.signIn(cell, "<script>", Method.PIN, "402917".toCharArray(), true, t0);
+    assertEquals(Outcome.REFUSED, unknown.outcome());
+    assertEquals(Outcome.REFUSED, wrong.outcome());
+    assertEquals(Outcome.REFUSED, garbage.outcome());
+  }
+
+  @Test void pinRefusedWhenNotAllowedForTheRoleOrHospital() throws Exception {
+    String id = ready("new-test-password-1", "402917");
+    assertEquals(Outcome.PIN_NOT_ALLOWED, store.signIn(cell, id, Method.PIN, "402917".toCharArray(), false, t0).outcome());
+    store.saveSettings(cell, new CredentialStore.Settings("PPH", 6, 5, 15, 10, false), admin, "PIN sign-in paused");
+    assertEquals(Outcome.PIN_NOT_ALLOWED, store.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0).outcome());
+    assertEquals(Outcome.GRANTED, store.signIn(cell, id, Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0).outcome());
+  }
+
+  @Test void lockoutSurvivesANewStoreAndNeedsAdminAfterTen() throws Exception {
+    String id = ready("new-test-password-1", "402917");
+    for (int i = 0; i < 5; i++) store.signIn(cell, id, Method.PIN, "000001".toCharArray(), true, t0);
+    var restarted = new CredentialStore(this::connect, HASHER);
+    assertEquals(Outcome.LOCKED, restarted.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0.plusSeconds(60)).outcome());
+    Instant later = t0.plus(Duration.ofMinutes(16));
+    for (int i = 0; i < 5; i++) restarted.signIn(cell, id, Method.PASSWORD, "nope".toCharArray(), true, later);
+    assertEquals(Outcome.LOCKED, restarted.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, later.plus(Duration.ofDays(2))).outcome());
+    restarted.adminUnlock(cell, id, admin, "identity checked at the desk");
+    assertEquals(Outcome.GRANTED, restarted.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, later.plus(Duration.ofDays(2))).outcome());
+  }
+
+  @Test void adminResetPinForcesANewPinAtNextPasswordSignIn() throws Exception {
+    String id = ready("new-test-password-1", "402917");
+    assertThrows(IllegalArgumentException.class, () -> store.adminResetPin(cell, id, admin, "no"));
+    store.adminResetPin(cell, id, admin, "staff member forgot the PIN");
+    assertEquals(Outcome.REFUSED, store.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0).outcome());
+    assertEquals(Outcome.MUST_SET_PIN, store.signIn(cell, id, Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0).outcome());
+    assertEquals(CredentialStore.SetResult.OK, store.setPinAfterReset(cell, id, "new-test-password-1".toCharArray(), "583012".toCharArray(), t0));
+    assertEquals(Outcome.GRANTED, store.signIn(cell, id, Method.PIN, "583012".toCharArray(), true, t0).outcome());
+  }
+
+  @Test void onlyHashesAreStoredAndAuditHasNoSecrets() throws Exception {
+    String id = ready("new-test-password-1", "402917");
+    store.signIn(cell, id, Method.PIN, "402918".toCharArray(), true, t0);
+    try (var c = connect(); var s = c.createStatement()) {
+      var rs = s.executeQuery("SELECT password_hash, pin_hash FROM medicuria_signin.credentials");
+      assertTrue(rs.next());
+      assertTrue(rs.getString(1).startsWith("$argon2id$") && rs.getString(2).startsWith("$argon2id$"));
+      var all = s.executeQuery("SELECT string_agg(c::text, '|') FROM medicuria_signin.credentials c");
+      all.next();
+      var dump = new StringBuilder(all.getString(1));
+      var audit = s.executeQuery("SELECT string_agg(a::text, '|') FROM medicuria_signin.audit a");
+      audit.next();
+      dump.append(audit.getString(1));
+      for (String secret : new String[] {"402917", "402918", "new-test-password-1", "first-time-test-pw"})
+        assertFalse(dump.toString().contains(secret), secret);
+      var kinds = new HashSet<String>();
+      var k = s.executeQuery("SELECT kind FROM medicuria_signin.audit");
+      while (k.next()) kinds.add(k.getString(1));
+      assertTrue(kinds.containsAll(java.util.List.of("ACCOUNT_CREATED", "FIRST_SIGNIN_COMPLETED", "SIGNIN_DENIED")), kinds.toString());
+    }
+  }
+
+  @Test void auditIsAppendOnlyAndHashColumnsRefusePlainText() throws Exception {
+    String id = ready("new-test-password-1", "402917");
+    try (var c = connect(); var s = c.createStatement()) {
+      assertThrows(java.sql.SQLException.class, () -> s.execute("DELETE FROM medicuria_signin.audit"));
+      assertThrows(java.sql.SQLException.class, () -> s.execute("UPDATE medicuria_signin.credentials SET pin_hash='402917' WHERE staff_id='" + id + "'"));
+    }
+  }
+}

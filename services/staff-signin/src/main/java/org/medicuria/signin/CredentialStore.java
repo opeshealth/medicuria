@@ -1,0 +1,297 @@
+package org.medicuria.signin;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.UUID;
+
+/**
+ * Staff credentials in PostgreSQL (spec D2–D8). Every refusal a person can see is the same {@link Outcome#REFUSED}, whether the
+ * staff ID is unknown, malformed or the secret is wrong. Secrets arrive as char arrays, are hashed or checked, then wiped; they
+ * never reach a log or the audit table.
+ */
+public final class CredentialStore {
+  public interface Connections { Connection open() throws Exception; }
+
+  public enum Method { PASSWORD, PIN }
+
+  public enum Outcome { GRANTED, MUST_SET_PASSWORD_AND_PIN, MUST_SET_PIN, REFUSED, LOCKED, PIN_NOT_ALLOWED }
+
+  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED }
+
+  public record Result(Outcome outcome, String staffId, UUID userRef) {}
+
+  public record Settings(String prefix, int pinLength, int lockAfter, int lockMinutes, int adminLockAfter, boolean pinSignInEnabled) {
+    public Settings {
+      if (!StaffId.isValidPrefix(prefix)) throw new IllegalArgumentException("prefix");
+      new PinPolicy(pinLength);
+      limiter(lockAfter, lockMinutes, adminLockAfter);
+    }
+    SignInLimiter limiter() { return limiter(lockAfter, lockMinutes, adminLockAfter); }
+    private static SignInLimiter limiter(int a, int m, int b) { return new SignInLimiter(a, Duration.ofMinutes(m), b); }
+  }
+
+  /** Minimum password length, per NIST SP 800-63B for a password used on its own. */
+  public static final int MIN_PASSWORD = 8;
+
+  private final Connections db;
+  private final SecretHasher hasher;
+
+  public CredentialStore(Connections db, SecretHasher hasher) {
+    this.db = db;
+    this.hasher = hasher;
+  }
+
+  // ---- settings ------------------------------------------------------------------------------------------------------------
+
+  public void saveSettings(UUID cell, Settings s, UUID actor, String reason) throws Exception {
+    requireReason(reason);
+    try (var c = tx()) {
+      long version = 1;
+      try (var q = c.prepareStatement("SELECT version FROM medicuria_signin.settings WHERE cell_id=? FOR UPDATE")) {
+        q.setObject(1, cell);
+        try (var r = q.executeQuery()) { if (r.next()) version = r.getLong(1) + 1; }
+      }
+      update(c, """
+          INSERT INTO medicuria_signin.settings(cell_id,staff_id_prefix,pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled,version,updated_by)
+          VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(cell_id) DO UPDATE SET staff_id_prefix=EXCLUDED.staff_id_prefix,pin_length=EXCLUDED.pin_length,
+          lock_after=EXCLUDED.lock_after,lock_minutes=EXCLUDED.lock_minutes,admin_lock_after=EXCLUDED.admin_lock_after,
+          pin_signin_enabled=EXCLUDED.pin_signin_enabled,version=EXCLUDED.version,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()""",
+          cell, s.prefix(), s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled(), version, actor);
+      String json = String.format("{\"prefix\":\"%s\",\"pin_length\":%d,\"lock_after\":%d,\"lock_minutes\":%d,\"admin_lock_after\":%d,\"pin_signin_enabled\":%b}",
+          s.prefix(), s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled());
+      update(c, "INSERT INTO medicuria_signin.settings_history(change_id,cell_id,version,value,reason,actor_id) VALUES (?,?,?,?::jsonb,?,?)",
+          UUID.randomUUID(), cell, version, json, reason.strip(), actor);
+      audit(c, cell, null, "SETTINGS_CHANGED", null, actor, reason.strip(), Instant.now());
+      c.commit();
+    }
+  }
+
+  public Settings settings(UUID cell) throws Exception {
+    try (var c = db.open()) { return settings(c, cell); }
+  }
+
+  public int settingsHistoryCount(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT count(*) FROM medicuria_signin.settings_history WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { r.next(); return r.getInt(1); }
+    }
+  }
+
+  // ---- account creation -----------------------------------------------------------------------------------------------------
+
+  /** Creates the sign-in account with an administrator-issued one-time password; returns the new staff ID. */
+  public String createAccount(UUID cell, UUID userRef, char[] oneTimePassword, UUID actor) throws Exception {
+    try {
+      if (oneTimePassword == null || oneTimePassword.length < MIN_PASSWORD) throw new IllegalArgumentException("one-time password too short");
+      String hash = hasher.hash(oneTimePassword);
+      try (var c = tx()) {
+        Settings s = settings(c, cell);
+        update(c, "INSERT INTO medicuria_signin.staff_id_counters(cell_id) VALUES (?) ON CONFLICT DO NOTHING", cell);
+        int next;
+        try (var q = c.prepareStatement("UPDATE medicuria_signin.staff_id_counters SET last_value=last_value+1 WHERE cell_id=? RETURNING last_value")) {
+          q.setObject(1, cell);
+          try (var r = q.executeQuery()) { r.next(); next = r.getInt(1); }
+        }
+        String staffId = StaffId.format(s.prefix(), next);
+        update(c, "INSERT INTO medicuria_signin.credentials(cell_id,staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,created_by) VALUES (?,?,?,?,true,NULL,true,?)",
+            cell, staffId, userRef, hash, actor);
+        audit(c, cell, staffId, "ACCOUNT_CREATED", null, actor, null, Instant.now());
+        c.commit();
+        return staffId;
+      }
+    } finally {
+      wipe(oneTimePassword);
+    }
+  }
+
+  // ---- sign-in --------------------------------------------------------------------------------------------------------------
+
+  /**
+   * @param pinAllowedForRole false for roles that must use a password (admin and platform powers, spec D6).
+   */
+  public Result signIn(UUID cell, String typedId, Method method, char[] secret, boolean pinAllowedForRole, Instant now) throws Exception {
+    try {
+      var id = StaffId.normalise(typedId);
+      if (id.isEmpty() || secret == null || secret.length == 0 || secret.length > 256) {
+        hasher.verifyAgainstNothing(secret == null ? new char[0] : secret);
+        return refused();
+      }
+      try (var c = tx()) {
+        Settings s = settings(c, cell);
+        var limiter = s.limiter();
+        Row row = lockRow(c, cell, id.get());
+        if (row == null) {
+          hasher.verifyAgainstNothing(secret);
+          return refused();
+        }
+        if (method == Method.PIN && (!s.pinSignInEnabled() || !pinAllowedForRole)) return new Result(Outcome.PIN_NOT_ALLOWED, null, null);
+        var state = row.state();
+        if (limiter.status(state, now) != SignInLimiter.Status.OPEN) {
+          audit(c, cell, row.staffId, "SIGNIN_DENIED", method.name(), null, null, now);
+          c.commit();
+          return new Result(Outcome.LOCKED, null, null);
+        }
+        String stored = method == Method.PIN ? row.pinHash : row.passwordHash;
+        boolean ok = stored == null ? hasher.verifyAgainstNothing(secret) : hasher.verify(secret, stored);
+        if (!ok) {
+          var after = limiter.afterFailure(state, now);
+          saveState(c, cell, row.staffId, after);
+          audit(c, cell, row.staffId, "SIGNIN_DENIED", method.name(), null, null, now);
+          var status = limiter.status(after, now);
+          if (status == SignInLimiter.Status.ADMIN_LOCKED && !state.adminLocked()) audit(c, cell, row.staffId, "ACCOUNT_LOCKED", null, null, null, now);
+          else if (status == SignInLimiter.Status.TEMPORARILY_LOCKED) audit(c, cell, row.staffId, "SIGNIN_LOCKED", null, null, null, now);
+          c.commit();
+          return refused();
+        }
+        saveState(c, cell, row.staffId, limiter.afterSuccess());
+        Outcome outcome = row.mustSetPassword ? Outcome.MUST_SET_PASSWORD_AND_PIN : row.mustSetPin ? Outcome.MUST_SET_PIN : Outcome.GRANTED;
+        if (outcome == Outcome.GRANTED) audit(c, cell, row.staffId, "SIGNIN_GRANTED", method.name(), null, null, now);
+        c.commit();
+        return new Result(outcome, row.staffId, row.userRef);
+      }
+    } finally {
+      wipe(secret);
+    }
+  }
+
+  /** First sign-in: the one-time password is checked again, then the person's own password and PIN replace it. */
+  public SetResult completeFirstSignIn(UUID cell, String staffId, char[] oneTimePassword, char[] newPassword, char[] newPin, Instant now) throws Exception {
+    try {
+      try (var c = tx()) {
+        Settings s = settings(c, cell);
+        Row row = lockRow(c, cell, staffId);
+        if (row == null || !row.mustSetPassword) return SetResult.NOT_EXPECTED;
+        if (row.state().adminLocked() || !hasher.verify(oneTimePassword, row.passwordHash)) return SetResult.WRONG_CURRENT_SECRET;
+        if (newPassword == null || newPassword.length < MIN_PASSWORD || Arrays.equals(newPassword, oneTimePassword)) return SetResult.PASSWORD_TOO_SHORT;
+        SetResult pinCheck = pinCheck(s, newPin, staffId);
+        if (pinCheck != SetResult.OK) return pinCheck;
+        update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,must_set_password=false,pin_hash=?,must_set_pin=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
+            hasher.hash(newPassword), hasher.hash(newPin), cell, staffId);
+        audit(c, cell, staffId, "FIRST_SIGNIN_COMPLETED", null, null, null, now);
+        c.commit();
+        return SetResult.OK;
+      }
+    } finally {
+      wipe(oneTimePassword); wipe(newPassword); wipe(newPin);
+    }
+  }
+
+  /** After an administrator reset: the person proves their password, then sets a new PIN. */
+  public SetResult setPinAfterReset(UUID cell, String staffId, char[] password, char[] newPin, Instant now) throws Exception {
+    try {
+      try (var c = tx()) {
+        Settings s = settings(c, cell);
+        Row row = lockRow(c, cell, staffId);
+        if (row == null || row.mustSetPassword || !row.mustSetPin) return SetResult.NOT_EXPECTED;
+        if (row.state().adminLocked() || !hasher.verify(password, row.passwordHash)) return SetResult.WRONG_CURRENT_SECRET;
+        SetResult pinCheck = pinCheck(s, newPin, staffId);
+        if (pinCheck != SetResult.OK) return pinCheck;
+        update(c, "UPDATE medicuria_signin.credentials SET pin_hash=?,must_set_pin=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
+            hasher.hash(newPin), cell, staffId);
+        audit(c, cell, staffId, "PIN_SET", null, null, null, now);
+        c.commit();
+        return SetResult.OK;
+      }
+    } finally {
+      wipe(password); wipe(newPin);
+    }
+  }
+
+  // ---- administrator actions ------------------------------------------------------------------------------------------------
+
+  public void adminUnlock(UUID cell, String staffId, UUID actor, String reason) throws Exception {
+    requireReason(reason);
+    try (var c = tx()) {
+      if (lockRow(c, cell, staffId) == null) throw new IllegalArgumentException("unknown staff ID");
+      saveState(c, cell, staffId, SignInLimiter.State.FRESH);
+      audit(c, cell, staffId, "ACCOUNT_UNLOCKED", null, actor, reason.strip(), Instant.now());
+      c.commit();
+    }
+  }
+
+  public void adminResetPin(UUID cell, String staffId, UUID actor, String reason) throws Exception {
+    requireReason(reason);
+    try (var c = tx()) {
+      if (lockRow(c, cell, staffId) == null) throw new IllegalArgumentException("unknown staff ID");
+      update(c, "UPDATE medicuria_signin.credentials SET pin_hash=NULL,must_set_pin=true,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?", cell, staffId);
+      audit(c, cell, staffId, "PIN_RESET", null, actor, reason.strip(), Instant.now());
+      c.commit();
+    }
+  }
+
+  // ---- helpers --------------------------------------------------------------------------------------------------------------
+
+  private record Row(String staffId, UUID userRef, String passwordHash, boolean mustSetPassword, String pinHash, boolean mustSetPin,
+      int failures, Instant lockedUntil, boolean adminLocked) {
+    SignInLimiter.State state() { return new SignInLimiter.State(failures, lockedUntil, adminLocked); }
+  }
+
+  private static Result refused() { return new Result(Outcome.REFUSED, null, null); }
+
+  private static SetResult pinCheck(Settings s, char[] pin, String staffId) {
+    return switch (new PinPolicy(s.pinLength()).check(pin == null ? null : new String(pin), staffId)) {
+      case OK -> SetResult.OK;
+      case WRONG_LENGTH -> SetResult.PIN_WRONG_LENGTH;
+      case DIGITS_ONLY -> SetResult.PIN_DIGITS_ONLY;
+      case TOO_EASY -> SetResult.PIN_TOO_EASY;
+    };
+  }
+
+  private static void requireReason(String reason) {
+    if (reason == null || reason.strip().length() < 5 || reason.strip().length() > 300) throw new IllegalArgumentException("a reason of 5 to 300 characters is required");
+  }
+
+  private Connection tx() throws Exception {
+    Connection c = db.open();
+    c.setAutoCommit(false);
+    return c;
+  }
+
+  private static Settings settings(Connection c, UUID cell) throws SQLException {
+    try (var q = c.prepareStatement("SELECT staff_id_prefix,pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled FROM medicuria_signin.settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) {
+        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        return new Settings(r.getString(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getInt(5), r.getBoolean(6));
+      }
+    }
+  }
+
+  private static Row lockRow(Connection c, UUID cell, String staffId) throws SQLException {
+    try (var q = c.prepareStatement("SELECT staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,failures,locked_until,admin_locked FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=? FOR UPDATE")) {
+      q.setObject(1, cell);
+      q.setString(2, staffId);
+      try (ResultSet r = q.executeQuery()) {
+        if (!r.next()) return null;
+        Timestamp until = r.getTimestamp(8);
+        return new Row(r.getString(1), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4), r.getString(5), r.getBoolean(6), r.getInt(7),
+            until == null ? null : until.toInstant(), r.getBoolean(9));
+      }
+    }
+  }
+
+  private static void saveState(Connection c, UUID cell, String staffId, SignInLimiter.State s) throws SQLException {
+    update(c, "UPDATE medicuria_signin.credentials SET failures=?,locked_until=?,admin_locked=?,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
+        s.failures(), s.lockedUntil() == null ? null : Timestamp.from(s.lockedUntil()), s.adminLocked(), cell, staffId);
+  }
+
+  private static void audit(Connection c, UUID cell, String staffId, String kind, String method, UUID actor, String reason, Instant at) throws SQLException {
+    update(c, "INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,method,actor_id,reason,occurred_at) VALUES (?,?,?,?,?,?,?)",
+        cell, staffId, kind, method, actor, reason, Timestamp.from(at));
+  }
+
+  private static void update(Connection c, String sql, Object... args) throws SQLException {
+    try (PreparedStatement p = c.prepareStatement(sql)) {
+      for (int i = 0; i < args.length; i++) p.setObject(i + 1, args[i]);
+      p.executeUpdate();
+    }
+  }
+
+  private static void wipe(char[] secret) { if (secret != null) Arrays.fill(secret, '\0'); }
+}
