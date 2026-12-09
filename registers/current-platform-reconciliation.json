@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-09T23:01:49+00:00",
-  "mainShaInspected": "d4b9af2d25406558ccbf0efdaece7156f7529c65",
+  "generatedAtUtc": "2026-12-09T23:03:14+00:00",
+  "mainShaInspected": "152ef2fe882cd8dc5e209f96813c3ea59eff7a88",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 5
+    "openPrs": 4
   },
   "activeWork": {
     "claude": {
@@ -247,14 +247,6 @@
       "title": "fix: M17 drafts byte-for-byte, M27 contract evidence reads, audit relay gaps recorded",
       "head": "31a3f2c7e6fbba85abd0acc0fae334e3bff0c306",
       "branch": "claude/fix-audit-contracts-lineendings",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 552,
-      "title": "fix(shell): session-only preferences stay light; help link on the unavailable page",
-      "head": "57ead471028258564994537086b589580923b9da",
-      "branch": "claude/fix-shared-screen-states",
       "base": "main",
       "draft": false
     },
