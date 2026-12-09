@@ -16,7 +16,7 @@ import {readSavedWard,saveWard} from "../../lib/beds/ward-memory";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {ConfirmDialog,PatientBanner,StateMessage,TabList,useConfirmDialog,type TabItem} from "../dashboards/kit";
+import {ConfirmDialog,PatientBanner,PhoneSheet,StateMessage,TabList,useConfirmDialog,type TabItem} from "../dashboards/kit";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
@@ -171,21 +171,16 @@ export function BedBoard({screen}:{screen:Screen}){
  const current=screens.find(x=>x.id===screen)!;
 
  const setMeta=async(b:Bed,patch:Partial<BedMeta>)=>{
-  const prev=evsMeta[b.bedId];
+  // The new cleaning, isolation or cohort marker is shown only after the service confirms it (no optimistic change).
   const next={...metaOf(b),...patch};
-  setEvsMeta(m=>({...m,[b.bedId]:next}));
   const r=await bff<{bedId:string;metaRevision:number;meta:BedMeta}>("beds","POST","bed-meta/"+b.bedId,{body:{expectedRevision:b.metaRevision??0,...next}});
   if(r.ok){
    const savedMeta=r.data.meta??next;const metaRevision=r.data.metaRevision;
+   setEvsMeta(m=>({...m,[b.bedId]:savedMeta}));
    setBeds(list=>list.map(x=>x.bedId===b.bedId?{...x,meta:savedMeta,metaRevision}:x));
    setBed(cur=>cur?.bedId===b.bedId?{...cur,meta:savedMeta,metaRevision}:cur);
    setNotice(t.success);
   }else{
-   setEvsMeta(m=>{
-    const copy={...m};
-    if(prev)copy[b.bedId]=prev;else delete copy[b.bedId];
-    return copy;
-   });
    setNotice(t.denied+serverMessage(r.error,lang));
    // Someone else changed this bed's markers: show theirs instead of overwriting them.
    if(r.status===409&&ward)void loadBeds(ward);
@@ -278,7 +273,7 @@ export function BedBoard({screen}:{screen:Screen}){
   try{
    const key=intent?commandFor(intent):undefined;
    const r=await bff<Record<string,unknown>>("beds","POST",route,{body,...(key?{idempotencyKey:key}:{})});
-   if(r.ok&&intent)delete intents.current[intent];
+   if(intent&&(r.ok||(r.status>0&&r.status<500)))delete intents.current[intent];
    if(!r.ok){
     if(r.error==="financial_clearance_required"&&route.startsWith("release/"))setClearanceBlocked({route,body:body as Record<string,unknown>});
     setNotice(t.denied+serverMessage(r.error,lang));
@@ -333,12 +328,12 @@ export function BedBoard({screen}:{screen:Screen}){
  const service=(inService:boolean)=>{
   if(!bed){setNotice(t.pick);return;}
   if(!inService){setConfirmOutOfService(true);return;}
-  void run("service/"+bed.bedId,{expectedRevision:bed.revision,inService:true});
+  void run("service/"+bed.bedId,{expectedRevision:bed.revision,inService:true},["service",bed.bedId,bed.revision,"in"].join("|"));
  };
  const executeOutOfService=()=>{
   setConfirmOutOfService(false);
   if(!bed)return;
-  void run("service/"+bed.bedId,{expectedRevision:bed.revision,inService:false});
+  void run("service/"+bed.bedId,{expectedRevision:bed.revision,inService:false},["service",bed.bedId,bed.revision,"out"].join("|"));
  };
  const transfer=()=>{if(transferWhy){setNotice(transferWhy);return;}
   if(!bedOnBoard(bed)){setNotice(t.pick);return;}
@@ -394,7 +389,10 @@ export function BedBoard({screen}:{screen:Screen}){
  const bedsideLink=(target:string,patientId:string,encounterId:string|null,label:ReactNode)=>
   <PatientTaskLink key={target} screen={target} patient={patientId} encounter={encounterId} className={bb.bedsideChip}>{label}</PatientTaskLink>;
 
+ // On a phone the chosen bed's detail opens as a full-screen sheet when a bed is tapped; larger screens keep it in place.
+ const [bedSheet,setBedSheet]=useState(false);
  const selectBed=(b:Bed)=>{
+  setBedSheet(true);
   setBed(b);
   if(screen==="M04-S05"&&b.patientId&&b.encounterId&&!f.encounter){
    setF(s=>({...s,patient:b.patientId!,encounter:b.encounterId!}));
@@ -404,6 +402,8 @@ export function BedBoard({screen}:{screen:Screen}){
  const chosenBedMeta=bed?metaOf(bed):null;
  const chosenBed=<>
   <p role="status">{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
+  <PhoneSheet open={bedSheet&&!!bed} onClose={()=>setBedSheet(false)} lang={lang} icon={BedSingle}
+   title={bed?t.bed+" "+bed.bed+(bed.room?" ("+bed.room+")":""):t.noBed} description={bed?stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):undefined}>
   {bed?.patientId&&<>
    <PatientBanner
     name={occupantOf(bed)}
@@ -420,7 +420,7 @@ export function BedBoard({screen}:{screen:Screen}){
     {bedsideLink("M04-S06",bed.patientId,bed.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
     {bed.encounterId&&<button type="button" className={bb.bedsideChip} onClick={()=>{
      setF(s=>({...s,patient:bed.patientId!,encounter:bed.encounterId!}));
-     setNotice(t.transferReady);
+     setNotice(t.transferReady);setBedSheet(false);
     }}><ArrowRightLeft aria-hidden="true"/>{t.selectForTransfer}</button>}
    </nav>
    {bed.clearance&&<div className={bb.clearanceBox} data-cleared={bed.clearance.cleared?"true":"false"}>
@@ -472,6 +472,7 @@ export function BedBoard({screen}:{screen:Screen}){
     <input type="date" value={chosenBedMeta.expectedDischarge} onChange={e=>void setMeta(bed,{expectedDischarge:e.target.value})}/>
    </label>}
   </div>}
+  </PhoneSheet>
  </>;
 
  const stayPickers=(prefix:string)=><>
@@ -668,7 +669,7 @@ export function BedBoard({screen}:{screen:Screen}){
      <strong>{t.clearanceBlocked}</strong>
      <div className={styles.actions}>
       {bed?.patientId&&<Link className={bb.bedsideChip} href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance?.accountId?`&accountId=${bed.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
-      <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>void run(clearanceBlocked.route,{...clearanceBlocked.body,commandId:uuidV4(),forceEmergencyOverride:true})}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
+      <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{const intent=["override",clearanceBlocked.route,JSON.stringify(clearanceBlocked.body)].join("|");void run(clearanceBlocked.route,{...clearanceBlocked.body,commandId:commandFor(intent),forceEmergencyOverride:true},intent);}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
      </div>
     </div>}
    </form>

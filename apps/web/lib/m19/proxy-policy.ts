@@ -8,14 +8,14 @@ const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  `config/${kind}`, "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
- "worklists/(?:unpaid|uninvoiced|unpriced|patient-debt)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals"
+ "worklists/(?:unpaid|uninvoiced|unpriced|patient-debt|consultation-fees)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals", `folios/${uuid}`, "deposits"
 ].map(re);
 const POST_ROUTES = [
  `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|discount/decision|post|reverse)`,
  `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/(?:submit|close)`, "payments", "payments/batch",
  `payments/${uuid}/(?:lookup|refunds|receipt/print|verification)`, `print/invoices/${uuid}`, `print/shifts/${uuid}`, `print/credit-notes/${uuid}`, "print/statements",
  "print/charge-requests", `print/advance-acknowledgments/${uuid}`, `print/cash-authorizations/${uuid}`, "print/daily-reports", `refunds/${uuid}/(?:decision|settle)`,
- "settings/[a-z][a-z0-9_]{1,63}"
+ "settings/[a-z][a-z0-9_]{1,63}", `consultation-fees/${uuid}/collect`, "folios/census-accrue", `folios/${uuid}/(?:bed-accrual|deposits|interim-bill)`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));
@@ -49,9 +49,8 @@ export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  * allowed through the proxy: the screens show the refusal instead of a result. Each needs a server route before it is added above.
  */
 export const AWAITING_SERVER_ROUTES: readonly string[] = [
- "GET folios/{id}", "GET deposits", "GET ledger/statements", "GET ledger/aging", "GET expenses", "GET reconciliations",
- "POST invoices/{id}/credit-note", "POST invoices/{id}/allocations", "POST payments/manual", "POST folios/census-accrue",
- "POST folios/{id}/deposits", "POST folios/{id}/interim-bill", "POST folios/{id}/bed-accrual", "POST print/deposits/{id}", "POST print/refunds/{id}",
+ "GET ledger/statements", "GET ledger/aging", "GET expenses", "GET reconciliations",
+ "POST invoices/{id}/credit-note", "POST invoices/{id}/allocations", "POST payments/manual", "POST print/deposits/{id}", "POST print/refunds/{id}",
  "POST print/accounts/{id}/statement", "POST print/accounts/{id}/preview-summary", "POST print/accounts/{id}/discharge-receipt", "POST print/ledger/statements",
  "POST print/expenses/{key}", "POST ledger/journals", "POST expenses", "POST expenses/{key}/approve", "POST expenses/{key}/pay", "POST reconciliations", "POST reconciliations/{key}/close",
 ];

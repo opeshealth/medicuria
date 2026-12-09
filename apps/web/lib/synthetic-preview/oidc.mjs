@@ -63,6 +63,7 @@ const CLINICAL_WARD_NURSE = [
 const CLINICAL_WARD_MANAGER = [
   ...CLINICAL_WARD_NURSE,
   "bed:manage",
+  "nursing_assignment:manage",
   "encounter.admission.approve",
   "encounter.transfer.accept",
   "encounter.discharge.authorize",

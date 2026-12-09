@@ -81,7 +81,9 @@ export function RegistryPanel({lang}:{lang:Locale}){
    if(!r.ok){setNotice(t.denied+refusal(r.error,lang));return;}
    setTried("");
    await refresh();
-   setSaved(t.done+(r.data.status?word(lang,r.data.status):t.claimed+(r.data.claimed??0)));
+   // Only what the service reported is shown; an answer with neither a state nor a count is not presented as done.
+   if(!r.data?.status&&typeof r.data?.claimed!=="number"){setNotice(t.denied+refusal("invalid_response",lang));return;}
+   setSaved(t.done+(r.data.status?word(lang,r.data.status):t.claimed+r.data.claimed));
   }finally{setBusy(false);}
  };
  const typeBad={eventType:!code.test(eventType),adapter:!!adapter&&!code.test(adapter)};

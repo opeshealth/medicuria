@@ -1,0 +1,316 @@
+package org.medicuria.operations.billing;
+
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.*;
+import java.util.*;
+import java.util.function.BiFunction;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.medicuria.operations.FacilitySettings;
+import org.medicuria.operations.FacilityZones;
+import org.medicuria.operations.billing.BillingCore.Cmd;
+import org.medicuria.operations.billing.BillingCore.Line;
+import org.medicuria.operations.domain.OperationWorkflow;
+
+/**
+ * Inpatient folios (owner's 8 December billing screens, V499/V500): while an admitted patient is cared for, every chargeable service reaches the
+ * folio by itself and the running balance is the patient's debt on the billing lists.
+ * <ul>
+ *  <li>Clinical services arrive through charge capture (the clinical outbox and records read by the capture login, V440; {@link FolioCaptureWorker}
+ *      adds bed stays, ward rounds, eMAR doses and theatre procedures). Each is priced only by the governed service mapping and tariff; without one it
+ *      stays UNPRICED on the billing team's list.</li>
+ *  <li>Bed days: once per patient per hospital day ({@link BedDays}), on a schedule and on demand, idempotent.</li>
+ *  <li>Deposits: Dr tender account, Cr PATIENT_DEPOSITS; cash goes into the cashier's own open drawer.</li>
+ *  <li>Interim bill: the folio's calculated charges are posted and drafted on one invoice; issuing it stays with a second person (m19:issue).</li>
+ * </ul>
+ */
+@Service
+public class FolioService {
+ /** Days of released stays the census still looks at (a release recorded late is still charged); older days were accrued before. */
+ static final Duration RELEASED_LOOKBACK=Duration.ofDays(7);
+ private final BillingCore core;
+ private final BillingService billing;
+ private final ChargeCaptureService capture;
+ private final BiFunction<UUID,UUID,Optional<ZoneId>> zones;
+ private final Supplier<Instant> floor;
+ private final Clock clock;
+
+ @Autowired
+ public FolioService(BillingCore core,BillingService billing,ChargeCaptureService capture){
+  this(core,billing,capture,FacilityZones.from(System.getenv(),"MEDICURIA_OPERATIONS_","",Clock.systemUTC())::read,FolioService::captureFloor,Clock.systemUTC());
+ }
+ /** Test seam: facility zone, start of automatic capture and clock. */
+ FolioService(BillingCore core,BillingService billing,ChargeCaptureService capture,BiFunction<UUID,UUID,Optional<ZoneId>> zones,Supplier<Instant> floor,Clock clock){
+  this.core=core;this.billing=billing;this.capture=capture;this.zones=zones;this.floor=floor;this.clock=clock;
+ }
+ /** Nothing before the start of automatic charge capture is billed; without capture there is no ward feed and no census. */
+ private static Instant captureFloor(){
+  ChargeCaptureWorker.Settings s=ChargeCaptureWorker.Settings.of(System.getenv());
+  if(s==null)throw BillingException.notConfigured("inpatient_feed_not_configured");
+  return s.from();
+ }
+ private ZoneId zone(OperationWorkflow.Actor a){
+  return zones.apply(a.cell(),a.facility()).orElseThrow(()->BillingException.notConfigured("facility_time_zone_not_configured"));
+ }
+ private static UUID derived(UUID key,String part){return UUID.nameUUIDFromBytes(("m19-folio|"+key+"|"+part).getBytes(StandardCharsets.UTF_8));}
+
+ // ------------------------------------------------------------------ stays copied from the ward record (capture worker only)
+ public record StayCopy(UUID stayRef,UUID patient,UUID encounter,String wardCode,String wardName,String bedCode,String acuity,LocalDate expectedDischarge,
+   Instant admittedAt,Instant releasedAt,String releaseReason){}
+ /** Copies one bed stay; the latest copy of the ward record wins. */
+ public void copyStay(UUID cell,UUID facility,StayCopy s){
+  OperationWorkflow.Actor a=ChargeCaptureService.principal(cell,facility);
+  core.scoped(a,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_inpatient_stays AS k(cell_id,facility_id,stay_ref,patient_ref,encounter_ref,ward_code,ward_name,bed_code,acuity,expected_discharge,admitted_at,released_at,release_reason) "+
+   "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(cell_id,facility_id,stay_ref) DO UPDATE SET ward_code=EXCLUDED.ward_code,ward_name=EXCLUDED.ward_name,bed_code=EXCLUDED.bed_code,"+
+   "acuity=EXCLUDED.acuity,expected_discharge=EXCLUDED.expected_discharge,released_at=EXCLUDED.released_at,release_reason=EXCLUDED.release_reason,refreshed_at=clock_timestamp()",
+   cell,facility,s.stayRef(),s.patient(),s.encounter(),cut(s.wardCode(),32),cut(s.wardName(),120),cut(s.bedCode(),32),s.acuity()==null?null:cut(s.acuity(),16),
+   s.expectedDischarge()==null?null:java.sql.Date.valueOf(s.expectedDischarge()),Timestamp.from(s.admittedAt()),s.releasedAt()==null?null:Timestamp.from(s.releasedAt()),
+   s.releasedAt()==null?null:(s.releaseReason()==null?"UNSPECIFIED":cut(s.releaseReason(),32))));
+ }
+ private static String cut(String s,int max){return s==null?"":s.length()>max?s.substring(0,max):s;}
+ /** The admission (encounter) the patient was in a bed for at that moment, or null: a service given during a stay belongs to that stay's folio. */
+ public UUID encounterAt(UUID cell,UUID facility,UUID patient,Instant at){
+  OperationWorkflow.Actor a=ChargeCaptureService.principal(cell,facility);
+  List<UUID> r=core.scoped(a,()->core.jdbc.queryForList("SELECT encounter_ref FROM medicuria_operations.m19_inpatient_stays WHERE cell_id=? AND facility_id=? AND patient_ref=? "+
+   "AND admitted_at<=? AND (released_at IS NULL OR released_at>?) AND release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' ORDER BY admitted_at DESC LIMIT 1",UUID.class,cell,facility,patient,Timestamp.from(at),Timestamp.from(at)));
+  return r.isEmpty()?null:r.getFirst();
+ }
+
+ // ------------------------------------------------------------------ bed days
+ /** Scheduled census of every admitted patient of a facility. Returns how many new bed days were stored. */
+ public int censusScheduled(UUID cell,UUID facility,ZoneId zone,Instant from){
+  return accrue(ChargeCaptureService.principal(cell,facility),null,zone,from);
+ }
+ private int accrue(OperationWorkflow.Actor a,UUID patient,ZoneId zone,Instant from){
+  Instant now=clock.instant();
+  record Rules(int hour,boolean minimumOne,List<BedDays.Stay> stays){}
+  Rules rules=core.scoped(a,()->{
+   int hour=(int)FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","bed_day_census_hour");
+   boolean min=FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","bed_day_minimum_one")==1;
+   // Every stay of each admission that has a bed now or left one recently, so the minimum day is decided on the whole admission.
+   List<BedDays.Stay> stays=core.jdbc.query("SELECT stay_ref,patient_ref,encounter_ref,ward_code,ward_name,admitted_at,released_at,release_reason FROM medicuria_operations.m19_inpatient_stays s "+
+    "WHERE s.cell_id=? AND s.facility_id=? AND (?::uuid IS NULL OR s.patient_ref=?::uuid) AND (s.patient_ref,s.encounter_ref) IN (SELECT patient_ref,encounter_ref FROM medicuria_operations.m19_inpatient_stays r "+
+    "WHERE r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND (r.released_at IS NULL OR r.released_at>?)) ORDER BY s.admitted_at,s.stay_ref",
+    (rs,i)->new BedDays.Stay(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getObject(3,UUID.class),rs.getString(4),rs.getString(5),rs.getTimestamp(6).toInstant(),
+     rs.getTimestamp(7)==null?null:rs.getTimestamp(7).toInstant(),rs.getString(8)),
+    a.cell(),a.facility(),patient,patient,Timestamp.from(now.minus(RELEASED_LOOKBACK)));
+   return new Rules(hour,min,stays);
+  });
+  int added=0;
+  for(BedDays.Day d:BedDays.plan(rules.stays(),zone,rules.hour(),rules.minimumOne(),from,now))
+   if(capture.record(a.cell(),a.facility(),new ChargeCaptureService.Item("BED_DAY",d.ref(),d.wardCode(),"Bed day "+d.wardName()+" "+d.date(),d.patient(),d.encounter(),java.math.BigDecimal.ONE,d.at())))added++;
+  return added;
+ }
+ /** POST folios/census-accrue: the census of every admitted patient now. The new bed days are priced at once where the tariff covers them. */
+ public Map<String,Object> censusAccrue(Cmd c){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:capture");
+  ZoneId zone=zone(a);Instant from=floor.get();
+  Map<String,Object> r=core.command(c,BillingCore.fingerprint("folio.census"),()->{
+   int n=accrue(a,null,zone,from);
+   core.event(c,"FOLIO_CENSUS",c.id(),"ACCRUED",null,null,"m19.folio.census_accrued",Map.of("accruedCount",n));
+   LocalDate today=LocalDate.ofInstant(clock.instant(),zone);
+   return Map.of("batch",today.getYear()*10000L+today.getMonthValue()*100L+today.getDayOfMonth(),"accruedCount",n);
+  });
+  priceNow(a);
+  return r;
+ }
+ /** POST folios/{id}/bed-accrual: the bed days due for this folio's patient now (never more than one per day). */
+ public Map<String,Object> bedAccrual(Cmd c,UUID accountId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:capture");
+  raw=raw==null?Map.of():raw;
+  // The screen sends one day; a bed day is never accrued by a typed count, only by the census rule.
+  Body b=Body.of(raw,"quantity");
+  if(raw.get("quantity")!=null)b.integer("quantity",1,1);
+  ZoneId zone=zone(a);Instant from=floor.get();
+  Map<String,Object> r=core.command(c,BillingCore.fingerprint("folio.bed_accrual","id",accountId),()->{
+   Map<String,Object> acc=openAccount(a,accountId);
+   UUID patient=(UUID)acc.get("patient_ref");
+   if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_inpatient_stays WHERE cell_id=? AND facility_id=? AND patient_ref=? AND release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR')",
+     Boolean.class,a.cell(),a.facility(),patient)))throw BillingException.conflict("patient_not_admitted");
+   int n=accrue(a,patient,zone,from);
+   core.event(c,"ACCOUNT",accountId,"BED_DAYS_ACCRUED",null,null,null,Map.of("accruedCount",n));
+   return Map.of("accountId",accountId.toString(),"accruedCount",n);
+  });
+  priceNow(a);
+  return r;
+ }
+ /** Prices the waiting services now (the same pass the capture worker runs); a service that cannot be priced stays on the unpriced list. */
+ private void priceNow(OperationWorkflow.Actor a){
+  try{capture.price(a.cell(),a.facility(),200);}catch(RuntimeException ignored){/* the capture worker retries; nothing is lost */}
+ }
+ private Map<String,Object> openAccount(OperationWorkflow.Actor a,UUID accountId){
+  List<Map<String,Object>> r=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND account_id=?",a.cell(),a.facility(),accountId);
+  if(r.isEmpty())throw BillingException.notFound("not_found");
+  if(!"OPEN".equals(r.getFirst().get("status")))throw BillingException.conflict("account_closed");
+  return r.getFirst();
+ }
+
+ // ------------------------------------------------------------------ the folio
+ private static final String METRICS="SELECT "+
+  "(SELECT COALESCE(sum(net_minor+tax_minor),0) FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('CALCULATED','POSTED')) AS wip,"+
+  "(SELECT count(*) FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('CALCULATED','POSTED')) AS wip_count,"+
+  "(SELECT COALESCE(sum(total_minor-paid_minor-payer_allocated_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='ISSUED') AS due,"+
+  "(SELECT COALESCE(sum(payer_allocated_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('ISSUED','SETTLED')) AS insured,"+
+  "(SELECT COALESCE(sum(total_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status<>'CANCELLED') AS invoiced,"+
+  "(SELECT COALESCE(sum(amount_minor-applied_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND account_id=?) AS held";
+ /** GET folios/{id}: the account, its charges and invoices, with the running debt, deposits and the patient's bed. */
+ public Map<String,Object> folio(OperationWorkflow.Actor a,UUID accountId){
+  a.require("m19:read");
+  Map<String,Object> out=new LinkedHashMap<>(billing.accountDetail(a,accountId));
+  return core.scoped(a,()->{
+   Object[] args=new Object[18];
+   for(int i=0;i<6;i++){args[i*3]=a.cell();args[i*3+1]=a.facility();args[i*3+2]=accountId;}
+   Map<String,Object> x=core.jdbc.queryForMap(METRICS,args);
+   long wip=n(x.get("wip")),due=n(x.get("due")),held=n(x.get("held"));
+   Map<String,Object> m=new LinkedHashMap<>();
+   m.put("unbilledWipMinor",wip);m.put("unbilledCount",n(x.get("wip_count")));m.put("billedDueMinor",due);m.put("outstandingDebtMinor",wip+due);
+   m.put("insuredMinor",n(x.get("insured")));m.put("grossCareMinor",wip+n(x.get("invoiced")));m.put("depositsHeldMinor",held);
+   m.put("netPayableMinor",Math.max(0,wip+due-held));m.put("cleared",wip+due==0);
+   out.put("metrics",m);
+   UUID patient=(UUID)out.get("patient_ref");Object enc=out.get("encounter_ref");
+   List<Map<String,Object>> bed=core.jdbc.queryForList("SELECT ward_code AS \"wardCode\",ward_name AS \"wardName\",bed_code AS bed,COALESCE(acuity,'') AS acuity,admitted_at AS \"admittedAt\","+
+    "expected_discharge AS \"expectedDischarge\",encounter_ref AS \"encounterRef\" FROM medicuria_operations.m19_inpatient_stays WHERE cell_id=? AND facility_id=? AND patient_ref=? AND released_at IS NULL "+
+    "AND (?::uuid IS NULL OR encounter_ref=?::uuid) ORDER BY admitted_at DESC LIMIT 1",a.cell(),a.facility(),patient,enc,enc);
+   out.put("bedInfo",bed.isEmpty()?null:bed.getFirst());
+   out.put("deposits",core.jdbc.queryForList(DEPOSIT_SQL+"WHERE d.cell_id=? AND d.facility_id=? AND d.account_id=? ORDER BY d.issued_at DESC",a.cell(),a.facility(),accountId));
+   List<String> name=core.jdbc.queryForList("SELECT display_name FROM medicuria_operations.m19_patient_labels WHERE cell_id=? AND facility_id=? AND patient_ref=?",String.class,a.cell(),a.facility(),patient);
+   if(!name.isEmpty()){
+    out.put("patientName",name.getFirst());
+    core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","FOLIO","patients",List.of(patient.toString())));
+   }
+   return out;
+  });
+ }
+ private static long n(Object o){return o==null?0:((Number)o).longValue();}
+
+ // ------------------------------------------------------------------ patient debt, with admission state (worklists/patient-debt)
+ private static final String DEBT_FROM="FROM medicuria_operations.m19_accounts a CROSS JOIN LATERAL (SELECT "+
+  "(SELECT COALESCE(sum(x.net_minor+x.tax_minor),0) FROM medicuria_operations.m19_charges x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status IN('CALCULATED','POSTED')) AS wip,"+
+  "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor),0) FROM medicuria_operations.m19_invoices x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status='ISSUED') AS due,"+
+  "(SELECT COALESCE(sum(x.amount_minor-x.applied_minor),0) FROM medicuria_operations.m19_folio_deposits x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS held) d "+
+  "LEFT JOIN LATERAL (SELECT s.ward_code,s.ward_name,s.bed_code,s.acuity,s.expected_discharge,s.admitted_at FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id "+
+  "AND s.patient_ref=a.patient_ref AND s.released_at IS NULL AND (a.encounter_ref IS NULL OR s.encounter_ref=a.encounter_ref) ORDER BY s.admitted_at DESC LIMIT 1) st ON true "+
+  "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
+  "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'";
+ /**
+  * What each OPEN account owes: charges not yet invoiced ("unbilled"), the patient share still due on ISSUED invoices ("billed due"), deposits held
+  * and the net payable, with the bed of an admitted patient. {@code kind}: ALL, UNCLEARED (something owed) or INPATIENTS (in a bed now). The summary
+  * covers the whole list; money totals are given only when every account is in one currency (no conversion).
+  */
+ public Map<String,Object> patientDebt(OperationWorkflow.Actor a,String kind,int offset,int limit){
+  a.require("m19:read");
+  if(!Set.of("ALL","UNCLEARED","INPATIENTS").contains(kind))throw BillingException.bad("invalid_kind");
+  if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");
+  LocalDate today=zones.apply(a.cell(),a.facility()).map(z->LocalDate.ofInstant(clock.instant(),z)).orElse(LocalDate.ofInstant(clock.instant(),ZoneOffset.UTC));
+  String where=DEBT_FROM+switch(kind){case "UNCLEARED"->" AND d.wip+d.due>0";case "INPATIENTS"->" AND st.ward_code IS NOT NULL";default->"";};
+  return core.scoped(a,()->{
+   Map<String,Object> s=core.jdbc.queryForMap("SELECT count(*) AS total,count(*) FILTER(WHERE st.ward_code IS NOT NULL) AS admitted,"+
+    "count(*) FILTER(WHERE st.ward_code IS NOT NULL AND d.wip+d.due>0) AS unclear,count(DISTINCT a.currency) AS currencies,min(a.currency) AS currency,"+
+    "COALESCE(sum(d.wip),0) AS wip,COALESCE(sum(d.due),0) AS due,COALESCE(sum(d.held),0) AS held,COALESCE(sum(GREATEST(d.wip+d.due-d.held,0)),0) AS net "+where,a.cell(),a.facility());
+   boolean one=n(s.get("currencies"))<=1;
+   Map<String,Object> summary=new LinkedHashMap<>();
+   summary.put("admittedCount",n(s.get("admitted")));summary.put("unclearInpatientCount",n(s.get("unclear")));summary.put("singleCurrency",one);
+   summary.put("totalWipMinor",one?n(s.get("wip")):null);summary.put("totalBilledDueMinor",one?n(s.get("due")):null);
+   summary.put("totalDepositsHeldMinor",one?n(s.get("held")):null);summary.put("totalNetOutstandingMinor",one?n(s.get("net")):null);
+   List<Map<String,Object>> items=core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",a.encounter_ref AS \"encounterRef\",a.currency,"+
+    "a.created_at AS \"openedAt\",d.wip AS \"unbilledWipMinor\",d.due AS \"billedDueMinor\",(d.wip+d.due) AS \"outstandingDebtMinor\",d.held AS \"depositsHeldMinor\","+
+    "GREATEST(d.wip+d.due-d.held,0) AS \"netPayableMinor\",(d.wip+d.due=0) AS cleared,(st.ward_code IS NOT NULL) AS \"isAdmitted\",st.ward_code AS \"wardCode\",st.ward_name AS \"wardName\","+
+    "st.bed_code AS \"bedCode\",st.admitted_at AS \"admittedAt\",(st.expected_discharge IS NOT NULL AND st.expected_discharge<=?) AS \"dischargeProposed\","+
+    "lc.description AS \"latestCareLabel\",lc.created_at AS \"latestCareAt\" "+
+    where.replaceFirst("LEFT JOIN medicuria_operations.m19_patient_labels","LEFT JOIN LATERAL (SELECT c.description,c.created_at FROM medicuria_operations.m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id "+
+     "AND c.account_id=a.account_id ORDER BY c.created_at DESC LIMIT 1) lc ON true LEFT JOIN medicuria_operations.m19_patient_labels")+
+    " ORDER BY (st.ward_code IS NULL),(d.wip+d.due) DESC,a.created_at,a.account_id LIMIT ? OFFSET ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),limit,offset);
+   // Reading patient names is a disclosure: recorded with who read the list and the patients shown (same rule as the other cashier lists).
+   List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).distinct().sorted().toList();
+   if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","PATIENT_DEBT","patients",named));
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("total",n(s.get("total")));out.put("offset",offset);out.put("currency",one&&s.get("currency")!=null?s.get("currency").toString().trim():"");
+   out.put("summary",summary);out.put("items",items);
+   return out;
+  });
+ }
+
+ // ------------------------------------------------------------------ deposits
+ private static final String DEPOSIT_SQL="SELECT d.deposit_id AS \"depositId\",d.account_id AS \"accountId\",d.receipt_number AS \"receiptNumber\",d.tender_code AS \"tenderCode\","+
+  "d.amount_minor AS \"amountMinor\",d.applied_minor AS \"appliedMinor\",d.currency,d.external_ref AS \"externalRef\",d.note,d.issued_at AS \"issuedAt\",(d.received_by=?) AS \"receivedByMe\" "+
+  "FROM medicuria_operations.m19_folio_deposits d ";
+ /** POST folios/{id}/deposits: an advance deposit on an open folio. */
+ public Map<String,Object> collectDeposit(Cmd c,UUID accountId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  Body b=Body.of(raw,"amountMinor","tenderCode","externalRef","note");
+  long amount=b.minor("amountMinor");String tender=b.code("tenderCode");String ext=b.optText("externalRef",120);String note=b.optText("note",240);
+  if(amount<=0)throw BillingException.bad("invalid_amountMinor");
+  return core.command(c,BillingCore.fingerprint("folio.deposit","id",accountId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> acc=openAccount(a,accountId);
+   String currency=acc.get("currency").toString().trim();
+   List<Map<String,Object>> tt=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",a.cell(),a.facility(),tender);
+   if(tt.isEmpty())throw BillingException.notConfigured("tender_not_configured");
+   Map<String,Object> t=tt.getFirst();
+   // A provider-confirmed tender needs the payment flow with its provider check; a deposit does not call a provider.
+   if(Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.conflict("deposit_tender_needs_gateway");
+   boolean cash="CASH".equals(t.get("kind"));
+   if(!cash&&ext==null)throw BillingException.bad("invalid_externalRef");
+   if(cash&&ext!=null)throw BillingException.bad("invalid_externalRef");
+   String tenderAccount=(String)t.get("ledger_account_code");
+   if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),tenderAccount)))
+    throw BillingException.notConfigured("ledger_account_not_active");
+   String depositsAccount=core.systemAccount(a,"PATIENT_DEPOSITS");
+   UUID shift=null;
+   if(cash){
+    List<Map<String,Object>> s=core.jdbc.queryForList("SELECT shift_id,currency FROM medicuria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",a.cell(),a.facility(),a.actor());
+    if(s.isEmpty())throw BillingException.conflict("open_shift_required");
+    if(!currency.equals(s.getFirst().get("currency").toString().trim()))throw BillingException.conflict("shift_currency_mismatch");
+    shift=(UUID)s.getFirst().get("shift_id");
+   }
+   UUID id=UUID.randomUUID();
+   UUID journal=core.post(a,"DEPOSIT","DEPOSIT",id,currency,null,List.of(new Line(tenderAccount,amount,0),new Line(depositsAccount,0,amount)));
+   long receipt=core.nextNumber(a,"DEPOSIT");
+   core.jdbc.update("INSERT INTO medicuria_operations.m19_folio_deposits(cell_id,facility_id,deposit_id,account_id,receipt_number,tender_code,amount_minor,currency,shift_id,external_ref,note,journal_id,received_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,accountId,receipt,tender,amount,currency,shift,ext,note,journal,a.actor());
+   core.event(c,"DEPOSIT",id,"RECORDED",null,"HELD","m19.deposit.recorded",Map.of("accountId",accountId.toString(),"amountMinor",amount,"currency",currency,"tender",tender));
+   Map<String,Object> dep=core.jdbc.queryForMap(DEPOSIT_SQL+"WHERE d.cell_id=? AND d.facility_id=? AND d.deposit_id=?",a.actor(),a.cell(),a.facility(),id);
+   return Map.of("deposit",dep);
+  });
+ }
+ /** GET deposits: recorded deposits, newest first, with the patient's name. */
+ public Map<String,Object> deposits(OperationWorkflow.Actor a,int offset,int limit){
+  a.require("m19:read");
+  if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");
+  return core.scoped(a,()->{
+   long total=core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility());
+   List<Map<String,Object>> items=core.jdbc.queryForList(DEPOSIT_SQL.replace("FROM medicuria_operations.m19_folio_deposits d ",",ac.patient_ref AS \"patientRef\",l.display_name AS \"patientName\" FROM medicuria_operations.m19_folio_deposits d "+
+    "JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=d.cell_id AND ac.facility_id=d.facility_id AND ac.account_id=d.account_id "+
+    "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=ac.cell_id AND l.facility_id=ac.facility_id AND l.patient_ref=ac.patient_ref ")+
+    "WHERE d.cell_id=? AND d.facility_id=? ORDER BY d.issued_at DESC,d.deposit_id LIMIT ? OFFSET ?",a.actor(),a.cell(),a.facility(),limit,offset);
+   List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).distinct().sorted().toList();
+   if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","DEPOSITS","patients",named));
+   return Map.of("total",total,"offset",offset,"items",items);
+  });
+ }
+
+ // ------------------------------------------------------------------ interim bill
+ /**
+  * POST folios/{id}/interim-bill: the folio's calculated charges are posted and put on one DRAFT invoice, in one transaction. A charge waiting for a
+  * discount decision stays on the folio. Issuing the invoice is still a second person's step (m19:issue); this never issues it.
+  */
+ public Map<String,Object> interimBill(Cmd c,UUID accountId){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:invoice");
+  Map<String,Object> r=core.command(c,BillingCore.fingerprint("folio.interim","id",accountId),()->{
+   openAccount(a,accountId);
+   if(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='DRAFT')",Boolean.class,a.cell(),a.facility(),accountId)))
+    throw BillingException.conflict("draft_invoice_exists");
+   List<UUID> calculated=core.jdbc.queryForList("SELECT charge_id FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? AND status='CALCULATED' "+
+    "AND discount_request_status IS DISTINCT FROM 'PENDING' ORDER BY created_at,charge_id",UUID.class,a.cell(),a.facility(),accountId);
+   for(UUID ch:calculated)billing.post(new Cmd(a,derived(c.id(),"post|"+ch)),ch,Map.of());
+   Map<String,Object> draft=billing.draftInvoice(new Cmd(a,derived(c.id(),"draft|"+accountId)),accountId);
+   core.event(c,"ACCOUNT",accountId,"INTERIM_BILL_DRAFTED",null,null,null,Map.of("invoiceId",draft.get("invoiceId"),"postedCharges",calculated.size()));
+   return Map.of("invoiceId",draft.get("invoiceId"),"postedCount",calculated.size());
+  });
+  Map<String,Object> out=new LinkedHashMap<>();
+  out.put("invoice",billing.invoiceDetail(a,UUID.fromString(r.get("invoiceId").toString())));
+  out.put("postedCount",r.get("postedCount"));
+  return out;
+ }
+}

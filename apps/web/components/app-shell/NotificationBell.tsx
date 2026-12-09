@@ -3,9 +3,11 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowRight,Bell,Check,CircleAlert,Clock,ExternalLink,Stethoscope,X} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {uuidV4} from "../../lib/uuid";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {readableAddress} from "../../lib/app-shell/public-page-routes.mjs";
 import styles from "./app-shell.module.css";
+import {InFrontDialog} from "../dashboards/kit";
 
 type NotificationItem = {
  id: string;
@@ -41,6 +43,10 @@ const T = {
   acknowledged: "Acknowledged",
   pending: "Action required",
   escalated: "Escalated",
+  fallbackTitle: "Hospital notification",
+  loadFailed: "Notifications could not be loaded. Try again later.",
+  ackFailed: "Not acknowledged: the service did not confirm. Try again.",
+  ackPartial: "Some notifications were not acknowledged. Try again.",
  },
  fr: {
   label: "Notifications",
@@ -60,6 +66,10 @@ const T = {
   acknowledged: "Acquittée",
   pending: "Action requise",
   escalated: "Escaladée",
+  fallbackTitle: "Notification de l’hôpital",
+  loadFailed: "Les notifications n’ont pas pu être chargées. Réessayez plus tard.",
+  ackFailed: "Non acquittée : le service n’a pas confirmé. Réessayez.",
+  ackPartial: "Certaines notifications n’ont pas été acquittées. Réessayez.",
  },
 } as const;
 
@@ -78,6 +88,9 @@ export function NotificationBell({
  const [open, setOpen] = useState(false);
  const [items, setItems] = useState<NotificationItem[]>([]);
  const [selected, setSelected] = useState<NotificationItem | null>(null);
+ // Shown only when the service refused or did not answer; an acknowledgement is displayed only after the service confirms it.
+ const [problem, setProblem] = useState<string | null>(null);
+ const [acking, setAcking] = useState<ReadonlySet<string>>(new Set());
  const wrapRef = useRef<HTMLDivElement>(null);
  const btnRef = useRef<HTMLButtonElement>(null);
 
@@ -95,7 +108,10 @@ export function NotificationBell({
      cache: "no-store",
     });
    }
-   if (!res.ok) return;
+   if (!res.ok) {
+    setProblem(t.loadFailed);
+    return;
+   }
    const body = await res.json();
    const list: unknown[] = Array.isArray(body)
     ? body
@@ -106,10 +122,12 @@ export function NotificationBell({
       : [];
    const mapped: NotificationItem[] = list
     .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
+    // A row without a server id can never be acknowledged, so it is not shown with an acknowledge button under an invented id.
+    .filter((x) => (x.item_id ?? x.itemId ?? x.notificationId ?? x.id) != null)
     .slice(0, 10)
-    .map((x, idx) => ({
-     id: String(x.item_id ?? x.itemId ?? x.notificationId ?? x.id ?? `n-${idx}`),
-     title: String(x.title ?? x.subject ?? x.template_ref ?? x.templateKey ?? x.message ?? "Hospital notification"),
+    .map((x) => ({
+     id: String(x.item_id ?? x.itemId ?? x.notificationId ?? x.id),
+     title: String(x.title ?? x.subject ?? x.template_ref ?? x.templateKey ?? x.message ?? t.fallbackTitle),
      body: typeof x.summary === "string" ? x.summary : typeof x.body === "string" ? x.body : typeof x.reference === "string" ? x.reference : undefined,
      severity: typeof x.severity === "string" ? x.severity.toUpperCase() : typeof x.priority === "string" ? x.priority.toUpperCase() : "MEDIUM",
      state: typeof x.state === "string" ? x.state : typeof x.status === "string" ? x.status : "DELIVERED",
@@ -122,10 +140,11 @@ export function NotificationBell({
      read: x.acknowledged === true || x.read === true || x.state === "ACKNOWLEDGED" || x.status === "ACKNOWLEDGED" || x.status === "READ",
     }));
    setItems(mapped);
+   setProblem(null);
   } catch {
-   // Fail quietly when offline or unauthorized
+   setProblem(t.loadFailed);
   }
- }, []);
+ }, [t]);
 
  useEffect(() => {
   setItems([]);
@@ -160,26 +179,59 @@ export function NotificationBell({
 
  const unreadCount = items.filter((i) => !i.read).length;
 
- const ackRemote = (id: string) => {
-  if (!id || id.startsWith("n-")) return;
-  void fetch(`/api/operations/proxy/connectors/M37/${encodeURIComponent(id)}/acknowledge`, {
-   method: "POST",
-   headers: { Accept: "application/json", "Content-Type": "application/json", ...csrfHeader() },
-   credentials: "same-origin",
-   body: JSON.stringify({}),
-  }).catch(() => {});
+ // One Idempotency-Key per notification until the service answers definitely, so a retry after a lost answer is a replay.
+ const ackKeys = useRef(new Map<string, string>());
+ const ackRemote = async (id: string): Promise<boolean> => {
+  if (!id) return false;
+  let key = ackKeys.current.get(id);
+  if (!key) {
+   key = uuidV4();
+   ackKeys.current.set(id, key);
+  }
+  try {
+   const res = await fetch(`/api/operations/proxy/connectors/M37/${encodeURIComponent(id)}/acknowledge`, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": key, ...csrfHeader() },
+    credentials: "same-origin",
+    body: JSON.stringify({}),
+   });
+   if (res.status > 0 && res.status < 500) ackKeys.current.delete(id);
+   return res.ok;
+  } catch {
+   return false;
+  }
  };
 
- const markOne = (id: string) => {
-  setItems((prev) => prev.map((item) => (item.id === id ? { ...item, read: true, state: "ACKNOWLEDGED" } : item)));
-  setSelected((prev) => (prev && prev.id === id ? { ...prev, read: true, state: "ACKNOWLEDGED" } : prev));
-  ackRemote(id);
+ const confirmAck = (ids: ReadonlySet<string>) => {
+  setItems((prev) => prev.map((item) => (ids.has(item.id) ? { ...item, read: true, state: "ACKNOWLEDGED" } : item)));
+  setSelected((prev) => (prev && ids.has(prev.id) ? { ...prev, read: true, state: "ACKNOWLEDGED" } : prev));
  };
 
- const markAll = () => {
-  const unread = items.filter((item) => !item.read);
-  setItems((prev) => prev.map((item) => ({ ...item, read: true, state: "ACKNOWLEDGED" })));
-  for (const item of unread) ackRemote(item.id);
+ // The item is shown as acknowledged only after the service confirms (2xx); the inbox is then re-read from the service.
+ const markOne = async (id: string) => {
+  if (acking.has(id)) return;
+  setAcking((prev) => new Set(prev).add(id));
+  const ok = await ackRemote(id);
+  setAcking((prev) => {
+   const next = new Set(prev);
+   next.delete(id);
+   return next;
+  });
+  if (ok) confirmAck(new Set([id]));
+  setProblem(ok ? null : t.ackFailed);
+  void load();
+ };
+
+ const markAll = async () => {
+  const unread = items.filter((item) => !item.read && !acking.has(item.id));
+  if (unread.length === 0) return;
+  setAcking(new Set(unread.map((item) => item.id)));
+  const done = new Set<string>();
+  for (const item of unread) if (await ackRemote(item.id)) done.add(item.id);
+  setAcking(new Set());
+  confirmAck(done);
+  setProblem(done.size === unread.length ? null : t.ackPartial);
+  void load();
  };
 
  const detailPageHref = screenPath("M37-S02");
@@ -213,13 +265,14 @@ export function NotificationBell({
       <div className={styles.bellHead}>
        <strong>{t.heading}</strong>
        {unreadCount > 0 && (
-        <button type="button" className={styles.bellMarkAll} onClick={markAll}>
+        <button type="button" className={styles.bellMarkAll} disabled={acking.size > 0} aria-busy={acking.size > 0} onClick={() => void markAll()}>
          {t.markAll}
         </button>
        )}
       </div>
+      {problem && <p className={styles.bellEmpty} role="alert">{problem}</p>}
       {items.length === 0 ? (
-       <p className={styles.bellEmpty}>{t.empty}</p>
+       problem ? null : <p className={styles.bellEmpty}>{t.empty}</p>
       ) : (
        <ul className={styles.bellList}>
         {items.map((item) => (
@@ -251,7 +304,9 @@ export function NotificationBell({
              className={styles.bellCheck}
              aria-label={t.markRead}
              title={t.markRead}
-             onClick={() => markOne(item.id)}
+             disabled={acking.has(item.id)}
+             aria-busy={acking.has(item.id)}
+             onClick={() => void markOne(item.id)}
             >
              <Check size={16} aria-hidden="true" />
             </button>
@@ -276,21 +331,22 @@ export function NotificationBell({
     )}
    </div>
 
-   {selected && (
+   {/* In front of the page as a native modal (page behind inert, Tab contained, focus returned); the drawer keeps its look. */}
+   <InFrontDialog host open={selected !== null} onClose={() => setSelected(null)} title={selected?.title ?? t.heading} lang={lang} initialFocus="close">{({ requestClose }) => selected && (
     <div
      className={styles.alertDrawerBackdrop}
      role="presentation"
      onClick={(e) => {
-      if (e.target === e.currentTarget) setSelected(null);
+      if (e.target === e.currentTarget) requestClose("backdrop");
      }}
     >
-     <aside className={styles.alertDrawer} role="dialog" aria-modal="true" aria-label={selected.title} data-notification-drawer>
+     <aside className={styles.alertDrawer} aria-label={selected.title} data-notification-drawer>
       <div className={styles.alertDrawerHead}>
        <div>
         <span className={styles.bellSeverity} data-sev={selected.severity}>{selected.severity}</span>
         <h2>{selected.title}</h2>
        </div>
-       <button type="button" className={styles.searchDialogClose} aria-label={t.close} onClick={() => setSelected(null)}>
+       <button type="button" className={styles.searchDialogClose} aria-label={t.close} onClick={() => requestClose("close")}>
         <X size={20} aria-hidden="true" />
        </button>
       </div>
@@ -318,9 +374,10 @@ export function NotificationBell({
         </div>
        </dl>
       </div>
+      {problem && <p className={styles.bellEmpty} role="alert">{problem}</p>}
       <div className={styles.alertDrawerActions}>
        {!selected.read && (
-        <button type="button" className={styles.alertDrawerPrimary} onClick={() => markOne(selected.id)}>
+        <button type="button" className={styles.alertDrawerPrimary} disabled={acking.has(selected.id)} aria-busy={acking.has(selected.id)} onClick={() => void markOne(selected.id)}>
          <Check size={16} aria-hidden="true" />
          {t.markRead}
         </button>
@@ -352,7 +409,7 @@ export function NotificationBell({
       </div>
      </aside>
     </div>
-   )}
+   )}</InFrontDialog>
   </>
  );
 }

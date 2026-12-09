@@ -1,5 +1,5 @@
 "use client";
-import {uuidV4} from "../../lib/uuid";
+import {intentIds,requestIntent} from "../../lib/uuid";
 import {Activity,ArrowLeftRight,Baby,BadgeCheck,Ban,Banknote,BedDouble,BellRing,Boxes,Building2,Calculator,Check,ChevronLeft,ChevronRight,ClipboardCheck,ClipboardList,Coins,Eye,FileCheck,FileSearch,FileSignature,FileText,Files,FlaskConical,Gauge,Gift,HandCoins,HeartPulse,IdCard,Inbox as InboxIcon,LayoutDashboard,Link2,List,Lock,LogIn,Megaphone,MessageSquareWarning,Pill,Play,PlugZap,Radio,Receipt,ReceiptText,RefreshCw,RotateCw,Save,Scale,Search,Send,ShieldCheck,Stethoscope,Syringe,TriangleAlert,Undo2,UserPlus,Wallet,type LucideIcon} from "lucide-react";
 import {programmeDisplayText} from "../../lib/programmes/pages";
 import Link from "next/link";
@@ -54,15 +54,19 @@ export function Loaded<T>({c,r,reload,children}:{c:Ctx;r:Result<T>|null;reload:(
  if(!r.ok)return <Problem c={c} f={r} onRetry={reload}/>;
  return <>{children(r.data)}</>;
 }
-/** One command form: one idempotency key per attempt, kept after a lost answer so a repeat is the same command. */
+/**
+ * One command form: one idempotency key per intent (address + inputs), kept after a lost or 5xx answer so a repeat is the same command.
+ * Changed inputs are a different intent and get a new key, so an edited form never replays (or collides with) the earlier one.
+ */
 export function useCommand(c:Ctx,after:()=>void){
  const [busy,setBusy]=useState(false),[fail,setFail]=useState<Failure|null>(null),[ok,setOk]=useState(false);
- const [key,setKey]=useState(()=>uuidV4());
+ const [keys]=useState(()=>intentIds());
  const run=async(path:string,body:object)=>{
   setBusy(true);setFail(null);setOk(false);
-  const r=await call<Row>("POST",path,body,key);setBusy(false);
-  if(r.ok){setOk(true);setKey(uuidV4());after();return r.data;}
-  if(r.status!==0)setKey(uuidV4());
+  const intent=requestIntent("POST",path,body);
+  const r=await call<Row>("POST",path,body,keys.id(intent));setBusy(false);
+  keys.settle(intent,r.ok?200:r.status);
+  if(r.ok){setOk(true);after();return r.data;}
   setFail(r);return null;
  };
  const view=<>{fail&&<Problem c={c} f={fail}/>}{ok&&<div className={`${styles.banner} ${styles.bannerOk}`} role="status">{c.w("done")}</div>}</>;

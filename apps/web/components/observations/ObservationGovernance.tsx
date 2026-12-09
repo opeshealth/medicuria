@@ -1,5 +1,5 @@
 "use client";
-import {uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent,uuidV4} from "../../lib/uuid";
 import {History,Archive,Check,ChevronDown,ClipboardCheck,Languages,RotateCcw,Save,Send,Trash2,TriangleAlert,X} from "lucide-react";
 import {stateLabel,observationStep} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -166,7 +166,7 @@ export function PolicyReview(){
  },[]);
  const stal=kind==="STALENESS";
  const propose=useCallback(async()=>{
-  const body:Record<string,unknown>={commandId:uuidV4(),kind,code:code.trim(),unit:unit.trim(),sourceRef:sourceRef.trim()};
+  const body:Record<string,unknown>={kind,code:code.trim(),unit:unit.trim(),sourceRef:sourceRef.trim()};
   if(stal){
    if(!/^\d+$/.test(maxAge)||!/^\d+$/.test(maxFuture)){setPhase("invalid");return;}
    body.maxAgeSeconds=Number(maxAge);body.maxFutureSkewSeconds=Number(maxFuture);
@@ -178,8 +178,11 @@ export function PolicyReview(){
   if(pop.trim())body.populationNote=pop.trim();
   if(!code.trim()||!unit.trim()||sourceRef.trim().length<3){setPhase("invalid");return;}
   setPhase("saving");setMsg("");
+  // One commandId per intent (the same inputs): a retry after a lost or 5xx answer replays the proposal instead of making a second one.
+  const intent=requestIntent("POST","observation-governance/policies",body);
   try{
-   const r=await post("/api/clinical/observation-governance/policies",body);
+   const r=await post("/api/clinical/observation-governance/policies",{commandId:clientIntents.id(intent),...body});
+   clientIntents.settle(intent,r.status);
    if(r.status!==200){setPhase(phaseFor(r.status));return;}
    setMsg(x.proposed);setLookup(code.trim());await history(code.trim());setMsg(x.proposed);
   }catch{setPhase("unavailable");}

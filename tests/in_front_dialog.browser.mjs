@@ -35,18 +35,24 @@ await writeFile(css,`module.exports=function(source){
 await writeFile(entry,[
  'import React,{useState} from "react";import{createRoot}from"react-dom/client";',
  'import '+JSON.stringify(path.join(root,"apps/web/app/globals.css"))+';',
- 'import{InFrontDisclosure,useInFrontClose}from '+JSON.stringify(path.join(root,"apps/web/components/dashboards/kit/InFrontDialog.tsx"))+';',
+ 'import{InFrontDialog,InFrontDisclosure,useInFrontClose}from '+JSON.stringify(path.join(root,"apps/web/components/dashboards/kit/InFrontDialog.tsx"))+';',
+ 'import{ConfirmDialog}from '+JSON.stringify(path.join(root,"apps/web/components/dashboards/kit/Controls.tsx"))+';',
  'const q=new URLSearchParams(location.search);const lang=q.get("lang")==="fr"?"fr":"en";',
- 'function Form(){const {close}=useInFrontClose();return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();close();}}>',
+ 'function Form(){const {close}=useInFrontClose();const [asking,setAsking]=useState(false);const [answer,setAnswer]=useState("");return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();close();}}>',
+ ' <button type="button" data-ask onClick={()=>setAsking(true)}>Ask</button><output data-answer>{answer}</output>',
+ ' <ConfirmDialog open={asking} lang={lang} title="Send" message="Send this draft?" confirmLabel="Send now" onConfirm={()=>{setAsking(false);setAnswer("yes");}} onCancel={()=>{setAsking(false);setAnswer("no");}}/>',
  ' <label>{lang==="fr"?"Titre":"Title"}<input name="title" data-first type="text"/></label>',
  ' <label>{lang==="fr"?"Note":"Note"}<textarea name="note" rows={30}/></label>',
  ' <button type="submit" className="button-primary" data-save>{lang==="fr"?"Enregistrer":"Save"}</button></form>;}',
+ 'function Host(){const [open,setOpen]=useState(false);return <><button type="button" data-open-host onClick={()=>setOpen(true)}>Open drawer</button>',
+ ' <InFrontDialog host open={open} onClose={()=>setOpen(false)} title="Drawer" lang={lang}>{({requestClose,bar})=><div data-host-backdrop style={{position:"fixed",inset:0,background:"var(--overlay)"}} onClick={e=>{if(e.target===e.currentTarget)requestClose("backdrop");}}>',
+ '  <aside data-host-panel aria-label="Drawer" style={{position:"absolute",right:0,top:0,bottom:0,width:360,background:"var(--surface)"}}><input data-host-field/><button type="button" data-host-close onClick={()=>requestClose("close")}>Close drawer</button>{bar}</aside></div>}</InFrontDialog></>;}',
  'function App(){const [clicks,setClicks]=useState(0);return <>',
  ' <header data-shell-header style={{position:"sticky",top:0,height:64,background:"var(--surface)",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",padding:"0 24px",zIndex:40}}>Medicuria</header>',
  ' <main lang={lang} style={{padding:24,["--nav-top" as string]:"64px"} as React.CSSProperties}><h1>{lang==="fr"?"Page de test":"Test page"}</h1>',
  '  <button type="button" data-behind onClick={()=>setClicks(n=>n+1)}>{lang==="fr"?"Bouton derrière":"Button behind"} {clicks}</button>',
  '  <InFrontDisclosure label={lang==="fr"?"Nouveau brouillon":"New draft"} title={lang==="fr"?"Nouveau brouillon avec un titre assez long pour passer à la ligne sur un téléphone":"New draft with a title long enough to wrap on a phone"} lang={lang} patient={{name:"SYNTHETIC Patient A",detail:"Ward A · Bed 4"}}><Form/></InFrontDisclosure>',
- '  <div style={{height:2000}}/></main></>;}',
+ '  <Host/><div style={{height:2000}}/></main></>;}',
  'document.documentElement.style.setProperty("--nav-top","64px");',
  'createRoot(document.getElementById("root")).render(<App/>);',
 ].join("\n"));
@@ -80,7 +86,7 @@ try{
  for(const lang of ["en","fr"])for(const [width,height] of [[1440,900],[768,1024],[375,812]]){
   await page.setViewportSize({width,height});
   await page.goto("https://in-front.fixture/?lang="+lang);
-  const trigger=page.locator("button[aria-haspopup=dialog]");
+  const trigger=page.locator("button[aria-haspopup=dialog][aria-expanded]");
   await trigger.focus();await page.keyboard.press("Enter");
   const dialog=page.locator("dialog[data-in-front][open]");
   await dialog.waitFor();
@@ -124,6 +130,31 @@ try{
   assert.equal(await page.locator("dialog[data-in-front][open]").count(),0,"Discard closes");
   checks++;
  }
+ // A confirmation asked inside the dialog is its inline bar: no second modal stacks on it.
+ await page.setViewportSize({width:1440,height:900});await page.goto("https://in-front.fixture/?lang=en");
+ await page.locator("button[aria-haspopup=dialog][aria-expanded]").click();await page.locator("dialog[open] [data-ask]").click();
+ await page.locator("dialog[open] [data-in-front-question]").waitFor();
+ assert.equal(await page.evaluate(()=>document.querySelectorAll("dialog:modal").length),1,"one modal only");
+ await page.keyboard.press("Escape");assert.equal(await page.locator("[data-answer]").innerText(),"no","Escape answers no and keeps the dialog");
+ assert.equal(await page.locator("dialog[data-in-front][open]").count(),1);
+ await page.locator("dialog[open] [data-ask]").click();await page.locator("dialog[open] [data-in-front-question] .button-primary").click();
+ assert.equal(await page.locator("[data-answer]").innerText(),"yes");
+ await page.locator("dialog[open] header button").click();
+ // Host mode (the owner's consultation drawer): the caller's own panel, made modal; the backdrop and close go through the guard.
+ await page.locator("[data-open-host]").click();
+ const host=page.locator("dialog[data-in-front][open]");await host.waitFor();
+ assert.ok(await host.evaluate(d=>d.matches(":modal")&&getComputedStyle(d).backgroundColor==="rgba(0, 0, 0, 0)"),"modal, with no look of its own");
+ assert.ok(await page.evaluate(()=>document.activeElement?.matches("[data-host-field]")),"focus in the drawer's first field");
+ await page.locator("[data-behind]").click({force:true,timeout:2000}).catch(()=>{});
+ assert.match(await page.locator("[data-behind]").innerText(),/ 0$/,"page behind the drawer is inert");
+ await page.locator("[data-host-field]").fill("typed");await page.keyboard.press("Escape");
+ assert.equal(await page.locator("dialog[open] [role=alert]").count(),1,"the drawer asks before losing input");
+ await page.locator("dialog[open] .button-danger").click();
+ assert.equal(await page.locator("dialog[data-in-front][open]").count(),0,"Discard closes the drawer");
+ assert.ok(await page.evaluate(()=>document.activeElement?.matches("[data-open-host]")),"focus back on the drawer's opener");
+ await page.locator("[data-open-host]").click();await page.locator("[data-host-backdrop]").click({position:{x:10,y:300}});
+ assert.equal(await page.locator("dialog[data-in-front][open]").count(),0,"a clean drawer closes from its backdrop");
+ checks++;
  assert.deepEqual(errors,[],"no page errors");
  console.log(`InFrontDialog browser: ${checks} viewport/language checks passed. Screenshots: ${shots}`);
 }finally{

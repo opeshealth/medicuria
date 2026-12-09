@@ -89,6 +89,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    <p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/></p>
    {stage==="PLANNED"&&<EncounterStatePanel embedded initialContext={visit} onCommandComplete={again}/>}
    <ConsultationOverview patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}
+    triageEntryId={triage&&triage.patient===visit.patient?triage.entry:null}
     triageSummary={<section className={workspace.context} aria-labelledby="cw-triage-h" data-triage-summary>
      <h3 id="cw-triage-h">{lang==="fr"?"Triage : motif, évaluation et constantes":"Triage: reason, assessment and vitals"}</h3>
      {/* From the queue the ticket is in hand; from a list the visit's latest triaged ticket is read. No pre-consultation questionnaire exists. */}

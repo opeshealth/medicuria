@@ -11,6 +11,7 @@ M02|scheduler|SYNTHETIC scheduler|existing|
 M02|waitlistcoordinator|SYNTHETIC M02 waitlist coordinator|scheduling|m02:read,m02:read_patient,m02:waitlist,m02:waitlist_accept,m02:offer,m02:cancel,m02:no_show,m02:remind,m02:fulfil
 M02|schedulingsupervisor|SYNTHETIC M02 scheduling supervisor|scheduling|m02:read,m02:slot_block,m02:override_request,m02:link
 M03|triagenurse|SYNTHETIC triage nurse|existing|
+M03|queuedisplay|SYNTHETIC waiting-room display (called numbers and doors)|clinical|
 M04|wardclerk|SYNTHETIC ward clerk|existing|
 M04|wardmanager|SYNTHETIC ward manager|existing|
 M04|admissionapprover|SYNTHETIC admission approver|existing|

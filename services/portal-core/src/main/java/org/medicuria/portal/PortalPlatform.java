@@ -76,7 +76,7 @@ public class PortalPlatform {
     case "not_found"->HttpStatus.NOT_FOUND;
     case "stale_version","idempotency_collision","invalid_transition","account_not_active","thread_closed","thread_team_mismatch","checkin_not_eligible","duplicate_open_account",
       "duplicate_release"->HttpStatus.CONFLICT;
-    case "db_role_denied","consent_unverified_unavailable","billing_unavailable","slots_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "db_role_denied","consent_unverified_unavailable","billing_unavailable","slots_unavailable","queue_status_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",x.code()));

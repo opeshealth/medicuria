@@ -7,6 +7,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
@@ -196,15 +197,22 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
   *  here: it is proposed and confirmed by two people in the ward setup below. */
  const createWard=async()=>{
   if(busy||wardWhy)return;setPhase("saving");setStale(false);
-  const r=await bff<{wardId:string}>("beds","POST","ward",{body:newWardBody({code:wardCode,name:wardName,wardNumber,floor:wardFloor,wing:wardWing})});
+  // One Idempotency-Key per intent (same inputs): a retry after a lost answer replays the creation instead of making a second ward.
+  const body=newWardBody({code:wardCode,name:wardName,wardNumber,floor:wardFloor,wing:wardWing});
+  const intent=requestIntent("POST","beds/ward",body);
+  const r=await bff<{wardId:string}>("beds","POST","ward",{body,idempotencyKey:clientIntents.id(intent)});
+  clientIntents.settle(intent,r.status);
   if(!r.ok){setPhase(await refused(r.status,r.error));return;}
   setWardCode("");setWardName("");setWardNumber("");setWardFloor("");setWardWing("");setPhase("done");await onChanged();
  };
 
  const create=async()=>{
   if(busy||createWhy)return;setPhase("saving");setStale(false);
-  const r=await bff<{bedId:string}>("beds","POST","bed/"+ward,{body:{code}});
+  const intent=requestIntent("POST","beds/bed/"+ward,{code});
+  const r=await bff<{bedId:string}>("beds","POST","bed/"+ward,{body:{code},idempotencyKey:clientIntents.id(intent)});
+  clientIntents.settle(intent,r.status);
   if(!r.ok){setPhase(await refused(r.status,r.error));return;}
+  if(typeof r.data?.bedId!=="string"||!r.data.bedId){setPhase("unavailable");await onChanged();return;}
   setCreated(r.data.bedId);setCode("");setPhase("done");await onChanged();
  };
 

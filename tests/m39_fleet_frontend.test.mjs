@@ -66,7 +66,8 @@ test("proxy allow-list admits only documented browser routes and never health re
  for (const p of ["routing/acme.prod", `cells/${U}/health`, `cells/${U}/fence-orders`, `fence-orders/${U}/confirmation`]) assert.ok(!policy.isAllowed("GET", p) && !policy.isAllowed("POST", p), p);
  assert.ok(!policy.isAllowed("GET", `migrations/${U}/steps`), "mutations are not readable");
  assert.ok(!policy.isAllowed("PUT", "routes") && !policy.isAllowed("DELETE", `cells/${U}`));
- assert.ok(policy.isSafeSegments(["rollouts", U, "cells", U, "evidence"].slice(0, 4)) && !policy.isSafeSegments(["a", "b", "c", "d", "e"]) && !policy.isSafeSegments(["a", ".."]) && !policy.isSafeSegments([]));
+ // The cell-evidence route has five segments; it must pass the shape check or rollout evidence could never be recorded.
+ assert.ok(policy.isSafeSegments(["rollouts", U, "cells", U, "evidence"]) && !policy.isSafeSegments(["a", "b", "c", "d", "e", "f"]) && !policy.isSafeSegments(["a", ".."]) && !policy.isSafeSegments([]));
  assert.ok(policy.safeQuery(new URLSearchParams("state=ACTIVE&page=0&size=15&tenantId=" + U)));
  assert.equal(policy.safeQuery(new URLSearchParams("cell=x")), null);
  assert.equal(policy.safeQuery(new URLSearchParams("tenants=*")), null);

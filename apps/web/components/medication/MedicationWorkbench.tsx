@@ -191,10 +191,13 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [conflict,setConflict]=useState(false);
  const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setConflict(["stale_version","stale_revision","conflict","illegal_state"].includes(code));setError(refusalText(lang,code,serverMessage));setStatus("");};
  const send=useCallback(async <T,>(key:string,route:string,body:Record<string,unknown>):Promise<T|null>=>{
-  const commandId=pending.current[key]??(pending.current[key]=uuidV4());
+  // One command id per intent: the action, its address and the exact body. An edited draft is a new intent; a retry of the
+  // same request after a lost or 5xx answer reuses the id; a confirmed or definitely refused answer settles it.
+  const intent=key+" "+route+" "+JSON.stringify(body);
+  const commandId=pending.current[intent]??(pending.current[intent]=uuidV4());
   const r=await medicationCall<T>("POST",route,{commandId,...body});
-  if(r.ok){delete pending.current[key];return r.data;}
-  if(r.status!==0&&r.status!==503)delete pending.current[key];
+  if(r.ok){delete pending.current[intent];return r.data;}
+  if(r.status>0&&r.status<500)delete pending.current[intent];
   fail(r.error);return null;
  },[lang]);
  const run=async(work:()=>Promise<unknown>)=>{setBusy(true);setError("");setConflict(false);setRefusal("");setStatus(t("loading"));try{await work();}finally{setBusy(false);setStatus(s=>s===t("loading")?"":s);}};

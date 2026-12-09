@@ -1,5 +1,5 @@
 "use client";
-import {uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import {useState} from "react";
 import {useOpsLang} from "../OpsLang";
 import {Check,Eye,FilePlus2} from "lucide-react";
@@ -25,10 +25,18 @@ function csrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
-async function call<T>(path:string,method:"GET"|"POST",body?:unknown):Promise<T>{
- const res=await fetch(path,{method,credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json",...(method==="POST"?{"Content-Type":"application/json","x-synq-ops-csrf":csrf()}:{})},...(method==="POST"?{body:JSON.stringify(body)}:{})});
+/** POST carries ONE command id per intent (path + inputs): a retry after a lost or 5xx answer replays it, a definite answer settles it. */
+async function call<T>(path:string,method:"GET"|"POST",body?:Record<string,unknown>):Promise<T>{
+ const intent=method==="POST"?requestIntent(method,path,body??{}):"";
+ const commandId=method==="POST"?clientIntents.id(intent):"";
+ let res:Response;
+ try{
+  res=await fetch(path,{method,credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json",...(method==="POST"?{"Content-Type":"application/json","Idempotency-Key":commandId,"x-synq-ops-csrf":csrf()}:{})},...(method==="POST"?{body:JSON.stringify({commandId,...body})}:{})});
+ }catch{throw new Error("service_unavailable");}
+ if(method==="POST")clientIntents.settle(intent,res.status);
  const value=await res.json().catch(()=>null) as {code?:string}|null;
  if(!res.ok)throw new Error(value?.code||"request_failed");
+ if(value===null)throw new Error("invalid_response");
  return value as T;
 }
 export function GovernedConfigPanel({mode}:{mode:Mode}){
@@ -47,12 +55,20 @@ export function GovernedConfigPanel({mode}:{mode:Mode}){
   let parsed:unknown;
   try{parsed=JSON.parse(payload);}catch{setNotice(L.invalidJson);return;}
   if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)){setNotice(L.invalidJson);return;}
-  const r=await call<{version?:number;policyVersion?:number}>(base,"POST",{commandId:uuidV4(),evidenceRef:evidence.trim(),payload:parsed});
-  const v=String(r.version??r.policyVersion);
+  const r=await call<{version?:number;policyVersion?:number}>(base,"POST",{evidenceRef:evidence.trim(),payload:parsed});
+  // Saved only when the service returns the draft version it stored.
+  const n=r.version??r.policyVersion;
+  if(typeof n!=="number"||!Number.isFinite(n))throw new Error("invalid_response");
+  const v=String(n);
   setVersion(v);setNotice(L.done+v);
  });
  const read=()=>run(async()=>{setDraft(await call<Draft>(base+"/"+encodeURIComponent(version.trim()),"GET"));});
- const approve=()=>run(async()=>{await call(base+"/"+encodeURIComponent(version.trim())+"/approve","POST",{commandId:uuidV4()});setDraft(null);setNotice(L.approved);});
+ const approve=()=>run(async()=>{
+  const path=base+"/"+encodeURIComponent(version.trim());
+  await call(path+"/approve","POST",{});setNotice(L.approved);
+  // Read the approved draft back so the screen shows the stored state, not the state before approval.
+  try{setDraft(await call<Draft>(path,"GET"));}catch{setDraft(null);}
+ });
  const needsKind=mode==="safety"&&!kind.trim();
  const icon=(Icon:typeof Check)=><Icon className="icon-md" aria-hidden="true"/>;
  return <section aria-labelledby="governed-config-title" lang={lang} className="content-form">

@@ -23,6 +23,7 @@ export function InboxNotificationDetail({id}:{id:string}){
  const [state,setState]=useState<"loading"|"ready"|"missing"|"failed">("loading");
  const [saving,setSaving]=useState(false);
  const [outcome,setOutcome]=useState<"done"|"refused"|null>(null);
+ const [refusal,setRefusal]=useState("");
  const [revision,reload]=useState(0);
  const refresh=useCallback(()=>reload(value=>value+1),[]);
  useEffect(()=>{
@@ -46,6 +47,7 @@ export function InboxNotificationDetail({id}:{id:string}){
   try{
    const result=await api("POST","connectors/M37/"+id+"/acknowledge");
    setOutcome(result.ok?"done":"refused");
+   setRefusal(result.ok?"":stateWord(lang,result.error));
    if(result.ok){
     window.dispatchEvent(new Event("medicuria:inbox-updated"));
     refresh();
@@ -57,7 +59,7 @@ export function InboxNotificationDetail({id}:{id:string}){
  return <section className={styles.root} lang={lang}>
   <Link href={screenPath("M37-S01")}>{t.inbox}</Link>
   <div className={styles.head}><h1 data-screen-id="M37-S02">{item?.title||item?.template_ref||t.heading}</h1></div>
-  {outcome&&<p className={styles.notice} role={outcome==="done"?"status":"alert"}>{t[outcome]}</p>}
+  {outcome&&<p className={styles.notice} role={outcome==="done"?"status":"alert"}>{t[outcome]}{outcome==="refused"&&refusal&&refusal!=="—"?" ("+refusal+")":""}</p>}
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="missing"&&<p role="status">{t.missing}</p>}
   {state==="failed"&&<div role="alert"><p>{t.failed}</p><button className={buttons.secondary} onClick={refresh}>{t.retry}</button></div>}

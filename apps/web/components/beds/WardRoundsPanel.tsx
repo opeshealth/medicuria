@@ -10,6 +10,7 @@ import {CareChartLink} from "../care-chart/CareChartLink";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import bb from "./bed-board.module.css";
+import {PhoneSheet,usePhoneSheet} from "../dashboards/kit";
 
 type Locale="en"|"fr";
 
@@ -239,7 +240,10 @@ export function WardRoundsPanel({
  const noteRequired=anyUnchecked||(parsedPain!==null&&parsedPain>=7)||(parsedNews2!==null&&parsedNews2>=5);
  const news2Critical=parsedNews2!==null&&parsedNews2>=7;
 
+ // On a phone the split stacks, so a bed the nurse picks opens its rounding form as a full-screen sheet (PhoneSheet).
+ const [sheetOpen,setSheetOpen]=useState(false),phone=usePhoneSheet();
  const selectBed=(b:RoundBed)=>{
+  setSheetOpen(true);
   setSelectedBedId(b.bedId);
   setNews2Score(b.lastNews2!=null?String(b.lastNews2):"");
   setEscalationNeeded(Boolean(b.lastNews2!=null&&b.lastNews2>=7));
@@ -335,6 +339,9 @@ export function WardRoundsPanel({
    </div>
 
    {/* Right: Structured Bedside Rounding Form */}
+   <PhoneSheet open={sheetOpen&&!!selectedBed} onClose={()=>setSheetOpen(false)} lang={lang} size="wide" icon={ClipboardCheck}
+    title={selectedBed?selectedBed.bed+" — "+(selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—"):t.selectBed}>
+   {phone&&notice&&<p className={bb.roundsNotice} role="status">{notice}</p>}
    {selectedBed&&<form className={bb.roundForm} onSubmit={e=>void submitRound(e)}>
     <div className={bb.roundFormHead}>
      <div className={bb.roundFormTopRow}>
@@ -399,6 +406,7 @@ export function WardRoundsPanel({
      </button>
     </div>
    </form>}
+   </PhoneSheet>
   </div>}
 
   {/* Ward Rounding Audit Log */}

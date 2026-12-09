@@ -44,7 +44,8 @@ echo "-- read-only grants"
 for pair in clinical_synthetic_test:clinical pharmacy_synthetic_test:pharmacy; do
   db=${pair%%:*}
   psql_ -d "$db" -c "GRANT CONNECT ON DATABASE $db TO medicuria_m19_capture_reader"
-  psql_ -d "$db" -f - < "$AUTH/${pair##*:}__m19_capture.sql"
+  # m19_capture first, then later grants for the same login (inpatient folios, operations V499): names sort in that order.
+  for f in "$AUTH/${pair##*:}"__m19_*.sql; do psql_ -d "$db" -f - < "$f"; done
   echo "   $db: applied"
 done
 bad=$(psql_ -d postgres -Atc "SELECT count(*) FROM pg_roles WHERE rolname='medicuria_m19_capture_reader' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit OR NOT rolcanlogin)")

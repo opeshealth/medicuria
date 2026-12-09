@@ -34,3 +34,5 @@
 .linkAction:hover{background:var(--surface-hover)}
 .linkAction svg{width:var(--icon-md);height:var(--icon-md)}
 .root h3 svg{vertical-align:text-bottom}
+/* M10-S03: the nurse's own tasks (MyNursingTasks) above the task form. */
+.mineTasks{margin-block-end:var(--space-4);padding-block-end:var(--space-3);border-block-end:1px solid var(--border);min-inline-size:0}

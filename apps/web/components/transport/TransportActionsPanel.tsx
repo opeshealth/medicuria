@@ -2,7 +2,7 @@
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
 import {BarChart3,Check,CircleCheck,Plus,Printer,Receipt,Send,TriangleAlert,X} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -93,6 +93,18 @@ function newKey(){
  const c=uuidV4();
  return "ui-"+c;
 }
+/**
+ * One key per user intent (the same inputs): kept while the answer is lost or the service is unreachable, so a retry is a replay the
+ * service recognises; dropped after success or a definite refusal, so the next submission is a new intent.
+ */
+type Pending={key:string;id:string;occurredAt?:string};
+function keep(ref:{current:Pending|null},key:string,occurredAt?:()=>string):Pending{
+ if(ref.current?.key!==key)ref.current={key,id:newKey(),...(occurredAt?{occurredAt:occurredAt()}:{})};
+ return ref.current;
+}
+function settle(ref:{current:Pending|null},err?:unknown){
+ if(err===undefined||!(err instanceof Error)||err.message!=="operations_unavailable")ref.current=null;
+}
 function text(v:unknown){return v===null||v===undefined||v===""?"—":String(v);}
 function when(v:unknown){
  if(typeof v==="number")return showTime(v,{utc:true});
@@ -141,6 +153,8 @@ function DispatchResponse(){
   setBusy(true);setNotice(null);
   try{
    const r=await call<{decision:string}>("trips/"+trip.trim()+"/dispatch-response",{accept:decision==="ACCEPT",reason:decision==="ACCEPT"?null:reason.trim()});
+   // The outcome shown is the one the service recorded; any other answer is not presented as confirmed.
+   if(r?.decision!=="ACCEPTED"&&r?.decision!=="REJECTED")throw new Error("operations_unavailable");
    setNotice({kind:"ok",text:(r.decision==="ACCEPTED"?L.accept:L.reject)});
   }catch(err){setNotice({kind:"error",text:message(err,t)});}
   finally{setBusy(false);}
@@ -174,15 +188,19 @@ function TripEvent(){
  const atOk=at===""||!Number.isNaN(new Date(at).getTime());
  const pos=(lat===""&&lon==="")||(lat!==""&&lon!==""&&!Number.isNaN(Number(lat))&&!Number.isNaN(Number(lon)));
  const valid=uuid.test(trip.trim())&&atOk&&pos&&(type!=="POSITION"||lat!=="");
+ const pendingEvent=useRef<Pending|null>(null);
  async function submit(e:FormEvent){
   e.preventDefault();if(!valid||busy)return;
   setBusy(true);setNotice(null);
+  // The event id and, when no time was typed, the event time are frozen for this intent, so a retry is seen as the same event.
+  const p=keep(pendingEvent,JSON.stringify([trip.trim(),type,at,lat,lon]),()=>(at===""?new Date():new Date(at)).toISOString());
   try{
-   const occurredAt=(at===""?new Date():new Date(at)).toISOString();
-   const r=await call<{duplicate:boolean}>("trips/"+trip.trim()+"/events",{type,occurredAt,
-    latitude:lat===""?null:Number(lat),longitude:lon===""?null:Number(lon),source:"web-console",sourceEventId:newKey()});
+   const r=await call<{duplicate:boolean}>("trips/"+trip.trim()+"/events",{type,occurredAt:p.occurredAt,
+    latitude:lat===""?null:Number(lat),longitude:lon===""?null:Number(lon),source:"web-console",sourceEventId:p.id});
+   if(typeof r?.duplicate!=="boolean")throw new Error("operations_unavailable");
+   settle(pendingEvent);
    setNotice({kind:"ok",text:r.duplicate?t("trans.alreadyRecorded"):t("trans.recorded")});
-  }catch(err){setNotice({kind:"error",text:message(err,t)});}
+  }catch(err){settle(pendingEvent,err);setNotice({kind:"error",text:message(err,t)});}
   finally{setBusy(false);}
  }
  return <section className={styles.opsPanel} aria-labelledby="m25-event-h">
@@ -233,13 +251,17 @@ function Exceptions(){
  useAutoRefresh(reload,phase==="ready"&&!busy&&target===null);
  const delayOk=kind==="DELAY"?/^\d{1,4}$/.test(delay)&&Number(delay)>=1&&Number(delay)<=1440:true;
  const raiseValid=uuid.test(trip.trim())&&delayOk&&detail.trim().length>=5;
+ const pendingException=useRef<Pending|null>(null);
  async function raise(e:FormEvent){
   e.preventDefault();if(!raiseValid||busy)return;
   setBusy(true);setNotice(null);
+  const delayMinutes=kind==="DELAY"?Number(delay):null;
+  const p=keep(pendingException,JSON.stringify([trip.trim(),kind,delayMinutes,detail.trim()]));
   try{
-   await call("trips/"+trip.trim()+"/exceptions",{kind,delayMinutes:kind==="DELAY"?Number(delay):null,detail:detail.trim(),idempotencyKey:newKey()});
+   await call("trips/"+trip.trim()+"/exceptions",{kind,delayMinutes,detail:detail.trim(),idempotencyKey:p.id});
+   settle(pendingException);
    setDetail("");setDelay("");setNotice({kind:"ok",text:t("trans.recorded")});reload();
-  }catch(err){setNotice({kind:"error",text:message(err,t)});}
+  }catch(err){settle(pendingException,err);setNotice({kind:"error",text:message(err,t)});}
   finally{setBusy(false);}
  }
  async function resolve(e:FormEvent){

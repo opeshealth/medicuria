@@ -187,6 +187,11 @@ extraLimited.push(m29ProfileHistory);
 // M29 display profile: hospital name and print identity for any signed-in member of the facility. GET only, no query; the service scopes it to the token's facility.
 const m29ProfileDisplay=/^M29\/facility-profile\/display$/;
 extraGet.push(m29ProfileDisplay);
+// M29 hospital areas: the active list for any signed-in member (GET, no query), the administrator view with its version (GET settings,
+// m29:read) and the change of the whole list (POST, m29:settings_manage, optimistic version, reason and commandId). The service checks each.
+const m29Areas=/^M29\/hospital-areas$/;
+extraGet.push(m29Areas,/^M29\/hospital-areas\/settings$/);
+extraPost.push(m29Areas);
 // ===== proxy slot M29 end =====
 // ===== proxy slot M31 begin =====
 // M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).

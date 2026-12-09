@@ -1,0 +1,27 @@
+[
+ {
+  "key": "consultation_fee_worklist_hours",
+  "module": "M19",
+  "labelEn": "Hours of patient arrivals shown on the cashier's consultation fee list",
+  "labelFr": "Heures d'arrivées de patients affichées sur la liste des frais de consultation de la caisse",
+  "type": "INTEGER",
+  "default": 24,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner patient-arrival flow (2026-12-09): the cashier takes the consultation fee before triage. Only the list window is a setting; the fee itself is the governed TRIAGE_ARRIVAL service mapping and tariff.",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=consultation_fee_worklist_hours.value"
+  },
+  "min": 1,
+  "max": 168,
+  "allowed": "Whole number of hours, 1 to 168"
+ }
+]

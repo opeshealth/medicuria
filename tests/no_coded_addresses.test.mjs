@@ -205,6 +205,9 @@ test("pages that take an identifier in their address only render behind a readab
  assert.match(config,/beforeFiles:\[\.\.\.publicRewrites,\.\.\.workstationRewrites,\.\.\.homeRewrites/);
  for(const file of dynamic){
   if(programme.test(file))continue;
+  // 2026-12-09: a hospital area is addressed by its readable, administrator-chosen slug (/workforce/hospital-areas/duty-room).
+  // The page must refuse anything that is not such a slug before it renders.
+  if(file==="apps/web/app/workforce/hospital-areas/[area]/page.tsx"){assert.match(read(file),/if\(!codeFromSlug\(area\)\)notFound\(\);/,file);continue;}
   if(Object.hasOwn(rewritten,file)){if(rewritten[file]!=="workstation")assert.ok(config.includes(rewritten[file]+":"),file);continue;}
   // A one-record page sits under its work area's readable address; the record reference is the only variable part and the
   // server guard rejects a malformed one before anything renders or is read (components/record-detail/guard.ts).

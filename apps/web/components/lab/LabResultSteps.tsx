@@ -4,7 +4,7 @@ import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {MouseEvent as ReactMouseEvent} from "react";
 import {ArrowLeft,BellRing,CalendarPlus,CheckCheck,ClipboardCheck,FileCheck2,FilePen,FileText,FlaskConical,NotebookPen,Pencil,PhoneCall,Pill,Printer,ScanLine,ShieldCheck,Undo2,UserRound,X} from "lucide-react";
-import {Badge,CheckField,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,type Column} from "../dashboards/kit";
+import {Badge,CheckField,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,WorklistTable,WithInFrontConfirm,type Column} from "../dashboards/kit";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -265,7 +265,8 @@ function ReportForm({order,task}:{order:Row;task:OrderTask}){
  const fixing=verified.find(r=>s(r.resultId)===fixId);
  const startFix=(r:Row)=>{setFixId(s(r.resultId));setValue("");setUnit(s(r.unit));setWhy("");setFixError("");};
  const after=()=>{void task.reload();void loadReports();};
- const saveFix=async()=>{
+ // From inside the correction dialog: its own question bar answers, so no second modal stacks on it.
+ const saveFix=async(ask:typeof confirm)=>{
   const code=asCode(why);
   if(!fixing)return;
   if(!value.trim()){setFixError(t.needValue);return;}
@@ -273,7 +274,7 @@ function ReportForm({order,task}:{order:Row;task:OrderTask}){
   if(!reason.test(code)){setFixError(t.needReason);return;}
   setFixError("");
   const shown=`${testNames(fixing.testCode)}, ${s(fixing.analyteCode)}: ${withUnit(fixing)} → ${[value.trim(),fixing.valueKind==="QUANTITY"?unit.trim():""].filter(Boolean).join(" ")}`;
-  if(!await confirm({title:t.correctSection,message:`${t.correctConfirm} ${patient} · ${shown}`,confirmLabel:t.saveCorrection,tone:"primary"}))return;
+  if(!await ask({title:t.correctSection,message:`${t.correctConfirm} ${patient} · ${shown}`,confirmLabel:t.saveCorrection,tone:"primary"}))return;
   // A correction keeps the time and the method of the first measurement.
   if(await post("results/"+fixId+"/amendments",{reasonCode:code,testCode:s(fixing.testCode),analyteCode:s(fixing.analyteCode),valueKind:s(fixing.valueKind),value:value.trim(),
    observedAt:fixing.observedAt?s(fixing.observedAt):new Date().toISOString(),...(fixing.methodCode?{methodCode:s(fixing.methodCode)}:{}),...(fixing.valueKind==="QUANTITY"?{unit:unit.trim()}:{})})){setFixId("");after();}
@@ -352,7 +353,11 @@ function ReportForm({order,task}:{order:Row;task:OrderTask}){
   <Panel title={t.verifiedResults}>
    {verified.length?<WorklistTable caption={t.verifiedResults} columns={resultColumns} rows={verified} rowKey={r=>s(r.resultId)} clinical/>:<StateMessage kind="empty" message={t.nothingWaiting}/>}
   </Panel>
-  {fixing&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void saveFix();}}>
+  {/* The correction opens in front of the result list and names the patient, since it covers the page's patient banner. */}
+  <InFrontDialog open={Boolean(fixing)} onClose={()=>setFixId("")} lang={lang} busy={busy} icon={FilePen}
+   title={fixing?`${t.correctSection}: ${testNames(fixing.testCode)}, ${s(fixing.analyteCode)}`:t.correctSection}
+   patient={{name:patient,detail:fixing?withUnit(fixing):undefined}}>
+  {fixing&&<WithInFrontConfirm>{inFront=><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void saveFix(inFront??confirm);}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={`${t.correctSection}: ${testNames(fixing.testCode)}, ${s(fixing.analyteCode)} (${withUnit(fixing)})`} columns={2}>
     <Field label={t.newValue} lang={lang} required><input id="lm-val" value={value} autoComplete="off" spellCheck={false} onChange={e=>setValue(e.target.value)}/></Field>
@@ -362,7 +367,8 @@ function ReportForm({order,task}:{order:Row;task:OrderTask}){
    <FormError message={fixError}/>
    <FormActions primary={t.saveCorrection} primaryClassName={css.primary} icon={<FilePen aria-hidden="true"/>} busy={busy}
     secondary={<button type="button" className={css.quiet} onClick={()=>setFixId("")}><X aria-hidden="true"/>{t.cancelCorrection}</button>}/>
-  </form>}
+  </form>}</WithInFrontConfirm>}
+  </InFrontDialog>
   {latest&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void amend();}}>
    <FormSection legend={t.amendSection} columns={2}>
     <Field label={t.amendReason} lang={lang} required hint={t.reasonHint}><input id="lm-why" value={amendWhy} maxLength={64} autoComplete="off" onChange={e=>setAmendWhy(e.target.value)}/></Field>

@@ -1,5 +1,5 @@
 "use client";
-import {uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import {Check,RefreshCw} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {moduleLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -64,7 +64,10 @@ export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
   if(!impact||!pending)return;
   setBusy(true);setNotice(null);
   try{
-   await call("M29/items/"+impact.itemId+"/transitions",{method:"POST",body:transitionBody(pending,impact,uuidV4())});
+   // One command id per intent (item, action, version): a retry after a lost answer replays the transition instead of reporting "not done".
+   const path="M29/items/"+impact.itemId+"/transitions",intent=requestIntent("POST",path,transitionBody(pending,impact,""));
+   try{await call(path,{method:"POST",body:transitionBody(pending,impact,clientIntents.id(intent))});clientIntents.settle(intent,200);}
+   catch(e){if(e instanceof OperationsError)clientIntents.settle(intent,e.status);throw e;}
    setNotice({ok:true,text:t.done});
    await loadItems();await loadImpact(impact.itemId);
   }catch(e){setNotice({ok:false,text:e instanceof OperationsError&&(e.status===401||e.status===403)?w.notAllowed:w.notDone});}

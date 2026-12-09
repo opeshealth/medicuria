@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import {uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import {Ban,Check,Plus,Printer,QrCode,RefreshCw,RotateCw,Save,UserMinus,UserPlus,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
@@ -10,6 +10,7 @@ import {badField,checkInUrl,readPoints,request,POINTS_BASE,ROLES,STAFF_PATH,type
 import {CheckField,Field,FormActions,FormError,FormSection,InFrontDialog,InFrontDisclosure,RequiredNote,useInFrontClose} from "../dashboards/kit";
 import actions from "../shared-pickers/actions.module.css";
 import styles from "./consultation.module.css";
+import {PointDoor} from "./PointDoor";
 
 type Lang="en"|"fr";
 const TEXT={
@@ -69,8 +70,11 @@ export function ConsultationPoints({locale,departments=[]}:{locale:Lang;departme
   setOrigin(o.ok?o.data.origin:null);
  })();return()=>{live=false;};},[canManage]);
  /** One change. The list is read again afterwards, so a stale revision shows the latest values. Gives the message, or null when done. */
+ // One Idempotency-Key per intent (path + inputs): a retry after a lost or 5xx answer replays, so a point is never created twice.
  const send:Send=async(path,body)=>{
-  const r=await request(POINTS_BASE+path,{body,headers:{...csrfHeader(),"Idempotency-Key":uuidV4()}});
+  const intent=requestIntent("POST",POINTS_BASE+path,body);
+  const r=await request(POINTS_BASE+path,{body,headers:{...csrfHeader(),"Idempotency-Key":clientIntents.id(intent)}});
+  clientIntents.settle(intent,r.ok?200:r.status);
   await load();
   return r.ok?null:problem(t,r.status,r.code);
  };
@@ -162,6 +166,7 @@ function PointCard({point:p,lang,canManage,send,staff,origin}:{point:Point;lang:
     <button type="submit" className={secondary} disabled={busy||!role||!picked}><UserPlus aria-hidden="true"/>{t.assign}</button>
    </form>}
    <QrBlock point={p} lang={lang} origin={origin} onRotate={()=>setAsk({text:t.rotateAsk,path:base+"/qr-token",body:{expectedRevision:p.revision}})}/>
+   <PointDoor pointId={p.pointId} revision={p.revision} lang={lang} send={send}/>
    <InFrontDisclosure label={t.edit} icon={Save} title={t.edit+" · "+(lang==="fr"?p.nameFr:p.nameEn)} lang={lang}><PointForm key={p.revision} lang={lang} send={send} point={p}/></InFrontDisclosure>
    <div className={styles.actions}>
     <button type="button" className={secondary} disabled={busy} onClick={()=>{

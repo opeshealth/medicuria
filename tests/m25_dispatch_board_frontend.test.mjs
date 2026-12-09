@@ -61,7 +61,8 @@ test("the write forms live in a separate component, mounted from the board panel
  assert.ok(actions.includes("/api/operations/proxy/M25/transport/"));
  assert.ok(!/(cellId|facilityId|actorId|actor_id|tenant)/.test(actions),"tenant, facility and actor come from the verified session only");
  assert.ok(actions.includes("uuid.test(trip.trim())"),"trip id validated before it is sent");
- assert.ok(actions.includes("idempotencyKey:newKey()"),"each exception submission carries an idempotency key");
+ // The key is kept per intent (same inputs) so a retry after a lost answer is a replay, not a second exception (saves_are_real).
+ assert.ok(/idempotencyKey:p\.id/.test(actions)&&/keep\(pendingException,/.test(actions),"each exception submission carries an idempotency key kept per intent");
  // PA-13 / PA-15: trip costs and the utilisation report are on the transport request screen (S02); the GPS callback is never browser-reachable.
  assert.ok(!/provider-callbacks/.test(actions));
  assert.ok(actions.includes('if(screenId==="M25-S02")return <><TripCosts/><Utilisation/></>;')&&panel.includes('if(screenId==="M25-S02")return <TransportActionsPanel screenId={screenId}/>;'));

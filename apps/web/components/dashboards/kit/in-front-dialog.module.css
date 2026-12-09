@@ -103,3 +103,8 @@
  .title,.patient,.sub{color:var(--text)}
  .close,.foot,.ask{display:none}
 }
+
+/* An InFrontDisclosure inside an open dialog shows its content in place, as a titled section (no second modal). */
+.nested{display:grid;gap:var(--space-3);padding-block-start:var(--space-4);border-block-start:1px solid var(--border);min-inline-size:0}
+.nestedTitle{display:flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--type-body);font-weight:600;color:var(--text)}
+.nestedTitle svg{inline-size:20px;block-size:20px;flex:none}

@@ -4,7 +4,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {FolderOpen,LogIn,RefreshCw} from "lucide-react";
-import {PanelAction,PatientBanner,StateMessage,TabList,useConfirmDialog} from "../dashboards/kit";
+import {InFrontDialog,PanelAction,PatientBanner,StateMessage,TabList,useInFrontAwareConfirm} from "../dashboards/kit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -102,7 +102,8 @@ const pending:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT"],"M20-S03
 export function InsuranceWorkbench({screen}:{screen:Screen}){
  const profile=useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
- const {ask,dialog}=useConfirmDialog(lang);
+ // Questions asked while a record is open use that record dialog's own bar (no stacked modal).
+ const {ask,dialog,bridge}=useInFrontAwareConfirm(lang);
  const name=(code:unknown)=>insuranceCodeLabel(code,lang);
  // Amounts arrive as whole numbers in the smallest unit of the currency. The number of decimal places is not sent, so none is assumed.
  const money=(value:unknown,currency:unknown)=>value===null||value===undefined||!/^-?\d+$/.test(String(value))?"—":formatMinor(String(value),0,typeof currency==="string"?currency:"",lang);
@@ -154,9 +155,12 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
   try{
    const response=await api<Row>("POST",path,{body});
    if(!response.ok){const refusal=insuranceRefusal(response.error,lang);setNotice(refusal);setBad(true);return {saved:false,refusal};}
-   if(Array.isArray(response.data.findings))setFindings(response.data.findings as Row[]);
-   await refresh();setStamp(s=>s+1);
-   setNotice(t.success+(response.data.status?" "+t.status+(lang==="fr"?" : ":": ")+name(response.data.status):"")+(response.data.outcome?" · "+name(response.data.outcome):""));
+   // A 2xx is a save even when the answer has no body; the notice is shown first and the refresh can fail on its own.
+   const data:Record<string,unknown>=response.data&&typeof response.data==="object"?response.data:{};
+   if(Array.isArray(data.findings))setFindings(data.findings as Row[]);
+   setNotice(t.success+(data.status?" "+t.status+(lang==="fr"?" : ":": ")+name(data.status):"")+(data.outcome?" · "+name(data.outcome):""));
+   try{await refresh();}catch{/* the list shows its own read failure */}
+   setStamp(s=>s+1);
    return {saved:true,refusal:null};
   }finally{setBusy(false);}
  };
@@ -201,39 +205,45 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
      <td>{name(row.status)}{row.overdue?<strong> · {t.overdue}</strong>:null}</td>
      <td>{route==="coverages"?day(row.coverage_from)+(row.coverage_to?" – "+day(row.coverage_to):""):money(row.total_minor??row.estimate_minor,row.currency)}</td>
      <td>{row.created_at?showTime(String(row.created_at),{seconds:true}):"—"}</td>
-     <td><button type="button" className={actions.secondary} aria-pressed={selected?.id===row.id} onClick={()=>{setSelectedId(row.id);setFindings([]);}}><FolderOpen size={18} aria-hidden="true"/>{t.open}</button></td></tr>)}</tbody>
+     <td><button type="button" className={actions.secondary} aria-haspopup="dialog" onClick={()=>{setSelectedId(row.id);setFindings([]);}}><FolderOpen size={18} aria-hidden="true"/>{t.open}</button></td></tr>)}</tbody>
    </table></div>}
-   {selected&&<details className={styles.details} open key={selected.id}>
-    <summary>{t.detail}</summary>
+  </div>}
+  {usable&&<div className={styles.panel}>
+   {!selected&&screen!=="M20-S02"&&screen!=="M20-S04"&&<p>{screen==="M20-S01"?t.selectCover:t.selectRecord}</p>}
+   {!selected&&findings.length>0&&<div role="alert"><h3>{t.findings}</h3><ul>{findings.map((f,i)=><li key={i}>{name(f.kind)} · {String(f.codeSystem)} / {String(f.code)}</li>)}</ul></div>}
+   {screen==="M20-S01"&&<>
+    <CoverageForm x={x}/>
+    <p className={styles.notice}><Link href={screenPath("M20-S07")}>{lang==="fr"?"Les assureurs et leurs règles se paramètrent sur la page Assureurs et régimes d'assurance.":"Payers and their rules are set up on the Insurance payers and plans page."}</Link></p></>}
+   {screen==="M20-S02"&&<AuthorizationForm x={x}/>}
+   {screen==="M20-S04"&&<>
+    <ClaimForm x={x}/></>}
+  </div>}
+  {/* The chosen record (its detail, checks, next steps and forms) opens in front of the list, not below it. */}
+  <InFrontDialog open={usable&&selected!==null} onClose={()=>{setSelectedId("");setFindings([]);}} lang={lang} busy={busy} size="wide" icon={FolderOpen}
+   title={t.detail} description={selected?`${payerName(selected.payer_id)} · ${name(selected.status)}`:undefined}>
+   {selected&&<>
+    {bridge}
+    {notice&&<p className={styles.notice} role={bad?"alert":"status"} aria-live="polite">{notice}</p>}
     {Boolean(selected.patient_ref)&&<PatientBanner name={patientName(selected.patient_ref)} identifier={String(selected.patient_ref).slice(0,8)} demographics={`${payerName(selected.payer_id)} · ${name(selected.status)}`} allergy={allergyStatus} lang={lang}/>}
     {detailFailed&&<p role="alert">{insuranceRefusal(detailFailed,lang)}</p>}
     <InsuranceRecord x={x} record={full??selected}/>
-   </details>}
-   {screen==="M20-S01"&&selected&&<div className={styles.details}><h3>{t.history}</h3>
+    {screen==="M20-S01"&&<div className={styles.details}><h3>{t.history}</h3>
     {!checks.ready?<ListNote read={checks} empty={t.empty}/>:!checks.rows.length?<p role="status">{t.empty}</p>:
      <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.decision}</th><th scope="col">{t.confirmedFrom}</th><th scope="col">{t.confirmedTo}</th><th scope="col">{t.validUntil}</th><th scope="col">{t.responseRef}</th><th scope="col">{t.exclusions}</th></tr></thead>
       <tbody>{checks.rows.map(c=><tr key={c.id}><td>{name(c.decision)}</td><td>{day(c.confirmed_from)}</td><td>{day(c.confirmed_to)}</td>
        <td>{c.valid_until?showTime(String(c.valid_until)):"—"}</td><td>{String(c.source_response_ref??"—")}</td><td>{String(c.exclusions??"—")}</td></tr>)}</tbody></table></div>}</div>}
    {findings.length>0&&<div role="alert"><h3>{t.findings}</h3><ul>{findings.map((f,i)=><li key={i}>{name(f.kind)} · {String(f.codeSystem)} / {String(f.code)}</li>)}</ul></div>}
-  </div>}
-  {usable&&<div className={styles.panel}>
-   {!selected&&screen!=="M20-S02"&&screen!=="M20-S04"&&<p>{screen==="M20-S01"?t.selectCover:t.selectRecord}</p>}
-   <StepButtons key={screen+selectedId} x={x} steps={steps}/>
-   {screen==="M20-S01"&&<>
-    {selected&&status==="ACTIVE"&&<div key={selected.id}><EligibilityForm x={x} coverage={selected}/><EndCoverageForm x={x} coverage={selected}/></div>}
-    <CoverageForm x={x}/>
-    <p className={styles.notice}><Link href={screenPath("M20-S07")}>{lang==="fr"?"Les assureurs et leurs règles se paramètrent sur la page Assureurs et régimes d'assurance.":"Payers and their rules are set up on the Insurance payers and plans page."}</Link></p></>}
-   {screen==="M20-S02"&&<AuthorizationForm x={x}/>}
-   {screen==="M20-S03"&&selected&&status==="SUBMITTED"&&(full?.requestedByMe===true
+    <StepButtons key={screen+selectedId} x={x} steps={steps}/>
+    {screen==="M20-S01"&&status==="ACTIVE"&&<div key={selected.id}><EligibilityForm x={x} coverage={selected}/><EndCoverageForm x={x} coverage={selected}/></div>}
+   {screen==="M20-S03"&&status==="SUBMITTED"&&(full?.requestedByMe===true
     ?<p className={styles.notice}>{lang==="fr"?"Vous avez préparé ou envoyé cette demande : la décision du payeur est enregistrée par un autre collègue.":"You prepared or sent this request, so a colleague records the payer's decision."}</p>
     :<AuthorizationDecisionForm key={selected.id} x={x} record={selected}/>)}
-   {screen==="M20-S04"&&<>
-    {selected&&full&&(status==="DRAFT"||status==="VALIDATED")&&<ReviseClaimForm key={selected.id+String(selected.version)} x={x} claim={selected} versions={(full.versions as Row[]|undefined)??[]}/>}
-    <ClaimForm x={x}/></>}
-   {screen==="M20-S05"&&selected&&status==="SUBMITTED"&&<div key={selected.id}><AdjudicationForm x={x} claim={selected}/><ConfirmAdjudicationForm x={x} claim={selected} decisions={adjudications}/></div>}
-   {screen==="M20-S06"&&selected&&status==="ADJUDICATED"&&<div key={selected.id}><AppealForm x={x} claim={selected} decisions={adjudications}/><SettlementForm x={x} claim={selected}/></div>}
-   {screen==="M20-S06"&&selected&&status==="APPEALED"&&<AppealDecisionForm key={selected.id} x={x} claim={selected} appeals={appeals}/>}
-  </div>}
+    {screen==="M20-S04"&&full&&(status==="DRAFT"||status==="VALIDATED")&&<ReviseClaimForm key={selected.id+String(selected.version)} x={x} claim={selected} versions={(full.versions as Row[]|undefined)??[]}/>}
+   {screen==="M20-S05"&&status==="SUBMITTED"&&<div key={selected.id}><AdjudicationForm x={x} claim={selected}/><ConfirmAdjudicationForm x={x} claim={selected} decisions={adjudications}/></div>}
+   {screen==="M20-S06"&&status==="ADJUDICATED"&&<div key={selected.id}><AppealForm x={x} claim={selected} decisions={adjudications}/><SettlementForm x={x} claim={selected}/></div>}
+   {screen==="M20-S06"&&status==="APPEALED"&&<AppealDecisionForm key={selected.id} x={x} claim={selected} appeals={appeals}/>}
+   </>}
+  </InFrontDialog>
   {dialog}
  </section>;
 }

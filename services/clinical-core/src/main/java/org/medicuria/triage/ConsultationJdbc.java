@@ -202,6 +202,31 @@ public final class ConsultationJdbc {
  public Entry find(UUID entryId){
   return tx(c->find(c,entryId));
  }
+ /** The most recent queue entry of a visit that carries a triage case, in any state (a finished consultation still shows its triage). */
+ public Optional<Entry> latestTriagedForEncounter(UUID encounterId){
+  if(encounterId==null)return Optional.empty();
+  return tx(c->SafetySql.one(c,ENTRY+"WHERE e.encounter_id=? AND e.triage_case_id IS NOT NULL ORDER BY e.queued_at DESC,e.entry_id DESC LIMIT 1",ConsultationJdbc::entry,encounterId));
+ }
+ /**
+  * The arrival number (V484) each queue entry was given that day: the patient's latest live arrival at the same point recorded before the entry.
+  * Numbers are a convenience for calling patients; when the arrival tables cannot be read the queue is still served, without numbers.
+  */
+ public Map<UUID,Integer> arrivalNumbers(Collection<Entry> entries){
+  if(entries.isEmpty())return Map.of();
+  try{
+   return tx(c->{
+    Array ids=c.createArrayOf("uuid",entries.stream().map(Entry::entryId).toArray(UUID[]::new));
+    try(var s=c.prepareStatement("SELECT q.entry_id,(SELECT a.queue_number FROM consultation_arrivals a WHERE a.tenant_id=q.tenant_id AND a.facility_id=q.facility_id AND a.patient_id=q.patient_id "
+      +"AND a.point_id=q.point_id AND a.state<>'CANCELLED' AND a.recorded_at<=q.queued_at AND a.recorded_at>q.queued_at-interval '1 day' ORDER BY a.recorded_at DESC LIMIT 1) "
+      +"FROM consultation_queue_entries q WHERE q.entry_id=ANY(?)")){
+     s.setQueryTimeout(5);s.setArray(1,ids);
+     Map<UUID,Integer> out=new HashMap<>();
+     try(var r=s.executeQuery()){while(r.next()){int n=r.getInt(2);if(!r.wasNull())out.put(r.getObject(1,UUID.class),n);}}
+     return out;
+    }finally{ids.free();}
+   });
+  }catch(Refused unavailable){return Map.of();}
+ }
  /** A missed call returns the same ticket to waiting. Its last call time and append-only attempt history are retained. */
  public Entry act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,Instant now){
   return tx(c->{
@@ -224,6 +249,8 @@ public final class ConsultationJdbc {
      +"ended_at=CASE WHEN ? THEN ?::timestamptz ELSE ended_at END,end_reason=?,updated_by=?,updated_at=? WHERE entry_id=?",
     next,next.equals("CALLED"),at,next.equals("IN_CONSULTATION"),at,ends,at,action.equals("NO_ANSWER")?null:reason,a.actorId(),now,entryId);
    audit(c,a,entryId,(UUID)row[2],"queue."+action.toLowerCase(Locale.ROOT),reason,now);
+   // V490: a call or an unanswered call is recorded with the number and the door, and a call tells the patient (QueueCalls).
+   QueueCalls.consultation(c,a,entryId,action,now);
    return find(c,entryId);
   });
  }

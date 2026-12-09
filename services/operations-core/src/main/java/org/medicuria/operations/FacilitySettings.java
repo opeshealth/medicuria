@@ -37,7 +37,23 @@ public final class FacilitySettings {
     "Minutes d'activité antérieure relues à chaque capture des prestations, pour facturer une prestation enregistrée en retard",15,15,1440),
    // Patient names on the cashier work lists are copied from registration and read again after this many minutes.
    SettingSpec.number("patient_name_refresh_minutes","Minutes before a patient name shown on the cashier work lists is read again from registration",
-    "Minutes avant qu'un nom de patient affiché sur les listes de la caisse soit relu depuis l'enregistrement",15,1,1440)));
+    "Minutes avant qu'un nom de patient affiché sur les listes de la caisse soit relu depuis l'enregistrement",15,1,1440),
+   // Consultation fee before triage (ConsultationFeeService): how far back the cashier's list of arriving patients reaches.
+   SettingSpec.number("consultation_fee_worklist_hours","Hours of patient arrivals shown on the cashier's consultation fee list",
+    "Heures d'arrivées de patients affichées sur la liste des frais de consultation de la caisse",24,1,168),
+   // Inpatient folios (FolioService, V499). Bed days: one per patient per hospital day whose census time (local hour of the facility) the stay
+   // covers; the usual midnight census ships. A stay that never crosses a census (day case) is charged one day when the hospital keeps the minimum.
+   SettingSpec.number("bed_day_census_hour","Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",
+    "Heure de la journée (heure de l'établissement, 0 = minuit) à laquelle les patients hospitalisés sont comptés pour la journée d'hospitalisation",0,0,23),
+   SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
+    "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",1,0,1),
+   // Medicines are charged at pharmacy dispense (shipped). A hospital that charges at the bedside instead turns eMAR dose billing on, and maps
+   // only one of the two, so a medicine is never charged twice.
+   SettingSpec.number("emar_dose_billing","Charge each medicine dose given on the ward (eMAR) (1 = yes, 0 = no: medicines are charged at pharmacy dispense)",
+    "Facturer chaque dose administrée dans le service (eMAR) (1 = oui, 0 = non : les médicaments sont facturés à la délivrance)",0,0,1),
+   // Which recorded ward rounds are a billable visit. Ships with the physician round; nursing safety rounds are not billed unless the hospital adds them.
+   SettingSpec.codes("billable_ward_round_types","Ward round types that are charged as a visit","Types de visites de service facturées",20,Set.of(),
+    "PHYSICIAN_ROUND","Physician round","Visite médicale")));
   m.put("M21",List.of(
    SettingSpec.codes("return_reasons","Reasons for a return to supplier","Motifs de retour au fournisseur",16,Set.of(),
     "DAMAGED","Damaged","Endommagé","WRONG_ITEM","Wrong item","Article erroné","EXCESS","Excess","Excédent","QUALITY","Quality","Qualité","OTHER","Other","Autre"),
@@ -96,6 +112,11 @@ public final class FacilitySettings {
  public static long number(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
   Object v=stored(jdbc,cell,facility,module,key);
   return ((Number)(v==null?spec(module,key).fallback():v)).longValue();
+ }
+ /** The codes of a pick-list setting (stored, or the shipped default). Call inside the scoped transaction that uses it. */
+ public static Set<String> codes(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
+  Object v=stored(jdbc,cell,facility,module,key);
+  return SettingSpec.codesOf(v==null?spec(module,key).fallback():v);
  }
  static void requireCode(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key,String code,String refusal){
   Object v=stored(jdbc,cell,facility,module,key);

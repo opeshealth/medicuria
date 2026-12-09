@@ -26,8 +26,9 @@ const failureOf=(error:unknown):ReadFailure=>({status:(error as {status?:number}
 export function useRead<T>(read:()=>Promise<T>,deps:unknown[]){
  const [state,setState]=useState<{data:T|null;failure:ReadFailure|null;reading:boolean}>({data:null,failure:null,reading:true});
  const load=useCallback(async()=>{
-  try{const data=await read();setState({data,failure:null,reading:false});}
-  catch(error){setState({data:null,failure:failureOf(error),reading:false});}
+  // Resolves true only when the read succeeded, so a caller never announces "refreshed" after a failed read.
+  try{const data=await read();setState({data,failure:null,reading:false});return true;}
+  catch(error){setState({data:null,failure:failureOf(error),reading:false});return false;}
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },deps);
  useEffect(()=>{load();},[load]);

@@ -19,6 +19,8 @@ done
 sh /init/staff-self-profile.sh "$OUT"
 # The staff app's public client exchanges for HR as well as offline sync (Attendance); a volume made before that gets the audience added once.
 if [ -f "$OUT/issuer/mobile_clients" ]; then sed -i '/^medicuria-synthetic-staff-mobile|/{/medicuria-synthetic-hr/!s/$/,medicuria-synthetic-hr/}' "$OUT/issuer/mobile_clients"; fi
+# 2026-12-09: the mobile apps moved to the owner's com.medicuria.<app> IDs; an existing stack keeps its clients, so move their redirects too.
+if [ -f "$OUT/issuer/mobile_clients" ]; then sed -i 's#|org\.medicuria\.\(staff\|patient\)://oauth/callback|#|com.medicuria.\1://oauth/callback|#' "$OUT/issuer/mobile_clients"; fi
 sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog
 # The portal staff who check and open the demo patient's portal account (then run init/activate-demo-portal.sh in the seed container).
 sh /init/portal-activation-env.sh "$OUT"

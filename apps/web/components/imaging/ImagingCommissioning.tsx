@@ -58,6 +58,8 @@ export function ScannerWorklist({lang}:{lang:Lang}){
  const sync=async()=>{if(list.busy)return;list.setBusy(true);setNotice("");
   const r=await imaging<{confirmed:number;reason:string|null}>("POST","modality-worklist/sync",{});list.setBusy(false);
   if(!r.ok){setNotice(t.denied+reason(t.reasons,r.error,lang));return;}
+  // The count shown is the service's; an answer without it is reported as unconfirmed, never as "undefined" confirmed.
+  if(typeof r.data?.confirmed!=="number"){setNotice(t.denied+reason(t.reasons,"invalid_response",lang));await list.load();return;}
   setNotice(t.confirmed+r.data.confirmed+(r.data.reason?". "+t.stopped+reason(t.reasons,r.data.reason,lang):""));await list.load();};
  if(refused(list.failure)||(!list.failure&&!list.items)||(list.items&&!list.items.length&&!notice))return null;
  return <Panel title={t.worklist} description={t.worklistNote} action={list.items?.length?<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void sync()}><Send {...I}/>{t.sync}</button>:undefined}>

@@ -12,12 +12,12 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import Link from "next/link";
-import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleCheck,CircleX,FilePlus,FolderCheck,FolderOpen,Link2,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,UserCheck,X} from "lucide-react";
+import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleCheck,CircleX,FilePlus,FolderCheck,FolderOpen,Link2,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,UserCheck} from "lucide-react";
 import {referralLetterPrintPath} from "../../lib/print-bound/source-links";
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
 import {browserReferralIntents,type PendingIntent} from "../../lib/referrals/intents";
 import styles from "./referral-workspace.module.css";
-import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,Panel,PanelAction,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,Panel,PanelAction,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,InFrontDialog,useInFrontAwareConfirm} from "../dashboards/kit";
 import type {Column,TabItem,Tone} from "../dashboards/kit";
 import {EncounterPicker,NotePicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {REFERRAL_REASONS,DOCUMENT_KIND_LABELS,TRANSPORT_MODES,isReferralReason,referralReasonLabel} from "../../lib/referrals/reason-codes";
@@ -138,7 +138,8 @@ const takeCarried=()=>{const value=carried;carried=null;return value&&value.expi
 export function ReferralWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
- const {ask,dialog}=useConfirmDialog(lang);
+ // Questions asked while a referral is open use that dialog's own bar (no stacked modal).
+ const {ask,dialog,bridge}=useInFrontAwareConfirm(lang);
  const sending=useRef(false),arriving=useRef<string|null>(null);
  const [commandScope,setCommandScope]=useState("");
  const [pending,setPending]=useState<PendingIntent[]>([]);
@@ -363,7 +364,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   {key:"deadline",label:t.deadline,render:row=><>{row.response_deadline?showTime(row.response_deadline):"—"}{overdue(row)&&<Badge tone="urgent">{t.overdue}</Badge>}</>},
   {key:"owner",label:t.owner,render:row=>stateLabel(row.owner_side,lang)},
   {key:"time",label:t.time,render:row=>showTime(row.created_at)},
-  {key:"action",label:t.action,render:row=><><button type="button" className={secondary} aria-pressed={selected?.id===row.id} onClick={()=>select(row)}><FolderOpen {...I}/>{t.open}</button><RecordLink href={recordPath("referral",row.id)} label={DETAIL_TEXT[lang].openRecord}/></>}];
+  {key:"action",label:t.action,render:row=><><button type="button" className={secondary} aria-haspopup="dialog" onClick={()=>select(row)}><FolderOpen {...I}/>{t.open}</button><RecordLink href={recordPath("referral",row.id)} label={DETAIL_TEXT[lang].openRecord}/></>}];
  const stepScreen=selected?groupOf(selected.status)?.[2]??null:null;
  const section=(title:string,children:ReactNode)=><Panel title={title} headingLevel={3}>{children}</Panel>;
  return <section className={styles.root} lang={lang} data-workstation-state={state}>
@@ -441,9 +442,14 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    </TabPanel>
   </Panel>}
   {state==="ready"&&view==="list"&&!selected&&screen!=="M16-S01"&&<StateMessage kind="empty" message={t.noSelection}/>}
-  {state==="ready"&&view==="list"&&selected&&<>
+  {/* The chosen referral (detail, next step, forms and history) opens in front of the worklist, not below it. */}
+  <InFrontDialog open={state==="ready"&&view==="list"&&selected!==null} onClose={closeSelected} lang={lang} busy={busy} size="wide" icon={FolderOpen}
+   title={selected?reasonText(selected.reason_code):t.detail} description={selected?who(selected.patient_ref):undefined}>
+  {selected&&<>
+   {bridge}
+   <div aria-live="polite">{notice&&detailState!=="error"&&<p className={styles.notice} role="status">{notice}</p>}</div>
    <PatientBanner name={who(selected.patient_ref)} demographics={reasonText(selected.reason_code)} allergy={allergy} lang={lang}/>
-   <Panel title={t.detail} action={<button type="button" className={secondary} onClick={closeSelected}><X {...I}/>{t.close2}</button>}>
+   <Panel title={t.detail}>
     <dl className={styles.facts}>
      <div><dt>{t.status}</dt><dd>{statusBadge(selected)}</dd></div>
      <div><dt>{t.urgency}</dt><dd>{selected.urgency?<Badge tone={urgencyTone(selected.urgency)}>{stateLabel(selected.urgency,lang)}</Badge>:"—"}</dd></div>
@@ -540,6 +546,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      {key:"to",label:t.to,render:h=>stateLabel(h.to_status,lang)},
      {key:"reason",label:t.reasonCol,render:h=>words(h.reason_code)}]}/>)}
   </>}
+  </InFrontDialog>
   {dialog}
  </section>;
 }

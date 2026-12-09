@@ -2,7 +2,8 @@ package org.medicuria.triage;
 
 import java.util.*;
 
-/** Who may appear in a consultation queue: emergency at once, others after vital signs and payment clearance. Synthetic values only. */
+/** Who may appear in a consultation queue: emergency at once, others once the triage assessment with vital signs is signed and payment is cleared.
+ *  Synthetic values only. Changed 2026-12-09 (owner flow step 4): a first reading alone no longer queues a patient who is still being triaged. */
 public final class ConsultationEligibilityTest {
  static int assertions;
  static void ok(boolean condition,String what){assertions++;if(!condition)throw new AssertionError(what);}
@@ -15,7 +16,10 @@ public final class ConsultationEligibilityTest {
   d=ConsultationEligibility.decide(false,routine,false,ConsultationEligibilityTest::never);
   ok(ConsultationEligibility.AWAITING_VITALS.equals(d.waiting()),"no vital signs, payment not asked");
 
-  TriageCase measured=withVitals(routine);
+  TriageCase measuring=withVitals(routine,false);
+  d=ConsultationEligibility.decide(false,measuring,false,ConsultationEligibilityTest::never);
+  ok(ConsultationEligibility.AWAITING_VITALS.equals(d.waiting()),"vital signs being taken, triage not signed: not in the doctor's queue, payment not asked");
+  TriageCase measured=withVitals(routine,true);
   d=ConsultationEligibility.decide(false,measured,false,()->new TriagePaymentClearance.Answer("UNPAID",false,"acc:1"));
   ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting())&&!d.emergency(),"unpaid waits");
   d=ConsultationEligibility.decide(false,measured,false,()->TriagePaymentClearance.Answer.UNAVAILABLE);
@@ -29,10 +33,10 @@ public final class ConsultationEligibilityTest {
    ok(bypass.waiting()==null&&bypass.emergency()&&ConsultationEligibility.EMERGENCY_BYPASS.equals(bypass.paymentState()),"emergency never waits");
   System.out.println("ConsultationEligibilityTest PASS: "+assertions+" assertions");
  }
- static TriageCase withVitals(TriageCase c){
+ static TriageCase withVitals(TriageCase c,boolean signed){
   var id=UUID.randomUUID();
   var o=new TriageCase.Observation(id,"HEART_RATE","80","/min",TriageWorkflowBatchesTest.NOW,TriageWorkflowBatchesTest.A,null);
   return new TriageCase(c.id(),c.tenant(),c.facility(),c.patient(),c.appointment(),c.station(),c.assignee(),c.stage(),c.revision(),c.clinicianPriority(),c.escalationReason(),c.handoverNote(),
-   c.paused(),c.safetyHold(),c.assessedSigned(),c.arrivedAt(),c.lastReassessment(),Map.of(id,o),c.metadata(),c.changes(),c.genesis());
+   c.paused(),c.safetyHold(),signed,c.arrivedAt(),c.lastReassessment(),Map.of(id,o),c.metadata(),c.changes(),c.genesis());
  }
 }

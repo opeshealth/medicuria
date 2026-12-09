@@ -95,10 +95,68 @@ test("tap targets: patient names and selection chips are bedside height at every
 
 test("menu: nurse and ward manager get My patients and Patients, opening the role home, with an area the shell can check",()=>{
  const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
- const links=role=>nav.roles[role].groups.flatMap(g=>g.links??[]);
+ // The hospital areas link (My work group) is shared by several roles and checked in tests/hospital_areas.test.mjs.
+ const links=role=>nav.roles[role].groups.flatMap(g=>g.links??[]).filter(l=>l.href!=="/workforce/hospital-areas");
  assert.deepEqual(links("R06").map(l=>l.href),["/workforce/nurse?view=my-patients","/workforce/nurse?view=patients"]);
  assert.deepEqual(links("R07").map(l=>l.href),["/workforce/ward-manager?view=my-patients","/workforce/ward-manager?view=patients"]);
  for(const l of [...links("R06"),...links("R07")])assert.ok(l.en&&l.fr);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
  assert.ok(shell.includes('["/workforce/nurse?","M10"]')&&shell.includes('["/workforce/ward-manager?","M04"]'));
+});
+
+// V494 nurse shift assignments: the ward manager assigns beds; "My patients" reads the patients in those beds now.
+test("My patients includes the beds the ward manager assigned this shift, parsed from the server's own list",()=>{
+ const A="44444444-4444-4444-8444-444444444444",W="55555555-5555-4555-8555-555555555555";
+ const parsed=nurse.PARSERS.myAssignments({patients:[{assignmentId:A,wardId:W,ward:"Surgical",bedId:null,bed:"B2",patientId:P2.toUpperCase(),encounterId:E2},{patientId:"not-an-id"}]});
+ assert.deepEqual(parsed,[{assignmentId:A,wardId:W,ward:"Surgical",bedId:null,bed:"B2",patientId:P2,encounterId:E2}]);
+ assert.equal(nurse.PARSERS.myAssignments({}),null,"an unrecognisable body is a failed read, never an empty list");
+ const rows=nurse.myPatients({assigned:parsed,tasks:[{patientId:P2,encounterId:E2,overdue:false}]});
+ assert.equal(rows.length,1);assert.deepEqual(rows[0].reasons,["assigned","task"]);assert.equal(rows[0].bed,"B2");assert.equal(rows[0].ward,"Surgical");
+ assert.ok(nurse.sourcesFor("M10").includes("myAssignments")&&nurse.sourcesFor("M04").includes("myAssignments"));
+ assert.equal(nurse.SOURCES.myAssignments.url,"/api/beds/proxy/my-shift-assignments");
+ for(const l of ["en","fr"])assert.ok(nurse.NEED_TEXT[l].assigned);
+});
+
+test("nurse assignment routes: BFF allow-list, server handler, migration with FORCE RLS, outbox-scoped overlay and a real grant",async()=>{
+ const beds=await import(pathToFileURL(path.join(root,"apps/web/lib/beds/proxy-policy.ts")).href);
+ const W="55555555-5555-4555-8555-555555555555";
+ assert.ok(beds.policy("GET","my-shift-assignments"));
+ assert.equal(beds.upstreamRoute("my-shift-assignments"),"/api/v1/clinical/nurse-assignments/mine");
+ assert.ok(beds.policy("GET","nurse-assignments/"+W)&&beds.policy("POST","nurse-assignments/"+W));
+ assert.equal(beds.upstreamRoute("nurse-assignments/"+W),"/api/v1/clinical/wards/"+W+"/nurse-assignments");
+ assert.ok(beds.policy("POST","nurse-assignment-end/"+W)&&!beds.policy("GET","nurse-assignment-end/"+W));
+ assert.equal(beds.upstreamRoute("nurse-assignment-end/"+W),"/api/v1/clinical/nurse-assignments/"+W+"/end");
+ assert.ok(!beds.policy("POST","my-shift-assignments"),"nobody posts to their own list");
+ const v=read("services/clinical-core/db/migration/V494__m04_nurse_shift_assignments.sql");
+ for(const t of ["nurse_shift_assignments","nurse_shift_assignment_ends"]){
+  assert.ok(v.includes(`ALTER TABLE public.${t} FORCE ROW LEVEL SECURITY;`),t);
+  assert.match(v,new RegExp(`CREATE TRIGGER ${t}_append_only BEFORE UPDATE OR DELETE ON public\.${t}`));
+ }
+ assert.ok(!/\bGRANT\b|CREATE POLICY/.test(v),"the migration is authority-free");
+ const r=read("services/clinical-core/db/runtime-authority/R494__m04_nurse_shift_assignments_runtime_scope.sql");
+ assert.ok(r.includes("assigned_by=NULLIF(current_setting('app.actor_id',true),'')::uuid")&&r.includes("ended_by=NULLIF(current_setting('app.actor_id',true),'')::uuid"));
+ assert.ok(r.includes("aggregate_type='nurse_shift_assignment' AND event_type IN ('nurse.shift_assigned','nurse.shift_assignment_ended')"));
+ assert.match(r,/GRANT SELECT, INSERT ON public\.nurse_shift_assignments, public\.nurse_shift_assignment_ends TO medicuria_clinical_runtime;/);
+ assert.ok(!/GRANT[^;]*(UPDATE|DELETE)/.test(r));
+ const java=read("services/clinical-core/src/main/java/org/medicuria/facility/NurseShiftAssignmentJdbc.java");
+ assert.ok(java.includes('MANAGE="nursing_assignment:manage"')&&java.includes("need(a,\"bed:read\",MANAGE)"));
+ assert.ok(read("services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java").includes("NurseShiftAssignmentHttpHandler.handles(u.getRawPath()),nurseAssignments)"));
+ const catalog=read("deploy/synthetic/init/pilot-roles.catalog").split("\n").find(l=>l.startsWith("wardmanager|clinical|"));
+ assert.ok(catalog.split("|")[3].split(",").includes("nursing_assignment:manage"),"the ward manager holds the assignment permission");
+ const wardnurse=read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>l.startsWith("wardnurse|")).join(",");
+ assert.ok(!wardnurse.includes("nursing_assignment:manage"),"a ward nurse does not assign nurses");
+});
+
+test("ward manager home: the assignment panel on the chosen ward, no identifiers in links, bedside-height controls",()=>{
+ const home=read("apps/web/components/dashboards/nurse/NurseDashboard.tsx");
+ assert.ok(home.includes("<NurseAssignmentsPanel key={currentWard.wardId} wardId={currentWard.wardId}"));
+ assert.match(home,/\{charge&&currentWard&&<Panel id="nurse-assignments"/);
+ const panel=read("apps/web/components/beds/NurseAssignmentsPanel.tsx");
+ assert.ok(panel.includes('bff<{assignments:Assignment[]}>("beds","GET","nurse-assignments/"+wardId)'));
+ assert.ok(panel.includes("idempotencyKey:commandId")&&panel.includes("useStaffDirectory()"));
+ assert.ok(!/href=|router\.push|location\.(assign|href)/.test(panel),"the panel navigates nowhere");
+ assert.ok(panel.includes('status===403?"denied"'),"without the permission a message, never the form");
+ const css=read("apps/web/components/beds/nurse-assignments.module.css");
+ assert.match(css,/\.endButton\{[^}]*min-block-size:var\(--control-height-bedside\)/);
+ assert.ok(!/box-shadow|text-overflow:ellipsis/.test(css));
 });

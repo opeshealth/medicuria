@@ -431,8 +431,10 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    }
    if(action!=="RECEIVE"&&!selected)throw new Error("select_a_case");
    setBusy(true);setNotice("");
-   const cmd=pendingCommand||uuidV4();
-   setPendingCommand(cmd);
+   // The kept command id belongs to one action on the same inputs; another action is another intent and gets its own id.
+   const kept=pendingCommand?.startsWith(action+"|")?pendingCommand.slice(action.length+1):null;
+   const cmd=kept||uuidV4();
+   setPendingCommand(action+"|"+cmd);
    let updated:CaseView;
    if(action==="RECEIVE"){
     updated=await request<CaseView>("cases",{decedentRef:data.decedentRef.trim(),
@@ -456,10 +458,14 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
     });
    }
    setForm({});setPendingCommand(null);
-   await load();
+   // The step is recorded once the service confirmed it; a failed re-read is reported on its own, so nobody repeats a recorded custody step.
    setSelectedId(updated.caseId);
    setNotice(say("The authorized transition was recorded. Confirm the new state and custody history.",
     "L'opération autorisée est enregistrée. Vérifiez le nouvel état et la chaîne de garde."));
+   try{await load();}catch{
+    setNotice(say("The authorized transition was recorded, but the list could not be refreshed. Refresh before any further step.",
+     "L'opération autorisée est enregistrée, mais la liste n'a pas pu être actualisée. Actualisez avant toute autre étape."));
+   }
   }catch(err){
    const code=err instanceof Error?err.message:"";
    const field=/^(?:required|invalid)_(.+)$/.exec(code)?.[1];

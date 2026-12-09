@@ -1,5 +1,5 @@
 "use client";
-import {uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
@@ -39,7 +39,10 @@ export function IdentityProofSettings({lang}:{lang:Locale}){
   setBusy(true);setNote("");
   try{
    const {version,changedAt:_,...values}=s;
-   const r=await bff("registry","POST","identity-proof-settings",{body:{commandId:uuidV4(),expectedVersion:version,...values,reasonCode:why}});
+   // One commandId per intent: a retry after a lost answer replays the original result instead of reporting a false "changed by someone else".
+   const plain={expectedVersion:version,...values,reasonCode:why},intent=requestIntent("POST","registry/identity-proof-settings",plain),commandId=clientIntents.id(intent);
+   const r=await bff("registry","POST","identity-proof-settings",{body:{commandId,...plain},idempotencyKey:commandId});
+   clientIntents.settle(intent,r.status);
    if(r.ok){setWhy("");await load();setNote(t.saved);}
    else if(r.error==="stale_revision"){await load();setNote(t.stale);}
    else setNote(r.error==="invalid_settings"?t.invalid:t.refused+serverMessage(r.error,lang));

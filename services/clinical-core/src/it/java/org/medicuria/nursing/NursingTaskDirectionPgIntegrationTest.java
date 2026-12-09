@@ -1,0 +1,99 @@
+package org.medicuria.nursing;
+
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.medicuria.nursing.NursingFixture.refused;
+
+/**
+ * V496/V497 (+ R496/R497) on a REAL PostgreSQL 18.6 as the restricted runtime role, synthetic data only: the head of department or an
+ * administrator directs tasks to a named nurse (patient or ward level, instructions, due, priority), the nurse accepts and records the
+ * outcome, the assigner reads the status; a handover moves the sender's open tasks to the receiving nurse on acknowledgement.
+ */
+final class NursingTaskDirectionPgIntegrationTest {
+ private static void ready(){org.junit.jupiter.api.Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));}
+ private static NursingFixture fixture()throws java.sql.SQLException{ready();return new NursingFixture();}
+ private static final Set<String> HEAD=Set.of("bed:read","nursing_task:read","nursing_task:create","nursing_task:assign");
+ private static final Set<String> ADMIN=Set.of("bed:read","nursing_task:ward_assign");
+ private static final Set<String> NURSE=Set.of("bed:read","nursing_task:read","nursing_task:perform","nursing_handover:read","nursing_handover:submit","nursing_handover:acknowledge");
+ private static NursingHandoverJdbc.Sbar sbar(){return new NursingHandoverJdbc.Sbar("synthetic situation","synthetic background","synthetic assessment","synthetic recommendation");}
+
+ @Test void theHeadOfDepartmentAssignsThenTheNurseAcceptsAndRecordsTheOutcome()throws Exception{
+  var f=fixture();var st=f.admitted();var head=f.who(HEAD);var nurse=f.who(NURSE);var other=f.who(NURSE);
+  f.shifts.put(nurse.actorId());f.shifts.put(other.actorId());
+  f.activate("DIR-1",60,false,false,null);
+  UUID cmd=UUID.randomUUID();
+  var in=new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("DIR-1"),"synthetic task","URGENT",f.now.plusSeconds(900),null,"synthetic instructions",nurse.actorId());
+  var r=f.tasks(head).create(head,cmd,in,f.now);
+  assertEquals("ASSIGNED",r.status());assertEquals(2L,r.version());
+  assertTrue(f.tasks(head).create(head,cmd,in,f.now).replayed(),"one command id per intent: a retry is a replay");
+  var mine=f.tasks(nurse).worklist(nurse,"open",null,null,nurse.actorId(),null,50);
+  @SuppressWarnings("unchecked") var rows=(List<Map<String,Object>>)mine.get("tasks");
+  assertEquals(1,rows.size());assertEquals("synthetic instructions",rows.get(0).get("instructions"));assertNull(rows.get(0).get("acceptedBy"));
+  // only the assignee accepts, once
+  refused("not_assignee",()->f.tasks(other).accept(other,UUID.randomUUID(),r.taskId(),2,f.now));
+  UUID acc=UUID.randomUUID();
+  assertEquals(3L,f.tasks(nurse).accept(nurse,acc,r.taskId(),2,f.now).version());
+  assertTrue(f.tasks(nurse).accept(nurse,acc,r.taskId(),2,f.now).replayed());
+  refused("already_accepted",()->f.tasks(nurse).accept(nurse,UUID.randomUUID(),r.taskId(),3,f.now));
+  // the assigner sees the status of what they assigned
+  @SuppressWarnings("unchecked") var by=(List<Map<String,Object>>)f.tasks(head).assignedByMe(head,null,50).get("tasks");
+  assertEquals(1,by.size());assertEquals(nurse.actorId().toString(),by.get(0).get("acceptedBy"));assertEquals(head.actorId().toString(),by.get(0).get("assignedBy"));
+  // reassigning to another nurse clears the acceptance
+  assertEquals(4L,f.tasks(head).assign(head,UUID.randomUUID(),r.taskId(),other.actorId(),3,f.now).version());
+  assertNull(f.tasks(head).get(head,r.taskId()).get("acceptedBy"));
+  f.tasks(other).accept(other,UUID.randomUUID(),r.taskId(),4,f.now);
+  assertEquals("NOT_DONE",f.tasks(other).notDone(other,UUID.randomUUID(),r.taskId(),5,"PATIENT_DECLINED",null,f.now).status());
+  @SuppressWarnings("unchecked") var after=(List<Map<String,Object>>)f.tasks(head).assignedByMe(head,null,50).get("tasks");
+  assertEquals("NOT_DONE",after.get(0).get("status"));assertEquals("PATIENT_DECLINED",after.get(0).get("exceptionReasonCode"));
+  assertEquals(2L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_task.accepted'",r.taskId()));
+  assertEquals(2L,f.count("SELECT count(*) FROM nursing_task_events WHERE task_id=? AND event_type='ACCEPTED'",r.taskId()));
+  assertEquals(2L,f.count("SELECT count(*) FROM nursing_audit_chain WHERE aggregate_id=? AND operation='nursing_task.accepted'",r.taskId()));
+  // a nurse without assign cannot direct a task; the head cannot assign someone off shift (fail closed)
+  refused("permission_denied",()->f.tasks(nurse).create(nurse,UUID.randomUUID(),in,f.now));
+  var offShift=f.who(NURSE);
+  refused("assignee_not_on_shift",()->f.tasks(head).create(head,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("DIR-1"),"synthetic","ROUTINE",f.now.plusSeconds(60),null,null,offShift.actorId()),f.now));
+  assertEquals(0L,f.count("SELECT count(*) FROM nursing_tasks WHERE task_id<>? AND encounter_id=?",r.taskId(),st.encounter()),"a refused assignment leaves no half-made task");
+ }
+
+ @Test void anAdministratorDirectsWardTasksOnlyWithoutPatientData()throws Exception{
+  var f=fixture();var st=f.admitted();var admin=f.who(ADMIN);var nurse=f.who(NURSE);f.shifts.put(nurse.actorId());
+  f.activate("WARD-1",0,false,false,null);
+  var ward=new NursingTaskJdbc.Create(null,null,null,f.cat("WARD-1"),"synthetic ward task","ROUTINE",f.now.plusSeconds(600),st.ward(),"synthetic instructions",nurse.actorId());
+  var r=f.tasks(admin).create(admin,UUID.randomUUID(),ward,f.now);
+  assertEquals("ASSIGNED",r.status());
+  // the ward list holds both the stays' tasks and the ward-level tasks
+  @SuppressWarnings("unchecked") var wl=(List<Map<String,Object>>)f.tasks(nurse).worklist(nurse,"open",st.ward(),null,null,null,50).get("tasks");
+  assertTrue(wl.stream().anyMatch(t->r.taskId().toString().equals(t.get("taskId"))&&t.get("patientId")==null));
+  // a ward-task director never reaches patient tasks, task lists or unknown wards
+  refused("permission_denied",()->f.tasks(admin).create(admin,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("WARD-1"),"synthetic","ROUTINE",f.now.plusSeconds(60)),f.now));
+  refused("permission_denied",()->f.tasks(admin).worklist(admin,"open",st.ward(),null,null,null,50));
+  refused("invalid_ward",()->f.tasks(admin).create(admin,UUID.randomUUID(),new NursingTaskJdbc.Create(null,null,null,f.cat("WARD-1"),"synthetic","ROUTINE",f.now.plusSeconds(60),UUID.randomUUID(),null,null),f.now));
+  refused("invalid_task",()->f.tasks(admin).create(admin,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),null,null,f.cat("WARD-1"),"synthetic","ROUTINE",f.now.plusSeconds(60),st.ward(),null,null),f.now));
+  assertEquals(1,((List<?>)f.tasks(admin).assignedByMe(admin,null,50).get("tasks")).size());
+  // the database refuses a task with neither patient nor ward, and changing a ward task's definition
+  var e=assertThrows(java.sql.SQLException.class,()->f.execAdmin("UPDATE nursing_tasks SET instructions='changed',version=version+1 WHERE task_id=?",r.taskId()));
+  assertEquals("23514",e.getSQLState());
+ }
+
+ @Test void acknowledgingAHandoverMovesTheSendersOpenTasksToTheReceiver()throws Exception{
+  var f=fixture();var st=f.admitted();var head=f.who(HEAD);var sender=f.who(NURSE);var receiver=f.who(NURSE);var third=f.who(NURSE);
+  f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());f.shifts.put(third.actorId());
+  f.activate("HO-MOVE",60,false,false,null);
+  var mineT=f.tasks(head).create(head,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("HO-MOVE"),"synthetic","ROUTINE",f.now.plusSeconds(600),null,null,sender.actorId()),f.now);
+  var otherT=f.tasks(head).create(head,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("HO-MOVE"),"synthetic","ROUTINE",f.now.plusSeconds(600),null,null,third.actorId()),f.now);
+  var h=f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(mineT.taskId(),otherT.taskId()),List.of(),f.now);
+  refused("invalid_dose_reference",()->f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),List.of(UUID.randomUUID()),f.now));
+  UUID ack=UUID.randomUUID();
+  var done=f.handovers(receiver).acknowledge(receiver,ack,h.handoverId(),f.now);
+  assertEquals(List.of(mineT.taskId().toString()),done.transferredTaskIds(),"only the sender's open task moves");
+  assertEquals(done.transferredTaskIds(),f.handovers(receiver).acknowledge(receiver,ack,h.handoverId(),f.now).transferredTaskIds(),"a replay reports the same move");
+  var moved=f.tasks(head).get(head,mineT.taskId());
+  assertEquals(receiver.actorId().toString(),moved.get("assignedTo"));assertEquals(receiver.actorId().toString(),moved.get("acceptedBy"));assertEquals(h.handoverId().toString(),moved.get("handoverId"));
+  assertEquals(head.actorId().toString(),moved.get("assignedBy"),"the assigner keeps seeing the task");
+  assertEquals(third.actorId().toString(),f.tasks(head).get(head,otherT.taskId()).get("assignedTo"));
+  assertEquals(1L,f.count("SELECT count(*) FROM nursing_task_events WHERE task_id=? AND event_type='HANDED_OVER'",mineT.taskId()));
+  assertEquals(1L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_task.handed_over'",mineT.taskId()));
+  assertEquals(List.of(mineT.taskId().toString()),f.handovers(receiver).get(receiver,h.handoverId()).get("transferredTaskIds"));
+ }
+}

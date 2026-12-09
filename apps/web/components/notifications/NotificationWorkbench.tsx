@@ -119,12 +119,14 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(r.ok)setReceipts(r.data);
   setUnread({attempts:a.ok?undefined:{status:a.status,code:a.error},receipts:r.ok?undefined:{status:r.status,code:r.error}});
  };
- const run=async<T,>(method:"POST"|"PUT",path:string,body?:unknown,after?:(d:T)=>string)=>{
-  if(busy)return;setBusy(true);setNotice("");
+ // Resolves true only when the service confirmed the action, so a refused schedule or redrive keeps what the person typed.
+ const run=async<T,>(method:"POST"|"PUT",path:string,body?:unknown,after?:(d:T)=>string):Promise<boolean>=>{
+  if(busy)return false;setBusy(true);setNotice("");
   try{
    const r=await api<T>(method,path,body);
-   if(!r.ok){setNotice(t.refused+serverMessage(r.error,lang));return;}
+   if(!r.ok){setNotice(t.refused+serverMessage(r.error,lang));return false;}
    setNotice(after?after(r.data):t.ok);if(screen!=="M37-S03")await load();if(sel)await pick(sel);
+   return true;
   }finally{setBusy(false);}
  };
  const scheduleIt=async()=>{
@@ -133,7 +135,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(!when||Number.isNaN(d.getTime())||d.getTime()<=now||d.getTime()>now+SCHEDULE_MAX_DAYS*86400000){setNotice(t.scheduleInvalid);return;}
   const ok=await ask({title:t.schedule,message:t.scheduleConfirm+showTime(d)+"?",confirmLabel:t.schedule,tone:"primary"});
   if(!ok)return;
-  void run("POST","connectors/M37/"+sel.item_id+"/schedule",{at:d.toISOString()}).then(()=>setWhen(""));
+  void run("POST","connectors/M37/"+sel.item_id+"/schedule",{at:d.toISOString()}).then(ok=>{if(ok)setWhen("");});
  };
  const ack=()=>{if(!sel){setNotice(t.noSelection);return;}void run("POST","connectors/M37/"+sel.item_id+"/acknowledge");};
  const ackSelected=async()=>{
@@ -176,7 +178,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   const why=reason.trim();if(why.length<8||why.length>200){setNotice(t.invalid);return;}
   const ok=await ask({title:t.redrive,message:t.confirmRedrive,confirmLabel:t.redrive,tone:"danger"});
   if(!ok)return;
-  void run("POST","connectors/M37/"+sel.item_id+"/redrive",{reason:why}).then(()=>setReason(""));
+  void run("POST","connectors/M37/"+sel.item_id+"/redrive",{reason:why}).then(ok=>{if(ok)setReason("");});
  };
  const label=(s:string)=>stateWord(lang,s);
  const shown=rows;

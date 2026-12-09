@@ -8,17 +8,21 @@ const GET_ROUTES=[
  "policies","care-plans-to-review",
  "encounters/"+U+"/care-plans","care-plans/"+U,
  "wards/"+U+"/tasks","encounters/"+U+"/tasks","my-tasks","tasks-to-verify","tasks/"+U,
+ // V496: the tasks the caller assigned (head of department / administrator status view)
+ "tasks-assigned-by-me",
  "encounters/"+U+"/handovers","my-handovers","handovers/"+U
 ];
 const POST_ROUTES=[
  "policies","policies/"+U+"/review","policies/"+U+"/retire",
  "encounters/"+U+"/care-plans","care-plans/"+U+"/draft-revision","care-plans/"+U+"/publish","care-plans/"+U+"/revisions","care-plans/"+U+"/revisions/[1-9][0-9]{0,5}/decision","care-plans/"+U+"/close",
- "encounters/"+U+"/tasks","tasks/escalation-sweep","tasks/"+U+"/(?:assign|perform|not-done|verify|cancel)",
+ "encounters/"+U+"/tasks","tasks/escalation-sweep","tasks/"+U+"/(?:assign|accept|perform|not-done|verify|cancel)",
+ // V496: a ward-level task directed by the head of department or an administrator
+ "wards/"+U+"/tasks",
  "encounters/"+U+"/handovers","handovers/"+U+"/(?:acknowledge|reject|withdraw)"
 ];
 const compile=(list:string[])=>list.map(x=>new RegExp("^"+x+"$","i"));
 const GET_RE=compile(GET_ROUTES),POST_RE=compile(POST_ROUTES);
-const PAGED=[/^wards\/[^/]+\/tasks$/i,/^encounters\/[^/]+\/tasks$/i,/^my-tasks$/i,/^tasks-to-verify$/i];
+const PAGED=[/^wards\/[^/]+\/tasks$/i,/^encounters\/[^/]+\/tasks$/i,/^my-tasks$/i,/^tasks-to-verify$/i,/^tasks-assigned-by-me$/i];
 
 /** The module gate, evaluated by the BFF before anything else. Both the flag and a well-formed authorization reference are required. */
 export function moduleAuthorized(env:Record<string,string|undefined>):boolean{

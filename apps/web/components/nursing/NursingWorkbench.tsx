@@ -21,6 +21,9 @@ import actions from "../shared-pickers/actions.module.css";
 import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleCheck,Eraser,FilePen,FileText,Inbox,Pencil,Pill,Plus,Printer,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
 import {NursingTaskRules} from "./NursingTaskRules";
+import {TaskAssignment} from "./TaskAssignment";
+import {MyNursingTasks} from "./MyNursingTasks";
+import {HandoverCarryOver,HandoverCarryOverSummary,type CarryOverSelection} from "./HandoverCarryOver";
 import {NURSING_REASONS,isNursingReason,type ReasonContext} from "../../lib/nursing/reason-codes";
 /**
  * M10 nursing screens M10-S01..S05 on the EXISTING canonical routes (GATED BUILD, Issue #71: disabled by default, fail closed).
@@ -223,6 +226,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const [focusHandoverId,setFocusHandoverId]=useState("");
  const [changingStay,setChangingStay]=useState(false);
  const [hoChecks,setHoChecks]=useState({allergies:false,mar:false,vitals:false,tasks:false});
+ // V497: the open tasks and due doses the sender carries over to the receiving nurse (HandoverCarryOver).
+ const [carry,setCarry]=useState<CarryOverSelection>({outstandingTaskIds:[],dueDoseIds:[]});
  const pending=useRef<Record<string,string>>({});
  /** A command id is kept until the action succeeds, so a retry after a lost response is an idempotent replay, not a second action. */
  const commandId=(key:string)=>(pending.current[key]??=uuidV4());
@@ -408,6 +413,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     </>}
    </>}
    </TabPanel>
+   <TaskAssignment initialWard={f.ward}/>
   </div>}
 
   {view==="M10-S02"&&!locked&&<div className={styles.panel}>
@@ -452,6 +458,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   </div>}
 
   {view==="M10-S03"&&!locked&&<div className={styles.panel}>
+   <section className={styles.mineTasks} aria-label={t.mine} data-nursing-my-tasks><MyNursingTasks heading={false}/></section>
    <form className="form-stack" noValidate onSubmit={noSubmit}>
     <FormSection legend={t.task}>
      <Field lang={lang} label={t.chooseTask} required><select disabled={dirty} id="nw-task" value={f.task} onChange={e=>{const row=taskOptions.find(r=>r.taskId===e.target.value);if(row)openContext(row,"M10-S03");else if(!e.target.value)set("task")("");}}>
@@ -491,7 +498,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     const hPat=str(h.patientId),hEnc=str(h.encounterId);
     return <li className={styles.revision} key={str(h.handoverId)} data-focused={focused||undefined}>
      <h3><Inbox aria-hidden="true"/> {patientName(h.patientId)}</h3>
-     <p>{t.submittedAt} {when(h.submittedAt)}{Array.isArray(h.outstandingTaskIds)&&h.outstandingTaskIds.length>0?` · ${h.outstandingTaskIds.length} ${t.openTasks.toLowerCase()}`:""}</p>
+     <p>{t.submittedAt} {when(h.submittedAt)}</p>
+     <HandoverCarryOverSummary handover={h}/>
      {sbar(h)}
      <div className={styles.actions}>
       <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.acknowledge,h.patientId,()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{}))}><Check aria-hidden="true"/>{t.acknowledge}</button>
@@ -502,7 +510,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     </li>;
    })}</ul>)}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!handoverReady)return;
-     void sure(t.submit,f.patient,()=>void act("ho-submit","encounters/"+f.encounter.toLowerCase()+"/handovers",{patientId:f.patient.toLowerCase(),receiverId:f.receiver.toLowerCase(),situation:f.situation.trim(),background:f.background.trim(),assessment:f.assessment.trim(),recommendation:f.recommendation.trim(),outstandingTaskIds:f.outstanding.split(",").filter(ok)},
+     void sure(t.submit,f.patient,()=>void act("ho-submit","encounters/"+f.encounter.toLowerCase()+"/handovers",{patientId:f.patient.toLowerCase(),receiverId:f.receiver.toLowerCase(),situation:f.situation.trim(),background:f.background.trim(),assessment:f.assessment.trim(),recommendation:f.recommendation.trim(),outstandingTaskIds:carry.outstandingTaskIds,dueDoseIds:carry.dueDoseIds},
       async()=>{baseline.current=JSON.stringify(draftKeys.map(()=>""));setHoChecks({allergies:false,mar:false,vitals:false,tasks:false});setF(previous=>({...previous,situation:"",background:"",assessment:"",recommendation:"",outstanding:"",receiver:"",reason:""}));}));}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.patient} columns={2}>
@@ -539,27 +547,14 @@ export function NursingWorkbench({screen}:{screen:Screen}){
       <span>{Object.values(hoChecks).filter(Boolean).length} / 4</span>
      </div>
      <div className={styles.hoCheckGrid}>
-      <label className={styles.check}><input type="checkbox" checked={hoChecks.allergies} onChange={e=>setHoChecks(c=>({...c,allergies:e.target.checked}))}/><span>{lang==="fr"?"Allergies et bracelet patient vérifiés":"Patient ID & allergies verified"}</span></label>
-      <label className={styles.check}><input type="checkbox" checked={hoChecks.mar} onChange={e=>setHoChecks(c=>({...c,mar:e.target.checked}))}/><span>{lang==="fr"?"Doses MAR 24 h dues / en retard vérifiées":"24-Hr MAR due / overdue doses reviewed"}</span></label>
-      <label className={styles.check}><input type="checkbox" checked={hoChecks.vitals} onChange={e=>setHoChecks(c=>({...c,vitals:e.target.checked}))}/><span>{lang==="fr"?"Dernières constantes & NEWS2 vérifiés":"Latest bedside vitals & NEWS2 reviewed"}</span></label>
-      <label className={styles.check}><input type="checkbox" checked={hoChecks.tasks} onChange={e=>setHoChecks(c=>({...c,tasks:e.target.checked}))}/><span>{lang==="fr"?"Tâches en cours jointes à la relève":"Outstanding care tasks attached"}</span></label>
+      <label className={styles.check} htmlFor="nw-hocheck-allergies"><input id="nw-hocheck-allergies" type="checkbox" checked={hoChecks.allergies} onChange={e=>setHoChecks(c=>({...c,allergies:e.target.checked}))}/><span>{lang==="fr"?"Allergies et bracelet patient vérifiés":"Patient ID & allergies verified"}</span></label>
+      <label className={styles.check} htmlFor="nw-hocheck-mar"><input id="nw-hocheck-mar" type="checkbox" checked={hoChecks.mar} onChange={e=>setHoChecks(c=>({...c,mar:e.target.checked}))}/><span>{lang==="fr"?"Doses MAR 24 h dues / en retard vérifiées":"24-Hr MAR due / overdue doses reviewed"}</span></label>
+      <label className={styles.check} htmlFor="nw-hocheck-vitals"><input id="nw-hocheck-vitals" type="checkbox" checked={hoChecks.vitals} onChange={e=>setHoChecks(c=>({...c,vitals:e.target.checked}))}/><span>{lang==="fr"?"Dernières constantes & NEWS2 vérifiés":"Latest bedside vitals & NEWS2 reviewed"}</span></label>
+      <label className={styles.check} htmlFor="nw-hocheck-tasks"><input id="nw-hocheck-tasks" type="checkbox" checked={hoChecks.tasks} onChange={e=>setHoChecks(c=>({...c,tasks:e.target.checked}))}/><span>{lang==="fr"?"Tâches en cours jointes à la relève":"Outstanding care tasks attached"}</span></label>
      </div>
     </div>
-    {f.encounter?<FormSection legend={t.openTasks}>
-     {side(stayTasks,t.noOpenTasks,rows=>{const open=rows.filter(r=>r.status==="PLANNED"||r.status==="ASSIGNED"),chosen=f.outstanding.split(",").filter(Boolean);return !open.length?<p role="status">{t.noOpenTasks}</p>:<>
-      <div className={styles.actions}>
-       <button type="button" className={actions.secondary} onClick={()=>{
-        const allIds=open.map(r=>str(r.taskId)).filter(Boolean);
-        set("outstanding")(allIds.join(","));
-        if(!f.recommendation.trim()){
-         const summary=open.map(r=>`- ${str(r.categoryDisplay)}: ${str(r.description)} (${when(r.dueAt)})`).join("\n").slice(0,950);
-         set("recommendation")(summary);
-        }
-       }}><ClipboardCheck aria-hidden="true"/>{lang==="fr"?"Joindre toutes les tâches ouvertes au SBAR":"Attach all open tasks to SBAR"}</button>
-      </div>
-      {open.map(r=>{const id=str(r.taskId);return <label className={styles.check} key={id} htmlFor={"nw-out-"+id}><input id={"nw-out-"+id} type="checkbox" checked={chosen.includes(id)} onChange={e=>set("outstanding")((e.target.checked?[...chosen,id]:chosen.filter(x=>x!==id)).join(","))}/><span>{str(r.categoryDisplay)} · {str(r.description)} · {when(r.dueAt)}</span></label>;})}
-     </>;})}
-    </FormSection>:null}
+    {/* V497: the open tasks and due doses carried over to the receiver replace the old outstanding-task checkboxes (one picker, not two). */}
+    {ok(f.encounter)&&ok(f.patient)&&<HandoverCarryOver key={f.encounter} encounterId={f.encounter} patientId={f.patient} onChange={sel=>setCarry(sel)}/>}
     <FormActions primary={t.submit} icon={<Send aria-hidden="true"/>} primaryClassName={styles.primaryAction} busy={busy} disabled={!handoverReady}/>
     <FormSection legend={t.reject+" / "+t.withdraw}>{reasonField("handover")}</FormSection>
    </form>

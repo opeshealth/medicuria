@@ -26,6 +26,7 @@ public final class TriageQueueService {
     if(!payment.cleared())throw new TriageRoutineCallRefused(switch(payment.state()){
      case "UNAVAILABLE"->TriageRoutineCallRefused.UNAVAILABLE;
      case "POLICY_NOT_CONFIGURED"->POLICY_NOT_CONFIGURED;
+     case "FEE_NOT_CONFIGURED"->TriageRoutineCallRefused.FEE_NOT_CONFIGURED;
      default->TriageRoutineCallRefused.NOT_CLEARED;});
     record(d,q,payment.state(),payment.reference());
    }

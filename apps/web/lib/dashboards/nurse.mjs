@@ -31,6 +31,8 @@ export const SOURCES=Object.freeze({
  rosters:{module:"M24",url:"/api/hr/proxy/rosters?status=PUBLISHED&size=25"},
  // Patients at the consultation points this nurse is assigned to (consultation_point_staff, filtered by the server to the signed-in clinician).
  consultQueue:{module:"M03",url:"/api/clinical/triage/consultation/queue"},
+ // V494: the beds (or whole wards) the ward manager assigned to this nurse for the running shift, with the patient in each bed now.
+ myAssignments:{module:"M04",url:"/api/beds/proxy/my-shift-assignments"},
  // Patients waiting for triage in this facility.
  triageQueue:{module:"M03",url:"/api/clinical/triage/facility-queue?view=FACILITY_QUEUE"},
 });
@@ -45,7 +47,7 @@ export const PANEL_ROWS=8;
 
 /** Which sources this home reads. The charge view adds bed capacity and staffing. */
 export function sourcesFor(area){
- const base=["occupancy","throughput","encounters","doses","myTasks","verify","handovers","observations","duty","consultQueue","triageQueue"];
+ const base=["occupancy","throughput","encounters","doses","myTasks","verify","handovers","observations","duty","consultQueue","triageQueue","myAssignments"];
  return isChargeView(area)?[...base,"census","rosters"]:base;
 }
 const navigable=s=>s==="available"||s==="check";
@@ -60,6 +62,7 @@ const pick=(o,...keys)=>{for(const k of keys)if(o[k]!==undefined&&o[k]!==null)re
 
 // ---------------------------------------------------------------- parsers: body -> rows, or null when the body is not recognisable
 export const PARSERS=Object.freeze({
+ myAssignments:b=>isObj(b)&&Array.isArray(b.patients)?b.patients.filter(x=>isObj(x)&&validId(x.patientId)&&validId(x.encounterId)&&validId(x.assignmentId)).map(x=>({assignmentId:x.assignmentId.toLowerCase(),wardId:validId(x.wardId)?x.wardId.toLowerCase():null,ward:str(x.ward)??"",bedId:validId(x.bedId)?x.bedId.toLowerCase():null,bed:str(x.bed),patientId:x.patientId.toLowerCase(),encounterId:x.encounterId.toLowerCase()})):null,
  consultQueue:b=>isObj(b)&&Array.isArray(b.entries)?b.entries.filter(x=>isObj(x)&&validId(x.entryId)&&validId(x.patientId)).map(x=>({entryId:x.entryId.toLowerCase(),patientId:x.patientId.toLowerCase(),encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,pointNameEn:str(x.pointNameEn)??"",pointNameFr:str(x.pointNameFr)??"",state:str(x.state)??""})):null,
  triageQueue:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.caseId)&&validId(x.patientId)).map(x=>({caseId:x.caseId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:str(x.stage)??"",arrivedAt:time(x.arrivedAt),emergency:x.emergency===true})):null,
  occupancy:b=>isObj(b)&&Array.isArray(b.wards)?b.wards.filter(w=>isObj(w)&&validId(w.wardId)).map(w=>({wardId:w.wardId.toLowerCase(),ward:str(w.ward)??"",wardNumber:str(w.wardNumber)??"",name:str(w.name)??"",specialty:str(w.specialty)??"",floor:str(w.floor)??"",wing:str(w.wing)??"",roundingHours:int(w.roundingHours)>0?int(w.roundingHours):null,bedsInService:int(w.bedsInService)??0,bedsOutOfService:int(w.bedsOutOfService)??0,occupied:int(w.occupied)??0,free:int(w.free)??0})):null,
@@ -178,14 +181,16 @@ export function pickMostUrgent(rows,options={}){
 export const criticalPatients=alerts=>new Set((alerts??[]).filter(a=>!a.resolved&&a.kind==="CRITICAL"&&a.patientId).map(a=>a.patientId));
 
 /**
- * "My patients": only patients the server says are this nurse's, from stored assignments: nursing tasks assigned to the nurse (my-tasks),
+ * "My patients": only patients the server says are this nurse's, from stored assignments: the beds the ward manager assigned to the nurse for
+ * the running shift (V494, the patient in the bed now), nursing tasks assigned to the nurse (my-tasks),
  * handovers addressed to the nurse and not yet acknowledged (my-handovers), and the queue of the consultation points the nurse is assigned to.
  * Nothing is inferred from the ward chosen on this page. Returns one row per patient with the reasons, most pressing first.
  * place: patientId -> {bed, encounterId} from the ward board, when the patient is in a bed of the chosen ward.
  */
-export function myPatients({tasks=[],handovers=[],consult=[],place=new Map()}={}){
+export function myPatients({tasks=[],handovers=[],consult=[],assigned=[],place=new Map()}={}){
  const rows=new Map();
- const row=(pid,enc)=>{let r=rows.get(pid);if(!r){r={patientId:pid,encounterId:enc??place.get(pid)?.encounterId??null,bed:place.get(pid)?.bed??null,reasons:[],tasks:0,overdue:0,handovers:0,point:null,emergency:false};rows.set(pid,r);}if(!r.encounterId&&enc)r.encounterId=enc;return r;};
+ const row=(pid,enc)=>{let r=rows.get(pid);if(!r){r={patientId:pid,encounterId:enc??place.get(pid)?.encounterId??null,bed:place.get(pid)?.bed??null,reasons:[],tasks:0,overdue:0,handovers:0,point:null,emergency:false,ward:null};rows.set(pid,r);}if(!r.encounterId&&enc)r.encounterId=enc;return r;};
+ for(const x of assigned??[]){if(!validId(x.patientId))continue;const r=row(x.patientId,x.encounterId);if(x.bed&&!r.bed)r.bed=x.bed;if(x.ward&&!r.ward)r.ward=x.ward;if(!r.reasons.includes("assigned"))r.reasons.push("assigned");}
  for(const t of tasks??[]){if(!validId(t.patientId))continue;const r=row(t.patientId,t.encounterId);r.tasks++;if(t.overdue)r.overdue++;if(!r.reasons.includes("task"))r.reasons.push("task");}
  for(const h of handovers??[]){if(!validId(h.patientId)||h.status!=="SUBMITTED")continue;const r=row(h.patientId,h.encounterId);r.handovers++;if(!r.reasons.includes("handover"))r.reasons.push("handover");}
  for(const e of consult??[]){if(!validId(e.patientId))continue;const r=row(e.patientId,e.encounterId);r.point=e;if(!r.reasons.includes("point"))r.reasons.push("point");}
@@ -217,9 +222,9 @@ export function attentionPatients({board=[],doses=[],observations=[],tasks=[],ha
 export const needCounts=rows=>Object.fromEntries(NEEDS.map(n=>[n,(rows??[]).filter(r=>r.needs.includes(n)).length]));
 export const NEED_TEXT=Object.freeze({
  en:{doseOverdue:"Dose overdue",doseDue:"Dose due",vitalsDue:"Round or vitals due",news2:"NEWS2 or observation alert",taskDue:"Task overdue",triage:"Waiting for triage",handover:"Handover pending",admission:"Admitted today",discharge:"Discharge planned",
-  task:"Task assigned to you",point:"At your consultation point",all:"All"},
+  assigned:"Your bed this shift",task:"Task assigned to you",point:"At your consultation point",all:"All"},
  fr:{doseOverdue:"Dose en retard",doseDue:"Dose prévue",vitalsDue:"Tournée ou constantes dues",news2:"Alerte NEWS2 ou d’observation",taskDue:"Tâche en retard",triage:"En attente de triage",handover:"Transmission en attente",admission:"Admis aujourd’hui",discharge:"Sortie prévue",
-  task:"Tâche qui vous est attribuée",point:"À votre point de consultation",all:"Tous"},
+  assigned:"Votre lit pour ce poste",task:"Tâche qui vous est attribuée",point:"À votre point de consultation",all:"Tous"},
 });
 
 /** Admissions, discharges and planned movements in the caller's encounter scope, from the first page of the worklist. */

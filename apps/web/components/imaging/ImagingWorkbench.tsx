@@ -15,7 +15,7 @@ import {useSearchParams} from "next/navigation";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import type {FormEvent,MouseEvent as ReactMouseEvent,ReactNode} from "react";
-import {Badge,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,confirmAccessible,useConfirmDialog} from "../dashboards/kit";
+import {Badge,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,confirmAccessible,InFrontDialog,useInFrontAwareConfirm} from "../dashboards/kit";
 import type {Column,StateProps,TabItem,Tone} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {setEncounterContext} from "../encounters/encounter-context";
@@ -34,7 +34,7 @@ import {recordPath} from "../record-detail/detail-routes.mjs";
 import {imagingPrintPath} from "../../lib/imaging/print";
 import {protocolQuestions} from "../../lib/imaging/screening";
 import styles from "./imaging.module.css";
-import {CalendarPlus,Check,CheckCheck,ClipboardCheck,ExternalLink,FilePen,FileText,FolderOpen,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,X} from "lucide-react";
+import {CalendarPlus,ScanLine,Check,CheckCheck,ClipboardCheck,ExternalLink,FilePen,FileText,FolderOpen,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true};
 /** M12 imaging and radiology workflow screens S01-S07 on the canonical /workforce/clinical/M12-S0x routes (GATED BUILD, Issue #71).
  * Dark by default: the BFF answers 503 module_not_authorized until the module flag and authorization reference are configured, and 503 cell_not_integrated until a trusted cell exists.
@@ -166,7 +166,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const settingsView=screen==="M12-S05"&&address?.get("view")==="settings";
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t:Text=dict[lang];
- const {ask,dialog}=useConfirmDialog(lang);
+ // Questions asked while a record is open use that dialog's own bar (no stacked modal).
+ const {ask,dialog,bridge}=useInFrontAwareConfirm(lang);
  const staffList=useStaffNames();
  const [f,setF]=useState(initialForm);
  const [rows,setRows]=useState<Row[]|null>(null),[queue,setQueue]=useState<VerifyRow[]|null>(null),[results,setResults]=useState<ResultRow[]|null>(null);
@@ -348,7 +349,10 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const launch=async()=>{
   if(!detail||pending.current)return;pending.current=true;const generation=scopeEpoch.current,requested=detail.requestId;setBusy(true);setNotice("");
   try{
-   const r=await imaging<ViewerAnswer>("POST","requests/"+detail.requestId+"/viewer-launch",{commandId:uuidV4()});
+   // One launch command per study until a definite answer: a retry after a lost answer reuses it, so one launch is issued.
+   const key="viewer-launch "+requested,commandId=commands.current[key]??=uuidV4();
+   const r=await imaging<ViewerAnswer>("POST","requests/"+requested+"/viewer-launch",{commandId});
+   if(r.ok||(r.status>0&&r.status<500))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current||selected.current!==requested)return;
    if(!r.ok){if(!gate(r.status,r.error))setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:t.denied+serverMessage(r.error,lang));return;}
    setViewer(r.data);
@@ -453,6 +457,14 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <Link href={screenPath("M05-S02")} onClick={handoff}><FileText {...I}/>{t.note}</Link></div></Panel>;
  })():null;
  const closeButton=<button type="button" className={secondary} onClick={closeDetail}><X {...I}/>{t.close}</button>;
+ // An opened request, booking, acquisition, study or report is shown in front of its list (a full-screen sheet on a phone).
+ const sheet=(node:ReactNode,onClose:()=>void,about:{patientId?:string;procedureDisplay?:string;accessionNumber:string}|null)=>
+  <InFrontDialog open={Boolean(node)} onClose={onClose} lang={lang} busy={busy} size="wide" icon={ScanLine}
+   title={about?studyName(about):t.study} description={about?who(about.patientId):undefined}>
+   {bridge}
+   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+   {node}
+  </InFrontDialog>;
  const reasonField=(id:string,label:string,form:string,required:boolean)=><Field label={label} lang={lang} required={required} hint={t.reasonHint} error={need(form,reasonOk)}><input id={id} value={f.reasonText} maxLength={64} autoComplete="off" onChange={e=>set("reasonText")(e.target.value)}/></Field>;
  const verifying=detail&&queue?.find(v=>v.requestId===detail.requestId);
  const underReview=screen==="M12-S02"&&detail&&rows?.find(r=>r.requestId===detail.requestId);
@@ -483,12 +495,12 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {screen==="M12-S01"&&activeTab==="results"&&<TabPanel idPrefix="im-list" tabKey="results" active><Panel title={t.resultsTab} description={t.resultsNote}>
    {!results?<StateMessage {...unread("results")}/>:!otherResults.length?<StateMessage kind="empty" message={t.nothingWaiting}/>:<ul className={styles.list}>{otherResults.map(resultRow)}</ul>}</Panel></TabPanel>}
 
-  {screen==="M12-S01"&&detail&&<>{banner(detail,allergy)}
+  {sheet(screen==="M12-S01"&&detail&&<>{banner(detail,allergy)}
    <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
     {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul className={styles.list}>{detail.bookings.map(b=><li key={b.bookingId}><span>{b.startsAt?showTime(b.startsAt):"—"} · {b.resourceRef}</span><Badge>{stateLabel(b.status,lang)}</Badge></li>)}</ul></>}</Panel>
-   {reportsList}{nextSteps}{historyList}</>}
+   {reportsList}{nextSteps}{historyList}</>,closeDetail,detail)}
 
-  {screen==="M12-S03"&&chosen&&target?.mode==="book"&&<>{banner(chosen,allergy)}
+  {sheet(screen==="M12-S03"&&chosen&&target?.mode==="book"&&<>{banner(chosen,allergy)}
    <form key={"book"+chosen.requestId} className="form-stack" noValidate onSubmit={submit(()=>book(chosen))}>
     <RequiredNote lang={lang}/>
     {!screeningDone(chosen)&&<StateMessage kind="unavailable" message={serverMessage("screening_pending",lang)} action={<div className={styles.actions}>{stepLink("M12-S02",chosen.requestId,t.reviewScreening,<ClipboardCheck {...I}/>)}</div>}/>}
@@ -503,9 +515,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <FormSection legend={t.cancel}>
      {reasonField("im-rsn",t.reasonText,"cancel",false)}
      <div className={styles.actions}><button type="button" className="button button-danger" onClick={()=>void cancel(chosen)}><Undo2 {...I}/>{t.cancel}</button></div>
-    </FormSection></form></>}
+    </FormSection></form></>,resetTarget,chosen)}
 
-  {screen==="M12-S04"&&chosen&&<>{banner(chosen,allergy)}
+  {sheet(screen==="M12-S04"&&chosen&&<>{banner(chosen,allergy)}
    <form key={chosen.requestId} className="form-stack" noValidate onSubmit={submit(()=>acquire(chosen))}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.acquisition} columns={2}>
@@ -528,7 +540,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <Field label={t.dap} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.dap))}><input id="im-dap" inputMode="decimal" value={f.dap} maxLength={14} autoComplete="off" onChange={e=>set("dap")(e.target.value)}/></Field>
      <Field label={t.fluoro} lang={lang}><input id="im-fl" type="number" min={0} max={86400} step={1} inputMode="numeric" value={f.fluoro} onChange={e=>set("fluoro")(e.target.value)}/></Field>
     </FormSection>
-    <FormActions primary={t.confirmAcquisition} icon={<CheckCheck {...I}/>} busy={busy} secondary={<button type="button" className={secondary} onClick={resetTarget}><X {...I}/>{t.close}</button>}/></form></>}
+    <FormActions primary={t.confirmAcquisition} icon={<CheckCheck {...I}/>} busy={busy} secondary={<button type="button" className={secondary} onClick={resetTarget}><X {...I}/>{t.close}</button>}/></form></>,resetTarget,chosen)}
 
   {(screen==="M12-S03"||screen==="M12-S04")&&<ScannerWorklist key={screen} lang={lang}/>}
 
@@ -561,22 +573,22 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <Panel title={t.reviewTitle}>
     {!rows?<StateMessage {...unread("rows")}/>:!listed.length?<StateMessage kind="empty" message={t.nothingWaiting}/>:<ul className={styles.list}>{listed.map(r=><li key={r.requestId}><span>{priorityBadge(r.priority)}{who(r.patientId)} · {studyName(r)}</span>
      <button type="button" className={secondary} onClick={()=>void open(r.requestId)}><ClipboardCheck {...I}/>{t.reviewScreening}</button></li>)}</ul>}</Panel>
-   {underReview&&detail&&<>{banner(detail,allergy)}<form className="form-stack" noValidate onSubmit={submit(()=>decide(detail,"APPROVED"))}>
+   {sheet(underReview&&detail&&<>{banner(detail,allergy)}<form className="form-stack" noValidate onSubmit={submit(()=>decide(detail,"APPROVED"))}>
     <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
      <h3>{t.screening}</h3><dl className={styles.facts}>{Object.entries(detail.screeningAnswers??{}).map(([k,v])=><div key={k}><dt>{questionLabel(detail.modalityCode,k)}</dt><dd>{typeof v==="string"?v:JSON.stringify(v)}</dd></div>)}</dl></Panel>
     <FormSection legend={t.reviewTitle}>{reasonField("im-rc",t.reasonText,"review",true)}</FormSection>
-    <FormActions primary={t.approve} icon={<Check {...I}/>} busy={busy} secondary={<button type="button" className="button button-danger" onClick={()=>void decide(detail,"DECLINED")}><X {...I}/>{t.decline}</button>}/></form></>}</>}
+    <FormActions primary={t.approve} icon={<Check {...I}/>} busy={busy} secondary={<button type="button" className="button button-danger" onClick={()=>void decide(detail,"DECLINED")}><X {...I}/>{t.decline}</button>}/></form></>,closeDetail,detail)}</>}
 
   {settingsView&&(settingsAllowed===null?<StateMessage kind="loading" message={t.loading}/>:settingsAllowed?<ImagingSettings lang={lang}/>:<StateMessage kind="denied" message={t.settingsDenied}/>)}
-  {screen==="M12-S05"&&!settingsView&&detail&&<>{banner(detail,allergy)}<Panel title={studyName(detail)} description={t.pacsNote} action={closeButton}>{requestFacts}
+  {sheet(screen==="M12-S05"&&!settingsView&&detail&&<>{banner(detail,allergy)}<Panel title={studyName(detail)} description={t.pacsNote} action={closeButton}>{requestFacts}
    {!detail.acquisition&&<StateMessage kind="empty" message={t.noImages}/>}
    <div className={styles.actions}><button type="button" disabled={busy||!detail.acquisition} onClick={()=>void launch()}><ExternalLink {...I}/>{t.launch}</button></div>
    {viewer&&<div role="status" aria-live="polite" className={styles.stack}>{!viewer.pacs.available&&<StateMessage kind="unavailable" message={t.pacsUnavailable+" "+serverMessage(viewer.pacs.reason,lang)}/>}
     {viewer.pacs.available&&viewer.pacs.launchReference&&<p className={styles.actions}><a href={viewer.pacs.launchReference} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><ExternalLink {...I}/>{t.viewerReady}</a><span className={styles.helper}>{t.viewerShort}</span></p>}
     <dl className={styles.facts}>{Object.entries(viewer.study).filter(([k])=>k in viewerLabels).map(([k,v])=><div key={k}><dt>{viewerLabels[k]}</dt><dd>{k==="outcome"?stateLabel(v,lang):String(v)}</dd></div>)}</dl></div>}
-  </Panel>{nextSteps}</>}
+  </Panel>{nextSteps}</>,closeDetail,detail)}
 
-  {screen==="M12-S06"&&detail&&<>{banner(detail,allergy)}<form className="form-stack" noValidate onSubmit={submit(submitDraft)}>
+  {sheet(screen==="M12-S06"&&detail&&<>{banner(detail,allergy)}<form className="form-stack" noValidate onSubmit={submit(submitDraft)}>
    <Panel title={studyName(detail)} description={open1?t.draftOpen+" "+open1.versionNo+" · "+t.author+": "+staff(open1.authorId):undefined} action={closeButton}>{requestFacts}</Panel>
    <RequiredNote lang={lang}/>
    {!!templates?.length&&<FormSection legend={t.template}><Field label={t.template} lang={lang}><select id="im-tp" value="" onChange={e=>applyTemplate(e.target.value)}><option value="">{t.noTemplate}</option>{templates.map(x=><option key={x.configId} value={x.configId}>{configName(x)}</option>)}</select></Field></FormSection>}
@@ -596,7 +608,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <Field label={t.amendReason} lang={lang} required={!!f.amends} hint={t.reasonHint} error={need("report",!f.amends||reason.test(amendCode))}><input id="im-ar" value={f.amendReason} maxLength={64} autoComplete="off" onChange={e=>set("amendReason")(e.target.value)}/></Field>
    </FormSection>}
    {open1&&unsaved&&<p className="form-note" role="status">{t.saveFirst}</p>}
-   <FormActions primary={t.sign} icon={<Send {...I}/>} disabled={busy||!open1||unsaved} secondary={<button type="button" className={secondary} disabled={busy} onClick={draft}><Save {...I}/>{t.saveDraft}</button>}/></form>{reportsList}{nextSteps}</>}
+   <FormActions primary={t.sign} icon={<Send {...I}/>} disabled={busy||!open1||unsaved} secondary={<button type="button" className={secondary} disabled={busy} onClick={draft}><Save {...I}/>{t.saveDraft}</button>}/></form>{reportsList}{nextSteps}</>,closeDetail,detail)}
 
   {screen==="M12-S07"&&<><Panel title={t.verifyList} description={t.sod}>
    <TabList tabs={[{key:"all",label:t.all,count:queue?.length??0},{key:"critical",label:t.criticalTab,count:(queue??[]).filter(v=>v.criticalFinding).length,urgent:true}]} active={tab==="critical"?"critical":"all"} onChange={setTab} label={t.verifyList} idPrefix="im-queue"/>
@@ -607,11 +619,11 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
       {key:"version",label:t.version,render:v=><>{v.versionNo}{v.kind==="AMENDMENT"&&<Badge tone="warning">{t.amended}</Badge>}{v.criticalFinding&&criticalBadge}</>},
       {key:"author",label:t.author,render:v=>staff(v.authorId)},{key:"submitted",label:t.submitted,render:v=>v.submittedAt?showTime(v.submittedAt):"—"},
       {key:"action",label:t.action,render:v=><button type="button" className={secondary} disabled={busy} onClick={()=>void open(v.requestId)}><FileText {...I}/>{t.openResult}</button>}]}/></TabPanel></Panel>
-   {detail&&verifying&&<>{banner(detail,allergy)}<form className="form-stack" noValidate onSubmit={submit(()=>verify(verifying,detail))}>
+   {sheet(detail&&verifying&&<>{banner(detail,allergy)}<form className="form-stack" noValidate onSubmit={submit(()=>verify(verifying,detail))}>
     <Panel title={studyName(detail)} action={closeButton}>{requestFacts}{detail.reports.filter(r=>r.versionId===verifying.versionId).map(reportText)}</Panel>
     <FormSection legend={t.returnReport}>{reasonField("im-vr",t.returnReason,"return",false)}
      <div className={styles.actions}><button type="button" className={secondary} disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button></div></FormSection>
-    <FormActions primary={t.verify} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)}/></form>{nextSteps}</>}</>}
+    <FormActions primary={t.verify} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)}/></form>{nextSteps}</>,closeDetail,detail)}</>}
   </fieldset>}
   {dialog}
  </section>;

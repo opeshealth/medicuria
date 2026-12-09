@@ -1,7 +1,9 @@
 "use client";
-import React,{createContext,useCallback,useContext,useEffect,useId,useRef,useState,type ComponentType,type KeyboardEvent,type MouseEvent,type ReactNode,type RefObject} from "react";
+import React,{useCallback,useContext,useEffect,useId,useRef,useState,type ComponentType,type KeyboardEvent,type MouseEvent,type ReactNode,type RefObject} from "react";
 import {TriangleAlert,UserRound,X} from "lucide-react";
 import {containDialogFocus} from "../../../lib/ui/dialog";
+import {useConfirmDialog,type ConfirmRequest} from "./Controls";
+import {InFrontContext,useInFrontConfirm,type InFrontCtx,type InFrontQuestion} from "./in-front-context";
 import {decideClose,IN_FRONT_TEXT,type CloseReason} from "./in-front-dialog";
 import styles from "./in-front-dialog.module.css";
 
@@ -9,14 +11,34 @@ type Icon=ComponentType<{"aria-hidden"?:boolean|"true";size?:number}>;
 export type InFrontSize="simple"|"form"|"wide";
 export type InFrontPlacement="center"|"side";
 
-/** A yes/no question asked inside the open dialog (an inline bar, never a second modal: v2.2 "no stacked modal"). */
-export type InFrontQuestion={title:string;message:string;patientName?:string;confirmLabel?:string;cancelLabel?:string;tone?:"primary"|"danger"};
-type Ctx={close:()=>void;markSaved:()=>void;confirm?:(q:InFrontQuestion)=>Promise<boolean>};
-const InFrontContext=createContext<Ctx>({close:()=>{},markSaved:()=>{}});
+export type {InFrontQuestion};
+export {useInFrontConfirm};
+type Ctx=InFrontCtx;
 /** Inside an InFrontDialog: close() after a confirmed save, markSaved() to clear the unsaved-input guard but stay open. */
 export function useInFrontClose(){return useContext(InFrontContext);}
-/** Inside an InFrontDialog: ask a question in the dialog itself. Outside one: null, so the caller keeps its usual confirmation. */
-export function useInFrontConfirm(){return useContext(InFrontContext).confirm??null;}
+/** Hands the enclosing InFrontDialog's question bar to a render function (null outside one), for handlers defined above the dialog. */
+export function WithInFrontConfirm({children}:{children:(confirm:((q:InFrontQuestion)=>Promise<boolean>)|null)=>ReactNode}){return <>{children(useInFrontConfirm())}</>;}
+/**
+ * useConfirmDialog for a screen whose actions run both on the page and inside an InFrontDialog: render {dialog} once on the
+ * page and {bridge} inside the InFrontDialog. While that dialog is open, ask() uses its inline question bar (no stacked modal);
+ * otherwise the usual ConfirmDialog.
+ */
+export function useInFrontAwareConfirm(lang:"en"|"fr"="en"){
+ const {ask:askModal,dialog}=useConfirmDialog(lang);
+ const inFront=useRef<((q:InFrontQuestion)=>Promise<boolean>)|null>(null);
+ const ask=useCallback((q:ConfirmRequest|string)=>{
+  const request:ConfirmRequest=typeof q==="string"?{message:q,tone:"danger"}:q;
+  return inFront.current?inFront.current(request):askModal(request);
+ },[askModal]);
+ return {ask,dialog,bridge:<InFrontConfirmBridge target={inFront}/>};
+}
+/** Lends the enclosing InFrontDialog's question bar to a handler defined above it (in a ref), so a confirmation asked
+ * while the dialog is open shows in that dialog instead of stacking a second modal. Cleared when the dialog closes. */
+export function InFrontConfirmBridge({target}:{target:{current:((q:InFrontQuestion)=>Promise<boolean>)|null}}){
+ const confirm=useInFrontConfirm();
+ useEffect(()=>{target.current=confirm;return()=>{target.current=null;};},[confirm,target]);
+ return null;
+}
 
 /** What a host-mode dialog hands its own markup: a close request that honours the guards, and the bar to place in its footer. */
 export type InFrontHostApi={requestClose:(reason:CloseReason)=>void;bar:ReactNode};
@@ -222,8 +244,40 @@ export function InFrontDisclosure({
  const set=(next:boolean)=>{setOpen(next);onOpenChange?.(next);};
  const lastSignal=useRef(closeSignal);
  useEffect(()=>{if(closeSignal!==lastSignal.current){lastSignal.current=closeSignal;if(open)set(false);}},[closeSignal]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new signal closes
+ const outer=useContext(InFrontContext);
+ // Already inside an open InFrontDialog: show the content in place (with its title) instead of stacking a second modal.
+ // Its own close() does nothing there, so a save inside it never closes the outer dialog; questions use the outer bar.
+ if(outer.confirm)return <section className={styles.nested} aria-label={title} data-in-front-nested="">
+  <h3 className={styles.nestedTitle}>{I&&<I aria-hidden="true"/>}<span>{title}</span></h3>
+  {dialog.description&&<div className={styles.sub}>{dialog.description}</div>}
+  <InFrontContext.Provider value={{close:()=>{},markSaved:()=>{},confirm:outer.confirm}}>{children}</InFrontContext.Provider>
+ </section>;
  return <>
   <button ref={button} type="button" className={"button-"+variant} aria-haspopup="dialog" aria-expanded={open} disabled={triggerDisabled} onClick={()=>set(true)}>{I&&<I aria-hidden="true"/>}{label}</button>
   <InFrontDialog {...dialog} icon={I} title={title} open={open} onClose={()=>set(false)} returnFocusRef={button}>{children}</InFrontDialog>
  </>;
+}
+
+/** Same breakpoint as the full-screen sheet in in-front-dialog.module.css. False on the server and before the first effect. */
+const PHONE_QUERY="(max-width:600px),(max-height:480px)";
+export function usePhoneSheet(){
+ const [phone,setPhone]=useState(false);
+ useEffect(()=>{
+  if(typeof window.matchMedia!=="function")return;
+  const query=window.matchMedia(PHONE_QUERY);
+  const sync=()=>setPhone(query.matches);
+  sync();query.addEventListener("change",sync);
+  return()=>query.removeEventListener("change",sync);
+ },[]);
+ return phone;
+}
+
+/**
+ * For a screen that is already a list-and-detail split on larger screens: the detail stays in place there, and on a phone
+ * (where the split stacks and the detail would land below the list) it opens as a full-screen sheet when the user picks a row.
+ */
+export function PhoneSheet({open,onClose,children,...dialog}:{open:boolean;onClose:()=>void;children:ReactNode}&Omit<Parameters<typeof InFrontDialog>[0],"open"|"onClose"|"children">){
+ const phone=usePhoneSheet();
+ if(!phone)return <>{children}</>;
+ return <InFrontDialog {...dialog} open={open} onClose={()=>onClose()}>{children}</InFrontDialog>;
 }

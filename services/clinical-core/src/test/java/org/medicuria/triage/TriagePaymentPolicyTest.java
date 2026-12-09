@@ -16,6 +16,8 @@ public final class TriagePaymentPolicyTest {
   ok(TriagePaymentClearance.Policy.from(Map.of(key,", ,")).isEmpty(),"empty list");
   ok(TriagePaymentClearance.Policy.from(Map.of(key,"PAID,FREE_FOR_ALL")).isEmpty(),"unknown state");
   ok(TriagePaymentClearance.Policy.from(Map.of(key,"PAID,UNAVAILABLE")).isEmpty(),"outage is never a clearance");
+  ok(TriagePaymentClearance.Policy.from(Map.of(key,"PAID,FEE_NOT_CONFIGURED")).isEmpty(),"a fee that is not set up is never a clearance");
+  rejects(()->new TriagePaymentClearance.Policy(Set.of("FEE_NOT_CONFIGURED")),"policy listing fee not configured");
   rejects(()->new TriagePaymentClearance.Policy(Set.of()),"empty policy");
   // a configured list is read as written, nothing added
   var policy=TriagePaymentClearance.Policy.from(Map.of(key," PAID , INSURED")).orElseThrow();
@@ -32,6 +34,11 @@ public final class TriagePaymentPolicyTest {
   ok(!read.apply(Map.of("visitRef",caseId.toString(),"state","PAID","cleared",false),policy).cleared(),"M19 not cleared");
   ok(read.apply(Map.of("visitRef",caseId.toString(),"state","PAID","cleared",true),policy)==TriagePaymentClearance.Answer.UNAVAILABLE,"cleared without reference");
   ok(read.apply(Map.of("visitRef",caseId.toString(),"state","MADE_UP","cleared",false),policy)==TriagePaymentClearance.Answer.UNAVAILABLE,"unknown M19 state");
+  // consultation fee not set up in M19 (V486): read as its own never-cleared state, even if a facility listed it
+  var feeMissing=read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",false),policy);
+  ok("FEE_NOT_CONFIGURED".equals(feeMissing.state())&&!feeMissing.cleared(),"fee not configured is read and not cleared");
+  ok(read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",true),policy)==TriagePaymentClearance.Answer.UNAVAILABLE,"fee not configured claimed cleared without reference");
+  ok(!read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",true,"decisionRef","x:1"),policy).cleared(),"fee not configured never cleared by a policy that does not list it");
   // no policy: refused as policy not configured, M19 is not asked
   ok(TriagePaymentClearance.over((a,path)->{throw new AssertionError("M19 asked without policy");},null).current(null,patient,caseId)==TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED,"no policy");
   // composition: no M19 setting at all stays UNAVAILABLE; M19 set but no policy is POLICY_NOT_CONFIGURED
@@ -47,6 +54,17 @@ public final class TriagePaymentPolicyTest {
   String code=refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED));
   ok(TriageQueueService.POLICY_NOT_CONFIGURED.equals(code),"routine refused as policy not configured: "+code);
   ok(TriageRoutineCallRefused.UNAVAILABLE.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),TriagePaymentClearance.Answer.UNAVAILABLE))),"outage code");
+  // the fee not set up: the routine call waits with its own code for the administrator; an emergency is called at once
+  var noFee=new TriagePaymentClearance.Answer("FEE_NOT_CONFIGURED",false,null);
+  ok(TriageRoutineCallRefused.FEE_NOT_CONFIGURED.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),noFee))),"fee not configured code");
+  var urgent=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),noFee);
+  ok(urgent.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(urgent.metadata().get("paymentState")),"emergency bypass when the fee is not set up");
+  // the triage queue reads the live clearance only for routine patients still before the call; emergencies are never looked up
+  var summary=new TriageReadService.Summary(UUID.randomUUID(),TriageCase.Stage.WAITING,null,null,2,TriageWorkflowBatchesTest.NOW,false,false,false,"NO_EMERGENCY_SIGNS",null,null,false,null,null);
+  ok(TriageFacilityQueueHttpHandler.needsClearance(summary),"routine waiting patient is looked up");
+  ok(!TriageFacilityQueueHttpHandler.needsClearance(new TriageReadService.Summary(summary.id(),TriageCase.Stage.WAITING,null,null,2,TriageWorkflowBatchesTest.NOW,false,false,false,"EMERGENCY",null,null,false,null,null)),"emergency first look is never looked up");
+  ok(!TriageFacilityQueueHttpHandler.needsClearance(new TriageReadService.Summary(summary.id(),TriageCase.Stage.ARRIVED,null,null,1,TriageWorkflowBatchesTest.NOW,false,false,true,null,null,null,true,null,null)),"emergency case is never looked up");
+  ok(!TriageFacilityQueueHttpHandler.needsClearance(new TriageReadService.Summary(summary.id(),TriageCase.Stage.CALLED,null,null,3,TriageWorkflowBatchesTest.NOW,false,false,false,"NO_EMERGENCY_SIGNS","PAID",TriageWorkflowBatchesTest.NOW,false,null,null)),"already called is not looked up");
   var called=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED);
   ok(called.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(called.metadata().get("paymentState")),"emergency bypass without policy");
   System.out.println("TriagePaymentPolicyTest PASS: "+assertions+" assertions");

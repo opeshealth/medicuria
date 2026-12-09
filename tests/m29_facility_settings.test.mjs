@@ -55,7 +55,9 @@ test("the operations proxy opens only the three profile routes and the read-only
  assert.ok(slot.includes("extraGet.push(m29Profile,m29ProfileHistory)"));
  assert.ok(slot.includes(String.raw`const m29ProfileDisplay=/^M29\/facility-profile\/display$/;`)&&slot.includes("extraGet.push(m29ProfileDisplay)"));
  assert.equal(proxy.split("m29ProfileDisplay").length-1,2,"declared and opened for GET, nowhere else");
- assert.ok(!slot.includes("extraPost"));
+ // The only write of the slot is the hospital areas list (m29:settings_manage, checked by the service).
+ assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),["extraPost.push(m29Areas)"]);
+ assert.ok(slot.includes(String.raw`const m29Areas=/^M29\/hospital-areas$/;`));
  assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path)||m29Profile.test(path);'));
 });
 test("no clinical setting can be activated here and every form path is allowed by its proxy",async()=>{

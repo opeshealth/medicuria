@@ -1,0 +1,127 @@
+"use client";
+// V494 nurse shift assignments for the ward manager (or a head of department) holding nursing_assignment:manage: assign a nurse to the
+// whole ward or one bed for a shift window, see who is assigned now and next, and end an assignment early with a reason. The nurse then
+// sees the patients of those beds under "My patients". The server checks the permission; without it the list answers 403 and only a
+// message is shown. No patient identifier is put in a URL.
+import {CalendarClock,RefreshCw,UserCheck,UserMinus,Users} from "lucide-react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {bff} from "../../lib/clinical-bff";
+import {serverMessage} from "../../lib/clinical/server-message";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {uuidV4} from "../../lib/uuid";
+import {FacilityDateTimeInput,Field,FormActions,StateMessage,formatFacilityDateTime} from "../dashboards/kit";
+import {useFacilityProfile} from "../../lib/facility-profile";
+import styles from "./nurse-assignments.module.css";
+
+type Lang="en"|"fr";
+export type AssignableBed={bedId:string;bed:string};
+type Assignment={assignmentId:string;bedId:string|null;bed:string|null;nurseId:string;shiftStart:string;shiftEnd:string;running:boolean};
+
+const TEXT={
+ en:{nurse:"Nurse",choose:"Choose a nurse",bed:"Beds",wholeWard:"Whole ward",start:"Shift starts",end:"Shift ends",assign:"Assign nurse",assigning:"Assigning…",
+  now:"On shift now",next:"Planned",none:"No nurse is assigned to this ward yet.",loading:"Reading the ward's nurse assignments…",
+  denied:"Assigning nurses needs the nurse assignment permission (ward manager or head of department).",failed:"The nurse assignments could not be read.",retry:"Try again",
+  endEarly:"End assignment",reason:"Reason for ending",confirmEnd:"Confirm end",cancel:"Cancel",staffDown:"The staff list could not be read, so a nurse cannot be chosen.",
+  done:"Nurse assigned. The patients of those beds now show under the nurse's \"My patients\".",ended:"Assignment ended.",unknownNurse:"Nurse (not in the staff list)",
+  alreadyAssigned:"This nurse is already assigned to the same beds for an overlapping shift.",window:"The shift must end after it starts, last at most 24 hours, not be over, and start within 14 days.",
+  reasonShort:"Give a reason of at least 3 characters.",to:"to"},
+ fr:{nurse:"Infirmier ou infirmière",choose:"Choisir un infirmier ou une infirmière",bed:"Lits",wholeWard:"Tout le service",start:"Début du poste",end:"Fin du poste",assign:"Attribuer",assigning:"Attribution…",
+  now:"En poste maintenant",next:"Prévu",none:"Aucun infirmier n'est encore attribué à ce service.",loading:"Lecture des attributions du service…",
+  denied:"Attribuer les infirmiers demande la permission d'attribution (responsable de service ou chef de service).",failed:"Les attributions n'ont pas pu être lues.",retry:"Réessayer",
+  endEarly:"Terminer l'attribution",reason:"Motif de fin",confirmEnd:"Confirmer la fin",cancel:"Annuler",staffDown:"La liste du personnel n'a pas pu être lue ; impossible de choisir un infirmier.",
+  done:"Infirmier attribué. Les patients de ces lits apparaissent dans « Mes patients » de l'infirmier.",ended:"Attribution terminée.",unknownNurse:"Infirmier (absent de la liste du personnel)",
+  alreadyAssigned:"Cet infirmier est déjà attribué aux mêmes lits sur un poste qui se chevauche.",window:"Le poste doit finir après son début, durer au plus 24 heures, ne pas être terminé et commencer dans les 14 jours.",
+  reasonShort:"Indiquez un motif d'au moins 3 caractères.",to:"à"},
+} as const;
+
+const iso=(d:Date)=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
+
+export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:AssignableBed[];lang:Lang}){
+ const t=TEXT[lang];
+ const profile=useFacilityProfile();
+ const staff=useStaffDirectory();
+ const [list,setList]=useState<{phase:"loading"|"ready"|"denied"|"failed";rows:Assignment[]}>({phase:"loading",rows:[]});
+ const [round,setRound]=useState(0);
+ const [nurse,setNurse]=useState("");const [bed,setBed]=useState("");
+ const [start,setStart]=useState(()=>iso(new Date()));const [end,setEnd]=useState(()=>iso(new Date(Date.now()+12*3600000)));
+ const [busy,setBusy]=useState(false);const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
+ const [ending,setEnding]=useState<string|null>(null);const [reason,setReason]=useState("");
+ // one command id per intent, so a retry after a lost reply replays instead of assigning twice
+ const intents=useRef<Record<string,string>>({});
+
+ useEffect(()=>{
+  let live=true;setList(l=>({...l,phase:"loading"}));
+  void bff<{assignments:Assignment[]}>("beds","GET","nurse-assignments/"+wardId).then(r=>{
+   if(!live)return;
+   if(r.ok&&Array.isArray(r.data.assignments))setList({phase:"ready",rows:r.data.assignments});
+   else setList({phase:!r.ok&&r.status===403?"denied":"failed",rows:[]});
+  });
+  return()=>{live=false;};
+ },[wardId,round]);
+
+ const reload=useCallback(()=>setRound(n=>n+1),[]);
+ const nurses=staff.entries.filter(e=>e.userRef);
+ const nameOf=(id:string)=>staff.find(id)?.displayName??t.unknownNurse;
+ const bedName=(a:Assignment)=>a.bedId?(lang==="fr"?"Lit ":"Bed ")+(a.bed??""):t.wholeWard;
+ const when=(a:Assignment)=>formatFacilityDateTime(a.shiftStart,lang,profile.timeZone??undefined)+" "+t.to+" "+formatFacilityDateTime(a.shiftEnd,lang,profile.timeZone??undefined);
+ const message=(code:string)=>code==="already_assigned"?t.alreadyAssigned:code==="invalid_input"?t.window:code==="invalid_reason"?t.reasonShort:serverMessage(code,lang);
+ const running=useMemo(()=>list.rows.filter(a=>a.running),[list.rows]);
+ const planned=useMemo(()=>list.rows.filter(a=>!a.running),[list.rows]);
+
+ const assign=async(e:React.FormEvent)=>{
+  e.preventDefault();
+  if(busy||!nurse||!start||!end)return;
+  const intent=[wardId,nurse,bed,start,end].join("|");
+  const commandId=(intents.current[intent]??=uuidV4());
+  setBusy(true);setNotice(null);
+  const r=await bff<{assignmentId:string}>("beds","POST","nurse-assignments/"+wardId,{idempotencyKey:commandId,body:{commandId,nurseId:nurse,bedId:bed||null,shiftStart:start,shiftEnd:end}});
+  setBusy(false);
+  if(!r.ok){setNotice({kind:"error",text:message(r.error)});return;}
+  delete intents.current[intent];setNotice({kind:"ok",text:t.done});setNurse("");setBed("");reload();
+ };
+ const finish=async(a:Assignment)=>{
+  if(busy)return;
+  if(reason.trim().length<3){setNotice({kind:"error",text:t.reasonShort});return;}
+  const intent="end|"+a.assignmentId;
+  const commandId=(intents.current[intent]??=uuidV4());
+  setBusy(true);setNotice(null);
+  const r=await bff<{ended:boolean}>("beds","POST","nurse-assignment-end/"+a.assignmentId,{idempotencyKey:commandId,body:{commandId,reason:reason.trim()}});
+  setBusy(false);
+  if(!r.ok){setNotice({kind:"error",text:message(r.error)});return;}
+  delete intents.current[intent];setEnding(null);setReason("");setNotice({kind:"ok",text:t.ended});reload();
+ };
+
+ if(list.phase==="denied")return <StateMessage kind="denied" message={t.denied} lang={lang}/>;
+ const row=(a:Assignment)=><li key={a.assignmentId} className={styles.row} data-nurse-assignment>
+  <span className={styles.who}><UserCheck aria-hidden="true"/><strong>{nameOf(a.nurseId)}</strong></span>
+  <span className={styles.where}>{bedName(a)}</span>
+  <span className={styles.when}><CalendarClock aria-hidden="true"/>{when(a)}</span>
+  {ending===a.assignmentId
+   ?<span className={styles.endForm}>
+     <Field label={t.reason} lang={lang} required><input id={"na-reason-"+a.assignmentId} value={reason} maxLength={300} onChange={e=>setReason(e.target.value)}/></Field>
+     <button type="button" className="button-primary" disabled={busy} onClick={()=>void finish(a)}><UserMinus aria-hidden="true"/>{t.confirmEnd}</button>
+     <button type="button" className="button-secondary" onClick={()=>{setEnding(null);setReason("");}}>{t.cancel}</button>
+    </span>
+   :<button type="button" className={"button-secondary "+styles.endButton} onClick={()=>{setEnding(a.assignmentId);setReason("");}}><UserMinus aria-hidden="true"/>{t.endEarly}</button>}
+ </li>;
+
+ return <div className={styles.panel} data-nurse-assignments>
+  {list.phase==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
+  {list.phase==="failed"&&<div className={styles.failed}><StateMessage kind="unavailable" message={t.failed} lang={lang}/><button type="button" className="button-secondary" onClick={reload}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>}
+  {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.none} lang={lang}/>:<>
+   {running.length>0&&<><h3 className={styles.heading}>{t.now}</h3><ul className={styles.list} aria-label={t.now}>{running.map(row)}</ul></>}
+   {planned.length>0&&<><h3 className={styles.heading}>{t.next}</h3><ul className={styles.list} aria-label={t.next}>{planned.map(row)}</ul></>}
+  </>)}
+  {notice&&<p role={notice.kind==="error"?"alert":"status"} className={notice.kind==="error"?styles.error:styles.ok}>{notice.text}</p>}
+  {list.phase!=="failed"&&<form className={styles.form} onSubmit={e=>void assign(e)} aria-label={t.assign}>
+   {staff.phase==="failed"?<StateMessage kind="unavailable" message={t.staffDown} lang={lang}/>
+    :<Field label={t.nurse} lang={lang} required><select id="na-nurse" value={nurse} onChange={e=>setNurse(e.target.value)} disabled={staff.phase==="loading"}>
+      <option value="">{t.choose}</option>{nurses.map(n=><option key={n.userRef} value={n.userRef!}>{n.displayName+" - "+n.role}</option>)}</select></Field>}
+   <Field label={t.bed} lang={lang} required><select id="na-bed" value={bed} onChange={e=>setBed(e.target.value)}>
+    <option value="">{t.wholeWard}</option>{beds.map(b=><option key={b.bedId} value={b.bedId}>{(lang==="fr"?"Lit ":"Bed ")+b.bed}</option>)}</select></Field>
+   <FacilityDateTimeInput id="na-start" label={t.start} mode="iso" value={start} onChange={setStart} required lang={lang}/>
+   <FacilityDateTimeInput id="na-end" label={t.end} mode="iso" value={end} onChange={setEnd} required lang={lang}/>
+   <FormActions primary={t.assign} icon={<Users aria-hidden="true"/>} busy={busy} busyLabel={t.assigning} disabled={!nurse||!start||!end||staff.phase!=="ready"}/>
+  </form>}
+ </div>;
+}

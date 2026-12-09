@@ -43,7 +43,7 @@ export function upstream(method,segments,query){
  return validUuid(a)?base+"/"+a:null;
 }
 
-function webOrigin(request,env){
+export function webOrigin(request,env){
  try{
   const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
   if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return null;

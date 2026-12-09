@@ -5,7 +5,7 @@ export {RadialGauge,TrendChart,DistributionBar,QuickActionStrip} from "./Visuals
 export type {TrendPoint,Segment,QuickAction} from "./Visuals";
 export {TabList,TabPanel,ConfirmDialog,PatientBanner,useConfirmDialog,confirmAccessible} from "./Controls";
 export type {TabItem,AllergyState,ConfirmRequest} from "./Controls";
-export {InFrontDialog,InFrontDisclosure,useInFrontClose,useInFrontConfirm} from "./InFrontDialog";
+export {InFrontDialog,InFrontDisclosure,useInFrontClose,useInFrontConfirm,WithInFrontConfirm,InFrontConfirmBridge,useInFrontAwareConfirm,usePhoneSheet,PhoneSheet} from "./InFrontDialog";
 export type {InFrontSize,InFrontPlacement,InFrontQuestion,InFrontHostApi} from "./InFrontDialog";
 export {
  FacilityDateTimeInput,

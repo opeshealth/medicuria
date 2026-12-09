@@ -108,7 +108,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
 
   {on("M22-S01")&&<>
    <h4>{t("stores.reorderWatch")}</h4>
-   <button type="button" className={actions.secondary} disabled={busy} onClick={()=>run(async()=>{await reorder.load();await expiry.load();},t("stores.reportsRefreshed"))}>{icon(RotateCw)} {t("stores.refreshReports")}</button>
+   <button type="button" className={actions.secondary} disabled={busy} onClick={()=>run(async()=>{const a=await reorder.load();const b=await expiry.load();if(!a||!b)throw new Error("read_failed");},t("stores.reportsRefreshed"))}>{icon(RotateCw)} {t("stores.refreshReports")}</button>
    <Table rows={reorder.data} failure={reorder.failure} reading={reorder.reading} hide={["itemId","version"]} label={t("stores.lblReorder")}/>
    <h4>{t("stores.expiredAndExpiringLots30")}</h4>
    <Table rows={expiry.data} failure={expiry.failure} reading={expiry.reading} hide={["itemId"]} label={t("stores.lblExpiry")}/>
@@ -152,7 +152,8 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
     <Table rows={note.lines} hide={["movementId","itemId","issuedBy"]} label={t("stores.lblNoteLines")}/>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{await call("M22/stores/movements/"+val("movementId")+"/custody",{method:"POST",
        body:{unitRef:val("unitRef").trim(),conditionCode:null,note:null,commandId:uuidV4()}});
-       setNote(await call<Note>("M22/stores/issue-notes/"+encodeURIComponent(note.referenceCode)));},t("stores.destRecorded"));}}>
+       // Recorded once the service confirmed it; a failed re-read of the note is reported apart, so the step is not repeated.
+       try{setNote(await call<Note>("M22/stores/issue-notes/"+encodeURIComponent(note.referenceCode)));}catch{setError(L.listFailed);}},t("stores.destRecorded"));}}>
      <FormSection legend={t("stores.recordDestinationUnit")} columns={2}>
       {pick("movementId",L.issueLine,note.lines.filter(l=>!l.destinationUnit).map(l=>({value:String(l.movementId),label:[l.title,l.lot,l.bin,"× "+l.quantity].filter(Boolean).join(" · ")})))}
       {text("unitRef",t("stores.destUnit"))}
@@ -178,7 +179,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
      disabled={!selectedItemId||!slot||!val("toBin").trim()||!(Number(val("quantity"))>0)||!val("referenceCode").trim()}/>
    </form>
    <h4>{t("stores.returnConditionAndCustody")}</h4>
-   <button type="button" className={actions.secondary} disabled={busy} onClick={()=>run(returns.load,t("stores.returnsLoaded"))}>{icon(ListChecks)} {t("stores.listReturns")}</button>
+   <button type="button" className={actions.secondary} disabled={busy} onClick={()=>run(async()=>{if(!await returns.load())throw new Error("read_failed");},t("stores.returnsLoaded"))}>{icon(ListChecks)} {t("stores.listReturns")}</button>
    <Table rows={returns.data} failure={returns.failure} reading={returns.reading} names={names} hide={["movementId"]} label={t("stores.lblReturnsReview")}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{await call("M22/stores/movements/"+val("rMovementId")+"/custody",{method:"POST",
       body:{unitRef:val("rUnit").trim(),conditionCode:val("rCond"),note:null,commandId:uuidV4()}});await returns.load();},t("stores.returnCondRecorded"));}}>
@@ -215,7 +216,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    </form>
    <h4>{t("stores.step2")}</h4>
    <p className={styles.caption}>{L.openCounts}</p>
-   <button type="button" className={actions.secondary} disabled={busy} onClick={()=>run(counts.load,t("stores.pendingRefreshed"))}>{icon(RotateCw)} {t("common.refresh")}</button>
+   <button type="button" className={actions.secondary} disabled={busy} onClick={()=>run(async()=>{if(!await counts.load())throw new Error("read_failed");},t("stores.pendingRefreshed"))}>{icon(RotateCw)} {t("common.refresh")}</button>
    <Table rows={counts.data} failure={counts.failure} reading={counts.reading} hide={["countId","itemId"]} label={L.openCounts}
     action={row=>row.state==="PENDING"?<div className={styles.opsActions}>
      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>review(row,true)}>{icon(Check)} {t("stores.acceptReview")}</button>

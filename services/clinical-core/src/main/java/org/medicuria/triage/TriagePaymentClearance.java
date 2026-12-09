@@ -12,7 +12,9 @@ import org.medicuria.security.TrustedAccessContext;
 @FunctionalInterface public interface TriagePaymentClearance {
  record Answer(String state,boolean cleared,String reference){
   /** The M19 clearance vocabulary. Which of these states let a routine call go ahead is a facility setting (see {@link Policy}), not code. */
-  static final Set<String> M19_STATES=Set.of("PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC");
+  static final Set<String> M19_STATES=Set.of("PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC",
+   // the visit arrived but the hospital has not set up its consultation fee (M19 V486): never a clearance, the administrator must act
+   "FEE_NOT_CONFIGURED");
   /** Local states that are never a clearance. */
   static final Set<String> NEVER_CLEARED=Set.of("UNAVAILABLE","POLICY_NOT_CONFIGURED");
   public static final Answer UNAVAILABLE=new Answer("UNAVAILABLE",false,null);
@@ -30,17 +32,19 @@ import org.medicuria.security.TrustedAccessContext;
  record Policy(Set<String> clearedStates){
   public Policy{
    clearedStates=Set.copyOf(clearedStates);
-   if(clearedStates.isEmpty()||!Answer.M19_STATES.containsAll(clearedStates))throw new IllegalArgumentException("payment policy");
+   if(clearedStates.isEmpty()||!Answer.M19_STATES.containsAll(clearedStates)||clearedStates.contains(FEE_NOT_CONFIGURED))throw new IllegalArgumentException("payment policy");
   }
   static Optional<Policy> from(Map<String,String> env){
    String raw=env.get(POLICY_SETTING);
    if(raw==null||raw.isBlank())return Optional.empty();
    var states=new HashSet<String>();
-   for(String part:raw.split(",")){String v=part.trim();if(v.isEmpty())continue;if(!Answer.M19_STATES.contains(v))return Optional.empty();states.add(v);}
+   for(String part:raw.split(",")){String v=part.trim();if(v.isEmpty())continue;if(!Answer.M19_STATES.contains(v)||v.equals(FEE_NOT_CONFIGURED))return Optional.empty();states.add(v);}
    return states.isEmpty()?Optional.empty():Optional.of(new Policy(states));
   }
  }
  String POLICY_SETTING="MEDICURIA_M03_PAYMENT_CLEARED_STATES";
+ /** M19 answers it when the arrival was captured but the hospital has not set up the consultation fee. A facility cannot list it as clearing. */
+ String FEE_NOT_CONFIGURED="FEE_NOT_CONFIGURED";
  Answer current(TrustedAccessContext actor,UUID patient,UUID caseId);
 
  TriagePaymentClearance UNCONFIGURED=(a,p,c)->Answer.UNAVAILABLE;

@@ -20,9 +20,9 @@ test("the nursing BFF is disabled unless BOTH the flag and an authorization refe
 });
 
 test("the nursing BFF allows exactly the documented routes and nothing else", () => {
- const gets=["policies","care-plans-to-review","encounters/"+ID+"/care-plans","care-plans/"+ID,"wards/"+ID+"/tasks","encounters/"+ID+"/tasks","my-tasks","tasks-to-verify","tasks/"+ID,"encounters/"+ID+"/handovers","my-handovers","handovers/"+ID];
+ const gets=["policies","care-plans-to-review","encounters/"+ID+"/care-plans","care-plans/"+ID,"wards/"+ID+"/tasks","encounters/"+ID+"/tasks","my-tasks","tasks-to-verify","tasks/"+ID,"encounters/"+ID+"/handovers","my-handovers","handovers/"+ID,"tasks-assigned-by-me"];
  const posts=["policies","policies/"+ID+"/review","policies/"+ID+"/retire","encounters/"+ID+"/care-plans","care-plans/"+ID+"/draft-revision","care-plans/"+ID+"/publish","care-plans/"+ID+"/revisions","care-plans/"+ID+"/revisions/3/decision","care-plans/"+ID+"/close",
-  "encounters/"+ID+"/tasks","tasks/escalation-sweep","tasks/"+ID+"/assign","tasks/"+ID+"/perform","tasks/"+ID+"/not-done","tasks/"+ID+"/verify","tasks/"+ID+"/cancel","encounters/"+ID+"/handovers","handovers/"+ID+"/acknowledge","handovers/"+ID+"/reject","handovers/"+ID+"/withdraw"];
+  "encounters/"+ID+"/tasks","tasks/escalation-sweep","tasks/"+ID+"/assign","tasks/"+ID+"/perform","tasks/"+ID+"/not-done","tasks/"+ID+"/verify","tasks/"+ID+"/cancel","tasks/"+ID+"/accept","wards/"+ID+"/tasks","encounters/"+ID+"/handovers","handovers/"+ID+"/acknowledge","handovers/"+ID+"/reject","handovers/"+ID+"/withdraw"];
  for (const r of gets) {assert.ok(nx.policy("GET",r),"GET "+r);assert.ok(!nx.policy("POST",r)||posts.includes(r),"not POST "+r);}
  for (const r of posts) assert.ok(nx.policy("POST",r),"POST "+r);
  for (const r of ["","tasks","tasks/not-a-uuid/perform","tasks/"+ID+"/delete","care-plans/"+ID+"/revisions/0/decision","care-plans/"+ID+"/revisions/x/decision","../policies","policies/"+ID+"/review/extra","encounters/"+ID+"/patients"])
@@ -36,6 +36,8 @@ test("only keyset paging parameters are accepted, and only on the task lists", (
  assert.equal(nx.scopedQuery("GET","my-tasks",new URLSearchParams("limit=50")).get("limit"),"50");
  assert.equal(nx.scopedQuery("GET","wards/"+ID+"/tasks",new URLSearchParams("after="+ID.toUpperCase())).get("after"),ID);
  for (const q of ["limit=101","limit=0","limit=x","tenant=1","facilityId="+ID,"after=nope","limit=1&limit=2"]) assert.equal(nx.scopedQuery("GET","my-tasks",new URLSearchParams(q)),null,q);
+ assert.equal(nx.scopedQuery("GET","tasks-assigned-by-me",new URLSearchParams("limit=20")).get("limit"),"20");
+ assert.equal(nx.scopedQuery("POST","wards/"+ID+"/tasks",new URLSearchParams("limit=5")),null);
  assert.equal(nx.scopedQuery("GET","care-plans/"+ID,new URLSearchParams("limit=5")),null);
  assert.equal(nx.scopedQuery("POST","my-tasks",new URLSearchParams("limit=5")),null);
 });

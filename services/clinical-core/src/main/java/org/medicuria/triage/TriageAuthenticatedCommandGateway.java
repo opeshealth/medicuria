@@ -33,6 +33,25 @@ public final class TriageAuthenticatedCommandGateway {
   return acuity.active(actor).orElseThrow(()->new IllegalArgumentException("no active acuity policy for this facility"));
  }
  public TriageCommandCoordinator.Result execute(TrustedAccessContext actor,TrustedClinicalAccessEvidence proof,TriagePersistencePort.Scope scope,TriageCommand command,Input input){
+  var result=run(actor,proof,scope,command,input);
+  announce(actor,scope,command,input);
+  return result;
+ }
+ /** Records a committed triage call for the patient's notification and the waiting-room display (QueueCalls.triage, V490). */
+ @FunctionalInterface public interface CallAnnouncer { void announce(TrustedAccessContext actor,UUID command,UUID caseId,UUID patient,String outcome,java.time.Instant now); }
+ private volatile CallAnnouncer announcer;
+ public TriageAuthenticatedCommandGateway announcedBy(CallAnnouncer callAnnouncer){this.announcer=callAnnouncer;return this;}
+ /** QUEUE_CALL, QUEUE_RECALL and QUEUE_PATIENT_UNAVAILABLE become a call record after the case is committed; a failure there never undoes the call. */
+ static String callOutcome(String action){
+  return switch(action){case "QUEUE_CALL"->"CALLED";case "QUEUE_RECALL"->"RECALLED";case "QUEUE_PATIENT_UNAVAILABLE"->"NO_ANSWER";default->null;};
+ }
+ private void announce(TrustedAccessContext actor,TriagePersistencePort.Scope scope,TriageCommand command,Input input){
+  var to=announcer;String outcome=callOutcome(input.action());
+  if(to==null||outcome==null)return;
+  try{to.announce(actor,command.commandId(),scope.caseId(),scope.patient(),outcome,command.trustedNow());}
+  catch(RuntimeException e){System.err.println("triage call was not announced: "+e.getClass().getSimpleName());}
+ }
+ private TriageCommandCoordinator.Result run(TrustedAccessContext actor,TrustedClinicalAccessEvidence proof,TriagePersistencePort.Scope scope,TriageCommand command,Input input){
   if(input==null)throw new IllegalArgumentException("triage input required");
   validateInput(input);
   String cap=capability(input.action());
@@ -109,6 +128,16 @@ public final class TriageAuthenticatedCommandGateway {
    case "HANDOVER_DESTINATION" -> c->handover.recordDestination(actor,proof,c,command,input.text());
    default -> throw new IllegalArgumentException("unsupported triage operation");
   };
+  // Owner flow 2026-12-09, step 4: signing the triage assessment releases the patient to the doctor's queue they were held for, at once.
+  if(input.action().equals("ASSESSMENT_ATTEST")&&signedFollower!=null){
+   var signed=new TriageCase[1];
+   UnaryOperator<TriageCase> attest=action;
+   var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->signed[0]=attest.apply(c));
+   // After the signature is committed. A failure here never undoes the signature; the eligibility relay re-checks the hold.
+   if(signed[0]!=null)try{signedFollower.signed(actor,signed[0],command.trustedNow());}
+   catch(RuntimeException e){System.err.println("consultation queue did not follow a signed triage: "+e.getClass().getSimpleName());}
+   return result;
+  }
   boolean destination=input.action().equals("HANDOVER_DESTINATION");
   if(follower==null||!destination&&!priorityAction)return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action);
   var changed=new TriageCase[1];
@@ -123,6 +152,10 @@ public final class TriageAuthenticatedCommandGateway {
  @FunctionalInterface public interface QueueFollower { void follow(TrustedAccessContext actor,TriageCase after,boolean destinationRecorded,java.time.Instant now); }
  private volatile QueueFollower follower;
  public TriageAuthenticatedCommandGateway followedBy(QueueFollower queueFollower){this.follower=queueFollower;return this;}
+ /** Runs after a triage assessment is signed and committed (ConsultationEligibility.releaseAfterTriageSigned). */
+ @FunctionalInterface public interface SignedFollower { void signed(TrustedAccessContext actor,TriageCase after,java.time.Instant now); }
+ private volatile SignedFollower signedFollower;
+ public TriageAuthenticatedCommandGateway onTriageSigned(SignedFollower follower){this.signedFollower=follower;return this;}
  private static void validateInput(Input input){
   boolean needsRef=switch(input.action()){
    case "QUEUE_ENQUEUE","QUEUE_MOVE_STATION","CLINICIAN_ASSIGNMENT","CLINICIAN_REASSIGNMENT" -> true;

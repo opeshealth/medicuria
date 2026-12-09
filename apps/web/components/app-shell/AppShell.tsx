@@ -9,7 +9,7 @@ import {homePath as roleHomePath,homeArea,roleHomes,ROLE_HINT_COOKIE,roleHintVal
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,ArrowRightLeft,Banknote,BarChart3,Building2,Download,HeartPulse,LayoutDashboard,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Moon,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Sun,Truck,UserPlus,Users,Wallet,Wifi,WifiOff,X,type LucideIcon} from "lucide-react";
+import {Activity,ArrowRightLeft,Banknote,BarChart3,Building2,Download,HeartPulse,LayoutDashboard,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,ListOrdered,LogIn,LogOut,MapPin,Menu,Moon,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Sun,Truck,UserPlus,Users,Wallet,Wifi,WifiOff,X,type LucideIcon} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
 import styles from "./app-shell.module.css";
@@ -24,7 +24,7 @@ import {MODULE_ICONS} from "./module-icons.mjs";
 import {decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
 
 // Role-menu items get an icon from what they do, so items of one module are told apart at a glance.
-const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/preferences|settings/i,Settings],[/^(dashboard|tableau de bord)$/i,LayoutDashboard],[/^(clinical figures|chiffres cliniques)$/i,HeartPulse],[/^(financial figures|chiffres financiers)$/i,Banknote],[/^exports$/i,Download],[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|referral/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
+const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/^(hospital areas|services de l.h[oô]pital)$/i,MapPin],[/preferences|settings/i,Settings],[/^(dashboard|tableau de bord)$/i,LayoutDashboard],[/^(clinical figures|chiffres cliniques)$/i,HeartPulse],[/^(financial figures|chiffres financiers)$/i,Banknote],[/^exports$/i,Download],[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|referral/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
 const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?.[1];
 
 const T={
@@ -279,7 +279,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   if(group.ids.includes("G-S04"))return [];
   const pages=group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:MenuScreen}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module))&&usable(x.id,x.screen.route));
   // Pages outside the screen catalogue (health programmes, a panel of a screen): offered only when their area is open to this session.
-  const links=(group.links??[]).filter(link=>(link.href.startsWith("/workforce/programmes/")?programmes:linkArea(link.href)?canOpen(linkArea(link.href)!):false)&&usable(link.href,link.href));
+  const links=(group.links??[]).filter(link=>(link.href==="/workforce/hospital-areas"?true:link.href.startsWith("/workforce/programmes/")?programmes:linkArea(link.href)?canOpen(linkArea(link.href)!):false)&&usable(link.href,link.href));
   const items=[...pages.map(page=>({id:page.id,label:page.screen[lang],href:page.screen.route,active:!links.some(link=>{const target=new URL(link.href,"https://medicuria.invalid");return linkActive(link.href)&&!!(target.hash||target.search);})&&page.id===activeScreenId,icon:roleItemIcon(page.screen.en)??MODULE_ICONS[page.screen.module]??FileText})),
    ...links.map(link=>({id:link.href,label:link[lang],href:link.href,active:linkActive(link.href),icon:roleItemIcon(link.en)??(link.href.startsWith("/workforce/programmes/")?HeartHandshake:Settings)}))];
   if(!items.length)return [];

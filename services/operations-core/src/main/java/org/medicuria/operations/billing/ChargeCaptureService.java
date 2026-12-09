@@ -58,6 +58,7 @@ public class ChargeCaptureService {
  private void charge(OperationWorkflow.Actor a,Map<String,Object> item){
   String kind=(String)item.get("source_kind"),ref=item.get("source_ref").toString();
   UUID patient=(UUID)item.get("patient_ref"),encounter=(UUID)item.get("encounter_ref");
+  boolean arrival=ConsultationFeeService.KIND.equals(kind);
   Plan plan=core.scoped(a,()->{
    // A charge already made for this record (an earlier pass that stopped half way) is linked, never repeated.
    List<UUID> done=core.jdbc.queryForList("SELECT charge_id FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? ORDER BY created_at LIMIT 1",UUID.class,a.cell(),a.facility(),kind,ref);
@@ -69,7 +70,10 @@ public class ChargeCaptureService {
    // Checked before an account is opened, so a service without a price leaves no empty account behind.
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_tariff_prices WHERE cell_id=? AND facility_id=? AND charge_code=? AND status='ACTIVE' AND effective_from<=clock_timestamp() AND (effective_until IS NULL OR effective_until>clock_timestamp()))",Boolean.class,a.cell(),a.facility(),code)))
     throw BillingException.notConfigured("tariff_not_configured");
-   List<UUID> open=core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND encounter_ref IS NOT DISTINCT FROM ?::uuid AND status='OPEN'",UUID.class,a.cell(),a.facility(),patient,encounter);
+   // A consultation fee belongs to the account of its visit (the triage case), so M19 answers the clearance of that visit.
+   List<UUID> open=arrival
+    ?core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND visit_ref=? AND patient_ref=? AND status='OPEN'",UUID.class,a.cell(),a.facility(),item.get("source_ref"),patient)
+    :core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND encounter_ref IS NOT DISTINCT FROM ?::uuid AND status='OPEN'",UUID.class,a.cell(),a.facility(),patient,encounter);
    return new Plan(null,code,currency,open.isEmpty()?null:open.getFirst());
   });
   UUID chargeId=plan.existingCharge();
@@ -80,6 +84,7 @@ public class ChargeCaptureService {
    if(account==null){
     Map<String,Object> body=new LinkedHashMap<>();
     body.put("patientRef",patient.toString());if(encounter!=null)body.put("encounterRef",encounter.toString());body.put("currency",plan.currency());
+    if(arrival)body.put("visitRef",ref);
     account=UUID.fromString((String)billing.openAccount(new Cmd(a,id("account|"+kind+"|"+ref+"|"+plan.currency())),body).get("accountId"));
    }
    Map<String,Object> body=new LinkedHashMap<>();

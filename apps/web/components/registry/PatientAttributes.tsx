@@ -1,5 +1,5 @@
 "use client";
-import {uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent,uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
@@ -148,7 +148,10 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
  const post=async(route:string,body:object)=>{
   if(!reason.test(g.reasonCode)){setNotice(t.invalid);return;}
   setBusy(true);setNotice("");
-  try{const r=await bff("registry","POST",route,{body:{commandId:uuidV4(),reasonCode:g.reasonCode,...body}});
+  // One commandId per intent (route + inputs), also sent as the Idempotency-Key: a retry after a lost answer replays, never duplicates.
+  const plain={reasonCode:g.reasonCode,...body},intent=requestIntent("POST","registry/"+route,plain),commandId=clientIntents.id(intent);
+  try{const r=await bff("registry","POST",route,{body:{commandId,...plain},idempotencyKey:commandId});
+   clientIntents.settle(intent,r.status);
    setNotice(r.ok?t.saved:t.refused+serverMessage(r.error,lang));if(r.ok)await load();
   }finally{setBusy(false);}
  };

@@ -40,7 +40,11 @@ export default function QueueVisibility({device,entries,onChanged}:{device:Devic
   try{
    if(pending.kind==="retry"){
     const r=await device.engine.drain();
-    if(r.status==="SUSPENDED"&&r.reason)fail(r.reason);else setNote(t("qv.retried"));
+    // Say what actually happened: nothing sent when offline or waiting, otherwise the service's own counts (never a bare "finished").
+    if(r.status==="SUSPENDED"&&r.reason)fail(r.reason);
+    else if(r.status==="OFFLINE"||r.status==="RETRY_LATER")setError(t("qv.notSent"));
+    else if(r.status==="LEADER_ELSEWHERE")setNote(t("qv.otherTab"));
+    else setNote(t("qv.retriedCounts",{applied:r.applied+r.duplicate,pending:r.pendingDomain,conflicted:r.conflicted,denied:r.denied,expired:r.expired}));
    }else{
     const r=await device.discard(pending.seq);
     if(r.ok)setNote(t("qv.discarded"));else fail(r.code);

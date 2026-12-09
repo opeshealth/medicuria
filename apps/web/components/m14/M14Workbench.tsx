@@ -14,7 +14,7 @@ import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
 import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FolderOpen,Play,Printer,Send,Settings,ShieldAlert,ShieldCheck,X} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
-import {Badge,CheckField,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,InFrontDialog,Panel,PatientBanner,RequiredNote,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {Badge,CheckField,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,InFrontDialog,Panel,PatientBanner,RequiredNote,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -82,7 +82,8 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  useFacilityProfile();
  const [locale,setLocale]=useShellLanguage(initial);const t=STRINGS[locale],x=WORDS[locale];
  const [phase,setPhase]=useState<Phase>("loading");
- const {ask:askConfirm,dialog}=useConfirmDialog(locale);
+ // Questions asked while a case is open use the case dialog's own bar (no stacked modal).
+ const {ask:askConfirm,dialog,bridge}=useInFrontAwareConfirm(locale);
  const staffList=useStaffNames();
  const [config,setConfig]=useState<ConfigRow[]>([]);
  const [status,setStatus]=useState<Record<string,number>|null>(null);
@@ -99,7 +100,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  // M14-S06 only. receiverOnly: the account may acknowledge handovers but has no access to the theatre record.
  const [incoming,setIncoming]=useState<Row[]>([]);
  const [receivers,setReceivers]=useState<Row[]|null>([]);
- const [patient,setPatient]=useState(""),[externalRef,setExternalRef]=useState("");
+ const [patient,setPatient]=useState(""),[externalRef,setExternalRef]=useState(""),[external,setExternal]=useState(false);
  const [surgeonId,setSurgeonId]=useState(""),[teamStaffId,setTeamStaffId]=useState("");
  const [eventKind,setEventKind]=useState("TEAM_MEMBER"),[scope,setScope]=useState("CONSENT"),[identity,setIdentity]=useState<Record<string,boolean>>({});
  const [receiverOnly,setReceiverOnly]=useState(false);
@@ -196,17 +197,24 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    await call(path,{...body,commandId:intent.key});
    intents.current.done(intent.sig);
    setNotice({kind:"ok",text:t.done});after?.();
-   await loadAll(true);await loadDetails(selectedRef.current);
-  }catch(e){fail(e);}finally{setBusy(false);}
+  }catch(e){fail(e);setBusy(false);return;}
+  // Recorded once the service confirmed it; a failed refresh is not reported as a failed save.
+  try{await loadAll(true);await loadDetails(selectedRef.current);}catch{/* the screen keeps its read-failure state */}
+  finally{setBusy(false);}
  };
  /** Records several checklist answers in order; stops at the first refusal so nothing after it is sent. Each keeps its own intent id. */
  const recordMany=async(path:string,bodies:Record<string,unknown>[],after?:()=>void)=>{
   setBusy(true);setNotice(null);
+  let recorded=0;
   try{
-   for(const body of bodies){const intent=intents.current.key(path,body);await call(path,{...body,commandId:intent.key});intents.current.done(intent.sig);}
+   for(const body of bodies){const intent=intents.current.key(path,body);await call(path,{...body,commandId:intent.key});intents.current.done(intent.sig);recorded++;}
    setNotice({kind:"ok",text:t.done});after?.();
-  }catch(e){fail(e);}
-  finally{await loadAll(true);await loadDetails(selectedRef.current);setBusy(false);}
+  }catch(e){
+   fail(e);
+   // Say how many answers were recorded before the refusal, so the saved ones are not entered again.
+   if(recorded>0)setNotice(n=>({kind:"error",text:(n?.text?n.text+" ":"")+(locale==="fr"?`${recorded} sur ${bodies.length} réponses enregistrées.`:`${recorded} of ${bodies.length} answers recorded.`)}));
+  }
+  finally{try{await loadAll(true);await loadDetails(selectedRef.current);}catch{/* the screen keeps its read-failure state */}setBusy(false);}
  };
  const form=(handler:(f:FormData,reset:()=>void)=>void)=>(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();const el=e.currentTarget;if(!el.reportValidity())return;handler(new FormData(el),()=>el.reset());
@@ -217,6 +225,13 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    confirmLabel:t.confirm,cancelLabel:t.cancel,tone:danger?"danger":"primary"}).then(ok=>{if(ok)void run();});
  };
  const V=caseRow?Number(caseRow.version):0;
+ // The open case is shown in front of the worklist (a full-screen sheet on a phone), never below it. One per screen.
+ const caseDialog=(node:ReactNode)=><InFrontDialog open={selected!==""} onClose={()=>setSelected("")} lang={locale} busy={busy} size="wide" icon={FolderOpen} initialFocus="close"
+  title={caseRow?label("PROCEDURE",caseRow.procedureCode):t.openCase} description={caseRow?who(caseRow.patientRef):undefined}>
+  {bridge}
+  <div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<p className={styles.caption}>{notice.text}</p>)}</div>
+  {node||<StateMessage kind="loading" message={locale==="fr"?"Lecture du dossier…":"Reading the case…"}/>}
+ </InFrontDialog>;
 
  const worklist=(states:readonly string[])=>{
   const inStep=cases.filter(c=>states.includes(c.state));
@@ -234,7 +249,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       {key:"start",label:t.start,render:c=>when(c.scheduledStart)},
       {key:"priority",label:t.priority,render:c=><Badge tone={c.priority==="EMERGENCY"?"urgent":c.priority==="URGENT"?"warning":undefined}>{state(c.priority)}</Badge>},
       {key:"state",label:t.state,render:c=>state(c.state)},
-      {key:"open",label:t.action,render:c=><button className={secondary} type="button" onClick={()=>setSelected(c.caseId)} aria-pressed={selected===c.caseId}><FolderOpen aria-hidden="true"/>{t.openCase}</button>},
+      {key:"open",label:t.action,render:c=><button className={secondary} type="button" onClick={()=>setSelected(c.caseId)} aria-haspopup="dialog"><FolderOpen aria-hidden="true"/>{t.openCase}</button>},
      ]}/>
    </TabPanel></Panel>;
  };
@@ -297,12 +312,13 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   {screen==="M14-S02"&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>{
     const input={patientRef:patient||externalRef.trim(),procedureCode:String(f.get("procedureCode")||""),laterality:String(f.get("laterality")||""),surgeonId:surgeonId.trim(),priority:String(f.get("priority")||"")};
     if(!validBookingInput(input)){setNotice({kind:"error",text:errorText("invalid_booking",locale)});return;}
-    act("cases",{...input,resourceNeeds:f.get("resourceNeeds")||undefined},()=>{reset();setPatient("");setExternalRef("");setSurgeonId("");});})}>
+    act("cases",{...input,resourceNeeds:f.get("resourceNeeds")||undefined},()=>{reset();setPatient("");setExternalRef("");setExternal(false);setSurgeonId("");});})}>
    <RequiredNote lang={locale}/>
    <FormSection legend={t.patient}>
     <PatientPicker id="m14-patient" lang={locale} value={patient} onChange={setPatient}/>
-    <details><summary>{t.externalToggle}</summary>
-     {field(t.patientRef,<input type="text" maxLength={160} autoComplete="off" value={externalRef} disabled={!!patient} onChange={e=>setExternalRef(e.target.value)}/>)}</details>
+    {/* A plain checkbox in the form (not a disclosure that expands below): ticking it shows the reference field right under it. */}
+    {!patient&&<CheckField lang={locale} label={t.externalToggle} checked={external} onChange={on=>{setExternal(on);if(!on)setExternalRef("");}}/>}
+    {external&&!patient&&field(t.patientRef,<input type="text" maxLength={160} autoComplete="off" value={externalRef} onChange={e=>setExternalRef(e.target.value)}/>)}
    </FormSection>
    <FormSection legend={t.procedure} columns={2}>
     {field(t.procedure,<select name="procedureCode" required>{choose}{procs.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
@@ -315,7 +331,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
 
   {screen==="M14-S01"&&<>
    {worklist(STATES)}
-   {caseRow&&details&&<>
+   {caseDialog(caseRow&&details&&<>
     {caseHead}
     {caseRow.state==="PROPOSED"&&<form className="form-stack" noValidate onSubmit={form((f)=>{
       const a=facilityInputToIso(String(f.get("start")||""))||toInstant(String(f.get("start")||"")),b=facilityInputToIso(String(f.get("end")||""))||toInstant(String(f.get("end")||""));
@@ -334,7 +350,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
      <div className="form-actions"><button className="button button-danger" type="submit" disabled={busy}><Ban aria-hidden="true"/>{t.cancelCase}</button></div></form>}
     <h3>{t.audit}</h3>
     <Table empty={t.none} head={[t.action,t.state,t.by,t.observedAt]} rows={details.audit.map(a=>[state(a.action),state(a.toState),staff(a.actorId),when(a.occurredAt)])}/>
-   </>}
+   </>)}
   </>}
 
   {screen==="M14-S03"&&waiting&&waiting.length>0&&<Panel title={x.waitingTitle} tone="urgent">
@@ -343,7 +359,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   </Panel>}
   {screen==="M14-S03"&&<>
    {worklist(["BOOKED","PRE_OP_VERIFIED"])}
-   {caseRow&&details&&<>
+   {caseDialog(caseRow&&details&&<>
     {caseHead}
     <div className={styles.opsToolbar} role="group" aria-label={x.phases}>
      {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>{const st=details.phaseStatus[ph];
@@ -382,11 +398,11 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     {caseRow.state==="PRE_OP_VERIFIED"&&<>
      {checklist("TIME_OUT")}
      <button className="button" type="button" disabled={disabled} onClick={()=>ask(t.startTitle,t.startBody,()=>act("cases/"+selected+"/start",{expectedVersion:V}))}><Play aria-hidden="true"/>{t.startProcedure}</button></>}
-   </>}</>}
+   </>)}</>}
 
   {screen==="M14-S04"&&<>
    {worklist(["BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"])}
-   {caseRow&&details&&<>
+   {caseDialog(caseRow&&details&&<>
     {caseHead}
     <Table empty={t.none} head={[t.entryKind,t.field,t.value,t.observedAt,t.by,t.correctionOf]} rows={details.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId),a.correctsEntryId?(()=>{const o=details.anaesthesia.find(x=>x.entryId===a.correctsEntryId);return o?label("MONITORING_FIELD",o.fieldCode)+" · "+when(o.observedAt):"—";})():"—"])}/>
     <form className="form-stack" noValidate onSubmit={form((f,reset)=>{
@@ -400,11 +416,11 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <FacilityDateTimeInput name="at" label={t.observedAt} lang={locale} required/>
       {field(t.correctionOf,<select name="corr"><option value="">—</option>{details.anaesthesia.map(a=><option key={String(a.entryId)} value={String(a.entryId)}>{label("MONITORING_FIELD",a.fieldCode)} · {when(a.observedAt)}</option>)}</select>,undefined,true)}
      </FormSection>
-     {submit(t.recordAnaesthesia,<Check aria-hidden="true"/>,disabled)}</form></>}</>}
+     {submit(t.recordAnaesthesia,<Check aria-hidden="true"/>,disabled)}</form></>)}</>}
 
   {screen==="M14-S05"&&<>
    {worklist(["IN_PROCEDURE","RECOVERY","COMPLETED"])}
-   {caseRow&&details&&(()=>{
+   {caseDialog(caseRow&&details&&(()=>{
     const countRows=details.intraop.filter(e=>e.eventKind==="COUNT");
     const mismatches=countRows.filter(e=>Number(e.countBefore)!==Number(e.countAfter));
     return <>
@@ -448,7 +464,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     {details.outcome&&<p>{t.outcome}: {when(details.outcome.completedAt)} — {s(details.outcome.summary)}</p>}
     {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}
     {(()=>{const href=operativeSummaryPrintPath(selected,String(details.case.state??""),Boolean(details.outcome));return href?<p><a className={secondary} href={href}><Printer aria-hidden="true"/>{t.printOperativeSummary}</a></p>:null;})()}</>;
-   })()}</>}
+   })())}</>}
 
   {screen==="M14-S06"&&incoming.length===0&&receiverOnly&&<StateMessage kind="empty" message={t.noIncoming}/>}
   {screen==="M14-S06"&&incoming.length>0&&<section aria-labelledby="m14-in"><h2 id="m14-in">{t.incoming}</h2>
@@ -464,7 +480,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     {submit(t.completeHandover,<CheckCheck aria-hidden="true"/>,busy||identity[key]!==true||!idOk(h.patientRef))}</form>;})}</section>}
   {screen==="M14-S06"&&!receiverOnly&&<>
    {worklist(["RECOVERY","COMPLETED"])}
-   {caseRow&&details&&<>
+   {caseDialog(caseRow&&details&&<>
     {caseHead}
     <h2>{t.recovery}</h2>
     <Table empty={t.none} head={[t.criterion,t.result,t.observation,t.by,""]} rows={details.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)])}/>
@@ -492,7 +508,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       {details.handoverRequest.receiverOnShift!==true&&<p role="alert">{t.receiverUnavailable}</p>}</section>}</>}
     {details.handoverHistory.length>1&&<Table empty={t.none} head={[t.version,t.receiver,t.destination,t.reassignReason,""]} rows={details.handoverHistory.map(h=>[s(h.revision),s(h.receiverName),label("DESTINATION",h.destinationCode),s(h.reassignReason),when(h.submittedAt)])}/>}
     {details.handover&&<p>{t.handover}: {label("DESTINATION",details.handover.destinationCode)} · {s(details.handover.receiverName)} · {when(details.handover.completedAt)} · {details.handover.acknowledgedBy?staff(details.handover.acknowledgedBy):t.legacyReceipt}</p>}
-    {details.handover?.readBack!=null&&<p>{t.readBack}: {s(details.handover.readBack)}</p>}</>}</>}
+    {details.handover?.readBack!=null&&<p>{t.readBack}: {s(details.handover.readBack)}</p>}</>)}</>}
 
   {screen==="M14-S01"&&missing.length===0&&!receiverOnly&&<section id="theatre-configuration" aria-label={x.configure}>
    <button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/>{x.configure}</button>

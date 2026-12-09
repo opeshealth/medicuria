@@ -1,7 +1,8 @@
 "use client";
-import {useCallback,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
+import {useCallback,useContext,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
 import {AlertTriangle,Check,CheckCircle2,ShieldAlert,User,X} from "lucide-react";
 import styles from "./kit.module.css";
+import {InFrontContext} from "./in-front-context";
 
 export type TabItem<K extends string = string> = {
  key: K;
@@ -149,6 +150,16 @@ export function ConfirmDialog({
  const titleId = useId();
  const bodyId = useId();
  const patientId = useId();
+ // Inside an open InFrontDialog the question is that dialog's own inline bar: a second modal never stacks on it (v2.2 D01).
+ const inFront = useContext(InFrontContext).confirm;
+ useEffect(() => {
+  if (!inFront || !open) return;
+  let live = true;
+  void inFront({ title, message, patientName, confirmLabel, cancelLabel, tone }).then((ok) => {
+   if (live) (ok ? onConfirm : onCancel)();
+  });
+  return () => { live = false; };
+ }, [open, inFront === undefined]); // eslint-disable-line react-hooks/exhaustive-deps -- asked once each time it opens
 
  useEffect(() => {
   const el = ref.current;
@@ -162,6 +173,7 @@ export function ConfirmDialog({
  const defaultConfirm = lang === "fr" ? "Confirmer" : "Confirm";
  const defaultCancel = lang === "fr" ? "Annuler" : "Cancel";
 
+ if (inFront) return null;
  return (
   <dialog
    ref={ref}

@@ -224,3 +224,7 @@ button.bedPatient:hover{text-decoration:underline;background:var(--surface-hover
 }
 /* CSS-03 (kept from main): the nursing home is a bedside screen, so its controls are the bedside height (48px) at every width. Overflow fixes from main
    (min-width:0, min(100%,…) tracks) are merged into the owner's 7-8 Dec styles. */
+/* "My patients": the nurse's own task list (MyNursingTasks) under the patients, separated by a divider (merged, not a second panel). */
+.mineTasks{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--border);min-inline-size:0}
+.mineTasks h3{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-2);font-size:var(--type-body,1rem)}
+.mineTasks h3 svg{inline-size:1.125rem;block-size:1.125rem;color:var(--navy)}

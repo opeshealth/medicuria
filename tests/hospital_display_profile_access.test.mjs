@@ -129,7 +129,14 @@ test("operations-core admits a permission-less member on the display route only"
   else if(e.name.endsWith(".java")&&e.name!=="FacilityMembership.java"&&readFileSync(p,"utf8").includes("FacilityMembership"))users.push(e.name);
  }};
  walk(JAVA);
- assert.deepEqual(users,["FacilityDisplayApi.java"]);
+ // 2026-12-09: the hospital areas list (names and references only) is also readable by any facility member, on one GET;
+ // its settings read and its change still require an authoritative grant.
+ assert.deepEqual(users.sort(),["FacilityDisplayApi.java","HospitalAreas.java","HospitalAreasApi.java"]);
+ const areasApi=java("HospitalAreasApi.java");
+ assert.equal((areasApi.match(/FacilityMembership\.fromVerifiedJwt/g)||[]).length,1);
+ assert.match(areasApi,/@GetMapping\s*public ResponseEntity<Map<String,Object>> display\(@AuthenticationPrincipal Jwt jwt\)\{\s*return [^;]*areas\.display\(FacilityMembership\.fromVerifiedJwt\(jwt\)\)/);
+ assert.equal((areasApi.match(/admission\.requireAuthoritativeGrant\(jwt\)/g)||[]).length,2,"settings and change need a grant");
+ assert.ok(!/@RequestParam|@PathVariable|@RequestHeader/.test(areasApi),"nothing in the request can name a facility");
  const display=java("FacilityDisplayApi.java");
  assert.deepEqual(display.match(/@(Get|Post|Put|Delete|Patch|Request)Mapping\("[^"]*"\)/g),['@RequestMapping("/api/v1/operations/M29")','@GetMapping("/facility-profile/display")']);
  assert.ok(!/@RequestParam|@PathVariable|@RequestHeader|@RequestBody|getParameter|getHeader/.test(display),"nothing in the request can name a facility");

@@ -15,6 +15,7 @@ import {LedgerScreen} from "./LedgerScreen";
 import {VerifyPanel} from "./VerifyPanel";
 import {ApprovalsScreen} from "./ApprovalsScreen";
 import {ExpensesReconciliationScreen} from "./ExpensesReconciliationScreen";
+import {ConsultationFeeQueue} from "./ConsultationFeeQueue";
 
 // Expenses and bank reconciliation (the owner's design) are offered; billing has no expense or reconciliation routes yet, so the page
 // shows the service's refusal until those routes exist (see AWAITING_SERVER_ROUTES in lib/m19/proxy-policy.ts).
@@ -218,7 +219,7 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
    </div>
   </div>}
   <div id="m19-panel" className={styles.stack} role={strip.length>1?"tabpanel":undefined} aria-labelledby="m19-title">
-   {tab==="S01"&&<S01/>}{tab==="folios"&&<PatientFoliosScreen/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<S04/>}
+   {tab==="S01"&&<S01/>}{tab==="folios"&&<PatientFoliosScreen/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<><ConsultationFeeQueue/><S04/></>}
    {tab==="S05"&&<S05/>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="approvals"&&<ApprovalsScreen/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="expenses"&&<ExpensesReconciliationScreen/>}{tab==="verify"&&<VerifyPanel/>}{tab==="setup"&&<Setup/>}
   </div>
  </BillingFlow.Provider>;

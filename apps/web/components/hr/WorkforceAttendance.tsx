@@ -4,6 +4,7 @@ import {call} from "../../lib/hr/client";
 import type {Lang} from "../../lib/hr/i18n";
 import {GateAttendance} from "./GateAttendance";
 import {MyWorkday} from "./MyWorkday";
+import {ArrivalDesk} from "../consultation/ArrivalDesk";
 import {StateMessage} from "../dashboards/kit";
 import styles from "./gate.module.css";
 
@@ -27,5 +28,7 @@ export function WorkforceAttendance({lang}:{lang:Lang}){
   {access.workday===true?<MyWorkday lang={lang} selfScan={access.self===true}/>:
    access.self===true&&<GateAttendance lang={lang} kind="GATE"/>}
   {access.attendant===true&&<GateAttendance lang={lang} kind="BADGE"/>}
+  {/* The gate also registers arriving patients and gives them the day's queue number (M03, V484). */}
+  {access.attendant===true&&<ArrivalDesk lang={lang} hideWhenDenied/>}
  </section>;
 }

@@ -1,5 +1,5 @@
 "use client";
-import {uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useEffect,useRef,useState} from "react";
 import {bff,evidence,uuid} from "../../lib/clinical-bff";
@@ -37,9 +37,9 @@ const dict={
    provisional_reason_required:"Indiquez d'abord pourquoi cette identité est provisoire (Enregistrement d'un nouveau patient).",registrar_unknown:"Ce dossier n'a pas d'enregistrement connu. Enregistrez le patient dans Medicuria ou utilisez une preuve contrôlée.",verifier_unknown:"Ce dossier n'a pas de vérification indépendante connue.",forbidden:"Votre rôle ne permet pas de délivrer une preuve d'identité.",proof_issuer_not_configured:"Cet hôpital n'a pas configuré la clé de signature des preuves.",
    identifier_check_unavailable:"Le contrôle des numéros n'est pas disponible ici. Utilisez un autre contrôle.",identity_proof_not_configured:"La planification n'a pas de clé pour contrôler la preuve.",identity_proof_replayed:"Cette preuve a déjà été utilisée.",identity_proof_expired:"La preuve n'est plus valable. Contrôlez de nouveau l'identité.",permission_denied:"Votre rôle ne permet pas d'utiliser cette preuve.",grant_denied:"Votre rôle ne permet pas d'utiliser cette preuve."} as Record<string,string>}
 } as const;
-/** Body for POST identity-proof, or null when the chosen check is incomplete. Only the fields of that check are sent. */
+/** Body for POST identity-proof (without its commandId, which the caller keeps per intent), or null when the chosen check is incomplete. Only the fields of that check are sent. */
 export function proofBody(purpose:ProofPurpose,kind:Kind,f:{name:string;dob:string;code:string;value:string;ref:string;relation:string;document:string}){
- const base={commandId:uuidV4(),purpose,evidenceKind:kind};
+ const base={purpose,evidenceKind:kind};
  switch(kind){
   case "DEMOGRAPHICS":return f.name.trim()&&/^\d{4}-\d{2}-\d{2}$/.test(f.dob)?{...base,legalName:f.name.trim(),dateOfBirth:f.dob}:null;
   case "MRN":return code.test(f.code)&&f.value.trim()?{...base,identifierCode:f.code,identifierValue:f.value.trim()}:null;
@@ -68,7 +68,10 @@ export function IdentityProofIssue({id,lang,purpose,initialPatient,onProof}:{id:
   if(busy)return;
   if(!body){setNote(t.invalid);return;}
   const turn=++live.current;setBusy(true);setNote(t.busy);onProof("","");
-  const p=await bff<{token:string;proofId:string;assurance:"VERIFIED"|"PROVISIONAL"}>("registry","POST","identity-proof/"+patient,{body});
+  // One commandId per intent (patient + check + inputs): a retry after a lost answer replays the same proof instead of issuing another.
+  const intent=requestIntent("POST","registry/identity-proof/"+patient,body),commandId=clientIntents.id(intent);
+  const p=await bff<{token:string;proofId:string;assurance:"VERIFIED"|"PROVISIONAL"}>("registry","POST","identity-proof/"+patient,{body:{...body,commandId},idempotencyKey:commandId});
+  clientIntents.settle(intent,p.status);
   if(turn!==live.current)return;
   if(!p.ok){setBusy(false);setNote(t.refused+why(p.status,p.error));return;}
   const r=await api<{proofId:string;patientRef:string}>("POST","patient-proofs",{body:{token:p.data.token}});

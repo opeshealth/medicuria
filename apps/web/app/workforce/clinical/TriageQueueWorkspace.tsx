@@ -1,5 +1,5 @@
 "use client";
-import {uuidV4} from "../../../lib/uuid";
+import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -17,7 +17,9 @@ import {isEncounterNavigation} from "../../../components/encounters/encounter-co
 import {BedDouble,Check,ClipboardCheck,Clock,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RefreshCcw,RotateCcw,Siren,UserRoundCheck,UserRoundPlus,X} from "lucide-react";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 /** Revision is kept for the expectedRevision fence on commands; it is never displayed. */
-type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean;emergency:boolean;firstLook:string|null;paymentState:string|null;paymentCheckedAt:string|null};
+type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean;emergency:boolean;firstLook:string|null;paymentState:string|null;paymentCheckedAt:string|null;
+ /** Live M19 clearance under the hospital policy (the routine call gate reads the same answer); null when not read, absent from an older service. Display only. */
+ paymentCleared?:boolean|null};
 type Ann={caseId:string;waitSeconds:number|null;priority:null|{code:string;labelEn:string|null;labelFr:string|null};overdue:boolean;reassessmentDueAt:string|null};
 const REFRESH_MS=30_000,STALE_MS=90_000;
 const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",notAnnotated:"Unavailable",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case.",unassessed:"Not yet assessed",sWaiting:"Waiting",sEmergency:"Emergency",sOverdue:"Reassessment overdue",sHeld:"Held or paused",sLongest:"Longest wait"},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",notAnnotated:"Indisponible",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier.",unassessed:"Pas encore évalué",sWaiting:"En attente",sEmergency:"Urgence",sOverdue:"Réévaluation en retard",sHeld:"Bloqué ou suspendu",sLongest:"Attente la plus longue"}} as const;
@@ -25,10 +27,14 @@ const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start 
 const routine={
  en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason for the emergency",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",
   first_look_required:"Record the first look before calling this patient.",payment_not_cleared:"Payment is not cleared. The patient keeps the original place. If the condition worsens, record an emergency first look.",payment_clearance_unavailable:"Billing cannot confirm payment now. Emergency patients can still be called.",payment_policy_not_configured:"The hospital payment policy is not set up, so routine patients cannot be called yet. Emergency patients can still be called. Ask the administrator to configure it.",
-  NOT_REQUIRED:"Not required by hospital policy",EMERGENCY_BYPASS:"Called without a payment check",UNAVAILABLE:"Billing not available",NO_ACCOUNT:"Cashier pending: no billing account",NO_CHARGE:"Cashier pending: no charge yet",UNPAID:"Cashier pending: unpaid",PARTIAL:"Cashier pending: part paid",DISPUTED:"Cashier pending: disputed",UNVERIFIED_ELECTRONIC:"Cashier pending: transfer not verified",PAID:"Paid",INSURED:"Covered by insurance",CREDIT:"Approved credit",EXEMPT:"Approved exemption",POLICY_NOT_CONFIGURED:"Payment rule not set by the hospital"},
+  NOT_REQUIRED:"Not required by hospital policy",EMERGENCY_BYPASS:"Called without a payment check",UNAVAILABLE:"Billing not available",NO_ACCOUNT:"Cashier pending: no billing account",NO_CHARGE:"Cashier pending: no charge yet",UNPAID:"Cashier pending: unpaid",PARTIAL:"Cashier pending: part paid",DISPUTED:"Cashier pending: disputed",UNVERIFIED_ELECTRONIC:"Cashier pending: transfer not verified",PAID:"Paid",INSURED:"Covered by insurance",CREDIT:"Approved credit",EXEMPT:"Approved exemption",POLICY_NOT_CONFIGURED:"Payment rule not set by the hospital",
+  FEE_NOT_CONFIGURED:"Consultation fee not set up by the hospital",consultation_fee_not_configured:"The consultation fee is not set up, so routine patients cannot be released to triage. Emergency patients can still be called. Ask the administrator to set it up in billing.",
+  fPay:"Payment",payReady:"Released to triage (paid or emergency)",payCashier:"Waiting at the cashier",cashierHidden:"{n} patients are waiting at the cashier and are not shown. They appear here once the consultation fee is paid.",showCashier:"Show them",feeMissing:"The consultation fee is not set up: {n} patients cannot be released to triage. Ask the administrator to set it up in billing."},
  fr:{emergency:"Urgence : aucun contrôle du paiement",pending:"Premier regard à faire",column:"Préparation du paiement",unchecked:"Paiement non vérifié",checked:"vérifié",look:"Aucun signe d'urgence",lookEmergency:"Urgence constatée",check:"Vérifier le paiement",call:"Appeler le patient",enqueue:"Ajouter à la file",station:"Autre identifiant de poste (liste des postes de l'hôpital)",reason:"Motif de l'urgence",done:"Enregistré.",failed:"Non enregistré. Actualisez et vérifiez le dossier.",
   first_look_required:"Enregistrez le premier regard avant d'appeler ce patient.",payment_not_cleared:"Le paiement n'est pas validé. Le patient garde sa place d'origine. Si son état s'aggrave, enregistrez un premier regard d'urgence.",payment_clearance_unavailable:"La facturation ne peut pas confirmer le paiement maintenant. Les patients en urgence peuvent toujours être appelés.",payment_policy_not_configured:"La politique de paiement de l'hôpital n'est pas configurée : les patients non urgents ne peuvent pas encore être appelés. Les patients en urgence peuvent toujours être appelés. Demandez à l'administrateur de la configurer.",
-  NOT_REQUIRED:"Non exigé par la politique de l’hôpital",EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",UNAVAILABLE:"Facturation indisponible",NO_ACCOUNT:"En attente de caisse : aucun compte de facturation",NO_CHARGE:"En attente de caisse : aucune prestation saisie",UNPAID:"En attente de caisse : impayé",PARTIAL:"En attente de caisse : payé en partie",DISPUTED:"En attente de caisse : litige",UNVERIFIED_ELECTRONIC:"En attente de caisse : virement non vérifié",PAID:"Payé",INSURED:"Couvert par l'assurance",CREDIT:"Crédit approuvé",EXEMPT:"Exonération approuvée",POLICY_NOT_CONFIGURED:"Règle de paiement non définie par l’hôpital"}
+  NOT_REQUIRED:"Non exigé par la politique de l’hôpital",EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",UNAVAILABLE:"Facturation indisponible",NO_ACCOUNT:"En attente de caisse : aucun compte de facturation",NO_CHARGE:"En attente de caisse : aucune prestation saisie",UNPAID:"En attente de caisse : impayé",PARTIAL:"En attente de caisse : payé en partie",DISPUTED:"En attente de caisse : litige",UNVERIFIED_ELECTRONIC:"En attente de caisse : virement non vérifié",PAID:"Payé",INSURED:"Couvert par l'assurance",CREDIT:"Crédit approuvé",EXEMPT:"Exonération approuvée",POLICY_NOT_CONFIGURED:"Règle de paiement non définie par l’hôpital",
+  FEE_NOT_CONFIGURED:"Frais de consultation non configurés par l’hôpital",consultation_fee_not_configured:"Les frais de consultation ne sont pas configurés : les patients non urgents ne peuvent pas passer au triage. Les patients en urgence peuvent toujours être appelés. Demandez à l’administrateur de les configurer dans la facturation.",
+  fPay:"Paiement",payReady:"Admis au triage (payé ou urgence)",payCashier:"En attente à la caisse",cashierHidden:"{n} patients attendent à la caisse et ne sont pas affichés. Ils apparaissent ici une fois les frais de consultation payés.",showCashier:"Les afficher",feeMissing:"Les frais de consultation ne sont pas configurés : {n} patients ne peuvent pas passer au triage. Demandez à l’administrateur de les configurer dans la facturation."}
 } as const;
 type Phase="loading"|"ready"|"login"|"denied"|"unavailable";
 const text={
@@ -66,7 +72,7 @@ export default function TriageQueueWorkspace(){
  const [arriving,setArriving]=useState<string|null>(null),[arrivalOpen,setArrivalOpen]=useState(false);
  const [note,setNote]=useState(""),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState("");
  const [stationList,setStationList]=useState<{id:string;nameEn:string;nameFr:string;active:boolean}[]>([]),[stationsState,setStationsState]=useState<"loading"|"ready"|"none"|"error">("loading");
- const [fSearch,setFSearch]=useState(""),[fStation,setFStation]=useState("all"),[fUrgency,setFUrgency]=useState("all"),[fLook,setFLook]=useState("all"),[fReassess,setFReassess]=useState("all"),[fReady,setFReady]=useState("all");
+ const [fSearch,setFSearch]=useState(""),[fStation,setFStation]=useState("all"),[fUrgency,setFUrgency]=useState("all"),[fLook,setFLook]=useState("all"),[fReassess,setFReassess]=useState("all"),[fReady,setFReady]=useState("all"),[fPay,setFPay]=useState("released");
  const [focusedCaseId,setFocusedCaseId]=useState<string>("");
  const deepLinkApplied=useRef(false);
  const dialogRef=useRef<HTMLDialogElement|null>(null),abort=useRef<AbortController|null>(null),probed=useRef(false),noteRef=useRef<HTMLParagraphElement|null>(null),t=text[locale],c=routine[locale],x2=extra[locale];
@@ -159,15 +165,24 @@ export default function TriageQueueWorkspace(){
   }).catch(()=>{if(!controller.signal.aborted)setStationsState("error");});
   return()=>controller.abort();
  },[]);
+ // One command id per intent (case, revision, action, inputs): a retry after a lost 200 replays and reads "done", not "changed".
+ // One command at a time from this screen, so a double press cannot send two.
+ const sending=useRef(false);
  async function send(row:Row,action:string,extraBody:Record<string,string>={}){
-  setNote("");
+  if(sending.current)return;
+  sending.current=true;setNote("");
+  const path="/api/clinical/triage/commands/"+encodeURIComponent(row.patientId)+"/"+encodeURIComponent(row.caseId);
+  const plain={screen:"M03-S01",expectedRevision:row.revision,action,...extraBody},intent=requestIntent("POST",path,plain);
   try{
-   const r=await fetch("/api/clinical/triage/commands/"+encodeURIComponent(row.patientId)+"/"+encodeURIComponent(row.caseId),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({screen:"M03-S01",commandId:uuidV4(),expectedRevision:row.revision,action,...extraBody}),...fetchOpts});
+   const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({...plain,commandId:clientIntents.id(intent)}),...fetchOpts});
+   clientIntents.settle(intent,r.status);
    if(r.status===200){await load(true);announce(action==="ASSESSMENT_BEGIN"?x2.started:c.done);return;}
    if(r.status===412){await load(true);announce(t.changed);return;}
+   if(r.status===401||r.status===403){announce(r.status===401?(locale==="fr"?"Votre session a pris fin. Reconnectez-vous puis réessayez.":"Your session has ended. Sign in again, then retry."):(locale==="fr"?"Votre rôle ne permet pas cette action.":"Your role cannot do this action."));return;}
    const code=((await r.json().catch(()=>({}))) as {code?:string}).code??"";
-   announce(["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured"].includes(code)?say(code):action==="ASSESSMENT_BEGIN"?x2.startFailed:c.failed);
+   announce(["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured","consultation_fee_not_configured"].includes(code)?say(code):action==="ASSESSMENT_BEGIN"?x2.startFailed:c.failed);
   }catch{announce(action==="ASSESSMENT_BEGIN"?x2.startFailed:c.failed);}
+  finally{sending.current=false;}
  }
  const why:Record<string,string>=reason.trim()?{rationale:reason.trim()}:{};
  /** Emergency first look and queue entry need extra input; it is asked in a dialog for that row only. */
@@ -189,7 +204,14 @@ export default function TriageQueueWorkspace(){
  const urgencies=[...new Set(Object.values(ann).map(a=>a.priority?.code??"__none"))];
  const lookState=(r:Row)=>r.firstLook===null?"needed":r.firstLook==="EMERGENCY"?"emergency":"none";
  const searchClean=fSearch.trim().toLowerCase();
- const visible=rows.filter(r=>{
+ // Owner patient-arrival flow: a routine patient reaches the triage nurse only after the cashier has taken the consultation fee; an emergency never waits.
+ // What the service could not read (null) or an older service did not send (undefined) is shown, never hidden. The call gate still decides.
+ const urgent=(r:Row)=>r.emergency||r.firstLook==="EMERGENCY";
+ const released=(r:Row)=>urgent(r)||!["ARRIVED","WAITING"].includes(r.stage)||r.paymentCleared!==false;
+ const atCashier=rows.filter(r=>!released(r)).length,feeMissing=rows.filter(r=>!urgent(r)&&r.paymentState==="FEE_NOT_CONFIGURED").length;
+ const shown=rows.filter(r=>{
+  if(fPay==="released"&&!released(r))return false;
+  if(fPay==="cashier"&&released(r))return false;
   const a=ann[r.caseId];
   if(fStation!=="all"&&(r.station??"__none")!==fStation)return false;
   if(fUrgency!=="all"&&(!a||(a.priority?.code??"__none")!==fUrgency))return false;
@@ -204,7 +226,9 @@ export default function TriageQueueWorkspace(){
    if(!hay.includes(searchClean))return false;
   }
   return true;
- });// server order is kept: no client re-sort
+ });
+ // Emergencies are placed first; within each group the server order (arrival) is kept, so queue numbers do not change.
+ const visible=[...shown.filter(urgent),...shown.filter(r=>!urgent(r))];
  const position=(r:Row)=>rows.indexOf(r)+1;
  const wait=(a:Ann|undefined)=>a&&a.waitSeconds!==null?<Badge icon={Clock}>{Math.floor(a.waitSeconds/60)+" min"}</Badge>:x2.notAnnotated;
  const look=(r:Row)=>r.firstLook===null?c.pending:r.firstLook==="EMERGENCY"?c.lookEmergency:c.look;
@@ -288,7 +312,10 @@ export default function TriageQueueWorkspace(){
     {sel(t.fLook,fLook,setFLook,[["needed",t.lookNeeded],["none",t.lookNone],["emergency",t.lookEmergency]])}
     {sel(t.fReassess,fReassess,setFReassess,[["due",t.due],["overdue",t.overdue],["none",t.notDue]])}
     {sel(t.fReady,fReady,setFReady,[["ready",t.ready_],["held",t.held]])}
+    {sel(c.fPay,fPay,setFPay,[["released",c.payReady],["cashier",c.payCashier]])}
    </div>
+   {feeMissing>0&&<p role="alert" className="form-note"><CreditCard aria-hidden="true"/>{c.feeMissing.replace("{n}",String(feeMissing))}</p>}
+   {fPay==="released"&&atCashier>0&&<p role="note" className="form-note"><CreditCard aria-hidden="true"/>{c.cashierHidden.replace("{n}",String(atCashier))} <button type="button" className="button-quiet" onClick={()=>setFPay("cashier")}><ListPlus aria-hidden="true"/>{c.showCashier}</button></p>}
    <p ref={noteRef} tabIndex={-1} role="status" aria-live="polite" className={q.note}>{note}</p>
    {visible.length===0?<StateMessage kind="empty" message={rows.length?t.noMatch:t.noRows}/>:<>
     <p className="form-note">{visible.length} {t.results}</p>

@@ -43,8 +43,18 @@ public final class PatientPorts {
   List<Map<String,String>> names(UUID cell,UUID facility);
  }
 
+ /** M03 calling (clinical-core V490): the patient's queue number today and the call to act on now ("queue number N, please go to door X").
+  * Answer: {"queueNumber":n|null,"call":{"stage","queueNumber","door","outcome","calledAt"}|null}. Numbers and doors only, no clinical content.
+  * The adapter reads clinical-core GET /api/v1/triage/queue-calls/patients/{patientId} with the portal's service identity (queue:patient_status)
+  * and must map the portal subject to the M01 patient id; until it is configured the default refuses (queue_status_unavailable). */
+ public interface QueueStatusSource {
+  Map<String,Object> status(UUID cell,UUID facility,UUID subject);
+  QueueStatusSource UNAVAILABLE=(c,f,s)->{throw new Problem("queue_status_unavailable");};
+ }
+
  @Configuration(proxyBeanMethods=false)
  public static class Defaults {
+  @Bean @ConditionalOnMissingBean QueueStatusSource unavailableQueueStatus(){return QueueStatusSource.UNAVAILABLE;}
   /** Refuses unless MEDICURIA_PORTAL_PATIENT_SESSION=token. With it, the patient is whoever the sign-in service proved: see {@link #tokenSession}. */
   @Bean @ConditionalOnMissingBean PatientSessionResolver refusingPatientSession(){
    if("token".equals(System.getenv("MEDICURIA_PORTAL_PATIENT_SESSION"))){

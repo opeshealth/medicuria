@@ -68,7 +68,8 @@ test("screens are mounted on the canonical routes and proxied read-only",()=>{
  const proxy=readFileSync("apps/web/app/api/operations/proxy/[...segments]/route.ts","utf8");
  const slot=proxy.slice(proxy.indexOf("proxy slot M29 begin"),proxy.indexOf("proxy slot M29 end"));
  assert.match(slot,/M29\\\/hierarchy/);assert.match(slot,/impact/);
- assert.doesNotMatch(slot,/extraPost/);
+ // The hierarchy and impact routes stay read-only; the only write of the slot is the hospital areas list (tests/hospital_areas.test.mjs).
+ assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),["extraPost.push(m29Areas)"]);
 });
 
 test("the settings screens leave navigation to the shell and use the shared state messages",()=>{

@@ -91,7 +91,9 @@ export function EncounterWorklist(){
   setProvision("saving");setCreated("");
   try{
    const r=await fetch("/api/clinical/longitudinal/"+patient.toLowerCase()+"/"+encounter+"/provision",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json",...csrfHeader()}});
-   if(r.status===200){const receipt=await r.json();if(receipt?.provisioned!==true||receipt.patientId!==chosenPatient||receipt.encounterId!==encounter){setProvision("unavailable");return;}setCreated(encounter);setProvision("done");await load();return;}
+   if(r.status===200){const receipt=await r.json();if(receipt?.provisioned!==true||receipt.patientId!==chosenPatient||receipt.encounterId!==encounter){setProvision("unavailable");return;}setCreated(encounter);setProvision("done");retry.current=null;await load();return;}
+   // A definite refusal settles this intent; only a lost or 5xx answer keeps the visit id for a replay.
+   if(r.status>0&&r.status<500)retry.current=null;
    setProvision(r.status===401?"signin":r.status===403||r.status===404?"denied":r.status===409?"conflict":r.status===400?"invalid":"unavailable");
   }catch{setProvision("unavailable");}finally{pending.current=false;}
  };

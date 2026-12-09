@@ -1,0 +1,197 @@
+package org.medicuria.triage;
+
+import java.sql.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.regex.Pattern;
+import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.safety.ContentJson;
+import org.medicuria.safety.SafetySql;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * Calling patients (V490 + R490, owner request 2026-12-09). Every call, call again and unanswered call is recorded with who called, when, the
+ * patient's queue number and the door of the consultation point. The door is the administrator's configuration of the point (never assumed) and
+ * the number is the one the arrival record issued that day (V484). A call that reaches the patient also leaves one references-only outbox event
+ * ({@value #EVENT}) for the patient message relay (QueueCallRelay -> M37: SMS or push, fail closed).
+ * What leaves this class for a waiting room or a patient is a number and a door: never a name, never a patient id on the display.
+ * The connections are already scoped to the actor's tenant and facility; capability checks belong to the caller (QueueCallHttpHandler).
+ */
+public final class QueueCalls {
+ public static final String AGGREGATE="consultation_call",EVENT="consultation.queue.called";
+ public static final Set<String> OUTCOMES=Set.of("CALLED","RECALLED","NO_ANSWER"),STAGES=Set.of("TRIAGE","CONSULTATION");
+ /** How long a call stays on the waiting-room display and in the patient's live status. */
+ public static final Duration SHOWN=Duration.ofMinutes(15);
+ private static final Pattern DOOR=Pattern.compile("^[^\\p{Cntrl}<>]{1,24}$");
+ public record Call(UUID callId,String stage,UUID subject,UUID patient,UUID pointId,Integer queueNumber,String door,String outcome,UUID calledBy,Instant calledAt){}
+ public record Point(UUID pointId,String code,String nameEn,String nameFr,String door,boolean active,int revision){}
+ /** The display carries numbers and doors only. */
+ public record Shown(UUID callId,int queueNumber,String door,String outcome,String stage,Instant calledAt){}
+ public record Display(Point point,List<Shown> called,List<Integer> waiting,int waitingWithoutNumber){}
+ public record PatientStatus(Integer queueNumber,Call call){}
+
+ private final BedOccupancyJdbc.Connections connections;
+ public QueueCalls(BedOccupancyJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
+ private interface Work<T>{T run(Connection c) throws SQLException;}
+ private <T> T tx(Work<T> work){
+  try(Connection c=connections.open()){
+   try{T out=work.run(c);c.commit();return out;}
+   catch(SQLException|RuntimeException e){try{c.rollback();}catch(SQLException ignored){/* the first failure is the one to report */}throw e;}
+  }catch(SQLException e){throw new ConsultationJdbc.Refused(SafetySql.map(e));}
+ }
+
+ /** A door as the administrator typed it, trimmed; null clears it. Refuses control characters, angle brackets and more than 24 characters. */
+ public static String door(String raw){
+  if(raw==null)return null;
+  String v=raw.strip();
+  if(v.isEmpty())return null;
+  if(!DOOR.matcher(v).matches())throw new IllegalArgumentException("door");
+  return v;
+ }
+ /** CALL on a ticket already called before (also after an unanswered call) is a call again. */
+ static String outcome(String action,boolean calledBefore){
+  return switch(action){
+   case "CALL"->calledBefore?"RECALLED":"CALLED";
+   case "NO_ANSWER"->"NO_ANSWER";
+   default->null;
+  };
+ }
+
+ // ---- recording
+ /**
+  * Records the doctor's call of a consultation queue entry inside the transaction that changed the entry (ConsultationJdbc.act), so the call,
+  * its door and the patient message stand or fall with the state change. Other actions record nothing.
+  */
+ static Call consultation(Connection c,TrustedAccessContext a,UUID entryId,String action,Instant now) throws SQLException {
+  if(!"CALL".equals(action)&&!"NO_ANSWER".equals(action))return null;
+  var row=SafetySql.one(c,"SELECT patient_id,point_id FROM consultation_queue_entries WHERE entry_id=?",r->new UUID[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class)},entryId)
+   .orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
+  boolean before=SafetySql.one(c,"SELECT 1 FROM consultation_queue_calls WHERE subject_id=? AND stage='CONSULTATION' AND outcome<>'NO_ANSWER' LIMIT 1",r->1,entryId).isPresent();
+  return record(c,a,UUID.randomUUID(),"CONSULTATION",entryId,row[0],row[1],outcome(action,before),now);
+ }
+
+ /**
+  * Records a committed triage call (QUEUE_CALL, QUEUE_RECALL, QUEUE_PATIENT_UNAVAILABLE). The door is the one of the consultation point the caller
+  * is assigned to as nurse or triage officer when there is exactly one; otherwise the point of this case's earlier call; otherwise no door.
+  * The triage command id is the call's command id, so a replayed command records nothing twice.
+  */
+ public Call triage(TrustedAccessContext a,UUID command,UUID caseId,UUID patient,String outcome,Instant now){
+  if(command==null||caseId==null||patient==null||!OUTCOMES.contains(outcome))throw new ConsultationJdbc.Refused("invalid_request");
+  return tx(c->{
+   var prior=SafetySql.one(c,CALL+"WHERE command_id=?",QueueCalls::call,command);
+   if(prior.isPresent())return prior.get();
+   var mine=SafetySql.query(c,"SELECT s.point_id FROM consultation_point_staff s JOIN consultation_points p ON p.tenant_id=s.tenant_id AND p.facility_id=s.facility_id AND p.point_id=s.point_id "
+     +"WHERE s.staff_id=? AND s.removed_at IS NULL AND s.staff_role IN ('NURSE','TRIAGE_OFFICER') AND p.active GROUP BY s.point_id",r->r.getObject(1,UUID.class),a.actorId());
+   UUID point=mine.size()==1?mine.get(0):SafetySql.one(c,"SELECT point_id FROM consultation_queue_calls WHERE subject_id=? AND stage='TRIAGE' AND point_id IS NOT NULL ORDER BY called_at DESC LIMIT 1",
+     r->r.getObject(1,UUID.class),caseId).orElse(null);
+   return record(c,a,command,"TRIAGE",caseId,patient,point,outcome,now);
+  });
+ }
+
+ private static Call record(Connection c,TrustedAccessContext a,UUID command,String stage,UUID subject,UUID patient,UUID point,String outcome,Instant now) throws SQLException {
+  String door=point==null?null:SafetySql.one(c,"SELECT door_label FROM consultation_points WHERE point_id=?",r->r.getString(1),point).orElse(null);
+  Integer number=number(c,patient,point,now);
+  UUID id=UUID.randomUUID();
+  SafetySql.exec(c,"INSERT INTO consultation_queue_calls (tenant_id,facility_id,call_id,command_id,stage,subject_id,patient_id,point_id,queue_number,door_label,outcome,called_by,called_at) "
+    +"VALUES (?,?,?,?,?,?,?,?::uuid,?,?,?,?,?)",
+   a.tenantId(),a.facilityId(),id,command,stage,subject,patient,point==null?null:point.toString(),number,door,outcome,a.actorId(),now);
+  var call=new Call(id,stage,subject,patient,point,number,door,outcome,a.actorId(),now);
+  if(!"NO_ANSWER".equals(outcome)){
+   SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,1,?,1,?,?::jsonb)",
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,id,EVENT,subject,ContentJson.canonical(payload(call)));
+  }
+  return call;
+ }
+ /** References only: no name, no contact, no clinical content. The relay drops a call older than {@link #SHOWN}. */
+ static Map<String,Object> payload(Call call){
+  var p=new LinkedHashMap<String,Object>();
+  p.put("callId",call.callId().toString());p.put("patientId",call.patient().toString());p.put("stage",call.stage());p.put("outcome",call.outcome());
+  p.put("queueNumber",call.queueNumber()==null?null:call.queueNumber().longValue());p.put("door",call.door());
+  p.put("pointId",call.pointId()==null?null:call.pointId().toString());p.put("calledAt",call.calledAt().toString());
+  return p;
+ }
+ /**
+  * The number the patient holds now: the latest arrival not cancelled in the last day, at this point first. Read under a savepoint so an
+  * unreadable arrival record leaves the call without a number instead of undoing it.
+  */
+ private static Integer number(Connection c,UUID patient,UUID point,Instant now) throws SQLException {
+  Savepoint before=c.setSavepoint();
+  try{
+   Integer n=SafetySql.one(c,"SELECT queue_number FROM consultation_arrivals WHERE patient_id=? AND state<>'CANCELLED' AND recorded_at<=?::timestamptz AND recorded_at>?::timestamptz-interval '1 day' "
+     +"ORDER BY (point_id IS NOT DISTINCT FROM ?::uuid) DESC,recorded_at DESC LIMIT 1",r->r.getInt(1),patient,now,now,point==null?null:point.toString()).orElse(null);
+   c.releaseSavepoint(before);
+   return n;
+  }catch(SQLException unreadable){c.rollback(before);return null;}
+ }
+
+ // ---- reading
+ private static final String CALL="SELECT call_id,stage,subject_id,patient_id,point_id,queue_number,door_label,outcome,called_by,called_at FROM consultation_queue_calls ";
+ private static Call call(ResultSet r) throws SQLException {
+  int n=r.getInt(6);Integer number=r.wasNull()?null:n;
+  return new Call(r.getObject(1,UUID.class),r.getString(2),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getObject(5,UUID.class),number,r.getString(7),r.getString(8),
+   r.getObject(9,UUID.class),r.getTimestamp(10).toInstant());
+ }
+ private static final String POINT="SELECT point_id,code,name_en,name_fr,door_label,active,revision FROM consultation_points ";
+ private static Point point(ResultSet r) throws SQLException {
+  return new Point(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getInt(7));
+ }
+ public List<Point> points(){return tx(c->SafetySql.query(c,POINT+"ORDER BY active DESC,name_en,code",QueueCalls::point));}
+ public boolean assigned(UUID actor,UUID point){
+  return tx(c->SafetySql.one(c,"SELECT 1 FROM consultation_point_staff WHERE point_id=? AND staff_id=? AND removed_at IS NULL LIMIT 1",r->1,point,actor).isPresent());
+ }
+ /** The calls a patient at this point should see now, latest first, and the numbers still waiting. Only rows with a number are shown. */
+ public Display display(UUID pointId,Instant now){
+  return tx(c->{
+   var p=SafetySql.one(c,POINT+"WHERE point_id=?",QueueCalls::point,pointId).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
+   // The latest call of each ticket; it is shown while it is recent, was not unanswered and (for the doctor's call) the ticket is still called.
+   var called=SafetySql.query(c,"SELECT call_id,queue_number,door_label,outcome,stage,called_at FROM ("
+     +"SELECT DISTINCT ON (k.subject_id) k.* FROM consultation_queue_calls k WHERE k.point_id=? AND k.called_at>?::timestamptz ORDER BY k.subject_id,k.called_at DESC,k.call_id) latest "
+     +"WHERE outcome<>'NO_ANSWER' AND queue_number IS NOT NULL AND (stage<>'CONSULTATION' OR EXISTS (SELECT 1 FROM consultation_queue_entries e WHERE e.entry_id=latest.subject_id AND e.state='CALLED')) "
+     +"ORDER BY called_at DESC,call_id LIMIT 8",
+    r->new Shown(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant()),pointId,now.minus(SHOWN));
+   var waiting=SafetySql.query(c,"SELECT (SELECT a.queue_number FROM consultation_arrivals a WHERE a.tenant_id=q.tenant_id AND a.facility_id=q.facility_id AND a.patient_id=q.patient_id "
+     +"AND a.state<>'CANCELLED' AND a.recorded_at<=q.queued_at AND a.recorded_at>q.queued_at-interval '1 day' ORDER BY (a.point_id=q.point_id) DESC,a.recorded_at DESC LIMIT 1) "
+     +"FROM consultation_queue_entries q WHERE q.point_id=? AND q.state='WAITING' ORDER BY q.emergency DESC,q.queued_at,q.entry_id LIMIT 60",
+    r->{int n=r.getInt(1);return r.wasNull()?0:n;},pointId);
+   List<Integer> numbers=waiting.stream().filter(n->n>0).toList();
+   return new Display(p,called,numbers,waiting.size()-numbers.size());
+  });
+ }
+ /** The patient's number today and the call they should act on now (recent and not unanswered), if any. */
+ public PatientStatus patient(UUID patient,Instant now){
+  return tx(c->{
+   Integer number=number(c,patient,null,now);
+   var latest=SafetySql.one(c,CALL+"WHERE patient_id=? AND called_at>?::timestamptz ORDER BY called_at DESC,call_id LIMIT 1",QueueCalls::call,patient,now.minus(SHOWN))
+    .filter(k->!"NO_ANSWER".equals(k.outcome())).orElse(null);
+   return new PatientStatus(number,latest);
+  });
+ }
+ /**
+  * The call a ticket's holder should act on now (recent, not unanswered), for a consultation queue entry or a triage case. For the public self
+  * check-in status (ConsultationArrivalHttpHandler self/status), which knows the arrival's entry id: it adds the door and the call time.
+  */
+ public Optional<Call> current(UUID subject,Instant now){
+  if(subject==null)return Optional.empty();
+  return tx(c->SafetySql.one(c,CALL+"WHERE subject_id=? AND called_at>?::timestamptz ORDER BY called_at DESC,call_id LIMIT 1",QueueCalls::call,subject,now.minus(SHOWN))
+   .filter(k->!"NO_ANSWER".equals(k.outcome())));
+ }
+ /** The calls of one ticket, oldest first: the attempt history staff see for a recall. */
+ public List<Call> history(UUID subject){
+  return tx(c->SafetySql.query(c,CALL+"WHERE subject_id=? ORDER BY called_at,call_id LIMIT 50",QueueCalls::call,subject));
+ }
+
+ // ---- administration
+ /** Sets or clears the door of a point (consultation:manage at the caller). Same revision rule as every other change of a point. */
+ public int setDoor(TrustedAccessContext a,UUID point,int expected,String door,Instant now){
+  String value=door(door);
+  return tx(c->{
+   int revision=SafetySql.one(c,"SELECT revision FROM consultation_points WHERE point_id=? FOR NO KEY UPDATE",r->r.getInt(1),point).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
+   if(revision!=expected)throw new ConsultationJdbc.Refused("stale_revision");
+   SafetySql.exec(c,"UPDATE consultation_points SET door_label=?,revision=revision+1,updated_by=?,updated_at=? WHERE point_id=?",value,a.actorId(),now,point);
+   SafetySql.exec(c,"INSERT INTO consultation_audit (tenant_id,facility_id,audit_id,subject_id,patient_id,action,actor_id,reason,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),point,null,"point.door_set",a.actorId(),value,now);
+   return expected+1;
+  });
+ }
+}

@@ -3,6 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {clinicalWorkspaceSessionBoundary,CLINICAL_WORKSPACE_ROUTE,handoffQueueWorkspace} from "../../lib/m05/clinical-workspace-entry";
 import {QueueTriageRecord} from "./QueueTriageRecord";
+import {queueRowFacts} from "../../lib/consultation/patient-summary.mjs";
 import {Check,CircleAlert,ClipboardList,Clock,CreditCard,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,UserX,X} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
@@ -15,7 +16,9 @@ import q from "./ConsultationQueue.module.css";
 
 /** The signed-in clinician's consultation queue (points they are assigned to). Server order is kept: emergency, acuity, longest wait. */
 type Entry={entryId:string;patientId:string;encounterId?:string|null;triageCaseId?:string|null;pointId:string;pointNameEn:string;pointNameFr:string;source:"SCAN"|"TRIAGE"|"REGISTRATION";state:"WAITING"|"CALLED"|"IN_CONSULTATION";revision:number;
- priorityCode:string|null;priorityLabelEn:string|null;priorityLabelFr:string|null;emergency:boolean;paymentState:string|null;queuedAt:string;calledAt:string|null};
+ priorityCode:string|null;priorityLabelEn:string|null;priorityLabelFr:string|null;emergency:boolean;paymentState:string|null;queuedAt:string;calledAt:string|null;
+ /** Arrival flow 2026-12-09: the day's queue number from registration and the registered age and sex, when the server sends them. */
+ queueNumber?:number|string|null;ageYears?:number|null;ageEstimated?:boolean;administrativeSex?:string|null;waitedMinutes?:number|null};
 type Data={entries:Entry[];assignedPoints:number;hidden:number;truncated:boolean};
 type QueueStage="all"|"emergency"|"waiting"|"called"|"in_consultation";
 const TEXT={
@@ -126,7 +129,7 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
     return <li key={e.entryId} className={q.item} data-emergency={e.emergency||undefined}>
      <div className={q.who}>
       <Link href={CLINICAL_WORKSPACE_ROUTE} className={q.patientLink} prefetch={false} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><strong>{patientLabel(who[e.patientId],lang)}</strong></Link>
-      <span className={styles.hint}>{lang==="fr"?e.pointNameFr:e.pointNameEn} · {t[e.source]} · {showTime(e.queuedAt)}</span>
+      <span className={styles.hint}>{[queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn,t[e.source],showTime(e.queuedAt)].filter(Boolean).join(" · ")}</span>
       <span className={q.chips}>
        {e.emergency&&<span className={q.chip} data-tone="danger"><Siren aria-hidden="true"/>{t.emergency}</span>}
        <span className={q.chip} data-tone={e.emergency?"danger":"neutral"}>{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??(e.priorityCode?t.ranked:t.unranked)}</span>

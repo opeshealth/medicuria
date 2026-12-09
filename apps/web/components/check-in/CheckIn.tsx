@@ -6,6 +6,7 @@ import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers
 import actions from "../shared-pickers/actions.module.css";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {SelfRegistration} from "./SelfRegistration";
 import styles from "./check-in.module.css";
 
 type Lang="en"|"fr";
@@ -77,7 +78,10 @@ export function CheckIn({lang,token,patientSession}:{lang:Lang;token:string|null
   {phase.kind==="invalid"&&notice(t.badTitle,t.bad)}
   {phase.kind==="failed"&&notice(t.title,t.failed,retry)}
   {phase.kind==="forbidden"&&notice(t.noRole,t.noRoleBody,signIn)}
-  {phase.kind==="signedOut"&&(patientSession?notice(t.patientTitle,t.patient,portalLink):notice(t.outTitle,t.out,signIn))}
+  {/* Not signed in as staff: the patient registers themselves and gets the day's queue number (V484). When self-registration is not
+      available at this point, the earlier guidance (Patient Portal, reception or staff sign-in) is shown unchanged. */}
+  {phase.kind==="signedOut"&&token&&<SelfRegistration lang={lang} token={token} staffSignIn={signIn}
+   onUnavailable={invalid=>invalid?notice(t.badTitle,t.bad):patientSession?notice(t.patientTitle,t.patient,portalLink):notice(t.outTitle,t.out,signIn)}/>}
   {phase.kind==="staff"&&token&&<>
    <p><strong>{lang==="fr"?phase.point.nameFr:phase.point.nameEn}</strong>{phase.point.department?" · "+phase.point.department:""}</p>
    {phase.point.active?<StaffCheckIn lang={lang} token={token} pointId={phase.point.pointId} signIn={signIn}/>:notice(t.closedTitle,t.closed)}

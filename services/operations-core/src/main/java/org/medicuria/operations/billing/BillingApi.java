@@ -62,9 +62,36 @@ public final class BillingApi {
  @org.springframework.beans.factory.annotation.Autowired private ChargeCaptureService worklists;
  @GetMapping("/worklists/unpaid") public Map<String,Object> unpaid(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpaid(actor(jwt),offset,limit);}
  @GetMapping("/worklists/uninvoiced") public Map<String,Object> uninvoiced(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.uninvoiced(actor(jwt),offset,limit);}
+ /** What each open folio owes, with deposits and the bed of an admitted patient (V499/V500). kind: ALL, UNCLEARED or INPATIENTS. */
  @GetMapping("/worklists/patient-debt") public Map<String,Object> patientDebt(@RequestParam(defaultValue="ALL") String kind,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){
-  if(!kind.equals("ALL")&&!kind.equals("UNCLEARED"))throw BillingException.bad("invalid_kind");
-  return worklists.patientDebt(actor(jwt),kind.equals("UNCLEARED"),offset,limit);
+  return folios.patientDebt(actor(jwt),kind,offset,limit);
+ }
+ // ---- inpatient folios (V499/V500): bed days, deposits and the interim bill of an admitted patient
+ @org.springframework.beans.factory.annotation.Autowired private FolioService folios;
+ @GetMapping("/folios/{id}") public Map<String,Object> folio(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return folios.folio(actor(jwt),id(id));}
+ @PostMapping("/folios/census-accrue") public Map<String,Object> censusAccrue(@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  if(body!=null&&!body.isEmpty())throw BillingException.bad("unknown_field");
+  return folios.censusAccrue(cmd(jwt,k));
+ }
+ @PostMapping("/folios/{id}/bed-accrual") public Map<String,Object> bedAccrual(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return folios.bedAccrual(cmd(jwt,k),id(id),body);
+ }
+ @PostMapping("/folios/{id}/deposits") public Map<String,Object> collectDeposit(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return folios.collectDeposit(cmd(jwt,k),id(id),body);
+ }
+ @PostMapping("/folios/{id}/interim-bill") public Map<String,Object> interimBill(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  if(body!=null&&!body.isEmpty())throw BillingException.bad("unknown_field");
+  return folios.interimBill(cmd(jwt,k),id(id));
+ }
+ @GetMapping("/deposits") public Map<String,Object> deposits(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return folios.deposits(actor(jwt),offset,limit);}
+ // ---- consultation fee before triage (V486): the cashier's arrivals list and the one-intent issue-and-pay
+ @org.springframework.beans.factory.annotation.Autowired private ConsultationFeeService consultationFees;
+ @GetMapping("/worklists/consultation-fees") public Map<String,Object> consultationFees(@RequestParam(defaultValue="PENDING") String view,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){
+  if(!view.equals("PENDING")&&!view.equals("ALL"))throw BillingException.bad("invalid_view");
+  return consultationFees.worklist(actor(jwt),view.equals("PENDING"),offset,limit);
+ }
+ @PostMapping("/consultation-fees/{id}/collect") public Map<String,Object> collectConsultationFee(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return consultationFees.collect(cmd(jwt,k),id(id),body);
  }
  @GetMapping("/worklists/unpriced") public Map<String,Object> unpriced(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpriced(actor(jwt),offset,limit);}
 

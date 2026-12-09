@@ -423,7 +423,9 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
    setDocTitle(fr?"Quitus / Reçu final de sortie signé":"Final Signed Discharge Clearance Receipt");
    onRefresh();
   }else{
-   setNotice({tone:"warn",text:fr?`Règlement requis avant quitus (${res.code})`:`4111 balance must be settled before discharge receipt (${res.code})`});
+   // Only a refusal that names an open balance says so; any other failure is reported as not issued, with the service's code.
+   const balance=/balance|unsettled|outstanding/i.test(String(res.code));
+   setNotice({tone:"warn",text:balance?(fr?`Règlement requis avant quitus (${res.code})`:`The balance must be settled before the discharge receipt (${res.code})`):(fr?`Quitus non émis (${res.code})`:`Discharge receipt not issued (${res.code})`)});
   }
  };
 
@@ -435,7 +437,10 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
   const res=await call<{invoice?:{invoiceNumber?:string}}>("POST",`folios/${aid}/interim-bill`,{body:{applyDeposit:true}});
   setBusyKey(null);
   if(res.ok){
-   setNotice({tone:"ok",text:fr?`Facture émise (${res.data.invoice?.invoiceNumber??"4111"}) — prête pour encaissement.`:`Interim bill issued (${res.data.invoice?.invoiceNumber??"4111"}) — ready for settlement.`});
+   // The invoice number comes only from the service; without it the bill is not presented as issued with a number.
+   const number=typeof res.data?.invoice?.invoiceNumber==="string"&&res.data.invoice.invoiceNumber?res.data.invoice.invoiceNumber:null;
+   setNotice(number?{tone:"ok",text:fr?`Facture émise (${number}) — prête pour encaissement.`:`Interim bill issued (${number}) — ready for settlement.`}
+    :{tone:"warn",text:fr?"Le service a répondu sans numéro de facture. Actualisez la liste avant de recommencer.":"The service answered without an invoice number. Refresh the list before trying again."});
    announceQueueChanged();
    onRefresh();
   }else{

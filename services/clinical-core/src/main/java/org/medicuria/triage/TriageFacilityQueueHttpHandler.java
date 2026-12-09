@@ -28,8 +28,22 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
   this.bearer=Objects.requireNonNull(bearer);this.evidence=Objects.requireNonNull(evidence);this.cases=Objects.requireNonNull(cases);this.reader=Objects.requireNonNull(reader);this.clock=Objects.requireNonNull(clock);
  }
  public static boolean handles(String rawPath){return PATH.equals(rawPath);}
+ /**
+  * Owner patient-arrival flow (2026-12-09): the triage nurse sees who the cashier has released. For a routine patient still ARRIVED or WAITING in
+  * the facility or station queue, the payment shown is the live M19 clearance under the facility policy, the very answer the routine call gate
+  * uses (minimum necessary: state, cleared, reference; no amount). It is display only and never authorizes a call; an outage reads UNAVAILABLE.
+  * Emergencies are never looked up: they are never held for payment. Without it (no M19 configured) the queue shows what the case recorded.
+  */
+ private volatile TriagePaymentClearance clearance;
+ private static final int MAX_CLEARANCE_READS=200;
+ public TriageFacilityQueueHttpHandler withPaymentClearance(TriagePaymentClearance paymentClearance){this.clearance=paymentClearance;return this;}
  private static void fail(HttpExchange x,int code,String reason,UUID rid)throws IOException{ClinicalResponse.send(x,code,ClinicalResponse.problem(code,reason),rid);}
- private record Item(UUID patient,TriageReadService.Summary summary){}
+ private record Item(UUID patient,TriageReadService.Summary summary,TriagePaymentClearance.Answer live,Instant liveAt){
+  Item(UUID patient,TriageReadService.Summary summary){this(patient,summary,null,null);}
+ }
+ static boolean needsClearance(TriageReadService.Summary s){
+  return !s.emergency()&&!"EMERGENCY".equals(s.firstLook())&&(s.stage()==TriageCase.Stage.ARRIVED||s.stage()==TriageCase.Stage.WAITING);
+ }
  private static String quote(String s){return TriageReadHttpHandler.quoteJson(s);}
  private static String text(String s){return s==null?"null":quote(s);}
  private static String nullable(UUID u){return u==null?"null":quote(u.toString());}
@@ -37,7 +51,9 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
   var s=i.summary();
   return "{\"patientId\":"+quote(i.patient().toString())+",\"caseId\":"+quote(s.id().toString())+",\"stage\":"+quote(s.stage().name())+",\"revision\":"+s.revision()+",\"station\":"+nullable(s.station())+
    ",\"assignee\":"+nullable(s.assignee())+",\"arrivedAt\":"+quote(s.arrivedAt().toString())+",\"paused\":"+s.paused()+",\"safetyHold\":"+s.safetyHold()+",\"manualEscalation\":"+s.manuallyEscalated()+
-   ",\"emergency\":"+s.emergency()+",\"firstLook\":"+text(s.firstLook())+",\"paymentState\":"+text(s.paymentState())+",\"paymentCheckedAt\":"+text(s.paymentCheckedAt()==null?null:s.paymentCheckedAt().toString())+",\"priorityCode\":"+text(s.priorityCode())+",\"consultationPoint\":"+text(s.consultationPoint())+"}";
+   ",\"emergency\":"+s.emergency()+",\"firstLook\":"+text(s.firstLook())+",\"paymentState\":"+text(i.live()!=null?i.live().state():s.paymentState())+
+   ",\"paymentCheckedAt\":"+text(i.live()!=null?i.liveAt().toString():s.paymentCheckedAt()==null?null:s.paymentCheckedAt().toString())+
+   ",\"paymentCleared\":"+(i.live()==null?"null":Boolean.toString(i.live().cleared()))+",\"priorityCode\":"+text(s.priorityCode())+",\"consultationPoint\":"+text(s.consultationPoint())+"}";
  }
  private String build(TrustedAccessContext actor,TriageAuthenticatedReadGateway.View kind,UUID station,Instant after,Instant now){
    var patients=new TreeSet<>(actor.permittedPatientIds());
@@ -58,6 +74,8 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    // Each patient is independent (own evidence, own RLS-scoped transaction), so they are read concurrently, a few at a time.
    // Any failure other than a per-patient denial still fails the whole request closed, as before.
    final UUID fStation=station;final Instant fAfter=after;
+   final TriagePaymentClearance payment=kind==TriageAuthenticatedReadGateway.View.FACILITY_QUEUE||kind==TriageAuthenticatedReadGateway.View.STATION_QUEUE?clearance:null;
+   final java.util.concurrent.atomic.AtomicInteger reads=new java.util.concurrent.atomic.AtomicInteger(MAX_CLEARANCE_READS);
    boolean[] cut={false};
    try(var pool=java.util.concurrent.Executors.newFixedThreadPool(Math.min(PARALLEL,Math.max(1,work.size())))){
     List<java.util.concurrent.Future<List<Item>>> futures=new ArrayList<>();
@@ -68,7 +86,17 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
      futures.add(pool.submit(()->{
       var proof=evidence.resolve(actor,patient,"triage:read",now);
       if(proof==null||proof.isEmpty())return List.<Item>of();
-      try{List<Item> out=new ArrayList<>();for(var s:reader.read(actor,proof.get(),patient,ids,kind,now,fStation,fAfter).summaries())out.add(new Item(patient,s));return out;}
+      try{
+       List<Item> out=new ArrayList<>();
+       for(var s:reader.read(actor,proof.get(),patient,ids,kind,now,fStation,fAfter).summaries()){
+        if(payment!=null&&needsClearance(s)&&reads.getAndDecrement()>0){
+         TriagePaymentClearance.Answer live;
+         try{live=payment.current(actor,patient,s.id());}catch(RuntimeException unavailable){live=TriagePaymentClearance.Answer.UNAVAILABLE;}
+         out.add(new Item(patient,s,live==null?TriagePaymentClearance.Answer.UNAVAILABLE:live,now));
+        }else out.add(new Item(patient,s));
+       }
+       return out;
+      }
       catch(SecurityException denied){return List.<Item>of();/* this patient stays undisclosed; the others are unaffected */}
      }));
     }

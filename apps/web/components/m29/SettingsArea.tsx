@@ -6,6 +6,8 @@ import register from "../../lib/m29/facility-settings.json";
 import type {Setting} from "../../lib/m29/facility-settings";
 import type {Hierarchy} from "../../lib/m29/hierarchy";
 import {ConsultationPoints} from "../consultation/ConsultationPoints";
+import {ArrivalQuestions} from "../consultation/ArrivalQuestions";
+import {HospitalAreasEditor} from "../hospital-areas/HospitalAreasEditor";
 import {Badge,Field,StateMessage} from "../dashboards/kit";
 import {AwaitingApproval,useApprovals} from "./AwaitingApproval";
 import {HierarchySection} from "./HierarchySection";
@@ -79,7 +81,9 @@ export function SettingsArea({tree,locale,reloadKey}:{tree:Hierarchy;locale:Loca
      <p className={styles.note}>{t[(active+"Note") as `${SectionKey}Note`]}</p></div>
     {(active==="profile"||active==="billing"||active==="documents")&&<ProfileSection key={active} section={active} locale={locale} store={store}/>}
     {active==="structure"&&<><HierarchySection tree={tree} locale={locale}/>
-     <ConsultationPoints locale={locale} departments={departments}/></>}
+     <ConsultationPoints locale={locale} departments={departments}/>
+     <ArrivalQuestions locale={locale}/>
+     <HospitalAreasEditor locale={locale}/></>}
     {active==="approvals"?<AwaitingApproval locale={locale} approvals={approvals}/>:
      active==="profile"?null:<SettingGroups key={active} settings={own} locale={locale}/>}
    </>}

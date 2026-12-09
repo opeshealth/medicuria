@@ -1,6 +1,6 @@
 "use client";
 import {announceQueueChanged} from "../../lib/m19/queue-events";
-import {uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import {AlertTriangle,Check,Printer,Save,Search,Send,ShieldCheck,Undo2,Wallet} from "lucide-react";
 import {dischargeSummaryPrintPath} from "../../lib/print-bound/source-links";
 import Link from "next/link";
@@ -151,10 +151,15 @@ export function DispositionPanel({lang}:{lang:Locale}){
  },[t]);
  // A change of stay clears the earlier stay's outcome and consent before the new ones are read.
  useEffect(()=>{setCurrent(null);setConsentNow("");setNotice("");if(uuid.test(f.encounter)){void readOutcome(f.encounter);void readConsent(f.encounter);}},[f.encounter,readOutcome,readConsent]);
- const run=async(route:string,body:object)=>{
+ // One command id per intent (route + inputs): a retry after a lost or 5xx answer replays the same command, so an outcome or consent is
+ // never recorded twice; a definite answer settles it. `withCommand` false sends the key only as the Idempotency-Key header.
+ const run=async(route:string,body:object,withCommand=true)=>{
   if(busy)return false;setBusy(true);setNotice("");setClearanceBlockedOutcome(null);
   try{
-   const r=await bff<Record<string,unknown>>("beds","POST",route,{body});
+   const intent=requestIntent("POST","beds/"+route,body);
+   const commandId=clientIntents.id(intent);
+   const r=await bff<Record<string,unknown>>("beds","POST",route,{body:withCommand?{commandId,...body}:body,idempotencyKey:commandId});
+   clientIntents.settle(intent,r.status);
    if(!r.ok){
     if(r.error==="financial_clearance_required"&&route.startsWith("outcome-confirm/"))setClearanceBlockedOutcome(route);
     setNotice(t.denied+serverMessage(r.error,lang));
@@ -171,16 +176,16 @@ export function DispositionPanel({lang}:{lang:Locale}){
  const propose=async()=>{
   if(proposeWhy){setNotice(proposeWhy);return;}
   if(!await sure(t.propose,f.outcome,f.outcome==="DECEASED"))return;
-  if(await run("outcome/"+f.encounter.toLowerCase(),{commandId:uuidV4(),patientId:f.patient.toLowerCase(),outcome:f.outcome,reason:f.reason.trim()}))await readOutcome(f.encounter);
+  if(await run("outcome/"+f.encounter.toLowerCase(),{patientId:f.patient.toLowerCase(),outcome:f.outcome,reason:f.reason.trim()}))await readOutcome(f.encounter);
  };
  const settle=async(kind:"outcome-confirm"|"outcome-withdraw")=>{
   if(!current){setNotice(t.invalid);return;}
   if(kind==="outcome-confirm"&&!await sure(t.confirm,current.outcome,current.outcome==="DECEASED"))return;
-  if(await run(kind+"/"+current.outcomeId,kind==="outcome-confirm"?{commandId:uuidV4()}:{}))await readOutcome(f.encounter);
+  if(await run(kind+"/"+current.outcomeId,{},kind==="outcome-confirm"))await readOutcome(f.encounter);
  };
  const consent=async()=>{
   if(consentWhy){setNotice(consentWhy);return;}
-  if(await run("consent/"+f.encounter.toLowerCase(),{commandId:uuidV4(),patientId:f.patient.toLowerCase(),decision:f.decision,basis:f.basis,evidenceRef:f.evidence.trim()}))await readConsent(f.encounter);
+  if(await run("consent/"+f.encounter.toLowerCase(),{patientId:f.patient.toLowerCase(),decision:f.decision,basis:f.basis,evidenceRef:f.evidence.trim()}))await readConsent(f.encounter);
  };
  return <div className={styles.panel}><h2>{t.disposition}</h2>
   <p className={styles.warning} role="note">{t.makerChecker}</p>
@@ -210,7 +215,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
     <strong>{t.clearanceBlocked}</strong>
     <div className={styles.actions}>
      {uuid.test(f.patient)&&<Link className={bb.bedsideChip} href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current?.clearance?.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
-     <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{void run(clearanceBlockedOutcome,{commandId:uuidV4(),forceEmergencyOverride:true}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
+     <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{void run(clearanceBlockedOutcome,{forceEmergencyOverride:true}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
     </div>
    </div>}
    <FormSection legend={t.propose} columns={2}>

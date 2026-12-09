@@ -25,7 +25,9 @@ test("InFrontDialog is a native modal dialog: inert page, labelled, Tab containe
  assert.match(component,/restoreFocus\(\)/);
  assert.match(component,/event\.key==="Escape"[\s\S]{0,200}event\.preventDefault\(\)/,"Escape never closes by itself while input is unsaved");
  assert.match(component,/decideClose\(/,"close rules come from the tested module");
- assert.doesNotMatch(component,/confirmAccessible|useConfirmDialog|ConfirmDialog/,"the discard question is inline: no stacked modal");
+ // The dialog never renders a confirmation modal of its own; useConfirmDialog appears only as the page fallback of useInFrontAwareConfirm.
+ assert.doesNotMatch(component,/confirmAccessible|<ConfirmDialog/,"the discard question is inline: no stacked modal");
+ assert.equal(component.match(/useConfirmDialog\(/g)?.length,1,"only the page fallback of useInFrontAwareConfirm");
 });
 
 test("InFrontDialog look: flat, tokens only, below the top bar, full screen with 48px controls at 600px and below",()=>{
@@ -49,6 +51,11 @@ const converted=[
  "components/programmes/SurveillanceWorkspace.tsx","components/consultation/ConsultationPoints.tsx","components/signing/PractitionerRegistry.tsx",
  "components/hr/GateAttendance.tsx","components/hr/MyLeave.tsx","components/hr/MyWorkday.tsx","components/hr/StaffBadge.tsx",
  "components/settings/ModuleSettingsPanel.tsx","components/nutrition/PrintPreview.tsx",
+ // Section C: a chosen record opens in front of its list.
+ "components/audit/AuditWorkbench.tsx","components/m15/BloodBankWorkbench.tsx","components/m18/PatientPortal.tsx","components/m36/M36Workbench.tsx",
+ "components/insurance/InsuranceWorkbench.tsx","components/pharmacy/PharmacyWorkbench.tsx",
+ "components/lab/ExpectedResultWorklist.tsx","components/lab/LabResultSteps.tsx",
+ "components/m14/M14Workbench.tsx","components/referrals/ReferralWorkbench.tsx",
 ];
 test("converted screens open their forms and panels in front, not as a disclosure below the trigger",()=>{
  for(const file of converted){
@@ -56,6 +63,11 @@ test("converted screens open their forms and panels in front, not as a disclosur
   assert.doesNotMatch(src,/<details\b/,file);
   assert.match(src,/<InFront(Dialog|Disclosure)\b/,file);
  }
+ assert.match(read("components/m14/M14Workbench.tsx"),/caseDialog\(caseRow&&details&&/);
+ // Imaging: every opened request, booking, acquisition, study and report is shown in front (7 places).
+ assert.equal(read("components/imaging/ImagingWorkbench.tsx").match(/\{sheet\(/g)?.length,7);
+ // A failed batch read is said inside the batch dialog, with a retry.
+ assert.match(read("components/pharmacy/PharmacyWorkbench.tsx"),/batchFailed\s*\n?\s*\?<div role="alert">/);
  // Files that keep a technical-details disclosure: only the action moved in front.
  assert.doesNotMatch(read("components/signing/Signatures.tsx"),/<details><summary>\{t\.revoke\}/);
  assert.doesNotMatch(read("components/evidence/EvidencePanel.tsx"),/<details className=\{styles\.panel\}/);
@@ -95,4 +107,42 @@ test("every InFrontDialog and InFrontDisclosure has a title and a language",()=>
   }
  }
  assert.ok(uses>=25,"conversions are in place ("+uses+")");
+});
+
+test("the owner's consultation drawer and the alert drawer keep their look but open as native modals",()=>{
+ const drawer=read("components/consultation/ConsultationDrawers.tsx");
+ assert.match(drawer,/<InFrontDialog host open /);
+ assert.match(drawer,/className="cvw-drawer-backdrop"/,"the owner's backdrop class is kept");
+ assert.match(drawer,/<aside className="cvw-drawer" aria-label=/,"the owner's drawer class is kept");
+ assert.doesNotMatch(drawer,/role="dialog" aria-modal="true"/,"the native dialog is the modal now");
+ assert.doesNotMatch(drawer,/onClick=\{onClose\}/,"every close goes through the unsaved-input guard");
+ const bell=read("components/app-shell/NotificationBell.tsx");
+ assert.match(bell,/<InFrontDialog host open=\{selected !== null\}/);
+ assert.doesNotMatch(bell,/alertDrawer\} role="dialog" aria-modal="true"/);
+ assert.match(component,/\.host:modal|styles\.host/);
+ assert.match(css,/\.host:modal\{[^}]*background:transparent/,"host mode adds behaviour, not a look");
+});
+
+test("a confirmation asked inside an open dialog is its inline bar, never a second modal",()=>{
+ const controls=read("components/dashboards/kit/Controls.tsx");
+ assert.match(controls,/useContext\(InFrontContext\)\.confirm/,"ConfirmDialog defers to the open dialog");
+ assert.match(controls,/if \(inFront\) return null;/);
+ assert.match(component,/data-in-front-question/);
+ assert.match(component,/if\(outer\.confirm\)return <section/,"a disclosure inside a dialog opens in place");
+ assert.match(read("components/settings/ModuleSettingsPanel.tsx"),/useInFrontConfirm\(\)/);
+ assert.match(read("components/m29/SettingsRegister.tsx"),/useInFrontConfirm\(\)/);
+ assert.match(read("components/m33/ScreensWorkbench.tsx"),/runDlg\(inFront\?\?ask\)/);
+ for(const file of ["components/m15/BloodBankWorkbench.tsx","components/m36/M36Workbench.tsx","components/m14/M14Workbench.tsx","components/insurance/InsuranceWorkbench.tsx"])
+  assert.match(read(file),/useInFrontAwareConfirm\(/,file);
+});
+
+test("split screens keep their detail in place on larger screens and open it as a sheet on a phone",()=>{
+ assert.match(component,/export function PhoneSheet\(/);
+ assert.match(component,/"\(max-width:600px\),\(max-height:480px\)"/,"same breakpoint as the sheet CSS");
+ const rounds=read("components/beds/WardRoundsPanel.tsx"),beds=read("components/beds/BedBoard.tsx");
+ assert.match(rounds,/<PhoneSheet open=\{sheetOpen&&!!selectedBed\}/);
+ assert.match(beds,/<PhoneSheet open=\{bedSheet&&!!bed\}/);
+ // The patient-context links stay inside the bed detail.
+ assert.match(rounds,/PatientTaskLink/);
+ assert.match(beds,/PatientTaskLink/);
 });

@@ -220,6 +220,8 @@ public final class ProductionCompositionRoot {
   var projection=new BedProjectionStatus(clock);
   var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate),projection);
   var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
+  // V494: nurse shift assignments (the ward manager assigns; "my patients" reads the current occupant of each assigned bed).
+  var nurseAssignments=new org.medicuria.facility.NurseShiftAssignmentHttpHandler(bearer,beds,clock);
   // Hospital statistician: read-only facility aggregates on the same scoped connections; needs the permission statistics:read.
   var statistics=new org.medicuria.statistics.StatisticsHttpHandler(bearer,beds,clock,org.medicuria.statistics.StatisticsAreas.all());
   var encounterWorklist=new EncounterWorklistHttpHandler(bearer,beds,clock);
@@ -265,12 +267,26 @@ public final class ProductionCompositionRoot {
   var eligibility=new org.medicuria.triage.ConsultationEligibility(a->()->scoped.open(a),triagePort,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),payment,acuity,clock);
   var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
-    .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at)),clock);
+    .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at))
+    .onTriageSigned((a,c,at)->eligibility.releaseAfterTriageSigned(a,c))
+    // V490: a committed triage call, call again or no answer is recorded with the number and the door, and a call tells the patient.
+    .announcedBy((a,command,triageCase,patient,outcome,at)->new org.medicuria.triage.QueueCalls(()->scoped.open(a)).triage(a,command,triageCase,patient,outcome,at)),clock);
   var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence,triageGate,acuity,clock).reading(triagePort);
+  // Calling patients (V490): the waiting-room display, the patient's live call, the call history and each point's door.
+  var queueCalls=new org.medicuria.triage.QueueCallHttpHandler(bearer,a->new org.medicuria.triage.QueueCalls(()->scoped.open(a)),evidence,clock);
+  // Patient arrivals and the day's queue numbers (V484): QR self-registration, gate and triage registration, all into the same gated queue.
+  var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,evidence,triageGate,
+    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),org.medicuria.triage.ConsultationArrivalHttpHandler.zone(env::get,warnings),clock);
+  // Owner flow 2026-12-09, step 5: the doctor's queue rows carry age, sex and time waited; the patient summary gives the whole registered patient (audited).
+  var consultationZone=org.medicuria.triage.ConsultationArrivalHttpHandler.zone(env::get,new java.util.ArrayList<String>());
+  java.util.function.Function<org.medicuria.security.TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.open(a),consultationZone);
+  consultationHandler.withPatientFacts(patientFacts);
+  var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,
+    a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),evidence,clock);
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
   var triageRead=new TriageReadHttpHandler(bearer,evidence,reader,clock);
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
-  var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock);
+  var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock).withPaymentClearance(payment);
   var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
   var emergency=new EmergencyIntakeHttpHandler(bearer,new EmergencyIntakeService(triagePort,coordinator,fingerprint.activeKey().getEncoded()),roster,clock);
   var acuityHandler=new TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
@@ -332,12 +348,16 @@ public final class ProductionCompositionRoot {
     route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
     route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
+    route("nurse-assignments",u->org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(u.getRawPath()),nurseAssignments),
     route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),
     route("attachments",u->AttachmentAuthorityHttpHandler.handles(u.getRawPath()),attachments),
     route("practitioners",u->PractitionerRegistryHttpHandler.handles(u.getRawPath()),practitioners),
     route("observation-governance",u->ObservationGovernanceHttpHandler.handles(u.getRawPath()),observationHandler),
     route("triage-emergency",u->EmergencyIntakeHttpHandler.PATH.equals(u.getRawPath()),emergency),
     route("triage-consultation",u->org.medicuria.triage.ConsultationHttpHandler.handles(u.getRawPath()),consultationHandler),
+    route("triage-consultation-patients",u->org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(u.getRawPath()),consultationPatients),
+    route("triage-queue-calls",u->org.medicuria.triage.QueueCallHttpHandler.handles(u.getRawPath()),queueCalls),
+    route("triage-arrivals",u->org.medicuria.triage.ConsultationArrivalHttpHandler.handles(u.getRawPath()),arrivalsHandler),
     route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
     route("triage-intake",u->TriageIntakeHttpHandler.route(u)!=null,triageIntake),
     route("triage-commands",u->TriageCommandHttpHandler.route(u)!=null,triageCommands),
@@ -358,6 +378,9 @@ public final class ProductionCompositionRoot {
    // Re-checks patients held back from a consultation queue until vital signs and payment allow them in.
    eligibility.runner(org.medicuria.facility.BedProjectionOutbox.connections(outboxDb)).start(Duration.ofSeconds(5));
    laboratoryAlerts=org.medicuria.laboratory.LabNotificationRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   // Off unless MEDICURIA_M03_QUEUE_CALLS_* and MEDICURIA_M03_QUEUE_CALL_CHANNELS are set: a called patient is then told by SMS or push through M37.
+   var queueCallMessages=org.medicuria.triage.QueueCallRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(queueCallMessages!=null)queueCallMessages.start(Duration.ofSeconds(5));
    // Off unless MEDICURIA_M11_PROGRAMMES_* is configured: verified results then stay pending and nothing reaches the programmes service.
    laboratoryProgrammes=org.medicuria.laboratory.LabProgrammeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    criticalObservations=org.medicuria.observation.CriticalAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),observationAlerts,cfg.cell(),cfg.tenant(),clock,warnings);

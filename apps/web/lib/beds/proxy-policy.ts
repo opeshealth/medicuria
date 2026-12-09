@@ -10,18 +10,26 @@ const GET_WORKLIST_PATIENT=new RegExp("^encounter-worklist-patient/"+U+"$","i");
 const GET_WORKLIST_MINE=new RegExp("^encounter-worklist-mine(?:/"+U+")?$","i");
 /** M04 pending ADT steps: admissions awaiting a second person's approval, transfers awaiting acceptance (closed list, optional keyset cursor). */
 const GET_WORKLIST_AWAITING=new RegExp("^encounter-worklist-awaiting/(admission|transfer)(?:/"+U+")?$","i");
+/** V494 nurse shift assignments: the signed-in nurse's own (the service takes the nurse from the session, never from the browser), and a
+ *  ward's assignments for the ward manager. Assigning and ending one need nursing_assignment:manage on the server. */
+const GET_MY_ASSIGNMENTS="my-shift-assignments";
+const NURSE_ASSIGNMENTS=new RegExp("^nurse-assignments/"+U+"$","i");
+const NURSE_ASSIGNMENT_END=new RegExp("^nurse-assignment-end/"+U+"$","i");
 const GET_ADT=new RegExp("^(?:census|outcomes-pending|(?:throughput|length-of-stay)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="occupancy"||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||POST_ID.test(route);
+ return method==="GET"?route==="occupancy"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical";
  if(route==="occupancy")return base+"/wards/occupancy";
  if(route==="ward")return base+"/wards";
+ if(route===GET_MY_ASSIGNMENTS)return base+"/nurse-assignments/mine";
+ if(NURSE_ASSIGNMENTS.test(route))return base+"/wards/"+route.split("/")[1].toLowerCase()+"/nurse-assignments";
+ if(NURSE_ASSIGNMENT_END.test(route))return base+"/nurse-assignments/"+route.split("/")[1].toLowerCase()+"/end";
  if(route==="census")return base+"/adt/census";
  if(route==="outcomes-pending")return base+"/adt/outcomes";
  if(GET_WORKLIST_AWAITING.test(route)){const [,kind,after]=route.split("/");return base+"/encounters/worklist?awaiting="+(kind.toLowerCase()==="admission"?"ADMISSION_APPROVAL":"TRANSFER_ACCEPTANCE")+(after?"&after="+after.toLowerCase():"");}

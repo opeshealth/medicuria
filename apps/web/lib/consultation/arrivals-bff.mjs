@@ -1,0 +1,108 @@
+/**
+ * BFF for patient arrivals at consultation points (M03, V484): the day's queue numbers, QR self-registration, gate and triage registration and the
+ * facility's intake questions. Two fixed route tables in front of clinical-core, which decides capability, patient scope and evidence:
+ * - staff routes admit the staff session and check origin and CSRF on writes;
+ * - public self-registration routes carry no session and no cookie; clinical-core serves them with its configured self check-in identity, which
+ *   holds no capability and no patient, and rate-limits each point.
+ */
+import {admission,configuredCellOrigin,ok,reject,safeFetch,validUuid} from "../clinical-cell.mjs";
+import {csrfMatches} from "../clinical-csrf.mjs";
+import {webOrigin} from "../consultation-bff.mjs";
+
+const BASE="/api/v1/triage/consultation-arrivals";
+const REFUSALS=["command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","already_arrived","invalid_request","constraint_violation","answer_required","self_check_in_not_configured"];
+const privacyHeaders={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
+const lower=id=>validUuid(id)&&id===id.toLowerCase();
+
+/** Staff route table: browser segments to the one clinical-core path they may reach, or null. */
+export function staffUpstream(method,segments,query){
+ const [a,b,...rest]=segments;
+ if(rest.length)return null;
+ if(a===undefined){
+  if(method==="GET")return !query?BASE:/^pointId=[0-9a-f-]{36}$/.test(query)&&lower(query.slice(8))?BASE+"?"+query:null;
+  return query?null:BASE;
+ }
+ if(query)return null;
+ if(a==="questions"){
+  if(b===undefined)return BASE+"/questions";
+  return method==="POST"&&lower(b)?BASE+"/questions/"+b:null;
+ }
+ return method==="POST"&&lower(a)&&(b==="identify"||b==="cancel")?BASE+"/"+a+"/"+b:null;
+}
+
+/** Public route table: the point's questions, the self-registration and the ticket status. */
+export function selfUpstream(method,segments,query){
+ const [a,...rest]=segments;
+ if(rest.length)return null;
+ if(method==="POST")return a===undefined&&!query?BASE+"/self":null;
+ if(a==="point")return /^token=[A-Za-z0-9_-]{43}$/.test(query)?BASE+"/self/point?"+query:null;
+ if(a==="status")return /^receipt=[0-9a-f-]{36}$/.test(query)&&lower(query.slice(8))?BASE+"/self/status?"+query:null;
+ return null;
+}
+
+const SELF_FIELDS=new Set(["commandId","pointToken","name","phone","language","answers"]);
+/** Only the self-registration fields are forwarded; anything else refuses the request. */
+export function selfBody(value){
+ if(!value||typeof value!=="object"||Array.isArray(value))return null;
+ if(!Object.keys(value).every(k=>SELF_FIELDS.has(k)))return null;
+ if(!lower(value.commandId)||typeof value.pointToken!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(value.pointToken)||typeof value.name!=="string")return null;
+ if(value.answers!==undefined&&(!Array.isArray(value.answers)||value.answers.length>50))return null;
+ return value;
+}
+
+async function jsonBody(request,max){
+ const text=await request.text();
+ if(text.length>max)return null;
+ try{const v=JSON.parse(text);return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
+}
+function writeChecks(request,env){
+ const expected=webOrigin(request,env);
+ if(!expected)return reject(503,"web_origin_not_configured");
+ if(request.headers.get("origin")!==expected)return reject(403,"origin_denied");
+ if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
+ return null;
+}
+function answer(result,method){
+ if(result.status!==200)return reject(result.status,result.code??(result.status===401?"authentication_required":result.status===404?"not_found":result.status===429?"rate_limited":result.status===503?"arrivals_unavailable":"invalid_request"));
+ if(method==="GET")return ok(result.body);
+ const status=result.body.created===true?201:200;
+ return status===200?ok(result.body):new Response(JSON.stringify(result.body),{status,headers:{...privacyHeaders,"Content-Type":"application/json; charset=utf-8"}});
+}
+
+export async function arrivals(request,segments,options={}){
+ const method=request.method;
+ if(method!=="GET"&&method!=="POST")return reject(405,"method_not_allowed");
+ const path=staffUpstream(method,segments,new URL(request.url).search.slice(1));
+ if(!path)return reject(404,"not_found");
+ let body=null;
+ if(method==="POST"){
+  const refused=writeChecks(request,options.env??process.env);
+  if(refused)return refused;
+  if(!csrfMatches(request))return reject(403,"csrf_denied");
+  body=await jsonBody(request,8192);
+  if(!body)return reject(400,"invalid_request");
+ }
+ const scope=await admission(request,{...options,capability:"facility:view"});
+ if(scope.error)return scope.error;
+ const result=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method,body,maxBytes:400000,acceptStatuses:[200,201],passthroughStatuses:[400,409,422],refusalCodes:REFUSALS});
+ return answer(result,method);
+}
+
+export async function selfCheckIn(request,segments,options={}){
+ const method=request.method,env=options.env??process.env;
+ if(method!=="GET"&&method!=="POST")return reject(405,"method_not_allowed");
+ const path=selfUpstream(method,segments,new URL(request.url).search.slice(1));
+ if(!path)return reject(404,"not_found");
+ let body=null;
+ if(method==="POST"){
+  const refused=writeChecks(request,env);
+  if(refused)return refused;
+  body=selfBody(await jsonBody(request,8192));
+  if(!body)return reject(400,"invalid_request");
+ }
+ const origin=configuredCellOrigin(env);
+ if(!origin)return reject(503,"cell_not_integrated");
+ // No bearer and no cookie: the public request reaches only the self-registration routes.
+ const result=await safeFetch(origin,path,null,options.fetcher??fetch,{method,body,maxBytes:60000,acceptStatuses:[200,201],passthroughStatuses:[400,409,422,429],refusalCodes:REFUSALS});
+ return answer(result,method);
+}

@@ -1,0 +1,35 @@
+/* Directed nursing tasks and handover carry-over (TaskAssignment, MyNursingTasks, HandoverCarryOver). Tokens only, flat: no shadow, no blur. */
+.section{display:grid;gap:var(--space-3);min-width:0}
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.head h2,.head h3{margin:0;font-size:var(--type-section-title);line-height:1.4;color:var(--navy)}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
+.card{display:grid;gap:var(--space-2);padding:var(--card-padding);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);min-width:0}
+.card[data-overdue="true"]{border-color:var(--danger-border)}
+.title{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2);font-weight:600;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);margin:0;color:var(--text-muted,var(--text));font-size:var(--type-helper);line-height:var(--lh-helper)}
+.meta span{display:inline-flex;align-items:center;gap:var(--space-1)}
+.meta svg,.badge svg,.button svg,.check svg{width:var(--icon-sm,16px);height:var(--icon-sm,16px);flex:none}
+.instructions{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.badge{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--badge-height);padding:0 var(--space-2);border:1px solid var(--border);border-radius:var(--radius-control);font-size:var(--type-helper);font-weight:600;background:var(--subtle);color:var(--navy)}
+.badge[data-tone="success"]{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
+.badge[data-tone="warning"]{background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning)}
+.badge[data-tone="danger"]{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger)}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-weight:600;cursor:pointer}
+.button:hover:not(:disabled){background:var(--surface-hover)}
+.button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.button:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
+.primary{background:var(--action);border-color:var(--action);color:var(--on-action)}
+.primary:hover:not(:disabled){background:var(--action-hover);border-color:var(--action-hover)}
+/* Bedside actions the nurse taps at the patient: 48px. */
+.bedside{min-height:var(--control-height-bedside)}
+.form{display:grid;gap:var(--space-4);min-width:0}
+.scope{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);border:0;margin:0;padding:0}
+.scope legend{font-weight:600;margin-bottom:var(--space-2)}
+.check{display:flex;align-items:flex-start;gap:var(--space-3);min-height:var(--control-height);overflow-wrap:anywhere}
+.check input{width:var(--icon-md);height:var(--icon-md);min-height:0;margin-top:var(--space-1);flex:none}
+.carry{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--subtle)}
+.carry h3,.carry h4{margin:0;font-size:var(--type-body);color:var(--navy)}
+.notice{margin:0;font-weight:600}
+.alert{margin:0;color:var(--danger);font-weight:600}
+@media(max-width:767px){.actions .button{flex:1 1 100%}}

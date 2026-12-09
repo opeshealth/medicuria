@@ -1,0 +1,20 @@
+/* The doctor's patient details card. Flat: borders and tokens from app/globals.css only, no shadow, no blur. */
+.card{border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);padding:var(--card-padding);display:grid;gap:var(--space-4);min-width:0;overflow-wrap:anywhere;color:var(--text);font-size:var(--type-body);line-height:var(--lh-body)}
+.head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3)}
+.head h2{display:flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title)}
+.head svg,.section h3 svg{width:var(--icon-md);height:var(--icon-md);stroke-width:var(--icon-stroke);flex:none}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:var(--space-3) var(--space-5);margin:0}
+.facts div{min-width:0}
+.facts dt{font-size:var(--type-label);color:var(--text-muted);font-weight:var(--weight-label)}
+.facts dd{margin:0}
+.sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:var(--space-4)}
+.section{border-top:1px solid var(--divider);padding-top:var(--space-3);min-width:0}
+.section h3{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-2);font-size:var(--type-subheading);font-weight:var(--weight-title)}
+.section ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--space-1)}
+.muted{color:var(--text-muted);font-size:var(--type-helper)}
+.label{color:var(--text-muted);font-size:var(--type-label)}
+.high{display:inline-flex;align-items:center;gap:var(--space-1);border:1px solid var(--danger-border);background:var(--danger-bg);color:var(--danger-fg);border-radius:var(--radius-tag);padding:0 var(--space-2);font-size:var(--type-small)}
+.retry{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
+.retry:hover{background:var(--surface-hover)}
+.retry:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:767px){.retry{min-height:var(--control-height-touch)}}

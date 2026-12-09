@@ -1570,6 +1570,10 @@ export function handleM19Get(path, url, jsonRes) {
   if (sub === "worklists/unpriced") {
     return jsonRes({total: 0, items: []});
   }
+  // Consultation fee before triage: the preview has no triage arrivals, so the list is empty (the real list comes from M19).
+  if (sub === "worklists/consultation-fees") {
+    return jsonRes({total: 0, offset: 0, windowHours: null, notConfigured: 0, items: []});
+  }
 
   // Payments & Receipts
   if (sub === "payments") {

@@ -6,8 +6,8 @@
  */
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactElement,ReactNode} from "react";
-import {Activity,ArrowLeft,Check,CheckCheck,CircleAlert,CircleCheck,CircleX,ClipboardCheck,Eye,FlaskConical,PackagePlus,Play,Plus,Printer,RotateCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube,Trash2,Undo2,Unlock,UserSearch} from "lucide-react";
-import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,useConfirmDialog,type Column,type Tone} from "../dashboards/kit";
+import {Activity,Check,CheckCheck,CircleAlert,CircleCheck,CircleX,ClipboardCheck,Eye,FlaskConical,PackagePlus,Play,Plus,Printer,RotateCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube,Trash2,Undo2,Unlock,UserSearch} from "lucide-react";
+import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,InFrontDialog,useInFrontAwareConfirm,type Column,type Tone} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -194,7 +194,8 @@ const stateTone=(state:string):Tone|undefined=>state==="AVAILABLE"?"good":state=
 export function BloodBankWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=d[lang];
- const {ask,dialog}=useConfirmDialog(lang);
+ // Confirmations asked while a unit is open in front of the page use that dialog's own bar (no stacked modal).
+ const {ask,dialog,bridge}=useInFrontAwareConfirm(lang);
  const [form,setForm]=useState<Form>(initial),[screenRows,setScreenRows]=useState<ScreenRow[]>(EMPTY_ROWS),[formError,setFormError]=useState("");
  const [units,setUnits]=useState<Unit[]>([]),[policy,setPolicy]=useState<PolicyStatus|null>(null);
  const [selected,setSelected]=useState<Unit|null>(null);
@@ -398,8 +399,8 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
    {stale&&<StateMessage kind="unavailable" message={t.stale} action={retry}/>}
    {!policy&&<StateMessage kind="unavailable" message={t.policyUnread}/>}
    {blocked.length>0&&<div className={ui.notice} role="note"><p>{t.notConfigured}{blocked.join(", ")}</p>{hasRules&&section==="work"&&<button type="button" className={ui.secondary} onClick={()=>setSection("rules")}><ClipboardCheck aria-hidden="true"/>{t.rules}</button>}</div>}
-   {hasRules&&!sel&&<TabList tabs={[{key:"work" as const,label:t.work},...(screen==="M15-S03"?[{key:"lab" as const,label:t.labTab,count:(lab??[]).filter(x=>x.status==="RECORDED").length}]:[]),{key:"rules" as const,label:t.rules}]} active={section} onChange={setSection} label={TITLES[screen][lang]} idPrefix="m15-section"/>}
-   {section==="lab"&&screen==="M15-S03"&&!sel&&<TabPanel idPrefix="m15-section" tabKey="lab" active><div className={ui.stack}>
+   {hasRules&&<TabList tabs={[{key:"work" as const,label:t.work},...(screen==="M15-S03"?[{key:"lab" as const,label:t.labTab,count:(lab??[]).filter(x=>x.status==="RECORDED").length}]:[]),{key:"rules" as const,label:t.rules}]} active={section} onChange={setSection} label={TITLES[screen][lang]} idPrefix="m15-section"/>}
+   {section==="lab"&&screen==="M15-S03"&&<TabPanel idPrefix="m15-section" tabKey="lab" active><div className={ui.stack}>
     <p className="form-note">{t.labIntro}</p>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();recordGrouping();}}>
      <RequiredNote lang={lang}/>
@@ -433,8 +434,8 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
        </div>}]}/></>}
     </Panel>
    </div></TabPanel>}
-   {section==="rules"&&hasRules&&!sel&&<TabPanel idPrefix="m15-section" tabKey="rules" active><BloodPolicySettings lang={lang} kinds={screen==="M15-S02"?S02_RULES:S03_RULES}/></TabPanel>}
-   {(section==="work"||!hasRules)&&!sel&&<div className={ui.stack}>
+   {section==="rules"&&hasRules&&<TabPanel idPrefix="m15-section" tabKey="rules" active><BloodPolicySettings lang={lang} kinds={screen==="M15-S02"?S02_RULES:S03_RULES}/></TabPanel>}
+   {(section==="work"||!hasRules)&&<div className={ui.stack}>
     {screen==="M15-S06"&&<Panel title={t.openReactions} tone={openRx?.length?"urgent":undefined}>
      {openRx===null?<StateMessage kind="unavailable" message={t.reactionsUnread} action={retry}/>:openRx===undefined?<StateMessage kind="loading" message={t.loading}/>:!openRx.length?<StateMessage kind="empty" message={t.openReactionsEmpty}/>
       :<WorklistTable caption={t.openReactions} rows={openRx} rowKey={x=>x.unitId} rowTone={x=>x.severity==="LIFE_THREATENING"||x.severity==="DEATH"||x.severity==="SEVERE"?"urgent":"warning"} clinical columns={[
@@ -464,8 +465,13 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
      {submit(t.submitIntake,<PackagePlus aria-hidden="true"/>)}
     </form>}
    </div>}
+   {/* The chosen unit opens in front of the list, with its patient banner, safety stop and messages repeated inside. */}
+   <InFrontDialog open={sel!==null} onClose={()=>pick(null)} lang={lang} busy={busy} size="wide" icon={TestTube}
+    title={sel?`${TITLES[screen][lang]}: ${sel.unitRef}`:TITLES[screen][lang]} description={sel?unitWords(sel):undefined}>
    {sel&&<div className={ui.stack}>
-    <div><button type="button" className={ui.quiet} onClick={()=>pick(null)}><ArrowLeft aria-hidden="true"/>{t.back}</button></div>
+    {bridge}
+    {stop&&<p className={styles.stop} role="alert"><ShieldAlert aria-hidden="true"/>{t.mismatch}</p>}
+    <div className={ui.messages} aria-live="polite">{notice&&<p className={ui.message} data-kind={notice.kind} role="status">{notice.kind==="saved"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{notice.text}</p>}</div>
     {res?.patientRef&&<PatientBanner name={patientLabel(who[res.patientRef],lang)} identifier={recordNumber(res.patientRef)} demographics={unitWords(sel)} location={`${t.reservation}: ${stateLabel(res.status,lang)}`} allergy={allergyStatus} lang={lang}/>}
     <dl className={ui.facts}>
      <div><dt>{t.unit}</dt><dd className={ui.accession}>{sel.unitRef}</dd></div>
@@ -627,6 +633,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
        {key:"time",label:t.time,render:x=>showTime(x.recordedAt,{seconds:true})}]}/>}
     </Panel>}
    </div>}
+   </InFrontDialog>
   </fieldset>}
  </section>{dialog}</>;
 }

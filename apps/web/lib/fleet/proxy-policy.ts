@@ -14,8 +14,9 @@ export function isAllowed(method: string, path: string): boolean {
  if (method === "POST") return POST_ROUTES.some(r => r.test(path));
  return false;
 }
+// Five segments: the longest allowed route, rollouts/{id}/cells/{id}/evidence, has five; with four it could never be recorded.
 export function isSafeSegments(parts: unknown): parts is string[] {
- return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
+ return Array.isArray(parts) && parts.length >= 1 && parts.length <= 5 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
 const QUERY_KEYS = new Set(["state", "tenantId", "status", "page", "size"]);

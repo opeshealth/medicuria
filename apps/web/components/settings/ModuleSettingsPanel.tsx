@@ -4,7 +4,7 @@ import {Plus,RefreshCw,Save,Settings,Trash2,UsersRound} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {checkedPayers,checkedValue,codeRule,parseAmounts,parseCodes,parseWholeNumbers,payerProblem,readSettings,saveSetting,showCodes,showPayers,showWholeNumbers,
  type Code,type PayerCategory,type Setting,type SettingsView,type Value} from "../../lib/settings/client";
-import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDisclosure,StateMessage} from "../dashboards/kit";
+import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDisclosure,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import styles from "./settings.module.css";
 
 type Lang="en"|"fr";
@@ -92,10 +92,15 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
  const reasonOk=reason.trim().length>=5;
  const change=(i:number,part:Partial<Code>)=>setEntries(old=>old.map((x,n)=>n===i?{...x,...part}:x));
  const changePair=(i:number,part:Partial<PayerCategory>)=>setPairs(old=>old.map((x,n)=>n===i?{...x,...part}:x));
+ // Inside the in-front settings dialog the question is asked in that dialog's own bar, so no second modal stacks on it.
+ const inFrontConfirm=useInFrontConfirm();
+ const question=()=>(governed?t.confirmGoverned:t.confirmBody).replace("{name}",label).replace("{from}",shown(s.value,lang)).replace("{to}",list?shown(entries,lang):payers?shown(pairs,lang):value===null||(Array.isArray(value)&&!numbers)?number:shown(value,lang));
  const ask=()=>{
   setTried(true);
   if(value===null||!valueOk||!reasonOk){setNotice(t.invalid);return;}
-  setNotice("");setAsking(true);
+  setNotice("");
+  if(inFrontConfirm)void inFrontConfirm({title:t.confirm,message:question(),confirmLabel:t.save,cancelLabel:t.cancel}).then(ok=>{if(ok)void save();});
+  else setAsking(true);
  };
  const save=async()=>{
   setAsking(false);
@@ -148,7 +153,7 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
   {canEdit&&dirty&&<Badge tone="warning">{t.changed}</Badge>}
   {canEdit&&dirty&&<FormActions primary={t.save} icon={<Save aria-hidden="true"/>} busy={busy}/>}
   <ConfirmDialog open={asking} lang={lang} tone="primary" title={t.confirm} confirmLabel={t.save} cancelLabel={t.cancel}
-   message={(governed?t.confirmGoverned:t.confirmBody).replace("{name}",label).replace("{from}",shown(s.value,lang)).replace("{to}",list?shown(entries,lang):payers?shown(pairs,lang):value===null||(Array.isArray(value)&&!numbers)?number:shown(value,lang))}
+   message={question()}
    onConfirm={()=>void save()} onCancel={()=>setAsking(false)}/>
   <p className={styles.notice} role="status" aria-live="polite">{saved?notice:""}</p>
  </form>;

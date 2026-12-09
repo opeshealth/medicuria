@@ -18,7 +18,8 @@ registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,
 billing|operations||m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request,m21:read,m21:match
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
 # evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver; the ward manager does not hold it. The ward manager also checks the nurses' work: it publishes and reviews care plans (the service refuses the author) and acknowledges handovers addressed to it.
-wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve
+# Ward manager (head of department: ward manager, nurse in charge, matron) also directs nursing work: creates tasks for a patient or the ward and assigns and reassigns them to a named nurse on the roster (nursing_task:create, nursing_task:assign). Performing, verifying and cancelling stay with the nurses and the nursing checker.
+wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve,nursing_task:create,nursing_task:assign,nursing_assignment:manage
 # Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
 clinician|content||m30:formulary_read,m30:terminology_read
 # Pharmacist: reads the approved formulary (read only) so queues show medicine names, not entry identifiers.
@@ -46,7 +47,8 @@ orgeditor|insurance||m20:read,m20:configure
 orgeditor|hr||m24:staff_read,m24:staff_manage,m24:contract_manage
 orgeditor|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage
 orgeditor|audit||m34:read,m34:search,m34:timeline
-orgeditor|clinical|aggregate|bed:read,bed:manage
+# Hospital administrator: may direct WARD-LEVEL nursing tasks to a named nurse (nursing_task:ward_assign: create, assign, reassign and follow the ones it assigned). It never reaches a patient task, a task list or patient data.
+orgeditor|clinical|aggregate|bed:read,bed:manage,nursing_task:ward_assign
 # Statistician: reads the clinical figures too. Approving and downloading a governed export stays with a second person.
 analyticsviewer|analytics||m28:read_clinical,m28:stat_read,m28:stat_prepare,m28:stat_manual_entry,m28:stat_correction
 # Doctor: drafts, sends, withdraws and cancels referrals. Authorizing a referral and receiving it stay with their separate personas.

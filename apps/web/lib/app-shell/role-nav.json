@@ -987,6 +987,13 @@
      "fr": "Mon travail",
      "ids": [
       "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
      ]
     },
     {
@@ -1227,6 +1234,13 @@
      "fr": "Mon travail",
      "ids": [
       "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
      ]
     },
     {
@@ -1273,6 +1287,13 @@
      "fr": "Mon travail",
      "ids": [
       "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
      ]
     },
     {
@@ -1373,6 +1394,13 @@
      "fr": "Mon travail",
      "ids": [
       "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
      ]
     },
     {
@@ -1710,6 +1738,13 @@
      "fr": "Mon travail",
      "ids": [
       "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
      ]
     },
     {
@@ -2386,6 +2421,13 @@
      "fr": "Services et lits",
      "ids": [
       "M04-S04"
+     ]
+    },
+    {
+     "en": "Nursing tasks",
+     "fr": "Tâches infirmières",
+     "ids": [
+      "M10-S01"
      ]
     },
     {

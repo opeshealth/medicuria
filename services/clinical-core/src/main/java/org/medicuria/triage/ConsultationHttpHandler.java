@@ -21,15 +21,35 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST     /api/v1/triage/consultation-points/{id}[/staff|/staff-removal|/qr-token]   (consultation:manage)
  *   GET      /api/v1/triage/consultation-queue[?pointId=]           waiting patients, most urgent first
  *   POST     /api/v1/triage/consultation-queue[/{entryId}]          add a patient; call, record no answer, start, complete or remove an entry
+ *   GET      /api/v1/triage/consultation-queue/{entryId}/triage     what triage recorded for a queued patient (triage:read)
+ *   GET      /api/v1/triage/consultation-queue/encounter/{encounterId}/triage   the same for a visit, from its latest triaged queue entry
  * A queued patient is shown only to a caller whose care scope and current evidence cover that patient; the others are counted, never disclosed.
  */
 public final class ConsultationHttpHandler implements HttpHandler {
  public static final String MANAGE="consultation:manage",CHECKIN="consultation:checkin";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-(?:points(?:/(resolve|staff-candidates)|/("+U+")(?:/(staff|staff-removal|qr-token))?)?|(queue)(?:/("+U+")(/triage)?)?)$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-(?:points(?:/(resolve|staff-candidates)|/("+U+")(?:/(staff|staff-removal|qr-token))?)?|(queue)(?:/("+U+")(/triage)?)?|queue/encounter/("+U+")/triage)$");
  private volatile TriagePersistencePort cases;
  /** Gives the doctor's read of the triage case behind a queue entry; without it that route answers 503. */
  public ConsultationHttpHandler reading(TriagePersistencePort triageCases){this.cases=triageCases;return this;}
+ private volatile Function<TrustedAccessContext,ConsultationPatientFacts> patientFacts;
+ /** Adds age, sex and time waited to each queue row (owner flow 2026-12-09, step 5); without it the rows carry none of them. */
+ public ConsultationHttpHandler withPatientFacts(Function<TrustedAccessContext,ConsultationPatientFacts> facts){this.patientFacts=facts;return this;}
+ /** Age (whole years, and whether estimated), administrative sex and minutes waited since queued, for rows already in the caller's scope.
+  *  A registry failure leaves these fields out; it never hides the queue. */
+ private void addPatientBasics(TrustedAccessContext a,List<Map<String,Object>> rows,Instant now){
+  for(var r:rows)if(r.get("queuedAt") instanceof Instant q)r.put("waitedMinutes",Math.max(0,java.time.Duration.between(q,now).toMinutes()));
+  var source=patientFacts;
+  if(source==null||rows.isEmpty())return;
+  Map<UUID,ConsultationPatientFacts.Basics> basics;
+  try{basics=source.apply(a).basics(rows.stream().map(r->(UUID)r.get("patientId")).toList(),now);}
+  catch(RuntimeException e){System.err.println("consultation queue: patient age and sex unavailable: "+e.getClass().getSimpleName());return;}
+  for(var r:rows){
+   var b=basics.get((UUID)r.get("patientId"));
+   if(b==null)continue;
+   r.put("ageYears",b.ageYears());r.put("ageEstimated",b.ageEstimated());r.put("administrativeSex",b.administrativeSex());
+  }
+ }
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final Function<TrustedAccessContext,ConsultationJdbc> store;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;
  private final TriageCommandCoordinator.PatientGate patients;private final TriageAcuityPolicy.Source acuity;private final Clock clock;
@@ -83,7 +103,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
    var uri=x.getRequestURI();
    var m=uri.getRawPath()==null||uri.getRawFragment()!=null?null:ROUTE.matcher(uri.getRawPath());
    if(m==null||!m.matches()){refuse(x,404,"not_found",rid);return;}
-   boolean queue=m.group(4)!=null,resolve="resolve".equals(m.group(1)),candidates="staff-candidates".equals(m.group(1)),clinical=m.group(6)!=null;
+   String byVisit=m.group(7);
+   boolean queue=m.group(4)!=null||byVisit!=null,resolve="resolve".equals(m.group(1)),candidates="staff-candidates".equals(m.group(1)),clinical=m.group(6)!=null||byVisit!=null;
    String point=m.group(2),action=m.group(3),entry=m.group(5),method=x.getRequestMethod();
    boolean read="GET".equals(method);
    if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical){refuse(x,405,"method_not_allowed",rid);return;}
@@ -107,6 +128,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
     if(queue){
      if(clinical){
       if(query!=null){refuse(x,400,"invalid_request",rid);return;}
+      if(byVisit!=null){triageForVisit(x,a,db,UUID.fromString(byVisit),now,rid);return;}
       triage(x,a,db,UUID.fromString(entry),now,rid);return;
      }
      if(read){
@@ -188,18 +210,31 @@ public final class ConsultationHttpHandler implements HttpHandler {
   visible.sort(Comparator.comparing((ConsultationJdbc.Entry e)->!e.emergency()).thenComparingInt(e->label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(Integer.MAX_VALUE))
     .thenComparing(ConsultationJdbc.Entry::queuedAt).thenComparing(ConsultationJdbc.Entry::entryId));
   boolean truncated=visible.size()>100;
+  // The day's arrival number (V484), so staff and the calling screen use the number the patient holds.
+  var numbers=db.arrivalNumbers(visible.stream().limit(100).toList());
   var rows=visible.stream().limit(100).map(e->map("entryId",e.entryId(),"patientId",e.patient(),"pointId",e.pointId(),"pointCode",e.pointCode(),"pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr(),
     "source",e.source(),"state",e.state(),"revision",e.revision(),"triageCaseId",e.triageCaseId(),"encounterId",e.encounterId(),"priorityCode",e.priorityCode(),
     "priorityRank",label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(null),"priorityLabelEn",label.apply(e).map(TriageAcuityPolicy.Label::labelEn).orElse(null),
     "priorityLabelFr",label.apply(e).map(TriageAcuityPolicy.Label::labelFr).orElse(null),"emergency",e.emergency(),"paymentState",e.paymentState(),
-    "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt())).toList();
+    "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt(),"queueNumber",numbers.get(e.entryId()))).toList();
+  addPatientBasics(a,rows,now);
   send(x,200,map("entries",rows,"assignedPoints",assigned.size(),"hidden",hidden,"truncated",truncated),rid);
  }
  /** What triage recorded for a queued patient: complaint, observations and priority. Same patient scope and evidence as the queue, and audited. */
  private void triage(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Instant now,UUID rid)throws IOException{
   need(a,"triage:read");
   var port=cases;if(port==null)throw new IllegalStateException("triage cases unavailable");
-  var e=db.find(entryId);
+  sendTriage(x,a,db,port,db.find(entryId),now,rid);
+ }
+ /** The same read for a visit opened from a list rather than from the queue: the visit's latest queue entry that carries a triage case.
+  * Same capability, point and patient-scope checks as the read by queue entry, and the same audit; a visit without triage answers not_found. */
+ private void triageForVisit(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID encounterId,Instant now,UUID rid)throws IOException{
+  need(a,"triage:read");
+  var port=cases;if(port==null)throw new IllegalStateException("triage cases unavailable");
+  sendTriage(x,a,db,port,db.latestTriagedForEncounter(encounterId).orElseThrow(()->new ConsultationJdbc.Refused("not_found")),now,rid);
+ }
+ private void sendTriage(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,TriagePersistencePort port,ConsultationJdbc.Entry e,Instant now,UUID rid)throws IOException{
+  UUID entryId=e.entryId();
   if(db.point(e.pointId()).filter(p->mine(a,p)).isEmpty())need(a,"triage:queue");
   if(!covered(a,e.patient(),"triage:read",now))throw new ConsultationJdbc.Refused("not_found");
   if(e.triageCaseId()==null)throw new ConsultationJdbc.Refused("not_found");
@@ -208,7 +243,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   if(c==null||!TriageAudit.verify(c))throw new ConsultationJdbc.Refused("not_found");
   db.viewed(a,entryId,e.patient(),now);
   var replaced=c.observations().values().stream().map(TriageCase.Observation::replaces).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
-  send(x,200,map("caseId",c.id(),"signed",c.assessedSigned(),"arrivalReason",c.metadata().get("arrivalReason"),"narrative",c.metadata().get("assessmentNarrative"),
+  send(x,200,map("caseId",c.id(),"patientId",e.patient(),"encounterId",e.encounterId(),"signed",c.assessedSigned(),"arrivalReason",c.metadata().get("arrivalReason"),"narrative",c.metadata().get("assessmentNarrative"),
     "addenda",c.metadata().entrySet().stream().filter(m->m.getKey().startsWith("addendum-")).map(Map.Entry::getValue).toList(),"priorityCode",c.clinicianPriority(),
     "observations",c.observations().values().stream().filter(o->!replaced.contains(o.id())).sorted(Comparator.comparing(TriageCase.Observation::takenAt).thenComparing(TriageCase.Observation::code))
       .map(o->map("code",o.code(),"value",o.value(),"unit",o.unit(),"takenAt",o.takenAt())).toList()),rid);

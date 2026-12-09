@@ -39,7 +39,7 @@ export const TRIAGE_ACTIONS=Object.freeze({
  HANDOVER_FINALIZED:{cap:"triage:handover",screens:["M03-S05"],shape:"none"}
 });
 /** A routine call waits for these; an emergency never does. */
-const ROUTINE_CALL_REFUSALS=["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured"];
+const ROUTINE_CALL_REFUSALS=["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured","consultation_fee_not_configured"];
 const ISO=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 async function readBounded(request,max){
  if(!request.body)return null;

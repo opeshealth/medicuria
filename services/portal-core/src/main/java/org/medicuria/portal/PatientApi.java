@@ -91,6 +91,8 @@ public class PatientApi {
    @RequestHeader(value="Idempotency-Key",required=false)String key){
   return reply(patient.markRead(session(jwt),key(key),subject,id));}
 
+ @GetMapping("/me/queue-status") public ResponseEntity<Map<String,Object>> queueStatus(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.queueStatus(session(jwt),subject));}
  @GetMapping("/me/bills/currency-names") public ResponseEntity<Map<String,Object>> currencyNames(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.currencyDisplayNames(session(jwt),subject));}
  @GetMapping("/me/bills") public ResponseEntity<Map<String,Object>> bills(@AuthenticationPrincipal Jwt jwt,

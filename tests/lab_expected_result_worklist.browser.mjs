@@ -64,16 +64,19 @@ try {
  assert.equal(posts.at(-1)[1].dueAt,"2030-01-02T08:00:00.000Z");
  await page.getByLabel("Receiving clinician",{exact:true}).selectOption(other);await button("Offer handoff").click();
  await page.getByText(/Offer pending.*Receiving doctor/).waitFor();
- await button("Offered to me").click();await shows("No items in this view.");
+ // The item opens in front of the worklist: close it before using the tabs behind it.
+ await page.keyboard.press("Escape");await button("Offered to me").click();await shows("No items in this view.");
  mine=false;await button("Refresh worklist").click();await button("Review").click();
  assert.equal(await button("Record follow-up").count(),0);
  await button("Decline offer").click();await shows("No items in this view.");
  mine=true;await button("Assigned to me").click();await button("Review").click();await page.getByLabel("Receiving clinician",{exact:true}).selectOption(other);await button("Offer handoff").click();await page.getByText(/Offer pending.*Receiving doctor/).waitFor();
- mine=false;await button("Offered to me").click();await button("Review").click();await button("Accept responsibility").click();await shows("No items in this view.");
+ mine=false;await page.keyboard.press("Escape");await button("Offered to me").click();await button("Review").click();await button("Accept responsibility").click();
+ // The question is asked in the dialog's own bar (no second modal): answer it there.
+ await page.locator("[data-in-front-question]").getByRole("button",{name:"Accept responsibility",exact:true}).click();await shows("No items in this view.");
  await button("Overdue").click();await button("Review").click();await page.getByLabel("Contact outcome").selectOption("ESCALATED");
  conflict=true;await button("Record follow-up").click();await page.getByText(/This item changed/).waitFor();
  await button("Record follow-up").click();await page.getByText(/Last follow-up.*Escalated/).waitFor();
- failRead=true;await button("Refresh worklist").click();await page.getByRole("alert").waitFor();assert.equal(await button("Record follow-up").count(),0);
+ failRead=true;await page.keyboard.press("Escape");await button("Refresh worklist").click();await page.getByRole("alert").waitFor();assert.equal(await button("Record follow-up").count(),0);
  failRead=false;deniedDirectory=true;await page.reload();await button("Open my follow-up worklist").click();await button("Review").click();await shows("The facility practitioner directory is unavailable to this session.");
  assert.ok(await button("Offer handoff").isDisabled());assert.ok(await page.getByLabel("Contact outcome").isEnabled());
  await page.goto("https://fixture.test/?fr");await button("Ouvrir ma liste de suivi").click();await button("Examiner").click();await page.getByLabel("Issue du contact").waitFor();

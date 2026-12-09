@@ -128,15 +128,22 @@ function ChangeForm({ t, c, uuid, current, synced }: { t: Dict; c: MobileControl
   if (rec) { setField(''); setValue(''); }
   setRec(key); setMsg(null);
  };
+ // One command id per set of inputs: pressing again after a storage error queues the same change, never a second copy.
+ const pendingCommand = useRef<{ key: string; id: string } | null>(null);
  const submit = async () => {
   const d = c.offlineDevice();
   if (!d || !head || head.recordType !== type || sending) return;
   const now = Date.now();
+  const key = JSON.stringify([head.recordType, head.recordKey, head.headVersion, head.ownershipEpoch, current.operationType, field, value]);
+  if (pendingCommand.current?.key !== key) pendingCommand.current = { key, id: uuid() };
   setSending(true);
   try {
-   const r = await d.createCommand({ commandId: uuid(), operationType: current.operationType, recordType: head.recordType, recordKey: head.recordKey, baseVersion: head.headVersion, baseEpoch: head.ownershipEpoch, fields: [field], payload: { [field]: value }, createdLocalAt: new Date(now).toISOString(), expiresAt: new Date(now + current.maxQueueAgeMinutes * 60_000).toISOString() });
+   const r = await d.createCommand({ commandId: pendingCommand.current.id, operationType: current.operationType, recordType: head.recordType, recordKey: head.recordKey, baseVersion: head.headVersion, baseEpoch: head.ownershipEpoch, fields: [field], payload: { [field]: value }, createdLocalAt: new Date(now).toISOString(), expiresAt: new Date(now + current.maxQueueAgeMinutes * 60_000).toISOString() });
    setMsg(r.ok ? { text: t.queued, alert: false } : { text: t.refused + ': ' + codeLabel('reason', r.code, langOf(t)), alert: true });
-   if (r.ok) { setField(''); setValue(''); }
+   if (r.ok) { pendingCommand.current = null; setField(''); setValue(''); }
+  } catch {
+   // Nothing was kept on the device: say so instead of silently re-enabling the button.
+   setMsg({ text: t.refused + ': ' + codeLabel('reason', 'offline_runtime_unavailable', langOf(t)), alert: true });
   } finally { setSending(false); }
  };
  return <>

@@ -99,7 +99,12 @@ public class PaymentClearance {
    if(!policy.routineCheck())return Map.of("visitRef",visitRef.toString(),"state","NOT_REQUIRED","cleared",true,"decisionRef","policy:"+policy.id());
    List<Map<String,Object>> r=core.jdbc.queryForList("SELECT account_id,patient_ref FROM "+T+"m19_accounts WHERE cell_id=? AND facility_id=? AND visit_ref=?",a.cell(),a.facility(),visitRef);
    // an account of another patient is never an answer for this one
-   if(r.isEmpty()||!patientRef.equals(r.getFirst().get("patient_ref")))return Map.of("visitRef",visitRef.toString(),"state","NO_ACCOUNT","cleared",false);
+   if(r.isEmpty()||!patientRef.equals(r.getFirst().get("patient_ref"))){
+    // The arrival was captured but the hospital has not set up its consultation fee (V486): said plainly, so the administrator can act. Never cleared.
+    boolean feeMissing=r.isEmpty()&&!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? AND patient_ref=? AND status='UNPRICED'",
+     Integer.class,a.cell(),a.facility(),ConsultationFeeService.KIND,visitRef,patientRef).isEmpty();
+    return Map.of("visitRef",visitRef.toString(),"state",feeMissing?"FEE_NOT_CONFIGURED":"NO_ACCOUNT","cleared",false);
+   }
    UUID account=(UUID)r.getFirst().get("account_id");Decision d=derive(a,account);
    long version=core.jdbc.queryForObject("SELECT COALESCE(max(version),0) FROM "+T+"m19_clearance_decisions WHERE cell_id=? AND facility_id=? AND account_id=?",Long.class,a.cell(),a.facility(),account);
    return Map.of("visitRef",visitRef.toString(),"state",d.state(),"cleared",d.cleared(),"decisionRef",account+":"+version);

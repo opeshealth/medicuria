@@ -11,8 +11,10 @@ test("M20 workbench covers the six workflow screens bilingually with states and 
  assert.deepEqual(canon.screen_register.filter(r=>r.module==="M20").map(r=>r.id).sort(),[...ids,"M20-S07"]);
  for(const id of ids)assert.ok(ui.includes(id),id);
  assert.ok(read(root+"components/insurance/PayersAndPlans.tsx").includes('data-screen-id="M20-S07"'),"M20-S07 is rendered by its own page");
- for(const s of ["Français","aria-live",'role="alert"',"StateMessage","useConfirmDialog","Demande d'autorisation au payeur","Chargement",'api<Row[]>("GET"','api<Row>("POST"'])
+ for(const s of ["Français","aria-live",'role="alert"',"StateMessage","Demande d'autorisation au payeur","Chargement",'api<Row[]>("GET"','api<Row>("POST"'])
   assert.ok(ui.includes(s),s);
+ // Confirmations: the page's ConfirmDialog, or the open record dialog's own bar, never a stacked modal.
+ assert.ok(ui.includes("useConfirmDialog")||ui.includes("useInFrontAwareConfirm"),"useConfirmDialog");
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
  // forms use the shared kit (inline errors wired by Field), pick records from lists and carry cover ending through the existing route
  const forms=read(root+"components/insurance/InsuranceForms.tsx");

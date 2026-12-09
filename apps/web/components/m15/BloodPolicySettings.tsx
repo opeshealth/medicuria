@@ -4,7 +4,7 @@
  * different authorised person decides it, and only then does the service write or withdraw the rule. Nothing is suggested here: tests,
  * accepted results, blood groups and crossmatch rules are entered from the hospital's reviewed transfusion policy, with its reference.
  */
-import {uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import {useCallback,useEffect,useState} from "react";
 import {Check,CircleAlert,CircleCheck,RotateCw,Send,Trash2,X} from "lucide-react";
 import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,facilityInputToIso,useConfirmDialog,type Column} from "../dashboards/kit";
@@ -56,10 +56,12 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  },[kinds]);
  useEffect(()=>{void load();},[load]);
  const problem=(message:string)=>setNotice({kind:"problem",text:message});
- const send=async(route:string,body:unknown)=>{
+ // withCommand: the body carries ONE commandId per intent (route + inputs), kept for a retry after a lost or 5xx answer, settled by a definite one.
+ const send=async(route:string,body:Record<string,unknown>,withCommand=false)=>{
   if(busy)return;
   setBusy(true);setNotice(null);
-  try{const r=await api("POST",route,{body});if(r.ok){setNotice({kind:"saved",text:t.ok});setFormError("");await load();}else problem(serverMessage(r.error,lang));}
+  const intent=requestIntent("POST","m15/"+route,body);
+  try{const r=await api("POST",route,{body:withCommand?{commandId:clientIntents.id(intent),...body}:body});if(withCommand)clientIntents.settle(intent,r.status);if(r.ok){setNotice({kind:"saved",text:t.ok});setFormError("");await load();}else problem(serverMessage(r.error,lang));}
   finally{setBusy(false);}
  };
  const propose=()=>{
@@ -69,13 +71,13 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
    const ok=(f.crossmatchAcceptedResult??"").trim();if(cross&&!CODE.test(ok)){setFormError(t.invalid);return;}if(ok)body.crossmatchAcceptedResult=ok;}
   const from=iso(f.from??""),until=iso(f.until??""),source=(f.source??"").trim();
   if(!from||!until||until<=from||source.length<3){setFormError(t.invalid);return;}
-  void send("policy-proposals",{commandId:uuidV4(),kind,action:"ADD",body,sourceRef:source,validFrom:from,validUntil:until});
+  void send("policy-proposals",{kind,action:"ADD",body,sourceRef:source,validFrom:from,validUntil:until},true);
  };
  const revoke=async(r:Live)=>{
   const source=(f.source??"").trim();
   if(source.length<3){problem(t.needSource);return;}
   if(!await ask({title:t.revoke,message:`${t.confirmRevoke} ${t.kinds[r.kind]} · ${r.label}`,confirmLabel:t.revoke,tone:"danger"}))return;
-  void send("policy-proposals",{commandId:uuidV4(),kind:r.kind,action:"REVOKE",targetPolicyId:r.policyId,body:{},sourceRef:source});
+  void send("policy-proposals",{kind:r.kind,action:"REVOKE",targetPolicyId:r.policyId,body:{},sourceRef:source},true);
  };
  const describe=(p:Proposal)=>[t.kinds[p.kind],p.action==="ADD"?t.add:t.remove,...Object.values(p.body).map(v=>typeof v==="boolean"?(v?t.yes:t.no):String(v))].join(" · ");
  const decide=async(p:Proposal,approve:boolean)=>{

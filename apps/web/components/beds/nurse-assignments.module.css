@@ -1,0 +1,18 @@
+/* V494 nurse shift assignments (ward manager). Flat: borders and tokens only, no shadows. Tap targets use the bedside control height. */
+.panel{display:grid;gap:var(--space-3);min-inline-size:0}
+.heading{margin:0;font-size:var(--type-helper);font-weight:600;color:var(--muted)}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-2) var(--space-3);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);min-inline-size:0}
+.who,.when{display:inline-flex;align-items:center;gap:var(--space-1);min-inline-size:0;overflow-wrap:anywhere}
+.who svg,.when svg{flex:none;inline-size:1rem;block-size:1rem;color:var(--navy)}
+.where{color:var(--text);overflow-wrap:anywhere}
+.when{color:var(--muted);font-size:var(--type-helper)}
+.endButton{margin-inline-start:auto;min-block-size:var(--control-height-bedside)}
+.endForm{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2);inline-size:100%}
+.endForm button{min-block-size:var(--control-height-bedside)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--space-3);padding-block-start:var(--space-3);border-block-start:1px solid var(--divider)}
+.form select{min-block-size:var(--control-height-bedside)}
+.failed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.ok{margin:0;color:var(--success)}
+.error{margin:0;color:var(--danger)}
+@media (forced-colors:active){.row{border-color:CanvasText}.ok,.error{color:CanvasText}}

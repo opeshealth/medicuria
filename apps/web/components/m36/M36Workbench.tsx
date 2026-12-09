@@ -3,7 +3,7 @@ import {uuidV4} from "../../lib/uuid";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {Badge,Button,FacilityDateTimeInput,Field as KitField,FormActions,FormError,FormSection,InFrontDisclosure,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
+import {Badge,Button,FacilityDateTimeInput,Field as KitField,FormActions,FormError,FormSection,InFrontDialog,InFrontDisclosure,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useInFrontAwareConfirm,type Column} from "../dashboards/kit";
 import {PatientPicker,usePatientIdentities} from "../shared-pickers/pickers";
 import {personName,statusTone,word} from "../integrations/labels";
 import {useStaffNames} from "../notes/use-staff-names";
@@ -144,7 +144,7 @@ function Gate({list,t,lang,children}:Shared&{list:List;children:ReactNode}){
 function StateBadge({lang,code}:{lang:Locale;code:unknown}){return <Badge tone={statusTone(code)}>{word(lang,code)}</Badge>;}
 function DataTable({caption,head,rows,render,selectedId,onSelect,idKey,nameKey,empty,t}:{caption:string;head:string[];rows:Row[];render:(r:Row)=>ReactNode[];
  selectedId?:string;onSelect?:(r:Row)=>void;idKey:string;nameKey?:string;empty?:string;t:Dict}){
- const pick:Column<Row>[]=onSelect?[{key:"select",label:t.select,render:r=><button type="button" className="button-secondary" aria-pressed={selectedId===r[idKey]}
+ const pick:Column<Row>[]=onSelect?[{key:"select",label:t.select,render:r=><button type="button" className="button-secondary" aria-haspopup="dialog"
   aria-label={nameKey?t.select+" "+str(r[nameKey]):undefined} onClick={()=>onSelect(r)}><Eye aria-hidden="true"/>{t.select}</button>}]:[];
  const columns:Column<Row>[]=[...pick,...head.map((label,i)=>({key:"c"+i,label,render:(r:Row)=>render(r)[i]}))];
  return <WorklistTable caption={caption} columns={columns} rows={rows} rowKey={r=>str(r[idKey])}
@@ -153,7 +153,8 @@ function DataTable({caption,head,rows,render,selectedId,onSelect,idKey,nameKey,e
 type Confirm={label:string;name:string;text?:string;danger?:boolean};
 /** Runs one change, after a confirmation that names the action and the record when one is asked for. */
 function useRunner(t:Dict,lang:Locale,after:()=>Promise<unknown>|void){
- const {ask,dialog}=useConfirmDialog(lang);
+ // Render {bridge} inside an open InFrontDialog: its confirmations then use that dialog's bar, never a stacked modal.
+ const {ask,dialog,bridge}=useInFrontAwareConfirm(lang);
  const [busy,setBusy]=useState(false);
  const [notice,setNoticeText]=useState("");
  const [failed,setFailed]=useState(false);
@@ -169,11 +170,14 @@ function useRunner(t:Dict,lang:Locale,after:()=>Promise<unknown>|void){
   try{
    const r=await api<Row>("POST",route,{body});
    if(!r.ok){setNotice(t.actionDenied+serverMessage(r.error,lang));return false;}
-   await after();setFailed(false);setNoticeText(t.done);return true;
+   // Recorded once the service confirmed it; the refresh that follows can fail without turning a save into "not done".
+   setFailed(false);setNoticeText(t.done);
+   try{await after();}catch{/* the lists show their own read failure */}
+   return true;
   }finally{setBusy(false);}
  };
  const feedback=failed?<FormError message={notice}/>:notice?<p className={styles.status} role="status" aria-live="polite">{notice}</p>:null;
- return {busy,setNotice,run,dialog,feedback};
+ return {busy,setNotice,run,dialog,feedback,bridge};
 }
 type Runner=ReturnType<typeof useRunner>;
 /** Approve, reject or retire one proposal; each is confirmed by name. */
@@ -220,8 +224,11 @@ function Fleet({t,lang}:Shared){
        word(lang,x.connectivity),str(x.firmware_ref),when(x.last_seen_at)]}/>
     </TabPanel></div></Gate>
   </Panel>
-  {sel&&<Panel title={str(sel.serial_ref)} action={<StateBadge lang={lang} code={sel.state}/>}>
-   <div className={styles.stack}>
+  {/* The chosen device opens in front of the list, not below it. */}
+  <InFrontDialog open={sel!==null} onClose={()=>setSel(null)} lang={lang} busy={r.busy} icon={Eye}
+   title={sel?str(sel.serial_ref):t.device} description={sel?<StateBadge lang={lang} code={sel.state}/>:undefined}>
+  {sel&&<div className={styles.stack}>
+    {r.bridge}{r.feedback}
     <FormSection legend={t.device} columns={2}>
      <Field lang={lang} label={t.reason} value={reason} onChange={setReason}/>
      <Field lang={lang} label={t.newLocation} value={loc} onChange={setLoc}/></FormSection>
@@ -233,8 +240,8 @@ function Fleet({t,lang}:Shared){
      {s==="ACTIVE"&&<Button icon={ShieldAlert} variant="danger" disabled={r.busy} onClick={()=>act("QUARANTINE",t.quarantine,t.confirmQuarantine,true)}>{t.quarantine}</Button>}
      {s!=="RETIRED"&&<Button icon={Archive} variant="danger" disabled={r.busy} onClick={()=>act("RETIRE",t.retire,t.confirmRetire,true)}>{t.retire}</Button>}
     </div>
-   </div>
-  </Panel>}
+   </div>}
+  </InFrontDialog>
   {r.feedback}
   <Panel title={t.gateways}>
    <Gate list={gws} t={t} lang={lang}>
@@ -383,8 +390,11 @@ function Review({t,lang}:Shared){
     </TabPanel>
    </div>
   </Panel>
-  {sel&&sel.status==="QUARANTINED"&&<Panel title={readingName(sel)} description={t.releaseHint}>
-   <div className={styles.stack}>
+  {/* A held reading opens in front of the list for release or rejection. */}
+  <InFrontDialog open={sel!==null&&sel.status==="QUARANTINED"} onClose={()=>setSel(null)} lang={lang} busy={r.busy} icon={ShieldCheck}
+   title={sel?readingName(sel):t.readings} description={t.releaseHint}>
+  {sel&&<div className={styles.stack}>
+    {r.bridge}{r.feedback}
     {releasable&&as.state!=="ready"&&<Gate list={as} t={t} lang={lang}>{null}</Gate>}
     <FormSection legend={t.readings} columns={2}>
      {releasable&&<KitField lang={lang} label={t.assocPick}><select value={assocId} onChange={e=>setAssocId(e.target.value)}>
@@ -399,8 +409,8 @@ function Review({t,lang}:Shared){
       if(!ref.test(note)){r.setNotice(t.invalid);return;}
       void r.run("readings/"+sel.reading_id+"/review",{decision:"REJECT",associationId:null,noteCode:note},{label:t.rejectReading,name:readingName(sel),text:t.confirmReject,danger:true});}}>{t.rejectReading}</Button>
     </div>
-   </div>
-  </Panel>}
+   </div>}
+  </InFrontDialog>
   {r.feedback}{r.dialog}
  </>;
 }
@@ -409,7 +419,7 @@ const diagState:Record<string,keyof Dict>={REQUESTED:"stREQUESTED",PICKED_UP:"st
 const diagError:Record<string,keyof Dict>={gateway_key_required:"errKey",diagnostic_already_open:"errOpen",capability_denied:"errRole",workforce_grant_not_current:"errRole"};
 /** Operator request and its outcome. Mounted per gateway (key=gateway_id), so a pending command never crosses gateways. */
 function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayId:string;gatewayName:string;onClosed:()=>void}){
- const {ask,dialog}=useConfirmDialog(lang);
+ const {ask,dialog,bridge}=useInFrontAwareConfirm(lang);
  const runs=useList("gateways/"+gatewayId+"/diagnostics",{limit:20});
  const keys=useList("gateways/"+gatewayId+"/keys");
  const [busy,setBusy]=useState(false);const [notice,setNotice]=useState("");const [failed,setFailed]=useState(false);
@@ -466,7 +476,7 @@ function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayI
    <FormSection legend={t.proposeKey+" · "+gatewayName}><Field lang={lang} label={t.publicKey} value={pk} onChange={setPk} required/></FormSection>
    <FormActions primary={t.proposeKey} icon={<Send aria-hidden="true"/>} busy={k.busy} busyLabel={t.busy}/></form>}
   {k.feedback}
-  {k.dialog}{dialog}
+  {k.dialog}{dialog}{bridge}{k.bridge}
  </>;
 }
 
@@ -487,6 +497,9 @@ function Diagnostics({t,lang}:Shared){
      render={x=>[str(x.gateway_ref),str(x.location_ref),<StateBadge key="s" lang={lang} code={x.status_code}/>,word(lang,x.connectivity),str(x.queue_depth),str(x.retry_count),
       str(x.clock_drift_seconds),when(x.last_delivery_at),fault(x)]}/></Gate>
   </Panel>
+  {/* The chosen gateway (reports, diagnostics and keys) opens in front of the list, not below it. */}
+  <InFrontDialog open={sel!==null} onClose={()=>setSel(null)} lang={lang} size="wide" icon={Activity} initialFocus="close"
+   title={sel?t.gateway+": "+str(sel.gateway_ref):t.gateways} description={sel?str(sel.location_ref):undefined}>
   {sel&&<Panel title={t.reports+" · "+str(sel.gateway_ref)}>
    <Gate list={reps} t={t} lang={lang}>
     <DataTable t={t} caption={t.reports} idKey="report_id" rows={reps.rows} head={[t.reported,t.state,t.queue,t.retry,t.drift,t.error]}
@@ -494,6 +507,7 @@ function Diagnostics({t,lang}:Shared){
   </Panel>}
   {sel&&<DiagnosticRuns key={String(sel.gateway_id)} gatewayId={String(sel.gateway_id)} gatewayName={str(sel.gateway_ref)} t={t} lang={lang}
    onClosed={()=>{void gws.reload();void reps.reload();}}/>}
+  </InFrontDialog>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(!ref.test(gref)||!ref.test(gloc)){r.setNotice(t.invalid);return;}
    void r.run("gateways",{gatewayRef:gref,locationRef:gloc});}}>

@@ -316,7 +316,7 @@ export async function readTriageAudit(request,patientId,caseId,options={}){
 
 const FACILITY_QUEUE_VIEWS=new Set(["FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE","AWAITING_PRIORITY","AWAITING_ASSIGNMENT","CONSULTATION_WAITING"]);
 const QUEUE_ITEM_KEYS="arrivedAt,assignee,caseId,emergency,firstLook,manualEscalation,patientId,paused,paymentCheckedAt,paymentState,revision,safetyHold,stage,station";
-const QUEUE_PAYMENT=new Set([null,"EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED"]);
+const QUEUE_PAYMENT=new Set([null,"EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED","FEE_NOT_CONFIGURED"]);
 const optionalText=(v,max)=>v===undefined||v===null||(typeof v==="string"&&v.length<=max);
 /** M03-S01 facility queue. Query is a closed allowlist; the service lists only patients in the verified actor's care scope, each with its own evidence. */
 export async function readFacilityTriageQueue(request,options={}){
@@ -350,8 +350,10 @@ export async function readFacilityTriageQueue(request,options={}){
  const b=result.body;
  if(Object.keys(b).sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>1000||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");
  for(const row of b.items){
-  if(!row||Object.keys(row).filter(k=>k!=="priorityCode"&&k!=="consultationPoint").sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
-  const {patientId:_patient,emergency,firstLook,paymentState,paymentCheckedAt,priorityCode,consultationPoint,...summary}=row;
+  if(!row||Object.keys(row).filter(k=>k!=="priorityCode"&&k!=="consultationPoint"&&k!=="paymentCleared").sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
+  // paymentCleared: the live M19 answer the routine call gate also uses (null when not read, for example for an emergency). Display only.
+  const {patientId:_patient,emergency,firstLook,paymentState,paymentCheckedAt,priorityCode,consultationPoint,paymentCleared,...summary}=row;
+  if(!(paymentCleared===undefined||paymentCleared===null||typeof paymentCleared==="boolean"))return reject(503,"invalid_source_record");
   if(!optionalText(priorityCode,64)||!optionalText(consultationPoint,128))return reject(503,"invalid_source_record");
   if(typeof emergency!=="boolean"||![null,"EMERGENCY","NO_EMERGENCY_SIGNS"].includes(firstLook)||!QUEUE_PAYMENT.has(paymentState)||!(paymentCheckedAt===null||typeof paymentCheckedAt==="string"&&Number.isFinite(Date.parse(paymentCheckedAt))))return reject(503,"invalid_source_record");
   if(!verifyTriageCase({case:summary},row.caseId))return reject(503,"invalid_source_record");

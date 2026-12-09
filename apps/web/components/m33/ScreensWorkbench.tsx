@@ -7,7 +7,7 @@ import type {ReactNode} from "react";
 import {call,uuid,SCREENS} from "../../lib/m33/client";
 import {stateWord} from "../reliability/state-words";
 import {showTime} from "../../lib/facility-profile";
-import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,TabPanel,WorklistTable,WithInFrontConfirm,useConfirmDialog} from "../dashboards/kit";
 import {StaffField} from "./StaffField";
 import {AccessFrame,StatusBadge,refusal,useWho,useWorklist,type LoadState,type Notice} from "./AccessFrame";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
@@ -179,7 +179,9 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   else await post("break-glass/"+d.id+"/revoke",{},false);
  };
  /** A decision that needs a reason or a note: written in a dialog in front of the page, then sent. */
- const runDlg=async()=>{
+ type Ask=(q:{title:string;message:string;confirmLabel:string;cancelLabel:string;tone:"primary"|"danger"})=>Promise<boolean>;
+ // Called from inside the decision dialog with that dialog's own question bar, so no second modal stacks on it.
+ const runDlg=async(ask:Ask)=>{
   if(!dlg)return;
   const note=text.trim();
   let ok=false;
@@ -225,13 +227,13 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  const closeDlg=()=>{setDlg(null);setText("");setFormError("");};
  // The note or reason is written in a dialog in front of the page that names the person, then sent.
  const decision=<InFrontDialog open={dlg!==null} onClose={closeDlg} title={dlgTitle} description={dlg?.person} size="simple" lang={lang} busy={busy}>
- {dlg&&<form className="form-stack" noValidate aria-label={dlgTitle} onSubmit={e=>{e.preventDefault();void runDlg();}}>
+ {dlg&&<WithInFrontConfirm>{inFront=><form className="form-stack" noValidate aria-label={dlgTitle} onSubmit={e=>{e.preventDefault();void runDlg(inFront??ask);}}>
   <Field lang={lang} label={dlg.kind==="session"?t.reason:dlg.kind==="bgreview"?t.reviewNote:t.note2} required={dlg.kind!=="bgreview"||!dlg.approve} optional={dlg.kind==="bgreview"&&dlg.approve} error={formError||undefined}>
    <input value={text} maxLength={dlg.kind==="session"?500:1000} onChange={e=>setText(e.target.value)}/></Field>
   <FormActions primary={dlg.kind==="session"?t.confirmRevoke:dlg.kind==="priv"?t.reject:dlg.approve?t.accept:t.escalate} primaryClassName={dlg.kind==="bgreview"?"button-secondary":"button-danger"}
    icon={dlg.kind==="session"?<Ban aria-hidden="true"/>:dlg.kind==="bgreview"&&dlg.approve?<Check aria-hidden="true"/>:<X aria-hidden="true"/>} busy={busy}
    secondary={<Button icon={X} onClick={closeDlg}>{t.cancel}</Button>}/>
- </form>}
+ </form>}</WithInFrontConfirm>}
  </InFrontDialog>;
  return <AccessFrame screen={screen} lang={lang} setLang={setLang} state={state} code={code} notice={notice} onRetry={()=>void refresh()} lead={t.lead[screen]}>
   {dialog}

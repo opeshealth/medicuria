@@ -429,6 +429,39 @@ public class PatientStore {
  }
  /** Currency display names for the patient's bills (I18N-10). Same billing authorization as the bills; read-only; only well-formed entries
   * (ISO 4217 code, labels of at most 80 characters) are returned, and a failing source yields an empty list so the portal shows codes. */
+ private volatile QueueStatusSource queueStatus=QueueStatusSource.UNAVAILABLE;
+ /** The M03 queue-call source (PatientPorts.Defaults refuses until an adapter is configured). */
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void queueStatusSource(QueueStatusSource source){if(source!=null)this.queueStatus=source;}
+ /** The patient's queue number today and the call to act on now. Same account, grant and scope checks as appointments. */
+ public Map<String,Object> queueStatus(PatientSession s,UUID requested){
+  Actor a=actor(s);
+  return store.scoped(a,()->{
+   UUID subject=authorize(s,a,requested,SCOPE_APPOINTMENTS,null,false);
+   Map<String,Object> raw;
+   try{raw=queueStatus.status(a.cell(),a.facility(),subject);}
+   catch(Problem p){throw p;}
+   catch(RuntimeException e){throw new Problem("queue_status_unavailable");}
+   return cleanQueueStatus(raw);
+  });
+ }
+ /** Only a number, a door, an outcome and a time leave: anything else an adapter returns is dropped. */
+ static Map<String,Object> cleanQueueStatus(Map<String,Object> raw){
+  var out=new LinkedHashMap<String,Object>();
+  Object n=raw==null?null:raw.get("queueNumber");
+  out.put("queueNumber",n instanceof Number num&&num.longValue()>=1&&num.longValue()<=99999?num.intValue():null);
+  Object call=raw==null?null:raw.get("call");
+  if(call instanceof Map<?,?> m&&m.get("outcome") instanceof String o&&Set.of("CALLED","RECALLED").contains(o)&&m.get("calledAt") instanceof String at){
+   var c=new LinkedHashMap<String,Object>();
+   c.put("stage",m.get("stage") instanceof String st&&Set.of("TRIAGE","CONSULTATION").contains(st)?st:null);
+   c.put("queueNumber",m.get("queueNumber") instanceof Number q&&q.longValue()>=1&&q.longValue()<=99999?q.intValue():null);
+   c.put("door",m.get("door") instanceof String d&&d.matches("[^\\p{Cntrl}<>]{1,24}")?d:null);
+   c.put("outcome",o);
+   try{c.put("calledAt",java.time.Instant.parse(at).toString());}catch(RuntimeException e){c=null;}
+   out.put("call",c);
+  }else out.put("call",null);
+  return out;
+ }
  public Map<String,Object> currencyDisplayNames(PatientSession s,UUID requested){
   Actor a=actor(s);
   return store.scoped(a,()->{

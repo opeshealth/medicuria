@@ -122,7 +122,11 @@ function useEncounter(options:EmbeddedEncounter={}){
    const j=await r.json();if(!current())return;
    if(!Number.isSafeInteger(j.revision)||j.revision!==revision+1){setPhase("unavailable");return;}
    minimumRevision.current=j.revision;setRevision(null);setLoadedFor("");
-   if(await read()){retry.current=null;setDetail(String(j.revision));setPhase("done");options.onCommandComplete?.();}
+   // The service confirmed the new revision: the command is recorded even if the re-read below fails, so it is never offered for a second send.
+   retry.current=null;setDetail(String(j.revision));
+   let fresh=false;try{fresh=await read();}catch{fresh=false;}
+   if(fresh)setPhase("done");else setPhase(p=>p==="unavailable"||p==="saving"?"done":p);
+   options.onCommandComplete?.();
   }catch{if(scope.current.patient===patient&&scope.current.encounter===encounter)setPhase("unavailable");}
   finally{pending.current=false;}
  },[base,read,revision,loadedFor,scopeKey,patient,encounter,options.externalBusy,options.onCommandComplete,suppliedCurrent]);

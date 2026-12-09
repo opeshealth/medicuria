@@ -20,12 +20,15 @@ import {
  MAX_ALLERGY_READS,NEEDS,NEED_TEXT,NURSE_TEXT,PANEL_ROWS,SCREENS,SOURCES,adtToday,attentionPatients,myPatients,needCounts,allergyUrl,boardUrl,buildBoard,criticalPatients,dueText,hasRows,isChargeView,isToday,pickMostUrgent,urgencyRank,
  mayRead,mergeTasks,needsAttention,openDutyAlerts,openObservationAlerts,parserFor,patientRef,readPhase,rosterUrl,rostersToday,screenRoute,
  quickActionKeys,readableParts,shiftsToday,sortDoses,sourcesFor,urgentFigures,urgentView,validId,wardFigures,wardTasksUrl,
- type Allergy,type AttentionPatient,type BoardRow,type ConsultEntry,type Dose,type MyPatient,type Need,type TriageWaiting,type DutyAlert,type Encounter,type Handover,type ObservationAlert,type Phase,type Read,
+ type Allergy,type AssignedPatient,type AttentionPatient,type BoardRow,type ConsultEntry,type Dose,type MyPatient,type Need,type TriageWaiting,type DutyAlert,type Encounter,type Handover,type ObservationAlert,type Phase,type Read,
  type Roster,type Shift,type Task,type Throughput,type Ward,
 } from "../../../lib/dashboards/nurse.mjs";
 import styles from "./nurse.module.css";
 import {HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 import {WardRoundsPanel} from "../../beds/WardRoundsPanel";
+import {NurseAssignmentsPanel} from "../../beds/NurseAssignmentsPanel";
+import {MyNursingTasks} from "../../nursing/MyNursingTasks";
+import {TaskAssignment} from "../../nursing/TaskAssignment";
 import {equipmentInfo,resolveWardInfo} from "../../../lib/beds/ward-directory";
 
 export {isNursingArea} from "../../../lib/dashboards/nurse.mjs";
@@ -287,9 +290,10 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   for(const e of encounters)if(e.patientId)set.add(e.patientId);
   for(const q of rows<ConsultEntry>("consultQueue"))set.add(q.patientId);
   for(const q of rows<TriageWaiting>("triageQueue"))set.add(q.patientId);
+  for(const q of rows<AssignedPatient>("myAssignments"))set.add(q.patientId);
   return [...set];
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[boardRows,doses,obs,tasks,verifyRows,handovers,encounters,loaded.consultQueue,loaded.triageQueue]);
+ },[boardRows,doses,obs,tasks,verifyRows,handovers,encounters,loaded.consultQueue,loaded.triageQueue,loaded.myAssignments]);
  const nameOf=usePatientNames(allVisiblePatientIds);
 
  const encounterByPatient=useMemo(()=>{
@@ -394,6 +398,11 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  };
  const filteredObs=useMemo(()=>obs.filter(a=>forScope(a.patientId)&&matchesPatientOrText(a.patientId,a.kind,a.direction)),[obs,qNorm,nameOf,listScope,chosenPatient]);
  const filteredTasks=useMemo(()=>tasks.filter(x=>forScope(x.patientId)&&matchesPatientOrText(x.patientId,x.description)),[tasks,qNorm,nameOf,listScope,chosenPatient]);
+ // My own tasks are worked under "My patients" (MyNursingTasks); the tasks tab lists the ward's other tasks, so no task shows twice.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ const myTaskIds=useMemo(()=>new Set(rows<Task>("myTasks").map(x=>x.taskId)),[loaded.myTasks]);
+ const wardOnlyTasks=useMemo(()=>filteredTasks.filter(x=>!myTaskIds.has(x.taskId)),[filteredTasks,myTaskIds]);
+ const wardTasksLabel=lang==="fr"?"Tâches du service":"Ward tasks";
  const filteredVerify=useMemo(()=>verifyRows.filter(x=>forScope(x.patientId)&&matchesPatientOrText(x.patientId,x.description)),[verifyRows,qNorm,nameOf,listScope,chosenPatient]);
  const filteredHandovers=useMemo(()=>handovers.filter(h=>matchesPatientOrText(h.patientId,h.situation)),[handovers,qNorm,nameOf]);
  const filteredDuty=useMemo(()=>duty.filter(d=>!qNorm||(d.title??"").toLowerCase().includes(qNorm)||(d.severity??"").toLowerCase().includes(qNorm)),[duty,qNorm]);
@@ -407,15 +416,15 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
 
  const notRead=[["myTasks",t.tasks],["doses",t.doses],["observations",t.alerts]].filter(([k])=>!hasRows(loaded[k])&&loaded[k]?.phase!=="loading"&&loaded[k]!==undefined).map(([,label])=>label);
 
- // "My patients": stored assignments only (tasks assigned to me, handovers addressed to me, my consultation points). The chosen ward does not make a patient "mine".
+ // "My patients": stored assignments only (my beds this shift from the ward manager, tasks assigned to me, handovers addressed to me, my consultation points). The chosen ward does not make a patient "mine".
  const place=useMemo(()=>new Map(occupiedBedsWithStay.map(b=>[b.patientId,{bed:b.bed,encounterId:b.encounterId}])),[occupiedBedsWithStay]);
- const minePatients:MyPatient[]=useMemo(()=>myPatients({tasks:rows<Task>("myTasks"),handovers,consult:rows<ConsultEntry>("consultQueue"),place}),
+ const minePatients:MyPatient[]=useMemo(()=>myPatients({tasks:rows<Task>("myTasks"),handovers,consult:rows<ConsultEntry>("consultQueue"),assigned:rows<AssignedPatient>("myAssignments"),place}),
  // eslint-disable-next-line react-hooks/exhaustive-deps
- [loaded.myTasks,loaded.handovers,loaded.consultQueue,place]);
- const mineSources=[loaded.myTasks,loaded.handovers,loaded.consultQueue];
+ [loaded.myTasks,loaded.handovers,loaded.consultQueue,loaded.myAssignments,place]);
+ const mineSources=[loaded.myAssignments,loaded.myTasks,loaded.handovers,loaded.consultQueue];
  const mineRead:{phase:Phase}=mineSources.some(r=>r&&hasRows(r))?{phase:minePatients.length?"ready":"empty"}
   :mineSources.every(r=>r?.phase==="denied")?{phase:"denied"}:{phase:(mineSources.find(r=>r&&r.phase!=="denied")?.phase??"loading") as Phase};
- const mineUnread=([["myTasks",t.tasks],["handovers",t.handovers],["consultQueue",lang==="fr"?"points de consultation":"consultation points"]] as const).filter(([k])=>loaded[k]&&!hasRows(loaded[k])&&loaded[k]!.phase!=="denied"&&loaded[k]!.phase!=="loading").map(([,l])=>l);
+ const mineUnread=([["myAssignments",lang==="fr"?"lits attribués":"assigned beds"],["myTasks",t.tasks],["handovers",t.handovers],["consultQueue",lang==="fr"?"points de consultation":"consultation points"]] as const).filter(([k])=>loaded[k]&&!hasRows(loaded[k])&&loaded[k]!.phase!=="denied"&&loaded[k]!.phase!=="loading").map(([,l])=>l);
  // "Patients": everyone needing attention, filtered by need.
  const needRows:AttentionPatient[]=useMemo(()=>attentionPatients({board:boardRows,doses,observations:rows<ObservationAlert>("observations"),tasks,handovers,encounters,triage:rows<TriageWaiting>("triageQueue")}),
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -442,7 +451,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   rounds:{label:lang==="fr"?"Tournées du service":"Ward rounds",count:tally(home.board,boardRows.filter(r=>r.occupied).length),late:overdueRoundsCount>0},
   doses:{label:t.medRound,count:tally(loaded.doses,doses.length,true),late:hasRows(loaded.doses)&&doses.some(d=>d.overdue)},
   obs:{label:lang==="fr"?"Constantes & NEWS2":"Vitals & NEWS2",count:tally(loaded.observations,obs.length),late:obs.some(a=>a.kind==="CRITICAL")},
-  tasks:{label:t.myTasks,count:tally(taskRead,tasks.length),late:tasks.some(x=>x.overdue)},
+  tasks:{label:wardTasksLabel,count:tally(taskRead,tasks.length-myTaskIds.size),late:tasks.some(x=>x.overdue&&!myTaskIds.has(x.taskId))},
   verify:{label:t.verify,count:tally(loaded.verify,verifyRows.length,true),late:false},
   mine:{label:lang==="fr"?"Mes patients":"My patients",count:mineRead.phase==="ready"||mineRead.phase==="empty"?String(minePatients.length):null,late:minePatients.some(p=>p.overdue>0)},
   patients:{label:lang==="fr"?"Patients":"Patients",count:hasRows(loaded.occupancy)?String(needRows.length):null,late:needRows.some(r=>r.critical||r.dosesOverdue>0)},
@@ -606,7 +615,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    {/* TAB: MY PATIENTS (stored assignments only) */}
    {tabParts.shown.includes("mine")&&<div role="tabpanel" id="nurse-panel-mine" aria-labelledby="nurse-tab-mine" hidden={active!=="mine"}>
    <Panel id="nurse-mine" title={lang==="fr"?"Mes patients":"My patients"} icon={Users} span={8}
-    description={lang==="fr"?"Patients dont une tâche vous est attribuée, dont la transmission vous est adressée, ou qui attendent à vos points de consultation.":"Patients with a task assigned to you, a handover addressed to you, or waiting at your consultation points."}>
+    description={lang==="fr"?"Patients des lits que le responsable de service vous a attribués pour ce poste, ceux dont une tâche vous est attribuée, dont la transmission vous est adressée, ou qui attendent à vos points de consultation.":"Patients in the beds your ward manager assigned to you this shift, and patients with a task assigned to you, a handover addressed to you, or waiting at your consultation points."}>
     {mineRead.phase!=="ready"?<StateMessage {...(mineRead.phase==="empty"?{kind:"empty" as const,message:lang==="fr"?"Aucun patient ne vous est attribué pour le moment.":"No patients are assigned to you right now."}:stateOf(mineRead.phase,t))}/>
      :<ul className={styles.handoverList} aria-label={lang==="fr"?"Mes patients":"My patients"} data-nurse-my-patients>
       {minePatients.slice(0,rowLimit("mine")).map(p=><PatientWorkRow key={p.patientId} patientId={p.patientId} encounterId={p.encounterId} bed={p.bed}
@@ -615,6 +624,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
        onWard={place.has(p.patientId)} onAttend={selectPatient} nameOf={nameOf} t={t} lang={lang}/>)}
      </ul>}
     {mineUnread.length>0&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.notJoined.replace("{l}",mineUnread.join(", "))}</p>}
+    <section className={styles.mineTasks} aria-labelledby="nurse-mine-tasks" data-nurse-my-tasks><h3 id="nurse-mine-tasks"><ClipboardList aria-hidden="true"/>{t.myTasks}</h3><MyNursingTasks heading={false} limit={20} onChanged={home.refresh}/></section>
     {minePatients.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("mine")}>{expandedPanels.mine?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${minePatients.length})`}</button></div>}
    </Panel>
    </div>}
@@ -779,12 +789,12 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
 
    {/* TAB 4: MY NURSING TASKS */}
    {tabParts.shown.includes("tasks")&&<div role="tabpanel" id="nurse-panel-tasks" aria-labelledby="nurse-tab-tasks" hidden={active!=="tasks"}>
-   <Panel id="nurse-tasks" title={t.myTasks} icon={ClipboardList} span={4} tone={tasks.some(x=>x.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.tasks} t={t}/>}>
+   <Panel id="nurse-tasks" title={wardTasksLabel} icon={ClipboardList} span={4} tone={wardOnlyTasks.some(x=>x.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.tasks} t={t}/>}>
     {tasks.length>0&&<div className={styles.boardToolbar}><label className={styles.boardSearch} aria-label={lang==="fr"?"Filtrer les tâches":"Filter tasks"}><Search aria-hidden="true"/><input type="search" value={panelQuery} onChange={e=>setPanelQuery(e.target.value)} placeholder={lang==="fr"?"Patient ou tâche…":"Filter patient or task…"} autoComplete="off"/></label></div>}
-    <WorklistTable<Task> clinical caption={t.tasksCaption} rows={filteredTasks.slice(0,rowLimit("tasks"))} rowKey={x=>x.taskId} rowTone={x=>x.overdue?"urgent":undefined}
-     state={taskRead&&hasRows(taskRead)&&filteredTasks.length?undefined:stateOf(taskRead?.phase,t)} columns={taskColumns(t,lang,SCREENS.recordTask,nameOf)}/>
-    {filteredTasks.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("tasks")}>{expandedPanels.tasks?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${filteredTasks.length})`}</button></div>}
-    <Shown read={taskRead} shown={Math.min(filteredTasks.length,rowLimit("tasks"))} t={t}/>
+    <WorklistTable<Task> clinical caption={t.tasksCaption} rows={wardOnlyTasks.slice(0,rowLimit("tasks"))} rowKey={x=>x.taskId} rowTone={x=>x.overdue?"urgent":undefined}
+     state={taskRead&&hasRows(taskRead)&&wardOnlyTasks.length?undefined:stateOf(taskRead?.phase,t)} columns={taskColumns(t,lang,SCREENS.recordTask,nameOf)}/>
+    {wardOnlyTasks.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("tasks")}>{expandedPanels.tasks?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${wardOnlyTasks.length})`}</button></div>}
+    <Shown read={taskRead} shown={Math.min(wardOnlyTasks.length,rowLimit("tasks"))} t={t}/>
    </Panel>
    </div>}
 
@@ -856,6 +866,17 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
 
    {charge&&side("staffing")&&<Panel id="nurse-staffing" title={t.staffing} icon={Users} span={4} action={<OpenAll screen={SCREENS.roster} t={t}/>}>
     <Staff staffing={home.staffing} t={t}/>
+   </Panel>}
+
+   {/* V494: the ward manager assigns nurses to the beds of the chosen ward; the nurse then sees those patients under "My patients". */}
+   {charge&&currentWard&&<Panel id="nurse-assignments" title={lang==="fr"?"Infirmiers du poste":"Nurses on this shift"} icon={Users} span={4}
+    description={lang==="fr"?"Attribuez un infirmier à tout le service ou à un lit pour un poste.":"Assign a nurse to the whole ward or to one bed for a shift."}>
+    <NurseAssignmentsPanel key={currentWard.wardId} wardId={currentWard.wardId} beds={boardRows.map(b=>({bedId:b.bedId,bed:b.bed}))} lang={lang}/>
+   </Panel>}
+
+   {/* The ward manager directs nursing tasks on the chosen ward (task-assignment component, V496). */}
+   {charge&&currentWard&&<Panel id="nurse-task-assignment" title={lang==="fr"?"Attribuer des tâches":"Assign tasks"} icon={ClipboardList} span={8}>
+    <TaskAssignment key={currentWard.wardId} initialWard={home.ward??""} heading={false}/>
    </Panel>}
 
    {charge&&side("capacity")&&<Panel id="nurse-capacity" title={t.capacity} icon={ListChecks} span={4} action={<OpenAll screen={SCREENS.capacity} t={t}/>}>

@@ -488,7 +488,7 @@ export function PatientFoliosScreen() {
               </h2>
               <p className={styles.hint}>
                 {bedInfo
-                  ? `${bedInfo.wardCode} · ${bedInfo.bed} (${bedInfo.acuity})`
+                  ? `${bedInfo.wardCode} · ${bedInfo.bed}${bedInfo.acuity ? ` (${bedInfo.acuity})` : ""}`
                   : t("folios.outpatientTag")}{" "}
                 · {d.currency || cur} ·{" "}
                 <span className={m.cleared ? styles.ok : styles.warn}>

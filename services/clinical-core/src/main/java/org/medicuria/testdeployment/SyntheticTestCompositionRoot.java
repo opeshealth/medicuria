@@ -184,8 +184,19 @@ public final class SyntheticTestCompositionRoot {
   var eligibility=new org.medicuria.triage.ConsultationEligibility(a->()->scoped.forActor(a).open(),triagePort,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),clearance,acuity,clock);
   var triageCommands=new org.medicuria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.medicuria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity,clearance)
-    .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at)),clock);
+    .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at))
+    .onTriageSigned((a,c,at)->eligibility.releaseAfterTriageSigned(a,c))
+    .announcedBy((a,command,triageCase,patient,outcome,at)->new org.medicuria.triage.QueueCalls(()->scoped.forActor(a).open()).triage(a,command,triageCase,patient,outcome,at)),clock);
   var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence::resolve,triageGate,acuity,clock).reading(triagePort);
+  var queueCalls=new org.medicuria.triage.QueueCallHttpHandler(bearer,a->new org.medicuria.triage.QueueCalls(()->scoped.forActor(a).open()),evidence::resolve,clock);
+  var arrivalWarnings=new ArrayList<String>();
+  var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.forActor(a).open(),eligibility::store,evidence::resolve,triageGate,
+    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env,null,arrivalWarnings),org.medicuria.triage.ConsultationArrivalHttpHandler.zone(env,arrivalWarnings),clock);
+  // Owner flow 2026-12-09, step 5: age, sex and time waited on the doctor's queue; the whole registered patient for the doctor (audited).
+  var consultationZone=org.medicuria.triage.ConsultationArrivalHttpHandler.zone(env,new ArrayList<String>());
+  java.util.function.Function<TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.forActor(a).open(),consultationZone);
+  consultationHandler.withPatientFacts(patientFacts);
+  var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,identifierStore,evidence::resolve,clock);
   var triageIntake=new org.medicuria.triage.TriageIntakeHttpHandler(bearer,triageEvidence,coordinator,clock);
   var triageRead=new org.medicuria.triage.TriageReadHttpHandler(bearer,triageEvidence,reader,clock);
   var triageWorklist=new org.medicuria.triage.TriageWorklistHttpHandler(bearer,triageEvidence,reader,clock);
@@ -195,17 +206,22 @@ public final class SyntheticTestCompositionRoot {
    if(org.medicuria.triage.EmergencyIntakeHttpHandler.PATH.equals(p))registerAndRefresh(x,emergency,directoryCache);
    else if(org.medicuria.triage.TriageAcuityPolicyHttpHandler.handles(p))acuityHandler.handle(x);
    else if(org.medicuria.triage.ConsultationHttpHandler.handles(p))consultationHandler.handle(x);
+   else if(org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(p))consultationPatients.handle(x);
+   else if(org.medicuria.triage.QueueCallHttpHandler.handles(p))queueCalls.handle(x);
+   else if(org.medicuria.triage.ConsultationArrivalHttpHandler.handles(p))arrivalsHandler.handle(x);
    else if(org.medicuria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
    else if(org.medicuria.triage.TriageCommandHttpHandler.route(u)!=null)triageCommands.handle(x);
    else if(org.medicuria.triage.TriageWorklistHttpHandler.route(u)!=null)triageWorklist.handle(x);
    else if(org.medicuria.triage.TriageQueueAnnotationHttpHandler.route(u)!=null)triageAnnotations.handle(x);
    else if(org.medicuria.triage.TriageReadHttpHandler.route(u)!=null)triageRead.handle(x);
    else ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"));}));
-   routes.put(org.medicuria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort),clock)));
+   routes.put(org.medicuria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort),clock).withPaymentClearance(clearance)));
   routes.put("/api/v1/clinical/encounters/worklist",marked(new org.medicuria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
   routes.put(org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.PATH,marked(new org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler(bearer,scoped,clock)));
   var projection=new org.medicuria.facility.BedProjectionStatus(clock);
   var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock),projection);
+  // V494 nurse shift assignments, as ProductionCompositionRoot wires them (ward manager assigns; "my patients" reads the assigned beds' occupants).
+  var nurseAssignments=new org.medicuria.facility.NurseShiftAssignmentHttpHandler(bearer,scoped,clock);
   // M05 diagnoses: the production handler on the same scoped connections, dispatched on its own route test as ProductionRouter does.
   var diagnoses=new DiagnosisHttpHandler(bearer,scoped::forActor,clock);
   // M05 practitioner register, credentials and authority grants: the production handlers on the same scoped connections, so the staff pickers (note reviewer,
@@ -219,7 +235,7 @@ public final class SyntheticTestCompositionRoot {
   // M06 alert worklist and facility alert settings: the production handler on the same scoped connections, as ProductionCompositionRoot wires it.
   // Policy and quarantine governance need sealing keys this test stack does not hold: no governance service is given, so those routes fail closed (503).
   var observationGovernance=new org.medicuria.observation.ObservationGovernanceHttpHandler(bearer,a->null,clock,null,a->new org.medicuria.observation.ObservationAlertJdbc(scoped.forActor(a)));
-  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(PractitionerRegistryHttpHandler.handles(p))practitioners.handle(x);else if(AttachmentAuthorityHttpHandler.handles(p))attachments.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
+  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(PractitionerRegistryHttpHandler.handles(p))practitioners.handle(x);else if(AttachmentAuthorityHttpHandler.handles(p))attachments.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(p))nurseAssignments.handle(x);else beds.handle(x);}));
   // The dispatcher role is separate from the runtime role. Without its settings events stay pending in the outbox, and the banner says so.
   org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,laboratoryProgrammes=null;List<String> lines=new ArrayList<>(banner(cfg));lines.addAll(attestationWarnings);
   if(noteSigningCodes.isEmpty())lines.add("MEDICURIA_NOTE_SIGNING_CODES is not configured: every clinical note signature is refused.");
@@ -234,6 +250,11 @@ public final class SyntheticTestCompositionRoot {
    for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.laboratory.LabNotificationRelay.PREFIX+k);if(v!=null&&!v.isBlank())alerts.put(org.medicuria.laboratory.LabNotificationRelay.PREFIX+k,v);}
    String cell=env.apply("MEDICURIA_TEST_CELL_ID"),tenant=env.apply("MEDICURIA_TEST_TENANT_ID");
    if(cell!=null&&tenant!=null)laboratoryAlerts=org.medicuria.laboratory.LabNotificationRelay.configured(alerts,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);
+   // Same queue-call relay as production, off unless MEDICURIA_M03_QUEUE_CALLS_* and MEDICURIA_M03_QUEUE_CALL_CHANNELS are set.
+   Map<String,String> calls=new HashMap<>();
+   for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.triage.QueueCallRelay.PREFIX+k);if(v!=null&&!v.isBlank())calls.put(org.medicuria.triage.QueueCallRelay.PREFIX+k,v);}
+   String callChannels=env.apply(org.medicuria.triage.QueueCallRelay.CHANNELS);if(callChannels!=null)calls.put(org.medicuria.triage.QueueCallRelay.CHANNELS,callChannels);
+   if(cell!=null&&tenant!=null){var queueCallMessages=org.medicuria.triage.QueueCallRelay.configured(calls,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(queueCallMessages!=null)queueCallMessages.start(java.time.Duration.ofSeconds(5));}
    // Same programmes relay as production, off unless MEDICURIA_M11_PROGRAMMES_* is set.
    Map<String,String> programmes=new HashMap<>();
    String flag=env.apply(org.medicuria.laboratory.LabProgrammeRelay.PREFIX+"SYNTHETIC");if(flag!=null&&!flag.isBlank())programmes.put(org.medicuria.laboratory.LabProgrammeRelay.PREFIX+"SYNTHETIC",flag);

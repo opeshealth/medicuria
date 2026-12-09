@@ -37,14 +37,18 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   // One item per bed assignment. No per-night rule is applied: the hospital has not configured one.
   new Source("BED",false,"SELECT x.ref,x.code,x.label,x.patient,x.encounter,1::numeric,x.at FROM (SELECT a.tenant_id,a.facility_id,a.assignment_id AS ref,w.ward_code AS code,w.ward_name AS label,a.patient_id AS patient,a.encounter_id AS encounter,a.assigned_at AS at "+
    "FROM bed_assignments a JOIN ward_beds b ON b.tenant_id=a.tenant_id AND b.facility_id=a.facility_id AND b.bed_id=a.bed_id JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id) x WHERE x.tenant_id=? AND x.facility_id=?"),
+  // Consultation fee before triage (V486): one item per triage case, at its revision-one ARRIVAL event. The case is the visit.
+  new Source(ConsultationFeeService.KIND,false,"SELECT x.ref,'ARRIVAL','Consultation fee',x.patient,NULL::uuid,1::numeric,x.at FROM (SELECT tenant_id,facility_id,case_id AS ref,patient_id AS patient,created_at AS at "+
+   "FROM medicuria_triage_secure_outbox_quarantine WHERE event_type='ARRIVAL') x WHERE x.tenant_id=? AND x.facility_id=?"),
   new Source("DISPENSE",true,"SELECT x.ref,x.code,x.code,x.patient,NULL::uuid,x.quantity,x.at FROM (SELECT h.cell_id,h.facility_id,h.dispense_id AS ref,d.product_code AS code,d.patient_ref AS patient,h.quantity,h.occurred_at AS at "+
    "FROM medicuria_pharmacy.handovers h JOIN medicuria_pharmacy.dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id) x WHERE x.cell_id=? AND x.facility_id=?"));
 
  private final BillingCore core;
  private final ChargeCaptureService capture;
+ private final ConsultationFeeService fees;
  private ScheduledExecutorService exec;
  private volatile boolean running;
- public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture){this.core=core;this.capture=capture;}
+ public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees){this.core=core;this.capture=capture;this.fees=fees;}
 
  record Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password){
   /** Null when capture is not configured. A partly configured capture stops the start instead of billing a guessed scope. */
@@ -80,6 +84,9 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   }
   try{int charged=capture.price(s.cell(),s.facility(),200);if(charged>0)LOG.info("m19 capture charged={}",charged);}
   catch(RuntimeException e){LOG.error("m19 capture pricing failed: {}",e.getClass().getSimpleName());}
+  // The consultation fee is posted and put on a draft invoice at once, so the cashier only issues it and takes the payment.
+  try{int ready=fees.prepare(s.cell(),s.facility(),200);if(ready>0)LOG.info("m19 consultation fees ready={}",ready);}
+  catch(RuntimeException e){LOG.error("m19 consultation fee preparation failed: {}",e.getClass().getSimpleName());}
   try{names(s);}catch(SQLException|RuntimeException e){LOG.error("m19 capture patient names failed: {}",e.getClass().getSimpleName());}
  }
 

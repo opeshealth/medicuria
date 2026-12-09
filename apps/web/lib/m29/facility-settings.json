@@ -2060,6 +2060,106 @@
   "allowed": "Whole number of hours, 1 to 168"
  },
  {
+  "key": "bed_day_census_hour",
+  "module": "M19",
+  "labelEn": "Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",
+  "labelFr": "Heure de la journée (heure de l'établissement, 0 = minuit) à laquelle les patients hospitalisés sont comptés pour la journée d'hospitalisation",
+  "type": "INTEGER",
+  "default": 0,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner request 2026-12-09 (inpatient billing accumulates automatically): the usual midnight census ships. The bed-day price is the governed BED_DAY service mapping and tariff of each ward.",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=bed_day_census_hour.value"
+  },
+  "min": 0,
+  "max": 23,
+  "allowed": "Whole hour, 0 to 23"
+ },
+ {
+  "key": "bed_day_minimum_one",
+  "module": "M19",
+  "labelEn": "Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
+  "labelFr": "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Common hospital rule: a day case is charged one bed day. The hospital can turn it off.",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=bed_day_minimum_one.value"
+  },
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)"
+ },
+ {
+  "key": "emar_dose_billing",
+  "module": "M19",
+  "labelEn": "Charge each medicine dose given on the ward (eMAR) (1 = yes, 0 = no: medicines are charged at pharmacy dispense)",
+  "labelFr": "Facturer chaque dose administrée dans le service (eMAR) (1 = oui, 0 = non : les médicaments sont facturés à la délivrance)",
+  "type": "INTEGER",
+  "default": 0,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Medicines were charged at pharmacy dispense before; this stays the default so a medicine is never charged twice. A hospital that charges at the bedside turns this on and maps only EMAR_DOSE.",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=emar_dose_billing.value"
+  },
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)"
+ },
+ {
+  "key": "billable_ward_round_types",
+  "module": "M19",
+  "labelEn": "Ward round types that are charged as a visit",
+  "labelFr": "Types de visites de service facturées",
+  "type": "CODES",
+  "default": [
+   "PHYSICIAN_ROUND"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships with the physician round only; nursing safety rounds are not billed unless the hospital adds their type. The price is the governed WARD_ROUND service mapping and tariff.",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=billable_ward_round_types.value"
+  },
+  "allowed": "1 to 40 ward round types (PHYSICIAN_ROUND, MULTIDISCIPLINARY, SHIFT_SAFETY, NURSING_HOURLY) with an English and a French name"
+ },
+ {
   "key": "m19.clearancePolicy.routineCheck",
   "module": "M19",
   "labelEn": "Check payment clearance before a routine triage call",

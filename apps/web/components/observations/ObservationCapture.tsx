@@ -84,7 +84,7 @@ export default function ObservationCapture(){
  const attempt=useRef<CaptureAttempt|null>(null);
  const scope=patient+"/"+encounter;activeScope.current=scope;
  const [loadedFor,setLoadedFor]=useState("");
- const clearPrivate=useCallback(()=>{epoch.current++;listEpoch.current++;attempt.current=null;setRevision(null);setLoadedFor("");setCode("");setKind("numeric");setValue("");setUnit("");setAt("");setMethod("");setSource("MANUAL_ENTRY");setDetail("");setDevice("");setVitals(BLANK_VITALS);setListCode("");setListed([]);setListPhase("idle");setListMore(false);setMessage("");setOutcome(null);},[]);
+ const clearPrivate=useCallback(()=>{epoch.current++;listEpoch.current++;attempt.current=null;batch.current=null;setRevision(null);setLoadedFor("");setCode("");setKind("numeric");setValue("");setUnit("");setAt("");setMethod("");setSource("MANUAL_ENTRY");setDetail("");setDevice("");setVitals(BLANK_VITALS);setListCode("");setListed([]);setListPhase("idle");setListMore(false);setMessage("");setOutcome(null);},[]);
  const vitalsDirty=!!(vitals.rr||vitals.spo2||vitals.sbp||vitals.dbp||vitals.hr||vitals.temp);
  const dirty=!!(code||value||unit||at||method||detail||device||kind!=="numeric"||source!=="MANUAL_ENTRY"||vitalsDirty);
  const changeContext=useCallback(async(nextPatient:string,nextEncounter:string)=>{
@@ -152,6 +152,7 @@ export default function ObservationCapture(){
   const row=(lineage?.data?.lineage as Listed[]|undefined)?.find(o=>o.id===observationId&&o.code===ofCode),alert=Array.isArray(alerts?.items)?alerts.items[0]??null:undefined;
   setOutcome({meaning:row?.interpretation??"UNREADABLE",alert:alert===undefined?"UNREADABLE":alert===null?"NONE":String(alert.handoff),route:alert?.route??""});
  },[base]);
+ const batch=useRef<{key:string;commands:(Step&{commandId:string;entry:number})[];next:number}|null>(null);
  const submitVitalsBatch=useCallback(async()=>{
   if(pending.current||revision===null||loadedFor!==scope||activeScope.current!==scope)return;
   const iso=facilityInputToIso(at||facilityNowInput());
@@ -178,26 +179,42 @@ export default function ObservationCapture(){
    return;
   }
   if(entries.length===0){setPhase("invalid");setMessage("");return;}
-  pending.current=true;setPhase("saving");setMessage("");setOutcome(null);
-  let rev=revision,recorded=0;
-  try{
-   for(const [obsCode,obsVal,obsUnit] of entries){
+  // One set of observation and command ids per intent (same visit, time, readings and source): a retry after a lost or
+  // failed answer resends the same commands and skips the steps already confirmed, so no reading is stored twice.
+  // Changed inputs are a new intent; a definite refusal renews only the refused and later commands.
+  const key=JSON.stringify([scope,at,entries,source,detail.trim()]);
+  if(!batch.current||batch.current.key!==key){
+   const commands:(Step&{commandId:string;entry:number})[]=[];
+   entries.forEach(([obsCode,obsVal,obsUnit],entry)=>{
     const observationId=uuidV4();
-    const steps:Step[]=[
+    for(const st of [
      {operation:"observation.capture_numeric",inputs:{observationId,code:obsCode,unit:obsUnit,value:obsVal,measuredAt:iso}},
      {operation:"observation.attach_source",inputs:{observationId,source:detail.trim()?source+":"+detail.trim():source}},
      {operation:"observation.request_verification",inputs:{observationId}}
-    ];
-    for(const st of steps){
-     const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({...st,commandId:uuidV4(),expectedRevision:rev})});
-     if([401,403,404].includes(r.status)){deny(r.status);return;}
-     if(r.status!==200){const why=await observationReason(r,lang);setMessage(why);setPhase(recorded>0?"partial":r.status===409?"held":"refused");return;}
-     const j=await r.json();
-     if(!Number.isSafeInteger(j.revision)){setPhase("uncertain");return;}
-     rev=j.revision;setRevision(rev);
+    ] as Step[])commands.push({...st,commandId:uuidV4(),entry});
+   });
+   batch.current={key,commands,next:0};
+  }
+  const b=batch.current;
+  // Readings whose three steps are all confirmed.
+  const recordedNow=()=>{const done=new Set<number>();b.commands.forEach((c,k)=>{if(k<b.next&&(k+1===b.commands.length||b.commands[k+1].entry!==c.entry))done.add(c.entry);});return done.size;};
+  pending.current=true;setPhase("saving");setMessage("");setOutcome(null);
+  let rev=revision;
+  try{
+   for(let i=b.next;i<b.commands.length;i++){
+    const c=b.commands[i],command={operation:c.operation,inputs:c.inputs,commandId:c.commandId};
+    const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({...command,expectedRevision:rev})});
+    if([401,403,404].includes(r.status)){deny(r.status);return;}
+    if(r.status!==200){
+     if(r.status<500)for(let k=i;k<b.commands.length;k++)b.commands[k]={...b.commands[k],commandId:uuidV4()};
+     const why=await observationReason(r,lang);setMessage(why);setPhase(recordedNow()>0?"partial":r.status===409?"held":"refused");return;
     }
-    recorded++;
+    const j=await r.json();
+    if(!Number.isSafeInteger(j.revision)){setPhase("uncertain");return;}
+    rev=j.revision;setRevision(rev);b.next=i+1;
    }
+   const recorded=new Set(b.commands.map(c=>c.entry)).size;
+   batch.current=null;
    setVitals(BLANK_VITALS);setPhase("done");setMessage(`(${recorded} ${lang==="fr"?"mesures":"measurements"})`);
   }catch{setPhase("uncertain");}
   finally{pending.current=false;}

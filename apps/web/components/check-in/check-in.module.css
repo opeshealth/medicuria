@@ -11,3 +11,4 @@
 .card dd{margin:0;font-weight:600}
 .stack button,.stack input,.stack select{min-height:var(--control-height)}
 .stack button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+.number{margin:0;font-size:var(--type-kpi);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}

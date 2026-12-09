@@ -401,7 +401,7 @@ grant.3.revoked=false
 grant.4.actor=$CLINICIAN
 grant.4.tenant=$TENANT
 grant.4.facility=$FACILITY
-grant.4.capabilities=patient:read,patient:view,facility:view,encounter.read,encounter.worklist,bed:read,encounter.write,note.read,note.write,observation.read,observation.write,diagnosis:read,diagnosis:record,diagnosis:correct,lab:read,lab:critical_ack,medication:read
+grant.4.capabilities=patient:read,patient:view,facility:view,encounter.read,encounter.worklist,bed:read,encounter.write,note.read,note.write,observation.read,observation.write,diagnosis:read,diagnosis:record,diagnosis:correct,lab:read,lab:critical_ack,medication:read,triage:read
 grant.4.patients=$CARE_SCOPE
 grant.4.facilityActive=true
 grant.4.shiftActive=true
@@ -417,7 +417,7 @@ grant.2.revoked=false
 grant.5.actor=$WARDMGR
 grant.5.tenant=$TENANT
 grant.5.facility=$FACILITY
-grant.5.capabilities=bed:read,bed:manage,facility:view
+grant.5.capabilities=bed:read,bed:manage,nursing_assignment:manage,facility:view
 grant.5.patients=
 grant.5.facilityActive=true
 grant.5.shiftActive=true
@@ -443,6 +443,46 @@ grant.90.shiftActive=true
 grant.90.revoked=false
 EOF2
 fi
+# M03 arrivals: the gate attendant also registers arriving patients and gives them the day's queue number (consultation:arrival). No patient scope:
+# a gate registration holds the name the person gives until triage confirms the identity.
+GATEATTENDANT=$(grep '^gateattendant|' "$OUT/issuer/personas.txt" | cut -d'|' -f3)
+if [ -n "$GATEATTENDANT" ]; then
+  sed -i "/^gateattendant|/ s|\$|;medicuria-synthetic-clinical=|" "$OUT/issuer/personas.txt"
+  cat >> "$OUT/clinical-core/roster.txt" <<EOF2
+grant.91.actor=$GATEATTENDANT
+grant.91.tenant=$TENANT
+grant.91.facility=$FACILITY
+grant.91.capabilities=consultation:arrival,facility:view
+grant.91.patients=
+grant.91.facilityActive=true
+grant.91.shiftActive=true
+grant.91.revoked=false
+EOF2
+fi
+# M03 calling (V490): the waiting-room display account reads the called numbers and doors of a point (consultation:display). No patient
+# capability and no patient scope: the display never shows a name. It signs in from the issuer's account list and opens /queue-display?point=<id>.
+QUEUEDISPLAY=$(grep '^queuedisplay|' "$OUT/issuer/personas.txt" | cut -d'|' -f3)
+if [ -n "$QUEUEDISPLAY" ]; then
+  cat >> "$OUT/clinical-core/roster.txt" <<EOF2
+grant.92.actor=$QUEUEDISPLAY
+grant.92.tenant=$TENANT
+grant.92.facility=$FACILITY
+grant.92.capabilities=consultation:display,facility:view
+grant.92.patients=
+grant.92.facilityActive=true
+grant.92.shiftActive=true
+grant.92.revoked=false
+EOF2
+fi
+# M03 arrivals (V484): QR self-registration at a consultation point runs as this configured identity (tenant, facility, actor; no capability and
+# no patient). The synthetic composition root has no configured tenant, so it is named too. Queue numbers restart at midnight hospital time.
+SELFCHECKIN=$(uuid)
+cat >> "$OUT/clinical-core/service.env" <<EOF2
+export MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID='$SELFCHECKIN'
+export MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID='$FACILITY'
+export MEDICURIA_M03_SELF_CHECKIN_TENANT_ID='$TENANT'
+export MEDICURIA_M03_SERVICE_DAY_ZONE='Africa/Douala'
+EOF2
 # M07-M12 roster grants, one line per persona: actor|patient scope (P = the synthetic patient, empty = none)|capabilities. No capability grants a clinical rule or governed value.
 n=7
 while IFS='|' read -r who scope caps; do

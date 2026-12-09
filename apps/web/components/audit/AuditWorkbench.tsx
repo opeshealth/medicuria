@@ -10,7 +10,7 @@ import {call,uuid,code,type EventRow,type RequestRow,type HoldRow,
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/audit/audit.module.css";
 import {Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
- TabList,TabPanel,WorklistTable,useConfirmDialog,type Column,type Tone} from "../dashboards/kit";
+ InFrontDialog,TabList,TabPanel,WithInFrontConfirm,WorklistTable,useConfirmDialog,type Column,type ConfirmRequest,type Tone} from "../dashboards/kit";
 import {SubjectPicker} from "../privacy/SubjectPicker";
 import {toCode,usePatientLabel,useStaffLabel} from "../privacy/people";
 
@@ -265,14 +265,15 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.streamId)||!codeOk(form.policy)||!codeOk(form.reason)){setNotice({kind:"err",text:t.invalid});return;}
   void action("retention/reviews",{streamId:form.streamId,policy:toCode(form.policy),reason:toCode(form.reason)});
  };
- const review=async(approve:boolean)=>{
+ // Asked from inside the request dialog with that dialog's own question bar, so no second modal stacks on it.
+ const review=async(approve:boolean,confirm:(q:ConfirmRequest)=>Promise<boolean>=ask)=>{
   if(!selectedRequest){setNotice({kind:"err",text:t.noSelection});return;}
   setAttempted("review");
   if(!codeOk(form.reason)){setNotice({kind:"err",text:t.invalid});return;}
   const route=(screen==="M34-S04"?"exports/":"retention/reviews/")+selectedRequest.id+"/review";
   const body={expectedVersion:selectedRequest.version,approve,reason:toCode(form.reason)};
   const label=streamLabel(selectedRequest.stream_id);
-  if(await ask({title:approve?t.approveTitle:t.denyTitle,patientName:streamPatient(selectedRequest.stream_id),
+  if(await confirm({title:approve?t.approveTitle:t.denyTitle,patientName:streamPatient(selectedRequest.stream_id),
    message:t.requestFor+" "+label+". "+t.approveConfirm,confirmLabel:approve?t.approve:t.deny,tone:approve?"primary":"danger"}))void action(route,body);
  };
  const rescind=async(h:HoldRow)=>{
@@ -330,7 +331,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   {key:"outcome",label:t.outcome,render:e=><Badge tone={outcomeTone(e.outcome)}>{codeLabel(e.outcome,lang)}</Badge>},
   {key:"actor",label:t.actor,render:e=>staff(e.source_actor)},
   {key:"recorded",label:t.recorded,render:e=>showTime(e.recorded_at,{seconds:true})},
-  {key:"open",label:t.open,render:e=><button type="button" className="button-secondary" aria-pressed={selectedEvent?.id===e.id}
+  {key:"open",label:t.open,render:e=><button type="button" className="button-secondary" aria-haspopup="dialog"
    aria-label={t.open+" "+codeLabel(e.action,lang)+", "+showTime(e.recorded_at,{seconds:true})} onClick={()=>void inspect(e)}><Eye aria-hidden="true"/>{t.open}</button>}
  ];
  const provColumns:Column<ProvRow>[]=[
@@ -341,7 +342,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   {key:"sequence",label:t.sequence,numeric:true,render:r=>r.sequence}
  ];
  const requestColumns:Column<RequestRow>[]=[
-  {key:"record",label:t.streamRef,render:r=><button type="button" className="button-secondary" aria-pressed={selectedRequest?.id===r.id}
+  {key:"record",label:t.streamRef,render:r=><button type="button" className="button-secondary" aria-haspopup="dialog"
    onClick={()=>{setSelectedRequest(r);setManifest(null);}}><Eye aria-hidden="true"/>{streamLabel(r.stream_id)}</button>},
   ...(screen==="M34-S04"?[
    {key:"purpose",label:t.purpose,render:(r:RequestRow)=>codeLabel(r.purpose,lang)},
@@ -369,14 +370,19 @@ export function AuditWorkbench({screen}:{screen:Screen}){
      state={requestList.length?undefined:{kind:"empty",message:t.none2}}/>
    </TabPanel>
    {!selectedRequest&&requests.some(r=>r.status==="PROPOSED")&&<p className={styles.muted}>{t.noSelection}</p>}
-   {selectedRequest&&<div className={styles.stack}>
+   {/* The chosen request opens in front of the list, naming the record and its patient. */}
+   <InFrontDialog open={selectedRequest!==null} onClose={()=>{setSelectedRequest(null);setManifest(null);}} lang={lang} busy={busy} icon={FileText}
+    title={selectedRequest?t.selected+": "+streamLabel(selectedRequest.stream_id):t.review}
+    patient={selectedRequest&&streamPatient(selectedRequest.stream_id)?{name:streamPatient(selectedRequest.stream_id)!}:undefined}>
+   {selectedRequest&&<WithInFrontConfirm>{inFront=><div className={styles.stack}>
+    {notice&&(notice.kind==="ok"?<p className={styles.result} data-tone="good" role="status">{notice.text}</p>:<FormError message={notice.text}/>)}
     <p><strong>{t.selected}:</strong> {streamLabel(selectedRequest.stream_id)} <Badge tone={requestTone(selectedRequest.status)}>{codeLabel(selectedRequest.status,lang)}</Badge>
      {selectedRequest.expires_at?" · "+t.expires+" "+showTime(selectedRequest.expires_at):""}</p>
     {selectedRequest.status==="PROPOSED"&&<>
      {codeInput("reason",t.reason,"review")}
      <div className={styles.actions}>
-      <Button icon={Check} disabled={busy} onClick={()=>void review(true)}>{t.approve}</Button>
-      <Button icon={X} disabled={busy} onClick={()=>void review(false)}>{t.deny}</Button>
+      <Button icon={Check} disabled={busy} onClick={()=>void review(true,inFront??ask)}>{t.approve}</Button>
+      <Button icon={X} disabled={busy} onClick={()=>void review(false,inFront??ask)}>{t.deny}</Button>
      </div></>}
     {screen==="M34-S04"&&selectedRequest.status==="APPROVED"&&<div className={styles.actions}>
      <Button icon={FileText} onClick={()=>void viewManifest()}>{t.manifest}</Button></div>}
@@ -390,7 +396,8 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       <div><dt>{t.clinicalExported}</dt><dd>{manifest.clinicalDataExported?t.yes:t.no}</dd></div>
       <div><dt>{t.expires}</dt><dd>{showTime(manifest.validUntil,{seconds:true})}</dd></div>
      </dl></>}
-   </div>}
+   </div>}</WithInFrontConfirm>}
+   </InFrontDialog>
   </div>
  </Panel>;
 
@@ -448,15 +455,15 @@ export function AuditWorkbench({screen}:{screen:Screen}){
      </TabPanel>
     </div>
    </Panel>}
-   {collection==="events"&&shown&&<Panel title={t.details}>
-    <div className={styles.stack}>
-     <dl className={styles.facts}>{facts.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-     <div className={styles.actions}>
-      <Button icon={History} disabled={busy} onClick={()=>void timeline(shown.stream_id)}>{t.related}</Button>
-      <Button icon={ShieldCheck} disabled={busy} onClick={()=>void verify(shown.stream_id)}>{t.verify}</Button>
-     </div>
-    </div>
-   </Panel>}
+   {/* An event's detail opens in front of the list; its two actions close it and show their result in the list. */}
+   <InFrontDialog open={collection==="events"&&shown!==null} onClose={()=>{setSelectedEvent(null);setDetail(null);}} lang={lang} busy={busy} icon={Eye}
+    title={t.details} patient={shown?.subject_ref?{name:name(shown.subject_ref)}:undefined} initialFocus="close"
+    footer={shown?<>
+     <Button icon={History} disabled={busy} onClick={()=>{const id=shown.stream_id;setSelectedEvent(null);setDetail(null);void timeline(id);}}>{t.related}</Button>
+     <Button icon={ShieldCheck} disabled={busy} onClick={()=>{const id=shown.stream_id;setSelectedEvent(null);setDetail(null);void verify(id);}}>{t.verify}</Button>
+    </>:undefined}>
+    {shown&&<dl className={styles.facts}>{facts.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+   </InFrontDialog>
    {screen==="M34-S04"&&<Panel title={t.export} description={t.notSigned}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();requestExport();}}>
      <RequiredNote lang={lang}/>

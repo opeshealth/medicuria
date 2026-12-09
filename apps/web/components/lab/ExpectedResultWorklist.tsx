@@ -6,7 +6,7 @@
  */
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Check,ChevronLeft,ChevronRight,ClipboardCheck,PhoneCall,RefreshCw,RotateCw,Send,X} from "lucide-react";
-import {Badge,FacilityDateTimeInput,Field,FormSection,Panel,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {Badge,FacilityDateTimeInput,Field,FormSection,InFrontDialog,Panel,StateMessage,TabList,TabPanel,WithInFrontConfirm,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -130,14 +130,18 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
      {key:"test",label:t.test,render:item=>nameOf(item.testCode)},
      {key:"due",label:t.time,render:item=>item.dueAt?<>{showTime(item.dueAt)} {item.timing==="OVERDUE"&&<Badge tone="urgent">{t.late}</Badge>}</>:<Badge tone="warning">{t.noDue}</Badge>},
      {key:"owner",label:t.owner,render:item=>staffName(directory,item.ownerId,lang)},
-     {key:"action",label:t.action,render:item=><button type="button" className={css.secondary} aria-pressed={selected===item.itemId} onClick={()=>select(selected===item.itemId?"":item.itemId)}><ClipboardCheck aria-hidden="true"/>{t.choose}</button>},
+     {key:"action",label:t.action,render:item=><button type="button" className={css.secondary} aria-haspopup="dialog" onClick={()=>select(item.itemId)}><ClipboardCheck aria-hidden="true"/>{t.choose}</button>},
     ]}/>}
     {(trail.length>0||items.length===PAGE)&&<div className={css.rowActions}>
      {trail.length>0&&<button type="button" className={css.secondary} onClick={()=>go(view,trail.slice(0,-1))}><ChevronLeft aria-hidden="true"/>{t.prev}</button>}
      {items.length===PAGE&&<button type="button" className={css.secondary} onClick={()=>go(view,[...trail,items[items.length-1].itemId])}><ChevronRight aria-hidden="true"/>{t.next}</button>}
     </div>}
    </TabPanel>
-   {row&&<Panel key={row.itemId} headingLevel={3} title={nameOf(row.testCode)+" · "+patientName(row.patientId)} action={<button type="button" className={css.quiet} onClick={()=>select("")}><X aria-hidden="true"/>{t.close}</button>}>
+   {/* The chosen item opens in front of the worklist (named patient and test), not as a panel below it. */}
+   <InFrontDialog open={Boolean(row)} onClose={()=>select("")} lang={lang} busy={saving} saved={notice==="saved"} icon={ClipboardCheck} size="wide"
+    title={row?nameOf(row.testCode):t.title} patient={row?{name:patientName(row.patientId)}:undefined}>
+   {row&&<WithInFrontConfirm>{inFront=><>
+    <div aria-live="polite">{notice&&<p className={css.message} data-kind={notice==="saved"?"saved":"problem"} role="status">{t[notice]}</p>}</div>
     <dl className={css.facts}>
      <div><dt>{t.owner}</dt><dd>{staffName(directory,row.ownerId,lang)}</dd></div>
      <div><dt>{t.time}</dt><dd>{row.dueAt?showTime(row.dueAt):t.noDue}</dd></div>
@@ -146,7 +150,7 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
      {row.lastChasedAt&&<div><dt>{t.last}</dt><dd>{labelOutcome(row.lastChaseOutcome)} · {showTime(row.lastChasedAt)}</dd></div>}
     </dl>
     {row.relationship==="OFFERED"?<div className={css.rowActions}>
-     <button type="button" className={css.primary} onClick={()=>void ask({title:t.accept,message:`${t.acceptConfirm} ${patientName(row.patientId)} · ${nameOf(row.testCode)}`,confirmLabel:t.accept,tone:"primary"}).then(ok=>{if(ok)void send("accept");})}><Check aria-hidden="true"/>{t.accept}</button>
+     <button type="button" className={css.primary} onClick={()=>void (inFront??ask)({title:t.accept,message:`${t.acceptConfirm} ${patientName(row.patientId)} · ${nameOf(row.testCode)}`,confirmLabel:t.accept,tone:"primary"}).then(ok=>{if(ok)void send("accept");})}><Check aria-hidden="true"/>{t.accept}</button>
      <button type="button" className={css.secondary} onClick={()=>void send("decline")}><X aria-hidden="true"/>{t.decline}</button>
     </div>:<>
      {!row.dueAt&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(dueOk)void send("plan",{dueAt:new Date(due).toISOString(),policyRef:policy.trim()});}}>
@@ -169,7 +173,8 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
       </FormSection>
      </form>
     </>}
-   </Panel>}
+   </>}</WithInFrontConfirm>}
+   </InFrontDialog>
   </fieldset>}
   {dialog}
  </Panel>;

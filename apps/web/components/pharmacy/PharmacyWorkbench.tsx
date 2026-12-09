@@ -18,7 +18,7 @@ import {stashOrder,takeOrder,stashDispense,takeDispense,clearPharmacySelection} 
 import {PharmacySettings} from "./PharmacySettings";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {Badge,FacilityDateTimeInput,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,useConfirmDialog} from "../dashboards/kit";
+import {Badge,FacilityDateTimeInput,InFrontDialog,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,useConfirmDialog,useInFrontAwareConfirm} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {InteractionPanel} from "../medication/InteractionPanel";
 import actions from "../shared-pickers/actions.module.css";
@@ -604,17 +604,20 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
 /** A batch whose expiry date has passed while it still holds stock (date-only compare, local day). */
 const isExpired=(r:Row)=>{const e=s(r.expiryDate);const d=new Date();const today=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return /^\d{4}-\d{2}-\d{2}$/.test(e)&&e<today&&Number(s(r.onHand)||s(r.available)||0)>0;};
 function Stock({t,get,post,busy,setNotice}:Props){
- const {ask,dialog}=useConfirmDialog(langOfT(t));
+ // Asked inside the open batch dialog with its own bar (no stacked modal); on the page, the usual dialog.
+ const {ask,dialog,bridge}=useInFrontAwareConfirm(langOfT(t));
  const [rows,setRows]=useState<Row[]|null>(null);const [sel,setSel]=useState(-1);const [batch,setBatch]=useState<Row|null>(null);const [reasonText,setReason]=useState(""),[error,setError]=useState("");const med=useMedicineNames(t);
  const load=useCallback(async()=>{batchRead.current++;setRows(await get<Row[]>("stock"));setSel(-1);setBatch(null);},[get]);
  useEffect(()=>{void load();},[load]);
  const batchRead=useRef(0);useEffect(()=>()=>{batchRead.current++;},[]);
+ // A failed batch read is said inside the batch dialog (the page message is behind it), with a retry.
+ const [batchFailed,setBatchFailed]=useState(false);
  const open=async(i:number)=>{
   if(reasonText.trim()){
    const ok=await ask({title:t.openBatch,message:t.discard,tone:"danger"});
    if(!ok)return;
   }
-  const ticket=++batchRead.current;setBatch(null);setReason("");setError("");setSel(i);const d=await get<Row>("batches/"+s(rows?.[i]?.batchId));if(ticket===batchRead.current&&d)setBatch(d);
+  const ticket=++batchRead.current;setBatch(null);setBatchFailed(false);setReason("");setError("");setSel(i);const d=await get<Row>("batches/"+s(rows?.[i]?.batchId));if(ticket===batchRead.current){if(d)setBatch(d);else setBatchFailed(true);}
  };
  const id=sel>=0?s(rows?.[sel]?.batchId):"";
  const done=(ok:boolean)=>{if(ok){setReason("");void load();}};
@@ -642,7 +645,14 @@ function Stock({t,get,post,busy,setNotice}:Props){
   {rows&&listOpen&&<ManifestSheet all={rows} view={view.map(i=>rows[i])} lang={langOfT(t)} filterText={{all:t.stockAll,expired:t.stockExpired,held:t.stockHeld,empty:t.stockEmpty}[filter]} med={med} expiryNote={expiryNote} statusText={r=>isExpired(r)?t.expiredState:stateLabel(r.status,langOfT(t))} onClose={()=>setListOpen(false)}/>}
   <Table head={[t.product,t.batch,t.location,t.available,t.reserved,t.expiry,t.status]} idKey={t.openBatch} selected={view.indexOf(sel)} pick={i=>void open(view[i])} empty={t.empty}
    rows={rows?view.map(i=>{const r=rows[i];return [med(r.productCode),s(r.batchNo),s(r.locationCode)||"—",s(r.available)||"0",s(r.reserved)||"0",<span key="e">{s(r.expiryDate)}{expiryNote(r)&&<><br/><span className={isExpired(r)?styles.bad:styles.note}>{expiryNote(r)}</span></>}</span>,<Badge key="s" tone={isExpired(r)||isHeld(r)?"warning":undefined}>{isExpired(r)?t.expiredState:stateLabel(r.status,langOfT(t))}</Badge>];}):undefined}/>
-  {batch&&<div className={styles.panel}><h2>{s(batch.batchNo)}</h2>
+  {/* The chosen batch opens in front of the stock list, not below it. */}
+  <InFrontDialog open={sel>=0} onClose={()=>{batchRead.current++;setSel(-1);setBatch(null);setReason("");setError("");}} lang={langOfT(t)} busy={busy} size="wide" icon={PackageCheck}
+   title={batch?s(batch.batchNo):s(rows?.[sel]?.batchNo)||t.openBatch} description={batch?med(batch.productCode):rows?.[sel]?med(rows[sel].productCode):undefined} dirty={reasonText.trim()!==""}>
+  {bridge}
+  {!batch&&(batchFailed
+   ?<div role="alert"><StateMessage kind="error" message={langOfT(t)==="fr"?"Le lot n’a pas pu être lu.":"The batch could not be read."} action={<button type="button" className={actions.secondary} onClick={()=>void open(sel)}><RotateCw {...I}/>{t.tryAgain}</button>}/></div>
+   :<StateMessage kind="loading" message={langOfT(t)==="fr"?"Lecture du lot…":"Reading the batch…"}/>)}
+  {batch&&<div className={styles.panel}>
    <dl><dt>{t.product}</dt><dd>{med(batch.productCode)}</dd><dt>{t.expiry}</dt><dd>{s(batch.expiryDate)}</dd><dt>{t.unit}</dt><dd>{s(batch.unit)}</dd><dt>{t.status}</dt><dd>{stateLabel(batch.status,langOfT(t))}</dd>{Boolean(batch.statusReason)&&<><dt>{t.statusReason}</dt><dd>{s(batch.statusReason)}</dd></>}</dl>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void hold("quarantine");}}>
     <Input t={t} id="ps-r" label={t.reason} required error={error} value={reasonText} onChange={v=>{setError("");setReason(v);}}/>
@@ -651,6 +661,7 @@ function Stock({t,get,post,busy,setNotice}:Props){
       <button type="button" className={actions.secondary} disabled={busy} onClick={()=>void hold("recall")}><TriangleAlert {...I}/>{t.recall}</button></>}/></form>
    <h3>{t.ledger}</h3>
    <Table head={[t.movementType,t.location,t.onHand,t.reserved,t.when]} empty={t.empty} rows={((batch.ledger as Row[])??[]).map(r=>[stateLabel(r.entryType,langOfT(t)),s(r.locationCode)||"—",s(r.onHandDelta),s(r.reservedDelta),r.createdAt?showTime(String(r.createdAt)):"—"])}/></div>}
+  </InFrontDialog>
   {dialog}
  </>;
 }

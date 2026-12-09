@@ -10,7 +10,8 @@ import {pcall,classify,losesScope,UUID,CODE,type Failure} from "../../lib/m18/pa
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
-import {Badge,CheckField,ConfirmDialog,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,StructuredInspector,TabList,TabPanel,isoToFacilityInput,type StateKind} from "../dashboards/kit";
+import {QueueCallBanner} from "./QueueCallBanner";
+import {Badge,CheckField,ConfirmDialog,InFrontDialog,WithInFrontConfirm,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,StructuredInspector,TabList,TabPanel,isoToFacilityInput,type StateKind} from "../dashboards/kit";
 import {humanize,portalMoney,statusWord,toCode,type CurrencyName} from "../../lib/m18/words";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {ArrowRight,Ban,FilePenLine,Receipt,CalendarClock,CalendarDays,CalendarPlus,Check,CheckCheck,CreditCard,Eye,FileText,Home as HomeIcon,LogOut,MailOpen,Menu,MessagesSquare,Printer,Save,Search,Send,Settings,UserCheck,Users,Wallet,X} from "lucide-react";
@@ -98,7 +99,9 @@ type RescheduleDraft={serviceCode:string;locationRef:string;startsAt:string|null
 type ProxySubject={patientId:string;displayName?:string;relationship?:string};
 type Ctx={t:T;w:W;lang:Locale;zone:string|null;subject:string;busy:boolean;offline:boolean;reschedule:RescheduleDraft|null;setReschedule:(v:RescheduleDraft|null)=>void;
  correctionTarget:string;setCorrectionTarget:(resourceRef:string)=>void;
- act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;guardLeave:(action:()=>void)=>void;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void};
+ act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;guardLeave:(action:()=>void)=>void;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void;
+ /** The last action's outcome, repeated inside an open dialog because the page banner is behind it. */
+ message:ReactNode};
 type Errors=Record<string,string>;
 
 /** One list of configured codes for a form. A failed read is said as a failure; only a successful empty read says nothing is configured. */
@@ -128,6 +131,7 @@ function S01({c}:{c:Ctx}){
  const rows=h.data?Object.entries(h.data.sections).sort((a,b)=>waiting(b[1])-waiting(a[1])||rank(a[0])-rank(b[0])):[];
  return <section className={styles.stack} aria-labelledby="pp-summary">
   <h2 id="pp-summary">{t.summary}</h2>
+  <QueueCallBanner lang={c.lang} subject={c.subject}/>
   <StateView phase={h.phase} code={h.code} t={t} onRetry={()=>void h.reload()}/>
   {h.phase==="ready"&&h.data&&(rows.length===0?<StateMessage kind="empty" message={w.summaryEmpty}/>:
    <ul className={styles.rows}>{rows.map(([k,v])=>{const count=v.count||0,label=(t.sections as Record<string,string>)[k]||humanize(k);return <li key={k} className={styles.row}>
@@ -317,6 +321,11 @@ type Appt={id:string;status:string;serviceCode:string;startsAt:string|null;windo
 type ApptTab="ALL"|"UPCOMING"|"PAST";
 const UPCOMING=["REQUESTED","CONFIRMED","CHECKED_IN"],CHANGEABLE=["REQUESTED","CONFIRMED"];
 const apptTone=(status:string)=>status==="CONFIRMED"||status==="CHECKED_IN"?"good":status==="REQUESTED"?"info":status==="CANCELLED"||status==="DECLINED"?"warning":undefined;
+/** The outcome of the last action, inside an open dialog (the page banner is behind it). */
+function PortalMessage({c}:{c:Ctx}){
+ const {message,t}=c;
+ return message?<p role={message===t.ok?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message===t.ok?"good":"danger"}>{message}</p>:null;
+}
 function S04({c}:{c:Ctx}){
  const {t,w,lang}=c;const list=useLoad<Appt[]>("appointments",c.subject);
  const [sel,setSel]=useState("");const [reason,setReason]=useState("");const [reasonError,setReasonError]=useState("");usePortalDraft(c,!!reason);
@@ -325,9 +334,9 @@ function S04({c}:{c:Ctx}){
  const detail=useLoad<Appt>("appointments/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  const reloadAll=()=>{void list.reload(true);void detail.reload(true);};
  useAutoRefresh(reloadAll);
- const detailBox=useRef<HTMLElement>(null);
- useEffect(()=>{if(sel)detailBox.current?.focus();},[sel]);
  const d=detail.data;
+ const closeAppt=()=>{setSel("");setReason("");setReasonError("");};
+ const cancelNow=async(item:{id:string;version:number;code:string})=>{if(await c.act("appointments/"+item.id+"/cancel",{expectedVersion:item.version,reason:item.code},{subject:c.subject||undefined})){setReason("");reloadAll();}};
  const timeOf=(a:Appt)=>a.startsAt??a.windowStart??"";
  const when=(a:Appt)=>a.startsAt?t.starts+" "+portalTime(a.startsAt,lang,c.zone):a.windowStart?t.window1+" "+portalTime(a.windowStart,lang,c.zone):"";
  const all=list.data??[],inTab=(a:Appt,k:ApptTab)=>k==="ALL"||(k==="UPCOMING")===UPCOMING.includes(a.status);
@@ -355,10 +364,12 @@ function S04({c}:{c:Ctx}){
     </TabPanel>
    </>)}
   </div>
-  {sel&&<section ref={detailBox} tabIndex={-1} className={styles.panel} aria-label={t.appointments}>
+  {/* The chosen appointment opens in front of the list (a full-screen sheet on a phone), not below it. */}
+  <InFrontDialog open={Boolean(sel)} onClose={closeAppt} lang={lang} busy={c.busy} dirty={!!reason} icon={CalendarDays} initialFocus="close"
+   title={d?humanize(d.serviceCode):t.appointments} description={d?<Badge tone={apptTone(d.status)}>{statusWord(d.status,lang)}</Badge>:undefined}>
+   <PortalMessage c={c}/>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
-   {detail.phase==="ready"&&d&&<>
-    <h2 className={styles.rowTitle}>{humanize(d.serviceCode)}<Badge tone={apptTone(d.status)}>{statusWord(d.status,lang)}</Badge></h2>
+   {detail.phase==="ready"&&d&&<WithInFrontConfirm>{inFront=><>
     <dl className={styles.facts}>
      <dt>{t.starts}</dt><dd>{portalTime(d.startsAt,lang,c.zone)}</dd>
      {!d.startsAt&&d.windowStart&&<><dt>{t.window1}</dt><dd>{portalTime(d.windowStart,lang,c.zone)}</dd><dt>{t.window2}</dt><dd>{portalTime(d.windowEnd??null,lang,c.zone)}</dd></>}
@@ -379,10 +390,12 @@ function S04({c}:{c:Ctx}){
       onClick={()=>{
        const code=toCode(reason);
        if(!CODE.test(code)){setReasonError(t.needWords);return;}
-       setPendingCancel({id:d.id,version:d.version,code});
+       // Asked in the appointment dialog's own bar: no second modal on top of it.
+       if(inFront)void inFront({title:t.cancel,message:t.confirmCancel+" "+humanize(d.serviceCode)+(when(d)?" · "+when(d):""),confirmLabel:t.cancel,tone:"danger"}).then(ok=>{if(ok)void cancelNow({id:d.id,version:d.version,code});});
+       else setPendingCancel({id:d.id,version:d.version,code});
       }}><Ban aria-hidden="true"/>{t.cancel}</button></div></>}
-   </>}
-  </section>}
+   </>}</WithInFrontConfirm>}
+  </InFrontDialog>
   <ConfirmDialog
    open={Boolean(pendingCancel)}
    lang={lang}
@@ -395,8 +408,7 @@ function S04({c}:{c:Ctx}){
    onConfirm={()=>{
     const item=pendingCancel;
     setPendingCancel(null);
-    if(!item)return;
-    void (async()=>{if(await c.act("appointments/"+item.id+"/cancel",{expectedVersion:item.version,reason:item.code},{subject:c.subject||undefined})){setReason("");reloadAll();}})();
+    if(item)void cancelNow(item);
    }}
   />
  </div>;
@@ -412,8 +424,6 @@ function S05({c}:{c:Ctx}){
  const detail=useLoad<ThreadDetail>("threads/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  const reloadAll=()=>{void list.reload(true);void detail.reload(true);};
  useAutoRefresh(reloadAll);
- const detailBox=useRef<HTMLElement>(null);
- useEffect(()=>{if(sel)detailBox.current?.focus();},[sel]);
  const all=list.data??[];
  // Unread first, then the most recent message.
  const shown=all.filter(x=>{
@@ -439,10 +449,12 @@ function S05({c}:{c:Ctx}){
     </TabPanel>
    </>)}
   </div>
-  {sel&&<section ref={detailBox} tabIndex={-1} className={styles.panel} aria-label={t.threads}>
+  {/* The chosen conversation opens in front of the list (a full-screen sheet on a phone), not below it. */}
+  <InFrontDialog open={Boolean(sel)} onClose={()=>{setSel("");setText("");}} lang={lang} busy={c.busy} dirty={!!text} icon={MailOpen} initialFocus="close"
+   title={detail.data?.subjectLine??t.threads} description={detail.data?humanize(detail.data.teamCode):undefined}>
+   <PortalMessage c={c}/>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
    {detail.phase==="ready"&&detail.data&&<>
-    <h2>{detail.data.subjectLine}</h2>
     <ol className={styles.thread}>{detail.data.messages.map(m=><li key={m.id}><strong>{statusWord(m.senderKind,lang)}</strong><span className={styles.rowMeta}>{portalTime(m.createdAt,lang,c.zone)}</span><p>{m.body}</p>
      {m.attachmentRefs?.length?<span className={styles.rowMeta}>{t.attached}: {m.attachmentRefs.join(", ")}</span>:null}</li>)}</ol>
     <div className={styles.buttons}><button type="button" disabled={c.busy||c.offline} onClick={async()=>{
@@ -454,7 +466,7 @@ function S05({c}:{c:Ctx}){
      <Field label={t.reply} lang={lang}><textarea required rows={4} maxLength={4000} value={text} onChange={e=>setText(e.target.value)}/></Field>
      <FormActions primary={t.send} icon={<Send aria-hidden="true"/>} busy={c.busy} busyLabel={t.busy} disabled={c.offline||!text.trim()}/></form>}
    </>}
-  </section>}
+  </InFrontDialog>
  </div>;
 }
 function S06({c}:{c:Ctx}){
@@ -737,7 +749,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  const activeProxy=proxyList.find(p=>p.patientId.toLowerCase()===subject.toLowerCase());
  // The portal service names only the relationship; a name is shown when the hospital supplies one.
  const proxyName=(p:ProxySubject)=>p.displayName||(p.relationship?humanize(p.relationship):w.otherPerson);
- const c:Ctx={t,w,lang,zone,subject,busy,offline,reschedule,setReschedule,correctionTarget,setCorrectionTarget,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure};
+ const c:Ctx={t,w,lang,zone,subject,busy,offline,reschedule,setReschedule,correctionTarget,setCorrectionTarget,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure,message};
  const body=screen==="S01"?<S01 c={c}/>:screen==="S02"?<S02 c={c}/>:screen==="S03"?<S03 c={c}/>:
   screen==="S04"?<S04 c={c}/>:screen==="S05"?<S05 c={c}/>:screen==="S06"?<S06 c={c}/>:
   screen==="S08"?<S08 c={c}/>:<S09 c={c}/>;

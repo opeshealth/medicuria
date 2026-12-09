@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type MouseEvent,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText,Info,LayoutGrid,List,ListOrdered,Lock,MessagesSquare,PauseCircle,RotateCcw,Search,ShieldAlert,Siren,Stethoscope,TriangleAlert,WifiOff} from "lucide-react";
+import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText,Info,LayoutGrid,List,ListOrdered,Lock,MessagesSquare,PauseCircle,RotateCcw,Search,ShieldAlert,Siren,Stethoscope,Ticket,TriangleAlert,WifiOff} from "lucide-react";
 import {Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -15,6 +15,7 @@ import {
  type AcuityLabel,type EdRow,type Phase,type QueueRow,type Read,type RefreshState,type SourceKey,
 } from "../../../lib/dashboards/triage.mjs";
 import styles from "./triage.module.css";
+import {ArrivalDesk} from "../../consultation/ArrivalDesk";
 import {HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 export {isTriageArea} from "../../../lib/dashboards/triage.mjs";
@@ -423,6 +424,10 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
     </Panel>}
    </div>
   </div>
+  {/* Owner flow step 1: today's arrivals with their queue numbers, self-registered (QR code) and registered at the gate or here. */}
+  <Panel id="triage-arrivals" title={fr?"Arrivées et numéros de passage":"Arrivals and queue numbers"} icon={Ticket} span={12}>
+   <ArrivalDesk lang={lang} titled={false}/>
+  </Panel>
  </RoleHome>;
 }
 

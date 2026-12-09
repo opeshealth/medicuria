@@ -229,6 +229,7 @@ export const NO_SIGN_IN=Object.freeze({
  surgeryconfig:"legacy browser-lane persona holding m14:configure and m14:configure_approve",
  specialtyconfig:"legacy browser-lane persona holding m17:configure and m17:approve_config",
  claimsreviewer:"legacy browser-lane persona holding m20:adjudicate and m20:adjudicate_confirm",
+ queuedisplay:"waiting-room display account (signs in once on the display screen from the issuer account list, then opens /queue-display)",
 });
 export function demoLoginEnabled(env){
  return env?.MEDICURIA_DEMO_LOGIN==="true"&&

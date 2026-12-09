@@ -101,6 +101,8 @@ public final class PatientAttributeService {
    case "IDENTIFIER"->{code=codeOf(codeIn);payload.put("value",clean(fieldsIn.get("value"),120,true));String i=clean(issuerIn,120,false);if(i!=null)payload.put("issuer",i);}
    case "CONTACT"->{code=codeOf(codeIn);payload.put("value",clean(fieldsIn.get("value"),200,true));}
    case "ALIAS"->{if(codeIn!=null)throw no("invalid_value");payload.put("value",clean(fieldsIn.get("value"),200,true));}
+   // V489: the patient's occupation or profession, as told; free text, sealed like the other values.
+   case "OCCUPATION"->{if(codeIn!=null)throw no("invalid_value");payload.put("value",clean(fieldsIn.get("value"),120,true));}
    case "ADDRESS"->{if(codeIn!=null)throw no("invalid_value");for(String f:ADDRESS_FIELDS){String v=clean(fieldsIn.get(f),200,false);if(v!=null)payload.put(f,v);}if(!payload.containsKey("line1")&&!payload.containsKey("locality"))throw no("invalid_value");}
    default->throw no("invalid_value");
   }
@@ -188,6 +190,37 @@ public final class PatientAttributeService {
      UUID id=r.getObject(1,UUID.class);String keyId=r.getString(4);
      byte[] clear=LongitudinalEnvelopeCrypto.open(ctx(a,patient,id,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,r.getBytes(5)),keys.envelope().resolve(keyId));
      Map<String,Object> m=new LinkedHashMap<>();m.put("attributeId",id.toString());m.put("kind",r.getString(2));m.put("code",r.getString(3));m.put("fields",PatientRegistryHttpHandler.parse(clear));m.put("createdAt",r.getTimestamp(6).toInstant().toString());out.add(m);
+    }}
+   }
+   event(c,a,null,patient,null,"READ",null,null,now);
+   return out;
+  });
+ }
+
+ /**
+  * The treating clinician's read (owner flow 2026-12-09, step 5): every active attribute of one patient - address, contacts, identity documents,
+  * other names and occupation - with the governed English and French label of each contact use and identifier system.
+  * It does not stand alone: the only caller is the consultation patient summary (org.medicuria.triage.ConsultationPatientSummaryHttpHandler), which
+  * first proves the live care relationship (the patient is in a consultation queue the clinician works, triage:read, current clinical evidence).
+  * Here the patient must also be in the actor's verified care scope; there is no facility-wide path. Recorded in the append-only attribute events.
+  */
+ public List<Map<String,Object>> forCare(TrustedAccessContext a,UUID patient,Instant now){
+  if(a==null||patient==null)throw no("invalid_value");
+  if(!a.permittedPatientIds().contains(patient))throw no("outside_care_scope");
+  configured();
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM patient_master_index WHERE patient_id=?")){bind(s,patient);try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");}}
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT t.attribute_id,t.attribute_kind,t.code,t.envelope_key_id,t.envelope,t.created_at,k.label_en,k.label_fr FROM patient_identity_attributes t "+
+     "LEFT JOIN LATERAL (SELECT label_en,label_fr FROM patient_attribute_codes k WHERE k.code_kind=CASE t.attribute_kind WHEN 'IDENTIFIER' THEN 'IDENTIFIER_SYSTEM' WHEN 'CONTACT' THEN 'CONTACT_USE' END "+
+     "AND k.code=t.code AND k.status IN ('ACTIVE','RETIRED') ORDER BY k.decided_at DESC NULLS LAST LIMIT 1) k ON true "+
+     "WHERE t.patient_id=? AND t.status='ACTIVE' ORDER BY t.created_at,t.attribute_id LIMIT 200")){
+    bind(s,patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     UUID id=r.getObject(1,UUID.class);String keyId=r.getString(4);
+     byte[] clear=LongitudinalEnvelopeCrypto.open(ctx(a,patient,id,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,r.getBytes(5)),keys.envelope().resolve(keyId));
+     Map<String,Object> m=new LinkedHashMap<>();m.put("attributeId",id.toString());m.put("kind",r.getString(2));m.put("code",r.getString(3));
+     m.put("labelEn",r.getString(7));m.put("labelFr",r.getString(8));m.put("fields",PatientRegistryHttpHandler.parse(clear));m.put("createdAt",r.getTimestamp(6).toInstant().toString());out.add(m);
     }}
    }
    event(c,a,null,patient,null,"READ",null,null,now);

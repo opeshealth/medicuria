@@ -45,10 +45,11 @@ function useView(): OfflineView | null {
 export function OfflineStatusLine({ locale }: { locale: 'en' | 'fr' }) {
  const t = T[locale], v = useView();
  const ind = v?.indicator ?? 'NO_IDENTITY', c = v?.counts;
- const waiting = c ? c.queued + c.submitted : 0;
- const alert = ind === 'OFFLINE' || ind === 'SUSPENDED' || ind === 'UNAVAILABLE' || ind === 'WIPED' || (c?.conflicted ?? 0) > 0;
+ // Received-but-unconfirmed changes count as waiting: the header never reads "ready" while something is not yet saved.
+ const waiting = c ? c.queued + c.submitted + c.pendingDomain : 0;
+ const alert = ind === 'OFFLINE' || ind === 'SUSPENDED' || ind === 'UNAVAILABLE' || ind === 'WIPED' || (c?.conflicted ?? 0) > 0 || (c?.expired ?? 0) > 0;
  return <Text accessibilityRole={alert ? 'alert' : undefined} accessibilityLiveRegion="polite" style={[s.line, alert && s.lineAlert]}>
-  {t.short[ind]}{waiting > 0 ? ' · ' + t.queued + ': ' + waiting : ''}{c && c.conflicted > 0 ? ' · ' + t.conflicted + ': ' + c.conflicted : ''}
+  {t.short[ind]}{waiting > 0 ? ' · ' + t.queued + ': ' + waiting : ''}{c && c.conflicted > 0 ? ' · ' + t.conflicted + ': ' + c.conflicted : ''}{c && c.expired > 0 ? ' · ' + t.states.EXPIRED + ': ' + c.expired : ''}
  </Text>;
 }
 export default function OfflinePanel({ locale }: { locale: 'en' | 'fr' }) {
@@ -60,9 +61,9 @@ export default function OfflinePanel({ locale }: { locale: 'en' | 'fr' }) {
  return <View accessibilityLabel={t.title} style={s.card}>
   <Text accessibilityRole="header" style={s.title}>{t.title}</Text>
   <Text accessibilityLiveRegion="polite" style={s.text}>{t[ind]}</Text>
-  {c && <Text style={s.text}>{t.queued}: {c.queued + c.submitted} · {t.pendingDomain}: {c.pendingDomain} · {t.conflicted}: {c.conflicted} · {t.denied}: {c.denied}</Text>}
+  {c && <Text style={s.text}>{t.queued}: {c.queued + c.submitted} · {t.pendingDomain}: {c.pendingDomain} · {t.conflicted}: {c.conflicted} · {t.denied}: {c.denied}{c.expired > 0 ? ' · ' + t.states.EXPIRED + ': ' + c.expired : ''}</Text>}
   {c && v!.rows.length === 0 && <Text style={s.text}>{t.none}</Text>}
-  {v?.rows.filter(r => r.state === 'QUEUED' || r.state === 'SUBMITTED' || r.state === 'PENDING_DOMAIN' || r.state === 'CONFLICTED' || r.state === 'DENIED').map(r => <Text key={r.seq} style={s.row}>{t.change} {r.seq}: {words(r.operationType)} · {words(r.recordType)} · {t.states[r.state] ?? words(r.state)}{r.code ? ' · ' + t.reasonLabel + ': ' + words(r.code) : ''}</Text>)}
+  {v?.rows.filter(r => r.state === 'QUEUED' || r.state === 'SUBMITTED' || r.state === 'PENDING_DOMAIN' || r.state === 'CONFLICTED' || r.state === 'DENIED' || r.state === 'EXPIRED').map(r => <Text key={r.seq} style={s.row}>{t.change} {r.seq}: {words(r.operationType)} · {words(r.recordType)} · {t.states[r.state] ?? words(r.state)}{r.code ? ' · ' + t.reasonLabel + ': ' + words(r.code) : ''}</Text>)}
   {c && c.conflicted > 0 && (link
    ? <Pressable accessibilityRole="link" accessibilityHint={t.resolveWebHint} onPress={() => { void Linking.openURL(link); }} style={s.link}><Text style={s.linkText}>{t.resolveWeb}</Text></Pressable>
    : <Text style={s.text}>{t.resolveWebNone}</Text>)}

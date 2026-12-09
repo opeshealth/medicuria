@@ -10,7 +10,7 @@ import {csrf} from "../../lib/m29/api";
 import {TEXT,changedAt,changedBy,describe,limits,proposal,reviewState,rowsOf,valueAt} from "../../lib/m29/facility-settings";
 import type {Setting} from "../../lib/m29/facility-settings";
 import {showTime} from "../../lib/facility-profile";
-import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage} from "../dashboards/kit";
+import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
 import {AREA,fill,isId,person,type Locale} from "./text";
 import styles from "./m29.module.css";
@@ -130,15 +130,19 @@ function ProposalForm({s,locale,onSent,onClose}:{s:Setting;locale:Locale;onSent:
  const command=useRef({content:"",id:""});
  const label=(field:string)=>{const f=write.fields.find(x=>x.name===field)!;return locale==="fr"?f.labelFr:f.labelEn;};
  const name=settingName(s,locale);
+ const inFrontConfirm=useInFrontConfirm();
  const submit=(e:FormEvent)=>{
   e.preventDefault();
   const content=JSON.stringify(input);
   if(command.current.content!==content)command.current={content,id:uuidV4()};
   const made=proposal(write,input,command.current.id);
   if("bad" in made){setBad(made.bad);setError(fill(t.badField,{name:label(made.bad)}));return;}
-  setBad("");setError("");setBody(made.body);
+  setBad("");setError("");
+  // Inside the in-front proposal dialog the question is its own bar, so no second modal stacks on the form.
+  if(inFrontConfirm)void inFrontConfirm({title:t.confirmSend,message:fill(t.confirmSendBody,{name}),confirmLabel:t.send,cancelLabel:t.cancel}).then(ok=>{if(ok)void send(made.body);});
+  else setBody(made.body);
  };
- const send=async()=>{
+ const send=async(body:Record<string,unknown>|null)=>{
   if(!body)return;
   setBusy(true);
   const status=await post(write.path,body,command.current.id).catch(()=>0);
@@ -164,6 +168,6 @@ function ProposalForm({s,locale,onSent,onClose}:{s:Setting;locale:Locale;onSent:
     secondary={<button type="button" className="button-secondary" disabled={busy} onClick={onClose}><X aria-hidden="true"/>{t.cancel}</button>}/>
   </form>
   <ConfirmDialog open={body!==null} lang={locale} tone="primary" busy={busy} title={t.confirmSend} confirmLabel={t.send} cancelLabel={t.cancel}
-   message={fill(t.confirmSendBody,{name})} onConfirm={()=>void send()} onCancel={()=>setBody(null)}/>
+   message={fill(t.confirmSendBody,{name})} onConfirm={()=>void send(body)} onCancel={()=>setBody(null)}/>
  </>;
 }

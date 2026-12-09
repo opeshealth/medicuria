@@ -49,7 +49,9 @@ public class CashierService {
   long out=core.jdbc.queryForObject("SELECT COALESCE(sum(r.amount_minor),0) FROM medicuria_operations.m19_refunds r JOIN medicuria_operations.m19_payments p ON p.cell_id=r.cell_id AND p.facility_id=r.facility_id AND p.payment_id=r.payment_id "+
    "JOIN medicuria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code JOIN medicuria_operations.m19_shifts s ON s.cell_id=r.cell_id AND s.facility_id=r.facility_id AND s.shift_id=r.shift_id AND s.currency=r.currency "+
    "WHERE r.cell_id=? AND r.facility_id=? AND r.shift_id=? AND r.status='SETTLED' AND t.kind='CASH'",Long.class,a.cell(),a.facility(),shiftId);
-  return opening+in-out;
+  // Cash advance deposits taken on patient folios into this drawer (FolioService, V500).
+  long deposits=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND shift_id=?",Long.class,a.cell(),a.facility(),shiftId);
+  return opening+in+deposits-out;
  }
  /**
   * The cashier's own OPEN drawer, which must hold the currency of the cash moving in or out (one ISO 4217 currency per drawer; no conversion).

@@ -23,6 +23,7 @@ import {Badge,StateMessage,TabList,TabPanel,type TabItem,type Tone} from "../das
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import VitalsTrendChart from "../observations/VitalsTrendChart";
 import {ConsultationDrawers,type DrawerKind,type DrawerPatient} from "./ConsultationDrawers";
+import {PatientDemographicsCard} from "../encounters/PatientDemographicsCard";
 import "./consultation-overview.css";
 
 type Lang="en"|"fr";
@@ -225,9 +226,11 @@ const INTERP_WORDS:Record<string,{en:string;fr:string}>={
 const interpWord=(code:string,lang:Lang)=>INTERP_WORDS[code.toUpperCase()]?.[lang]??stateLabel(code,lang);
 
 export default function ConsultationOverview({
- patientId,encounterId,locale,onWriteNote,triageSummary
+ patientId,encounterId,locale,onWriteNote,triageSummary,triageEntryId
 }:{
  patientId:string;encounterId:string;locale:Lang;onWriteNote?:()=>void;
+ /** The consultation queue entry the patient came from, when known; the registered details are read through it, otherwise through the visit. */
+ triageEntryId?:string|null;
  /** What triage recorded for this visit (reason, assessment, addenda, vitals), shown at the top of the vitals tab. */
  triageSummary?:ReactNode;
 }){
@@ -615,6 +618,8 @@ export default function ConsultationOverview({
   <TabList tabs={tabItems} active={activeTab} onChange={key=>setActiveTab(key as TabKey)} label={t.tabsLabel} idPrefix="chart" className="cvw-tabs"/>
 
   <TabPanel idPrefix="chart" tabKey="vitals" active={activeTab==="vitals"} className="cvw-panel">
+   {/* Owner flow 2026-12-09 step 5: what registration recorded about the patient, next to what triage recorded. */}
+   <PatientDemographicsCard patientId={patientId} entryId={triageEntryId ?? null} encounterId={encounterId} lang={locale}/>
    {triageSummary}
    <h3 className="cvw-h"><HeartPulse aria-hidden="true"/>{t.vitals}</h3>
    {tiles.length===0?(done?nothing(t.noVitals):notReady("loading")):
