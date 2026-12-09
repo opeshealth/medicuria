@@ -18,11 +18,11 @@ function AreaCard({area,lang,t,mine}:{area:Area;lang:Lang;t:Text;mine:boolean}){
 }
 
 /** Every active area of the hospital, grouped by kind; the person's own areas first. */
-export function AreasDirectory(){
+export function AreasDirectory({reads}:{reads?:{points:boolean;shifts:boolean}}={}){
  const [lang]=useShellLanguage();
  const l:Lang=lang==="fr"?"fr":"en",t=TEXT[l];
  const {state,reload}=useHospitalAreas();
- const places=useMyPlaces();
+ const places=useMyPlaces(reads);
  const areas=state.phase==="ready"?sortAreas(state.areas,l):[];
  const mine=areas.filter(a=>isMine(a,places));
  return <div className={styles.page}>

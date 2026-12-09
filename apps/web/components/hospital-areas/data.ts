@@ -39,13 +39,14 @@ export function useHospitalAreas():{state:AreasState;reload:()=>void}{
 }
 
 /** The consultation points the person is assigned to and the wards of their running nurse shifts. Unreadable parts are simply empty: this only orders the list. */
-export function useMyPlaces():{pointIds:string[];wardIds:string[]}{
+/** `reads` says which of the two lists this role may read at all (from the shell's work-area access), so a role without them makes no refused request. */
+export function useMyPlaces(reads:{points:boolean;shifts:boolean}={points:true,shifts:true}):{pointIds:string[];wardIds:string[]}{
  const [mine,setMine]=useState<{pointIds:string[];wardIds:string[]}>({pointIds:[],wardIds:[]});
  useEffect(()=>{
   const control=new AbortController();
   void Promise.all([
-   getJson<{points?:{pointId?:unknown;mine?:unknown}[]}>("/api/clinical/triage/consultation/points",control.signal),
-   getJson<{assignments?:{wardId?:unknown}[]}>("/api/beds/proxy/my-shift-assignments",control.signal)
+   reads.points?getJson<{points?:{pointId?:unknown;mine?:unknown}[]}>("/api/clinical/triage/consultation/points",control.signal):Promise.resolve({ok:false as const,status:403,code:"not_permitted"}),
+   reads.shifts?getJson<{assignments?:{wardId?:unknown}[]}>("/api/beds/proxy/my-shift-assignments",control.signal):Promise.resolve({ok:false as const,status:403,code:"not_permitted"})
   ]).then(([points,shifts])=>{
    if(control.signal.aborted)return;
    const pointIds=points.ok&&Array.isArray(points.data.points)?points.data.points.filter(p=>p&&p.mine===true&&typeof p.pointId==="string").map(p=>String(p.pointId).toLowerCase()):[];
@@ -53,6 +54,7 @@ export function useMyPlaces():{pointIds:string[];wardIds:string[]}{
    setMine({pointIds,wardIds});
   });
   return()=>control.abort();
- },[]);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[reads.points,reads.shifts]);
  return mine;
 }
