@@ -112,3 +112,17 @@ only and never build, commit or deploy; never `git stash`, `reset` or `checkout`
   uploading. Get its URL from a folder with the app's packages installed: `npx eas-cli build:list --platform android --limit 1`.
   `D:\medicuria-apk-build` predates `e955934bf`: do not build the staff app from it without re-exporting.
 - Then: download both, compute size and SHA-256, fill `APP_BUILDS` in `D:\medicuria-website\lib\site.ts`, build and deploy the website.
+
+### Final state of this session (2026-12-09, account switch)
+
+- **Live app.medicuria.com runs `d489e9e63`** (web rebuilt 09:41 UTC, healthy). Services other than web are on earlier releases.
+- **Downloads on www.medicuria.com**: Caddy now serves `/downloads/*` from `/var/www/medicuria-downloads` (APK content type; backup
+  `/etc/caddy/Caddyfile.pre-downloads-*`). The large files stay out of the website repository and website releases.
+  - `medicuria-patient-1.0.0.apk`: 61,749,230 bytes, SHA-256 `64e4a8efd54e6037afa936fee1fd2c36291712b52a4c25715ae0a4b596846e39`,
+    from Expo build `283f3b75-…`. Already downloadable at https://www.medicuria.com/downloads/medicuria-patient-1.0.0.apk.
+  - `APP_BUILDS.patient` is filled in `D:\medicuria-website\lib\site.ts` (committed locally in that repository; pushing needs GitHub
+    signed in as opeshealth). The website build with it was running; if `out/mobile-app/index.html` mentions the APK, deploy `out/`
+    as a new folder under `/var/www/medicuria-website/releases/<sha>` and move the `current` symlink.
+- **Staff APK**: build `8fa4d422-548c-49f7-bb74-cf93b7753f3d` (opesware/medicuria-staff, preview, includes the gate-witness
+  versionName fix) was queued on Expo. When it finishes: on the server, `curl -fsSL -o /var/www/medicuria-downloads/medicuria-staff-1.0.0.apk
+  <artifact URL>`, check it starts with `PK`, take `stat -c %s` and `sha256sum`, fill `APP_BUILDS.staff` the same way, rebuild and deploy the site.
