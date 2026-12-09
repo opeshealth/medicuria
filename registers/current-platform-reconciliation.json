@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-09T23:06:26+00:00",
-  "mainShaInspected": "7664e60eb4eb278e897f8dff242cafb945c3b076",
+  "generatedAtUtc": "2026-12-09T23:19:16+00:00",
+  "mainShaInspected": "5bcbfd7256f19b4887d4524fbeb8af4e58e2ad97",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -229,8 +229,16 @@
     {
       "number": 553,
       "title": "fix(M39/M40): image revision labels and production connection budget",
-      "head": "b1d70e04cb234f2bf6e5ecf56dfd6b04b08c9fa4",
+      "head": "a606ae847dbaf9b7057853831889d8aec2fa0040",
       "branch": "claude/fix-image-revision-pool-budget",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 555,
+      "title": "fix(ui): controls are 48 px on phones and at the bedside, 44 px on desktop, as specified",
+      "head": "0fb0ade2b61ba2f931ac46cd53ac12d362a2085a",
+      "branch": "claude/fix-control-height-48",
       "base": "main",
       "draft": false
     }
