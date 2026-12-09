@@ -1,7 +1,7 @@
 "use client";
 import {useState} from "react";
 import Link from "next/link";
-import {ArrowRight,House} from "lucide-react";
+import {ArrowRight,CircleHelp,House} from "lucide-react";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {Button,SearchFilterBar,StateMessage} from "../../../components/dashboards/kit";
@@ -18,8 +18,8 @@ const helpTopics:Topic[]=[
  {id:"support",title:"Help desk and access requests",titleFr:"Assistance et demandes d'accès",summary:"Contact the hospital IT help desk for help or to ask for access. Never send patient details by personal email or chat.",summaryFr:"Contactez l'assistance informatique de l'hôpital pour de l'aide ou un accès. N'envoyez jamais de données patient par e-mail ou messagerie personnels.",tags:["helpdesk","support","request","access"]}
 ];
 const copy={
- en:{search:"Search help topics",none:"No help topic matches. Try another word.",topics:"Help topics",gone:"This page does not exist or is no longer available.",home:"Go to my work"},
- fr:{search:"Rechercher une rubrique d'aide",none:"Aucune rubrique ne correspond. Essayez un autre mot.",topics:"Rubriques d'aide",gone:"Cette page n'existe pas ou n'est plus disponible.",home:"Aller à mon travail"}
+ en:{search:"Search help topics",none:"No help topic matches. Try another word.",topics:"Help topics",gone:"This page does not exist or is no longer available.",home:"Go to my work",help:"Get help"},
+ fr:{search:"Rechercher une rubrique d'aide",none:"Aucune rubrique ne correspond. Essayez un autre mot.",topics:"Rubriques d'aide",gone:"Cette page n'existe pas ou n'est plus disponible.",home:"Aller à mon travail",help:"Obtenir de l'aide"}
 } as const;
 
 export default function HelpAndSafeNavigation({mode}:{mode:"help"|"notFound"}){
@@ -27,7 +27,7 @@ export default function HelpAndSafeNavigation({mode}:{mode:"help"|"notFound"}){
  const screenId=mode==="help"?"G-S11":"G-S12";
  if(mode==="notFound")return <section className="syn-live" lang={lang} data-real-screen-id={screenId}>
   <h1>{screenLabel(screenId,lang)}</h1>
-  <StateMessage kind="empty" message={t.gone} action={<Button variant="primary" icon={House} href="/workforce">{t.home}</Button>}/>
+  <StateMessage kind="empty" message={t.gone} action={<><Button variant="primary" icon={House} href="/workforce">{t.home}</Button><Button icon={CircleHelp} href={screenPath("G-S11")}>{t.help}</Button></>}/>
  </section>;
  const term=search.toLowerCase().trim();
  const topics=helpTopics.filter(x=>[x.title,x.titleFr,x.summary,x.summaryFr,...x.tags].join(" ").toLowerCase().includes(term));

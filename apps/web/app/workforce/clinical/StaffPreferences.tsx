@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useContext,useEffect,useState} from "react";
-import {defaultPreferences,decodePreferences,encodePreferences,formatTime,PREFERENCE_KEY} from "../../../lib/workforce-preferences.mjs";
+import {defaultPreferences,decodePreferences,encodePreferences,formatTime,PREFERENCE_KEY,sessionOnlyPreferences} from "../../../lib/workforce-preferences.mjs";
 import type {UiPreferences} from "../../../lib/workforce-preferences.mjs";
 import {InitialShellLanguage,readShellLang,setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import {screenLabel} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -54,7 +54,7 @@ export default function StaffPreferences(){
  function update<K extends keyof UiPreferences>(name:K,value:UiPreferences[K]){setP(prev=>({...prev,[name]:value}));setMessage("");}
  function persist(next:UiPreferences){
   try{window.localStorage.setItem(PREFERENCE_KEY,encodePreferences(next));applyNonclinicalPreferences(next);setMessage(copy[next.language].saved);}
-  catch{applyNonclinicalPreferences(next);setMessage(copy[next.language].error);}
+  catch{applyNonclinicalPreferences(sessionOnlyPreferences(next));setMessage(copy[next.language].error);}
   setShellLang(next.language);
  }
  function reset(){const defaults=defaultPreferences();setP(defaults);persist(defaults);}

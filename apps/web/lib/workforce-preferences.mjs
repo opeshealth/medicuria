@@ -14,6 +14,8 @@ export function sanitizePreferences(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return defaultPreferences();
  return Object.fromEntries(Object.keys(defaults).map(k=>[k,accepted[k].has(raw[k])?raw[k]:defaults[k]]));
 }
+/** Preferences applied for this page only, when the browser will not keep them. The dark theme is preview-only, so it is never switched on here. */
+export function sessionOnlyPreferences(p){return {...p,theme:"light"};}
 export function encodePreferences(raw){
  return JSON.stringify(sanitizePreferences(raw));
 }
