@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-09T17:50:39+00:00",
-  "mainShaInspected": "c30e2303787093fae333226dcc6da02bb526785b",
+  "generatedAtUtc": "2026-12-09T23:00:18+00:00",
+  "mainShaInspected": "7028f28f5b2fde514b126aa5a969082367e4bbb7",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 6
   },
   "activeWork": {
     "claude": {
@@ -225,7 +225,56 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 548,
+      "title": "fix(M40): restore drill restores roles, backs up staff sign-in, recovery inventory",
+      "head": "e6ee5caed7870f0d389e89f3abf5e2c678277813",
+      "branch": "claude/fix-restore-drill",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 549,
+      "title": "fix(SEDM): deployment-manager preview binds to loopback by default",
+      "head": "508d919de6075b8702c57bddb0eeca8082e3292a",
+      "branch": "claude/fix-signin-exposure",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 550,
+      "title": "fix(M11): an enabled laboratory refuses to start without the critical-result sweep",
+      "head": "02b67a23186835721a9ac77c5e3154eef5612d16",
+      "branch": "claude/fix-lab-sweep-visibility",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 551,
+      "title": "fix: M17 drafts byte-for-byte, M27 contract evidence reads, audit relay gaps recorded",
+      "head": "31a3f2c7e6fbba85abd0acc0fae334e3bff0c306",
+      "branch": "claude/fix-audit-contracts-lineendings",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 552,
+      "title": "fix(shell): session-only preferences stay light; help link on the unavailable page",
+      "head": "57ead471028258564994537086b589580923b9da",
+      "branch": "claude/fix-shared-screen-states",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 553,
+      "title": "fix(M39/M40): image revision labels and production connection budget",
+      "head": "b1d70e04cb234f2bf6e5ecf56dfd6b04b08c9fa4",
+      "branch": "claude/fix-image-revision-pool-budget",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",
