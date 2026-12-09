@@ -7,13 +7,14 @@ import org.medicuria.longitudinal.ClinicalCaseCore.State;
 /**
  * Write side of the M04-S01 worklist index: one row per encounter, kept in the same transaction as the case row, so the index cannot disagree with a committed
  * case. It stores identifiers, the closed {@link ClinicalCaseCore.Stage} value and timestamps only. Everything else in {@link State} stays encrypted, and this
- * class must not gain a parameter that carries free text.
+ * class must not gain a parameter that carries free text. V492 adds the responsible clinician and the care team: identifiers only.
  */
 final class EncounterWorklistIndex {
  private EncounterWorklistIndex(){}
- private static final String SQL="INSERT INTO encounter_worklist_index (tenant_id,facility_id,patient_id,encounter_id,stage,revision,started_at,updated_at,admission_awaiting_approval,transfer_awaiting_acceptance) VALUES (?,?,?,?,?,?,?,?,?,?) "+
+ private static final String SQL="INSERT INTO encounter_worklist_index (tenant_id,facility_id,patient_id,encounter_id,stage,revision,started_at,updated_at,admission_awaiting_approval,transfer_awaiting_acceptance,responsible_clinician,care_team) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) "+
   "ON CONFLICT (tenant_id,facility_id,encounter_id) DO UPDATE SET stage=EXCLUDED.stage,revision=EXCLUDED.revision,started_at=EXCLUDED.started_at,updated_at=EXCLUDED.updated_at,"+
-  "admission_awaiting_approval=EXCLUDED.admission_awaiting_approval,transfer_awaiting_acceptance=EXCLUDED.transfer_awaiting_acceptance "+
+  "admission_awaiting_approval=EXCLUDED.admission_awaiting_approval,transfer_awaiting_acceptance=EXCLUDED.transfer_awaiting_acceptance,"+
+  "responsible_clinician=EXCLUDED.responsible_clinician,care_team=EXCLUDED.care_team "+
   "WHERE encounter_worklist_index.revision<EXCLUDED.revision";
 
  /** An admission requested and not yet approved by a second person, on a visit in progress. */
@@ -28,6 +29,9 @@ final class EncounterWorklistIndex {
    p.setString(5,state.stage.name());p.setLong(6,state.revision);
    p.setTimestamp(7,state.startedAt==null?null:Timestamp.from(state.startedAt));p.setTimestamp(8,Timestamp.from(at));
    p.setBoolean(9,admissionAwaitingApproval(state));p.setBoolean(10,transferAwaitingAcceptance(state));
+   // V492: who the visit is assigned to (identifiers only), for the clinician's own "My patients" list.
+   if(state.responsible==null)p.setNull(11,Types.OTHER);else p.setObject(11,state.responsible);
+   p.setArray(12,db.createArrayOf("uuid",state.careTeam.stream().sorted().limit(64).toArray()));
    p.executeUpdate();
   }
  }

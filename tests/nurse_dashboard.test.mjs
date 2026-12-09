@@ -58,7 +58,7 @@ test("nursing roles and work areas choose this home; the ward manager gets the c
 test("every source is an allow-listed BFF list route gated by a real module, and every link is a canonical screen",()=>{
  for(const [k,s] of Object.entries(nurse.SOURCES)){
   assert.ok(modules.has(s.module),k);
-  assert.match(s.url,/^\/api\/(?:beds|nursing|dose-administration|hr|operations)\/proxy\/|^\/api\/clinical\/observation-governance\/alerts\?/,k);
+  assert.match(s.url,/^\/api\/(?:beds|nursing|dose-administration|hr|operations)\/proxy\/|^\/api\/clinical\/observation-governance\/alerts\?|^\/api\/clinical\/triage\/(?:consultation\/queue|facility-queue\?view=FACILITY_QUEUE)$/,k);
  }
  for(const id of Object.values(nurse.SCREENS))assert.ok(screens.has(id),id);
  assert.equal(nurse.screenRoute("M09-S01"),"/workforce/medication-administration/medication-administration-record");

@@ -44,7 +44,7 @@ test('SY-03: an older theatre read is fenced out and aborted; only the selected 
 test('menu anchor #theatre-configuration opens the configuration section',()=>{
  const src=readFileSync(new URL('../apps/web/components/m14/M14Workbench.tsx',import.meta.url),'utf8');
  assert.equal((src.match(/id="theatre-configuration"/g)||[]).length,2,'both placements carry the anchor');
- assert.match(src,/window\.location\.hash==="#theatre-configuration"/);assert.match(src,/<details open=\{configOpen\}/);
+ assert.match(src,/window\.location\.hash==="#theatre-configuration"/);assert.match(src,/<InFrontDialog open=\{configOpen\}/,'the configuration opens in front of the page, not inline');
 });
 test('AC-03 and R-W3-08: one-page checklist per phase, and auto-refresh reloads the open case',()=>{
  const src=readFileSync(new URL('../apps/web/components/m14/M14Workbench.tsx',import.meta.url),'utf8');

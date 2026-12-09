@@ -244,7 +244,10 @@ test("v2.4 quick actions: the work area's own actions lead one row of at most fi
 
 test("the role home hook is one small switch in ModuleHome",()=>{
  const src=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
- assert.match(src,/officeRoleFor\(workArea\)/);assert.match(src,/<OfficeDashboard state=\{state\} workArea=\{workArea\} lang=\{lang\}\/>/);
+ // Updated 2026-12-09: the owner's 8 December ModuleHome (restored after a211e72fa) sends a clerk or admissions officer on the
+ // admissions area (M04) to the reception office home, so the office board is chosen from effectiveOfficeArea, not workArea.
+ assert.match(src,/const effectiveOfficeArea=clerkOffice\?"M01":workArea;/);
+ assert.match(src,/officeRoleFor\(effectiveOfficeArea\)/);assert.match(src,/<OfficeDashboard state=\{state\} workArea=\{effectiveOfficeArea\} lang=\{lang\}\/>/);
  assert.match(src,/office\?<OfficeDashboard/);assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/,"generic cards are not also fetched");
 });
 

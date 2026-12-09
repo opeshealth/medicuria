@@ -57,6 +57,10 @@ test("every read is an allow-listed BFF route and every target a canonical clini
  assert.equal(sched.scopedQuery("appointments/day",new URLSearchParams(clinic.searchParams.toString()+"&facility=x")),null,"scope is never client-supplied");
  const beds=await import(pathToFileURL(path.join(root,"apps/web/lib/beds/proxy-policy.ts")).href);
  assert.ok(beds.policy("GET","encounter-worklist")&&beds.policy("GET","placement/"+id(1)));
+ assert.ok(beds.policy("GET","encounter-worklist-mine"),"My patients route");
+ assert.equal(beds.upstreamRoute("encounter-worklist-mine"),"/api/v1/clinical/encounters/worklist?assigned=me","the caller is never named by the browser");
+ assert.equal(beds.upstreamRoute("encounter-worklist-mine/"+id(2)),"/api/v1/clinical/encounters/worklist?assigned=me&after="+id(2));
+ assert.ok(!beds.policy("GET","encounter-worklist-mine/"+id(2)+"/x")&&!beds.policy("GET","encounter-worklist-clinician/"+id(2)),"no route names another clinician");
  const lab=await import(pathToFileURL(path.join(root,"apps/web/lib/lab/proxy-policy.ts")).href);
  assert.ok(lab.policy("GET","critical/open")&&lab.policy("GET","orders/status/VERIFIED"));
  const img=await import(pathToFileURL(path.join(root,"apps/web/lib/imaging/proxy-policy.ts")).href);
@@ -69,7 +73,8 @@ test("every read is an allow-listed BFF route and every target a canonical clini
 test("reads are gated on server-derived module status",()=>{
  assert.deepEqual(doc.selectSources({}).map(s=>s.id),[]);
  const ids=doc.selectSources({M04:"available",M05:"check",M11:"unavailable",M14:"available"}).map(s=>s.id);
- assert.deepEqual(ids,["encounters","notes","theatre"]);
+ // V492 adds "assigned" (My patients), gated on M04 like the care-scope list.
+ assert.deepEqual(ids,["encounters","assigned","notes","theatre"]);
  assert.deepEqual(doc.quickActions({M05:"available",M11:"available",M16:"available"}).map(a=>a.id+":"+a.screen),["note:M05-S02","order:M11-S02","handover:M16-S04"]);
  const every=Object.fromEntries(["M01","M03","M05","M08","M11","M14","M16","M17"].map(m=>[m,"available"]));
  const row=area=>doc.quickActions(every,area).map(a=>a.id+":"+a.screen);

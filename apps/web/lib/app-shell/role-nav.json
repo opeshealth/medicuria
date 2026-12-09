@@ -1283,6 +1283,18 @@
       "M04-S04",
       "M10-S01",
       "M14-S06"
+     ],
+     "links": [
+      {
+       "href": "/workforce/nurse?view=my-patients",
+       "en": "My patients",
+       "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/nurse?view=patients",
+       "en": "Patients",
+       "fr": "Patients"
+      }
      ]
     },
     {
@@ -1371,6 +1383,18 @@
       "M04-S04",
       "M04-S05",
       "M10-S01"
+     ],
+     "links": [
+      {
+       "href": "/workforce/ward-manager?view=my-patients",
+       "en": "My patients",
+       "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/ward-manager?view=patients",
+       "en": "Patients",
+       "fr": "Patients"
+      }
      ]
     },
     {

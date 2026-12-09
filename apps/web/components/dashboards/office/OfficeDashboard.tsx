@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,Banknote,BellRing,CircleCheck,ClipboardList,FileText,Filter,Search,X} from "lucide-react";
+import {AlertTriangle,ArrowRight,BellRing,Check,CircleCheck,ClipboardList,FileCheck,FileText,Filter,Printer,QrCode,Search,ShieldCheck,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -14,7 +14,10 @@ import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeActions,officeRoleFor,plannedSources,readSource,visible,
  type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficeVisual,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
 import {formatMinor} from "../../../lib/m19/format";
-import {onQueueChanged} from "../../../lib/m19/queue-events";
+import {onQueueChanged,announceQueueChanged} from "../../../lib/m19/queue-events";
+import {call} from "../../../lib/m19/client";
+import {printDocumentSrc} from "../../../lib/m19/stored-print.mjs";
+import type {PrintedDoc} from "../../m19/PrintPreview";
 import dynamic from "next/dynamic";
 import {Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
@@ -202,6 +205,10 @@ function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatient
  const [query,setQuery]=useState("");
  const [attentionOnly,setAttentionOnly]=useState(false);
  const [expanded,setExpanded]=useState(false);
+ // "Mark paid" opens the cashier with this invoice chosen: the tender, the amount, an open cash shift and the receipt are confirmed
+ // there, one idempotency key per payment. A one-click cash payment from the dashboard needs a server route (worklists/unpaid/{id}/mark-paid).
+ const markPaidHref=(r:Record<string,unknown>)=>withParams("M19-S04",{invoice:r.invoiceNumber?String(r.invoiceNumber):r.invoiceId?String(r.invoiceId):undefined});
+
  const allRows=useMemo(()=>{
   if(s.phase!=="ready")return null;
   return derive(panel.rows,s.data,ctx) as Record<string,unknown>[]|null;
@@ -252,10 +259,22 @@ function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatient
    {key:"_actions",label:fr?"Action":"Action",render:(r:Record<string,unknown>)=>{
     const tone=panel.rowTone?(derive((row:Record<string,unknown>,x:OfficeCtx)=>panel.rowTone!(row,x),r,ctx) as string|null)??undefined:undefined;
     const rowActs=actionsForOfficeRow(boardId,panel.id,r,ctx.lang,statuses,tone);
-    // Payments are taken on the cashier screen ("Take payment" below), where the tender, amount and receipt are confirmed.
-    if(!rowActs.length)return "—";
+    const canQuickPay=boardId==="finance"&&panel.id==="paymentQueue"&&Boolean(r.invoiceId);
+    if(!rowActs.length&&!canQuickPay)return "—";
     const pid=rowPatientId(r);
+    const invId=String(r.invoiceId??"");
     return <div className={styles.rowActions}>
+     {canQuickPay&&markPaidHref(r)&&(
+      <Link
+       className={styles.chipPrimary}
+       href={markPaidHref(r)!}
+       onClick={(e:MouseEvent<HTMLAnchorElement>)=>{if(pid&&isEncounterNavigation(e))setPatientHandoff(pid);workspaceNavigationIntent(e,markPaidHref(r)!);}}
+       data-mark-paid={invId}
+      >
+       <Check size={14} aria-hidden="true"/>
+       {fr?"Marquer payé":"Mark Paid"}
+      </Link>
+     )}
      {rowActs.map(act=>{
       const to=withParams(act.screen,act.params);
       if(!to)return null;
@@ -348,18 +367,19 @@ function VisualView({visual,loaded,ctx}:{visual:OfficeVisual;loaded:Loaded;ctx:O
  </Panel>;
 }
 
-/**
- * Inpatient debt per admitted account (M19 worklists/patient-debt). Read-only here: drafting an invoice (with its confirmation and
- * maker/checker issue step), statements and payments happen on the billing screens this panel links to. Nothing is cleared unless the
- * service says so, and an amount without a currency is not formatted with a guessed one.
- */
-function FinanceDischargeClearance({loaded,ctx,resolvePatientName}:{
+function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
  loaded:Loaded;
  ctx:OfficeCtx;
  resolvePatientName:(id:string)=>string|null;
  onRefresh:()=>void;
 }){
  const fr=ctx.lang==="fr";
+ const [busyKey,setBusyKey]=useState<string|null>(null);
+ const [doc,setDoc]=useState<PrintedDoc|null>(null);
+ const [docTitle,setDocTitle]=useState<string>("");
+ const [notice,setNotice]=useState<{tone:"ok"|"warn";text:string}|null>(null);
+ const frameRef=useRef<HTMLIFrameElement>(null);
+
  const rows=useMemo(()=>{
   const src=loaded.patientDebt?.phase==="ready"?loaded.patientDebt.body:null;
   if(!src||typeof src!=="object")return [] as Record<string,unknown>[];
@@ -368,6 +388,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName}:{
   return (list as Record<string,unknown>[]).filter(r=>Boolean(r.isAdmitted));
  },[loaded.patientDebt]);
 
+ // An amount without a currency, or in a currency the hospital has not approved, is shown as a plain number, never with a guessed currency.
  const fmt=(minor:unknown,curRaw:unknown)=>{
   const value=Number(minor??0);
   const c=typeof curRaw==="string"&&curRaw?curRaw:null;
@@ -375,38 +396,114 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName}:{
   return formatMinor(value,ctx.digits[c],c,ctx.lang)??String(value);
  };
 
- const folioHref=(accountId:string)=>withParams("M19-S01",{tab:"folios",accountId:accountId||undefined});
+ const runPreview=async(r:Record<string,unknown>)=>{
+  const aid=String(r.accountId??"");
+  if(!aid)return;
+  setBusyKey("prev-"+aid);
+  setNotice(null);
+  const res=await call<PrintedDoc>("POST",`print/accounts/${aid}/preview-summary`,{body:{locale:ctx.lang}});
+  setBusyKey(null);
+  if(res.ok){
+   setDoc(res.data);
+   setDocTitle(fr?"Aperçu récapitulatif des soins & facture finale":"Read-Only Final Bill & Care Summary Preview");
+  }else{
+   setNotice({tone:"warn",text:fr?`Échec de l’aperçu (${res.code})`:`Preview failed (${res.code})`});
+  }
+ };
+
+ const runDischargeReceipt=async(r:Record<string,unknown>)=>{
+  const aid=String(r.accountId??"");
+  if(!aid)return;
+  setBusyKey("rcp-"+aid);
+  setNotice(null);
+  const res=await call<PrintedDoc>("POST",`print/accounts/${aid}/discharge-receipt`,{body:{locale:ctx.lang}});
+  setBusyKey(null);
+  if(res.ok){
+   setDoc(res.data);
+   setDocTitle(fr?"Quitus / Reçu final de sortie signé":"Final Signed Discharge Clearance Receipt");
+   onRefresh();
+  }else{
+   setNotice({tone:"warn",text:fr?`Règlement requis avant quitus (${res.code})`:`4111 balance must be settled before discharge receipt (${res.code})`});
+  }
+ };
+
+ const runInterimBill=async(r:Record<string,unknown>)=>{
+  const aid=String(r.accountId??"");
+  if(!aid)return;
+  setBusyKey("bill-"+aid);
+  setNotice(null);
+  const res=await call<{invoice?:{invoiceNumber?:string}}>("POST",`folios/${aid}/interim-bill`,{body:{applyDeposit:true}});
+  setBusyKey(null);
+  if(res.ok){
+   setNotice({tone:"ok",text:fr?`Facture émise (${res.data.invoice?.invoiceNumber??"4111"}) — prête pour encaissement.`:`Interim bill issued (${res.data.invoice?.invoiceNumber??"4111"}) — ready for settlement.`});
+   announceQueueChanged();
+   onRefresh();
+  }else{
+   setNotice({tone:"warn",text:fr?`Facturation impossible (${res.code})`:`Could not issue interim bill (${res.code})`});
+  }
+ };
+
+ const verifyHref=doc?.docNumber?withParams("M19-S01",{tab:"verify",doc:doc.docNumber,sig:doc.signature}):undefined;
  const foliosHref=withParams("M19-S01",{tab:"folios"});
  const cashierHref=route("M19-S04");
 
  if(loaded.patientDebt?.phase==="loading"&&!rows.length)return null;
 
- return <section aria-labelledby="office-discharge-clearance" data-office-discharge-clearance className={styles.clearance}>
+ return <section aria-labelledby="office-discharge-clearance" data-office-discharge-clearance style={{marginBlockEnd:"var(--space-4)"}}>
   <Panel
    id="office-discharge-clearance"
-   title={fr?"Dette des patients hospitalisés (SYSCOHADA 4181 + 4111)":"Inpatient outstanding debt (SYSCOHADA 4181 + 4111)"}
+   title={fr?"Quitus de sortie & Dette hospitalière en temps réel (SYSCOHADA 4181 + 4111)":"Inpatient Discharge Clearance & Real-Time Outstanding Debt (SYSCOHADA 4181 + 4111)"}
    description={fr
-    ?"Soins non encore facturés (4181), factures émises (4111) et avances (4191) par séjour. Ouvrez le folio pour préparer une facture ou imprimer un relevé ; l’encaissement se fait à la caisse."
-    :"Care not yet invoiced (4181), issued invoices (4111) and advances (4191) per stay. Open the folio to draft an invoice or print a statement; payments are taken at the cashier."}
+    ?"Agrégation automatique des soins non facturés (4181 : journées lits, tours de salle, doses eMAR, bilans labo vérifiés) et des factures émises (4111). Vérifiez l’apurement du compte 4111, prévisualisez le récapitulatif avec QR code ou délivrez le reçu final de sortie signé."
+    :"Real-time aggregation of unbilled inpatient care (4181 WIP: bed days, ward rounds, eMAR doses, verified lab results) and issued invoices (4111). Verify 4111 settlement, open a read-only Preview Summary with QR code, or issue the final signed discharge receipt."}
    span={12}
    action={foliosHref?<PanelAction href={foliosHref}>{fr?"Ouvrir tous les folios":"Open all inpatient folios"}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}
   >
+   {notice&&<p role="status" style={{padding:"0.5rem 0.75rem",marginBlockEnd:"0.75rem",borderRadius:"6px",background:notice.tone==="ok"?"rgba(16,185,129,0.12)":"rgba(245,158,11,0.15)",fontWeight:500}}>{notice.text}</p>}
+   {doc?.documentId&&<div data-office-print-preview style={{border:"1px solid var(--border-subtle, #cbd5e1)",borderRadius:"8px",padding:"0.75rem",marginBlockEnd:"1rem",background:"var(--surface-1, #f8fafc)"}}>
+    <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",marginBlockEnd:"0.5rem"}}>
+     <div>
+      <strong>{docTitle}</strong>
+      {doc.docNumber&&<span style={{marginInlineStart:"0.75rem",fontSize:"0.85rem"}}><QrCode size={14} aria-hidden="true" style={{verticalAlign:"text-bottom"}}/> <code>{doc.docNumber}</code></span>}
+      {doc.signature&&<span style={{marginInlineStart:"0.75rem",fontSize:"0.8rem",opacity:0.8}}>SIG: <code>{doc.signature}</code></span>}
+     </div>
+     <div className={styles.rowActions}>
+      <button type="button" className={styles.chipPrimary} onClick={()=>frameRef.current?.contentWindow?.print()}>
+       <Printer size={14} aria-hidden="true"/>{fr?"Imprimer A4":"Print A4"}
+      </button>
+      {verifyHref&&<Link className={styles.chipAction} href={verifyHref} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,verifyHref)}>
+       <ShieldCheck size={14} aria-hidden="true"/>{fr?"Vérifier QR":"Verify QR"}
+      </Link>}
+      <button type="button" className={styles.chipAction} onClick={()=>setDoc(null)}>
+       <X size={14} aria-hidden="true"/>{fr?"Fermer l’aperçu":"Close preview"}
+      </button>
+     </div>
+    </div>
+    <iframe
+     key={doc.documentId}
+     ref={frameRef}
+     title={docTitle}
+     sandbox="allow-same-origin allow-modals"
+     src={printDocumentSrc(String(doc.documentId))}
+     style={{width:"100%",height:"440px",border:"1px solid #cbd5e1",borderRadius:"6px",background:"#fff"}}
+    />
+   </div>}
    {rows.length===0?(
     <StateMessage kind="empty" message={fr?"Aucun patient hospitalisé actif.":"No active admitted inpatient."}/>
    ):(
-    <div className={styles.clearanceScroll}>
-     <table className={styles.clearanceTable}>
+    <div style={{overflowX:"auto"}}>
+     <table style={{width:"100%",borderCollapse:"collapse",fontSize:"0.88rem"}}>
       <thead>
-       <tr>
-        <th>{fr?"Patient":"Patient"}</th>
-        <th>{fr?"Service / Lit":"Ward / Bed"}</th>
-        <th className={styles.num}>{fr?"En-cours non facturé (4181)":"Unbilled WIP (4181)"}</th>
-        <th className={styles.num}>{fr?"Facturé dû (4111)":"Billed Due (4111)"}</th>
-        <th className={styles.num}>{fr?"Dette en cours (4181 + 4111)":"Outstanding Debt (4181 + 4111)"}</th>
-        <th className={styles.num}>{fr?"Avances (4191)":"Advances (4191)"}</th>
-        <th className={styles.num}>{fr?"Reste net à payer":"Net Payable"}</th>
-        <th>{fr?"Statut 4111":"4111 status"}</th>
-        <th>{fr?"Action":"Action"}</th>
+       <tr style={{borderBottom:"1px solid var(--border-subtle, #e2e8f0)",textAlign:"left"}}>
+        <th style={{padding:"0.5rem"}}>{fr?"Patient":"Patient"}</th>
+        <th style={{padding:"0.5rem"}}>{fr?"Service / Lit":"Ward / Bed"}</th>
+        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"En-cours non facturé (4181)":"Unbilled WIP (4181)"}</th>
+        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Facturé dû (4111)":"Billed Due (4111)"}</th>
+        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Dette en cours (4181 + 4111)":"Outstanding Debt (4181 + 4111)"}</th>
+        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Avances (4191)":"Advances (4191)"}</th>
+        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Reste net à payer":"Net Payable"}</th>
+        <th style={{padding:"0.5rem"}}>{fr?"Statut Quitus 4111":"4111 Clearance Status"}</th>
+        <th style={{padding:"0.5rem"}}>{fr?"Actions Quitus & Aperçu":"Clearance & Preview Actions"}</th>
        </tr>
       </thead>
       <tbody>
@@ -422,38 +519,66 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName}:{
         // Only the billing service decides that an account is settled; a missing figure is never read as "cleared".
         const cleared=r.cleared===true;
         const bd=(r.chargeBreakdown&&typeof r.chargeBreakdown==="object")?(r.chargeBreakdown as Record<string,number>):{};
-        const folio=folioHref(aid);
-        const toCashier=!cleared&&wip<=0&&net>0&&cashierHref?cashierHref:null;
-        const target=toCashier??folio;
-        return <tr key={aid}>
-         <td><strong>{pname}</strong></td>
-         <td>{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
-         <td className={styles.num}>
+        return <tr key={aid} style={{borderBottom:"1px solid var(--border-subtle, #f1f5f9)"}}>
+         <td style={{padding:"0.55rem 0.5rem"}}><strong>{pname}</strong></td>
+         <td style={{padding:"0.55rem 0.5rem"}}>{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
+         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}>
           <div>{fmt(wip,r.currency)}</div>
-          <small className={styles.breakdown}>
+          <small style={{opacity:0.75,fontSize:"0.75rem"}}>
            {fr?"Lit":"Bed"}: {fmt(bd.BED_DAY??0,r.currency)} · eMAR: {fmt(bd.EMAR_DOSE??0,r.currency)} · {fr?"Labo":"Lab"}: {fmt(bd.LAB_TEST??0,r.currency)}
           </small>
          </td>
-         <td className={styles.num}>{fmt(billed,r.currency)}</td>
-         <td className={styles.num}><strong>{fmt(debt,r.currency)}</strong></td>
-         <td className={styles.num}>{fmt(adv,r.currency)}</td>
-         <td className={styles.num}><strong>{fmt(net,r.currency)}</strong></td>
-         <td>
+         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}>{fmt(billed,r.currency)}</td>
+         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}><strong>{fmt(debt,r.currency)}</strong></td>
+         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}>{fmt(adv,r.currency)}</td>
+         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}><strong>{fmt(net,r.currency)}</strong></td>
+         <td style={{padding:"0.55rem 0.5rem"}}>
           <Badge tone={cleared?"good":"warning"}>
-           {cleared?(fr?"4111 soldé":"4111 settled"):(fr?"4111 non soldé":"4111 settlement required")}
+           {cleared?(fr?"4111 Soldé — Prêt sortie":"4111 Settled — Cleared"):(fr?"4111 Non soldé":"4111 Settlement Required")}
           </Badge>
          </td>
-         <td>
-          {target?<Link
-           className={wip>0&&!cleared?styles.chipUrgent:styles.chipPrimary}
-           href={target}
-           data-clearance-action={toCashier?"cashier":wip>0?"draft-invoice":"folio"}
-           onClick={(e:MouseEvent<HTMLAnchorElement>)=>{if(pid&&isEncounterNavigation(e))setPatientHandoff(pid);workspaceNavigationIntent(e,target);}}
-          >
-           {toCashier?<Banknote size={14} aria-hidden="true"/>:<FileText size={14} aria-hidden="true"/>}
-           {toCashier?(fr?"Encaisser à la caisse":"Take payment at the cashier"):wip>0&&!cleared?(fr?"Préparer une facture":"Draft an invoice"):(fr?"Ouvrir le folio":"Open folio")}
-           <ArrowRight aria-hidden="true"/>
-          </Link>:"—"}
+         <td style={{padding:"0.55rem 0.5rem"}}>
+          <div className={styles.rowActions}>
+           <button
+            type="button"
+            className={styles.chipAction}
+            disabled={busyKey!==null}
+            onClick={()=>void runPreview(r)}
+            data-preview-summary={aid}
+           >
+            <FileText size={14} aria-hidden="true"/>
+            {busyKey==="prev-"+aid?(fr?"Génération…":"Generating…"):(fr?"Aperçu récapitulatif":"Preview Summary")}
+           </button>
+           {cleared?(
+            <button
+             type="button"
+             className={styles.chipPrimary}
+             disabled={busyKey!==null}
+             onClick={()=>void runDischargeReceipt(r)}
+             data-discharge-receipt={aid}
+            >
+             <FileCheck size={14} aria-hidden="true"/>
+             {busyKey==="rcp-"+aid?(fr?"Signature…":"Signing…"):(fr?"Reçu final de sortie (QR)":"Issue Signed Discharge Receipt")}
+            </button>
+           ):wip>0?(
+            <button
+             type="button"
+             className={styles.chipUrgent}
+             disabled={busyKey!==null}
+             onClick={()=>void runInterimBill(r)}
+            >
+             {busyKey==="bill-"+aid?(fr?"Facturation…":"Billing…"):(fr?"Facturer 4181 → 4111":"Bill 4181 → 4111")}
+            </button>
+           ):cashierHref?(
+            <Link
+             className={styles.chipPrimary}
+             href={cashierHref}
+             onClick={(e:MouseEvent<HTMLAnchorElement>)=>{if(pid&&isEncounterNavigation(e))setPatientHandoff(pid);workspaceNavigationIntent(e,cashierHref);}}
+            >
+             {fr?"Encaisser solde 4111":"Settle 4111 balance"}<ArrowRight aria-hidden="true"/>
+            </Link>
+           ):null}
+          </div>
          </td>
         </tr>;
        })}
@@ -557,7 +682,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
    {lead&&figures("lead")}
    {board.id==="finance"&&<FinanceDischargeClearance loaded={loaded} ctx={ctx} resolvePatientName={resolvePatientName} onRefresh={refresh}/>}
-   {board.id==="finance"&&<section aria-label={lang==="fr"?"Atelier complet Caisse & Comptabilité SYSCOHADA":"Complete Cashier & SYSCOHADA Accounting Workbench"} data-office-billing-workbench className={styles.billingWorkbench}>
+   {board.id==="finance"&&<section aria-label={lang==="fr"?"Atelier complet Caisse & Comptabilité SYSCOHADA":"Complete Cashier & SYSCOHADA Accounting Workbench"} data-office-billing-workbench style={{marginBlockEnd:"var(--space-5)"}}>
     <BillingWorkbench initial="S04" embed/>
    </section>}
    {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h2 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h2><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}

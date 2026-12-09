@@ -6,20 +6,17 @@
  * Read-only over the existing same-origin routes. No reference range or clinical threshold lives here: a value is
  * flagged only when the clinical service itself marked it. A section that cannot be read says so and offers "Try again".
  */
-import Link from "next/link";
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {
  AlertTriangle,BedDouble,CalendarPlus,ClipboardList,FilePlus2,FileText,FlaskConical,
  HeartPulse,Lock,LogOut,Pill,Printer,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2
 } from "lucide-react";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {allergyCall} from "../../lib/allergies/client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {interpretationText} from "../../lib/observations/source-reasons.mjs";
 import {showTime} from "../../lib/facility-profile";
-import {setPatientHandoff} from "../encounters/patient-handoff";
-import {setEncounterContext} from "../encounters/encounter-context";
+import {PatientTaskLink,patientTaskHref} from "../encounters/PatientTaskLink";
 import {setAllergyContext} from "../allergies/allergy-context";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {Badge,StateMessage,TabList,TabPanel,type TabItem,type Tone} from "../dashboards/kit";
@@ -181,14 +178,6 @@ function listFrom(body:unknown,keys:string[]):Record<string,unknown>[]|null{
  return null;
 }
 
-function safeHref(screen:string,params:Record<string,string|undefined>):string|null{
- let base="";
- try{base=screenPath(screen);}catch{return null;}
- const q=new URLSearchParams();
- for(const [k,v] of Object.entries(params))if(v)q.set(k,v);
- return q.size?`${base}?${q.toString()}`:base;
-}
-
 function formatDose(o:Record<string,unknown>):string{
  const parts:string[]=[];
  const fhir=o.fhir&&typeof o.fhir==="object"?o.fhir as Record<string,unknown>:null;
@@ -236,9 +225,11 @@ const INTERP_WORDS:Record<string,{en:string;fr:string}>={
 const interpWord=(code:string,lang:Lang)=>INTERP_WORDS[code.toUpperCase()]?.[lang]??stateLabel(code,lang);
 
 export default function ConsultationOverview({
- patientId,encounterId,locale,onWriteNote
+ patientId,encounterId,locale,onWriteNote,triageSummary
 }:{
  patientId:string;encounterId:string;locale:Lang;onWriteNote?:()=>void;
+ /** What triage recorded for this visit (reason, assessment, addenda, vitals), shown at the top of the vitals tab. */
+ triageSummary?:ReactNode;
 }){
  const t=T[locale];
  const staff=useStaffNames();
@@ -283,12 +274,11 @@ export default function ConsultationOverview({
  const [apptStatus,setApptStatus]=useState<ReadStatus>("loading");
  const [appointments,setAppointments]=useState<AppointmentRow[]>([]);
 
- const handoffContext=useCallback((includeAllergy=false,triggerWriteNote=false)=>{
-  setEncounterContext({patient:patientId,encounter:encounterId});
-  setPatientHandoff(patientId);
+ // The patient and the visit travel to the next screen in memory (PatientTaskLink); the note editor link also tells the chart a note is being written.
+ const carryExtras=useCallback((includeAllergy=false,triggerWriteNote=false)=>{
   if(includeAllergy)setAllergyContext({patient:patientId});
   if(triggerWriteNote)onWriteNote?.();
- },[patientId,encounterId,onWriteNote]);
+ },[patientId,onWriteNote]);
 
  useEffect(()=>{
   if(!uuid.test(patientId)||!uuid.test(encounterId))return;
@@ -555,9 +545,9 @@ export default function ConsultationOverview({
 
  const activeDx=useMemo(()=>diagnoses.filter(d=>d.status.toUpperCase()==="ACTIVE"),[diagnoses]);
  const steps=useMemo(()=>STEPS.map(([key,screen,Icon,label])=>{
-  const href=safeHref(screen,{patientId,encounterId});
-  return href?{key,Icon,label,href}:null;
- }).filter((a):a is NonNullable<typeof a>=>a!==null),[patientId,encounterId]);
+  const href=patientTaskHref(screen);
+  return href?{key,screen,Icon,label}:null;
+ }).filter((a):a is NonNullable<typeof a>=>a!==null),[]);
  const INLINE_DRAWER_KEYS:Partial<Record<string,DrawerKind>>={note:"note",dx:"dx",rx:"rx",lab:"lab",img:"img"};
  const identity=identities[patientId];
  const drawerPatient:DrawerPatient=useMemo(()=>({
@@ -613,18 +603,19 @@ export default function ConsultationOverview({
 
   {steps.length>0&&<nav className="cvw-steps cvw-noprint" aria-label={t.steps}>
    <h3 className="cvw-h">{t.steps}</h3>
-   <ol className="cvw-actions">{steps.map(({key,Icon,label,href})=>{
+   <ol className="cvw-actions">{steps.map(({key,screen,Icon,label})=>{
     const inlineKind=INLINE_DRAWER_KEYS[key];
     if(inlineKind){
      return <li key={key}><button type="button" data-open-drawer={inlineKind} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>setDrawer(inlineKind)}><Icon aria-hidden="true"/>{t[label]}</button></li>;
     }
-    return <li key={key}><Link href={href} className="cvw-secondary" onClick={()=>handoffContext(key==="allergy",key==="note")}><Icon aria-hidden="true"/>{t[label]}</Link></li>;
+    return <li key={key}><PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(key==="allergy",key==="note")}><Icon aria-hidden="true"/>{t[label]}</PatientTaskLink></li>;
    })}</ol>
   </nav>}
 
   <TabList tabs={tabItems} active={activeTab} onChange={key=>setActiveTab(key as TabKey)} label={t.tabsLabel} idPrefix="chart" className="cvw-tabs"/>
 
   <TabPanel idPrefix="chart" tabKey="vitals" active={activeTab==="vitals"} className="cvw-panel">
+   {triageSummary}
    <h3 className="cvw-h"><HeartPulse aria-hidden="true"/>{t.vitals}</h3>
    {tiles.length===0?(done?nothing(t.noVitals):notReady("loading")):
     <ul className="cvw-tiles">{tiles.map(({def,found})=>{
@@ -662,14 +653,14 @@ export default function ConsultationOverview({
     {notes===null?notReady(done?"unavailable":"loading"):notes.length===0?nothing(t.noNotes):
      <ul className="cvw-notes">{notes.map(n=>{
       const reader=openNotes[n.id];
-      const editorHref=safeHref(n.status==="DRAFT"?"M05-S02":"M05-S04",{patientId,encounterId,noteId:n.id});
+      const editorScreen=n.status==="DRAFT"?"M05-S02":"M05-S04";
       return <li key={n.id} className="cvw-note-card">
        <div className="cvw-note-row">
         <span className="cvw-note-title">{n.confidential&&<Lock aria-label={t.confidential}/>}{n.title||"—"}</span>
         <div className="cvw-note-controls">
          <Badge>{stateLabel(n.status,locale)}</Badge>
          <button type="button" className="button-secondary" aria-expanded={Boolean(reader)} onClick={()=>void toggleNote(n.id)}><FileText aria-hidden="true"/>{reader?t.hideNote:t.readNote}</button>
-         {editorHref&&<Link href={editorHref} className="cvw-secondary cvw-noprint" onClick={()=>handoffContext(false,n.status==="DRAFT")}><FilePlus2 aria-hidden="true"/>{t.openEditor}</Link>}
+         <PatientTaskLink screen={editorScreen} patient={patientId} encounter={encounterId} note={n.id} className="cvw-secondary cvw-noprint"><FilePlus2 aria-hidden="true"/>{t.openEditor}</PatientTaskLink>
         </div>
        </div>
        {reader==="loading"&&<StateMessage kind="loading" message={t.noteLoading}/>}
@@ -693,7 +684,6 @@ export default function ConsultationOverview({
      <tbody>{medOrders.map(o=>{
       const history=dispenses[o.orderId];
       const latestD=history?.[0];
-      const orderHref=safeHref("M08-S05",{patientId,order:o.orderId});
       return <tr key={o.orderId}>
        <td><strong>{o.medication}</strong></td>
        <td>{o.doseLine}</td>
@@ -704,7 +694,7 @@ export default function ConsultationOverview({
        </span></td>
        <td>{latestD?<Badge>{stateLabel(latestD.status,locale)}</Badge>:<span className="cvw-muted">{history===undefined?t.detailNotLoaded:history===null?t.detailsUnavailable:t.noDispense}</span>}</td>
        <td>{latestD?.handedOverAt?<span>{t.handedOver}: {latestD.handedOverQuantity??latestD.quantity} {latestD.handedOverUnit??latestD.unit} · {showTime(latestD.handedOverAt)}</span>:"—"}</td>
-       <td>{orderHref&&<Link href={orderHref} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openOrder}</Link>}</td>
+       <td><PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openOrder}</PatientTaskLink></td>
       </tr>;})}</tbody>
     </table></div>}
   </TabPanel>
@@ -716,7 +706,6 @@ export default function ConsultationOverview({
      <div className="cvw-cards">{labOrders.map(ord=>{
       const stageIdx=labStageIndex(ord.status);
       const resList=labResults[ord.orderId];
-      const reportHref=safeHref("M11-S09",{patientId,order:ord.orderId});
       return <article key={ord.orderId} className="cvw-card">
        <div className="cvw-card-head">
         <div>
@@ -727,7 +716,7 @@ export default function ConsultationOverview({
          <Badge>{visitLabel(ord.encounter)}</Badge>
          {ord.requestedAt&&<span className="cvw-muted">{showTime(ord.requestedAt)}</span>}
          <Badge>{stateLabel(ord.status,locale)}</Badge>
-         {reportHref&&<Link href={reportHref} className="cvw-secondary cvw-noprint"><FileText aria-hidden="true"/>{t.viewReport}</Link>}
+         <PatientTaskLink screen="M11-S09" patient={patientId} encounter={encounterId} order={ord.orderId} className="cvw-secondary cvw-noprint"><FileText aria-hidden="true"/>{t.viewReport}</PatientTaskLink>
         </div>
        </div>
        <ol className="cvw-stepper" aria-label={t.colOrderStep}>

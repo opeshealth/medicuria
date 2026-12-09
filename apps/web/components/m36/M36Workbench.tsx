@@ -3,7 +3,7 @@ import {uuidV4} from "../../lib/uuid";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {Badge,Button,FacilityDateTimeInput,Field as KitField,FormActions,FormError,FormSection,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
+import {Badge,Button,FacilityDateTimeInput,Field as KitField,FormActions,FormError,FormSection,InFrontDisclosure,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {PatientPicker,usePatientIdentities} from "../shared-pickers/pickers";
 import {personName,statusTone,word} from "../integrations/labels";
 import {useStaffNames} from "../notes/use-staff-names";
@@ -253,6 +253,7 @@ function Enrolment({t,lang}:Shared){
  const [modelId,setModelId]=useState("");const [serial,setSerial]=useState("");const [loc,setLoc]=useState("");
  const [fw,setFw]=useState("");const [cred,setCred]=useState("");
  const [devId,setDevId]=useState("");const [src,setSrc]=useState("");const [obs,setObs]=useState("");const [unit,setUnit]=useState("");
+ const [mapSaved,setMapSaved]=useState(0);
  const maps=useList(devId&&uuid.test(devId)?"devices/"+devId+"/mappings":null);
  const r=useRunner(t,lang,()=>Promise.all([models.reload(),devs.reload(),maps.reload()]));
  const approved=models.rows.filter(m=>m.decision==="APPROVED");
@@ -294,13 +295,15 @@ function Enrolment({t,lang}:Shared){
        <Decision key="a" row={m} route={"mappings/"+m.mapping_id+"/decision"} name={str(m.source_code)+" → "+str(m.observation_code)} r={r} t={t}/>]}/></Gate>}
    </div></Gate>
   </Panel>
-  {devId&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+  {devId&&<InFrontDisclosure label={t.proposeMapping} icon={Send} variant="primary" title={t.proposeMapping} description={deviceName(devs.rows,devId)} lang={lang} busy={r.busy} closeSignal={mapSaved}>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(!ref.test(src)||!ref.test(obs)||!unitRe.test(unit)){r.setNotice(t.invalid);return;}
-   void r.run("devices/"+devId+"/mappings",{sourceCode:src,observationCode:obs,unit});}}>
+   void r.run("devices/"+devId+"/mappings",{sourceCode:src,observationCode:obs,unit}).then(ok=>{if(ok)setMapSaved(n=>n+1);});}}>
    <FormSection legend={t.proposeMapping+" · "+deviceName(devs.rows,devId)} columns={2}><Field lang={lang} label={t.source} value={src} onChange={setSrc} required/>
     <Field lang={lang} label={t.observation} value={obs} onChange={setObs} required/>
     <Field lang={lang} label={t.unit} value={unit} onChange={setUnit} required/></FormSection>
-   <FormActions primary={t.proposeMapping} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>}
+   {r.feedback}
+   <FormActions primary={t.proposeMapping} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></InFrontDisclosure>}
   {r.feedback}
   {r.dialog}
  </>;

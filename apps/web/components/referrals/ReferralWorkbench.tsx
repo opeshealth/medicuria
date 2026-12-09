@@ -19,15 +19,15 @@ import {browserReferralIntents,type PendingIntent} from "../../lib/referrals/int
 import styles from "./referral-workspace.module.css";
 import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,Panel,PanelAction,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import type {Column,TabItem,Tone} from "../dashboards/kit";
-import {PatientPicker,EncounterPicker,NotePicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {EncounterPicker,NotePicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {REFERRAL_REASONS,DOCUMENT_KIND_LABELS,TRANSPORT_MODES,isReferralReason,referralReasonLabel} from "../../lib/referrals/reason-codes";
 import {DOCUMENT_KINDS} from "../../lib/referrals/summary-digest.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as schedulingApi,type Row as AppointmentRow} from "../../lib/scheduling/client";
 import {EvidenceProofPicker} from "./EvidenceProofPicker";
-import {takeEncounterContext} from "../encounters/encounter-context";
-import {takePatientHandoff} from "../encounters/patient-handoff";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
+import {PatientContextBar} from "../encounters/PatientContext";
 /** M16 referrals: prepare (S02) -> authorize and send -> receiving decision (S03) -> handover (S04) -> attendance and closure (S05); S01 is the worklist of all of them.
  * The list loads when the screen opens and refreshes itself. A referral opened on one screen is carried to its next step with its patient. */
 export type Screen="M16-S01"|"M16-S02"|"M16-S03"|"M16-S04"|"M16-S05";
@@ -70,7 +70,7 @@ const dictionary={
   linked:"Linked",none:"None",appointmentsFail:"The appointment list could not be read.",escReason:"Escalation reason code",closureProof:"Attendance proof",
   tabToSend:"To send",tabWaiting:"Awaiting reply",tabReturned:"Refused",tabAccepted:"Accepted",tabFollowup:"In follow-up",tabClosed:"Closed",
   viewNew:"New referral",viewList:"Referrals in progress",nextStep:"Continue",close2:"Close",print:"Print referral letter",printLetter:"Print the referral letter as sent",
-  confirmBody:"{action}: {patient}, {reason}. Do you confirm?"},
+  confirmBody:"{action}: {patient}, {reason}. Do you confirm?",consentOtherPatient:"This consent belongs to another patient. Choose the consent of the patient shown above, or change patient."},
  fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement…",all:"Toutes",subject:"Patient",recipient:"Établissement receveur",
   reason:"Motif de référence",summary:"Résumé médical signé",
   consent:"Consentement du patient",proof:"Preuve de réception ou de transfert",
@@ -106,7 +106,7 @@ const dictionary={
   linked:"Lié",none:"Aucun",appointmentsFail:"La liste des rendez-vous n'a pas pu être lue.",escReason:"Code du motif d'escalade",closureProof:"Preuve de présence",
   tabToSend:"À envoyer",tabWaiting:"En attente de réponse",tabReturned:"Refusées",tabAccepted:"Acceptées",tabFollowup:"En suivi",tabClosed:"Closes",
   viewNew:"Nouvelle référence",viewList:"Références en cours",nextStep:"Continuer",close2:"Fermer",print:"Imprimer la lettre de référence",printLetter:"Imprimer la lettre de référence envoyée",
-  confirmBody:"{action} : {patient}, {reason}. Confirmez-vous ?"}
+  confirmBody:"{action} : {patient}, {reason}. Confirmez-vous ?",consentOtherPatient:"Ce consentement concerne un autre patient. Choisissez le consentement du patient affiché ci-dessus, ou changez de patient."}
 } as const;
 type Form={patientRef:string;recipientFacility:string;reasonCode:string;summaryEncounter:string;summaryNote:string;adviceEncounter:string;
  consentProofId:string;transitionProofId:string;withdrawReason:string;encounterRef:string;appointmentRef:string;escReason:string;escLevel:string;
@@ -158,6 +158,8 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  const [errors,setErrors]=useState<Partial<Record<keyof Form,string>>>({});
  const [appointments,setAppointments]=useState<AppointmentRow[]|null>(null),[appointmentsFailed,setAppointmentsFailed]=useState(false);
  const change=(key:keyof Form)=>(value:string)=>{setErrors(x=>({...x,[key]:undefined}));setForm(s=>({...s,[key]:value}));};
+ /** The patient of the consent proof last chosen; must match the referral's patient. */
+ const consentPatient=useRef("");
  /** Marks the unusable fields and reports whether the command may be sent. The service stays authoritative. */
  const check=(found:[keyof Form,boolean,string?][])=>{
   const bad=found.filter(([,ok])=>!ok);
@@ -207,16 +209,10 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>{
   const fresh=takeCarried();if(fresh)arriving.current=fresh;
-  const q=new URLSearchParams(location.search);
-  const qp=(k:string)=>{const raw=q.get(k)?.trim().toLowerCase()??"";return uuid.test(raw)?raw:null;};
-  const up=qp("patientId"),ue=qp("encounterId");
-  if(q.has("patientId")||q.has("encounterId"))window.history.replaceState(window.history.state,"",location.pathname);
-  const enc=takeEncounterContext();
-  const pat=!enc&&!up?takePatientHandoff():null;
-  const patientRef=enc?.patient??up??pat;
-  const encounterRef=enc?.encounter??ue;
-  if(screen==="M16-S02"&&(patientRef||encounterRef)){
-   setForm(s=>({...s,...(patientRef?{patientRef}:{}),...(encounterRef?{encounterRef}:{})}));
+  // The shared patient context: a patient opened elsewhere is referred at once, never searched for again. The visit also starts the summary.
+  const handed=takeActivePatient();
+  if(screen==="M16-S02"&&handed){
+   setForm(s=>({...s,patientRef:handed.patient,...(handed.encounter?{encounterRef:handed.encounter,summaryEncounter:handed.encounter}:{})}));
   }
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
@@ -280,14 +276,15 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  const create=()=>{
   const deadline=new Date(form.responseDeadline);
   const documents=attachmentRows(form.attachments);
-  if(!check([["patientRef",uuid.test(form.patientRef)],["recipientFacility",uuid.test(form.recipientFacility),t.recipientPick],
+  if(!check([["patientRef",uuid.test(form.patientRef)],["recipientFacility",uuid.test(form.recipientFacility),t.recipientPick],["consentProofId",!consentPatient.current||consentPatient.current===form.patientRef,t.consentOtherPatient],
    ["reasonCode",isReferralReason(form.reasonCode),t.chooseReason],["summaryNote",uuid.test(form.summaryEncounter)&&uuid.test(form.summaryNote)],["consentProofId",uuid.test(form.consentProofId)],
    ["responseDeadline",!Number.isNaN(deadline.getTime())&&deadline.getTime()>Date.now(),t.badDate],
    ["attachments",documents.every(x=>uuid.test(x.encounterId)&&uuid.test(x.noteId)&&DOCUMENT_KINDS.includes(x.kindCode)),t.invalid]]))return;
-  void run("create",{patientRef:form.patientRef,recipientFacility:form.recipientFacility,
+  // Wrong-patient check: the dialog names the patient the referral is prepared for.
+  void ask({title:t.create,message:fill(t.confirmBody,{action:t.create,patient:who(form.patientRef),reason:reasonText(form.reasonCode)}),confirmLabel:t.create,tone:"primary"}).then(ok=>{if(ok)void run("create",{patientRef:form.patientRef,recipientFacility:form.recipientFacility,
    reasonCode:form.reasonCode,consentProofId:form.consentProofId,
    summary:{encounterId:form.summaryEncounter,noteId:form.summaryNote},
-   urgency:form.urgency,responseDeadline:deadline.toISOString(),documents});
+   urgency:form.urgency,responseDeadline:deadline.toISOString(),documents});});
  };
  const action=async(name:string,label:string,external=false,danger=false)=>{
   if(!selected){setNotice(t.noSelection);return;}
@@ -391,12 +388,17 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&view==="new"&&screen==="M16-S02"&&<TabPanel idPrefix="rf-view" tabKey="new" active>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();create();}}>
     <RequiredNote lang={lang}/>
-    {uuid.test(form.patientRef)&&<PatientBanner name={who(form.patientRef)} allergy={allergy} lang={lang}/>}
+    <div><PatientContextBar idPrefix="rf" lang={lang} patient={form.patientRef} encounter="" visitRequired={false} disabled={busy}
+      onChange={next=>{consentPatient.current="";setForm(s=>({...s,patientRef:next.patient,consentProofId:"",recipientFacility:"",summaryEncounter:"",summaryNote:"",encounterRef:""}));setErrors({});}}/>
+     {errors.patientRef&&<span className="field-error" role="alert">{errors.patientRef}</span>}</div>
     <FormSection legend={t.subject} columns={2}>
+     {/* The consent list shows only the chosen patient's consents; a consent of another patient never replaces the patient. */}
      <EvidenceProofPicker label={t.consent} lang={lang} kind="PATIENT_CONSENT" referralId={null} required value={form.consentProofId} error={errors.consentProofId}
-      onChange={(proofId,proof)=>{change("consentProofId")(proofId);if(proof){change("patientRef")(proof.patientRef);change("recipientFacility")(proof.recipientFacility);}}}/>
-     <div><PatientPicker id="rf-patient" lang={lang} value={form.patientRef} onChange={change("patientRef")}/>
-      {errors.patientRef&&<span className="field-error" role="alert">{errors.patientRef}</span>}</div>
+      patient={uuid.test(form.patientRef)?form.patientRef:undefined}
+      onChange={(proofId,proof)=>{
+       if(proof&&uuid.test(form.patientRef)&&proof.patientRef.toLowerCase()!==form.patientRef.toLowerCase()){consentPatient.current=proof.patientRef.toLowerCase();change("consentProofId")("");setErrors(x=>({...x,consentProofId:t.consentOtherPatient}));return;}
+       consentPatient.current=proof?proof.patientRef.toLowerCase():"";
+       change("consentProofId")(proofId);if(proof){if(!uuid.test(form.patientRef))change("patientRef")(proof.patientRef);change("recipientFacility")(proof.recipientFacility);}}}/>
      <Field label={t.recipient} lang={lang} required error={errors.recipientFacility}><output aria-live="polite">{uuid.test(form.recipientFacility)?t.recipientFromConsent:t.recipientPick}</output></Field>
     </FormSection>
     <FormSection legend={t.request} columns={2}>

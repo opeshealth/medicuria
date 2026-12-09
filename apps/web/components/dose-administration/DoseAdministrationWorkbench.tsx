@@ -1,7 +1,6 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
 import {Activity,AlertTriangle,ClipboardList,FileText,ChevronRight,ClipboardCheck,List,Printer,RefreshCw,Save,ScanBarcode,Send,UserCheck} from "lucide-react";
-import Link from "next/link";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -13,9 +12,10 @@ import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,Requir
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {PatientPicker} from "../shared-pickers/pickers";
-import {isEncounterNavigation,setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
-import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
-import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
+import {setEncounterContext} from "../encounters/encounter-context";
+import {setPatientHandoff} from "../encounters/patient-handoff";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {handOff,takeContext} from "../../lib/dose-administration/task-context";
 import {uuid} from "../../lib/clinical-bff";
@@ -78,6 +78,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const staffName=(ref:unknown)=>staff.find(typeof ref==="string"?ref:null)?.displayName??t("staffUnknown");
  const [bcmaWristband,setBcmaWristband]=useState(""),[bcmaMedCode,setBcmaMedCode]=useState("");
  const [encounterId,setEncounterId]=useState("");
+ const [changingPatient,setChangingPatient]=useState(false);
  const [workQuery,setWorkQuery]=useState(""),[overdueOnly,setOverdueOnly]=useState(false);
  const changeLang=(l:Lang)=>{setLang(l);};
  const [work,setWork]=useState<Worklist|null>(null),[workFail,setWorkFail]=useState<{status:number;code:string}|null>(null),[reading,setReading]=useState(false),[workStale,setWorkStale]=useState(false);
@@ -163,20 +164,16 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   if(r.ok&&Array.isArray(r.data.items))setCorrW({state:"ok",items:r.data.items});else setCorrW({state:"failed",items:[]});
  }
  /** Another patient or dose: nothing entered for the previous one travels with the new one. */
- const choosePatient=(patient:string)=>{if(!patient){marEpoch.current++;marAbort.current?.abort();setBusy(false);}if(patient.toLowerCase()!==f.patient.toLowerCase())setEncounterId("");setF({...EMPTY,patient});setMar(null);setMarFail(null);setHist(null);setWitnessInfo(null);setCheckW({state:"idle",data:null});setCorrW({state:"idle",items:[]});setNotice("");setError("");if(patient)void loadMar(patient);};
+ const choosePatient=(patient:string)=>{if(patient)setChangingPatient(false);if(!patient){marEpoch.current++;marAbort.current?.abort();setBusy(false);}if(patient.toLowerCase()!==f.patient.toLowerCase())setEncounterId("");setF({...EMPTY,patient});setMar(null);setMarFail(null);setHist(null);setWitnessInfo(null);setCheckW({state:"idle",data:null});setCorrW({state:"idle",items:[]});setNotice("");setError("");if(patient)void loadMar(patient);};
  const splitCoded=(v:string|null|undefined):[string,string]=>v&&v.includes(" | ")?[v.slice(0,v.indexOf(" | ")),v.slice(v.indexOf(" | ")+3)]:["",v??""];
  const chooseDose=(doseId:string)=>{const d=mar?.doses.find(x=>x.doseId===doseId);const [ms,mc]=splitCoded(d?.medication);const [us,uc]=splitCoded(d?.unit);const [rs,rc]=splitCoded(d?.route);setF(x=>({...EMPTY,patient:x.patient,dose:doseId,orderVersion:d?String(d.orderVersion):"",medSystem:ms,medCode:mc,doseValue:d?.doseValue??"",unitSystem:us,unitCode:uc,routeSystem:rs,routeCode:rc}));setHist(null);setWitnessInfo(null);setCheckW({state:"idle",data:null});setCorrW({state:"idle",items:[]});};
  const carry=()=>{handOff({patient:f.patient,dose:f.dose,orderVersion:f.orderVersion,checkId:f.checkId,safetyRev:f.safetyRev});if(f.patient&&encounterId)setEncounterContext({patient:f.patient,encounter:encounterId});else if(f.patient)setPatientHandoff(f.patient);};
  useEffect(()=>{
-  const q=new URLSearchParams(location.search);
-  const qPatient=q.get("patientId")??q.get("patient")??undefined;
-  const qEncounter=q.get("encounterId")??q.get("encounter")??undefined;
-  if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("encounter"))history.replaceState(history.state,"",location.pathname);
-  const encCtx=takeEncounterContext();
-  const handoffPat=takePatientHandoff();
+  // The M09 task hand-over (dose, check) wins; otherwise the shared in-memory patient hand-over, which also honours and cleans an older address.
   const taskCtx=takeContext();
-  const pat=taskCtx?.patient??(qPatient&&uuid.test(qPatient)?qPatient.toLowerCase():undefined)??encCtx?.patient??handoffPat??undefined;
-  const enc=(qEncounter&&uuid.test(qEncounter)?qEncounter.toLowerCase():undefined)??encCtx?.encounter??"";
+  const handed=takeActivePatient(taskCtx?.patient?{patient:taskCtx.patient}:undefined);
+  const pat=handed?.patient||undefined;
+  const enc=handed?.encounter||"";
   if(enc)setEncounterId(enc);
   if(pat){setF(x=>({...x,patient:pat,dose:taskCtx?.dose??"",orderVersion:taskCtx?.orderVersion??"",checkId:taskCtx?.checkId??"",safetyRev:taskCtx?.safetyRev??""}));void loadMar(pat);}
   if(screen==="M09-S01")void loadWork();
@@ -291,8 +288,12 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   :!checkW.data.witnessRequired?<p role="status">{t("witnessNotNeeded")}</p>
   :checkW.data.attestation?<p role="status">{t("witnessGot")}: {staffName(checkW.data.attestation.witnessId)} · <time dateTime={checkW.data.attestation.attestedAt}>{when(checkW.data.attestation.attestedAt)}</time></p>
   :<StateMessage kind="unavailable" message={t("witnessWaiting")} action={<button className="button button-secondary" type="button" onClick={()=>void loadCheckWitness()}><RefreshCw aria-hidden="true"/>{t("checkAgain")}</button>}/>}</div>:null;
+ /** A patient already chosen is shown in the banner, not asked for again; "Change patient" opens the search. */
+ const patientChoice=uuid.test(f.patient)&&!changingPatient
+  ?<button className="button button-secondary" type="button" disabled={busy} onClick={()=>setChangingPatient(true)}><RefreshCw aria-hidden="true"/>{t("changePatient")}</button>
+  :<fieldset className={marCss.bare} disabled={busy}><PatientPicker id="m09-pat" value={f.patient} onChange={id=>{if(id)setChangingPatient(false);choosePatient(id);}} lang={lang} label={t("patient")}/></fieldset>;
  const picker=<FormSection legend={t("whoWhich")} columns={2}>
-  <div className="field-wide"><fieldset className={marCss.bare} disabled={busy}><PatientPicker id="m09-pat" value={f.patient} onChange={choosePatient} lang={lang} label={t("patient")}/></fieldset></div>
+  <div className="field-wide">{patientChoice}</div>
   <Field label={t("dose")} lang={lang} required wide hint={!f.patient?t("pickPatient"):mar&&!mar.doses.length?t("noDoses"):undefined}>
    <select id="m09-dose" value={f.dose} onChange={e=>chooseDose(e.target.value)}><option value="">{t("select")}</option>{f.dose&&!selected&&<option value={f.dose}>{t("doseChosen")}</option>}{(mar?.doses??[]).map(d=><option key={d.doseId} value={d.doseId}>{doseLabel(d)}</option>)}</select></Field>
   {f.patient&&!mar&&<div className="field-wide">{busy||!marFail?<StateMessage kind="loading" message={t("loading")}/>:<StateMessage kind="error" message={t("marFailed")} action={<button className="button button-secondary" type="button" onClick={()=>void loadMar()}><RefreshCw aria-hidden="true"/>{t("retry")}</button>}/>}</div>}
@@ -320,20 +321,9 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   given:mar.doses.filter(d=>d.status==="ADMINISTERED").length,
   held:mar.doses.filter(d=>d.status==="HELD"||d.status==="REFUSED"||d.status==="OMITTED").length,
  }:null;
- const patientLink=(target:string,label:ReactNode)=>{
-  const q=new URLSearchParams();
-  if(f.patient&&uuid.test(f.patient))q.set("patientId",f.patient.toLowerCase());
-  if(encounterId&&uuid.test(encounterId))q.set("encounterId",encounterId.toLowerCase());
-  const href=q.size?`${screenPath(target)}?${q.toString()}`:screenPath(target);
-  return <Link key={target} href={href} className="button button-secondary" onClick={e=>{
-   if(!isEncounterNavigation(e)||!f.patient||!uuid.test(f.patient))return;
-   setPatientHandoff(f.patient);
-   if(encounterId&&uuid.test(encounterId)){
-    setEncounterContext({patient:f.patient,encounter:encounterId});
-    if(target==="M06-S01")handoffToObservationCapture({patient:f.patient,encounter:encounterId});
-   }
-  }}>{label}</Link>;
- };
+ /** This patient's work on another screen: the patient and the visit travel in memory, the address carries the screen only. */
+ const patientLink=(target:string,label:ReactNode)=>
+  <PatientTaskLink key={target} screen={target} patient={f.patient} encounter={uuid.test(encounterId)?encounterId:null} className="button button-secondary">{label}</PatientTaskLink>;
  const allergyWarning=allergyStatus.status==="present"?<div role="alert" className={marCss.allergyAlert}>
   <AlertTriangle aria-hidden="true"/>
   <span>{t("allergyAlert")}{allergyStatus.summary?` (${allergyStatus.summary})`:""}</span>
@@ -367,7 +357,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
    </section>
    {witnessQueue}
    <section className={styles.panel} aria-labelledby="m09-mar"><h2 id="m09-mar">{t("marHeading")}</h2>
-    <fieldset className={marCss.bare} disabled={busy}><PatientPicker id="m09-pat" value={f.patient} onChange={choosePatient} lang={lang} label={t("patient")}/></fieldset>
+    {patientChoice}
     {f.patient&&!mar&&(busy||!marFail?<StateMessage kind="loading" message={t("loading")}/>:<StateMessage kind="error" message={t("marFailed")} action={<button className="button button-secondary" type="button" onClick={()=>void loadMar()}><RefreshCw aria-hidden="true"/>{t("retry")}</button>}/>)}
     {mar&&<>
      {allergyWarning}

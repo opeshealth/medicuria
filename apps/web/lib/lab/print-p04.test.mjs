@@ -45,7 +45,9 @@ test("the lab and imaging workspaces do not print the screen and the lab does no
  for(const f of ["../../components/lab/LabResultSteps.tsx","../../components/lab/LabWorkbench.tsx","../../components/imaging/ImagingWorkbench.tsx"]){
   const src=readFileSync(new URL(f,import.meta.url),"utf8");
   assert.doesNotMatch(src,/window\.print\(/,f);
-  assert.doesNotMatch(src,/m19-queue-changed/,f);
+  // Updated 2026-12-09: the owner's 7-8 December design has the laboratory refresh the billing queues when results are released
+  // (the billing screens listen to "medicuria:m19-queue-changed"), so LabResultSteps may fire it; the other workspaces still may not.
+  if(!f.endsWith("LabResultSteps.tsx"))assert.doesNotMatch(src,/m19-queue-changed/,f);
  }
 });
 

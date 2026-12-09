@@ -1,10 +1,10 @@
 "use client";
-import {ArrowRight,Link2,RefreshCw,Save,Send} from "lucide-react";
+import {ArrowRight,FilePlus2,Link2,RefreshCw,Save,Send} from "lucide-react";
 import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
-import {StateMessage} from "../dashboards/kit";
+import {InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
 import type {MalSlug} from "../../lib/programmes/pages";
 import {Badge,Decide,Loaded,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
@@ -46,11 +46,11 @@ export function CodeLists({c,programme,purpose,pairs}:{c:Ctx;programme:"MAL"|"UH
    cols={[["revision","Revision","Révision"],["status","Status","Statut"],["codes","Codes","Codes"],["approvalRef","Approval","Approbation"],["createdAt","Created","Créé"]]}
    action={x=>x.status==="DRAFT"?<Decide c={c} path={`code-lists/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>:null}/>
    :<div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{L(c,"No approved list. Nothing is accepted for this use.","Aucune liste approuvée. Rien n'est accepté pour cet usage.")}</div>;}}</Loaded>
-  <details><summary>{c.w("newDraft")}</summary><div className={styles.formGrid}>
+  <InFrontDisclosure label={c.w("newDraft")} icon={FilePlus2} title={c.w("newDraft")} lang={c.lang} busy={cmd.busy} saved={cmd.ok}><div className={styles.formGrid}>
    <Text id={"cl-codes-"+purpose} label={c.w(pairs?"crosswalk":"codes")} value={f.codes??""} set={v=>setF({...f,codes:v})} area/>
    <Text id={"cl-ref-"+purpose} label={c.w("approvalRef")} value={f.ref??""} set={v=>setF({...f,ref:v})}/>
    <Text id={"cl-reason-"+purpose} label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("code-lists",{programme,purpose,codes:lines(f.codes??""),approvalRef:f.ref,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("code-lists",{programme,purpose,codes:lines(f.codes??""),approvalRef:f.ref,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</InFrontDisclosure>
  </section>;
 }
 

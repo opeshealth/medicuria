@@ -5,7 +5,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
-import {StateMessage} from "../dashboards/kit";
+import {InFrontDialog,InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
@@ -34,13 +34,13 @@ function Conditions({c}:{c:Ctx}){
   <Loaded c={c} r={r} reload={reload}>{d=>d.items.length?<Table c={c} rows={d.items} cols={[["code","Code","Code"],["revision","Revision","Révision"],["status","Status","Statut"],["labelEn","Name (EN)","Nom (EN)"],["labelFr","Name (FR)","Nom (FR)"],["classifications","Classifications","Classifications"],["notifyWithinHours","Notify within (h)","Notifier sous (h)"],["programmes","Programmes","Programmes"]]}
    action={x=>x.status==="DRAFT"?<Decide c={c} path={`sur/conditions/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>:null}/>
    :<StateMessage kind="empty" message={c.w("noCondition")}/>}</Loaded>
-  <details><summary>{c.w("newDraft")}</summary><div className={styles.formGrid}>
+  <InFrontDisclosure label={c.w("newDraft")} icon={FilePlus2} title={c.w("newDraft")} lang={c.lang} busy={cmd.busy} saved={cmd.ok}><div className={styles.formGrid}>
    {([["code","Condition code","Code de l'affection"],["labelEn","Name in English","Nom en anglais"],["labelFr","Name in French","Nom en français"],["definitionVersion","Approved definition version","Version de la définition approuvée"],
      ["approvalRef","Approval reference","Référence d'approbation"],["hours","Notify within, hours (1 to 720)","Notifier sous, heures (1 à 720)"],["classes","Classification codes, one per line","Codes de classification, un par ligne"],["programmes","Programmes, one per line (for example MAL)","Programmes, un par ligne (par exemple MAL)"]] as const)
     .map(([k,en,fr])=><Text key={k} id={"c-"+k} label={L(c,en,fr)} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="classes"||k==="programmes"} type={k==="hours"?"number":"text"}/>)}
    <Text id="c-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
    <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("sur/conditions",{code:f.code,labelEn:f.labelEn,labelFr:f.labelFr,definitionVersion:f.definitionVersion,
-    classifications:lines(f.classes??""),notifyWithinHours:Number(f.hours),programmes:lines(f.programmes??""),approvalRef:f.approvalRef,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>
+    classifications:lines(f.classes??""),notifyWithinHours:Number(f.hours),programmes:lines(f.programmes??""),approvalRef:f.approvalRef,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</InFrontDisclosure>
  </section>;
 }
 
@@ -80,11 +80,11 @@ function CaseList({c,notify,programme,readOnly}:{c:Ctx;notify?:boolean;programme
     ["notifyDueAt","Notify by","Notifier avant"],["notifiedRevision","Notified revision","Révision notifiée"],["notificationState","Delivery","Envoi"]]}
     action={x=><><span>{x.notificationOverdue===true&&<Badge v={c.w("overdue")}/>}</span><button type="button" className="button-secondary" onClick={()=>setOpen(open===x.id?null:String(x.id))}><Eye aria-hidden="true"/>{c.w("details")}</button></>}/>
     <Pager c={c} p={d} set={setPage}/></>}</Loaded></section>
-  {open&&<CaseDetail key={open} c={c} id={open} notify={notify} readOnly={readOnly} after={reload}/>}</>;
+  <InFrontDialog open={open!==null} onClose={()=>setOpen(null)} title={c.w("details")} icon={Eye} size="wide" lang={c.lang} initialFocus="close">{open&&<CaseDetail key={open} c={c} id={open} notify={notify} readOnly={readOnly} after={reload}/>}</InFrontDialog></>;
 }
 function CaseDetail({c,id,notify,readOnly,after}:{c:Ctx;id:string;notify?:boolean;readOnly?:boolean;after:()=>void}){
  const {r,reload}=useData<Row>("sur/cases/"+id);const done=()=>{reload();after();};
- return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{k=><>
+ return <section><Loaded c={c} r={r} reload={reload}>{k=><>
   <h2>{s(k.episodeRef)} <Badge v={k.state}/></h2>
   <p>{c.w("condition")}: {s(k.conditionCode)} · {cellText(c.lang,k.classification)} · {L(c,"Onset","Début")}: {s(k.onsetDate)} · {L(c,"Reporting area","Zone de déclaration")}: {s(k.reportingArea)} · {c.w("revision")} {s(k.revision)}</p>
   {readOnly?null:notify?<NotifyForm c={c} k={k} after={done}/>:<ReviseForm c={c} k={k} after={done}/>}

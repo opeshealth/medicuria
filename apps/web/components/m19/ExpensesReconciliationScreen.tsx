@@ -2,7 +2,7 @@
 import {ArrowRight,Check,Clock,CreditCard,Landmark,Plus,Printer,Receipt} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {call,newKey} from "../../lib/m19/client";
+import {call} from "../../lib/m19/client";
 import type {Failure} from "../../lib/m19/client";
 import {decimalsFor} from "../../lib/m19/amount";
 import {minorToMajorInput} from "../../lib/m19/format";
@@ -260,7 +260,7 @@ export function ExpensesReconciliationScreen() {
     setBusy(true);
     setFailure(null);
     setSavedMsg("");
-    const r = await call<Row>("POST", path, {key: newKey(), body});
+    const r = await call<Row>("POST", path, {body});
     setBusy(false);
     if (!r.ok) {
       setFailure(r);
@@ -274,7 +274,7 @@ export function ExpensesReconciliationScreen() {
     if (busy) return;
     setBusy(true);
     setFailure(null);
-    const r = await call<PrintedDoc>("POST", `print/expenses/${encodeURIComponent(expenseId)}`, {key: newKey(), body: {}});
+    const r = await call<PrintedDoc>("POST", `print/expenses/${encodeURIComponent(expenseId)}`, {body: {}});
     setBusy(false);
     if (!r.ok) {
       setFailure(r);

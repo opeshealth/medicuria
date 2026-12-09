@@ -40,7 +40,6 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const [seeded,setSeeded]=useState(false),[phase,setPhase]=useState<Phase>("idle"),[stage,setStage]=useState(""),[attempt,setAttempt]=useState(0);
  const [noVisits,setNoVisits]=useState(false),[visitListKey,setVisitListKey]=useState(0);
  const opened=useRef("");
- const [triageOpen,setTriageOpen]=useState(false);
  const [unlinkedTicket,setUnlinkedTicket]=useState(""),[triage,setTriage]=useState<{patient:string;entry:string}|null>(null);
  useEffect(()=>{
   // Every one-use hand-over is consumed here, so an older one can never reach a later screen.
@@ -77,10 +76,9 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const sendNoteContext=useM05NavigationHandoff(chartReady?visit:null);
  return <section className={baseStyles.root+" "+workspace.root+" "+workspace.stack} lang={lang} data-real-screen-id={screen}>
   <header className={workspace.stack}><h1>{screenLabel(screen,lang)}</h1><p className="form-note">{t.intro}</p></header>
-  {seeded&&<PatientContextBar idPrefix="cw" lang={lang} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{if(visit.patient!==next.patient){setTriage(null);setTriageOpen(false);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
+  {seeded&&<PatientContextBar idPrefix="cw" lang={lang} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{if(visit.patient!==next.patient){setTriage(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}
-  {triage&&triage.patient===visit.patient&&<details className={workspace.context} onToggle={ev=>setTriageOpen(ev.currentTarget.open)}><summary>{lang==="fr"?"Évaluation de triage":"Triage assessment"}</summary>{triageOpen&&<QueueTriageRecord key={triage.entry} entryId={triage.entry} lang={lang}/>}</details>}
   <div data-visit-status={phase}>
    {phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
    {phase==="login"&&<StateMessage kind="login" message={t.login}/>}
@@ -90,7 +88,14 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   {chartReady&&<>
    <p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/></p>
    {stage==="PLANNED"&&<EncounterStatePanel embedded initialContext={visit} onCommandComplete={again}/>}
-   <ConsultationOverview patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}/>
+   <ConsultationOverview patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}
+    triageSummary={<section className={workspace.context} aria-labelledby="cw-triage-h" data-triage-summary>
+     <h3 id="cw-triage-h">{lang==="fr"?"Triage : motif, évaluation et constantes":"Triage: reason, assessment and vitals"}</h3>
+     {/* From the queue the ticket is in hand; from a list the visit's latest triaged ticket is read. No pre-consultation questionnaire exists. */}
+     {triage&&triage.patient===visit.patient
+      ?<QueueTriageRecord key={"e"+triage.entry} entryId={triage.entry} patientId={visit.patient} lang={lang}/>
+      :<QueueTriageRecord key={"v"+visit.encounter} encounterId={visit.encounter} patientId={visit.patient} lang={lang}/>}
+    </section>}/>
   </>}
  </section>;
 }

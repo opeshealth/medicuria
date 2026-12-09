@@ -1,25 +1,26 @@
 "use client";
-import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import Link from "next/link";
 import {Activity,ArrowLeftRight,ArrowRight,BedDouble,BellRing,Building2,ClipboardCheck,ClipboardList,Clock,FileText,HeartPulse,Info,LayoutGrid,List,ListChecks,Lock,MessagesSquare,Pill,Plus,RotateCcw,Search,ShieldAlert,TriangleAlert,Users} from "lucide-react";
-import {Badge,Meter,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
+import {Badge,Meter,Panel,PanelAction,PatientBanner,StatTile,StateMessage,TileList,WorklistTable,type AllergyState,type Column,type StateProps} from "../kit/index";
 import {calculateNews2} from "../kit/clinical-scores";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
-import {isEncounterNavigation,setEncounterContext} from "../../encounters/encounter-context";
-import {setPatientHandoff} from "../../encounters/patient-handoff";
+import {isEncounterNavigation} from "../../encounters/encounter-context";
+import {handOffActivePatient} from "../../../lib/patient-context/active-patient";
+import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {handOff as handOffDose} from "../../../lib/dose-administration/task-context";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
-import {handoffToObservationCapture,observationSessionBoundary} from "../../../lib/m05/observation-handoff";
+import {observationSessionBoundary} from "../../../lib/m05/observation-handoff";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
- MAX_ALLERGY_READS,NURSE_TEXT,PANEL_ROWS,SCREENS,SOURCES,adtToday,allergyUrl,boardUrl,buildBoard,dueText,hasRows,isChargeView,isToday,
+ MAX_ALLERGY_READS,NEEDS,NEED_TEXT,NURSE_TEXT,PANEL_ROWS,SCREENS,SOURCES,adtToday,attentionPatients,myPatients,needCounts,allergyUrl,boardUrl,buildBoard,criticalPatients,dueText,hasRows,isChargeView,isToday,pickMostUrgent,urgencyRank,
  mayRead,mergeTasks,needsAttention,openDutyAlerts,openObservationAlerts,parserFor,patientRef,readPhase,rosterUrl,rostersToday,screenRoute,
  quickActionKeys,readableParts,shiftsToday,sortDoses,sourcesFor,urgentFigures,urgentView,validId,wardFigures,wardTasksUrl,
- type Allergy,type BoardRow,type Dose,type DutyAlert,type Encounter,type Handover,type ObservationAlert,type Phase,type Read,
+ type Allergy,type AttentionPatient,type BoardRow,type ConsultEntry,type Dose,type MyPatient,type Need,type TriageWaiting,type DutyAlert,type Encounter,type Handover,type ObservationAlert,type Phase,type Read,
  type Roster,type Shift,type Task,type Throughput,type Ward,
 } from "../../../lib/dashboards/nurse.mjs";
 import styles from "./nurse.module.css";
@@ -38,7 +39,9 @@ const DEFAULT_BED_META:BedOperationalMeta={evs:"CLEAN",iso:"NONE",cohort:"ANY",a
 const WARD_KEY="medicuria.nurse.ward";
 const ALLERGY_PARALLEL=6;
 /** The lists that share the main card, in page order. */
-const TABS=["board","rounds","doses","obs","tasks","verify"] as const;
+const TABS=["board","mine","patients","rounds","doses","obs","tasks","verify"] as const;
+/** Menu entries "My patients" and "Patients" open these tabs (?view=my-patients / ?view=patients); the address carries no patient. */
+const VIEW_TABS:Record<string,Tab>={"my-patients":"mine","patients":"patients"};
 type Tab=typeof TABS[number];
 const MAR_SLOTS=[
  {id:"00",label:"00:00–05:59",en:"Night",fr:"Nuit",from:0,to:5},
@@ -186,27 +189,18 @@ const stateOf=(phase:Phase|undefined,t:T):StateProps=>{
 };
 function Go({screen,patientId,encounterId,taskId,handoverId,wardId,doseId,className,showArrow=true,children}:{screen:string;patientId?:string|null;encounterId?:string|null;taskId?:string|null;handoverId?:string|null;wardId?:string|null;doseId?:string|null;className?:string;showArrow?:boolean;children:ReactNode}){
  const base=screenRoute(screen);
+ // The patient and the visit travel in memory only (hand-over below), never in the address.
  const params=new URLSearchParams();
- if(patientId&&validId(patientId))params.set("patientId",patientId.toLowerCase());
- if(encounterId&&validId(encounterId))params.set("encounterId",encounterId.toLowerCase());
  if(taskId&&validId(taskId))params.set("taskId",taskId.toLowerCase());
  if(handoverId&&validId(handoverId))params.set("handoverId",handoverId.toLowerCase());
  if(wardId&&validId(wardId))params.set("ward",wardId.toLowerCase());
  const href=params.size?`${base}?${params.toString()}`:base;
  return <Link className={className??styles.rowLink} href={href} onClick={e=>{
-  if(isEncounterNavigation(e)){
-   if(patientId&&validId(patientId)&&doseId&&validId(doseId)){
-    handOffDose({patient:patientId.toLowerCase(),dose:doseId.toLowerCase()});
-   }
-   if(patientId&&encounterId&&validId(patientId)&&validId(encounterId)){
-    setEncounterContext({patient:patientId,encounter:encounterId});
-    setPatientHandoff(patientId);
-    if(screen===SCREENS.capture)handoffToObservationCapture({patient:patientId,encounter:encounterId});
-   }else if(patientId&&validId(patientId)){
-    setPatientHandoff(patientId);
-   }
-  }
+  // The shell's navigation intent runs first; the patient hand-over is written after it, so it is the one the next screen reads.
   workspaceNavigationIntent(e,base);
+  if(!isEncounterNavigation(e)||!patientId||!validId(patientId))return;
+  if(doseId&&validId(doseId))handOffDose({patient:patientId.toLowerCase(),dose:doseId.toLowerCase()});
+  handOffActivePatient({patient:patientId,encounter:encounterId&&validId(encounterId)?encounterId:null,target:screen});
  }}>{children}{showArrow&&<ArrowRight aria-hidden="true"/>}</Link>;
 }
 function OpenAll({screen,wardId,t}:{screen:string;wardId?:string|null;t:T}){
@@ -234,6 +228,14 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const t=NURSE_TEXT[lang] as T;
  const charge=isChargeView(workArea);
  const [tab,setTab]=useState<Tab>("board");
+ const [needFilter,setNeedFilter]=useState<"all"|Need>("all");
+ useEffect(()=>{
+  const view=new URLSearchParams(window.location.search).get("view");
+  if(view&&VIEW_TABS[view])setTab(VIEW_TABS[view]);
+  const follow=()=>{const v=new URLSearchParams(window.location.search).get("view");if(v&&VIEW_TABS[v])setTab(VIEW_TABS[v]);};
+  window.addEventListener("medicuria:navigation-change",follow);window.addEventListener("popstate",follow);
+  return()=>{window.removeEventListener("medicuria:navigation-change",follow);window.removeEventListener("popstate",follow);};
+ },[]);
  const [boardFilter,setBoardFilter]=useState<"all"|"occupied"|"attention"|"allergies"|"free">("all");
  const [boardQuery,setBoardQuery]=useState("");
  const [boardView,setBoardView]=useState<"cards"|"table">("cards");
@@ -283,8 +285,11 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   for(const v of verifyRows)if(v.patientId)set.add(v.patientId);
   for(const h of handovers)if(h.patientId)set.add(h.patientId);
   for(const e of encounters)if(e.patientId)set.add(e.patientId);
+  for(const q of rows<ConsultEntry>("consultQueue"))set.add(q.patientId);
+  for(const q of rows<TriageWaiting>("triageQueue"))set.add(q.patientId);
   return [...set];
- },[boardRows,doses,obs,tasks,verifyRows,handovers,encounters]);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[boardRows,doses,obs,tasks,verifyRows,handovers,encounters,loaded.consultQueue,loaded.triageQueue]);
  const nameOf=usePatientNames(allVisiblePatientIds);
 
  const encounterByPatient=useMemo(()=>{
@@ -306,6 +311,34 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   return boardRows.filter(r=>Boolean(r.occupied&&r.nextRoundDueAt&&Date.parse(r.nextRoundDueAt)<now)).length;
  },[boardRows]);
  const occupiedBedsWithStay=useMemo(()=>boardRows.filter((r):r is BoardRow&{patientId:string;encounterId:string}=>r.occupied&&!!r.patientId&&!!r.encounterId),[boardRows]);
+
+ // The patient this nurse is attending to on the chosen ward. Choosing a ward selects its most urgent patient; a click on a bed or a name
+ // switches to that patient in place, with no search. Identifiers stay in memory: the selection is never written to the address or storage.
+ const [chosenPatient,setChosenPatient]=useState<string|null>(null);
+ const [listScope,setListScope]=useState<"ward"|"patient">("ward");
+ const selectedPanelRef=useRef<HTMLElement|null>(null);
+ const critical=useMemo(()=>criticalPatients(rows<ObservationAlert>("observations")),
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ [loaded.observations]);
+ const stayKey=occupiedBedsWithStay.map(b=>b.patientId+":"+b.encounterId).join(",");
+ useEffect(()=>{
+  if(!occupiedBedsWithStay.length){setChosenPatient(null);return;}
+  setChosenPatient(current=>{
+   if(current&&occupiedBedsWithStay.some(b=>b.patientId===current))return current;
+   return pickMostUrgent(occupiedBedsWithStay,{critical})?.patientId??null;
+  });
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[stayKey,critical]);
+ const chosenBed=occupiedBedsWithStay.find(b=>b.patientId===chosenPatient)??null;
+ const selectPatient=(patientId:string,reveal=true)=>{
+  const bed=occupiedBedsWithStay.find(b=>b.patientId===patientId);
+  if(!bed)return;
+  setChosenPatient(patientId);
+  setNews2BedKey(`${bed.patientId}:${bed.encounterId}`);
+  if(reveal)window.setTimeout(()=>{const el=selectedPanelRef.current;if(!el)return;el.scrollIntoView({behavior:"smooth",block:"nearest"});el.querySelector<HTMLElement>("h2")?.focus({preventScroll:true});},40);
+ };
+ // A ward list narrowed to the chosen patient when the nurse asks for it; the whole ward stays the default so ward-wide overdue work is not hidden.
+ const forScope=(pid:string|null|undefined)=>listScope==="ward"||!chosenPatient||pid===chosenPatient;
 
  const filteredBoardRows=useMemo(()=>{
   const q=boardQuery.trim().toLowerCase();
@@ -331,6 +364,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const filteredDoses=useMemo(()=>{
   const q=marQuery.trim().toLowerCase();
   return doses.filter(d=>{
+   if(!forScope(d.patientId))return false;
    if(marOverdueOnly&&!d.overdue)return false;
    if(marSlotFilter!=="all"&&slotOfIso(d.scheduledAt)!==marSlotFilter)return false;
    if(!q)return true;
@@ -339,7 +373,8 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    const bedLabel=d.patientId?(bedByPatient.get(d.patientId)??"").toLowerCase():"";
    return pName.includes(q)||ref.includes(q)||bedLabel.includes(q)||d.medication.toLowerCase().includes(q);
   });
- },[doses,marOverdueOnly,marSlotFilter,marQuery,nameOf,bedByPatient]);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[doses,marOverdueOnly,marSlotFilter,marQuery,nameOf,bedByPatient,listScope,chosenPatient]);
  const marPatientsGrouped=useMemo(()=>{
   const map=new Map<string,{patientId:string|null;doses:Dose[]}>();
   for(const d of filteredDoses){
@@ -357,9 +392,9 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   const ref=pid?patientRef(pid).toLowerCase():"";
   return pName.includes(qNorm)||ref.includes(qNorm)||extras.some(s=>(s??"").toLowerCase().includes(qNorm));
  };
- const filteredObs=useMemo(()=>obs.filter(a=>matchesPatientOrText(a.patientId,a.kind,a.direction)),[obs,qNorm,nameOf]);
- const filteredTasks=useMemo(()=>tasks.filter(x=>matchesPatientOrText(x.patientId,x.description)),[tasks,qNorm,nameOf]);
- const filteredVerify=useMemo(()=>verifyRows.filter(x=>matchesPatientOrText(x.patientId,x.description)),[verifyRows,qNorm,nameOf]);
+ const filteredObs=useMemo(()=>obs.filter(a=>forScope(a.patientId)&&matchesPatientOrText(a.patientId,a.kind,a.direction)),[obs,qNorm,nameOf,listScope,chosenPatient]);
+ const filteredTasks=useMemo(()=>tasks.filter(x=>forScope(x.patientId)&&matchesPatientOrText(x.patientId,x.description)),[tasks,qNorm,nameOf,listScope,chosenPatient]);
+ const filteredVerify=useMemo(()=>verifyRows.filter(x=>forScope(x.patientId)&&matchesPatientOrText(x.patientId,x.description)),[verifyRows,qNorm,nameOf,listScope,chosenPatient]);
  const filteredHandovers=useMemo(()=>handovers.filter(h=>matchesPatientOrText(h.patientId,h.situation)),[handovers,qNorm,nameOf]);
  const filteredDuty=useMemo(()=>duty.filter(d=>!qNorm||(d.title??"").toLowerCase().includes(qNorm)||(d.severity??"").toLowerCase().includes(qNorm)),[duty,qNorm]);
 
@@ -372,6 +407,21 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
 
  const notRead=[["myTasks",t.tasks],["doses",t.doses],["observations",t.alerts]].filter(([k])=>!hasRows(loaded[k])&&loaded[k]?.phase!=="loading"&&loaded[k]!==undefined).map(([,label])=>label);
 
+ // "My patients": stored assignments only (tasks assigned to me, handovers addressed to me, my consultation points). The chosen ward does not make a patient "mine".
+ const place=useMemo(()=>new Map(occupiedBedsWithStay.map(b=>[b.patientId,{bed:b.bed,encounterId:b.encounterId}])),[occupiedBedsWithStay]);
+ const minePatients:MyPatient[]=useMemo(()=>myPatients({tasks:rows<Task>("myTasks"),handovers,consult:rows<ConsultEntry>("consultQueue"),place}),
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ [loaded.myTasks,loaded.handovers,loaded.consultQueue,place]);
+ const mineSources=[loaded.myTasks,loaded.handovers,loaded.consultQueue];
+ const mineRead:{phase:Phase}=mineSources.some(r=>r&&hasRows(r))?{phase:minePatients.length?"ready":"empty"}
+  :mineSources.every(r=>r?.phase==="denied")?{phase:"denied"}:{phase:(mineSources.find(r=>r&&r.phase!=="denied")?.phase??"loading") as Phase};
+ const mineUnread=([["myTasks",t.tasks],["handovers",t.handovers],["consultQueue",lang==="fr"?"points de consultation":"consultation points"]] as const).filter(([k])=>loaded[k]&&!hasRows(loaded[k])&&loaded[k]!.phase!=="denied"&&loaded[k]!.phase!=="loading").map(([,l])=>l);
+ // "Patients": everyone needing attention, filtered by need.
+ const needRows:AttentionPatient[]=useMemo(()=>attentionPatients({board:boardRows,doses,observations:rows<ObservationAlert>("observations"),tasks,handovers,encounters,triage:rows<TriageWaiting>("triageQueue")}),
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ [boardRows,doses,loaded.observations,tasks,handovers,encounters,loaded.triageQueue]);
+ const needTally=useMemo(()=>needCounts(needRows),[needRows]);
+ const shownNeedRows=needFilter==="all"?needRows:needRows.filter(r=>r.needs.includes(needFilter));
  const figures=urgentFigures(loaded);
  const ICONS:Record<string,typeof Pill>={doses:Pill,myTasks:ClipboardList,observations:HeartPulse,duty:BellRing,handovers:MessagesSquare};
 
@@ -394,9 +444,11 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   obs:{label:lang==="fr"?"Constantes & NEWS2":"Vitals & NEWS2",count:tally(loaded.observations,obs.length),late:obs.some(a=>a.kind==="CRITICAL")},
   tasks:{label:t.myTasks,count:tally(taskRead,tasks.length),late:tasks.some(x=>x.overdue)},
   verify:{label:t.verify,count:tally(loaded.verify,verifyRows.length,true),late:false},
+  mine:{label:lang==="fr"?"Mes patients":"My patients",count:mineRead.phase==="ready"||mineRead.phase==="empty"?String(minePatients.length):null,late:minePatients.some(p=>p.overdue>0)},
+  patients:{label:lang==="fr"?"Patients":"Patients",count:hasRows(loaded.occupancy)?String(needRows.length):null,late:needRows.some(r=>r.critical||r.dosesOverdue>0)},
  };
  // A tab or side list this role may not read is left out, as in the top row; failed or loading reads stay visible.
- const tabParts=readableParts([{key:"board",phase:loaded.occupancy?.phase},{key:"rounds",phase:loaded.occupancy?.phase},{key:"doses",phase:loaded.doses?.phase},{key:"obs",phase:loaded.observations?.phase},{key:"tasks",phase:taskRead?.phase},{key:"verify",phase:loaded.verify?.phase}]);
+ const tabParts=readableParts([{key:"board",phase:loaded.occupancy?.phase},{key:"mine",phase:mineRead.phase},{key:"patients",phase:loaded.occupancy?.phase},{key:"rounds",phase:loaded.occupancy?.phase},{key:"doses",phase:loaded.doses?.phase},{key:"obs",phase:loaded.observations?.phase},{key:"tasks",phase:taskRead?.phase},{key:"verify",phase:loaded.verify?.phase}]);
  const shownTabs=TABS.filter(k=>tabParts.shown.includes(k));
  const active:Tab|undefined=shownTabs.includes(tab)?tab:shownTabs[0];
  const adtPhase=loaded.encounters?.phase==="denied"&&loaded.throughput?.phase==="denied"?"denied":loaded.encounters?.phase;
@@ -496,9 +548,16 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    </TileList>
   </section>}
 
+  {hasRows(home.board)&&occupiedBedsWithStay.length>0&&<SelectedPatient panelRef={selectedPanelRef} beds={occupiedBedsWithStay} chosen={chosenBed} critical={critical}
+   doses={doses} tasks={tasks} alerts={obs} nameOf={nameOf} t={t} lang={lang} onSelect={id=>selectPatient(id,false)} onOpenNews2={launchBedsideNews2}
+   wardLabel={currentWard?wardTitle(currentWard,lang):""}/>}
 
   <div className={styles.board}>
    <div className={styles.queue} data-nurse-queue>
+   {chosenBed&&!tabParts.allLocked&&<div className={styles.scopeToggle} role="group" aria-label={lang==="fr"?"Listes affichées":"Lists shown for"}>
+    <button type="button" className={styles.filterBtn} aria-pressed={listScope==="ward"} onClick={()=>setListScope("ward")}><Building2 aria-hidden="true"/>{lang==="fr"?"Tout le service":"Whole ward"}</button>
+    <button type="button" className={styles.filterBtn} aria-pressed={listScope==="patient"} onClick={()=>setListScope("patient")}><BedDouble aria-hidden="true"/>{(lang==="fr"?"Ce patient":"This patient")+" · "+t.bed+" "+chosenBed.bed}</button>
+   </div>}
    {tabParts.allLocked?<p className={styles.note} role="status" data-nurse-lists-locked><Lock aria-hidden="true"/>{t.listsLocked}</p>
    :<div className={styles.tabs} role="tablist" aria-label={t.lists}>{shownTabs.map((k,i)=>{
     const selected=k===active;
@@ -537,10 +596,47 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      :!home.wards.length?<StateMessage kind="empty" message={t.noWards}/>
      :!home.board||!hasRows(home.board)?<StateMessage {...stateOf(home.board?.phase,t)}/>
      :filteredBoardRows.length===0?<StateMessage kind="empty" message={lang==="fr"?"Aucun lit ne correspond à ce filtre.":"No beds match the active filter."}/>
-     :boardView==="cards"?<WardBedCards rows={filteredBoardRows} opMeta={bedOpMeta} nameOf={nameOf} t={t} lang={lang} onOpenNews2={launchBedsideNews2}/>
+     :boardView==="cards"?<WardBedCards rows={filteredBoardRows} opMeta={bedOpMeta} nameOf={nameOf} t={t} lang={lang} onOpenNews2={launchBedsideNews2} chosen={chosenPatient} onSelect={selectPatient}/>
      :<WorklistTable<BoardRow> clinical caption={t.boardCaption.replace("{w}",currentWard?.ward??"")} rows={filteredBoardRows} rowKey={r=>r.bedId}
-       rowTone={r=>needsAttention(r)?"urgent":undefined} columns={boardColumns(t,lang,nameOf,launchBedsideNews2)}/>}
+       rowTone={r=>needsAttention(r)?"urgent":undefined} columns={boardColumns(t,lang,nameOf,launchBedsideNews2,chosenPatient,selectPatient)}/>}
     {notRead.length>0&&hasRows(home.board)&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.notJoined.replace("{l}",notRead.join(", "))}</p>}
+   </Panel>
+   </div>}
+
+   {/* TAB: MY PATIENTS (stored assignments only) */}
+   {tabParts.shown.includes("mine")&&<div role="tabpanel" id="nurse-panel-mine" aria-labelledby="nurse-tab-mine" hidden={active!=="mine"}>
+   <Panel id="nurse-mine" title={lang==="fr"?"Mes patients":"My patients"} icon={Users} span={8}
+    description={lang==="fr"?"Patients dont une tâche vous est attribuée, dont la transmission vous est adressée, ou qui attendent à vos points de consultation.":"Patients with a task assigned to you, a handover addressed to you, or waiting at your consultation points."}>
+    {mineRead.phase!=="ready"?<StateMessage {...(mineRead.phase==="empty"?{kind:"empty" as const,message:lang==="fr"?"Aucun patient ne vous est attribué pour le moment.":"No patients are assigned to you right now."}:stateOf(mineRead.phase,t))}/>
+     :<ul className={styles.handoverList} aria-label={lang==="fr"?"Mes patients":"My patients"} data-nurse-my-patients>
+      {minePatients.slice(0,rowLimit("mine")).map(p=><PatientWorkRow key={p.patientId} patientId={p.patientId} encounterId={p.encounterId} bed={p.bed}
+       tags={[...p.reasons.map(r=>({key:r,label:r==="point"&&p.point?`${NEED_TEXT[lang].point}: ${lang==="fr"?p.point.pointNameFr||p.point.pointNameEn:p.point.pointNameEn}`:NEED_TEXT[lang][r],urgent:r==="task"&&p.overdue>0})),
+        ...(p.overdue>0?[{key:"late",label:t.overdueN.replace("{n}",String(p.overdue)),urgent:true}]:[])]}
+       onWard={place.has(p.patientId)} onAttend={selectPatient} nameOf={nameOf} t={t} lang={lang}/>)}
+     </ul>}
+    {mineUnread.length>0&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.notJoined.replace("{l}",mineUnread.join(", "))}</p>}
+    {minePatients.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("mine")}>{expandedPanels.mine?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${minePatients.length})`}</button></div>}
+   </Panel>
+   </div>}
+
+   {/* TAB: PATIENTS NEEDING ATTENTION, filtered by need */}
+   {tabParts.shown.includes("patients")&&<div role="tabpanel" id="nurse-panel-patients" aria-labelledby="nurse-tab-patients" hidden={active!=="patients"}>
+   <Panel id="nurse-patients" title={lang==="fr"?"Patients à prendre en charge":"Patients needing attention"} icon={ListChecks} span={8}
+    description={currentWard?(lang==="fr"?`Service ${wardTitle(currentWard,lang)}, triage, transmissions et mouvements du jour.`:`${wardTitle(currentWard,lang)} ward, triage, handovers and today's movements.`):undefined}>
+    <div className={styles.boardFilters} role="group" aria-label={lang==="fr"?"Filtrer par besoin":"Filter by need"}>
+     <button type="button" className={styles.filterBtn} aria-pressed={needFilter==="all"} onClick={()=>setNeedFilter("all")}>{NEED_TEXT[lang].all} ({needRows.length})</button>
+     {NEEDS.map(n=><button key={n} type="button" className={styles.filterBtn} aria-pressed={needFilter===n} data-need={n} disabled={needTally[n]===0&&needFilter!==n} onClick={()=>setNeedFilter(n)}>{NEED_TEXT[lang][n]} ({needTally[n]})</button>)}
+    </div>
+    {!hasRows(loaded.occupancy)&&!needRows.length?<StateMessage {...stateOf(loaded.occupancy?.phase,t)}/>
+     :shownNeedRows.length===0?<StateMessage kind="empty" message={lang==="fr"?"Aucun patient pour ce filtre.":"No patients for this filter."}/>
+     :<ul className={styles.handoverList} aria-label={lang==="fr"?"Patients à prendre en charge":"Patients needing attention"} data-nurse-attention-patients>
+      {shownNeedRows.slice(0,rowLimit("patients")).map(r=><PatientWorkRow key={r.patientId} patientId={r.patientId} encounterId={r.encounterId??place.get(r.patientId)?.encounterId??null} bed={r.bed}
+       tags={r.needs.map(n=>({key:n,label:NEED_TEXT[lang][n]+(n==="doseOverdue"&&r.dosesOverdue>1?` (${r.dosesOverdue})`:n==="taskDue"&&r.tasksDue>1?` (${r.tasksDue})`:""),urgent:n==="doseOverdue"||n==="taskDue"||(n==="news2"&&r.critical)}))}
+       triageCase={r.needs.includes("triage")?rows<TriageWaiting>("triageQueue").find(q=>q.patientId===r.patientId)?.caseId:undefined}
+       onWard={place.has(r.patientId)} onAttend={selectPatient} nameOf={nameOf} t={t} lang={lang}/>)}
+     </ul>}
+    {notRead.length>0&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.notJoined.replace("{l}",notRead.join(", "))}</p>}
+    {shownNeedRows.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("patients")}>{expandedPanels.patients?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${shownNeedRows.length})`}</button></div>}
    </Panel>
    </div>}
 
@@ -554,6 +650,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
        wardLabel={wardTitle(currentWard,lang)}
        beds={boardRows}
        lang={lang}
+       initialPatient={chosenPatient??undefined}
        onRoundRecorded={home.refresh}
       />}
    </Panel>
@@ -779,6 +876,118 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  </RoleHome>;
 }
 
+/**
+ * One patient in "My patients" or "Patients": name, bed and why they are listed, then their work opened directly. A patient in a bed of the
+ * chosen ward is attended to in place (their doses, tasks and vitals open above); every link hands the patient over in memory, never in the address.
+ */
+function PatientWorkRow({patientId,encounterId,bed,tags,triageCase,onWard,onAttend,nameOf,t,lang}:{patientId:string;encounterId:string|null;bed:string|null;
+ tags:{key:string;label:string;urgent?:boolean}[];triageCase?:string;onWard:boolean;onAttend:(patientId:string)=>void;nameOf:(id:string|null|undefined)=>string;t:T;lang:Lang}){
+ const fr=lang==="fr";
+ return <li className={styles.handoverCard} data-patient-row>
+  <div className={styles.handoverTop}>
+   <div>
+    {onWard?<button type="button" className={styles.bedPatient} data-patient-select onClick={()=>onAttend(patientId)}
+     aria-label={(fr?"Prendre en charge ":"Attend to ")+nameOf(patientId)+(bed?(fr?", lit ":", bed ")+bed:"")}><Ref id={patientId} nameOf={nameOf}/></button>
+     :<Ref id={patientId} nameOf={nameOf}/>}
+    {bed&&<div className={styles.handoverMeta}><span>{t.bed} {bed}</span></div>}
+   </div>
+  </div>
+  <div className={styles.cellStack}>{tags.map(x=><Badge key={x.key} tone={x.urgent?"urgent":"info"}>{x.label}</Badge>)}</div>
+  <div className={styles.handoverActions}>
+   {onWard&&<button type="button" className={`${styles.quickChip} ${styles.quickChipPrimary}`} onClick={()=>onAttend(patientId)}><BedDouble aria-hidden="true"/>{fr?"Prendre en charge":"Attend"}</button>}
+   {triageCase&&<PatientTaskLink screen="M03-S03" patient={patientId} triageCase={triageCase} className={`${styles.quickChip} ${onWard?"":styles.quickChipPrimary}`}><ClipboardCheck aria-hidden="true"/>{fr?"Trier":"Triage"}</PatientTaskLink>}
+   <Go screen={SCREENS.doses} patientId={patientId} encounterId={encounterId} className={styles.quickChip} showArrow={false}><Pill aria-hidden="true"/>MAR</Go>
+   {encounterId&&<Go screen={SCREENS.capture} patientId={patientId} encounterId={encounterId} className={styles.quickChip} showArrow={false}><Activity aria-hidden="true"/>{fr?"Constantes":"Vitals"}</Go>}
+   <Go screen={SCREENS.tasks} patientId={patientId} encounterId={encounterId} className={styles.quickChip} showArrow={false}><ClipboardList aria-hidden="true"/>{t.tasks}</Go>
+   <Go screen="M05-S01" patientId={patientId} encounterId={encounterId} className={styles.quickChip} showArrow={false}><FileText aria-hidden="true"/>{fr?"Dossier":"Chart"}</Go>
+  </div>
+ </li>;
+}
+
+/** The allergy line of the banner, from the board's own allergy read. A read that failed or was not made is "unverified", never "none". */
+const allergyOf=(r:BoardRow):AllergyState=>{
+ const a=r.allergy;
+ if(!a||a.phase!=="ready")return {status:"unknown"};
+ const x=a as {state?:string;substances?:string[]};
+ if(x.state==="HAS_ALLERGIES")return {status:"present",summary:(x.substances??[]).slice(0,4).join(", ")||"—"};
+ return x.state==="NO_KNOWN_ALLERGIES"?{status:"none"}:{status:"unknown"};
+};
+type StayBed=BoardRow&{patientId:string;encounterId:string};
+/**
+ * The patient the nurse is attending to: chosen automatically (most urgent first) when the ward opens, switched with one tap.
+ * Their due doses, tasks, alerts and the bedside actions are here; each action hands the patient over in memory, so the next screen opens on
+ * them with no search. The banner keeps name, bed and allergy status in view; every write is still checked by its own service.
+ */
+function SelectedPatient({panelRef,beds,chosen,critical,doses,tasks,alerts,nameOf,t,lang,onSelect,onOpenNews2,wardLabel}:{panelRef:RefObject<HTMLElement|null>;beds:StayBed[];chosen:StayBed|null;critical:Set<string>;
+ doses:Dose[];tasks:Task[];alerts:ObservationAlert[];nameOf:(id:string|null|undefined)=>string;t:T;lang:Lang;onSelect:(patientId:string)=>void;onOpenNews2:(patientId:string,encounterId:string|null)=>void;wardLabel:string}){
+ const fr=lang==="fr";
+ const chipRefs=useRef<(HTMLButtonElement|null)[]>([]);
+ const now=Date.now();
+ if(!chosen)return null;
+ const pid=chosen.patientId,enc=chosen.encounterId;
+ const myDoses=doses.filter(d=>d.patientId===pid);
+ const myTasks=tasks.filter(x=>x.patientId===pid);
+ const myAlerts=alerts.filter(a=>a.patientId===pid);
+ const roundLate=Boolean(chosen.nextRoundDueAt&&Date.parse(chosen.nextRoundDueAt)<now);
+ const move=(i:number)=>{const n=beds.length;if(!n)return;const k=(i+n)%n;onSelect(beds[k].patientId);chipRefs.current[k]?.focus();};
+ const at=beds.findIndex(b=>b.patientId===pid);
+ return <section ref={panelRef} className={styles.selPanel} aria-labelledby="nurse-selected-title" data-nurse-selected-patient data-patient={pid}>
+  <div className={styles.selHead}>
+   <h2 id="nurse-selected-title" tabIndex={-1}><BedDouble aria-hidden="true"/>{fr?"Patient pris en charge":"Patient you are attending"}</h2>
+   {wardLabel&&<span className={styles.muted}>{wardLabel}</span>}
+  </div>
+  <div className={styles.selSwitch} role="radiogroup" aria-label={fr?"Patients du service":"Patients on this ward"}>
+   {beds.map((b,i)=>{
+    const rank=urgencyRank(b,{critical,now}),on=b.patientId===pid;
+    return <button key={b.patientId+":"+b.encounterId} ref={el=>{chipRefs.current[i]=el;}} type="button" role="radio" aria-checked={on} tabIndex={on||(at<0&&i===0)?0:-1}
+     className={styles.selChip} data-urgent={rank>=1||undefined} onClick={()=>onSelect(b.patientId)}
+     onKeyDown={e=>{if(e.key==="ArrowRight"||e.key==="ArrowDown"){e.preventDefault();move(i+1);}else if(e.key==="ArrowLeft"||e.key==="ArrowUp"){e.preventDefault();move(i-1);}else if(e.key==="Home"){e.preventDefault();move(0);}else if(e.key==="End"){e.preventDefault();move(beds.length-1);}}}>
+     <span className={styles.selChipBed}>{t.bed} {b.bed}</span>
+     <span className={styles.selChipName}>{nameOf(b.patientId)}</span>
+     {rank>=1&&<TriangleAlert aria-label={t.attention}/>}
+    </button>;
+   })}
+  </div>
+  <PatientBanner name={nameOf(pid)} location={`${t.bed} ${chosen.bed}${chosen.room?" · "+chosen.room:""}`} allergy={allergyOf(chosen)} lang={lang}/>
+  <div className={styles.selActions} aria-label={fr?"Ouvrir pour ce patient":"Open for this patient"}>
+   <Go screen={SCREENS.doses} patientId={pid} encounterId={enc} className={`${styles.quickChip} ${styles.quickChipPrimary}`} showArrow={false}><Pill aria-hidden="true"/>MAR</Go>
+   <Go screen={SCREENS.capture} patientId={pid} encounterId={enc} className={styles.quickChip} showArrow={false}><Activity aria-hidden="true"/>{fr?"Constantes":"Vitals"}</Go>
+   <button type="button" className={styles.quickChip} onClick={()=>onOpenNews2(pid,enc)}><HeartPulse aria-hidden="true"/>NEWS2</button>
+   <Go screen={SCREENS.tasks} patientId={pid} encounterId={enc} className={styles.quickChip} showArrow={false}><ClipboardList aria-hidden="true"/>{t.tasks}</Go>
+   <Go screen="M05-S02" patientId={pid} encounterId={enc} className={styles.quickChip} showArrow={false}><FileText aria-hidden="true"/>{fr?"Notes":"Notes"}</Go>
+   <Go screen={SCREENS.handovers} patientId={pid} encounterId={enc} className={styles.quickChip} showArrow={false}><MessagesSquare aria-hidden="true"/>SBAR</Go>
+   <Go screen="M05-S01" patientId={pid} encounterId={enc} className={styles.quickChip} showArrow={false}><FileText aria-hidden="true"/>{fr?"Dossier":"Chart"}</Go>
+  </div>
+  <div className={styles.selGrid}>
+   <div className={styles.selSection} data-late={myDoses.some(d=>d.overdue)||undefined}>
+    <h3><Pill aria-hidden="true"/>{t.doses} ({myDoses.length})</h3>
+    {myDoses.length===0?<p className={styles.muted}>{fr?"Aucune dose prévue dans la liste chargée.":"No doses due in the loaded list."}</p>
+     :<ul className={styles.selList}>{myDoses.slice(0,4).map(d=><li key={d.doseId}>
+      <span className={styles.cellStack}><strong>{clock(d.scheduledAt)}</strong>{d.medication||"—"}{d.overdue&&<Badge tone="urgent">{t.overdue}</Badge>}</span>
+      <Go screen="M09-S02" patientId={pid} encounterId={enc} doseId={d.doseId} className={`${styles.quickChip} ${styles.quickChipPrimary}`} showArrow={false}>{fr?"Administrer":"Check & Give"}</Go>
+     </li>)}</ul>}
+   </div>
+   <div className={styles.selSection} data-late={myTasks.some(x=>x.overdue)||undefined}>
+    <h3><ClipboardList aria-hidden="true"/>{t.tasks} ({myTasks.length})</h3>
+    {myTasks.length===0?<p className={styles.muted}>{fr?"Aucune tâche ouverte dans la liste chargée.":"No open tasks in the loaded list."}</p>
+     :<ul className={styles.selList}>{myTasks.slice(0,4).map(x=><li key={x.taskId}>
+      <span className={styles.cellStack}><strong>{x.description||x.category||"—"}</strong>{dueText(x.dueAt,lang,new Date(),x.overdue)}{x.overdue&&<Badge tone="urgent">{t.overdue}</Badge>}</span>
+      <Go screen={SCREENS.recordTask} patientId={pid} encounterId={x.encounterId??enc} taskId={x.taskId} className={styles.quickChip} showArrow={false}>{t.open}</Go>
+     </li>)}</ul>}
+   </div>
+   <div className={styles.selSection} data-late={myAlerts.some(a=>a.kind==="CRITICAL")||roundLate||undefined}>
+    <h3><HeartPulse aria-hidden="true"/>{fr?"Constantes et tournée":"Vitals and round"}</h3>
+    <ul className={styles.selList}>
+     <li><span>{chosen.lastNews2!=null?`NEWS2 ${chosen.lastNews2}`:(fr?"Aucun NEWS2 enregistré":"No NEWS2 recorded")}</span></li>
+     <li><span className={roundLate?styles.bedRoundLate:undefined}>{roundLate?(fr?"Tournée en retard":"Round overdue"):chosen.lastRoundAt?`${fr?"Visité":"Rounded"} ${clock(chosen.lastRoundAt)}`:(fr?"Aucune tournée":"No round yet")}</span></li>
+     {myAlerts.slice(0,3).map(a=><li key={a.alertId}><span className={styles.cellStack}><Badge tone={a.kind==="CRITICAL"?"urgent":"warning"}>{a.kind==="CRITICAL"?t.critical:t.uninterpretable}</Badge>{clock(a.raisedAt)}</span>
+      <Go screen={SCREENS.observations} patientId={pid} encounterId={enc} className={styles.quickChip} showArrow={false}>{t.open}</Go></li>)}
+    </ul>
+   </div>
+  </div>
+ </section>;
+}
+
 function renderAllergyBadge(r:BoardRow,t:T){
  const a=r.allergy;if(!a)return <span className={styles.muted}>—</span>;
  if(a.phase!=="ready")return <Badge tone="warning">{a.phase==="unread"||a.phase==="loading"?t.allergyUnread:t.allergyOff}</Badge>;
@@ -798,7 +1007,7 @@ function BedQuickActions({r,lang,onOpenNews2}:{r:BoardRow;lang:Lang;onOpenNews2:
  </div>;
 }
 
-function WardBedCards({rows,opMeta,nameOf,t,lang,onOpenNews2}:{rows:BoardRow[];opMeta:Record<string,BedOperationalMeta>;nameOf:(id:string|null|undefined)=>string;t:T;lang:Lang;onOpenNews2:(patientId:string,encounterId:string|null)=>void}){
+function WardBedCards({rows,opMeta,nameOf,t,lang,onOpenNews2,chosen,onSelect}:{rows:BoardRow[];opMeta:Record<string,BedOperationalMeta>;nameOf:(id:string|null|undefined)=>string;t:T;lang:Lang;onOpenNews2:(patientId:string,encounterId:string|null)=>void;chosen:string|null;onSelect:(patientId:string)=>void}){
  const nowMs=Date.now();
  return <div className={styles.bedGrid}>
   {rows.map(r=>{
@@ -806,7 +1015,7 @@ function WardBedCards({rows,opMeta,nameOf,t,lang,onOpenNews2}:{rows:BoardRow[];o
    const meta=(r.meta||opMeta[r.bedId])?{...DEFAULT_BED_META,...(r.meta??{}),...(opMeta[r.bedId]??{})}:undefined;
    const roundOverdue=Boolean(r.occupied&&r.nextRoundDueAt&&Date.parse(r.nextRoundDueAt)<nowMs);
    const tone=urgent?"urgent":!r.occupied?(r.status==="IN_SERVICE"?"free":"out"):undefined;
-   return <article key={r.bedId} className={styles.bedCard} data-tone={tone}>
+   return <article key={r.bedId} className={styles.bedCard} data-tone={tone} data-selected={(r.patientId&&r.patientId===chosen)||undefined}>
     <div className={styles.bedCardHead}>
      <span className={styles.bedNumber}>{t.bed} {r.bed}{r.room?<span className={styles.bedRoomTag}> · {r.room}</span>:null}</span>
      {!r.occupied?<Badge tone={r.status==="IN_SERVICE"?"good":"warning"}>{r.status==="IN_SERVICE"?t.free:t.outOfService}</Badge>
@@ -816,7 +1025,7 @@ function WardBedCards({rows,opMeta,nameOf,t,lang,onOpenNews2}:{rows:BoardRow[];o
      {r.equipment.map(eq=>{const info=equipmentInfo(eq,lang);const EqIcon=info.Icon;return <span key={eq} className={styles.bedEquipItem}><EqIcon size={12} aria-hidden="true"/>{info.label}</span>;})}
     </div>}
     {r.occupied&&r.patientId?<>
-     <Go screen="M05-S01" patientId={r.patientId} encounterId={r.encounterId} className={styles.bedPatient} showArrow={false}><Ref id={r.patientId} nameOf={nameOf}/></Go>
+     <PatientSelect r={r} chosen={chosen} onSelect={onSelect} nameOf={nameOf} lang={lang}/>
      <div className={styles.bedCardMeta}>
       <span>{t.since}: {clock(r.assignedAt)}</span>
       {meta?.expectedDischarge&&<><span aria-hidden="true">·</span><span>{lang==="fr"?"Sortie":"Exp. D/C"}: {meta.expectedDischarge}</span></>}
@@ -847,12 +1056,22 @@ function WardBedCards({rows,opMeta,nameOf,t,lang,onOpenNews2}:{rows:BoardRow[];o
  </div>;
 }
 
-function boardColumns(t:T,lang:Lang,nameOf:(id:string|null|undefined)=>string,onOpenNews2:(patientId:string,encounterId:string|null)=>void):Column<BoardRow>[]{
+/** The patient's name on a bed: selects that patient on this page (their doses, tasks, vitals and notes open below), never a search. */
+function PatientSelect({r,chosen,onSelect,nameOf,lang}:{r:BoardRow;chosen:string|null;onSelect:(patientId:string)=>void;nameOf:(id:string|null|undefined)=>string;lang:Lang}){
+ if(!r.patientId)return <span className={styles.muted}>—</span>;
+ const pid=r.patientId,selected=pid===chosen;
+ // Without a stay there is no work to open: the name is shown, not offered as a choice.
+ if(!r.encounterId)return <span className={styles.bedPatient}><Ref id={pid} nameOf={nameOf}/></span>;
+ return <button type="button" className={styles.bedPatient} aria-pressed={selected} data-patient-select
+  aria-label={(lang==="fr"?"Prendre en charge ":"Attend to ")+nameOf(pid)+(lang==="fr"?", lit ":", bed ")+r.bed} onClick={()=>onSelect(pid)}><Ref id={pid} nameOf={nameOf}/></button>;
+}
+
+function boardColumns(t:T,lang:Lang,nameOf:(id:string|null|undefined)=>string,onOpenNews2:(patientId:string,encounterId:string|null)=>void,chosen:string|null,onSelect:(patientId:string)=>void):Column<BoardRow>[]{
  const count=(n:number|null,late:number|null,unit:{late:string;open:string})=>n===null?<span className={styles.muted}>—</span>
   :late?<span className={styles.nowrap}><Badge tone="urgent">{unit.late.replace("{n}",String(late))}</Badge></span>:n?unit.open.replace("{n}",String(n)):<span className={styles.muted}>0</span>;
  return [
   {key:"bed",label:t.bed,render:r=><span className={styles.cellStack}><strong>{r.bed}</strong>{!r.occupied&&<Badge tone={r.status==="IN_SERVICE"?"good":"warning"}>{r.status==="IN_SERVICE"?t.free:t.outOfService}</Badge>}</span>},
-  {key:"patient",label:t.patient,render:r=>r.occupied?<Go screen="M05-S01" patientId={r.patientId} encounterId={r.encounterId}><Ref id={r.patientId} nameOf={nameOf}/></Go>:<span className={styles.muted}>—</span>},
+  {key:"patient",label:t.patient,render:r=>r.occupied?<PatientSelect r={r} chosen={chosen} onSelect={onSelect} nameOf={nameOf} lang={lang}/>:<span className={styles.muted}>—</span>},
   {key:"since",label:t.since,render:r=>r.occupied?clock(r.assignedAt):"—"},
   {key:"allergy",label:t.allergies,render:r=>renderAllergyBadge(r,t)},
   {key:"tasks",label:t.tasks,render:r=>r.occupied?count(r.tasksOpen,r.tasksOverdue,{late:t.overdueN,open:t.noOverdue}):"—"},

@@ -8,7 +8,7 @@ import {KEY_REASONS,SIGNATURE_REASONS,STRINGS,refusal,say} from "../../lib/signi
 import type {SignatureRow,SignerKey} from "../../lib/signing/strings";
 import {Commands,SigningError,clinical,operations} from "../../lib/signing/client";
 import actions from "../shared-pickers/actions.module.css";
-import {Field} from "../dashboards/kit";
+import {Field,InFrontDisclosure} from "../dashboards/kit";
 
 export function useSigning(){
  const [locale]=useShellLanguage();
@@ -39,14 +39,14 @@ export function useStaffNames(){
  return useCallback((id:string)=>names[id]??id.slice(0,8),[names]);
 }
 const stamp=(v:string|null,_locale:string)=>v?showTime(v):"—";
-/** One-way revocation behind a disclosure, so that it is never a single click. */
+/** One-way revocation in a dialog in front of the page, so that it is never a single click. */
 export function Revoke({t,reasons,busy,onRevoke}:{t:Record<string,string>;reasons:readonly string[];busy:boolean;onRevoke:(reason:string)=>void}){
  const [reason,setReason]=useState("");
  const [locale]=useShellLanguage();
- return <details><summary>{t.revoke}</summary>
+ return <InFrontDisclosure label={t.revoke} icon={Ban} title={t.revoke} size="simple" lang={locale==="fr"?"fr":"en"} busy={busy} dirty={reason!==""}>
   <Field label={t.reasonLabel} lang={locale}><select value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}><option value="">{t.choose}</option>
    {reasons.map(r=><option key={r} value={r}>{say(t,r)}</option>)}</select></Field>
-  <button type="button" className={actions.secondary} disabled={busy||!reason} onClick={()=>onRevoke(reason)}><Ban aria-hidden="true"/>{t.confirmRevoke}</button></details>;
+  <button type="button" className={actions.secondary} disabled={busy||!reason} onClick={()=>onRevoke(reason)}><Ban aria-hidden="true"/>{t.confirmRevoke}</button></InFrontDisclosure>;
 }
 /** Verified again by the server at every read; the evidence lets anyone repeat the check elsewhere. */
 /** reasons: the facility's own list from the server; the built-in list only until it arrives. */

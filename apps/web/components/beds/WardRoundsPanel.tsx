@@ -1,16 +1,12 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
 import {Activity,AlertTriangle,CheckCircle2,ClipboardCheck,Clock,FileText,HeartPulse,Pill,RefreshCw,Send} from "lucide-react";
-import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime} from "../../lib/facility-profile";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {isEncounterNavigation,setEncounterContext} from "../encounters/encounter-context";
-import {setPatientHandoff} from "../encounters/patient-handoff";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {CareChartLink} from "../care-chart/CareChartLink";
-import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import bb from "./bed-board.module.css";
@@ -158,12 +154,15 @@ export function WardRoundsPanel({
  wardLabel,
  beds,
  lang,
+ initialPatient,
  onRoundRecorded,
 }:{
  wardId:string;
  wardLabel:string;
  beds:RoundBed[];
  lang:Locale;
+ /** The patient the user came with (hand-over or the bed chosen on the board): their bed is selected once the beds are loaded. */
+ initialPatient?:string;
  onRoundRecorded?:()=>Promise<void>|void;
 }){
  const t=dict[lang];
@@ -198,14 +197,29 @@ export function WardRoundsPanel({
 
  useEffect(()=>{void loadRounds();},[loadRounds]);
 
+ const appliedInitial=useRef("");
  useEffect(()=>{
   if(!occupied.length){setSelectedBedId("");return;}
+  // The patient the user came with wins once; after that the user's own choice stays.
+  const want=initialPatient?.toLowerCase()??"";
+  if(want&&want!==appliedInitial.current){
+   const theirs=occupied.find(b=>b.patientId?.toLowerCase()===want);
+   if(theirs){
+    appliedInitial.current=want;
+    if(theirs.bedId!==selectedBedId){
+     setSelectedBedId(theirs.bedId);
+     setNews2Score(theirs.lastNews2!=null?String(theirs.lastNews2):"");
+     setEscalationNeeded(Boolean(theirs.lastNews2!=null&&theirs.lastNews2>=7));
+    }
+    return;
+   }
+  }
   if(!occupied.some(b=>b.bedId===selectedBedId)){
    const firstDue=occupied.find(b=>dueStatus(b.nextRoundDueAt,Date.now())==="overdue")??occupied[0];
    setSelectedBedId(firstDue.bedId);
    setNews2Score(firstDue.lastNews2!=null?String(firstDue.lastNews2):"");
   }
- },[occupied,selectedBedId]);
+ },[occupied,selectedBedId,initialPatient]);
 
  const allPids=useMemo(()=>{
   const s=new Set<string>();
@@ -232,18 +246,10 @@ export function WardRoundsPanel({
   setNotice("");
  };
 
+ /** The selected patient's work on another screen; the patient and the stay travel in memory, never in the address. */
  const bedsideNav=(target:"M05-S01"|"M06-S01"|"M09-S01",label:React.ReactNode)=>{
   if(!selectedBed?.patientId)return null;
-  const q=new URLSearchParams({patientId:selectedBed.patientId.toLowerCase()});
-  if(selectedBed.encounterId)q.set("encounterId",selectedBed.encounterId.toLowerCase());
-  return <Link href={`${screenPath(target)}?${q.toString()}`} className={bb.bedsideChip} onClick={e=>{
-   if(!isEncounterNavigation(e)||!selectedBed.patientId)return;
-   setPatientHandoff(selectedBed.patientId);
-   if(selectedBed.encounterId){
-    setEncounterContext({patient:selectedBed.patientId,encounter:selectedBed.encounterId});
-    if(target==="M06-S01")handoffToObservationCapture({patient:selectedBed.patientId,encounter:selectedBed.encounterId});
-   }
-  }}>{label}</Link>;
+  return <PatientTaskLink screen={target} patient={selectedBed.patientId} encounter={selectedBed.encounterId} className={bb.bedsideChip}>{label}</PatientTaskLink>;
  };
 
  const submitRound=async(e:React.FormEvent)=>{

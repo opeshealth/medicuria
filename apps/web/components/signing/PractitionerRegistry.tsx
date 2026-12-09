@@ -8,7 +8,7 @@ import {say} from "../../lib/signing/strings";
 import {SigningError,clinical,operations} from "../../lib/signing/client";
 import {useSigning} from "./Signatures";
 import actions from "../shared-pickers/actions.module.css";
-import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,StaffPicker} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,InFrontDisclosure,RequiredNote,StaffPicker} from "../dashboards/kit";
 
 type Person={practitionerId:string;displayName:string;professionCode:string};
 type Credential={credentialId:string;credentialCode:string;issuingBody:string;number:string;validFrom:string;validUntil:string|null;status:string};
@@ -47,6 +47,7 @@ export function PractitionerRegistry(){
  useFacilityProfile();
  const {locale,t,busy,notice,setNotice,run}=useSigning();
  const [people,setPeople]=useState<Person[]|null>(null);
+ const [saved,setSaved]=useState(0);
  const [refused,setRefused]=useState("");
  const [selected,setSelected]=useState("");
  const [regStaffId,setRegStaffId]=useState("");
@@ -80,7 +81,7 @@ export function PractitionerRegistry(){
  const send=(route:string,fields:(f:FormData)=>Record<string,unknown>|null,withCommand=true)=>(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();const form=e.currentTarget,body=fields(new FormData(form));
   if(!body){setNotice(t.failed+t.invalidDate);return;}
-  void run(route+JSON.stringify(body),commandId=>clinical(route,withCommand?{...body,commandId}:body),t.done).then(async ok=>{if(ok)form.reset();await load();if(selected)await open(selected);});
+  void run(route+JSON.stringify(body),commandId=>clinical(route,withCommand?{...body,commandId}:body),t.done).then(async ok=>{if(ok){form.reset();setSaved(n=>n+1);}await load();if(selected)await open(selected);});
  };
  const text=(f:FormData,...names:string[])=>Object.fromEntries(names.map(n=>[n,String(f.get(n)??"").trim()]));
  const dated=(f:FormData,base:Record<string,unknown>)=>{
@@ -96,6 +97,8 @@ export function PractitionerRegistry(){
  </>;
  const when=(v:string|null)=>v?showTime(v):"—";
  const usable=detail?.credentials.filter(c=>c.status==="VERIFIED")??[];
+ // The page notice sits behind an open dialog, so the dialog repeats it next to the form.
+ const inDialogNotice=notice?<p className={styles.opsAlert} role="status">{notice}</p>:null;
  const lang=locale==="fr"?"fr":"en";
  const professionCodes=uniq((people??[]).map(p=>p.professionCode));
  const credentialCodes=uniq(detail?.credentials.map(c=>c.credentialCode)??[]);
@@ -110,22 +113,22 @@ export function PractitionerRegistry(){
    {people.length>60&&<p>{QUEUE_TEXT[lang].partial}</p>}</section>}
   {people&&<><Field label={t.practitioners} lang={locale}><select value={selected} disabled={busy} onChange={e=>{setNotice("");void open(e.target.value);}}><option value="">{people.length?t.select:t.noPractitioners}</option>
     {people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName} · {say(t,p.professionCode)}</option>)}</select></Field>
-   <details><summary>{t.register}</summary><form className="form-stack" onSubmit={send("register/new",f=>{const fields=text(f,"practitionerId","displayName","professionCode");return fields.practitionerId?fields:null;})}><RequiredNote lang={locale}/><FormSection legend={t.register} columns={2}>
-    <div><StaffPicker id="pr-staff-id" label={t.practitionerId} lang={locale} required value={regStaffId} onChange={setRegStaffId}/><input type="hidden" name="practitionerId" value={regStaffId}/></div>{input("displayName",t.name,{maxLength:200,disabled:busy})}<CodeChoice name="professionCode" label={t.profession} codes={professionCodes} lang={lang} disabled={busy}/></FormSection><FormActions primary={t.register} busyLabel={t.busy} busy={busy} disabled={!regStaffId} icon={<UserPlus aria-hidden="true"/>}/></form></details></>}
+   <InFrontDisclosure label={t.register} icon={UserPlus} title={t.register} lang={lang} busy={busy} closeSignal={saved}>{inDialogNotice}<form className="form-stack" onSubmit={send("register/new",f=>{const fields=text(f,"practitionerId","displayName","professionCode");return fields.practitionerId?fields:null;})}><RequiredNote lang={locale}/><FormSection legend={t.register} columns={2}>
+    <div><StaffPicker id="pr-staff-id" label={t.practitionerId} lang={locale} required value={regStaffId} onChange={setRegStaffId}/><input type="hidden" name="practitionerId" value={regStaffId}/></div>{input("displayName",t.name,{maxLength:200,disabled:busy})}<CodeChoice name="professionCode" label={t.profession} codes={professionCodes} lang={lang} disabled={busy}/></FormSection><FormActions primary={t.register} busyLabel={t.busy} busy={busy} disabled={!regStaffId} icon={<UserPlus aria-hidden="true"/>}/></form></InFrontDisclosure></>}
   {detail&&<><h3>{detail.displayName}</h3>
    <h4>{t.credentials}</h4>{detail.credentials.length===0&&<p>{t.none}</p>}
    <ul>{detail.credentials.map(c=><li key={c.credentialId}>{c.credentialCode} · {c.issuingBody} · {c.number} · {when(c.validFrom)} – {when(c.validUntil)} · <strong>{say(t,c.status)}</strong>
     {c.status==="UNVERIFIED"&&<form onSubmit={e=>{const outcome=((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null)?.value??"REJECTED";send("verify/"+c.credentialId,f=>({...text(f,"evidenceRef"),outcome}),false)(e);}}><fieldset className="form-section" disabled={busy}><legend>{t.checkRef}</legend>
      {input("evidenceRef",t.checkRef,{minLength:8,maxLength:256})}<button type="submit" value="VERIFIED" disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{t.verify}</button><button type="submit" value="REJECTED" className={actions.secondary} disabled={busy} aria-busy={busy||undefined}><X aria-hidden="true"/>{t.refuse}</button></fieldset></form>}
-    {!["REVOKED","REJECTED"].includes(c.status)&&<details><summary>{t.revoke}</summary><form className="form-stack" onSubmit={send("credential-revoke/"+c.credentialId,f=>text(f,"reasonCode"),false)}><fieldset className="form-section" disabled={busy}><legend>{t.revoke}</legend>
-     <CodeChoice name="reasonCode" label={t.reasonCode} codes={[]} lang={lang}/><button type="submit" className={actions.secondary} disabled={busy} aria-busy={busy||undefined}><Ban aria-hidden="true"/>{t.confirmRevoke}</button></fieldset></form></details>}</li>)}</ul>
-   <details><summary>{t.addCredential}</summary><form className="form-stack" onSubmit={send("credential/"+detail.practitionerId,f=>dated(f,text(f,"credentialCode","issuingBody","number","evidenceRef")))}><RequiredNote lang={locale}/><fieldset className="form-section" data-columns="2" disabled={busy}><legend>{t.addCredential}</legend>
-    <CodeChoice name="credentialCode" label={t.credentialCode} codes={credentialCodes} lang={lang}/>{input("issuingBody",t.body,{maxLength:200})}{input("number",t.number,{maxLength:120})}{input("evidenceRef",t.evidenceRef,{minLength:8,maxLength:256})}{period}<div className="form-actions"><button type="submit" disabled={busy} aria-busy={busy||undefined}><Plus aria-hidden="true"/>{t.addCredential}</button></div></fieldset></form></details>
+    {!["REVOKED","REJECTED"].includes(c.status)&&<InFrontDisclosure label={t.revoke} icon={Ban} title={t.revoke+" · "+c.credentialCode} description={detail.displayName} size="simple" lang={lang} busy={busy} closeSignal={saved}>{inDialogNotice}<form className="form-stack" onSubmit={send("credential-revoke/"+c.credentialId,f=>text(f,"reasonCode"),false)}><fieldset className="form-section" disabled={busy}><legend>{t.revoke}</legend>
+     <CodeChoice name="reasonCode" label={t.reasonCode} codes={[]} lang={lang}/><button type="submit" className={actions.secondary} disabled={busy} aria-busy={busy||undefined}><Ban aria-hidden="true"/>{t.confirmRevoke}</button></fieldset></form></InFrontDisclosure>}</li>)}</ul>
+   <InFrontDisclosure label={t.addCredential} icon={Plus} title={t.addCredential} description={detail.displayName} lang={lang} busy={busy} closeSignal={saved}>{inDialogNotice}<form className="form-stack" onSubmit={send("credential/"+detail.practitionerId,f=>dated(f,text(f,"credentialCode","issuingBody","number","evidenceRef")))}><RequiredNote lang={locale}/><fieldset className="form-section" data-columns="2" disabled={busy}><legend>{t.addCredential}</legend>
+    <CodeChoice name="credentialCode" label={t.credentialCode} codes={credentialCodes} lang={lang}/>{input("issuingBody",t.body,{maxLength:200})}{input("number",t.number,{maxLength:120})}{input("evidenceRef",t.evidenceRef,{minLength:8,maxLength:256})}{period}<div className="form-actions"><button type="submit" disabled={busy} aria-busy={busy||undefined}><Plus aria-hidden="true"/>{t.addCredential}</button></div></fieldset></form></InFrontDisclosure>
    <h4>{t.privileges}</h4>{detail.privileges.length===0&&<p>{t.none}</p>}
    <ul>{detail.privileges.map(p=><li key={p.grantId}>{p.privilegeCode} · {when(p.validFrom)} – {when(p.validUntil)} · <strong>{say(t,p.status)}</strong>
-    {p.status!=="REVOKED"&&<details><summary>{t.revoke}</summary><form className="form-stack" onSubmit={send("privilege-revoke/"+p.grantId,f=>text(f,"reasonCode"),false)}><fieldset className="form-section" disabled={busy}><legend>{t.revoke}</legend><CodeChoice name="reasonCode" label={t.reasonCode} codes={[]} lang={lang}/><button type="submit" className={actions.secondary} disabled={busy} aria-busy={busy||undefined}><Ban aria-hidden="true"/>{t.confirmRevoke}</button></fieldset></form></details>}</li>)}</ul>
-   {usable.length>0&&<details><summary>{t.addPrivilege}</summary><form className="form-stack" onSubmit={send("privilege/new",f=>dated(f,{...text(f,"privilegeCode","evidenceRef","credentialId"),practitionerId:detail.practitionerId}))}><RequiredNote lang={locale}/><fieldset className="form-section" data-columns="2" disabled={busy}><legend>{t.addPrivilege}</legend>
+    {p.status!=="REVOKED"&&<InFrontDisclosure label={t.revoke} icon={Ban} title={t.revoke+" · "+p.privilegeCode} description={detail.displayName} size="simple" lang={lang} busy={busy} closeSignal={saved}>{inDialogNotice}<form className="form-stack" onSubmit={send("privilege-revoke/"+p.grantId,f=>text(f,"reasonCode"),false)}><fieldset className="form-section" disabled={busy}><legend>{t.revoke}</legend><CodeChoice name="reasonCode" label={t.reasonCode} codes={[]} lang={lang}/><button type="submit" className={actions.secondary} disabled={busy} aria-busy={busy||undefined}><Ban aria-hidden="true"/>{t.confirmRevoke}</button></fieldset></form></InFrontDisclosure>}</li>)}</ul>
+   {usable.length>0&&<InFrontDisclosure label={t.addPrivilege} icon={Plus} title={t.addPrivilege} description={detail.displayName} lang={lang} busy={busy} closeSignal={saved}>{inDialogNotice}<form className="form-stack" onSubmit={send("privilege/new",f=>dated(f,{...text(f,"privilegeCode","evidenceRef","credentialId"),practitionerId:detail.practitionerId}))}><RequiredNote lang={locale}/><fieldset className="form-section" data-columns="2" disabled={busy}><legend>{t.addPrivilege}</legend>
     <Field label={t.credential} lang={locale}><select name="credentialId" required>{usable.map(c=><option key={c.credentialId} value={c.credentialId}>{c.credentialCode} · {c.number}</option>)}</select></Field>
-    <CodeChoice name="privilegeCode" label={t.privilegeCode} codes={privilegeCodes} lang={lang}/>{input("evidenceRef",t.evidenceRef,{minLength:8,maxLength:256})}{period}<div className="form-actions"><button type="submit" disabled={busy} aria-busy={busy||undefined}><Plus aria-hidden="true"/>{t.addPrivilege}</button></div></fieldset></form></details>}</>}
+    <CodeChoice name="privilegeCode" label={t.privilegeCode} codes={privilegeCodes} lang={lang}/>{input("evidenceRef",t.evidenceRef,{minLength:8,maxLength:256})}{period}<div className="form-actions"><button type="submit" disabled={busy} aria-busy={busy||undefined}><Plus aria-hidden="true"/>{t.addPrivilege}</button></div></fieldset></form></InFrontDisclosure>}</>}
  </section>;
 }

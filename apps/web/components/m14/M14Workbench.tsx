@@ -12,9 +12,9 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
-import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FolderOpen,Play,Printer,Send,ShieldAlert,ShieldCheck,X} from "lucide-react";
+import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FolderOpen,Play,Printer,Send,Settings,ShieldAlert,ShieldCheck,X} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
-import {Badge,CheckField,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,Panel,PatientBanner,RequiredNote,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {Badge,CheckField,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,InFrontDialog,Panel,PatientBanner,RequiredNote,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -494,7 +494,9 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     {details.handover&&<p>{t.handover}: {label("DESTINATION",details.handover.destinationCode)} · {s(details.handover.receiverName)} · {when(details.handover.completedAt)} · {details.handover.acknowledgedBy?staff(details.handover.acknowledgedBy):t.legacyReceipt}</p>}
     {details.handover?.readBack!=null&&<p>{t.readBack}: {s(details.handover.readBack)}</p>}</>}</>}
 
-  {screen==="M14-S01"&&missing.length===0&&!receiverOnly&&<section id="theatre-configuration" aria-label={x.configure}><details open={configOpen} onToggle={e=>setConfigOpen(e.currentTarget.open)}><summary>{x.configure}</summary><M14ConfigPanel lang={locale} onChanged={()=>void loadAll(true)}/></details></section>}
+  {screen==="M14-S01"&&missing.length===0&&!receiverOnly&&<section id="theatre-configuration" aria-label={x.configure}>
+   <button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/>{x.configure}</button>
+   <InFrontDialog open={configOpen} onClose={()=>setConfigOpen(false)} title={x.configure} icon={Settings} size="wide" lang={locale} initialFocus="close"><M14ConfigPanel lang={locale} onChanged={()=>void loadAll(true)}/></InFrontDialog></section>}
   {dialog}
  </section>;
 }

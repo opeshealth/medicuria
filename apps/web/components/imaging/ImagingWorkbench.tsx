@@ -18,9 +18,11 @@ import type {FormEvent,MouseEvent as ReactMouseEvent,ReactNode} from "react";
 import {Badge,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,confirmAccessible,useConfirmDialog} from "../dashboards/kit";
 import type {Column,StateProps,TabItem,Tone} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
-import {takeEncounterContext,setEncounterContext} from "../encounters/encounter-context";
-import {takePatientHandoff,setPatientHandoff} from "../encounters/patient-handoff";
-import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {setEncounterContext} from "../encounters/encounter-context";
+import {setPatientHandoff} from "../encounters/patient-handoff";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
+import {PatientContextBar} from "../encounters/PatientContext";
 import {useStaffNames} from "../notes/use-staff-names";
 import {api} from "../../lib/scheduling/client";
 import {imaging,uuid,reason} from "../../lib/imaging/client";
@@ -188,25 +190,13 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;slotTicket.current++;reads.current={};selected.current="";dirty.current=false;baseline.current=EMPTY_REPORT;commands.current={};setF(initialForm());setDetail(null);setViewer(null);setRows(null);setQueue(null);setResults(null);setProtocols(null);setDefinitions(null);setTemplates(null);setFailures({});setSlots(null);setTarget(null);setTried("");setTab("all");setSearch("");},[]);
  useEffect(()=>{live.current=true;return()=>{live.current=false;scopeEpoch.current++;detailEpoch.current++;};},[]);
  const previousScreen=useRef(screen);useEffect(()=>{if(previousScreen.current!==screen){previousScreen.current=screen;arrival.current=null;clearPrivate();setState("open");setNotice("");}},[screen,clearPrivate]);
+ const [seeded,setSeeded]=useState(false);
  useEffect(()=>{
   if(screen!=="M12-S02")return;
-  const encCtx=takeEncounterContext();
-  let urlPatient="",urlEncounter="";
-  if(typeof window!=="undefined"){
-   const params=new URLSearchParams(window.location.search);
-   const p=(params.get("patientId")??"").trim().toLowerCase();
-   const e=(params.get("encounterId")??"").trim().toLowerCase();
-   if(uuid.test(p))urlPatient=p;
-   if(uuid.test(e))urlEncounter=e;
-   if(params.has("patientId")||params.has("encounterId")){
-    params.delete("patientId");params.delete("encounterId");
-    const qs=params.toString();
-    window.history.replaceState(window.history.state,"",window.location.pathname+(qs?"?"+qs:"")+window.location.hash);
-   }
-  }
-  const initialPatient=encCtx?.patient||urlPatient||takePatientHandoff()||"";
-  const initialEncounter=encCtx?.encounter||(urlEncounter&&(!encCtx?.patient||encCtx.patient===urlPatient)?urlEncounter:"");
-  if(initialPatient)setF(previous=>({...previous,patient:initialPatient,encounter:initialEncounter}));
+  // The shared patient context: a patient handed over from the chart or a list is requested for at once, never searched for again.
+  const handed=takeActivePatient();
+  if(handed)setF(previous=>({...previous,patient:handed.patient,encounter:handed.encounter}));
+  setSeeded(true);
  },[screen]);
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty.current||pending.current){event.preventDefault();event.returnValue="";}};const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(!dirty.current&&!pending.current)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;event.preventDefault();event.stopImmediatePropagation();void confirmDiscard().then(ok=>{if(ok){dirty.current=false;location.assign(anchor.href);}});};window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmDiscard]);
  const set=<K extends keyof FormState>(k:K)=>(v:FormState[K])=>{if(pending.current)return;if(k==="request")detailEpoch.current++;setF(previous=>({...previous,[k]:v}));};
@@ -323,8 +313,11 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   // Safety screening is never defaulted: every question needs an answer and the result must be chosen (audit W3-02). The service checks both again.
   if(!uuid.test(f.patient)||!uuid.test(f.encounter)||!f.procCode.trim()||!f.procDisplay.trim()||!/^[A-Z]{1,4}$/.test(f.modality)||!f.indication.trim()
    ||!protocol||questions.some(q=>!(f.answers[q.code]??"").trim())||!SCREEN_OUTCOMES.includes(f.screenOutcome)){invalid("request");return;}
-  void run("requests",{patientId:f.patient.toLowerCase(),encounterId:f.encounter.toLowerCase(),procedureSystem:f.procSystem,procedureCode:f.procCode.trim(),procedureDisplay:f.procDisplay.trim(),modalityCode:f.modality,
-   priority:f.priority,indication:f.indication.trim(),contrastRequired:f.contrast,screeningOutcome:f.screenOutcome,screeningAnswers:answers},()=>{setF(initialForm());announceQueueChanged();});
+  // Wrong-patient check: the dialog names the patient and the examination before the request is sent.
+  const body={patientId:f.patient.toLowerCase(),encounterId:f.encounter.toLowerCase(),procedureSystem:f.procSystem,procedureCode:f.procCode.trim(),procedureDisplay:f.procDisplay.trim(),modalityCode:f.modality,
+   priority:f.priority,indication:f.indication.trim(),contrastRequired:f.contrast,screeningOutcome:f.screenOutcome,screeningAnswers:answers};
+  void confirmAccessible(who(f.patient)+" · "+f.procDisplay.trim()+" · "+stateLabel(f.priority,lang),lang,{title:t.sendRequest,confirmLabel:t.sendRequest,tone:"primary"})
+   .then(ok=>{if(ok)void run("requests",body,()=>{setF(initialForm());announceQueueChanged();});});
  };
  const typedReason=reasonCode(f.reasonText),reasonOk=reason.test(typedReason);
  const closeDetail=()=>{selected.current="";detailEpoch.current++;arrival.current=null;setDetail(null);setViewer(null);setF(previous=>({...previous,request:"",reasonText:""}));};
@@ -542,12 +535,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {screen==="M12-S02"&&<>
    <form className="form-stack" noValidate onSubmit={submit(submitRequest)}>
     <RequiredNote lang={lang}/>
-    {uuid.test(f.patient)&&<PatientBanner name={who(f.patient)} allergy={allergy} lang={lang}/>}
-    <FormSection legend={t.who}>
-     <PatientPicker id="im-pat" lang={lang} value={f.patient} onChange={v=>setF(previous=>({...previous,patient:v,encounter:""}))}/>
-     <EncounterPicker id="im-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={set("encounter")}/>
-     {tried==="request"&&!(uuid.test(f.patient)&&uuid.test(f.encounter))&&<FormError message={t.pickBoth}/>}
-    </FormSection>
+    {seeded&&<PatientContextBar idPrefix="im" lang={lang} patient={f.patient} encounter={f.encounter} lockVisit={false} disabled={busy}
+     onChange={next=>{if(pending.current)return;setF(previous=>({...previous,patient:next.patient,encounter:next.encounter}));}}/>}
+    {tried==="request"&&!(uuid.test(f.patient)&&uuid.test(f.encounter))&&<FormError message={t.pickBoth}/>}
     <FormSection legend={t.exam} columns={2}>
      <OfferedImagingPicker lang={lang} value={f.procCode} onPick={(e,display)=>setF(previous=>({...previous,procSystem:"LOCAL",procCode:e.refCode,procDisplay:display.slice(0,200),modality:modalities.includes(e.modalityCode)?e.modalityCode:previous.modality}))}/>
      <Field label={t.modality} lang={lang} required error={need("request",!!f.modality)}><select id="im-mo" value={f.modality} onChange={e=>set("modality")(e.target.value)}><option value="">—</option>{modalities.map(m=><option key={m}>{m}</option>)}</select></Field>

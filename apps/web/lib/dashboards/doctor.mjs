@@ -30,7 +30,8 @@ const dayQuery=(now,limit)=>{const d=localDay(now);return "?from="+encodeURIComp
 const P={
  encounters(body){
   const items=arr(body,"items");if(!items)return null;
-  return items.filter(r=>r&&isId(r.patientId)&&isId(r.encounterId)&&typeof r.stage==="string").map(r=>({patientId:r.patientId.toLowerCase(),encounterId:r.encounterId.toLowerCase(),stage:r.stage,startedAt:time(r.startedAt),updatedAt:time(r.updatedAt)}));
+  return items.filter(r=>r&&isId(r.patientId)&&isId(r.encounterId)&&typeof r.stage==="string").map(r=>({patientId:r.patientId.toLowerCase(),encounterId:r.encounterId.toLowerCase(),stage:r.stage,startedAt:time(r.startedAt),updatedAt:time(r.updatedAt),
+   responsibleIsMe:r.responsibleIsMe===true,onMyCareTeam:r.onMyCareTeam===true}));
  },
  appointments(body){
   const items=arr(body,"items");if(!items)return null;
@@ -82,6 +83,8 @@ const theatreParse=body=>P.theatre(Array.isArray(body)?{items:body}:body);
  */
 export const SOURCES=Object.freeze([
  {id:"encounters",module:"M04",url:()=>"/api/beds/proxy/encounter-worklist",parse:P.encounters,target:"M04-S01"},
+ // V492: the visits assigned to the signed-in clinician (responsible clinician or care team). The service takes "me" from the session.
+ {id:"assigned",module:"M04",url:()=>"/api/beds/proxy/encounter-worklist-mine",parse:P.encounters,target:"M04-S01"},
  {id:"clinic",module:"M02",url:now=>"/api/scheduling/proxy/appointments/day"+dayQuery(now,50),parse:P.appointments,target:"M02-S01"},
  {id:"labCritical",module:"M11",url:()=>"/api/lab/proxy/critical/open",parse:P.labCritical,target:"M11-S08"},
  {id:"labResults",module:"M11",url:()=>"/api/lab/proxy/orders/status/VERIFIED",parse:P.labResults,target:"M11-S09"},
@@ -147,6 +150,32 @@ export function myPatients(encounters,placements={},now=new Date()){
  }).sort((a,b)=>Number(b.inpatient)-Number(a.inpatient)||(Date.parse(a.since??"")||Infinity)-(Date.parse(b.since??"")||Infinity));
 }
 
+/**
+ * Patients to attend, by what they need, from lists already read (nothing invented, nothing guessed by name):
+ * waiting (arrived for the clinic or in the triage queue), results (critical first), sign (notes, orders to review or reassess),
+ * round (admitted patients in care scope; the due time is on the ward-rounds screen) and referrals received.
+ * Each row names the screen that acts on it and the record that travels with the patient. Urgent first, then the longest waiting.
+ */
+export const NEEDS=Object.freeze(["waiting","results","sign","round","referral"]);
+export function patientNeeds(data,patients=[]){
+ const rows=[];
+ const add=(need,r)=>{if(r.patientId&&isId(r.patientId))rows.push({need,...r});};
+ for(const a of data.clinic??[])if(a.status==="ARRIVED")add("waiting",{key:"clinic:"+a.id,patientId:a.patientId,screen:"M02-S03",urgent:false,at:a.startsAt,detail:"ARRIVED"});
+ for(const c of data.triage??[])if(c.stage!=="CLOSED"&&c.stage!=="HANDED_OVER")add("waiting",{key:"triage:"+c.id,patientId:c.patientId,caseId:c.id,screen:"M03-S03",urgent:c.emergency||c.safetyHold||c.escalated,at:c.arrivedAt,detail:c.stage});
+ for(const r of resultsToReview(data))add("results",{key:"result:"+r.source+":"+r.id,patientId:r.patientId,screen:r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09",orderId:r.source==="lab"&&!r.critical?r.id:undefined,urgent:r.critical,at:r.at,detail:r.source==="imaging"?"IMAGING":"LAB"});
+ for(const n of data.notes??[])add("sign",{key:"note:"+n.id,patientId:n.patientId,noteId:n.id,screen:"M05-S04",urgent:false,at:n.since,detail:n.kind});
+ const reassess=new Set((data.reassessment??[]).map(o=>o.id));
+ for(const o of data.reassessment??[])add("sign",{key:"order:"+o.id,patientId:o.patientId,orderId:o.id,screen:"M08-S07",urgent:o.openStop,at:o.at,detail:"REASSESS"});
+ for(const o of data.medication??[])if(!reassess.has(o.id)&&(o.reviewRequired||o.openStop||o.status==="DRAFT"))add("sign",{key:"order:"+o.id,patientId:o.patientId,orderId:o.id,screen:"M08-S05",urgent:o.openStop,at:o.at,detail:o.openStop?"STOP":o.reviewRequired?"REVIEW":"DRAFT"});
+ for(const p of patients)if(p.inpatient)add("round",{key:"round:"+p.encounterId,patientId:p.patientId,encounterId:p.encounterId,wardId:p.wardId??undefined,screen:"M04-S04",urgent:false,at:p.since,detail:p.stage});
+ for(const r of data.referrals??[])if(r.side==="RECEIVING"&&!["CLOSED","CANCELLED","WITHDRAWN","ATTENDED","REJECTED"].includes(r.status))add("referral",{key:"referral:"+r.id,patientId:r.patientId,screen:"M16-S03",urgent:r.urgency==="EMERGENCY"||r.urgency==="URGENT",at:r.at,detail:r.urgency??r.status});
+ return rows.sort((a,b)=>Number(b.urgent)-Number(a.urgent)||(Date.parse(a.at??"")||Infinity)-(Date.parse(b.at??"")||Infinity));
+}
+/** My patients: only the visits assigned to this clinician (V492 index). Placements as for myPatients. */
+export function assignedPatients(assigned,placements={},now=new Date()){
+ return myPatients((assigned??[]).filter(e=>e.responsibleIsMe||e.onMyCareTeam),placements,now);
+}
+
 /** Results to review, critical first, then oldest first (the longest-waiting result is reviewed first). */
 export function resultsToReview({labCritical,labResults,imagingResults}){
  const rows=[...(labCritical??[]).map(r=>({...r,source:"lab"})),...(imagingResults??[]).map(r=>({...r,source:"imaging"})),...(labResults??[]).map(r=>({...r,source:"lab"}))];
@@ -168,7 +197,7 @@ export function urgentItems(data){
 
 /** Order panels for the persona: the work area's own panel first (theatre for surgeons, triage for ED). */
 export function panelOrder(workArea){
- const base=["patients","clinic","results","notes","orders","referrals","theatre","triage"];
+ const base=["patients","needs","clinic","results","notes","orders","referrals","theatre","triage"];
  const lead=workArea==="M14"?"theatre":workArea==="M03"?"triage":workArea==="M16"?"referrals":workArea==="M08"?"orders":null;
  return lead?[lead,...base.filter(p=>p!==lead)]:base;
 }
@@ -236,6 +265,11 @@ export const DOCTOR_TEXT=Object.freeze({
   labCritical:"Critical lab results to acknowledge",imagingCritical:"Critical imaging findings",obsCritical:"Critical observation alerts",triageEscalated:"Triage escalations and safety holds",referralsUrgent:"Emergency referrals open",medicationStop:"Medication orders with an open stop",
   qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",qa_allergy:"Record allergy",qa_intake:"Emergency intake",qa_assess:"Start assessment",qa_reassess:"Reassess",qa_surgicalCase:"Open surgical case",qa_readiness:"Review readiness",qa_operation:"Record operation",qa_referral:"Open pending referral",qa_prepareReferral:"Prepare referral",qa_handoverReview:"Review handover",qa_result:"Review result",
   patients:"My patients",patientsHint:"Active encounters in your care scope. Inpatients first, longest stay first.",
+  assignedHint:"Visits where you are the responsible clinician or on the care team. Inpatients first, longest stay first.",
+  scope:"Show",scopeMine:"Assigned to me",scopeAll:"Everyone in my care",assignedNote:"A visit assigned before this list existed appears after its next change.",responsible:"Responsible",careTeam:"Care team",
+  needs:"Patients to attend",needsHint:"What each patient needs from you, urgent first, then the longest waiting.",need:"Need",needFilter:"Filter by need",allNeeds:"All needs",
+  need_waiting:"Waiting to be seen",need_results:"Results to review",need_sign:"To sign or review",need_round:"Ward round",need_referral:"Referral received",
+  needsNotYet:"Follow-ups due are not listed here yet: no follow-up list is connected.",
   clinic:"Today's clinic",clinicHint:"Appointments in your facility with a slot today, earliest first.",
   results:"Results to review",resultsHint:"Critical first, then the longest waiting.",
   notes:"Notes to sign",notesHint:"Notes waiting for your signature or co-signature.",
@@ -261,6 +295,11 @@ export const DOCTOR_TEXT=Object.freeze({
   labCritical:"Résultats de laboratoire critiques à acquitter",imagingCritical:"Résultats d’imagerie critiques",obsCritical:"Alertes critiques de constantes",triageEscalated:"Escalades et blocages de sécurité au triage",referralsUrgent:"Orientations urgentes ouvertes",medicationStop:"Prescriptions avec un arrêt en cours",
   qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",qa_allergy:"Enregistrer une allergie",qa_intake:"Accueil urgence",qa_assess:"Commencer l’évaluation",qa_reassess:"Réévaluer",qa_surgicalCase:"Ouvrir le cas chirurgical",qa_readiness:"Examiner la préparation",qa_operation:"Enregistrer l’intervention",qa_referral:"Ouvrir une orientation en attente",qa_prepareReferral:"Préparer l’orientation",qa_handoverReview:"Examiner la transmission",qa_result:"Examiner le résultat",
   patients:"Mes patients",patientsHint:"Séjours actifs dans votre périmètre de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
+  assignedHint:"Séjours dont vous êtes le médecin responsable ou membre de l’équipe de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
+  scope:"Afficher",scopeMine:"Qui me sont attribués",scopeAll:"Tout mon périmètre de soins",assignedNote:"Un séjour attribué avant cette liste y apparaît après sa prochaine modification.",responsible:"Responsable",careTeam:"Équipe de soins",
+  needs:"Patients à prendre en charge",needsHint:"Ce dont chaque patient a besoin de votre part, urgences d’abord, puis l’attente la plus longue.",need:"Besoin",needFilter:"Filtrer par besoin",allNeeds:"Tous les besoins",
+  need_waiting:"En attente d’être vu",need_results:"Résultats à examiner",need_sign:"À signer ou revoir",need_round:"Visite en service",need_referral:"Orientation reçue",
+  needsNotYet:"Les suivis à échéance ne figurent pas encore ici : aucune liste de suivi n’est connectée.",
   clinic:"Consultations du jour",clinicHint:"Rendez-vous de votre établissement avec un créneau aujourd’hui, du plus tôt au plus tard.",
   results:"Résultats à examiner",resultsHint:"Critiques d’abord, puis les plus anciens.",
   notes:"Notes à signer",notesHint:"Notes en attente de votre signature ou contre-signature.",

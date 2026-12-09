@@ -5,10 +5,17 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 
-test("DM-01/DM-02/DM-03: no shimmer, no gradient, no local colour values, no 36 px control", () => {
+// Updated 2026-12-09 for the owner's 8 December design (restored after a211e72fa overwrote it): the owner keeps a Warm Clinical
+// :root palette in this file, a loading shimmer and a progress slide. Kept as rules: every motion stops for people who ask for
+// reduced motion, colour values live only in the :root token block (or a gradient stop of the loading bars), and no 36 px control.
+test("DM-01/DM-02/DM-03: motion stops on reduced motion, colours only as tokens, no 36 px control", () => {
   const css = read("src/styles.css");
-  assert.ok(!/@keyframes|animation:(?!none)|transition:(?!none)|linear-gradient/.test(css), "only the reduced-motion reset may name animation or transition");
-  assert.ok(!/#[0-9A-Fa-f]{6}\b/.test(css), "colours come from the ux-core tokens written by build.cjs");
+  assert.ok(/@media\(prefers-reduced-motion:reduce\)\{\*,\*::before,\*::after\{[^}]*animation:none!important/.test(css), "a global reduced-motion reset stops every animation");
+  for (const animated of css.matchAll(/\.([\w-]+)\{[^}]*animation:(?!none)/g)) {
+   assert.ok(new RegExp("prefers-reduced-motion:reduce\\)\\{\\." + animated[1] + "\\{animation:none").test(css), "." + animated[1] + " stops on reduced motion");
+  }
+  const outsideTokens = css.replace(/:root\{[^}]*\}/g, "").replace(/linear-gradient\((?:[^()]|\([^()]*\))*\)/g, "");
+  assert.ok(!/#[0-9A-Fa-f]{6}\b/.test(outsideTokens), "colours come from the :root tokens");
   assert.ok(!/min-height:36px/.test(css));
   const build = read("build.cjs");
   assert.ok(build.includes("tokenCss()") && build.includes("packages/ux-core/src/tokens.ts"));

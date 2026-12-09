@@ -1,8 +1,8 @@
 "use client";
-import {Calculator,RefreshCw,Save} from "lucide-react";
+import {Calculator,FilePlus2,RefreshCw,Save} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../offline/offline.module.css";
-import {StateMessage} from "../dashboards/kit";
+import {InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {call as m28,type Result as M28Result} from "../../lib/analytics/client";
 import {errorText} from "../../lib/programmes/pages";
 import {Decide,Loaded,Pick,Table,Text,s,useCommand,useData,type Ctx,type Row} from "./ExchangeWorkspace";
@@ -72,7 +72,7 @@ function Definitions({c,page}:{c:Ctx;page:Page}){
      ["numeratorBasis","Counted","Compté"],["numeratorFilter","Filter","Filtre"],["denominatorBasis","Out of","Sur"],["minCell","Minimum","Minimum"],["approvalRef","Approval","Approbation"],["status","Status","Statut"]]}
      action={x=>x.status==="DRAFT"?<Decide c={c} path={`indicators/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>
       :x.status==="ACTIVE"?<Decide c={c} path={`indicators/${x.id}/retire`} version={x.version} after={reload} buttons={[{label:L(c,"Withdraw","Retirer"),body:{},danger:true}]}/>:null}/>
-    <details><summary>{c.w("newDraft")}</summary><div className={styles.formGrid}>
+    <InFrontDisclosure label={c.w("newDraft")} icon={FilePlus2} title={c.w("newDraft")} lang={c.lang} busy={cmd.busy} saved={cmd.ok}><div className={styles.formGrid}>
      <Text id={"id-key-"+page} label={L(c,"Key","Clé")} value={f.key??""} set={v=>setF({...f,key:v})} hint="mal.cases"/>
      <Text id={"id-en-"+page} label={L(c,"Name (English)","Nom (anglais)")} value={f.en??""} set={v=>setF({...f,en:v})}/>
      <Text id={"id-fr-"+page} label={L(c,"Name (French)","Nom (français)")} value={f.fr??""} set={v=>setF({...f,fr:v})}/>
@@ -86,7 +86,7 @@ function Definitions({c,page}:{c:Ctx;page:Page}){
      <Text id={"id-reason-"+page} label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
      <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy}
       onClick={()=>void cmd.run("indicators",{pageId:page,indicatorKey:f.key,nameEn:f.en,nameFr:f.fr,unit:f.unit??"COUNT",numeratorBasis:f.num||null,numeratorFilter:f.numf||null,
-       denominatorBasis:f.unit==="PERCENT"?f.den||null:null,denominatorFilter:f.unit==="PERCENT"?f.denf||null:null,minCell:f.min?Number(f.min):null,approvalRef:f.ref,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>
+       denominatorBasis:f.unit==="PERCENT"?f.den||null:null,denominatorFilter:f.unit==="PERCENT"?f.denf||null:null,minCell:f.min?Number(f.min):null,approvalRef:f.ref,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</InFrontDisclosure>
    </>;}}</Loaded>
  </section>;
 }

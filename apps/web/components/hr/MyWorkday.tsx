@@ -7,7 +7,8 @@ import {enumLabel, type Lang} from "../../lib/hr/i18n";
 import {witness} from "../../lib/hr/gate-witness";
 import {GateAttendance} from "./GateAttendance";
 import {MyLeave} from "./MyLeave";
-import {Field,StateMessage} from "../dashboards/kit";
+import {Field,InFrontDisclosure,StateMessage} from "../dashboards/kit";
+import {CalendarDays} from "lucide-react";
 import styles from "./gate.module.css";
 
 type Entry = {startsAt:string; endsAt:string|null; status:string};
@@ -80,7 +81,7 @@ function Day({lang,date,selectDate,selfScan}:{lang:Lang;date:string;selectDate:(
    :<StateMessage kind="error" lang={lang} message={t.error} onRetry={()=>{setResult(null);setAttempt(n=>n+1);}} retryLabel={t.retry}/>)}
   {day&&<>{day.staffNumber&&<p>{lang==="fr"?"Matricule":"Staff ID"} · {day.staffNumber}</p>}
    <p>{t.zone} · {day.timeZone}</p><NetworkState key={day.witnessOrigin} origin={day.witnessOrigin} lang={lang}/>
-   {selfScan&&<GateAttendance kind="GATE" lang={lang} next={day.lastGate&&!day.lastGate.exitedAt?"OUT":"IN"} onRecorded={()=>setAttempt(n=>n+1)}/>}
+   {selfScan&&<GateAttendance embedded kind="GATE" lang={lang} next={day.lastGate&&!day.lastGate.exitedAt?"OUT":"IN"} onRecorded={()=>setAttempt(n=>n+1)}/>}
    {day.lastGate&&<p>{day.lastGate.exitedAt?presence[lang].exit:presence[lang].entry} · {
     showTime(day.lastGate.exitedAt??day.lastGate.enteredAt)}</p>}
    <h3>{t.shifts}</h3>{records(day.shifts,"roster")}
@@ -92,10 +93,9 @@ export function MyWorkday({lang,selfScan=false}:{lang:Lang;selfScan?:boolean}){
  const [open,setOpen]=useState(false);
  const [date,setDate]=useState("");
  return <>
- <details className={styles.gatePanel} onToggle={event=>setOpen(event.currentTarget.open)}>
-  <summary>{copy[lang].title}</summary>
+ <InFrontDisclosure label={copy[lang].title} icon={CalendarDays} title={copy[lang].title} lang={lang} initialFocus="close" onOpenChange={setOpen}>
   {open&&<Day key={date} date={date} selectDate={setDate} lang={lang} selfScan={selfScan}/>}
- </details>
+ </InFrontDisclosure>
  <MyLeave lang={lang}/>
  </>;
 }

@@ -53,6 +53,11 @@
 .bedStateLabel[data-kind="free"]{color:var(--success-fg)}
 .bedStateLabel[data-kind="out"]{color:var(--muted)}
 .bedOccupant{font-size:var(--type-body);font-weight:600;color:var(--text)}
+/* The occupant's name selects that bed and patient: a bedside tap target, not text. */
+.bedOccupantBtn{display:flex;align-items:center;width:100%;min-height:var(--control-height-bedside);padding:var(--space-1) var(--space-2);border:1px solid transparent;border-radius:var(--radius-control);background:none;font-family:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer}
+.bedOccupantBtn:hover{background:var(--surface-hover);text-decoration:underline}
+.bedOccupantBtn[aria-pressed="true"]{border-color:var(--navy)}
+.bedOccupantBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .bedSince{font-size:var(--type-helper);color:var(--muted);font-variant-numeric:tabular-nums}
 .equipLine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.75rem;color:var(--muted)}
 .equipItem{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}

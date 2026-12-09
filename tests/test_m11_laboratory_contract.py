@@ -37,7 +37,7 @@ class Parity(unittest.TestCase):
         got = {(m.upper(), p.replace("/api/v1/clinical/lab", "")) for p, m, _ in ops()}
         want = {(m, gen.final_template(p)) for m, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 45)
+        self.assertEqual(len(got), 46)
 
     def test_every_request_member_is_a_closed_json_member_read_by_the_handler(self):
         for path, method, op in ops():
@@ -78,7 +78,8 @@ class Parity(unittest.TestCase):
             self.assertRegex(op["x-required-capability"], r"^lab:[a-z_]+$")
 
     def test_declared_outbox_events_are_emitted_by_the_services_and_allowed_by_the_runtime_policy(self):
-        policy = (RA / "R093__m11_lab_critical_reports_runtime_scope.sql").read_text(encoding="utf-8")
+        # R483 adds the patient-call event (lab.patient.called) in its own outbox policy beside the R093 list.
+        policy = "\n".join((RA / f).read_text(encoding="utf-8") for f in ("R093__m11_lab_critical_reports_runtime_scope.sql", "R483__m11_lab_patient_calls_runtime_scope.sql"))
         allowed = set(re.findall(r"'(lab\.[a-z_]+\.[a-z_]+)'", policy))
         event_lines = [ln for ln in ALL_JAVA.splitlines() if "outbox(" in ln or re.search(r'-> "lab[.]', ln)]
         emitted = set(re.findall(r'"(lab[.][a-z_]+[.][a-z_]+)"', "\n".join(event_lines)))
@@ -151,6 +152,16 @@ class NoClinicalContent(unittest.TestCase):
         policies = "\n".join((RA / f).read_text(encoding="utf-8") for f in [p.name for p in RA.glob("R09[0-3]__*.sql")])
         for t in tables:
             self.assertRegex(policies, r"CREATE POLICY \w+ ON %s FOR SELECT" % t, t)
+
+    def test_the_patient_call_table_is_append_only_force_rls_and_least_privilege(self):
+        sql = re.sub(r"--[^\n]*", "", (MIG / "V483__m11_lab_patient_calls.sql").read_text(encoding="utf-8"))
+        for clause in ("ALTER TABLE lab_patient_calls ENABLE ROW LEVEL SECURITY", "ALTER TABLE lab_patient_calls FORCE ROW LEVEL SECURITY", "REVOKE ALL ON lab_patient_calls FROM PUBLIC",
+                       "BEFORE INSERT OR UPDATE OR DELETE ON lab_patient_calls", "append-only"):
+            self.assertIn(clause, sql)
+        overlay = (RA / "R483__m11_lab_patient_calls_runtime_scope.sql").read_text(encoding="utf-8")
+        self.assertIn("GRANT SELECT,INSERT ON lab_patient_calls TO medicuria_clinical_runtime", overlay)
+        self.assertNotRegex(overlay, r"(?i)\bGRANT\s+(ALL|DELETE|TRUNCATE|UPDATE)\b")
+        self.assertIn("called_by=NULLIF(current_setting('app.actor_id',true),'')::uuid", overlay, "the caller is the bound actor")
 
     def test_migration_numbers_stay_inside_the_reserved_range(self):
         nums = sorted(int(p.name[1:4]) for p in MIG.glob("V09[0-9]__*.sql"))

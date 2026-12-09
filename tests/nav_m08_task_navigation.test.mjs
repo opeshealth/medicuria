@@ -33,7 +33,8 @@ test("no identifier is written into a URL; legacy ?patient=/?order= links are sc
  assert.doesNotMatch(s,/here\("M08-S0\d",\{/,"no query object passed to the route builder");
  assert.doesNotMatch(s,/\?"\+new URLSearchParams/);
  assert.doesNotMatch(s,/location\.href=/);
- assert.match(s,/history\.replaceState\(history\.state,"",location\.pathname\)/);
+ assert.match(s,/rest\.delete\("order"\);history\.replaceState\(history\.state,"",location\.pathname\+/,"a legacy ?order= is scrubbed; patient keys are scrubbed by takeActivePatient");
+ assert.match(s,/takeActivePatient\(/);
  assert.match(s,/takeContext\(\)/);
 });
 test("the in-page M08 task list marks the current task without a second aria-current item",()=>{

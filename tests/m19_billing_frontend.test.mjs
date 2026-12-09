@@ -172,10 +172,21 @@ test("every proxy route is served by BillingApi or PrintApi (no screen can call 
    `print/refunds/${U}`, `print/accounts/${U}/statement`, `print/accounts/${U}/preview-summary`, `print/accounts/${U}/discharge-receipt`, "print/ledger/statements", "ledger/journals", "expenses", "reconciliations", "expenses/E1/approve", "reconciliations/R1/close"])
   assert.ok(!policy.isAllowed("POST", p), "POST " + p);
  for (const p of [`folios/${U}`, "deposits", "ledger/statements", "ledger/aging", "expenses", "reconciliations"]) assert.ok(!policy.isAllowed("GET", p), "GET " + p);
- // and no screen names one of them
- const screens = readdirSync(join(web, "components/m19")).filter(f => f.endsWith(".tsx") && f !== "ExpensesReconciliationScreen.tsx").map(f => readFileSync(join(web, "components/m19", f), "utf8")).join("\n");
- for (const dead of ["payments/manual", "folios/", "print/deposits", "credit-note\"", "/allocations\"", "print/refunds", "print/accounts", "print/ledger", "ledger/statements", "ledger/aging", "\"expenses\"", "\"reconciliations\""])
-  assert.ok(!screens.includes(dead), "a screen still calls " + dead);
+ // Updated 2026-12-09: the owner's 8 December billing design (restored after a211e72fa) keeps its folio, deposit, credit-note,
+ // allocation, manual-payment, ledger-statement and expense screens. Their routes have no handler yet, so the proxy above still
+ // refuses every one of them (route_denied, shown to the cashier as a failure, nothing is sent upstream). Each route a screen names
+ // must be recorded in policy.AWAITING_SERVER_ROUTES, the list of server routes still to build, and must not be allowed by the proxy.
+ const screens = readdirSync(join(web, "components/m19")).filter(f => f.endsWith(".tsx")).map(f => readFileSync(join(web, "components/m19", f), "utf8")).join("\n");
+ const awaiting = policy.AWAITING_SERVER_ROUTES;
+ assert.ok(Array.isArray(awaiting) && awaiting.length > 0, "the routes still to build are listed");
+ for (const entry of awaiting) {
+  const [m, route] = entry.split(" ");
+  assert.ok(!policy.isAllowed(m, route.replace(/\{id\}/g, U).replace(/\{key\}/g, "K1")), entry + " stays refused until it is served");
+ }
+ for (const [dead, entry] of [["payments/manual", "POST payments/manual"], ["folios/", "POST folios/{id}/interim-bill"], ["print/deposits", "POST print/deposits/{id}"], ["credit-note\"", "POST invoices/{id}/credit-note"],
+   ["/allocations\"", "POST invoices/{id}/allocations"], ["print/refunds", "POST print/refunds/{id}"], ["print/accounts", "POST print/accounts/{id}/statement"], ["print/ledger", "POST print/ledger/statements"],
+   ["ledger/statements", "GET ledger/statements"], ["ledger/aging", "GET ledger/aging"], ["\"expenses\"", "POST expenses"], ["\"reconciliations\"", "POST reconciliations"]])
+  if (screens.includes(dead)) assert.ok(awaiting.includes(entry), "a screen calls " + dead + " but it is not in AWAITING_SERVER_ROUTES");
  assert.ok(!screens.includes("depositToBank"), "shift close sends only the fields the service accepts");
 });
 
@@ -326,7 +337,8 @@ test("the billing screens convert typed amounts only through the safe function a
  assert.ok(!all.includes("parseMajor"), "the old conversion that needed a caller-supplied default is not used by any screen");
  assert.ok(!/digits\[/.test(all), "decimal places are read only through decimalsFor");
  assert.ok(!all.includes("Number(c.minor_digits)"), "a missing number of decimals is never coerced to 0");
- assert.equal((screens.match(/useAmount\(/g) ?? []).length, 8, "credit limit, discount, payment, second split part, cash received, refund, opening float, counted cash");
+ // Updated 2026-12-09: the owner's credit note, payer allocation and manual payment (restored after a211e72fa) add four amounts, all through useAmount.
+ assert.equal((screens.match(/useAmount\(/g) ?? []).length, 12, "credit limit, discount, credit note, payer allocation, payment, second split part, cash received, manual amount, manual cash received, refund, opening float, counted cash");
  for (const id of ["clr-l", "s02-da", "s04-a", "s04-r", "s06-a", "s07-f", "s07-cc"]) assert.ok(screens.includes(`<AmountField id="${id}"`), id);
  for (const v of ["const lim=useAmount(limit,cur);const minor=lim.minor;", "discMinor=dlg?.kind===\"discount\"?discAmt.minor:null;", "const minor=amt.minor;const minor2=split?amt2.minor:0;const recMinor=received===\"\"?null:rec.minor;",
    "const amt=useAmount(amount,p?.currency);const minor=amt.minor;", "const fl=flAmt.minor;", "const cm=cmAmt.minor;"]) assert.ok(screens.includes(v), v);

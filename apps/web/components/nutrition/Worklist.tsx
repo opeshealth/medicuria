@@ -6,7 +6,8 @@ import {call} from "../../lib/nutrition/client";
 import type {Page,WorklistRow} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import type {Key} from "../../lib/nutrition/i18n";
-import {ArrowRight,ChevronDown,ChevronUp,FilterX} from "lucide-react";
+import {ArrowRight,Eye,FilterX} from "lucide-react";
+import {InFrontDialog} from "../dashboards/kit";
 import {Badge,Empty,FailureView,Field,fmtTime,Loading,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carryPatient} from "./ui";
 
 type Filters={q:string;ward:string;mealStatus:string;orderStatus:string;allergy:boolean;fasting:boolean;exception:boolean;
@@ -114,7 +115,7 @@ function Inner(){
        <th scope="col">{t("wl.col.fasting")}</th><th scope="col">{t("wl.col.meal")}</th><th scope="col">{t("wl.col.exceptions")}</th>
        <th scope="col">{t("common.actions")}</th></tr></thead>
       <tbody>{res.data.items.map(r=><WorklistTableRow key={r.patientRef} r={r} open={open===r.patientRef}
-        toggle={()=>setOpen(open===r.patientRef?null:r.patientRef)} cells={{dietCell,allergyCell,fastingCell,mealCell,exceptionCell,openOrder}}/>)}</tbody>
+        toggle={()=>setOpen(r.patientRef)} cells={{dietCell,allergyCell,fastingCell,mealCell,exceptionCell,openOrder}}/>)}</tbody>
      </table>
     </div>
     <ul className={styles.cards}>
@@ -124,12 +125,16 @@ function Inner(){
        <dt>{t("wl.col.fasting")}</dt><dd>{fastingCell(r)}</dd><dt>{t("wl.col.meal")}</dt><dd>{mealCell(r)}</dd>
        <dt>{t("wl.col.exceptions")}</dt><dd>{exceptionCell(r)}</dd></dl>
       <div className={styles.actions}>{openOrder(r)}
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-expanded={open===r.patientRef}
-        onClick={()=>setOpen(open===r.patientRef?null:r.patientRef)}>{open===r.patientRef?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}{open===r.patientRef?t("common.hideDetails"):t("common.details")}</button></div>
-      {open===r.patientRef&&<PatientDetail patientRef={r.patientRef}/>}
+       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-haspopup="dialog" aria-expanded={open===r.patientRef}
+        onClick={()=>setOpen(r.patientRef)}><Eye aria-hidden="true"/>{t("common.details")}</button></div>
      </li>)}
     </ul>
     <Pager page={res.data.page} size={res.data.size} total={res.data.total} onPage={setPage}/>
+    {/* Patient details open in front of the worklist, never as a row expanded below. */}
+    <InFrontDialog open={open!==null} onClose={()=>setOpen(null)} title={t("common.details")} icon={Eye} size="wide" lang={lang==="fr"?"fr":"en"} initialFocus="close"
+     patient={(()=>{const row=res.data.items.find(x=>x.patientRef===open);return row?{name:row.patientLabel,detail:row.wardCode+" · "+row.bedCode}:undefined;})()}>
+     {open&&<PatientDetail patientRef={open}/>}
+    </InFrontDialog>
    </>}
   </section>
  </>;
@@ -144,10 +149,9 @@ function WorklistTableRow({r,open,toggle,cells}:{r:WorklistRow;open:boolean;togg
    <th scope="row"><strong>{r.patientLabel}</strong><div className={styles.hint}>{r.wardCode} · {r.bedCode}</div></th>
    <td>{cells.dietCell(r)}</td><td>{cells.allergyCell(r)}</td><td>{cells.fastingCell(r)}</td><td>{cells.mealCell(r)}</td>
    <td>{cells.exceptionCell(r)}</td>
-   <td>{cells.openOrder(r)}<br/><button type="button" className={`${styles.btn} ${styles.btnSecondary} ${styles.gapTop}`} aria-expanded={open} onClick={toggle}>
-    {open?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}{open?t("common.hideDetails"):t("common.details")}</button></td>
+   <td>{cells.openOrder(r)}<br/><button type="button" className={`${styles.btn} ${styles.btnSecondary} ${styles.gapTop}`} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
+    <Eye aria-hidden="true"/>{t("common.details")}</button></td>
   </tr>
-  {open&&<tr><td colSpan={7}><PatientDetail patientRef={r.patientRef}/></td></tr>}
  </>;
 }
 

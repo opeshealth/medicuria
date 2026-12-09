@@ -10,6 +10,7 @@ import {PrintMark,PrintText,frenchText} from "../../components/print-marks/Print
 import {DocumentQrCode} from "../../components/print-marks/DocumentQrCode";
 import {useLetterhead} from "../../components/print-bound/useLetterhead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {InFrontDialog} from "../../components/dashboards/kit";
 import "./document-print.css";
 
 export type DocumentField={id:string;label:string;type:"table"|"text"|"identifier"|"money"|"date"|"datetime"|"measurement"|"textarea"|"tel"|"email";required:string;source:string;recordValue:boolean;columns?:string[]|null};
@@ -134,12 +135,12 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
      {sampleFilled?L("Switch to Blank Template","Passer en modèle vierge"):L("Preview with Sample Data","Aperçu avec données d'exemple")}
     </button>
     <button type="button" className="button-secondary" onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{L("Français","English")}</button>
-    <button type="button" className="button-secondary" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}><FileSearch aria-hidden="true"/>{expanded?L("Hide template details","Masquer les détails du modèle"):L("About this template","À propos de ce modèle")}</button>
+    <button type="button" className="button-secondary" onClick={()=>setExpanded(true)} aria-haspopup="dialog" aria-expanded={expanded}><FileSearch aria-hidden="true"/>{L("About this template","À propos de ce modèle")}</button>
     <button type="button" className="button-primary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{sampleFilled?L("Print sample preview","Imprimer l'aperçu"):L("Print blank sample","Imprimer le modèle vierge")}</button>
    </div>
   </div>
-  {expanded&&<section className="syn-doc-meta" aria-label={L("About this template","À propos de ce modèle")}>
-   <h2>{L("About this template","À propos de ce modèle")}</h2><dl>
+  <InFrontDialog open={expanded} onClose={()=>setExpanded(false)} title={L("About this template","À propos de ce modèle")} icon={FileSearch} lang={lang==="fr"?"fr":"en"} initialFocus="close">
+  <section className="syn-doc-meta" aria-label={L("About this template","À propos de ce modèle")}><dl>
     {formReference(template.id)&&<div><dt>{L("Form reference","Référence du formulaire")}</dt><dd>{formReference(template.id)}</dd></div>}
     <div><dt>{L("Hospital area","Domaine de l'hôpital")}</dt><dd>{moduleLabel(template.module,lang)}</dd></div>
     <div><dt>{L("Paper or print size","Papier ou format d'impression")}</dt><dd>{requiredLabels[template.media]?.[lang==="fr"?1:0]??template.media}</dd></div>
@@ -149,7 +150,8 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
     <div><dt>{L("Keeping and sharing","Conservation et partage")}</dt><dd>{L("The hospital must set how long it is kept and who may receive it.","L'hôpital doit fixer la durée de conservation et les destinataires autorisés.")}</dd></div>
    </dl>
    <p>{L("Every sheet carries a code that identifies the template. Signatures are added only when the document is issued from a patient record.","Chaque feuille porte un code qui identifie le modèle. Les signatures ne sont ajoutées que lorsque le document est délivré depuis un dossier patient.")}</p>
-  </section>}
+  </section>
+  </InFrontDialog>
   <main id="syn-doc-paper" className="syn-doc-paper print-marked" data-template-id={template.id} data-intended-media={template.media} aria-label={title+L(" printable sample"," : modèle imprimable")}>
    <PrintMark id={template.id} title={template.title} titleFr={titleFr} locale={lang}/>
    <header className="syn-doc-letterhead">

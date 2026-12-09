@@ -9,11 +9,10 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {TransferCommandsPanel} from "../encounters/EncounterCommands";
-import {isEncounterNavigation,setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
-import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {CareChartLink} from "../care-chart/CareChartLink";
 import {readSavedWard,saveWard} from "../../lib/beds/ward-memory";
-import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
@@ -220,21 +219,21 @@ export function BedBoard({screen}:{screen:Screen}){
  useAutoRefresh(refresh,state==="ready"&&!busy);
  const at=(d:Date)=>showTime(d,{seconds:true});
  const feed=source&&projectionNotice(source.bedProjection,lang,at),read=source&&readNotice(source.asOf,source.readAt,tick,lang,at);
- const chooseWard=async(id:string)=>{bedsEpoch.current++;setWard(id);setBed(null);setBeds([]);if(id)saveWard(id);if(id)await loadBeds(id);};
+ const chooseWard=async(id:string)=>{bedsEpoch.current++;autoSelected.current="";setWard(id);setBed(null);setBeds([]);if(id)saveWard(id);if(id)await loadBeds(id);};
 
  const initialPatientRef=useRef<string|null>(null);
  const initialWardRef=useRef<string|null>(null);
+ /** The patient handed over by the screen before (in memory); the ward rounds open on that patient's bed too. */
+ const [handedPatient,setHandedPatient]=useState("");
  useEffect(()=>{
   const q=new URLSearchParams(window.location.search);
   const qWard=q.get("ward");
   if(qWard&&uuid.test(qWard))initialWardRef.current=qWard.toLowerCase();
   if(q.get("tab")==="rounds")setBedView("rounds");
-  const qPat=q.get("patientId")??q.get("patient");
-  const qEnc=q.get("encounterId")??q.get("encounter");
-  const ctx=takeEncounterContext();
-  const pat=qPat&&uuid.test(qPat)?qPat.toLowerCase():ctx?.patient??takePatientHandoff()??"";
-  const enc=qEnc&&uuid.test(qEnc)?qEnc.toLowerCase():ctx?.encounter??"";
-  if(pat){initialPatientRef.current=pat;setF(s=>({...s,patient:s.patient||pat,encounter:s.encounter||enc}));}
+  // The shared hand-over: in memory, read once; an older address with identifiers is honoured once and cleaned.
+  const handed=takeActivePatient();
+  const pat=handed?.patient??"",enc=handed?.encounter??"";
+  if(pat){initialPatientRef.current=pat;setHandedPatient(pat);setF(s=>({...s,patient:s.patient||pat,encounter:s.encounter||enc}));}
  },[]);
 
  const opened=useRef(false);
@@ -255,6 +254,16 @@ export function BedBoard({screen}:{screen:Screen}){
   const match=beds.find(b=>b.patientId?.toLowerCase()===initialPatientRef.current);
   if(match){setBed(match);initialPatientRef.current=null;}
  },[beds,bed]);
+ // Choosing a ward on the bed board opens its most urgent patient: the first occupied bed whose round is overdue, else the first occupied bed.
+ // Once per ward load, never over a bed the user picked, and never on the movement screen, where a selection fills the transfer form.
+ const autoSelected=useRef("");
+ useEffect(()=>{
+  if(screen!=="M04-S04"||!ward||!beds.length||bed||initialPatientRef.current||autoSelected.current===ward)return;
+  autoSelected.current=ward;
+  const now=Date.now(),stays=beds.filter(b=>b.patientId&&b.encounterId);
+  const first=stays.find(b=>b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now)??stays[0];
+  if(first)setBed(first);
+ },[screen,ward,beds,bed]);
 
  const who=usePatientIdentities(beds.flatMap(b=>b.patientId?[b.patientId]:[]));
  const bedAllergy=usePatientAllergyStatus(bed?.patientId,lang);
@@ -381,19 +390,9 @@ export function BedBoard({screen}:{screen:Screen}){
   return [...map.entries()];
  },[visibleBeds,lang]);
 
- const bedsideLink=(target:string,patientId:string,encounterId:string|null,label:ReactNode)=>{
-  const q=new URLSearchParams({patientId:patientId.toLowerCase()});
-  if(encounterId&&uuid.test(encounterId))q.set("encounterId",encounterId.toLowerCase());
-  const href=`${screenPath(target)}?${q.toString()}`;
-  return <Link key={target} href={href} className={bb.bedsideChip} onClick={e=>{
-   if(!isEncounterNavigation(e))return;
-   setPatientHandoff(patientId);
-   if(encounterId&&uuid.test(encounterId)){
-    setEncounterContext({patient:patientId,encounter:encounterId});
-    if(target==="M06-S01")handoffToObservationCapture({patient:patientId,encounter:encounterId});
-   }
-  }}>{label}</Link>;
- };
+ /** Opens the patient's work on another screen: the patient and the stay travel in memory, the address carries the screen only. */
+ const bedsideLink=(target:string,patientId:string,encounterId:string|null,label:ReactNode)=>
+  <PatientTaskLink key={target} screen={target} patient={patientId} encounter={encounterId} className={bb.bedsideChip}>{label}</PatientTaskLink>;
 
  const selectBed=(b:Bed)=>{
   setBed(b);
@@ -579,6 +578,7 @@ export function BedBoard({screen}:{screen:Screen}){
     wardLabel={wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name)}
     beds={beds}
     lang={lang}
+    initialPatient={handedPatient||bed?.patientId||undefined}
     onRoundRecorded={()=>loadBeds(activeWard.wardId)}
    />:<>
     {beds.length>0&&<>
@@ -605,7 +605,7 @@ export function BedBoard({screen}:{screen:Screen}){
           <button className={bb.bedSelectBtn} type="button" aria-pressed={isSel} onClick={()=>selectBed(b)}><BedSingle aria-hidden="true"/><span>{b.bed}</span></button>
           <span className={bb.bedStateLabel} data-kind={kind}>{stateOf(b)}</span>
          </div>
-         <div className={bb.bedOccupant}>{occupantOf(b)}</div>
+         {b.patientId?<button type="button" className={`${bb.bedOccupant} ${bb.bedOccupantBtn}`} aria-pressed={isSel} onClick={()=>selectBed(b)}>{occupantOf(b)}</button>:<div className={bb.bedOccupant}>{occupantOf(b)}</div>}
          {b.assignedAt&&<div className={bb.bedSince}>{t.since}: {showTime(b.assignedAt)}</div>}
          {b.equipment&&b.equipment.length>0&&<div className={bb.equipLine}>
           {b.equipment.map(eq=>{const info=equipmentInfo(eq,lang);const EqIcon=info.Icon;return <span key={eq} className={bb.equipItem}><EqIcon size={12} aria-hidden="true"/>{info.label}</span>;})}

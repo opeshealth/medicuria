@@ -9,7 +9,8 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import {Badge,FacilityDateTimeInput,PatientBanner,StateMessage,calculateNews2,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
-import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
+import {setPatientHandoff} from "../encounters/patient-handoff";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {isEncounterNavigation} from "../encounters/encounter-context";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {Activity,BedDouble,CircleAlert,CircleCheck,ClipboardList,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Stethoscope,Users} from "lucide-react";
@@ -135,24 +136,14 @@ export function TriageAssessmentWorkspace(){
   }catch{return fail("error");}
  },[]);
  useEffect(()=>{void (async()=>{
+  // The patient (and triage case) handed over by the queue, intake or home, read once before the queue loads; older ?patient=&case= links are honoured and removed.
+  const legacy=typeof window==="undefined"?null:readDeepLink(window.location.search);
+  const handed=takeActivePatient(legacy?{patient:legacy.patientId,triageCase:legacy.caseId}:null);
   const open=await loadQueue();
-  if(!open||!open.length)return;
-  // Deep link from queue, intake and home: ?patient=<uuid>&case=<uuid>, or ?patientId=<uuid>, or in-memory patient handoff.
-  const search=typeof window==="undefined"?"":window.location.search;
-  const q=readDeepLink(search);
-  let matched=q?open.find(r=>r.caseId===q.caseId&&r.patientId===q.patientId):undefined;
-  if(!matched){
-   const params=new URLSearchParams(search);
-   const rawPid=params.get("patientId")??params.get("patient")??takePatientHandoff()??"";
-   const pid=rawPid.trim().toLowerCase();
-   if(uuid.test(pid))matched=open.find(r=>r.patientId.toLowerCase()===pid);
-  }
-  if(matched){
-   setCaseId(matched.caseId);
-   if(typeof window!=="undefined"&&window.location.search){
-    window.history.replaceState(null,"",window.location.pathname);
-   }
-  }
+  if(!open||!open.length||!handed)return;
+  const matched=(handed.triageCase?open.find(r=>r.caseId===handed.triageCase&&r.patientId.toLowerCase()===handed.patient):undefined)
+   ??open.find(r=>r.patientId.toLowerCase()===handed.patient);
+  if(matched)setCaseId(matched.caseId);
  })();},[loadQueue]);
 
  useAutoRefresh(loadQueue,!busy);

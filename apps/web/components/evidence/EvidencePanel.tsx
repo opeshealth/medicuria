@@ -1,7 +1,7 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {Ban,Check,FileUp,RefreshCw,RotateCw,Send,ShieldCheck,X} from "lucide-react";
+import {Ban,Check,FileCheck2,FileUp,RefreshCw,RotateCw,Send,ShieldCheck,X} from "lucide-react";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {SPECS,STATES,buildClaim,decideEvidence,digestFile,listEvidence,requestEvidence,revokeEvidence,type EvidenceRow,type FieldSpec,type Lang,type Module} from "../../lib/evidence/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -9,7 +9,7 @@ import {useStaffNames} from "../notes/use-staff-names";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {EvidenceSettings} from "./EvidenceSettings";
-import {FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDisclosure,RequiredNote} from "../dashboards/kit";
 import secondary from "../shared-pickers/actions.module.css";
 import styles from "../settings/settings.module.css";
 
@@ -125,9 +125,7 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
   if(f.kind==="uuid"||f.kind==="sha256")return null;
   return String(value);
  };
- return <details className={styles.panel} lang={lang} data-evidence-module={module} onToggle={e=>setOpen(e.currentTarget.open)}>
-  <summary>{t.title}</summary>
-  <p className={styles.hint}>{t.intro}</p>
+ return <div data-evidence-module={module}><InFrontDisclosure label={t.title} icon={FileCheck2} title={t.title} description={t.intro} size="wide" lang={lang} busy={busy} onOpenChange={setOpen}>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.request} columns={2}>
@@ -183,5 +181,5 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
     </section></td></tr>:null])}</tbody></table></div>)}
   <p className={styles.notice} role="status" aria-live="polite">{notice}</p>
   {open&&<EvidenceSettings module={module} lang={lang}/>}
- </details>;
+ </InFrontDisclosure></div>;
 }

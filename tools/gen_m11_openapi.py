@@ -26,8 +26,9 @@ META = {
     ("GET", "/orders"): ("listLabOrders", "Latest orders of the facility", "lab:read", []),
     ("GET", "/orders/status/{status}"): ("listLabOrdersByStatus", "Orders in one derived status", "lab:read", []),
     ("GET", "/patients/{id}/orders"): ("listLabOrdersOfPatient", "Orders of one patient", "lab:read", []),
-    ("GET", "/orders/{id}"): ("getLabOrder", "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id", "lab:read", []),
+    ("GET", "/orders/{id}"): ("getLabOrder", "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it", "lab:read", []),
     ("POST", "/orders/{id}/accept"): ("acceptLabOrder", "Laboratory accepts the order; specimen ids and accession numbers are issued", "lab:specimen", ["lab.order.accepted", "lab.specimen.created"]),
+    ("POST", "/orders/{id}/call"): ("callLabPatient", "Record a call of the patient to the collection point (CALLED or NO_ANSWER) while a specimen is awaited; never moves the order. The order reads give lastCalledAt, lastCallOutcome and lastCalledByName (registered name, never a staff id)", "lab:specimen", ["lab.patient.called"]),
     ("POST", "/orders/{id}/cancel"): ("cancelLabOrder", "Cancel an order before any specimen is collected", "lab:order", ["lab.order.cancelled"]),
     ("GET", "/expected-results"): ("listExpectedResults", "Assigned and offered open test items, at most 100 per page in itemId order; includes POLICY_REQUIRED items", "lab:order", []),
     ("GET", "/expected-results/after/{id}"): ("pageExpectedResults", "Continue after the last returned itemId", "lab:order", []),
@@ -69,7 +70,7 @@ BOOLEAN = {"conditionAcceptable", "readBackConfirmed"}
 ARRAY = {"tests", "identifiersVerified"}
 DATETIME = {"dueAt", "collectedAt", "observedAt"}
 UUIDS = {"recipientId", "commandId", "patientId", "encounterId", "m31DocumentId", "reachedStaffId"}
-ENUM = {"outcome": ["CONTACTED_LAB", "NO_RESPONSE", "ESCALATED"], "decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
+ENUM = {"outcome": ["CONTACTED_LAB", "NO_RESPONSE", "ESCALATED"], "callOutcome": ["CALLED", "NO_ANSWER"], "decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
 
 
 def strings(expr: str):

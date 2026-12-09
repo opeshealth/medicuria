@@ -94,6 +94,24 @@ The patient, encounter, ward, bed, triage-case and note pickers are in `componen
 - Long settings: one `FormSection` per topic, each with its own `FormActions`.
 - `FormActions` puts the primary first; `sticky` keeps the bar in view on long forms.
 
+## Opening a task in front of the page
+
+Forms, edit panels and record details never open inline below their button. Use `InFrontDialog` (controlled) or `InFrontDisclosure` (a button plus its dialog, the drop-in for `<details><summary>…</summary>form</details>`):
+
+```tsx
+<InFrontDisclosure label={t.newDraft} icon={FilePlus2} title={t.newDraft} lang={lang}>
+ <DraftForm/>   {/* call useInFrontClose().close() after a confirmed save */}
+</InFrontDisclosure>
+
+<InFrontDialog open={!!pending} onClose={()=>setPending(null)} title={t.reason} patient={{name,detail:ward}} lang={lang}>…</InFrontDialog>
+```
+
+- Native modal `<dialog>`: the page behind is inert and dimmed; Tab stays inside; focus returns to the trigger.
+- Centred below the app top bar; a full-screen sheet at 600px and below with 48px controls. Header and footer stay pinned.
+- Escape, the backdrop and the close button ask before throwing away typed input (an inline bar, never a second modal). `busy` blocks closing.
+- Pass `patient` for every clinical task: the dialog covers the page's patient banner.
+- Stay inline: safety banners and critical alerts, search and filter bars, show-more toggles, technical-detail disclosures and the screen's own main form.
+
 ## Accessibility that the kit already does
 
 Focus ring (2px `--focus`) on every control; 44px targets; `role="status"` for states and `role="alert"` for errors; `aria-busy` while loading; tables with caption and column headers; tabs with roving focus; dialogs that trap focus and return it. Do not remove these in a screen style, and give every icon-only button an `aria-label`.

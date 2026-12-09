@@ -10,7 +10,7 @@ import {csrf} from "../../lib/m29/api";
 import {TEXT,changedAt,changedBy,describe,limits,proposal,reviewState,rowsOf,valueAt} from "../../lib/m29/facility-settings";
 import type {Setting} from "../../lib/m29/facility-settings";
 import {showTime} from "../../lib/facility-profile";
-import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage} from "../dashboards/kit";
+import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
 import {AREA,fill,isId,person,type Locale} from "./text";
 import styles from "./m29.module.css";
@@ -111,9 +111,11 @@ function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;
    </dl></details>
   <div className={styles.rowActions}>
    {owner&&<span className={styles.note}>{t.whereChanged}: <Link data-screen-id={s.screenId} href={owner.href}>{owner.label}</Link></span>}
-   {s.web.write&&!editing&&<button type="button" className="button-secondary" onClick={()=>{setDone("");setEditing(true);}}><Pencil aria-hidden="true"/>{t.propose}</button>}
+   {s.web.write&&<button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={editing} onClick={()=>{setDone("");setEditing(true);}}><Pencil aria-hidden="true"/>{t.propose}</button>}
   </div>
-  {s.web.write&&editing&&<ProposalForm s={s} locale={locale} onClose={()=>setEditing(false)} onSent={()=>{setEditing(false);setDone(t.sent);reload();}}/>}
+  {s.web.write&&<InFrontDialog open={editing} onClose={()=>setEditing(false)} title={t.propose} description={name} icon={Pencil} lang={locale}>
+   <ProposalForm s={s} locale={locale} onClose={()=>setEditing(false)} onSent={()=>{setEditing(false);setDone(t.sent);reload();}}/>
+  </InFrontDialog>}
   <p className={styles.status} role="status" aria-live="polite">{done}</p>
  </article>;
 }

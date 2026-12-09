@@ -11,14 +11,12 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
-import Link from "next/link";
 import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,facilityInputToIso,useConfirmDialog} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {patientLabel,usePatientIdentities,WardPicker} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
-import {isEncounterNavigation,setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
-import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
-import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import actions from "../shared-pickers/actions.module.css";
 import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleCheck,Eraser,FilePen,FileText,Inbox,Pencil,Pill,Plus,Printer,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
@@ -45,7 +43,7 @@ const dict={
   perform:"Record task outcome",note:"Note (optional)",notDone:"Mark not done",reasonCode:"Reason code",verify:"Verify (independent)",assign:"Assign",cancel:"Cancel task",events:"Task history",
   mine:"My open tasks",toVerify:"Awaiting verification",situation:"Situation",background:"Background",assessment:"Assessment",recommendation:"Recommendation",
   submit:"Submit handover",inbox:"My handover inbox",acknowledge:"Acknowledge handover",reject:"Reject",handoverNote:"A handover is complete only after the designated receiving nurse acknowledges it.",
-  pickInpatient:"Patient in a bed on this ward",select:"Select",chooseWard:"Choose a ward, then the patient.",noInpatient:"No patient holds a bed on this ward.",bed:"Bed",patientName:"Patient",chosenPatient:"Patient from the worklist",chosenTask:"Task from the worklist",chooseTask:"Choose a task",
+  pickInpatient:"Patient in a bed on this ward",select:"Select",chooseWard:"Choose a ward, then the patient.",noInpatient:"No patient holds a bed on this ward.",bed:"Bed",patientName:"Patient",chosenPatient:"Patient from the worklist",changePatient:"Change patient",chosenTask:"Task from the worklist",chooseTask:"Choose a task",
   plans:"Care plans of this stay",noPlans:"No care plan for this stay yet.",choosePlan:"Choose a care plan",saveDraft:"Save draft changes",planDetails:"Care plan content",targetDate:"Target date for these goals",currentContent:"Plan content",created:"created",
   newTask:"New care task",taskPolicy:"Task category",categoryName:"Category name",taskDescription:"Task description",dueAt:"Due date and time",carePlanLink:"Care plan (optional)",createTask:"Create task",noPolicy:"The hospital has not set up task categories yet, so tasks cannot be created. Ask the administrator.",
   routine:"Routine",urgent:"Urgent",asap:"As soon as possible",stat:"Immediate",outcome:"Outcome",assignment:"Assignment and cancellation",unassigned:"Not assigned",isAssigned:"Assigned",critical:"Critical",needsCheck:"Needs independent verification",escalated:"Escalated",
@@ -62,7 +60,7 @@ const dict={
   perform:"Enregistrer le résultat de la tâche",note:"Note (facultative)",notDone:"Marquer non réalisée",reasonCode:"Code du motif",verify:"Vérifier (indépendant)",assign:"Assigner",cancel:"Annuler la tâche",events:"Historique de la tâche",
   mine:"Mes tâches ouvertes",toVerify:"En attente de vérification",situation:"Situation",background:"Contexte",assessment:"Évaluation",recommendation:"Recommandation",
   submit:"Soumettre la transmission",inbox:"Ma boîte de transmissions",acknowledge:"Accuser réception",reject:"Rejeter",handoverNote:"Une transmission n'est terminée qu'après l'accusé de réception de l'infirmier destinataire désigné.",
-  pickInpatient:"Patient alité dans ce service",select:"Choisir",chooseWard:"Choisissez un service, puis le patient.",noInpatient:"Aucun patient n’occupe un lit dans ce service.",bed:"Lit",patientName:"Patient",chosenPatient:"Patient de la liste de travail",chosenTask:"Tâche de la liste de travail",chooseTask:"Choisir une tâche",
+  pickInpatient:"Patient alité dans ce service",select:"Choisir",chooseWard:"Choisissez un service, puis le patient.",noInpatient:"Aucun patient n’occupe un lit dans ce service.",bed:"Lit",patientName:"Patient",chosenPatient:"Patient de la liste de travail",changePatient:"Changer de patient",chosenTask:"Tâche de la liste de travail",chooseTask:"Choisir une tâche",
   plans:"Plans de soins de ce séjour",noPlans:"Aucun plan de soins pour ce séjour.",choosePlan:"Choisir un plan de soins",saveDraft:"Enregistrer le brouillon",planDetails:"Contenu du plan de soins",targetDate:"Date cible de ces objectifs",currentContent:"Contenu du plan",created:"créé",
   newTask:"Nouvelle tâche de soins",taskPolicy:"Catégorie de tâche",categoryName:"Nom de la catégorie",taskDescription:"Description de la tâche",dueAt:"Date et heure d’échéance",carePlanLink:"Plan de soins (facultatif)",createTask:"Créer la tâche",noPolicy:"L’hôpital n’a pas encore défini de catégories de tâches ; aucune tâche ne peut être créée. Contactez l’administrateur.",
   routine:"Courante",urgent:"Urgente",asap:"Dès que possible",stat:"Immédiate",outcome:"Résultat",assignment:"Assignation et annulation",unassigned:"Non assignée",isAssigned:"Assignée",critical:"Critique",needsCheck:"Vérification indépendante requise",escalated:"Escaladée",
@@ -115,8 +113,11 @@ function useList(route:string|null,key:string,tick:number,onLock:(r:{error:strin
 
 /** Patients holding a bed on the chosen ward (M04 bed board): one choice gives the patient and the stay together. */
 type PickerText={ward:string;pickInpatient:string;select:string;chooseWard:string;noInpatient:string;bed:string;chosenPatient:string};
-function InpatientPicker({lang,t,encounter,patientName,disabled,onPick}:{lang:Locale;t:PickerText;encounter:string;patientName:string;disabled:boolean;onPick:(patient:string,encounter:string)=>void}){
- const [ward,setWard]=useState("");
+function InpatientPicker({lang,t,encounter,patientName,disabled,onPick,initialWard=""}:{lang:Locale;t:PickerText;encounter:string;patientName:string;disabled:boolean;onPick:(patient:string,encounter:string)=>void;
+ /** The ward already chosen (nursing home, worklist or the ward handed over): the nurse is not asked for it again. */
+ initialWard?:string}){
+ const [ward,setWard]=useState(UUID.test(initialWard)?initialWard.toLowerCase():"");
+ useEffect(()=>{if(!ward&&UUID.test(initialWard))setWard(initialWard.toLowerCase());},[initialWard,ward]);
  const [result,setResult]=useState<{ward:string;rows:{bed:string;patientId:string;encounterId:string}[]|null;failure:ReadFailure|null}>({ward:"",rows:null,failure:null});
  useEffect(()=>{
   let live=true;setResult({ward,rows:null,failure:null});
@@ -220,29 +221,28 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const {ask,dialog:confirmDialog}=useConfirmDialog(lang);
  const [workQuery,setWorkQuery]=useState(""),[overdueOnly,setOverdueOnly]=useState(false),[criticalOnly,setCriticalOnly]=useState(false);
  const [focusHandoverId,setFocusHandoverId]=useState("");
+ const [changingStay,setChangingStay]=useState(false);
  const [hoChecks,setHoChecks]=useState({allergies:false,mar:false,vitals:false,tasks:false});
  const pending=useRef<Record<string,string>>({});
  /** A command id is kept until the action succeeds, so a retry after a lost response is an idempotent replay, not a second action. */
  const commandId=(key:string)=>(pending.current[key]??=uuidV4());
  useEffect(()=>{
   // Hydrate patient, encounter, task, handover, and ward from URL query params, in-memory handoffs, or legacy M10 handoff without marking drafts dirty.
+  // The patient and stay handed over in memory (an older address with identifiers is honoured once and cleaned by the same call).
+  const handed=takeActivePatient();
   const q=new URLSearchParams(window.location.search);
-  const qPat=q.get("patientId")??q.get("patient")??"";
-  const qEnc=q.get("encounterId")??q.get("encounter")??"";
   const qTask=q.get("taskId")??q.get("task")??"";
   const qHo=q.get("handoverId")??q.get("handover")??"";
   const qWard=q.get("ward")??"";
   if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("encounter")||q.has("taskId")||q.has("task")||q.has("handoverId")||q.has("handover")||q.has("ward")){
    window.history.replaceState(window.history.state,"",window.location.pathname);
   }
-  const encCtx=takeEncounterContext();
-  const patHandoff=takePatientHandoff();
   let legacyEnc="";
   try{const h=window.sessionStorage.getItem(HANDOFF)||"";window.sessionStorage.removeItem(HANDOFF);if(UUID.test(h))legacyEnc=h.toLowerCase();}catch{/* ignore */}
   let savedWard="";
   try{const w=window.localStorage.getItem("medicuria.nurse.ward")||"";if(UUID.test(w))savedWard=w.toLowerCase();}catch{/* ignore */}
-  const pat=(UUID.test(qPat)?qPat.toLowerCase():"")||encCtx?.patient||patHandoff||"";
-  const enc=(UUID.test(qEnc)?qEnc.toLowerCase():"")||encCtx?.encounter||(screen==="M10-S02"?legacyEnc:"");
+  const pat=handed?.patient||"";
+  const enc=handed?.encounter||(screen==="M10-S02"?legacyEnc:"");
   const tsk=UUID.test(qTask)?qTask.toLowerCase():"";
   const wrd=(UUID.test(qWard)?qWard.toLowerCase():"")||savedWard;
   if(UUID.test(qHo))setFocusHandoverId(qHo.toLowerCase());
@@ -367,7 +367,10 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const why=(context:ReasonContext)=>isNursingReason(context,f.reason);
  const staffText={colleague:t.colleague,staffDown:t.staffDown,noStaff:t.noStaff,retry:t.retry,loading:t.loading};
  const roleNote=(route:string)=>deny(route)?<p className={styles.muted} role="note">{t.noRole}</p>:null;
- const stayPicker=<InpatientPicker lang={lang} t={t} disabled={dirty} encounter={f.encounter} patientName={f.patient?patientName(f.patient):""} onPick={pickStay}/>;
+ // A patient and stay already chosen (handed over, from the worklist or the nursing home) are shown, not asked for again; "Change patient" opens the ward picker.
+ const stayPicker=ok(f.patient)&&ok(f.encounter)&&!changingStay
+  ?<div className={`${styles.actions} field-wide`} data-stay-chosen><p><strong>{patientName(f.patient)}</strong></p><button type="button" disabled={dirty} onClick={()=>setChangingStay(true)}><Pencil aria-hidden="true"/>{t.changePatient}</button></div>
+  :<InpatientPicker lang={lang} t={t} disabled={dirty} encounter={f.encounter} patientName={f.patient?patientName(f.patient):""} initialWard={f.ward} onPick={(patient,encounter)=>{pickStay(patient,encounter);if(patient&&encounter)setChangingStay(false);}}/>;
  const noSubmit=(e:FormEvent)=>e.preventDefault();
 
  return <section className={styles.root} lang={lang} data-real-screen-id={view}>
@@ -378,18 +381,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
      <PatientBanner name={patientName(f.patient)} allergy={allergyStatus} lang={lang}/>
     </div>
     <div className={styles.actions} aria-label={t.openFor}>
-     {([["M05-S01",FileText,t.chart],["M06-S01",Activity,t.vitals],["M09-S01",Pill,t.mar]] as const).map(([target,Icon,label])=>{
-      const q=new URLSearchParams({patientId:f.patient.toLowerCase()});
-      if(ok(f.encounter))q.set("encounterId",f.encounter.toLowerCase());
-      return <Link key={target} href={`${screenPath(target)}?${q.toString()}`} className={styles.linkAction} onClick={e=>{
-       if(!isEncounterNavigation(e))return;
-       setPatientHandoff(f.patient);
-       if(ok(f.encounter)){
-        setEncounterContext({patient:f.patient,encounter:f.encounter});
-        if(target==="M06-S01")handoffToObservationCapture({patient:f.patient,encounter:f.encounter});
-       }
-      }}><Icon aria-hidden="true"/>{label}</Link>;
-     })}
+     {([["M05-S01",FileText,t.chart],["M06-S01",Activity,t.vitals],["M09-S01",Pill,t.mar]] as const).map(([target,Icon,label])=>
+      <PatientTaskLink key={target} screen={target} patient={f.patient} encounter={ok(f.encounter)?f.encounter:null} className={styles.linkAction}><Icon aria-hidden="true"/>{label}</PatientTaskLink>)}
     </div>
    </>:<StateMessage kind="empty" message={t.noContext}/>}
   </section>:null}
@@ -496,7 +489,6 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    {side(received,t.noHandovers,rows=><ul className={styles.cards}>{rows.map(h=>{
     const focused=focusHandoverId&&str(h.handoverId).toLowerCase()===focusHandoverId;
     const hPat=str(h.patientId),hEnc=str(h.encounterId);
-    const chartHref=ok(hPat)?`${screenPath("M05-S01")}?patientId=${encodeURIComponent(hPat.toLowerCase())}${ok(hEnc)?`&encounterId=${encodeURIComponent(hEnc.toLowerCase())}`:""}`:null;
     return <li className={styles.revision} key={str(h.handoverId)} data-focused={focused||undefined}>
      <h3><Inbox aria-hidden="true"/> {patientName(h.patientId)}</h3>
      <p>{t.submittedAt} {when(h.submittedAt)}{Array.isArray(h.outstandingTaskIds)&&h.outstandingTaskIds.length>0?` · ${h.outstandingTaskIds.length} ${t.openTasks.toLowerCase()}`:""}</p>
@@ -504,7 +496,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
      <div className={styles.actions}>
       <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.acknowledge,h.patientId,()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{}))}><Check aria-hidden="true"/>{t.acknowledge}</button>
       <button type="button" disabled={busy||!why("handover")} onClick={()=>void sure(t.reject,h.patientId,()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason}),true)}><X aria-hidden="true"/>{t.reject}</button>
-      {chartHref&&<Link href={chartHref} className={styles.linkAction} onClick={e=>{if(!isEncounterNavigation(e))return;setPatientHandoff(hPat);if(ok(hEnc))setEncounterContext({patient:hPat,encounter:hEnc});}}><FileText aria-hidden="true"/>{t.chart}</Link>}
+      {ok(hPat)&&<PatientTaskLink screen="M05-S01" patient={hPat} encounter={ok(hEnc)?hEnc:null} className={styles.linkAction}><FileText aria-hidden="true"/>{t.chart}</PatientTaskLink>}
       <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>
      </div>
     </li>;

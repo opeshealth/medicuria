@@ -1,10 +1,10 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
-import {Plus,RefreshCw,Save,Trash2,UsersRound} from "lucide-react";
+import {Plus,RefreshCw,Save,Settings,Trash2,UsersRound} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {checkedPayers,checkedValue,codeRule,parseAmounts,parseCodes,parseWholeNumbers,payerProblem,readSettings,saveSetting,showCodes,showPayers,showWholeNumbers,
  type Code,type PayerCategory,type Setting,type SettingsView,type Value} from "../../lib/settings/client";
-import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,StateMessage} from "../dashboards/kit";
+import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import styles from "./settings.module.css";
 
 type Lang="en"|"fr";
@@ -47,9 +47,7 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
   if(r.ok)setView(r.view);else setProblem(r.status===401||r.status===403?"denied":"unavailable");
  },[base]);
  useEffect(()=>{if(open)void load();},[open,load]);
- return <details className={styles.panel} lang={lang} onToggle={e=>setOpen(e.currentTarget.open)}>
-  <summary>{t.title}</summary>
-  <p className={styles.hint}>{t.intro}</p>
+ return <InFrontDisclosure label={t.title} icon={Settings} title={t.title} description={t.intro} size="wide" lang={lang} initialFocus="close" onOpenChange={setOpen}>
   {problem==="denied"&&<StateMessage kind="denied" message={t.denied}/>}
   {problem==="unavailable"&&<StateMessage kind="error" message={t.unavailable} action={<button type="button" className="button-secondary" onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}
   {!problem&&!view&&<StateMessage kind="loading" message={t.loading+"…"}/>}
@@ -58,7 +56,7 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
    {view.settings.map(s=><Row key={s.key+"@"+s.version} base={base} lang={lang} setting={s} canEdit={view.canEdit} onView={setView} reload={load}
     notice={notes[s.key]??""} setNotice={n=>setNotes(o=>({...o,[s.key]:n}))}/>)}
   </>}
- </details>;
+ </InFrontDisclosure>;
 }
 function shown(value:Value,lang:Lang){
  if(value===null||value===undefined)return TEXT[lang].empty;

@@ -1,0 +1,105 @@
+/* InFrontDialog: a task opened in front of the page. Flat (no blur, no shadow, no gradient), tokens only.
+   Centred below the app top bar (--nav-top, published by the shell) so the header stays visible, dimmed and inert;
+   a full-screen sheet at 600px and below. Header and footer stay pinned; only the body scrolls.
+   Selectors use :modal so they outrank the shared "html body dialog:modal" base in globals.css (0,2,0 over 0,1,3). */
+.dialog:modal{
+ box-sizing:border-box;
+ inline-size:min(720px,calc(100vw - 2 * var(--space-5)));
+ max-inline-size:calc(100vw - 2 * var(--space-5));
+ max-block-size:calc(100dvh - var(--nav-top,64px) - var(--space-6));
+ margin:calc(var(--nav-top,64px) + var(--space-4)) auto var(--space-4);
+ padding:0;
+ border:1px solid var(--border-strong);
+ border-radius:var(--radius-dialog);
+ background:var(--surface);
+ color:var(--text);
+ overflow:hidden;
+ overscroll-behavior:contain;
+}
+.dialog[open]{display:flex}
+.dialog[data-size="simple"]:modal{inline-size:min(560px,calc(100vw - 2 * var(--space-5)))}
+.dialog[data-size="wide"]:modal{inline-size:min(960px,calc(100vw - 2 * var(--space-5)))}
+.dialog:modal::backdrop{background:var(--overlay)}
+/* Side placement: the owner's consultation-drawer layout (docked right, full height below the top bar). */
+.dialog[data-placement="side"]:modal{
+ inline-size:min(640px,100vw);
+ block-size:calc(100dvh - var(--nav-top,64px));
+ max-block-size:calc(100dvh - var(--nav-top,64px));
+ margin:var(--nav-top,64px) 0 0 auto;
+ border-width:0 0 0 1px;
+ border-radius:0;
+}
+.dialog[data-placement="side"][data-size="wide"]:modal{inline-size:min(960px,100vw)}
+/* Host mode: the caller draws its own panel and backdrop (the owner's consultation drawer keeps its own look), so the
+   native dialog is only an invisible full-screen container that makes the page behind inert. */
+.host:modal{
+ position:fixed;inset:0;inline-size:100%;block-size:100%;max-inline-size:none;max-block-size:none;
+ margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;overflow:visible;overflow-wrap:inherit;
+}
+.host:modal::backdrop{background:transparent}
+/* The page behind must not scroll while a task is open in front of it. */
+:global(html):has(.dialog[open],.host[open]){overflow:hidden;scrollbar-gutter:stable}
+
+.frame{display:flex;flex-direction:column;flex:1;min-block-size:0;inline-size:100%}
+.head{
+ flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3);
+ padding:var(--space-4) var(--space-5);
+ background:var(--navy);color:var(--surface);
+}
+.headText{min-inline-size:0;display:grid;gap:var(--space-1)}
+.title{
+ margin:0;display:flex;align-items:center;gap:var(--space-2);
+ font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);
+ color:var(--surface);overflow-wrap:anywhere;
+}
+.title svg{inline-size:var(--icon-md);block-size:var(--icon-md);flex:none}
+.patient,.sub{margin:0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--surface);overflow-wrap:anywhere}
+.patient{display:flex;align-items:center;gap:var(--space-2)}
+.patient svg{inline-size:var(--icon-md);block-size:var(--icon-md);flex:none}
+.close{
+ flex:none;display:inline-flex;align-items:center;justify-content:center;
+ min-inline-size:var(--control-height);min-block-size:var(--control-height);padding:0;
+ border:1px solid var(--surface);border-radius:var(--radius-control);
+ background:transparent;color:var(--surface);cursor:pointer;
+}
+.close svg{inline-size:var(--icon-md);block-size:var(--icon-md)}
+.close:hover:not(:disabled){background:var(--surface);color:var(--navy)}
+.close:focus-visible{outline:2px solid var(--surface);outline-offset:2px}
+.close:disabled{cursor:not-allowed;opacity:.6}
+
+.body{flex:1;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--space-5);display:grid;gap:var(--space-4);align-content:start}
+.foot,.ask{flex:none;padding:var(--space-3) var(--space-5);border-top:1px solid var(--border);background:var(--surface)}
+.ask{display:grid;gap:var(--space-3);background:var(--warning-bg)}
+.askText{margin:0;display:flex;align-items:flex-start;gap:var(--space-2);font-size:var(--type-body);line-height:var(--lh-body);color:var(--text)}
+.askText svg{inline-size:var(--icon-md);block-size:var(--icon-md);flex:none;color:var(--warning)}
+.actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-3)}
+
+/* Phones, and landscape phones (the same breakpoints as the shared dialog base). */
+@media (max-width:600px),(max-height:480px){
+ .dialog:modal,.dialog[data-size]:modal,.dialog[data-placement="side"]:modal{
+  inline-size:100vw;max-inline-size:100vw;block-size:100dvh;max-block-size:100dvh;
+  margin:0;border:0;border-radius:0;
+ }
+ /* The sheet covers the whole screen, so no gutter is kept for the page's scrollbar (it would show a strip of the page). */
+ :global(html):has(.dialog[open],.host[open]){scrollbar-gutter:auto}
+ .head{padding:max(var(--space-3),env(safe-area-inset-top)) max(var(--space-4),env(safe-area-inset-right)) var(--space-3) max(var(--space-4),env(safe-area-inset-left))}
+ .body{padding:var(--space-4) max(var(--space-4),env(safe-area-inset-right)) var(--space-4) max(var(--space-4),env(safe-area-inset-left))}
+ .foot,.ask{padding:var(--space-3) var(--space-4) max(var(--space-3),env(safe-area-inset-bottom))}
+ .close{min-inline-size:var(--space-8);min-block-size:var(--space-8)}
+ .actions{flex-direction:column-reverse}
+ .actions > :global(*){inline-size:100%;min-block-size:var(--space-8)}
+ /* --type-body is 16px: it stops iOS zooming the page when a field takes focus. */
+ .body :is(input,select,textarea){font-size:var(--type-body)}
+}
+
+/* Printing while a task is open in front (a print preview, a QR poster): only the dialog reaches the paper. */
+@media print{
+ :global(body):has(.dialog[open]) *{visibility:hidden}
+ .dialog[open],.dialog[open] *{visibility:visible}
+ .dialog[open]{position:absolute;inset:0 auto auto 0;display:block;inline-size:100%;max-inline-size:none;block-size:auto;max-block-size:none;margin:0;border:0;overflow:visible}
+ .dialog::backdrop{background:transparent}
+ .frame,.body{display:block;overflow:visible}
+ .head{background:transparent;color:var(--text)}
+ .title,.patient,.sub{color:var(--text)}
+ .close,.foot,.ask{display:none}
+}

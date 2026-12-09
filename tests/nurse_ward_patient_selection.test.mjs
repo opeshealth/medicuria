@@ -1,0 +1,104 @@
+// Owner requests 2026-12-09: a ward opens on its most urgent patient; clicking a bed or a name opens that patient's work with no search;
+// "My patients" lists only stored assignments; "Patients" lists who needs attention, filtered by need. Identifiers never go in the address.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import path from "node:path";
+import {fileURLToPath,pathToFileURL} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const read=rel=>readFileSync(path.join(root,rel),"utf8");
+const nurse=await import(pathToFileURL(path.join(root,"apps/web/lib/dashboards/nurse.mjs")).href);
+
+const P1="aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",P2="bbbbbbbb-cccc-4ddd-8eee-ffffffffffff",P3="cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa",P4="dddddddd-eeee-4fff-8aaa-bbbbbbbbbbbb";
+const E1="11111111-1111-4111-8111-111111111111",E2="22222222-2222-4222-8222-222222222222",E3="33333333-3333-4333-8333-333333333333";
+const now=Date.parse("2026-12-09T10:00:00Z");
+const bed=(bed,patientId,encounterId,extra={})=>({bedId:"9"+bed.padStart(7,"0")+"-0000-4000-8000-000000000000",bed,status:"IN_SERVICE",occupied:!!patientId,patientId,encounterId,
+ tasksOpen:0,tasksOverdue:0,dosesDue:0,dosesOverdue:0,alerts:0,allergy:null,nextRoundDueAt:null,...extra});
+
+test("the ward opens on its most urgent patient: critical alert, then overdue dose, task, round, then the first bed",()=>{
+ const quiet=bed("1",P1,E1),late=bed("2",P2,E2,{dosesOverdue:1}),crit=bed("3",P3,E3),free=bed("4",null,null),noStay=bed("5",P4,null,{dosesOverdue:3});
+ assert.equal(nurse.pickMostUrgent([quiet,late,crit,free,noStay],{critical:new Set([P3]),now}).patientId,P3,"an open critical alert comes first");
+ assert.equal(nurse.pickMostUrgent([quiet,late,free],{now}).patientId,P2,"then an overdue dose");
+ assert.equal(nurse.pickMostUrgent([quiet,bed("6",P2,E2,{tasksOverdue:1})],{now}).patientId,P2,"then an overdue task");
+ assert.equal(nurse.pickMostUrgent([quiet,bed("7",P2,E2,{nextRoundDueAt:"2026-12-09T09:00:00Z"})],{now}).patientId,P2,"then an overdue round");
+ assert.equal(nurse.pickMostUrgent([quiet,bed("8",P2,E2)],{now}).patientId,P1,"otherwise the first occupied bed");
+ assert.equal(nurse.pickMostUrgent([free,noStay],{now}),null,"never a free bed or a bed without a stay");
+ assert.deepEqual([...nurse.criticalPatients([{patientId:P1,kind:"CRITICAL",resolved:false},{patientId:P2,kind:"CRITICAL",resolved:true},{patientId:P3,kind:"UNINTERPRETABLE",resolved:false}])],[P1]);
+});
+
+test("My patients: only stored assignments (my tasks, handovers to me, my consultation points), never the ward chosen on the page",()=>{
+ const place=new Map([[P1,{bed:"A1",encounterId:E1}],[P4,{bed:"A4",encounterId:null}]]);
+ const rows=nurse.myPatients({
+  tasks:[{taskId:"t1",patientId:P1,encounterId:E1,overdue:true},{taskId:"t2",patientId:P1,encounterId:E1,overdue:false}],
+  handovers:[{handoverId:"h1",patientId:P2,encounterId:E2,status:"SUBMITTED"},{handoverId:"h2",patientId:P3,encounterId:E3,status:"ACKNOWLEDGED"}],
+  consult:[{entryId:"c1",patientId:P3,encounterId:null,pointNameEn:"Room 2",pointNameFr:"Salle 2",state:"WAITING"}],place});
+ assert.deepEqual(rows.map(r=>r.patientId),[P1,P2,P3],"overdue work first; P4 is only on the ward and is not 'mine'");
+ assert.deepEqual(rows[0].reasons,["task"]);assert.equal(rows[0].bed,"A1");assert.equal(rows[0].overdue,1);
+ assert.deepEqual(rows[1].reasons,["handover"]);
+ assert.deepEqual(rows[2].reasons,["point"],"an acknowledged handover is not pending");
+ assert.equal(nurse.myPatients({}).length,0);
+});
+
+test("Patients: needs come from successful reads, are filterable and counted",()=>{
+ const board=[bed("1",P1,E1,{nextRoundDueAt:"2026-12-09T09:00:00Z"}),bed("2",P2,E2)];
+ const rows=nurse.attentionPatients({board,
+  doses:[{doseId:"d1",patientId:P2,overdue:true},{doseId:"d2",patientId:P1,overdue:false}],
+  observations:[{alertId:"a1",patientId:P1,kind:"CRITICAL",resolved:false}],
+  tasks:[{taskId:"t1",patientId:P2,encounterId:E2,overdue:true}],
+  handovers:[{handoverId:"h1",patientId:P3,encounterId:E3,status:"SUBMITTED"}],
+  encounters:[{encounterId:E3,patientId:P3,stage:"DISCHARGE_PLANNED",startedAt:"2026-12-01T08:00:00Z",updatedAt:null}],
+  triage:[{caseId:"x",patientId:P4,stage:"WAITING",arrivedAt:null,emergency:false},{caseId:"y",patientId:P1,stage:"CLOSED",arrivedAt:null,emergency:false}],
+  now:new Date(now)});
+ assert.equal(rows[0].patientId,P1,"a critical alert is listed first");
+ assert.deepEqual(rows.find(r=>r.patientId===P1).needs,["doseDue","vitalsDue","news2"]);
+ assert.deepEqual(rows.find(r=>r.patientId===P2).needs,["doseOverdue","taskDue"]);
+ assert.deepEqual(rows.find(r=>r.patientId===P3).needs,["handover","discharge"]);
+ assert.deepEqual(rows.find(r=>r.patientId===P4).needs,["triage"]);
+ const counts=nurse.needCounts(rows);
+ assert.equal(counts.doseOverdue,1);assert.equal(counts.triage,1);assert.equal(counts.admission,0);
+ for(const n of nurse.NEEDS)assert.ok(nurse.NEED_TEXT.en[n]&&nurse.NEED_TEXT.fr[n],"EN/FR: "+n);
+ assert.equal(nurse.attentionPatients({}).length,0);
+});
+
+test("the nurse home: selected-patient panel, in-place selection, My patients and Patients tabs, and no identifiers in links",()=>{
+ const tsx=read("apps/web/components/dashboards/nurse/NurseDashboard.tsx");
+ assert.ok(tsx.includes("data-nurse-selected-patient")&&tsx.includes("<PatientBanner"),"the attended patient keeps a visible banner");
+ assert.ok(tsx.includes("pickMostUrgent(occupiedBedsWithStay"),"the ward selects its most urgent patient");
+ assert.ok(tsx.includes("<PatientSelect r={r}"),"a bed card name selects the patient in place");
+ assert.ok(!/screen="M05-S01"[^>]*className=\{styles\.bedPatient\}/.test(tsx),"the bed card name no longer jumps to the chart");
+ assert.ok(tsx.includes('"my-patients":"mine"')&&tsx.includes('"patients":"patients"'),"menu views open the two lists");
+ assert.ok(tsx.includes("handOffActivePatient("),"links hand the patient over through the shared context");
+ assert.ok(!/params\.set\("(?:patientId|encounterId)"/.test(tsx),"Go never writes a patient or visit into the address");
+ assert.ok(tsx.includes("initialPatient={chosenPatient??undefined}"),"ward rounds open on the attended patient");
+});
+
+test("bed board, ward rounds, nursing and MAR screens open the handed-over patient with no search and no identifiers in the address",()=>{
+ const board=read("apps/web/components/beds/BedBoard.tsx"),rounds=read("apps/web/components/beds/WardRoundsPanel.tsx");
+ const nursing=read("apps/web/components/nursing/NursingWorkbench.tsx"),mar=read("apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx");
+ for(const [name,src] of [["BedBoard",board],["WardRoundsPanel",rounds],["NursingWorkbench",nursing],["DoseAdministrationWorkbench",mar]]){
+  assert.ok(src.includes("PatientTaskLink"),name+" uses the shared patient link");
+  assert.ok(!/new URLSearchParams\(\{patientId/.test(src)&&!/q\.set\("(?:patientId|encounterId)"/.test(src),name+" builds no address with a patient");
+ }
+ for(const [name,src] of [["BedBoard",board],["NursingWorkbench",nursing],["DoseAdministrationWorkbench",mar]])assert.ok(src.includes("takeActivePatient("),name+" reads the shared hand-over");
+ assert.ok(rounds.includes("initialPatient?:string")&&board.includes("initialPatient={handedPatient||bed?.patientId||undefined}"));
+ assert.ok(board.includes('screen!=="M04-S04"')&&board.includes("autoSelected.current===ward"),"the bed board opens the ward's urgent bed once, never on the movement screen");
+ assert.ok(board.includes("bedOccupantBtn"),"the occupant name is a tap target");
+ assert.ok(nursing.includes("initialWard={f.ward}")&&nursing.includes("t.changePatient"),"the nursing picker starts on the chosen ward and hides behind Change patient");
+ assert.ok(mar.includes('t("changePatient")')&&mar.includes("patientChoice"),"the MAR shows Change patient instead of a second search");
+});
+
+test("tap targets: patient names and selection chips are bedside height at every width",()=>{
+ const css=read("apps/web/components/dashboards/nurse/nurse.module.css"),bb=read("apps/web/components/beds/bed-board.module.css");
+ for(const sel of ["bedPatient","selChip"])assert.match(css,new RegExp("\\."+sel+"\\{[^}]*min-height:var\\(--control-height-bedside\\)"),sel);
+ assert.match(bb,/\.bedOccupantBtn\{[^}]*min-height:var\(--control-height-bedside\)/);
+});
+
+test("menu: nurse and ward manager get My patients and Patients, opening the role home, with an area the shell can check",()=>{
+ const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
+ const links=role=>nav.roles[role].groups.flatMap(g=>g.links??[]);
+ assert.deepEqual(links("R06").map(l=>l.href),["/workforce/nurse?view=my-patients","/workforce/nurse?view=patients"]);
+ assert.deepEqual(links("R07").map(l=>l.href),["/workforce/ward-manager?view=my-patients","/workforce/ward-manager?view=patients"]);
+ for(const l of [...links("R06"),...links("R07")])assert.ok(l.en&&l.fr);
+ const shell=read("apps/web/components/app-shell/AppShell.tsx");
+ assert.ok(shell.includes('["/workforce/nurse?","M10"]')&&shell.includes('["/workforce/ward-manager?","M04"]'));
+});

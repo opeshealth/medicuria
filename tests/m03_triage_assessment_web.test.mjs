@@ -55,7 +55,8 @@ test("deep link ?patient=&case= is read, validated and pre-selects the case",()=
  assert.deepEqual(readDeepLink(`?patient=${p}&case=${c}`),{patientId:p,caseId:c});
  assert.equal(readDeepLink(`?patient=${p}&case=nope`),null);
  assert.equal(readDeepLink(`?case=${c}`),null);
- assert.match(src,/readDeepLink\(search\)/);
+ assert.match(src,/readDeepLink\(window\.location\.search\)/);
+ assert.match(src,/takeActivePatient\(legacy\?\{patient:legacy\.patientId,triageCase:legacy\.caseId\}:null\)/,"the shared patient context also carries the triage case in memory");
  assert.match(src,/setCaseId\(matched\.caseId\)/);
 });
 

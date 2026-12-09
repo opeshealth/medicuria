@@ -6,6 +6,7 @@ import {call,newKey} from "../../lib/hr/client";
 import {scanType} from "../../lib/hr/gate-witness";
 import type {Lang} from "../../lib/hr/i18n";
 import styles from "./hr.module.css";
+import {InFrontDisclosure} from "../dashboards/kit";
 
 const labels={
  en:{title:"Staff ID badge",issue:"Issue or replace badge",revoke:"Revoke badge",print:"Print staff ID",id:"Staff ID",
@@ -64,8 +65,7 @@ export function StaffBadge({id,number,name,active,lang}:{id:string;number:string
   const qr=doc.createElement("img");qr.alt=t.image;qr.src=image;card.append(lines,qr);doc.body.appendChild(card);
   try{await qr.decode();if(f.isConnected){win.focus();win.print();}}catch{setMessage(t.printHelp);}
  }
- return <details className={styles.gatePanel} onToggle={e=>{if(!e.currentTarget.open){setImage("");frame.current?.remove();}}}>
-  <summary>{t.title}</summary>
+ return <InFrontDisclosure label={t.title} icon={IdCard} title={t.title} description={name+" · "+number} size="simple" lang={lang} busy={busy} initialFocus="close" onOpenChange={open=>{if(!open){setImage("");frame.current?.remove();}}}>
   {command?<><p><strong>{name}</strong> · {command.action==="issue"?t.replace:t.stop}</p><div className={styles.actions}>
    <button type="button" className={command.action==="revoke"?"button-danger":"button-primary"} disabled={busy} onClick={()=>void apply()}>{uncertain?<RotateCw aria-hidden="true" className="icon-md"/>:<Check aria-hidden="true" className="icon-md"/>}{uncertain?t.retry:t.confirm}</button>
    {!uncertain&&<button type="button" className="button-secondary" disabled={busy} onClick={()=>setCommand(null)}><X aria-hidden="true" className="icon-md"/>{t.cancel}</button>}
@@ -76,5 +76,5 @@ export function StaffBadge({id,number,name,active,lang}:{id:string;number:string
   {image&&<><img width="180" height="180" src={image} alt={t.image} className={styles.gateQr}/><p>{name} · {number}</p>
    <button type="button" className="button-secondary" onClick={()=>void print()}><Printer aria-hidden="true" className="icon-md"/>{t.print}</button></>}
   <p role="status">{message}</p>
- </details>;
+ </InFrontDisclosure>;
 }

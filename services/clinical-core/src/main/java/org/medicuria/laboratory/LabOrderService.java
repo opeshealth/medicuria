@@ -140,6 +140,33 @@ public final class LabOrderService {
   });
  }
 
+
+ /**
+  * Patient call (owner request 2026-12-09): the technician calls the patient of an order whose specimen is awaited and records whether they answered.
+  * A fact only: the order status machine does not move and nothing clinical is recorded. Same scope and capability as collection (lab:specimen).
+  */
+ public Result call(TrustedAccessContext a, UUID command, UUID orderId, String outcome, Integer expectedVersion, Instant now) {
+  String ref = k.guard(a, "lab:specimen");
+  if (!"CALLED".equals(outcome) && !"NO_ANSWER".equals(outcome)) throw new Refused("invalid_call");
+  String d = digest("lab.patient.call", orderId.toString(), outcome);
+  return k.tx(c -> {
+   UUID done = k.replay(c, command, "lab.patient.call", d);
+   if (done != null) return new Result(done, true);
+   Object[] o = one(c, "SELECT patient_id, status, version FROM lab_orders WHERE order_id = ?", r -> new Object[]{r.getObject(1, UUID.class), r.getString(2), r.getInt(3)}, orderId);
+   if (o == null) throw new Refused("not_found");
+   requireScope(a, (UUID) o[0]);
+   if (!Set.of("ACCEPTED", "RECOLLECT_REQUIRED").contains(o[1])) throw new Refused("order_state");
+   expectVersion(expectedVersion, o[2]);
+   k.checkPatient(c, a, (UUID) o[0]);
+   UUID id = UUID.randomUUID();
+   exec(c, "INSERT INTO lab_patient_calls (tenant_id,facility_id,call_id,command_id,order_id,patient_id,outcome,called_by,called_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, orderId, o[0], outcome, a.actorId(), now);
+   k.outbox(c, a, "lab_patient_call", id, 1, "lab.patient.called", command, Map.of("callId", id.toString(), "orderId", orderId.toString(), "outcome", outcome));
+   k.audit(c, a, ref, command, "lab.patient.call", "lab_patient_call", id, id, d);
+   return new Result(id, false);
+  });
+ }
+
  // ---------------------------------------------------------------- slice 2: collection / receipt / rejection
  public Result collect(TrustedAccessContext a, UUID command, UUID specimenId, Collection col, Instant now) { return collect(a, command, specimenId, col, null, now); }
  public Result collect(TrustedAccessContext a, UUID command, UUID specimenId, Collection col, Integer expectedVersion, Instant now) {
@@ -284,10 +311,14 @@ public final class LabOrderService {
  }
 
  // ---------------------------------------------------------------- read models
- private static final String ORDER_COLS = "order_id,patient_id,encounter_id,ordering_clinician_id,priority,indication,collection_constraints,status,version,requested_at,accepted_at";
- private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt");
- private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "testCodes");
- private static final LabKernel.RowMap<Map<String, Object>> SPECIMEN_ROW = LabRows.map("specimenId", "orderId", "patientId", "accessionNo", "specimenTypeCode", "replacesSpecimenId", "status", "version", "containerCode", "collectedAt", "receivedAt", "rejectedAt", "rejectReasonCode", "identifiersVerified", "collectedByName");
+ private static final String LAST_CALL = "(SELECT %s FROM lab_patient_calls pc WHERE pc.tenant_id=lab_orders.tenant_id AND pc.facility_id=lab_orders.facility_id AND pc.order_id=lab_orders.order_id ORDER BY pc.called_at DESC, pc.call_id DESC LIMIT 1)";
+ // The latest patient call: when, its outcome and the caller as the registered practitioner name of this facility (never the staff id).
+ private static final String ORDER_COLS = "order_id,patient_id,encounter_id,ordering_clinician_id,priority,indication,collection_constraints,status,version,requested_at,accepted_at,"
+  + LAST_CALL.formatted("pc.called_at") + "," + LAST_CALL.formatted("pc.outcome") + ","
+  + LAST_CALL.formatted("(SELECT pr.display_name FROM practitioner_registry pr WHERE pr.tenant_id = pc.tenant_id AND pr.facility_id = pc.facility_id AND pr.practitioner_id = pc.called_by)");
+ private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName");
+ private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "testCodes");
+ private static final LabKernel.RowMap<Map<String, Object>> SPECIMEN_ROW = LabRows.map("specimenId", "orderId", "patientId", "accessionNo", "specimenTypeCode", "replacesSpecimenId", "status", "version", "containerCode", "collectedAt", "receivedAt", "rejectedAt", "rejectReasonCode", "identifiersVerified", "collectedByName", "collectedByMe");
  private static final String SPECIMEN_COLS = "specimen_id,order_id,patient_id,accession_no,specimen_type_code,replaces_specimen_id,status,version,container_code,collected_at,received_at,rejected_at,reject_reason_code,identifiers_verified,"
   // The collector as the registered practitioner name of this facility (M05 registry, same runtime scope); null when not collected or not registered, never the staff id.
   + "(SELECT pr.display_name FROM practitioner_registry pr WHERE pr.tenant_id = lab_specimens.tenant_id AND pr.facility_id = lab_specimens.facility_id AND pr.practitioner_id = lab_specimens.collected_by) AS collected_by_name";
@@ -313,7 +344,8 @@ public final class LabOrderService {
     "(i.tenant_id,i.facility_id,i.order_id,i.test_code,a) AND r.status='VERIFIED') ORDER BY a) END " +
     "FROM lab_order_items i JOIN lab_config_versions c ON (c.tenant_id,c.facility_id,c.config_id)=(i.tenant_id,i.facility_id,i.test_config_id) " +
     "WHERE i.order_id=? ORDER BY i.test_code", LabRows.map("testCode","version","requiredAnalytes","missingAnalytes"), orderId));
-   o.put("specimens", query(c, "SELECT " + SPECIMEN_COLS + " FROM lab_specimens WHERE order_id = ? ORDER BY created_at, specimen_id", SPECIMEN_ROW, orderId));
+   // collectedByMe: whether the reader collected it, so the page can say a second person must receive it (self_receipt_refused) without exposing the staff id.
+   o.put("specimens", query(c, "SELECT " + SPECIMEN_COLS + ",COALESCE(collected_by = ?::uuid, false) FROM lab_specimens WHERE order_id = ? ORDER BY created_at, specimen_id", SPECIMEN_ROW, a.actorId(), orderId));
    return o;
   });
  }

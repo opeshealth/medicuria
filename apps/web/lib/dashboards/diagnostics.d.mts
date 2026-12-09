@@ -21,7 +21,7 @@ export function localDay(now:number|Date):string;
 export function dispenseStage(latest:unknown):"verify"|"release"|"handover"|"denied"|"other";
 type Count={value:string;count:number};
 export function pharmacyView(reads:Reads,now?:number):{queue:Row[];stat:Row[];toVerify:Row[];inRelease:Row[];toHandOver:Row[];denied:Row[];exceptions:Row[];stops:Row[];registerChecks:Row[];expired:Row[];blocked:Row[];outOfStock:Row[];lowStock:Row[];nearExpiry:Row[]};
-export function labView(reads:Reads,now?:number):{critical:Row[];overdue:Row[];escalated:Row[];bench:Row[];statBench:Row[];statuses:{status:string;phase:string;count:number|null;capped:boolean;stat:number|null}[];recollect:Row[]};
+export function labView(reads:Reads,now?:number):{critical:Row[];overdue:Row[];escalated:Row[];bench:Row[];statBench:Row[];statuses:{status:string;phase:string;count:number|null;capped:boolean;stat:number|null}[];recollect:Row[];toCollect:Row[]};
 export function imagingView(reads:Reads):{open:Row[];byModality:Count[];byPriority:Count[];statOpen:Row[];toReport:Row[];verification:Row[];critical:Row[];acquisition:Row[];requestsCapped:boolean};
 export function bloodView(reads:Reads):{counts:{state:string;phase:string;count:number|null;capped:boolean}[];expiredHeld:Row[];available:Row[];byGroup:Count[];reserved:Row[];quarantine:Row[];reactions:Row[];issued:Row[]};
 export function combinedPhase(reads:Reads,ids:string[]):ReadPhase|"loading";

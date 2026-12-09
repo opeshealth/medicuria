@@ -10,7 +10,7 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {PatientSearch} from "../../../components/registry/PatientSearch";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
-import {Badge,PatientBanner,StatTile,StateMessage,TileList} from "../../../components/dashboards/kit";
+import {Badge,InFrontDisclosure,PatientBanner,StatTile,StateMessage,TileList} from "../../../components/dashboards/kit";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff,takePatientHandoff} from "../../../components/encounters/patient-handoff";
 import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
@@ -269,11 +269,10 @@ export default function TriageQueueWorkspace(){
    </section>
   )}
   {phase==="ready"&&<>
-   <details className={q.arrival} onToggle={e=>{setArrivalOpen(e.currentTarget.open);if(!e.currentTarget.open)setArriving(null);}}>
-    <summary><UserRoundPlus className="icon-md" aria-hidden="true"/>{t.arrival}</summary>
+   <div data-triage-arrival=""><InFrontDisclosure label={t.arrival} icon={UserRoundPlus} title={t.arrival} size="wide" lang={locale==="fr"?"fr":"en"} onOpenChange={open=>{setArrivalOpen(open);if(!open)setArriving(null);}}>
     {arrivalOpen&&<PatientSearch lang={locale} showRegister={false} onPick={p=>setArriving(p.patientId)}/>}
     {arriving&&(rows.some(r=>r.patientId===arriving)?<StateMessage kind="empty" message={t.already}/>:<RecordArrival key={arriving} patientId={arriving} lang={locale} onRecorded={()=>void load(true)}/>)}
-   </details>
+   </InFrontDisclosure></div>
    {truncated&&<p role="note" className="form-note">{t.truncated}</p>}
    <TileList label={t.ready}>
     <StatTile label={x2.sWaiting} value={rows.length}/>

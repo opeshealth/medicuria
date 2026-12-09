@@ -6,7 +6,7 @@ import {useCallback,useEffect,useState} from "react";
 import {call,uuid,type RequestRow,type GrantRow,type AuditRow,type ProfileRow} from "../../lib/m33/client";
 import {stateWord} from "../reliability/state-words";
 import {UnreadList} from "../app-shell/ListRead";
-import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {StaffField} from "./StaffField";
 import {showTime} from "../../lib/facility-profile";
 import {AccessFrame,StatusBadge,refusal,useWho,useWorklist,type LoadState,type Notice} from "./AccessFrame";
@@ -190,6 +190,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
      {key:"status",label:t.status,render:p=><Badge tone={p.active&&p.usable?"good":undefined}>{p.active&&p.usable?t.inUse:t.off}</Badge>},
      {key:"actions",label:t.actions,render:p=><Button icon={Pencil} disabled={busy} onClick={()=>setEdit({code:p.profile_code,expectedVersion:p.version,category:p.category,nameEn:p.name_en,nameFr:p.name_fr,audiences:p.audiences.join(", "),permissions:p.permissions.join(", "),active:p.active})}>{t.editProfile}</Button>}
     ]}/>}
+    <InFrontDialog open={edit!==null} onClose={()=>setEdit(null)} title={edit&&edit.expectedVersion>0?t.editProfile:t.newProfile} icon={Pencil} lang={lang} busy={busy}>
     {edit&&<form className="form-stack" noValidate aria-label={t.saveProfile} onSubmit={e=>{e.preventDefault();void send("profiles",{...edit,audiences:split(edit.audiences),permissions:split(edit.permissions)});}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={edit.expectedVersion>0?t.editProfile+": "+(lang==="fr"?edit.nameFr:edit.nameEn):t.newProfile} columns={2}>
@@ -203,6 +204,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <CheckField lang={lang} label={t.inUse} checked={edit.active} onChange={active=>setEdit({...edit,active})}/>
       <FormActions primary={t.saveProfile} primaryClassName="button-secondary" icon={<Save aria-hidden="true"/>} busy={busy} secondary={<Button icon={X} onClick={()=>setEdit(null)}>{t.cancel}</Button>}/>
      </FormSection></form>}
+    </InFrontDialog>
    </Panel></>}
   {screen==="M33-S05"&&<>
    <Panel title={t.grants}>
@@ -216,11 +218,12 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       {key:"actions",label:t.actions,render:g=>g.active&&<Button icon={Ban} disabled={busy} onClick={()=>{setRevoking(g.actor_id);setReason("");setFormError("");}}>{t.revoke}</Button>}
      ]}/>
     </TabPanel>
-    {revoking&&<form className={styles.decision} noValidate aria-labelledby="revoke-title" onSubmit={e=>{e.preventDefault();void doRevoke();}}>
-     <h3 id="revoke-title">{t.revokeTitle}: {who(revoking)}</h3>
-     <Field lang={lang} label={t.reason} required error={formError||undefined}><input value={reason} maxLength={500} onChange={e=>setReason(e.target.value)} autoFocus/></Field>
+    <InFrontDialog open={revoking!==null} onClose={()=>{setRevoking(null);setFormError("");}} title={t.revokeTitle} description={revoking?who(revoking):undefined} icon={Ban} size="simple" lang={lang} busy={busy}>
+    {revoking&&<form className="form-stack" noValidate aria-label={t.revokeTitle} onSubmit={e=>{e.preventDefault();void doRevoke();}}>
+     <Field lang={lang} label={t.reason} required error={formError||undefined}><input value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/></Field>
      <FormActions primary={t.confirmRevoke} primaryClassName="button-danger" icon={<Ban aria-hidden="true"/>} busy={busy} secondary={<Button icon={X} onClick={()=>{setRevoking(null);setFormError("");}}>{t.cancel}</Button>}/>
     </form>}
+    </InFrontDialog>
    </Panel>
    <Panel title={t.audit}>
     <WorklistTable caption={t.audit} rows={audit} rowKey={a=>a.seq} state={audit.length===0?empty(false):undefined} columns={[

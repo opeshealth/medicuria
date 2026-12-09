@@ -54,26 +54,28 @@
  .cvw-card,.cvw-note-card,.cvw-table-wrap{break-inside:avoid}
 }
 
-/* Slide-over drawers (ConsultationDrawers.tsx): flat, on the modal layer so toasts and the skip link stay above.
-   CSS-06/07: 44 px close button and inputs, 16 px input text (no zoom on focus), 24 px checkboxes; no gradient, blur or shadow;
-   colours, radii and sizes from the tokens in app/globals.css only. */
+/* Inline Clinical Glass Slide-Over Drawers (ConsultationDrawers.tsx). Owner's design (7-8 Dec); merged from main: the modal layer token
+   (toasts and the skip link stay above), 44 px close button, date/time inputs, 44 px control height and 16 px input text on phones (no zoom). */
 .cvw-drawer-backdrop{
  position:fixed;inset:0;z-index:var(--layer-modal);
- background:var(--overlay);
+ background:rgba(4,36,61,.44);
+ backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
  display:flex;justify-content:flex-end;align-items:stretch;
 }
 .cvw-drawer{
  width:min(640px,100vw);height:100vh;height:100dvh;
- background:var(--surface);
- border-left:1px solid var(--border-strong);
+ background:rgba(255,255,255,.94);
+ backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
+ border-left:1px solid rgba(7,54,86,.16);
+ box-shadow:-16px 0 48px rgba(4,36,61,.22);
  display:flex;flex-direction:column;overflow:hidden;
  color:var(--text);
 }
 .cvw-drawer-head{
- display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3);
- padding:var(--space-4) var(--space-5);
- background:var(--navy);
- color:var(--surface);border-bottom:1px solid var(--border-strong);flex:none;
+ display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+ padding:18px 22px;
+ background:linear-gradient(135deg,#04243D 0%,#073656 62%,#0A4D68 100%);
+ color:#fff;border-bottom:1px solid rgba(255,255,255,.16);flex:none;
 }
 .cvw .cvw-drawer-head h3,.cvw-drawer-head h3{
  margin:0;display:inline-flex;align-items:center;gap:var(--space-2);
@@ -82,28 +84,28 @@
 .cvw-drawer-sub{margin:var(--space-1) 0 0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--surface)}
 .cvw-drawer-close{
  display:inline-flex;align-items:center;justify-content:center;
- width:var(--control-height);height:var(--control-height);min-width:var(--control-height);min-height:var(--control-height);padding:0;
- border-radius:var(--radius-control);border:1px solid var(--surface);
- background:transparent;color:var(--surface);cursor:pointer;flex:none;
+ width:var(--control-height);height:var(--control-height);padding:0;border-radius:10px;border:1px solid rgba(255,255,255,.28);
+ background:rgba(255,255,255,.12);color:#fff;cursor:pointer;flex:none;
 }
 .cvw-drawer-close:hover{background:var(--nav-hover)}
 .cvw-drawer-close:focus-visible{outline:2px solid var(--surface);outline-offset:2px}
 .cvw-drawer-body{flex:1;overflow-y:auto;padding:var(--space-5);display:grid;gap:var(--space-4);align-content:start}
 .cvw-drawer-ok,.cvw-drawer-err{
- display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-radius:var(--radius-card);
- font-size:var(--type-helper);font-weight:600;
+ display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;
+ font-size:13.5px;font-weight:600;
 }
-.cvw-drawer-ok{background:var(--success-bg);border:1px solid var(--success-border);color:var(--success-fg)}
-.cvw-drawer-err{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger-fg)}
-.cvw-form{display:grid;gap:var(--space-3)}
-.cvw-form label{display:grid;gap:var(--space-1);font-size:var(--type-label);font-weight:600;color:var(--navy)}
+.cvw-drawer-ok{background:#ecfdf5;border:1px solid #86efac;color:#14532d}
+.cvw-drawer-err{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}
+.cvw-form{display:grid;gap:14px}
+.cvw-form label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--navy)}
 .cvw-form :is(input[type="text"],input[type="search"],input[type="number"],input[type="date"],input[type="time"],select,textarea){
- width:100%;padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);border:1px solid var(--control-border);
- background:var(--surface);color:var(--text);font:inherit;font-size:var(--type-body);font-weight:400;min-height:var(--control-height);
+ width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--control-border);
+ background:#fff;color:var(--text);font:inherit;font-size:var(--type-body);font-weight:400;min-height:var(--control-height);
 }
-.cvw-form textarea{resize:vertical;line-height:var(--lh-body)}
-.cvw-form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:var(--space-3)}
-.cvw-check{display:flex!important;align-items:center;gap:var(--space-2);min-height:var(--control-height);font-weight:500!important;cursor:pointer}
+@media (max-width:767px){.cvw-form :is(input[type="text"],input[type="search"],input[type="number"],input[type="date"],input[type="time"],select,textarea){font-size:16px}}
+.cvw-form textarea{resize:vertical;line-height:1.45}
+.cvw-form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.cvw-check{display:flex!important;align-items:center;gap:9px;min-height:var(--control-height);font-weight:500!important;cursor:pointer}
 .cvw-check input[type="checkbox"]{width:var(--icon-lg);height:var(--icon-lg);accent-color:var(--navy);flex:none}
 .cvw-preset-list{
  display:grid;gap:var(--space-2);max-height:180px;overflow-y:auto;padding:var(--space-1);
@@ -138,7 +140,7 @@
  border:1px solid var(--divider);background:var(--surface);cursor:pointer;font-weight:500!important;
 }
 .cvw-check-card input[type="checkbox"]{width:var(--icon-lg);height:var(--icon-lg);flex:none;accent-color:var(--navy)}
-.cvw-check-card-on{border-color:var(--navy);background:var(--selected-bg)}
+.cvw-check-card-on{border-color:#073656;background:#e6f2fa}
 .cvw-drawer-foot{
  display:flex;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);margin-top:var(--space-1);
  border-top:1px solid var(--divider);
@@ -147,8 +149,8 @@
 
 /* Official Sealed Patient Document Preview inside Print Drawer */
 .cvw-doc-sheet{
- background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-card);padding:var(--space-5);
- color:var(--text);display:grid;gap:var(--space-3);
+ background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:20px;
+ color:#0f172a;display:grid;gap:14px;box-shadow:0 4px 16px rgba(15,23,42,.06);
 }
 .cvw-doc-head{
  display:flex;align-items:center;gap:var(--space-3);padding-bottom:var(--space-3);

@@ -71,7 +71,8 @@ class M19BillingContractTest(unittest.TestCase):
         self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi")}
         self.svc = {k: (M19 / f).read_text(encoding="utf-8") for k, f in {
             "config": "BillingConfigService.java", "billing": "BillingService.java", "cashier": "CashierService.java", "print": "BillingPrintService.java",
-            "clearance": "PaymentClearance.java", "worklists": "ChargeCaptureService.java", "ledger": "BillingLedgerPort.java"}.items()}
+            "clearance": "PaymentClearance.java", "worklists": "ChargeCaptureService.java", "ledger": "BillingLedgerPort.java",
+            "consultationFees": "ConsultationFeeService.java"}.items()}
         self.ops = {(m, p): o for p, ms in self.doc["paths"].items() for m, o in ms.items()}
 
     def java(self):
@@ -85,7 +86,7 @@ class M19BillingContractTest(unittest.TestCase):
             with self.subTest(route=f"{m.upper()} {p}"):
                 op = self.ops[(m, p)]
                 self.assertEqual(ctl, op["x-java-controller"])
-                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger|consultationFees)\.(\w+)\(', seg)
                 if call is None:
                     self.assertNotIn("x-java-service-method", op)
                     self.assertEqual([], declared(op), "an operation with no service call declares no permission")
@@ -101,7 +102,7 @@ class M19BillingContractTest(unittest.TestCase):
                 continue
             with self.subTest(route=p):
                 op = self.ops[(m, p)]
-                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger|consultationFees)\.(\w+)\(', seg)
                 src = "".join(bodies(self.svc[call.group(1)], call.group(2))) + seg if call else seg
                 fields = sorted({f.strip().strip('"') for g in re.findall(r'Body\.of\((?:raw|body),([^)]*)\)', src) for f in g.split(",") if f.strip().startswith('"')})
                 self.assertEqual(fields, body_fields(op))

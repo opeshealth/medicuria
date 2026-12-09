@@ -1,7 +1,7 @@
 "use client";
 /** Laboratory steps that handle the specimen: collection (M11-S03), receipt or rejection (M11-S04), the bench worklist (M11-S05) and result entry (M11-S06). */
 import {useCallback,useEffect,useState} from "react";
-import {ClipboardCheck,FlaskConical,MousePointerClick,PackageCheck,PackageX,Printer,Send,TestTube} from "lucide-react";
+import {ClipboardCheck,FlaskConical,MousePointerClick,PackageCheck,PackageX,Printer,ScanBarcode,Send,TestTube} from "lucide-react";
 import {CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,type Column} from "../dashboards/kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {reason,uuid} from "../../lib/clinical-bff";
@@ -10,7 +10,9 @@ import {labLabelPath} from "../../lib/lab/events";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {showTime} from "../../lib/facility-profile";
 import {asCode,labStatus,plainCode} from "./lab-text";
-import {BenchList,FlagBadge,LabPatient,ListState,OrderList,StatusBadge,TaskFrame,TaskLink,rows,s,useLab,useLabList,useOrders,useOrderTask,usePatientLabel,useTestNames,when,words,type OrderTask,type QueueTab,type Row} from "./lab-kit";
+import {PatientLabTask} from "./LabPatientTask";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
+import {BenchList,FlagBadge,LabPatient,ListState,OrderList,StatusBadge,TaskLink,rows,s,useLab,useLabList,useOrders,useOrderTask,usePatientLabel,useTestNames,when,words,type OrderTask,type QueueTab,type Row} from "./lab-kit";
 import css from "./lab-workspace.module.css";
 
 const IDENTITY_CHECKS=["NAME","BIRTH_DATE","HOSPITAL_NUMBER","NATIONAL_ID"] as const;
@@ -22,6 +24,14 @@ const ACCESSION=/^LAB[A-HJ-NP-Z2-9]{10}$/;
  * is named by the person too; nothing is guessed from the specimen type.
  */
 const validTime=(iso:string)=>Number.isFinite(Date.parse(iso));
+/**
+ * Owner's "Scan" button beside the read-back (7-8 Dec design). It readies the field for the hand scanner (a keyboard-wedge scanner types into
+ * the focused field); it never fills the expected number or guesses the container, so the read-back still proves the right label is in hand.
+ */
+function ScanButton({target,lang}:{target:string;lang:"en"|"fr"}){
+ return <button type="button" className={css.secondary} onClick={()=>{const el=document.getElementById(target) as HTMLInputElement|null;if(el){el.focus();el.select();}}}>
+  <ScanBarcode aria-hidden="true"/>{lang==="fr"?"Scanner le code-barres":"Scan barcode"}</button>;
+}
 
 /** Lets the user say which specimen they hold when the order has several; a single specimen is chosen for them. */
 function SpecimenChoice({specimens,chosen,choose,extra}:{specimens:Row[];chosen:string;choose:(id:string)=>void;extra?:Column<Row>[]}){
@@ -38,19 +48,23 @@ function SpecimenChoice({specimens,chosen,choose,extra}:{specimens:Row[];chosen:
 export function Collection(){
  const {t}=useLab();
  const orders=useOrders();
- const task=useOrderTask("M11-S03",false);
+ const task=useOrderTask("M11-S03",true);
  const tabs:QueueTab[]=[{key:"toCollect",label:t.tabs.toCollect,statuses:["ACCEPTED"]},{key:"collectAgain",label:t.tabs.collectAgain,statuses:["RECOLLECT_REQUIRED"]}];
- if(!task.orderId)return <OrderList id="lab-collect" tabs={tabs} orders={orders}
+ // Owner request 2026-12-09: the patient (or the button) opens that patient's laboratory page on the next step: call, collect, then the following steps.
+ if(!task.orderId)return <OrderList id="lab-collect" tabs={tabs} orders={orders} onOpen={order=>void task.open(s(order.orderId))}
   action={order=><button type="button" className={css.secondary} onClick={()=>void task.open(s(order.orderId))}><TestTube aria-hidden="true"/>{t.doCollect}</button>}/>;
- return <TaskFrame task={task}>{order=><CollectionForm key={task.orderId} order={order} task={task} done={()=>void orders.load()}/>}</TaskFrame>;
+ return <PatientLabTask task={task} done={()=>void orders.load()}/>;
 }
-function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
+export function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
  const {t,lang,post,busy}=useLab();
  const testNames=useTestNames(),patient=usePatientLabel(order.patientId);
  const all=rows(order.specimens),waiting=all.filter(x=>x.status==="AWAITING_COLLECTION");
  const [picked,setPicked]=useState("");
  const chosen=waiting.find(x=>s(x.specimenId)===picked)??(waiting.length===1?waiting[0]:undefined);
  const [checks,setChecks]=useState<string[]>([]),[readback,setReadback]=useState(""),[container,setContainer]=useState(""),[at,setAt]=useState(()=>new Date().toISOString());
+ // The sample type is the order's own (governed TEST setting, on the specimen row): shown and confirmed, never chosen from a list here.
+ const [typeOk,setTypeOk]=useState(false);
+ const sampleType=plainCode(s(chosen?.specimenTypeCode),lang);
  const [errors,setErrors]=useState<Record<string,string>>({});
  const earlierReason=(x:Row)=>plainCode(s(all.find(y=>s(y.specimenId)===s(x.replacesSpecimenId))?.rejectReasonCode),lang);
  const print=()=>{
@@ -66,18 +80,22 @@ function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>voi
   if(checks.length<2)found.checks=t.needTwo;
   if(!ACCESSION.test(readback))found.readback=t.readbackWrong;
   if(!container.trim())found.container=t.needContainer;
+  if(!typeOk)found.type=t.needSampleType;
   if(!validTime(at))found.at=t.needTime;
   setErrors(found);
   if(!chosen||Object.keys(found).length)return;
   if(await post("specimens/"+s(chosen.specimenId)+"/collect",{identifiersVerified:checks,labelReadback:readback,containerCode:container.trim(),collectedAt:new Date(at).toISOString(),...(Number.isSafeInteger(chosen.version)?{expectedVersion:chosen.version as number}:{})})){
-   setPicked("");setChecks([]);setReadback("");setContainer("");done();void task.reload();
+   setPicked("");setChecks([]);setReadback("");setContainer("");setTypeOk(false);done();void task.reload();
   }
  };
  const summary=Object.keys(errors).length?[errors.form,errors.checks,errors.at,t.checkFields].filter(Boolean).join(" "):"";
  return <>
   <LabPatient patientId={order.patientId} detail={testNames(order.tests)} place={stateLabel(order.priority,lang)}/>
   {s(order.collectionConstraints)&&<dl className={css.facts}><div><dt>{t.constraints}</dt><dd>{s(order.collectionConstraints)}</dd></div></dl>}
-  {!waiting.length?<StateMessage kind="empty" message={t.allCollected} action={<TaskLink screen="M11-S04" context={{order:s(order.orderId)}} icon={PackageCheck}>{t.doReceive}</TaskLink>}/>
+  {!waiting.length?(all.some(x=>x.status==="COLLECTED"&&x.collectedByMe===true)
+   // The collector cannot receive their own specimen (self_receipt_refused): no link that would only be refused.
+   ?<StateMessage kind="empty" title={t.awaitReceiptTitle} message={t.awaitReceipt}/>
+   :<StateMessage kind="empty" message={t.allCollected} action={<TaskLink screen="M11-S04" context={{order:s(order.orderId)}} icon={PackageCheck}>{t.doReceive}</TaskLink>}/>)
   :<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
    <RequiredNote lang={lang}/>
    <SpecimenChoice specimens={waiting} chosen={s(chosen?.specimenId)} choose={setPicked} extra={[{key:"note",label:t.status,render:x=>x.replacesSpecimenId?t.recollect+(earlierReason(x)?" ("+t.recollectReason+": "+earlierReason(x)+")":""):labStatus(t,lang,x.status)}]}/>
@@ -85,9 +103,12 @@ function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>voi
     {IDENTITY_CHECKS.map(code=><CheckField key={code} lang={lang} label={t[`ID_${code}`]} checked={checks.includes(code)} onChange={on=>setChecks(x=>on?[...x,code]:x.filter(y=>y!==code))}/>)}
    </FormSection>
    <FormSection legend={t.specimen} columns={2} note={t.collectIntro+" "+t.labelNote}>
+    <dl className={css.facts}><div><dt>{t.sampleType}</dt><dd><strong>{sampleType||"—"}</strong> {t.sampleTypeFromOrder}</dd></div></dl>
+    <CheckField id="lc-type" lang={lang} required label={t.sampleTypeConfirm+(sampleType?": "+sampleType:"")} checked={typeOk} onChange={setTypeOk} error={errors.type}/>
     <Field label={t.readback} lang={lang} required hint={t.readbackHint} error={errors.readback}>
      <input id="lc-rb" value={readback} maxLength={13} autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} onChange={e=>setReadback(e.target.value.trim().toUpperCase())}/>
     </Field>
+    <div className={css.rowActions}><ScanButton target="lc-rb" lang={lang}/></div>
     <Field label={t.container} lang={lang} required hint={t.containerHint} error={errors.container}><input id="lc-cont" value={container} maxLength={64} autoComplete="off" onChange={e=>setContainer(e.target.value)}/></Field>
     <FacilityDateTimeInput id="lc-at" label={t.collectedAt} lang={lang} mode="iso" required value={at} onChange={setAt}/>
    </FormSection>
@@ -101,13 +122,13 @@ function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>voi
 export function Receipt(){
  const {t}=useLab();
  const orders=useOrders();
- const task=useOrderTask("M11-S04",false);
+ const task=useOrderTask("M11-S04",true);
  const tabs:QueueTab[]=[{key:"toReceive",label:t.tabs.toReceive,statuses:["COLLECTED"]}];
- if(!task.orderId)return <OrderList id="lab-receive" tabs={tabs} orders={orders}
+ if(!task.orderId)return <OrderList id="lab-receive" tabs={tabs} orders={orders} onOpen={order=>void task.open(s(order.orderId))}
   action={order=><button type="button" className={css.secondary} onClick={()=>void task.open(s(order.orderId))}><PackageCheck aria-hidden="true"/>{t.doReceive}</button>}/>;
- return <TaskFrame task={task}>{order=><ReceiptForm key={task.orderId} order={order} task={task} done={()=>void orders.load()}/>}</TaskFrame>;
+ return <PatientLabTask task={task} done={()=>void orders.load()}/>;
 }
-function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
+export function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
  const {t,lang,get,post,busy,confirm}=useLab();
  const testNames=useTestNames(),patient=usePatientLabel(order.patientId);
  const collected=rows(order.specimens).filter(x=>x.status==="COLLECTED");
@@ -154,6 +175,7 @@ function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void})
      <Field label={t.readback} lang={lang} required hint={t.readbackHint} error={errors.readback}>
       <input id="lp-rb" value={readback} maxLength={13} autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} onChange={e=>setReadback(e.target.value.trim().toUpperCase())}/>
      </Field>
+     <div className={css.rowActions}><ScanButton target="lp-rb" lang={lang}/></div>
      <CheckField id="lp-ok" lang={lang} required label={t.condition} checked={fine} onChange={setFine} error={errors.fine}/>
     </FormSection>
     <FormError message={errors.form}/>
@@ -185,8 +207,9 @@ export function Entry(){
  const list=useLabList("worklist","specimens");
  const task=useOrderTask("M11-S06",true);
  if(!task.orderId)return <Panel title={t.waitingSpecimens}><BenchList id="lab-entry" list={list}
+  onOpen={row=>void task.open(s(row.orderId),s(row.specimenId))}
   action={row=><button type="button" className={css.secondary} onClick={()=>void task.open(s(row.orderId),s(row.specimenId))}><FlaskConical aria-hidden="true"/>{row.orderStatus==="RECEIVED"?t.doEnter:t.openResults}</button>}/></Panel>;
- return <TaskFrame task={task}>{order=><EntryForm key={task.orderId} order={order} task={task} done={()=>void list.load()}/>}</TaskFrame>;
+ return <PatientLabTask task={task} screen="M11-S06" done={()=>void list.load()}/>;
 }
 type Draft={kind:string;value:string;unit:string};
 type Line={key:string;test:string;analyte:string;current?:Row;returned:boolean};
@@ -204,9 +227,9 @@ function useRanges(){
  },[get]);
  return ranges;
 }
-function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
+export function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
  const {t,lang,post,busy}=useLab();
- const testNames=useTestNames(),ranges=useRanges();
+ const testNames=useTestNames(),ranges=useRanges(),staff=useCurrentStaff();
  const orderId=s(order.orderId),specimens=rows(order.specimens),received=specimens.filter(x=>x.status==="RECEIVED");
  // The specimen handed over with the task is kept only when it belongs to this order.
  const [specimen,setSpecimen]=useState(()=>specimens.some(x=>s(x.specimenId)===task.specimenId)?task.specimenId:s(received[0]?.specimenId));
@@ -258,9 +281,11 @@ function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
      {errors[line.key]&&<span className={css.cellError}>{errors[line.key]}</span>}</span>},
   {key:"range",label:t.range,render:range},
   {key:"flag",label:t.flag,render:line=>line.current?<FlagBadge code={line.current.interpretation}/>:"—"},
-  {key:"status",label:t.status,render:line=>line.current?<StatusBadge code={line.current.status}/>:line.returned?<StatusBadge code="RETURNED"/>:t.notEntered},
+  {key:"status",label:t.status,render:line=>line.current?<><StatusBadge code={line.current.status}/>{s(line.current.sourceSystem)&&<span className={css.waited}>{t.fromAnalyser} {s(line.current.sourceSystem)}</span>}</>:line.returned?<StatusBadge code="RETURNED"/>:t.notEntered},
  ];
  const accession=s(specimens.find(x=>s(x.specimenId)===specimen)?.accessionNo);
+ // Results this person entered are verified by someone else (separation_of_duties): no "Verify" link that would only be refused.
+ const enteredNow=task.results.filter(r=>r.status==="ENTERED"),selfEntered=!!staff&&enteredNow.length>0&&enteredNow.every(r=>s(r.enteredBy).toLowerCase()===staff.toLowerCase());
  return <>
   <LabPatient patientId={order.patientId} detail={testNames(order.tests)} place={[accession&&t.accession+" "+accession,stateLabel(order.priority,lang)].filter(Boolean).join(" · ")}/>
   {!lines.length?<StateMessage kind="unavailable" message={t.noPanel}/>
@@ -276,7 +301,7 @@ function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
    </FormSection>
    <FormError message={[errors.form,errors.at,Object.keys(errors).some(k=>k.includes("|"))?t.checkFields:""].filter(Boolean).join(" ")}/>
    <FormActions primary={t.submitResults} primaryClassName={css.primary} icon={<Send aria-hidden="true"/>} busy={busy}
-    secondary={order.status==="PROCESSED"||order.status==="VERIFIED"?<TaskLink screen="M11-S07" context={{order:orderId}} icon={ClipboardCheck}>{t.doVerify}</TaskLink>:undefined}/>
+    secondary={(order.status==="PROCESSED"||order.status==="VERIFIED")&&!selfEntered?<TaskLink screen="M11-S07" context={{order:orderId}} icon={ClipboardCheck}>{t.doVerify}</TaskLink>:undefined}/>
   </form>}
  </>;
 }

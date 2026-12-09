@@ -7,7 +7,7 @@
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ComponentType,MouseEvent as ReactMouseEvent,ReactNode} from "react";
-import {ArrowLeft,RotateCw} from "lucide-react";
+import {ArrowLeft,RotateCw,UserRound} from "lucide-react";
 import {Badge,PatientBanner,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,type Column,type ConfirmRequest,type Tone} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -116,7 +116,8 @@ export type LabList=ReturnType<typeof useLabList>;
 export const useOrders=()=>useLabList("orders","orders");
 
 /** One order opened from a list or handed over from the step before, with its results when the step needs them. */
-export function useOrderTask(screen:LabTask,withResults:boolean){
+/** `takeHandoff=false` when the caller reads the hand-over for this screen itself (the orders page reads M11-S01 for its details panel). */
+export function useOrderTask(screen:LabTask,withResults:boolean,takeHandoff=true){
  const {get}=useLab();
  const [orderId,setOrderId]=useState(""),[specimenId,setSpecimenId]=useState("");
  const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[failed,setFailed]=useState(false);
@@ -138,10 +139,10 @@ export function useOrderTask(screen:LabTask,withResults:boolean){
  const reload=useCallback(()=>open(orderId,specimenId,true),[open,orderId,specimenId]);
  // The hand-over is read once. It is kept in a ref so that a development double mount still opens the order.
  useEffect(()=>{
-  handed.current=takeLabTask(screen)??handed.current;
+  if(takeHandoff)handed.current=takeLabTask(screen)??handed.current;
   if(handed.current)void open(handed.current.order,handed.current.specimen??"");
   return()=>{ticket.current++;};
- },[screen,open]);
+ },[screen,open,takeHandoff]);
  return {orderId,specimenId,order,results,failed,open,close,reload};
 }
 export type OrderTask=ReturnType<typeof useOrderTask>;
@@ -182,6 +183,13 @@ export function TaskFrame({task,children}:{task:OrderTask;children:(order:Row)=>
  </div>;
 }
 
+/** The patient's name in a queue row; a button that opens the patient's laboratory page when the list allows it. */
+function OpenPatient({name,open}:{name:string;open?:()=>void}){
+ const {t}=useLab();
+ if(!open)return <>{name}</>;
+ return <button type="button" className={css.patientLink} title={t.openPatient} onClick={open}><UserRound aria-hidden="true"/>{name}</button>;
+}
+
 export type QueueTab={key:string;label:string;statuses:readonly string[]};
 /** A worklist: step tabs with counts, one search field, most urgent first. `statusKey` and `timeKey` name the row members to group and sort by. */
 export function Worklist({id,label,tabs,list,columns,statusKey,timeKey,haystack,searchLabel,rowKey}:{
@@ -207,13 +215,14 @@ export function Worklist({id,label,tabs,list,columns,statusKey,timeKey,haystack,
 }
 
 /** Laboratory orders at the given steps. The last column holds the one next action of each row. */
-export function OrderList({id,tabs,orders,only,action}:{id:string;tabs:readonly QueueTab[];orders:LabList;only?:string;action:(order:Row)=>ReactNode}){
+/** `onOpen`: the patient name opens that order's patient page in place, on its next step, so nobody searches for the patient again. */
+export function OrderList({id,tabs,orders,only,action,onOpen}:{id:string;tabs:readonly QueueTab[];orders:LabList;only?:string;action:(order:Row)=>ReactNode;onOpen?:(order:Row)=>void}){
  const {t,lang}=useLab();
  const testNames=useTestNames();
  const patientName=usePatientNames((orders.rows??[]).map(row=>s(row.patientId)));
  const list:LabList=only&&orders.rows?{...orders,rows:orders.rows.filter(row=>s(row.patientId)===only)}:orders;
  const columns:Column<Row>[]=[
-  {key:"patient",label:t.patient,render:row=>patientName(row.patientId)},
+  {key:"patient",label:t.patient,render:row=><OpenPatient name={patientName(row.patientId)} open={onOpen&&(()=>onOpen(row))}/>},
   {key:"tests",label:t.tests,render:row=>testNames(row.testCodes)},
   {key:"priority",label:t.priority,render:row=><PriorityBadge code={row.priority}/>},
   {key:"status",label:t.status,render:row=><StatusBadge code={row.status}/>},
@@ -225,14 +234,14 @@ export function OrderList({id,tabs,orders,only,action}:{id:string;tabs:readonly 
 }
 
 /** Received specimens on the bench. */
-export function BenchList({id,list,action}:{id:string;list:LabList;action:(specimen:Row)=>ReactNode}){
+export function BenchList({id,list,action,onOpen}:{id:string;list:LabList;action:(specimen:Row)=>ReactNode;onOpen?:(specimen:Row)=>void}){
  const {t,lang}=useLab();
  const testNames=useTestNames();
  const patientName=usePatientNames((list.rows??[]).map(row=>s(row.patientId)));
  const tabs:QueueTab[]=[{key:"toEnter",label:t.tabs.toEnter,statuses:["RECEIVED"]},{key:"entered",label:t.tabs.entered,statuses:["PROCESSED"]}];
  const columns:Column<Row>[]=[
   {key:"accession",label:t.accession,render:row=><span className={css.accession}>{s(row.accessionNo)}</span>},
-  {key:"patient",label:t.patient,render:row=>patientName(row.patientId)},
+  {key:"patient",label:t.patient,render:row=><OpenPatient name={patientName(row.patientId)} open={onOpen&&(()=>onOpen(row))}/>},
   {key:"tests",label:t.tests,render:row=>testNames(row.testCodes)},
   {key:"type",label:t.specimenType,render:row=>plainCode(s(row.specimenTypeCode))||"—"},
   {key:"priority",label:t.priority,render:row=><PriorityBadge code={row.priority}/>},

@@ -1,7 +1,7 @@
 "use client";
 /** Laboratory steps on results: verification and release (M11-S07), critical result acknowledgement (M11-S08), report and amendment (M11-S09). */
 import Link from "next/link";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import type {MouseEvent as ReactMouseEvent} from "react";
 import {ArrowLeft,BellRing,CalendarPlus,CheckCheck,ClipboardCheck,FileCheck2,FilePen,FileText,FlaskConical,NotebookPen,Pencil,PhoneCall,Pill,Printer,ScanLine,ShieldCheck,Undo2,UserRound,X} from "lucide-react";
 import {Badge,CheckField,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,type Column} from "../dashboards/kit";
@@ -16,10 +16,16 @@ import {LAB_RESULTS_CHANGED,labPrintPath} from "../../lib/lab/events";
 import {takeCriticalNotification} from "./lab-workflow";
 import {asCode,plainCode} from "./lab-text";
 import {FlagBadge,LabPatient,ListState,OrderList,Retry,StatusBadge,TaskFrame,TaskLink,rows,s,useLab,useLabList,useOrders,useOrderTask,usePatientLabel,useTestNames,when,words,type LabIcon,type OrderTask,type QueueTab,type Row} from "./lab-kit";
+import {PatientLabTask} from "./LabPatientTask";
 import css from "./lab-workspace.module.css";
 
 const shownValue=(r:Row)=>s(r.valueNumeric??r.valueText);
 const withUnit=(r:Row)=>[shownValue(r),s(r.unit)].filter(Boolean).join(" ");
+/**
+ * Verified or released results changed. Merged: main's laboratory event (W7-08) plus the owner's billing-queue refresh (3aad95a15), because the
+ * billing queues of the owner's design listen to "medicuria:m19-queue-changed" and nothing listens to the laboratory event yet.
+ */
+function announceLabResults(){window.dispatchEvent(new Event(LAB_RESULTS_CHANGED));window.dispatchEvent(new Event("medicuria:m19-queue-changed"));}
 function useResultColumns():Column<Row>[]{
  const {t,lang}=useLab();
  const testNames=useTestNames();
@@ -38,11 +44,11 @@ export function Verification(){
  const orders=useOrders();
  const task=useOrderTask("M11-S07",true);
  const tabs:QueueTab[]=[{key:"toVerify",label:t.tabs.toVerify,statuses:["PROCESSED"]},{key:"toRelease",label:t.tabs.toRelease,statuses:["VERIFIED"]}];
- if(!task.orderId)return <OrderList id="lab-verify" tabs={tabs} orders={orders}
+ if(!task.orderId)return <OrderList id="lab-verify" tabs={tabs} orders={orders} onOpen={order=>void task.open(s(order.orderId))}
   action={order=><button type="button" className={css.secondary} onClick={()=>void task.open(s(order.orderId))}><ClipboardCheck aria-hidden="true"/>{order.status==="VERIFIED"?t.release:t.doVerify}</button>}/>;
- return <TaskFrame task={task}>{order=><VerificationForm key={task.orderId} order={order} task={task} done={()=>void orders.load()}/>}</TaskFrame>;
+ return <PatientLabTask task={task} screen="M11-S07" done={()=>void orders.load()}/>;
 }
-function VerificationForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
+export function VerificationForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
  const {t,lang,post,busy,confirm}=useLab();
  const testNames=useTestNames(),patient=usePatientLabel(order.patientId),base=useResultColumns();
  const orderId=s(order.orderId);
@@ -53,14 +59,14 @@ function VerificationForm({order,task,done}:{order:Row;task:OrderTask;done:()=>v
  const canRelease=order.status==="VERIFIED"&&complete&&!task.results.some(r=>r.status==="ENTERED");
  const [back,setBack]=useState(""),[why,setWhy]=useState(""),[error,setError]=useState("");
  const describe=(r:Row)=>`${testNames(r.testCode)}, ${s(r.analyteCode)}: ${withUnit(r)}`;
- const after=()=>{done();void task.reload();window.dispatchEvent(new Event(LAB_RESULTS_CHANGED));};
+ const after=()=>{done();void task.reload();announceLabResults();};
  const verify=async(r:Row)=>{
   if(!await confirm({title:t.verify,message:`${t.verifyConfirm} ${patient} · ${describe(r)}`,confirmLabel:t.verify,tone:"primary"}))return;
-  if(await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED",patientId:s(order.patientId),testCode:s(r.testCode),analyteCode:s(r.analyteCode)}))after();
+  if(await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED"}))after();
  };
  const verifyAll=async()=>{
   if(!await confirm({title:t.verifyAll,message:`${t.verifyAllConfirm} ${patient} · ${entered.map(describe).join(" · ")}`,confirmLabel:t.verifyAll,tone:"primary"}))return;
-  for(const r of entered)if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED",patientId:s(order.patientId),testCode:s(r.testCode),analyteCode:s(r.analyteCode)}))break;
+  for(const r of entered)if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED"}))break;
   after();
  };
  const sendBack=async()=>{
@@ -70,7 +76,7 @@ function VerificationForm({order,task,done}:{order:Row;task:OrderTask;done:()=>v
  };
  const release=async()=>{
   if(!await confirm({title:t.release,message:`${t.releaseConfirm} ${patient} · ${testNames(order.tests)}`,confirmLabel:t.release,tone:"primary"}))return;
-  if(await post("orders/"+orderId+"/report",{patientId:s(order.patientId),testDisplay:testNames(order.tests)})){window.dispatchEvent(new Event(LAB_RESULTS_CHANGED));done();task.close();}
+  if(await post("orders/"+orderId+"/report",{})){announceLabResults();done();task.close();}
  };
  const columns:Column<Row>[]=[...base,
   {key:"entered",label:t.enteredAt,render:r=>when(r.enteredAt)},
@@ -221,9 +227,17 @@ export function ReportScreen(){
  const orders=useOrders();
  const task=useOrderTask("M11-S09",true);
  const {open}=task;
- // A report opened from the patient chart arrives with its order in the address.
+ const askedRef=useRef("");
+ // A report opened from the patient chart arrives with its order in the address. Kept in a ref so a development double mount still opens it.
  useEffect(()=>{
-  const asked=(new URLSearchParams(window.location.search).get("order")??"").trim().toLowerCase();
+  const query=new URLSearchParams(window.location.search),asked=(query.get("order")??"").trim().toLowerCase()||askedRef.current;
+  askedRef.current=asked;
+  // The order reference is taken out of the address at once, so it does not stay in history or in a shared link.
+  if(query.has("order")){
+   query.delete("order");
+   const rest=query.toString();
+   try{window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:"")+window.location.hash);}catch{/* the address stays as it is */}
+  }
   if(uuid.test(asked))void open(asked);
  },[open]);
  const tabs:QueueTab[]=[{key:"verified",label:t.tabs.verified,statuses:["VERIFIED"]}];
@@ -303,18 +317,28 @@ function ReportForm({order,task}:{order:Row;task:OrderTask}){
  ];
  return <>
   <LabPatient patientId={order.patientId} detail={testNames(order.tests)} place={stateLabel(order.priority,lang)}/>
-  <Panel title={t.signOffTitle} description={t.signOffIntro}
-   action={signedOff?<Badge tone="good">{t.signedOff}</Badge>:latest?<Badge tone="warning">{t.notSignedOff}</Badge>:undefined}>
-   {signedOff?<p className={css.helper} role="status">{signedLine}</p>
+  {/* Owner's "Doctor Closed-Loop Result Actions" panel (7-8 Dec): title, intro, one action row with retest, prescribe, chart, note and print.
+      Merged from main: the sign-off is recorded by the laboratory service against the latest released report version (with an optional note);
+      "Signed off" shows only after the service confirms, and printing opens the bound hospital form P04. */}
+  <Panel title={lang==="fr"?"Décision clinique sur le résultat":"Doctor Closed-Loop Result Actions"}
+   description={signedOff?signedLine:(lang==="fr"?"Validez la lecture du résultat puis prescrivez, demandez un contrôle ou ouvrez le dossier du patient en un clic.":"Sign off on this result and act immediately — order a retest, prescribe treatment, or return to the patient chart.")+" "+t.signOffIntro}
+   action={signedOff?<Badge tone="good">{t.signedOff} · {when(signedOff.acknowledgedAt)}</Badge>:latest?<Badge tone="warning">{t.notSignedOff}</Badge>:undefined}>
+   {signedOff?null
     :!reports?<ListState failed={reportsFailed} reload={()=>void loadReports()}/>
     :!latest?<StateMessage kind="empty" message={t.signOffNeedsReport}/>
-    :<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void signOff();}}>
+    :<form id="lr-sign-form" className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void signOff();}}>
      <Field label={t.signOffNote} lang={lang}><input id="lr-sign-note" value={signNote} maxLength={300} onChange={e=>setSignNote(e.target.value)}/></Field>
-     <div className="form-actions"><button type="submit" className={css.primary} disabled={busy}><CheckCheck aria-hidden="true"/>{t.signOff}</button></div>
     </form>}
-   {hasPatient&&<div className={css.rowActions} data-doctor-result-actions="true">
-    <Link className={css.secondary} href={clinicalHref("M11-S02",{retest:"1"})} onClick={carryClinical}><FlaskConical aria-hidden="true"/>{t.retest}</Link>
-   </div>}
+   <div className={css.rowActions} data-doctor-result-actions="true">
+    {latest&&!signedOff&&<button type="submit" form="lr-sign-form" className={css.primary} disabled={busy}><CheckCheck aria-hidden="true"/>{lang==="fr"?"Acquitter et valider":"Acknowledge & Sign Off"}</button>}
+    {hasPatient&&<>
+     <Link className={css.secondary} href={clinicalHref("M11-S02",{retest:"1"})} onClick={carryClinical}><FlaskConical aria-hidden="true"/>{t.retest}</Link>
+     <Link className={css.secondary} href={clinicalHref("M08-S03")} onClick={carryClinical}><Pill aria-hidden="true"/>{t.prescribeResult}</Link>
+     <Link className={css.secondary} href={clinicalHref("M05-S01")} onClick={carryClinical}><UserRound aria-hidden="true"/>{t.openChart}</Link>
+     <Link className={css.secondary} href={clinicalHref("M05-S02")} onClick={carryClinical}><NotebookPen aria-hidden="true"/>{lang==="fr"?"Rédiger une note":"Write Note"}</Link>
+    </>}
+    {printHref&&reports?.length?<a className={css.secondary} href={printHref} target="_blank" rel="noopener" title={t.printOpens}><Printer aria-hidden="true"/>{t.printReport}</a>:null}
+   </div>
   </Panel>
   <Panel title={t.reports} description={t.original} action={reports?.length?<a className={css.secondary} href={printHref} target="_blank" rel="noopener" title={t.printOpens}><Printer aria-hidden="true"/>{t.printReport}</a>:undefined}>
    {!reports?<ListState failed={reportsFailed} reload={()=>void loadReports()}/>:!reports.length?<StateMessage kind="empty" message={t.noReports}/>

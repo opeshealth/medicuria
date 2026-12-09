@@ -40,8 +40,15 @@ const env = {
   EXPO_PUBLIC_MEDICURIA_OFFLINE_API: process.env.EXPO_PUBLIC_MEDICURIA_OFFLINE_API,
   EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE: process.env.EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE,
   EXPO_PUBLIC_MEDICURIA_PORTAL_API: process.env.EXPO_PUBLIC_MEDICURIA_PORTAL_API,
-  EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE: process.env.EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE
+  EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE: process.env.EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE,
+  // "false" only on a build pointed at the live issuer; unset keeps the synthetic-stack warning (audit PM-02).
+  EXPO_PUBLIC_MEDICURIA_SYNTHETIC_STACK: process.env.EXPO_PUBLIC_MEDICURIA_SYNTHETIC_STACK
 };
+
+/** Ephemeral browser session (audit PM-03): on iOS no cookie of the sign-in page is kept, so the next person on a shared
+ * phone starts from an empty sign-in page. Android Custom Tabs share the browser's cookies; there the issuer session is
+ * ended by the end-session page at sign-out, and prompt=login asks for the password again at every sign-in. */
+const EPHEMERAL = { preferEphemeralSession: true } as const;
 
 export const newUuid = () => ExpoCrypto.randomUUID();
 
@@ -49,7 +56,8 @@ export function createController(app: 'staff' | 'patient', attachRuntime: (d: Mo
   return new MobileController({
     config: readConfig(env, app), http: ((url, init) => fetch(url, init)) as HttpLike, crypto: primitives,
     secure: createSecureStorage(SecureStore, 'synq.mobile'), uuid: newUuid, clock: Date.now,
-    openAuth: async (url, redirectUri) => { const r = await WebBrowser.openAuthSessionAsync(url, redirectUri); return r.type === 'success' ? r.url : null; },
+    openAuth: async (url, redirectUri) => { const r = await WebBrowser.openAuthSessionAsync(url, redirectUri, EPHEMERAL); return r.type === 'success' ? r.url : null; },
+    openLogout: async (url, redirectUri) => { await WebBrowser.openAuthSessionAsync(url, redirectUri, EPHEMERAL); },
     createDevice: createNativeOfflineDevice, attachRuntime
   });
 }

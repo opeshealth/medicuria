@@ -121,8 +121,10 @@ export function labView(reads,now=Date.now()){
  const bench=byPriority(rowsOf(reads.bench));
  const statuses=LAB_ORDER_STATUSES.map(status=>{const r=reads["orders-"+status];return {status,phase:r?.phase??"loading",count:ok(r)?r.rows.length:null,capped:!!r?.capped,
   stat:ok(r)?r.rows.filter(o=>isStat(o.priority)).length:null};});
+ // Patients waiting for a sample (owner request 2026-12-09): the accepted and recollection orders already read for the status counts, most urgent first.
+ const toCollect=byPriority([...rowsOf(reads["orders-ACCEPTED"]),...rowsOf(reads["orders-RECOLLECT_REQUIRED"])].sort((a,b)=>String(a.requestedAt??"").localeCompare(String(b.requestedAt??""))));
  return {critical,overdue:critical.filter(n=>n.overdue),escalated:critical.filter(n=>n.escalatedAt),bench,statBench:bench.filter(s=>isPriority(s.priority)),statuses,
-  recollect:rowsOf(reads["orders-RECOLLECT_REQUIRED"])};
+  recollect:rowsOf(reads["orders-RECOLLECT_REQUIRED"]),toCollect};
 }
 
 // ---------------- radiologist and radiographer (M12) ----------------
@@ -204,6 +206,7 @@ const EN={
   statusTitle:"Specimen worklist by status",statusDesc:"Laboratory orders by stage. Each figure is one read of up to 100 orders.",
   status:{REQUESTED:"Requested",ACCEPTED:"Accepted, to collect",COLLECTED:"Collected, in transit",RECEIVED:"Received in the laboratory",PROCESSED:"Results entered",RECOLLECT_REQUIRED:"Recollection needed"},
   statCount:"{n} STAT",
+  toCollect:"Patients to collect",toCollectDesc:"Accepted orders waiting for a sample, most urgent first. Open the patient to call them and collect.",collect:"Collect",patient:"Patient",tests:"Tests",waiting:"Waiting",
   bench:"Bench worklist",benchDesc:"Received specimens of unfinished orders, STAT first.",
   cols:{priority:"Priority",accession:"Accession",specimen:"Specimen",received:"Received",entered:"Entered",verified:"Verified",interpretation:"Interpretation",raised:"Raised",due:"Acknowledge by",attempts:"Attempts",state:"State"},
   critical:"Critical results awaiting acknowledgement",criticalDesc:"Open critical notifications, oldest first.",overdue:"Overdue",escalated:"Escalated",
@@ -257,6 +260,7 @@ const FR={
   statusTitle:"Échantillons par statut",statusDesc:"Demandes de laboratoire par étape. Chaque chiffre provient d’une lecture de 100 demandes au plus.",
   status:{REQUESTED:"Demandées",ACCEPTED:"Acceptées, à prélever",COLLECTED:"Prélevées, en transit",RECEIVED:"Reçues au laboratoire",PROCESSED:"Résultats saisis",RECOLLECT_REQUIRED:"Nouveau prélèvement requis"},
   statCount:"{n} STAT",
+  toCollect:"Patients à prélever",toCollectDesc:"Demandes acceptées en attente d’échantillon, les plus urgentes en premier. Ouvrez le patient pour l’appeler et prélever.",collect:"Prélever",patient:"Patient",tests:"Examens",waiting:"Attente",
   bench:"Liste de paillasse",benchDesc:"Échantillons reçus des demandes non terminées, STAT en premier.",
   cols:{priority:"Priorité",accession:"N° d’enregistrement",specimen:"Échantillon",received:"Reçu",entered:"Saisis",verified:"Validés",interpretation:"Interprétation",raised:"Émis",due:"À acquitter avant",attempts:"Tentatives",state:"État"},
   critical:"Résultats critiques à acquitter",criticalDesc:"Notifications critiques ouvertes, les plus anciennes en premier.",overdue:"En retard",escalated:"Escaladé",

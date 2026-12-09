@@ -12,13 +12,14 @@ import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
 
 /**
- * GET /api/v1/clinical/encounters/worklist[?stage=&after=&limit=] for M04-S01. Requires the encounter.worklist capability and returns only encounters of patients
+ * GET /api/v1/clinical/encounters/worklist[?stage=&after=&limit=&assigned=me] for M04-S01. assigned=me (V492) keeps the visits whose responsible clinician
+ * or care team includes the verified caller ("My patients"); the caller is never taken from the request. Requires the encounter.worklist capability and returns only encounters of patients
  * in the caller's care scope, so an empty scope is an empty list. The response is identifiers, stage and times: type, department, clinician and the patient's name
  * are not in the index and come from the routes that own them, under their own authorization.
  */
 public final class EncounterWorklistHttpHandler implements HttpHandler {
  private static final String PATH="/api/v1/clinical/encounters/worklist";
- private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|awaiting=(ADMISSION_APPROVAL|TRANSFER_ACCEPTANCE)|after=[0-9a-f-]{36}|patient=[0-9a-f-]{36}|limit=[0-9]{1,3})(?:&|$))+$");
+ private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|awaiting=(ADMISSION_APPROVAL|TRANSFER_ACCEPTANCE)|after=[0-9a-f-]{36}|patient=[0-9a-f-]{36}|limit=[0-9]{1,3}|assigned=me)(?:&|$))+$");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private static final int DEFAULT_LIMIT=50,MAX_LIMIT=200;
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
@@ -38,7 +39,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    if(!"GET".equals(x.getRequestMethod())){problem(x,405,"method_not_allowed",rid);return;}
    var h=x.getRequestHeaders();
    for(String n:FORBIDDEN)if(h.containsKey(n)){problem(x,400,"invalid_request",rid);return;}
-   String stage=null,awaiting=null;UUID after=null,only=null;int limit=DEFAULT_LIMIT;
+   String stage=null,awaiting=null;UUID after=null,only=null;int limit=DEFAULT_LIMIT;boolean mine=false;
    String q=uri.getRawQuery();
    if(q!=null){
     if(!QUERY.matcher(q).matches()){problem(x,400,"invalid_request",rid);return;}
@@ -50,6 +51,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
       case "stage"->stage=v;
       case "awaiting"->awaiting=v;
       case "limit"->limit=Integer.parseInt(v);
+      case "assigned"->mine=true;
       case "patient"->{
        try{only=UUID.fromString(v);}catch(IllegalArgumentException e){problem(x,400,"invalid_request",rid);return;}
        if(!only.toString().equals(v)){problem(x,400,"invalid_request",rid);return;}
@@ -67,7 +69,10 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    var actor=id.get();
    if(!actor.capabilities().contains("encounter.worklist")){problem(x,403,"forbidden",rid);return;}
    if(actor.permittedPatientIds().isEmpty()||(only!=null&&!actor.permittedPatientIds().contains(only))){ClinicalResponse.send(x,200,"{\"items\":[],\"nextAfter\":null}",rid);return;}
-   StringBuilder sql=new StringBuilder("SELECT patient_id,encounter_id,stage,revision,started_at,updated_at,admission_awaiting_approval,transfer_awaiting_acceptance FROM encounter_worklist_index WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?)");
+   // responsible_me / team_me say whether the caller is the visit's responsible clinician or on its care team; other clinicians' identifiers are never returned.
+   StringBuilder sql=new StringBuilder("SELECT patient_id,encounter_id,stage,revision,started_at,updated_at,admission_awaiting_approval,transfer_awaiting_acceptance,"
+     +"responsible_clinician IS NOT DISTINCT FROM ?::uuid,?::uuid=ANY(care_team) FROM encounter_worklist_index WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?)");
+   if(mine)sql.append(" AND (responsible_clinician=? OR ?::uuid=ANY(care_team))");
    if(only!=null)sql.append(" AND patient_id=?");
    if(stage!=null)sql.append(" AND stage=?");
    // Fixed column names from the closed QUERY pattern, never from the request text.
@@ -80,8 +85,10 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    try(Connection c=connections.forActor(actor).open();PreparedStatement p=c.prepareStatement(sql.toString())){
     p.setQueryTimeout(10);
     int i=1;
+    p.setObject(i++,actor.actorId());p.setObject(i++,actor.actorId());
     p.setObject(i++,actor.tenantId());p.setObject(i++,actor.facilityId());
     p.setArray(i++,c.createArrayOf("uuid",actor.permittedPatientIds().toArray()));
+    if(mine){p.setObject(i++,actor.actorId());p.setObject(i++,actor.actorId());}
     if(only!=null)p.setObject(i++,only);
     if(stage!=null)p.setString(i++,stage);
     if(after!=null)p.setObject(i++,after);
@@ -97,7 +104,8 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
       out.append("{\"patientId\":\"").append(r.getString(1)).append("\",\"encounterId\":\"").append(lastReturned).append("\",\"stage\":\"").append(r.getString(3))
          .append("\",\"revision\":").append(r.getLong(4)).append(",\"startedAt\":").append(started==null?"null":"\""+started.toInstant()+"\"")
          .append(",\"updatedAt\":\"").append(r.getTimestamp(6).toInstant()).append("\"")
-         .append(",\"admissionAwaitingApproval\":").append(r.getBoolean(7)).append(",\"transferAwaitingAcceptance\":").append(r.getBoolean(8)).append('}');
+         .append(",\"admissionAwaitingApproval\":").append(r.getBoolean(7)).append(",\"transferAwaitingAcceptance\":").append(r.getBoolean(8))
+         .append(",\"responsibleIsMe\":").append(r.getBoolean(9)).append(",\"onMyCareTeam\":").append(r.getBoolean(10)).append('}');
      }
     }
     c.rollback();

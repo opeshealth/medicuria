@@ -124,6 +124,8 @@ public final class LabHttpHandler implements HttpHandler {
   get("/orders/(" + U + ")", x -> new Out(200, new LabOrderService(x.k()).orderDetail(x.a(), x.id(1))));
   // expectedVersion (optional): the version of the order / specimen the user acted on; a row changed since is refused with stale_version (409).
   post("/orders/(" + U + ")/accept", s(), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).accept(x.a(), command(x.body()), x.id(1), optInt(x.body(), "expectedVersion"), x.now()))));
+  // Patient call (lab:specimen): callOutcome CALLED or NO_ANSWER while the order's specimen is awaited; recorded, never a status change.
+  post("/orders/(" + U + ")/call", s("callOutcome"), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).call(x.a(), command(x.body()), x.id(1), text(x.body(), "callOutcome"), optInt(x.body(), "expectedVersion"), x.now()))));
   post("/orders/(" + U + ")/cancel", s("reasonCode"), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), optInt(x.body(), "expectedVersion"), x.now()))));
 
   // Clinical follow-up is owned by an individual. Each GET returns up to 100 rows ordered by itemId.

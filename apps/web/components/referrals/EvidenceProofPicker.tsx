@@ -17,14 +17,17 @@ const T={
 export type IssuedProof={proofId:string;patientRef:string;recipientFacility:string;validUntil:string};
 const text=(v:unknown)=>typeof v==="string"?v:"";
 
-export function EvidenceProofPicker({label,lang,kind,referralId,value,onChange,error,required,version}:{label:string;lang:Lang;kind:string;
- referralId?:string|null;value:string;onChange:(proofId:string,proof:IssuedProof|null)=>void;error?:string|null;required?:boolean;version?:unknown}){
+export function EvidenceProofPicker({label,lang,kind,referralId,value,onChange,error,required,version,patient}:{label:string;lang:Lang;kind:string;
+ referralId?:string|null;value:string;onChange:(proofId:string,proof:IssuedProof|null)=>void;error?:string|null;required?:boolean;version?:unknown;
+ /** When the patient is already chosen, only that patient's proofs are offered (wrong-patient check). */
+ patient?:string}){
  const t=T[lang];
  const [read,setRead]=useState<{rows:EvidenceRow[];failed:boolean}|null>(null);
  useEffect(()=>{let live=true;void listEvidence("M16","ISSUED").then(r=>{if(live)setRead(r.ok?{rows:r.value,failed:false}:{rows:[],failed:true});});
   return ()=>{live=false;};},[kind,referralId,version]);
  const proofs:IssuedProof[]=(read?.rows??[]).filter(r=>r.state==="ISSUED"&&r.kind===kind&&!!r.proof_id
-  &&(referralId===null?!r.claim.referral_id:r.claim.referral_id===referralId)&&Date.parse(text(r.claim.valid_until))>Date.now())
+  &&(referralId===null?!r.claim.referral_id:r.claim.referral_id===referralId)&&Date.parse(text(r.claim.valid_until))>Date.now()
+  &&(!patient||text(r.claim.patient_ref).toLowerCase()===patient.toLowerCase()))
   .map(r=>({proofId:r.proof_id!,patientRef:text(r.claim.patient_ref),recipientFacility:text(r.claim.recipient_facility),validUntil:text(r.claim.valid_until)}));
  const listed=proofs.some(p=>p.proofId===value);
  const identities=usePatientIdentities(proofs.map(p=>p.patientRef));

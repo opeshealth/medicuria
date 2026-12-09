@@ -1,121 +1,800 @@
 "use client";
-import {announceQueueChanged,onQueueChanged} from "../../lib/m19/queue-events";
-import {Banknote,Eye,FileCheck,Printer} from "lucide-react";
-import {useEffect,useMemo,useState} from "react";
+import {FormActions} from "../dashboards/kit/Form";
+import {
+  Activity,
+  Banknote,
+  BedDouble,
+  CheckCircle2,
+  CircleAlert,
+  Eye,
+  FileCheck,
+  Moon,
+  Plus,
+  Printer,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
+import {useCallback, useEffect, useMemo, useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {call} from "../../lib/m19/client";
-import type {Failure,Result} from "../../lib/m19/client";
+import {announceQueueChanged,onQueueChanged} from "../../lib/m19/queue-events";
+import type {Failure} from "../../lib/m19/client";
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
-import {Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useBilling,useBillingFlow,useLoad,When} from "./ui";
+import {
+  AmountField,
+  Badge,
+  Confirm,
+  Empty,
+  FailureView,
+  Field,
+  Loading,
+  Money,
+  styles,
+  useAmount,
+  useBilling,
+  useBillingFlow,
+  useLoad,
+  useOptionLabel,
+  When,
+} from "./ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
-type Filter = "ALL" | "UNCLEARED";
+type FolioFilter = "ALL" | "INPATIENTS" | "UNCLEARED" | "OVER_CREDIT";
 
-/** One in-flight action. The client keeps ONE idempotency key per intent (address and inputs): a retry reuses it, a new key only after success or a new choice. */
-function useIntent(){
- const [busy,setBusy]=useState(false);
- const [failure,setFailure]=useState<Failure|null>(null);
- const [done,setDone]=useState("");
- async function run<T>(fn:()=>Promise<Result<T>>,ok:(d:T)=>void){
-  if(busy)return;setBusy(true);setFailure(null);setDone("");
-  const r=await fn();setBusy(false);
-  if(!r.ok){setFailure(r);return;}
-  ok(r.data);
- }
- const fresh=()=>{setFailure(null);setDone("");};
- return {busy,failure,done,setDone,run,fresh};
-}
+export function PatientFoliosScreen() {
+  const {t, lang} = useBilling();
+  const flow = useBillingFlow();
+  const opt = useOptionLabel();
 
-/**
- * Patient balances: every OPEN billing account with what is not yet on an invoice and what is still due on issued invoices.
- * Billing does not know admissions, wards, beds or advance deposits, so none are shown or invented here. Putting charges on an
- * invoice makes a DRAFT that a different person must issue (S03) before the patient pays at the cashier (S04).
- */
-export function PatientFoliosScreen(){
- const {t,lang}=useBilling();
- const flow=useBillingFlow();
- const [filter,setFilter]=useState<Filter>("UNCLEARED");
- const [q,setQ]=useState("");
- const [selectedId,setSelectedId]=useState("");
- const [confirmDraft,setConfirmDraft]=useState(false);
- const [printed,setPrinted]=useState<PrintedDoc|null>(null);
- const draft=useIntent();const print=useIntent();
+  const [filter, setFilter] = useState<FolioFilter>("ALL");
+  const [q, setQ] = useState("");
+  const [selectedId, setSelectedId] = useState<string>("");
+  const [depTender, setDepTender] = useState("");
+  const [depAmount, setDepAmount] = useState("");
+  const [depExt, setDepExt] = useState("");
+  const [depNote, setDepNote] = useState("");
 
- const worklist=useLoad<{total?:number;items?:Row[]}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:filter,limit:200}}),[filter,draft.done]);
- const detail=useLoad<Row>(s=>selectedId?call("GET","accounts/"+selectedId,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[selectedId,draft.done]);
- useAutoRefresh(()=>{worklist.reload();if(selectedId)detail.reload();},!draft.busy&&!print.busy&&!confirmDraft);
- useEffect(()=>{
-  return onQueueChanged(()=>worklist.reload());
- },[worklist.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [busyAction, setBusyAction] = useState(false);
+  const [actionFailure, setActionFailure] = useState<Failure | null>(null);
+  const [actionBanner, setActionBanner] = useState("");
+  const [confirmInterim, setConfirmInterim] = useState(false);
+  const [printedDoc, setPrintedDoc] = useState<PrintedDoc | null>(null);
+  const [printedTitle, setPrintedTitle] = useState("");
 
- const items=useMemo(()=>worklist.data?.items??[],[worklist.data]);
- const names=usePatientNames(items.filter(i=>!i.patientName).map(i=>i.patientRef));
- const shown=(r:Row)=>r.patientName?String(r.patientName):names(r.patientRef);
- // A link from elsewhere may name the account to open (?accountId=...).
- useEffect(()=>{
-  const aid=new URLSearchParams(window.location.search).get("accountId")?.trim()??"";
-  if(aid)setSelectedId(aid);
- },[]);
- const filtered=useMemo(()=>{
-  const term=q.trim().toLowerCase();
-  return term?items.filter(i=>shown(i).toLowerCase().includes(term)):items;
- },[items,q]); // eslint-disable-line react-hooks/exhaustive-deps
- const selected=items.find(i=>String(i.accountId)===selectedId);
- const d=detail.data??{};
+  // The service serves the ALL and UNCLEARED lists. In-patients and over-credit are narrowed here from the rows it sends, and the
+  // search too (the service takes no search text).
+  const serverKind = filter === "UNCLEARED" ? "UNCLEARED" : "ALL";
+  const worklistRaw = useLoad<{currency?: string; summary?: Row; items?: Row[]; total?: number}>(
+    (s) => call("GET", "worklists/patient-debt", {signal: s, query: {kind: serverKind, limit: 200}}),
+    [serverKind],
+  );
+  const worklist = useMemo(() => {
+    const raw = worklistRaw.data;
+    if (!raw) return worklistRaw;
+    const term = q.trim().toLowerCase();
+    const items = (raw.items ?? []).filter((r) =>
+      (filter !== "INPATIENTS" || Boolean(r.isAdmitted)) &&
+      (filter !== "OVER_CREDIT" || Boolean(r.overCredit ?? r.overCreditLimit)) &&
+      (!term || `${r.patientName ?? ""} ${r.patientRef ?? ""} ${r.wardCode ?? ""} ${r.bedCode ?? ""}`.toLowerCase().includes(term)));
+    return {...worklistRaw, data: {currency: raw.currency ?? "", summary: raw.summary ?? {}, items}};
+  }, [worklistRaw, filter, q]);
+  const tenders = useLoad<Row[]>((s) => call("GET", "config/tender-types", {signal: s}), []);
+  const detail = useLoad<Row>(
+    // The folio view (folios/{id}) is not served yet: when it is refused, the billing account detail (accounts/{id}) is shown instead.
+    (s) => (selectedId
+      ? call<Row>("GET", `folios/${selectedId}`, {signal: s}).then((r) => (!r.ok && (r.kind === "notfound" || r.kind === "forbidden") ? call<Row>("GET", `accounts/${selectedId}`, {signal: s}) : r))
+      : Promise.resolve({ok: true as const, status: 200, data: {}})),
+    [selectedId],
+  );
 
- return <div className={styles.stack}>
-  <section className={styles.panel} aria-labelledby="folios-t">
-   <div className={styles.toolbar}>
-    <div><h2 id="folios-t">{t("folios.heading")}</h2><p className={styles.hint}>{t("folios.note")}</p></div>
-   </div>
-   <div className={styles.toolbar}>
-    <div className={styles.queueTabs} role="group" aria-label={t("folios.heading")}>
-     {(["UNCLEARED","ALL"] as const).map(f=><button key={f} type="button" className={styles.queueTab} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{t(f==="ALL"?"folios.filterAll":"folios.filterUncleared")}</button>)}
-    </div>
-    <div className={styles.searchInput}><Field id="folios-q" label={t("s04.patient")}><input id="folios-q" type="search" className={styles.input} value={q} onChange={e=>setQ(e.target.value)} placeholder={t("common.search")}/></Field></div>
-   </div>
-   {worklist.loading&&!worklist.data?<Loading/>:worklist.failure?<FailureView failure={worklist.failure} onRetry={worklist.reload}/>:filtered.length===0?<Empty/>:
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("folios.heading")}</caption>
-     <thead><tr><th scope="col">{t("common.patient")}</th><th scope="col">{t("s07.opened")}</th><th scope="col" className={styles.num}>{t("folios.wipShort")}</th><th scope="col" className={styles.num}>{t("folios.billedDue")}</th><th scope="col" className={styles.num}>{t("folios.outstandingDebt")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
-     <tbody>{filtered.map(r=><tr key={r.accountId}>
-      <td><strong>{shown(r)}</strong></td>
-      <td><When value={r.openedAt}/></td>
-      <td className={styles.num}><Money minor={r.unbilledWipMinor??0} currency={r.currency}/></td>
-      <td className={styles.num}><Money minor={r.billedDueMinor??0} currency={r.currency}/></td>
-      <td className={styles.num}><strong><Money minor={r.outstandingDebtMinor??0} currency={r.currency}/></strong></td>
-      <td><span className={`${styles.badge} ${r.cleared?styles.ok:styles.warn}`}>{r.cleared?t("folios.nothingOwed"):t("folios.owes")}</span></td>
-      <td><div className={styles.rowActions}>
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={selectedId===String(r.accountId)} onClick={()=>{setSelectedId(String(r.accountId));setPrinted(null);draft.fresh();print.fresh();}}><Eye aria-hidden="true"/>{t("folios.inspect")}</button>
-       {Number(r.billedDueMinor??0)>0&&<button type="button" className={styles.btn} onClick={()=>flow.go("S04")}><Banknote aria-hidden="true"/>{t("folios.collect")}</button>}
-      </div></td>
-     </tr>)}</tbody></table></div>}
-  </section>
-  {selectedId&&<section className={styles.panel} aria-labelledby="folios-d">
-   <h2 id="folios-d">{t("folios.inspectorTitle")}{selected?` · ${shown(selected)}`:""}</h2>
-   {detail.loading&&!d.accountId?<Loading/>:detail.failure?<FailureView failure={detail.failure} onRetry={detail.reload}/>:!d.accountId?<Empty/>:<>
-    <p className={styles.hint}>{d.currency} · <Badge status={String(d.status??"")}/></p>
-    <h3>{t("folios.itemization")}</h3>
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("folios.itemization")}</caption>
-     <thead><tr><th scope="col">{t("wl.item")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("common.amount")}</th></tr></thead>
-     <tbody>{((d.charges as Row[])??[]).map(c=><tr key={c.chargeId}><td>{c.description} × {c.quantity}</td><td><Badge status={c.status}/></td><td className={styles.num}><Money minor={Number(c.netMinor??0)+Number(c.taxMinor??0)} currency={c.currency}/></td></tr>)}</tbody></table></div>
-    <h3>{t("s03.list")}</h3>
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s03.list")}</caption>
-     <thead><tr><th scope="col">{t("s03.number")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("common.total")}</th><th scope="col" className={styles.num}>{t("common.balance")}</th></tr></thead>
-     <tbody>{((d.invoices as Row[])??[]).map(i=><tr key={i.invoiceId}><td>{i.invoiceNumber??"—"}</td><td><Badge status={i.status}/></td><td className={styles.num}><Money minor={i.totalMinor} currency={i.currency}/></td><td className={styles.num}><Money minor={i.patientDueMinor??0} currency={i.currency}/></td></tr>)}</tbody></table></div>
-    <div className={styles.row}>
-     <button type="button" className={styles.btn} disabled={d.status!=="OPEN"||draft.busy||Number(selected?.unbilledWipMinor??0)<=0} onClick={()=>setConfirmDraft(true)}><FileCheck aria-hidden="true"/>{t("folios.draftInvoice")}</button>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={print.busy} onClick={()=>void print.run(()=>call<PrintedDoc>("POST","print/statements",{body:{accountId:selectedId,locale:lang}}),doc=>setPrinted(doc))}><Printer aria-hidden="true"/>{t("s01.statement")}</button>
-    </div>
-    <div aria-live="polite">
-     {draft.failure&&<FailureView failure={draft.failure}/>}{print.failure&&<FailureView failure={print.failure}/>}
-     {draft.done&&<p role="status" className={styles.notice}>{draft.done}</p>}
-    </div>
-    <PrintPreview doc={printed} title={t("s01.statement")} onClose={()=>setPrinted(null)}/>
-   </>}
-  </section>}
-  <Confirm open={confirmDraft} title={t("folios.draftInvoice")} body={t("folios.draftBody")} confirmLabel={t("folios.draftInvoice")} busy={draft.busy} onCancel={()=>setConfirmDraft(false)}
-   onConfirm={()=>void draft.run(()=>call<Row>("POST","accounts/"+selectedId+"/invoices"),()=>{setConfirmDraft(false);draft.setDone(t("folios.draftDone"));flow.refreshQueue();announceQueueChanged();})}/>
- </div>;
+  const reloadAll = useCallback(() => {
+    worklist.reload();
+    if (selectedId) detail.reload();
+  }, [worklist, detail, selectedId]);
+
+  useAutoRefresh(reloadAll, !busyAction && !confirmInterim, 5000);
+  // A payment or invoice taken in this tab, another tab or by another cashier refreshes the list and the open folio straight away
+  // (one shared queue event: window event plus BroadcastChannel).
+  useEffect(() => onQueueChanged(() => reloadAll()), [reloadAll]);
+
+  const items = worklist.data?.items ?? [];
+  const summary = worklist.data?.summary ?? {};
+  const cur = worklist.data?.currency || detail.data?.currency || "";
+
+  const [urlTargetAccount, setUrlTargetAccount] = useState("");
+  const [urlTargetPatient, setUrlTargetPatient] = useState("");
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const aid = q.get("accountId")?.trim() || "";
+    const pid = q.get("patientId")?.trim().toLowerCase() || "";
+    if (aid) {
+      setUrlTargetAccount(aid);
+      setSelectedId(aid);
+    } else if (pid) {
+      setUrlTargetPatient(pid);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (urlTargetAccount && items.some((i) => String(i.accountId) === urlTargetAccount)) {
+      setSelectedId(urlTargetAccount);
+      setUrlTargetAccount("");
+      return;
+    }
+    if (urlTargetPatient) {
+      const match = items.find((i) => String(i.patientRef || "").toLowerCase() === urlTargetPatient);
+      if (match?.accountId) {
+        setSelectedId(String(match.accountId));
+        setUrlTargetPatient("");
+        return;
+      }
+    }
+    if (!selectedId && items.length > 0) {
+      const firstInpatient = items.find((i) => i.isAdmitted) ?? items[0];
+      if (firstInpatient?.accountId) setSelectedId(String(firstInpatient.accountId));
+    }
+  }, [items, selectedId, urlTargetAccount, urlTargetPatient]);
+
+  const activeTenders = useMemo(() => (tenders.data ?? []).filter((x) => x.status === "ACTIVE"), [tenders.data]);
+  const depTt = activeTenders.find((x) => x.code === depTender);
+  const depIsCash = depTt?.kind === "CASH";
+  const depAmt = useAmount(depAmount, detail.data?.currency || cur);
+  const depMinor = depAmt.minor;
+  const depInvalid =
+    !selectedId ||
+    !depTt ||
+    depMinor === null ||
+    depMinor <= 0 ||
+    (!depIsCash && !depTt.requiresGateway && depExt.trim() === "");
+
+  const runPost = async <T,>(path: string, body: Record<string, unknown>, onOk: (data: T) => void) => {
+    if (busyAction) return;
+    setBusyAction(true);
+    setActionFailure(null);
+    setActionBanner("");
+    // The client keeps one idempotency key per intent (this address and these inputs): a retry reuses it until the service confirms.
+    const r = await call<T>("POST", path, {body});
+    setBusyAction(false);
+    if (!r.ok) {
+      setActionFailure(r);
+      return;
+    }
+    onOk(r.data);
+    reloadAll();
+    flow.refreshQueue();
+    window.dispatchEvent(new Event("medicuria:m19-queue-changed"));
+  };
+
+  const handleCensus = () => {
+    void runPost<{batch: number; accruedCount: number}>("folios/census-accrue", {}, (data) => {
+      setActionBanner(t("folios.censusDone", {n: data.accruedCount}));
+    });
+  };
+
+  const handlePostBedDay = () => {
+    if (!selectedId) return;
+    void runPost<Row>(`folios/${selectedId}/bed-accrual`, {quantity: 1}, () => {
+      setActionBanner(t("folios.bedDayDone"));
+    });
+  };
+
+  const handleCollectDeposit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (depInvalid || depMinor === null) return;
+    void runPost<{deposit: Row}>(
+      `folios/${selectedId}/deposits`,
+      {
+        amountMinor: depMinor,
+        tenderCode: depTender,
+        externalRef: depIsCash ? undefined : depExt.trim(),
+        note: depNote.trim() || undefined,
+      },
+      (data) => {
+        setActionBanner(t("folios.depositSaved", {receipt: String(data.deposit?.receiptNumber || "")}));
+        setDepAmount("");
+        setDepExt("");
+        setDepNote("");
+      },
+    );
+  };
+
+  const handleInterimBill = () => {
+    if (!selectedId) return;
+    void runPost<{invoice: Row}>(`folios/${selectedId}/interim-bill`, {}, (data) => {
+      setConfirmInterim(false);
+      setActionBanner(t("folios.interimDone", {number: String(data.invoice?.invoiceNumber || "")}));
+    });
+  };
+
+  // Served today: the not-yet-invoiced charges become a DRAFT invoice that a different person issues (S03) before the patient pays (S04).
+  const handleDraftInvoice = () => {
+    if (!selectedId) return;
+    void runPost<Row>(`accounts/${selectedId}/invoices`, {}, () => {
+      setActionBanner(t("folios.draftDone"));
+      announceQueueChanged();
+    });
+  };
+
+  const handlePrintDeposit = (depositId: string) => {
+    void runPost<PrintedDoc>(`print/deposits/${depositId}`, {locale: lang}, (doc) => {
+      setPrintedTitle(t("folios.printDeposit"));
+      setPrintedDoc(doc);
+    });
+  };
+
+  const handlePrintStatement = () => {
+    if (!selectedId) return;
+    // The served account statement (P-statement): print/statements with the account.
+    void runPost<PrintedDoc>("print/statements", {accountId: selectedId, locale: lang}, (doc) => {
+      setPrintedTitle(t("s01.statement"));
+      setPrintedDoc(doc);
+    });
+  };
+
+  const handlePreviewSummary = () => {
+    if (!selectedId) return;
+    void runPost<PrintedDoc>(`print/accounts/${selectedId}/preview-summary`, {locale: lang}, (doc) => {
+      setPrintedTitle(t("folios.previewSummary"));
+      setPrintedDoc(doc);
+    });
+  };
+
+  const handleDischargeReceipt = () => {
+    if (!selectedId) return;
+    void runPost<PrintedDoc>(`print/accounts/${selectedId}/discharge-receipt`, {locale: lang}, (doc) => {
+      setPrintedTitle(t("folios.dischargeReceipt"));
+      setPrintedDoc(doc);
+    });
+  };
+
+  const d = detail.data ?? {};
+  const m = d.metrics ?? {};
+  const bedInfo = d.bedInfo ?? null;
+  const charges: Row[] = Array.isArray(d.charges) ? d.charges : [];
+  const deposits: Row[] = Array.isArray(d.deposits) ? d.deposits : [];
+  const invoices: Row[] = Array.isArray(d.invoices) ? d.invoices : [];
+  const selected = items.find((i) => String(i.accountId) === selectedId);
+  const latestUnpaidInv = invoices.find((i) => i.status === "ISSUED" && Number(i.patientDueMinor || 0) > 0);
+
+  return (
+    <>
+      <section className={styles.panel} aria-labelledby="folios-head">
+        <div className={styles.toolbar}>
+          <div>
+            <div className={styles.queueHeading}>
+              <h2 id="folios-head">{t("folios.title")}</h2>
+              <span className={styles.liveChip}>
+                <Activity size={13} aria-hidden="true" />
+                {t("s04.liveSync")}
+              </span>
+            </div>
+            <p className={styles.hint}>{t("folios.subtitle")}</p>
+          </div>
+          <button type="button" className={styles.btn} disabled={busyAction} onClick={handleCensus}>
+            <Moon size={16} aria-hidden="true" />
+            {t("folios.censusBtn")}
+          </button>
+        </div>
+
+        <div className={styles.kpiRow}>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiAdmitted")}</span>
+            <strong className={styles.kpiValue}>{Number(summary.admittedCount ?? 0)}</strong>
+            <span className={styles.kpiHint}>
+              {Number(summary.unclearInpatientCount ?? 0)} {t("folios.uncleared").toLowerCase()}
+            </span>
+          </div>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiWip")}</span>
+            <strong className={styles.kpiValue}>
+              <Money minor={summary.totalWipMinor ?? 0} currency={cur} />
+            </strong>
+            <span className={styles.kpiHint}>SYSCOHADA 4181</span>
+          </div>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiBilledDue")}</span>
+            <strong className={styles.kpiValue}>
+              <Money minor={summary.totalBilledDueMinor ?? 0} currency={cur} />
+            </strong>
+            <span className={styles.kpiHint}>SYSCOHADA 4111</span>
+          </div>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiDeposits")}</span>
+            <strong className={styles.kpiValue}>
+              <Money minor={summary.totalDepositsHeldMinor ?? 0} currency={cur} />
+            </strong>
+            <span className={styles.kpiHint}>SYSCOHADA 4191</span>
+          </div>
+          <div className={styles.kpiCard}>
+            <span className={styles.kpiLabel}>{t("folios.kpiNetDebt")}</span>
+            <strong className={styles.kpiValue}>
+              <Money minor={summary.totalNetOutstandingMinor ?? 0} currency={cur} />
+            </strong>
+            <span className={styles.kpiHint}>4181 + 4111 − 4191</span>
+          </div>
+        </div>
+
+        <div className={styles.toolbar}>
+          <div className={styles.queueTabs} role="group" aria-label={t("folios.title")}>
+            {(
+              [
+                ["ALL", t("folios.filterAll")],
+                ["INPATIENTS", t("folios.filterInpatients")],
+                ["UNCLEARED", t("folios.filterUncleared")],
+                ["OVER_CREDIT", t("folios.filterOverCredit")],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={styles.queueTab}
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className={styles.searchInput}>
+            <Field id="folios-q" label={t("s04.patient")}>
+              <input
+                id="folios-q"
+                type="search"
+                className={styles.input}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={t("common.search")}
+              />
+            </Field>
+          </div>
+        </div>
+
+        {actionFailure && <FailureView failure={actionFailure} />}
+        {actionBanner && (
+          <p role="status" className={styles.notice}>
+            {actionBanner}
+          </p>
+        )}
+
+        {worklist.loading && !worklist.data ? (
+          <Loading />
+        ) : worklist.failure ? (
+          <FailureView failure={worklist.failure} onRetry={worklist.reload} />
+        ) : items.length === 0 ? (
+          <Empty />
+        ) : (
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <caption className={styles.hint}>{t("folios.title")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("s04.patient")}</th>
+                  <th scope="col">{t("folios.wardBed")}</th>
+                  <th scope="col" className={styles.num}>
+                    {t("folios.wipShort")}
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    {t("folios.billedDue")}
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    {t("folios.outstandingDebt")}
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    {t("folios.deposits")}
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    {t("folios.netPayable")}
+                  </th>
+                  <th scope="col">{t("common.status")}</th>
+                  <th scope="col">{t("common.actions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((row) => {
+                  const isSelected = row.accountId === selectedId;
+                  const outDebt = Number(row.outstandingDebtMinor ?? (Number(row.unbilledWipMinor ?? 0) + Number(row.billedDueMinor ?? 0)));
+                  return (
+                    <tr key={row.accountId} className={isSelected ? styles.rowSelected : undefined}>
+                      <td>
+                        <div className={styles.compactStack}>
+                          <strong>{row.patientName}</strong>
+                          {row.latestCareLabel && (
+                            <span className={styles.hint}>
+                              {row.latestCareLabel} · <When value={row.latestCareAt} />
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        {row.isAdmitted ? (
+                          <div className={styles.compactStack}>
+                            <span className={styles.statusLine}>
+                              <BedDouble size={14} aria-hidden="true" />
+                              <strong>
+                                {row.wardCode} · {row.bedCode}
+                              </strong>
+                            </span>
+                            {row.dischargeProposed && (
+                              <span className={`${styles.badge} ${styles.warn}`}>{t("folios.dischargeProposed")}</span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className={styles.hint}>{t("folios.outpatientTag")}</span>
+                        )}
+                      </td>
+                      <td className={styles.num}>
+                        <Money minor={row.unbilledWipMinor ?? 0} currency={row.currency} />
+                      </td>
+                      <td className={styles.num}>
+                        <Money minor={row.billedDueMinor ?? 0} currency={row.currency} />
+                      </td>
+                      <td className={styles.num}>
+                        <strong>
+                          <Money minor={outDebt} currency={row.currency} />
+                        </strong>
+                      </td>
+                      <td className={styles.num}>
+                        <Money minor={row.depositsHeldMinor ?? 0} currency={row.currency} />
+                      </td>
+                      <td className={styles.num}>
+                        <strong>
+                          <Money minor={row.netPayableMinor ?? 0} currency={row.currency} />
+                        </strong>
+                      </td>
+                      <td>
+                        <span className={`${styles.badge} ${row.cleared ? styles.ok : styles.warn}`}>
+                          <span className={styles.statusLine}>
+                            {row.cleared ? (
+                              <CheckCircle2 size={13} aria-hidden="true" />
+                            ) : (
+                              <CircleAlert size={13} aria-hidden="true" />
+                            )}
+                            {row.cleared ? t("folios.cleared") : t("folios.uncleared")}
+                          </span>
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`${styles.btn} ${isSelected ? "" : styles.btnSecondary}`}
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            setSelectedId(row.accountId);
+                            setPrintedDoc(null);
+                            setActionFailure(null);
+                          }}
+                        >
+                          <Eye size={15} aria-hidden="true" />
+                          {t("folios.inspect")}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {selectedId && (
+        <section className={styles.panel} aria-labelledby="folio-inspector">
+          <div className={styles.toolbar}>
+            <div>
+              <h2 id="folio-inspector">
+                {t("folios.inspectorTitle")} — {d.patientName || "…"}
+              </h2>
+              <p className={styles.hint}>
+                {bedInfo
+                  ? `${bedInfo.wardCode} · ${bedInfo.bed} (${bedInfo.acuity})`
+                  : t("folios.outpatientTag")}{" "}
+                · {d.currency || cur} ·{" "}
+                <span className={m.cleared ? styles.ok : styles.warn}>
+                  {m.cleared ? t("folios.cleared") : t("folios.uncleared")}
+                </span>
+              </p>
+            </div>
+            <div className={styles.row}>
+              {bedInfo && (
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnSecondary}`}
+                  disabled={busyAction}
+                  onClick={handlePostBedDay}
+                >
+                  <Plus size={15} aria-hidden="true" />
+                  {t("folios.postBedDay")}
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.btn}
+                disabled={busyAction || Number(m.unbilledCount ?? 0) === 0}
+                onClick={() => setConfirmInterim(true)}
+              >
+                <FileCheck size={15} aria-hidden="true" />
+                {t("folios.issueInterim")}
+              </button>
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                disabled={busyAction || detail.data?.status !== "OPEN" || Number(selected?.unbilledWipMinor ?? m.unbilledWipMinor ?? 0) <= 0}
+                onClick={handleDraftInvoice}
+              >
+                <FileCheck size={15} aria-hidden="true" />
+                {t("folios.draftInvoice")}
+              </button>
+              {latestUnpaidInv && (
+                <button
+                  type="button"
+                  className={styles.btn}
+                  onClick={() => flow.go("S04", {invoiceId: String(latestUnpaidInv.invoiceId)})}
+                >
+                  <Banknote size={15} aria-hidden="true" />
+                  {t("folios.payRemaining")}
+                </button>
+              )}
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                disabled={busyAction}
+                onClick={handlePreviewSummary}
+              >
+                <Eye size={15} aria-hidden="true" />
+                {t("folios.previewSummary")}
+              </button>
+              {m.cleared && (
+                <button
+                  type="button"
+                  className={styles.btn}
+                  disabled={busyAction}
+                  onClick={handleDischargeReceipt}
+                >
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  {t("folios.dischargeReceipt")}
+                </button>
+              )}
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                disabled={busyAction}
+                onClick={handlePrintStatement}
+              >
+                <Printer size={15} aria-hidden="true" />
+                {t("s01.statement")}
+              </button>
+            </div>
+          </div>
+
+          <PrintPreview doc={printedDoc} title={printedTitle || t("s01.statement")} onClose={() => setPrintedDoc(null)} />
+
+          {detail.loading && !detail.data?.accountId ? (
+            <Loading />
+          ) : detail.failure ? (
+            <FailureView failure={detail.failure} onRetry={detail.reload} />
+          ) : (
+            <>
+              <div className={styles.kpiRow}>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.grossCare")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.grossCareMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.wipShort")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.unbilledWipMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.insured")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.insuredMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.deposits")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.depositsHeldMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+                <div className={styles.kpiCard}>
+                  <span className={styles.kpiLabel}>{t("folios.netPayable")}</span>
+                  <strong className={styles.kpiValue}>
+                    <Money minor={m.netPayableMinor ?? 0} currency={d.currency || cur} />
+                  </strong>
+                </div>
+              </div>
+
+              <div className={styles.splitGrid}>
+                <div className={styles.subCard}>
+                  <h3>
+                    <Wallet size={16} aria-hidden="true" /> {t("folios.collectDeposit")}
+                  </h3>
+                  <form className={styles.grid} onSubmit={handleCollectDeposit}>
+                    <Field id="dep-tender" label={t("s04.tender")}>
+                      <select
+                        id="dep-tender"
+                        className={styles.input}
+                        value={depTender}
+                        onChange={(e) => setDepTender(e.target.value)}
+                      >
+                        {activeTenders.map((x) => (
+                          <option key={x.code} value={x.code}>
+                            {opt(String(x.code))}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <AmountField
+                      id="dep-amount"
+                      label={`${t("common.amount")} ${d.currency || cur}`}
+                      value={depAmount}
+                      onChange={setDepAmount}
+                      amount={depAmt}
+                      error={depMinor !== null && depMinor <= 0 ? t("amount.positive") : null}
+                    />
+                    {!depIsCash && (
+                      <Field id="dep-ext" label={t("s04.external")}>
+                        <input
+                          id="dep-ext"
+                          className={styles.input}
+                          value={depExt}
+                          onChange={(e) => setDepExt(e.target.value)}
+                          maxLength={100}
+                          required={!depTt?.requiresGateway}
+                        />
+                      </Field>
+                    )}
+                    <Field id="dep-note" label={t("folios.depositNote")}>
+                      <input
+                        id="dep-note"
+                        className={styles.input}
+                        value={depNote}
+                        onChange={(e) => setDepNote(e.target.value)}
+                        maxLength={140}
+                      />
+                    </Field>
+                    <FormActions
+                      primary={t("folios.depositSubmit")}
+                      disabled={depInvalid || busyAction}
+                      busy={busyAction}
+                      busyLabel={t("common.working")}
+                      primaryClassName={styles.btn}
+                    />
+                  </form>
+                </div>
+
+                <div className={styles.subCard}>
+                  <h3>
+                    <ShieldCheck size={16} aria-hidden="true" /> {t("folios.depositsList")}
+                  </h3>
+                  {deposits.length === 0 ? (
+                    <Empty />
+                  ) : (
+                    <div className={styles.tableWrap}>
+                      <table className={styles.table}>
+                        <caption className={styles.hint}>{t("folios.depositsList")}</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">{t("s05.number")}</th>
+                            <th scope="col">{t("s04.tender")}</th>
+                            <th scope="col" className={styles.num}>
+                              {t("common.amount")}
+                            </th>
+                            <th scope="col">{t("common.actions")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {deposits.map((dep) => (
+                            <tr key={dep.depositId}>
+                              <td>
+                                <strong>{dep.receiptNumber}</strong>
+                                <span className={styles.refSub}>
+                                  <When value={dep.issuedAt} />
+                                </span>
+                              </td>
+                              <td>{opt(String(dep.tenderCode))}</td>
+                              <td className={styles.num}>
+                                <Money minor={dep.amountMinor} currency={dep.currency} />
+                                {Number(dep.appliedMinor || 0) > 0 && (
+                                  <span className={styles.refSub}>
+                                    −<Money minor={dep.appliedMinor} currency={dep.currency} />
+                                  </span>
+                                )}
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className={`${styles.btn} ${styles.btnSecondary}`}
+                                  disabled={busyAction}
+                                  onClick={() => handlePrintDeposit(String(dep.depositId))}
+                                >
+                                  <Printer size={14} aria-hidden="true" />
+                                  {t("folios.printDeposit")}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <h3>{t("folios.itemization")}</h3>
+              {charges.length === 0 ? (
+                <Empty />
+              ) : (
+                <div className={styles.tableWrap}>
+                  <table className={styles.table}>
+                    <caption className={styles.hint}>{t("folios.itemization")}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("s04.origin")}</th>
+                        <th scope="col">{t("s04.item")}</th>
+                        <th scope="col" className={styles.num}>
+                          {t("s02.qty")}
+                        </th>
+                        <th scope="col" className={styles.num}>
+                          {t("s02.net")}
+                        </th>
+                        <th scope="col" className={styles.num}>
+                          {t("s02.tax")}
+                        </th>
+                        <th scope="col">{t("common.status")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {charges.map((c) => {
+                        const srcKey = `folios.src${String(c.sourceKind || "CLINICAL")}`;
+                        return (
+                          <tr key={c.chargeId}>
+                            <td>
+                              <span className={styles.folioChip}>{t(srcKey)}</span>
+                              <span className={styles.refSub}>{c.sourceRef}</span>
+                            </td>
+                            <td>
+                              <strong>{c.description || c.chargeCode}</strong>
+                              <span className={styles.refSub}>
+                                {c.createdBy || "Clinicien"} · <When value={c.createdAt} />
+                              </span>
+                            </td>
+                            <td className={styles.num}>{c.quantity}</td>
+                            <td className={styles.num}>
+                              <Money minor={c.netMinor} currency={c.currency} />
+                            </td>
+                            <td className={styles.num}>
+                              <Money minor={c.taxMinor ?? 0} currency={c.currency} />
+                            </td>
+                            <td>
+                              <Badge status={c.status} />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      <Confirm
+        open={confirmInterim}
+        title={t("folios.issueInterim")}
+        body={t("folios.issueInterimBody")}
+        confirmLabel={t("common.confirm")}
+        busy={busyAction}
+        onCancel={() => setConfirmInterim(false)}
+        onConfirm={handleInterimBill}
+      />
+    </>
+  );
 }

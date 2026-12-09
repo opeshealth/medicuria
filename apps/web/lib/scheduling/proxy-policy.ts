@@ -128,3 +128,9 @@ export function requestQuery(method: "GET" | "POST", route: string, q: URLSearch
   if (method === "POST") return q.size === 0 ? new URLSearchParams() : null;
   return scopedQuery(route, q);
 }
+
+/**
+ * Reads and commands the owner's scheduling design asked for that scheduling-core does not serve yet (it has no by-id GET for slots, waitlist
+ * entries or resources, and no waitlist cancel). They stay refused here until the service serves them; listed so they are not forgotten.
+ */
+export const AWAITING_SERVER_ROUTES: readonly string[] = ["GET slots/{id}", "GET waitlist/{id}", "GET resources/{id}", "POST waitlist/{id}/cancel"];

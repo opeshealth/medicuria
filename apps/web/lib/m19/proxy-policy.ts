@@ -35,7 +35,7 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["status", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig"]);
+const QUERY_KEYS = new Set(["status", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig", "view"]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {
@@ -44,3 +44,14 @@ export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  }
  return out;
 }
+/**
+ * Routes the billing screens (ledger, patient folios, cash office) call that BillingApi/PrintApi do not serve yet. They are NOT
+ * allowed through the proxy: the screens show the refusal instead of a result. Each needs a server route before it is added above.
+ */
+export const AWAITING_SERVER_ROUTES: readonly string[] = [
+ "GET folios/{id}", "GET deposits", "GET ledger/statements", "GET ledger/aging", "GET expenses", "GET reconciliations",
+ "POST invoices/{id}/credit-note", "POST invoices/{id}/allocations", "POST payments/manual", "POST folios/census-accrue",
+ "POST folios/{id}/deposits", "POST folios/{id}/interim-bill", "POST folios/{id}/bed-accrual", "POST print/deposits/{id}", "POST print/refunds/{id}",
+ "POST print/accounts/{id}/statement", "POST print/accounts/{id}/preview-summary", "POST print/accounts/{id}/discharge-receipt", "POST print/ledger/statements",
+ "POST print/expenses/{key}", "POST ledger/journals", "POST expenses", "POST expenses/{key}/approve", "POST expenses/{key}/pay", "POST reconciliations", "POST reconciliations/{key}/close",
+];

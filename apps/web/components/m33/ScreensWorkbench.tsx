@@ -7,7 +7,7 @@ import type {ReactNode} from "react";
 import {call,uuid,SCREENS} from "../../lib/m33/client";
 import {stateWord} from "../reliability/state-words";
 import {showTime} from "../../lib/facility-profile";
-import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {StaffField} from "./StaffField";
 import {AccessFrame,StatusBadge,refusal,useWho,useWorklist,type LoadState,type Notice} from "./AccessFrame";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
@@ -178,7 +178,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   else if(d.kind==="priv")await post("privileges/"+d.id+"/decision",{decision:"approve"},false);
   else await post("break-glass/"+d.id+"/revoke",{},false);
  };
- /** A decision that needs a reason or a note: written in the section under the list, then sent. */
+ /** A decision that needs a reason or a note: written in a dialog in front of the page, then sent. */
  const runDlg=async()=>{
   if(!dlg)return;
   const note=text.trim();
@@ -221,14 +221,18 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
    columns={[...cols.map(([k,l])=>({key:k,label:l,render:(r:Row)=>cell(k,r[k])})),...(act?[{key:"actions",label:t.actions,render:(r:Row)=><div className={styles.actions}>{act(r)}</div>}]:[])]}/>;
  const btn=(l:string,fn:()=>void,icon:LucideIcon)=><Button icon={icon} disabled={busy} onClick={fn}>{l}</Button>;
  const tabbed=(node:ReactNode)=><>{list.controls}<TabPanel idPrefix="access-status" tabKey={list.active} active>{node}</TabPanel></>;
- const decision=dlg&&<form className={styles.decision} noValidate aria-labelledby="decision-title" onSubmit={e=>{e.preventDefault();void runDlg();}}>
-  <h3 id="decision-title">{dlg.kind==="session"?t.revokeTitle:dlg.kind==="priv"?t.reject:dlg.approve?t.accept:t.escalate}: {dlg.person}</h3>
+ const dlgTitle=dlg?(dlg.kind==="session"?t.revokeTitle:dlg.kind==="priv"?t.reject:dlg.approve?t.accept:t.escalate):"";
+ const closeDlg=()=>{setDlg(null);setText("");setFormError("");};
+ // The note or reason is written in a dialog in front of the page that names the person, then sent.
+ const decision=<InFrontDialog open={dlg!==null} onClose={closeDlg} title={dlgTitle} description={dlg?.person} size="simple" lang={lang} busy={busy}>
+ {dlg&&<form className="form-stack" noValidate aria-label={dlgTitle} onSubmit={e=>{e.preventDefault();void runDlg();}}>
   <Field lang={lang} label={dlg.kind==="session"?t.reason:dlg.kind==="bgreview"?t.reviewNote:t.note2} required={dlg.kind!=="bgreview"||!dlg.approve} optional={dlg.kind==="bgreview"&&dlg.approve} error={formError||undefined}>
-   <input value={text} maxLength={dlg.kind==="session"?500:1000} onChange={e=>setText(e.target.value)} autoFocus/></Field>
+   <input value={text} maxLength={dlg.kind==="session"?500:1000} onChange={e=>setText(e.target.value)}/></Field>
   <FormActions primary={dlg.kind==="session"?t.confirmRevoke:dlg.kind==="priv"?t.reject:dlg.approve?t.accept:t.escalate} primaryClassName={dlg.kind==="bgreview"?"button-secondary":"button-danger"}
    icon={dlg.kind==="session"?<Ban aria-hidden="true"/>:dlg.kind==="bgreview"&&dlg.approve?<Check aria-hidden="true"/>:<X aria-hidden="true"/>} busy={busy}
-   secondary={<Button icon={X} onClick={()=>{setDlg(null);setText("");setFormError("");}}>{t.cancel}</Button>}/>
- </form>;
+   secondary={<Button icon={X} onClick={closeDlg}>{t.cancel}</Button>}/>
+ </form>}
+ </InFrontDialog>;
  return <AccessFrame screen={screen} lang={lang} setLang={setLang} state={state} code={code} notice={notice} onRetry={()=>void refresh()} lead={t.lead[screen]}>
   {dialog}
   {screen==="M33-S01"&&<Panel title={t.accounts}>

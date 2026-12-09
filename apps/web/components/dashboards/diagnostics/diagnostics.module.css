@@ -132,3 +132,16 @@
 .statusRows strong{font-size:var(--type-card-title);font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
 .statusQuiet{color:var(--muted)}
 .gap p{margin:0;color:var(--muted);line-height:1.5}
+/* Owner's callout, QC and wait-tone styles (7-8 Dec), kept for the owner's panels. */
+.waitValue[data-tone="warning"]{color:var(--warning)}
+.waitValue[data-tone="urgent"]{color:var(--danger);font-weight:700}
+.calloutBox{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--subtle);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:.8125rem}
+.calloutSub{color:var(--muted);margin-top:2px}
+.qcList{display:flex;flex-direction:column;gap:8px;font-size:.875rem}
+.qcOperator{display:flex;align-items:center;gap:8px;font-size:.8125rem}
+.qcInput{min-height:var(--control-height);padding:4px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);max-width:120px;font:inherit}
+.qcRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);cursor:pointer}
+.qcRow[data-ok]{background:var(--success-bg)}
+.qcRowMain{display:flex;align-items:center;gap:8px}
+.qcShift{color:var(--muted);font-size:.75rem}
+.qcSummary{margin:4px 0 0;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}

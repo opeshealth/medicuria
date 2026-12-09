@@ -115,6 +115,11 @@ final class LabHttpPgIntegrationTest {
    assertEquals(200, detail.statusCode());
    assertTrue(detail.body().contains("\"status\":\"ACCEPTED\"") && detail.body().contains("AWAITING_COLLECTION"), detail.body());
    String specimen = field(detail.body().substring(detail.body().indexOf("\"specimens\"")), "specimenId"), accession = field(detail.body(), "accessionNo");
+   // patient call (V483): recorded with its outcome, shown on the order, refused without the collection capability or with an unknown outcome
+   post("/orders/" + order + "/call", tok("TECH"), "\"callOutcome\":\"CALLED\"", 201);
+   post("/orders/" + order + "/call", tok("TECH"), "\"callOutcome\":\"SHOUTED\"", 422);
+   post("/orders/" + order + "/call", tok("READ"), "\"callOutcome\":\"CALLED\"", 403);
+   assertTrue(call("GET", "/orders/" + order, tok("READ"), null).body().contains("\"lastCallOutcome\":\"CALLED\""));
    post("/specimens/" + specimen + "/collect", tok("TECH"), "\"identifiersVerified\":[\"NAME\",\"BIRTH_DATE\"],\"labelReadback\":\"LABAAAAAAAAAA\",\"containerCode\":\"SYN-CONTAINER\",\"collectedAt\":\"" + Instant.now() + "\"", 422);
    post("/specimens/" + specimen + "/collect", tok("TECH"), "\"identifiersVerified\":[\"NAME\",\"BIRTH_DATE\"],\"labelReadback\":\"" + accession + "\",\"containerCode\":\"SYN-CONTAINER\",\"collectedAt\":\"" + Instant.now() + "\"", 201);
    // separation of duties: the collector's own receipt is refused; a second technician receives

@@ -2,12 +2,12 @@
 /* eslint-disable @next/next/no-img-element */
 import {uuidV4} from "../../lib/uuid";
 import {Ban,Check,Plus,Printer,QrCode,RefreshCw,RotateCw,Save,UserMinus,UserPlus,X} from "lucide-react";
-import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
+import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {badField,checkInUrl,readPoints,request,POINTS_BASE,ROLES,STAFF_PATH,type Draft,type Point,type PointRole,type Points,type Practitioner} from "../../lib/consultation/admin";
-import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
+import {CheckField,Field,FormActions,FormError,FormSection,InFrontDialog,InFrontDisclosure,RequiredNote,useInFrontClose} from "../dashboards/kit";
 import actions from "../shared-pickers/actions.module.css";
 import styles from "./consultation.module.css";
 
@@ -84,7 +84,7 @@ export function ConsultationPoints({locale,departments=[]}:{locale:Lang;departme
   {!failure&&!view&&<p role="status">{t.loading}…</p>}
   {view&&<>
    {!view.canManage&&<p>{t.readOnly}</p>}
-   {view.canManage&&<details><summary>{t.create}</summary><PointForm lang={locale} send={send}/></details>}
+   {view.canManage&&<InFrontDisclosure label={t.create} icon={Plus} variant="primary" title={t.create} lang={locale}><PointForm lang={locale} send={send}/></InFrontDisclosure>}
    {view.points.length===0?<p>{t.none}</p>:<ul className={styles.list}>{view.points.map(p=><li key={p.pointId} className={styles.card}>
     <PointCard point={p} lang={locale} canManage={view.canManage} send={send} staff={staff} origin={origin}/></li>)}</ul>}
   </>}
@@ -98,6 +98,7 @@ function PointForm({lang,send,point}:{lang:Lang;send:Send;point?:Point}){
  const [active,setActive]=useState(point?.active??true);
  const [bad,setBad]=useState<keyof Draft|null>(null);
  const [message,setMessage]=useState(""),[done,setDone]=useState(false),[busy,setBusy]=useState(false);
+ const {close}=useInFrontClose();
  const set=(k:keyof Draft,v:string)=>{setD(o=>({...o,[k]:v}));setDone(false);};
  const submit=async(e:FormEvent)=>{
   e.preventDefault();
@@ -107,7 +108,8 @@ function PointForm({lang,send,point}:{lang:Lang;send:Send;point?:Point}){
   const names={nameEn:d.nameEn.trim(),nameFr:d.nameFr.trim(),department:d.department.trim()};
   const refused=await send(point?"/points/"+point.pointId:"/points",point?{expectedRevision:point.revision,...names,active}:{code:d.code,...names});
   setBusy(false);
-  if(refused)setMessage(refused);else{setDone(true);if(!point)setD(empty);}
+  // Saved: close the dialog; the list behind it has been read again and shows the change.
+  if(refused)setMessage(refused);else{setDone(true);if(!point)setD(empty);close();}
  };
  return <form className="form-stack" noValidate onSubmit={e=>void submit(e)}>
   <RequiredNote lang={lang}/>
@@ -128,6 +130,7 @@ type Ask={text:string;path:string;body:unknown};
 function PointCard({point:p,lang,canManage,send,staff,origin}:{point:Point;lang:Lang;canManage:boolean;send:Send;staff:{list:Practitioner[];state:"loading"|"ready"|"denied"|"failed"};origin:string|null}){
  const t=TEXT[lang];
  const [ask,setAsk]=useState<Ask|null>(null);
+ const askCancel=useRef<HTMLButtonElement>(null);
  const [role,setRole]=useState<PointRole|"">(""),[person,setPerson]=useState("");
  const [message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  const run=async(path:string,body:unknown)=>{
@@ -159,7 +162,7 @@ function PointCard({point:p,lang,canManage,send,staff,origin}:{point:Point;lang:
     <button type="submit" className={secondary} disabled={busy||!role||!picked}><UserPlus aria-hidden="true"/>{t.assign}</button>
    </form>}
    <QrBlock point={p} lang={lang} origin={origin} onRotate={()=>setAsk({text:t.rotateAsk,path:base+"/qr-token",body:{expectedRevision:p.revision}})}/>
-   <details><summary>{t.edit}</summary><PointForm key={p.revision} lang={lang} send={send} point={p}/></details>
+   <InFrontDisclosure label={t.edit} icon={Save} title={t.edit+" · "+(lang==="fr"?p.nameFr:p.nameEn)} lang={lang}><PointForm key={p.revision} lang={lang} send={send} point={p}/></InFrontDisclosure>
    <div className={styles.actions}>
     <button type="button" className={secondary} disabled={busy} onClick={()=>{
      const body={expectedRevision:p.revision,nameEn:p.nameEn,nameFr:p.nameFr,department:p.department,active:!p.active};
@@ -167,10 +170,11 @@ function PointCard({point:p,lang,canManage,send,staff,origin}:{point:Point;lang:
     }}>{p.active?<Ban aria-hidden="true"/>:<Check aria-hidden="true"/>}{p.active?t.deactivate:t.reactivate}</button>
    </div>
   </>}
-  {ask&&<div role="alertdialog" aria-label={ask.text}><p>{ask.text}</p><div className={styles.actions}>
-   <button type="button" className={secondary} autoFocus disabled={busy} onClick={()=>setAsk(null)}><X aria-hidden="true"/>{t.cancel}</button>
-   <button type="button" disabled={busy} onClick={()=>void run(ask.path,ask.body)}><Check aria-hidden="true"/>{t.confirm}</button>
-  </div></div>}
+  <InFrontDialog open={ask!==null} onClose={()=>setAsk(null)} title={t.confirm} size="simple" lang={lang} busy={busy} initialFocus={askCancel}
+   footer={<><button ref={askCancel} type="button" className={secondary} disabled={busy} onClick={()=>setAsk(null)}><X aria-hidden="true"/>{t.cancel}</button>
+    <button type="button" disabled={busy} onClick={()=>{if(ask)void run(ask.path,ask.body);}}><Check aria-hidden="true"/>{t.confirm}</button></>}>
+   <p>{ask?.text}</p>
+  </InFrontDialog>
   <FormError message={message}/>
  </>;
 }
@@ -204,17 +208,22 @@ function QrBlock({point:p,lang,origin,onRotate}:{point:Point;lang:Lang;origin:st
   try{await img.decode();if(f.isConnected){win.focus();win.print();}}catch{setFailed(true);}
  }
  if(!p.qrToken)return <p>{t.noQr}</p>;
- return <details onToggle={e=>setOpen(e.currentTarget.open)}>
-  <summary><QrCode aria-hidden="true" className="icon-md"/> {t.qr}</summary>
+ return <InFrontDisclosure label={t.qr} icon={QrCode} title={t.qr+" · "+(lang==="fr"?p.nameFr:p.nameEn)} size="simple" lang={lang} initialFocus="close" onOpenChange={setOpen}>
   {open&&!url&&<p role="alert">{t.noOrigin}</p>}
   {image&&<>
    <p><img className={styles.qr} width="220" height="220" src={image} alt={t.qrImage+": "+(lang==="fr"?p.nameFr:p.nameEn)}/></p>
    {!profile.hospitalName&&<p role="status">{t.noName}</p>}
    <div className={styles.actions}>
     <button type="button" disabled={!p.active} onClick={()=>void print()}><Printer aria-hidden="true"/>{t.print}</button>
-    <button type="button" className={secondary} onClick={onRotate}><RotateCw aria-hidden="true"/>{t.rotate}</button>
+    <CloseFirst onClick={onRotate}><RotateCw aria-hidden="true"/>{t.rotate}</CloseFirst>
    </div>
    {failed&&<p role="alert">{t.printFailed}</p>}
   </>}
- </details>;
+ </InFrontDisclosure>;
+}
+
+/** Closes the dialog it sits in before acting, so a follow-up confirmation never stacks on top of it (v2.2: no stacked modal). */
+function CloseFirst({onClick,children}:{onClick:()=>void;children:ReactNode}){
+ const {close}=useInFrontClose();
+ return <button type="button" className={secondary} onClick={()=>{close();onClick();}}>{children}</button>;
 }

@@ -12,8 +12,10 @@ test("M33-S01/S02/S04/S06/S07 and G-S09 are in the canonical register and routed
 });
 test("workbench: EN/FR, loading/empty/error/forbidden/signin, confirmations, no unlabeled controls",()=>{
  for(const s of ["loading","signin","forbidden","error","none:","fr:{","useConfirmDialog","<AccessFrame",
-  "confirmVerify","confirmApprove","confirmBgRevoke","bgAck","sessionsEmpty","noProcedures","bgNoEligible","rolesNone","aria-labelledby"])
+  "confirmVerify","confirmApprove","confirmBgRevoke","bgAck","sessionsEmpty","noProcedures","bgNoEligible","rolesNone"])
   assert.ok(ui.includes(s),s);
+ // The decision form opens in InFrontDialog, which names itself with aria-labelledby (kit/InFrontDialog.tsx).
+ assert.ok(ui.includes("aria-labelledby")||ui.includes("<InFrontDialog"),"decision dialog is labelled");
  assert.ok(!/onClick=\{\(\)=>\{\}\}/.test(ui));
  assert.ok(!/<nav|aria-current|slice\(0,8\)/.test(ui),"no in-page menu and no identifier fragments");
 });

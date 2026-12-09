@@ -1,5 +1,5 @@
 "use client";
-import {useState,type ReactNode} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {Activity,BedDouble,CalendarClock,ChevronsDownUp,ChevronsUpDown,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight,ArrowRight,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
@@ -7,8 +7,8 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
-import {DOCTOR_TEXT,LIMITS,codeLabel,myPatients,panelOrder,quickActions,resultsToReview,shortRef,urgentItems,
- type MyPatient,type PanelId,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
+import {DOCTOR_TEXT,LIMITS,NEEDS,assignedPatients,codeLabel,myPatients,panelOrder,patientNeeds,quickActions,resultsToReview,shortRef,urgentItems,
+ type MyPatient,type Need,type NeedRow,type PanelId,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
 import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {TabList,TabPanel,type TabItem} from "../kit/Controls";
 import {HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
@@ -16,8 +16,8 @@ import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
 import {ConsultationQueue} from "../../triage/ConsultationQueue";
 import styles from "./doctor.module.css";
 import {setAllergyContext} from "../../allergies/allergy-context";
-import {isEncounterNavigation,setEncounterContext,type EncounterContext} from "../../encounters/encounter-context";
-import {setPatientHandoff} from "../../encounters/patient-handoff";
+import type {EncounterContext} from "../../encounters/encounter-context";
+import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 
 type Lang="en"|"fr";
@@ -29,23 +29,17 @@ const stayText=(t:T,stay:Stay|null)=>stay?fill(stay.unit==="h"?t.h:t.d,stay.valu
 /** Waiting time from an instant, for result and note rows. */
 const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const ms=now.getTime()-Date.parse(iso);if(!(ms>=0))return "—";const h=Math.floor(ms/3600000);return h<24?fill(t.h,h):fill(t.d,Math.floor(h/24));};
 
+/** A link to another screen. With a patient it is a PatientTaskLink: the patient, visit, order or triage case travel in memory and the
+ * destination opens on that patient without asking again; only non-identifying keys (ward, tab) stay in the address. */
 function ScreenLink({screen,children,className,context,patientId,caseId,orderId,wardId,tab}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string;caseId?:string;orderId?:string;wardId?:string;tab?:string}){
  const base=routes.get(screen);
  if(!base)return <>{children}</>;
- const params=new URLSearchParams();
  const pid=context?.patient??patientId;
- if(screen==="M03-S03"&&pid){
-  params.set("patient",pid);
-  if(caseId)params.set("case",caseId);
- }else{
-  if(pid)params.set("patientId",pid);
-  if(context?.encounter)params.set("encounterId",context.encounter);
-  if(orderId)params.set("order",orderId);
-  if(wardId)params.set("ward",wardId);
-  if(tab)params.set("tab",tab);
- }
+ const query={...(wardId?{ward:wardId}:{}),...(tab?{tab}:{})};
+ if(pid)return <PatientTaskLink screen={screen} className={className} patient={pid} encounter={context?.encounter} order={orderId} triageCase={caseId} query={query}>{children}</PatientTaskLink>;
+ const params=new URLSearchParams(query);
  const href=params.size?`${base}?${params.toString()}`:base;
- return <Link className={className} href={href} onClick={e=>{if(isEncounterNavigation(e)){if(context)setEncounterContext(context);else if(patientId)setPatientHandoff(patientId);}workspaceNavigationIntent(e,base);}}>{children}</Link>;
+ return <Link className={className} href={href} onClick={e=>workspaceNavigationIntent(e,base)}>{children}</Link>;
 }
 
 /** Panel state for one or more reads: loading until any answers; ready when any read has rows. */
@@ -63,11 +57,11 @@ function stateOf(phase:Loaded,t:T,retry?:ReactNode):StateProps|undefined{
  return phase==="unavailable"?{kind:phase,message:t.unavailable,action:retry}:{kind:phase,message:t[phase]};
 }
 
-function PatientCell({id,data,t,screen,encounter,caseId,orderId}:{id:string|null;data:DoctorData;t:T;screen:string;encounter?:string;caseId?:string;orderId?:string}){
+function PatientCell({id,data,t,screen,encounter,caseId,orderId,wardId,tab}:{id:string|null;data:DoctorData;t:T;screen:string;encounter?:string;caseId?:string;orderId?:string;wardId?:string;tab?:string}){
  if(!id)return <span className={styles.muted}>{t.nameUnavailable}</span>;
  const n=data.names[id],name=typeof n==="object"?n.name:null;
  return <span className={styles.patient}>
-  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId} orderId={orderId}>{name??t.ref+" "+shortRef(id)}</ScreenLink>
+  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId} orderId={orderId} wardId={wardId} tab={tab}>{name??t.ref+" "+shortRef(id)}</ScreenLink>
   {name&&<span className={styles.ref}>{t.ref} {shortRef(id)}</span>}
   {/* A refused or failed name read is said plainly; the reference alone must not look like a patient without a name. */}
   {(n==="denied"||n==="unavailable")&&<span className={styles.muted}>{t.nameUnavailable}</span>}
@@ -149,7 +143,15 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  const urgentDown=(["labCritical","imagingResults","alerts","triage","referrals","medication"] as SourceId[]).some(id=>ph(id)==="unavailable");
  // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
  const actions:HomeAction[]=quickActions(state.statuses,workArea).flatMap(a=>{const href=routes.get(a.screen);return href?[{key:a.id,href,label:t["qa_"+a.id],icon:ACTION_ICON[a.id]}]:[];});
- const patients=myPatients(d.encounters,data.placements,now);
+ // "My patients": the visits assigned to this clinician (V492). "Everyone in my care" keeps the earlier care-scope list.
+ const [scope,setScope]=useState<"mine"|"all">("mine");
+ const assignedOn=ph("assigned")!=="off";
+ const mine=assignedOn&&scope==="mine";
+ const everyone=myPatients(d.encounters,data.placements,now);
+ const patients=mine?assignedPatients(d.assigned,data.placements,now):everyone;
+ const patientsPhase=mine?ph("assigned"):ph("encounters");
+ const needs=patientNeeds(d,everyone);
+ const [needFilter,setNeedFilter]=useState<Need|"all">("all");
  const results=resultsToReview(d);
  const orders=[...(d.reassessment??[]).map(r=>({...r,reassess:true})),...(d.medication??[]).filter(m=>!(d.reassessment??[]).some(r=>r.id===m.id)).map(r=>({...r,reassess:false}))]
   .sort((a,b)=>Number(b.openStop)-Number(a.openStop)||Number(b.reassess)-Number(a.reassess)||Number(b.priority==="stat")-Number(a.priority==="stat"));
@@ -182,6 +184,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  const fOrders=orders.filter(o=>(!urgentOnly||o.openStop||o.reassess||o.reviewRequired||o.priority==="stat")&&matchRow(o.patientId,[o.medication,o.status,codeLabel(o.status,lang),o.priority]));
  const fReferrals=referrals.filter(r=>(!urgentOnly||r.urgency==="EMERGENCY"||r.urgency==="URGENT")&&matchRow(r.patientId,[r.urgency,r.status,codeLabel(r.status,lang),r.side]));
  const fTheatre=theatre.filter(c=>(!urgentOnly||c.priority==="EMERGENCY"||(!c.ready&&c.state!=="COMPLETED"))&&matchRow(c.patientId,[c.procedure,c.laterality,c.room,c.state,codeLabel(c.state,lang),c.priority]));
+ const fNeeds=needs.filter(r=>(needFilter==="all"||r.need===needFilter)&&(!urgentOnly||r.urgent)&&matchRow(r.patientId,[t["need_"+r.need],r.detail,codeLabel(r.detail,lang)]));
+ const needsPhase=combined([ph("clinic"),ph("triage"),ph("labCritical"),ph("labResults"),ph("imagingResults"),ph("notes"),ph("medication"),ph("reassessment"),ph("encounters"),ph("referrals")]);
  const fTriage=triage.filter(c=>(!urgentOnly||c.emergency||c.safetyHold||c.escalated||c.paused)&&matchRow(c.patientId,[c.stage,codeLabel(c.stage,lang)]));
 
  const order=panelOrder(workArea);
@@ -190,20 +194,29 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  // One screen: the main list takes two thirds, the other lists stack in the right-hand third.
  const span=(id:PanelId):4|8=>id===(lead??"patients")?8:4;
  const panels:Record<PanelId,ReactNode>={
-  patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} onRetry={data.refresh} phase={ph("encounters")} rows={fPatients}
+  patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={mine?t.assignedHint+" "+t.assignedNote:t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} onRetry={data.refresh} phase={patientsPhase} rows={fPatients}
    expanded={Boolean(expandedPanels.patients)} onToggleExpand={()=>toggleExpand("patients")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
    rowKey={p=>p.encounterId} rowTone={p=>(d.alerts??[]).some(a=>a.patientId===p.patientId&&a.kind==="CRITICAL"&&!a.acknowledged)?"urgent":undefined}
    columns={[
     {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} encounter={p.encounterId} data={data} t={t} screen="M05-S01"/>},
     {key:"location",label:t.location,render:p=>p.location==="bed"?<span>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"&&!data.settled?t.loading:t.notConnected}</span>},
     {key:"stay",label:t.stay,numeric:true,render:p=>stayText(t,p.stay)},
-    {key:"status",label:t.status,render:p=><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>},
+    {key:"status",label:t.status,render:p=><span className={styles.flags}><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>
+     {p.responsibleIsMe?<Badge tone="good">{t.responsible}</Badge>:p.onMyCareTeam?<Badge>{t.careTeam}</Badge>:null}</span>},
     {key:"flags",label:t.flags,render:p=><Flags p={p} data={data} t={t}/>},
     {key:"act",label:t.open,render:p=><span className={styles.rowActions}>
      <ScreenLink screen="M05-S02" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Note":"Note"}</ScreenLink>
      <ScreenLink screen="M08-S03" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Prescrire":"Rx"}</ScreenLink>
      {p.inpatient&&<ScreenLink screen="M04-S04" className={styles.rowActionLink} patientId={p.patientId} wardId={p.wardId??undefined} tab="rounds">{lang==="fr"?"Visite":"Rounds"}</ScreenLink>}
     </span>},
+   ]}/>,
+  needs:<ListPanel key="needs" id="needs" span={span("needs")} title={t.needs} hint={t.needsHint+" "+t.needsNotYet} icon={ClipboardList} screen="M04-S01" t={t} onRetry={data.refresh} phase={needsPhase} rows={fNeeds}
+   expanded={Boolean(expandedPanels.needs)} onToggleExpand={()=>toggleExpand("needs")} lang={lang} filterActive={filterActive||needFilter!=="all"} onClearFilter={()=>{clearFilter();setNeedFilter("all");}}
+   rowKey={(r:NeedRow)=>r.key} rowTone={(r:NeedRow)=>r.urgent?"urgent":undefined}
+   columns={[
+    {key:"patient",label:t.patient,render:(r:NeedRow)=><PatientCell id={r.patientId} data={data} t={t} screen={r.screen} encounter={r.encounterId} caseId={r.caseId} orderId={r.orderId} wardId={r.wardId} tab={r.need==="round"?"rounds":undefined}/>},
+    {key:"need",label:t.need,render:(r:NeedRow)=><span className={styles.flags}><Badge tone={r.urgent?"urgent":r.need==="results"||r.need==="sign"?"warning":undefined}>{t["need_"+r.need]}</Badge>{r.detail&&<span className={styles.muted}>{t[r.detail]??codeLabel(r.detail,lang)}</span>}</span>},
+    {key:"waiting",label:t.waiting,numeric:true,render:(r:NeedRow)=>waited(t,r.at,now)},
    ]}/>,
   clinic:<ListPanel key="clinic" id="clinic" span={span("clinic")} title={t.clinic} hint={t.clinicHint} icon={CalendarClock} screen="M02-S01" t={t} onRetry={data.refresh} phase={ph("clinic")} rows={fClinic}
    expanded={Boolean(expandedPanels.clinic)} onToggleExpand={()=>toggleExpand("clinic")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
@@ -273,7 +286,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  };
  // One card holds the patient lists as tabs; results and notes to sign stay beside it.
  const SIDE:PanelId[]=["results","notes"];
- const counts:Record<PanelId,[Loaded,number]>={patients:[ph("encounters"),patients.length],clinic:[ph("clinic"),clinic.length],results:[combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]),results.length],
+ const counts:Record<PanelId,[Loaded,number]>={patients:[patientsPhase,patients.length],needs:[needsPhase,needs.length],clinic:[ph("clinic"),clinic.length],results:[combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]),results.length],
   notes:[ph("notes"),(d.notes??[]).length],orders:[combined([ph("medication"),ph("reassessment")]),orders.length],referrals:[ph("referrals"),referrals.length],theatre:[ph("theatre"),theatre.length],triage:[ph("triage"),triage.length]};
  // The triage queue has its own page in the menu and the consultation queue above already lists who is waiting for the doctor:
  // it is a tab here only where it is the lead list (emergency department).
@@ -281,6 +294,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  const tabs:TabItem<PanelId>[]=tabIds.map(p=>{const [phase,n]=counts[p];return {key:p,label:t[p],count:phase==="ready"||phase==="empty"?n:undefined};});
  const [picked,setPicked]=useState<PanelId|null>(null);
  const tab=picked&&tabIds.includes(picked)?picked:tabIds[0];
+ // A menu entry may open a list directly: ?list=mine (My patients) or ?list=needs (Patients to attend). Nothing identifying is read from the address.
+ useEffect(()=>{const list=new URLSearchParams(window.location.search).get("list");if(list==="mine"){setPicked("patients");setScope("mine");}else if(list==="needs")setPicked("needs");},[]);
 
  return <RoleHome lang={lang} now={now} role={workArea?moduleLabel(workArea,lang):undefined} note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined}
   actions={actions} onRefresh={data.refresh} busy={anyLoading} attributes={{"data-doctor-dashboard":true,"data-work-area":workArea}}>
@@ -301,6 +316,11 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
        aria-label={lang==="fr"?"Filtrer les listes cliniques":"Filter clinical worklists"}/>
       {query&&<button type="button" className={styles.searchClear} onClick={()=>setQuery("")} aria-label={lang==="fr"?"Effacer le filtre":"Clear filter"}><X aria-hidden="true"/></button>}
      </div>
+     {tab==="patients"&&assignedOn&&<label className={styles.searchBox} data-doctor-scope={scope}>{t.scope}
+      <select value={scope} onChange={e=>setScope(e.target.value==="all"?"all":"mine")}><option value="mine">{t.scopeMine}</option><option value="all">{t.scopeAll}</option></select></label>}
+     {tab==="needs"&&<label className={styles.searchBox} data-doctor-need={needFilter}>{t.needFilter}
+      <select value={needFilter} onChange={e=>{const v=e.target.value;setNeedFilter((NEEDS as readonly string[]).includes(v)?v as Need:"all");}}>
+       <option value="all">{t.allNeeds}{" ("+needs.length+")"}</option>{NEEDS.map(n=><option key={n} value={n}>{t["need_"+n]+" ("+needs.filter(r=>r.need===n).length+")"}</option>)}</select></label>}
      <button type="button" className={styles.expandBtn} aria-pressed={urgentOnly} onClick={()=>setUrgentOnly(v=>!v)}>
       <TriangleAlert aria-hidden="true"/>{lang==="fr"?"Urgents / à surveiller uniquement":"Urgent / attention only"}
      </button>

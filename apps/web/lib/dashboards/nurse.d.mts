@@ -16,7 +16,12 @@ export type Shift={id:string;template:string;staffNumber:string|null;familyName:
 export type Allergy={state:"HAS_ALLERGIES"|"NO_KNOWN_ALLERGIES"|"NOT_ASSESSED";substances:string[];high:boolean};
 export type BoardAllergy=null|{phase:"unread"|Phase}|({phase:"ready"}&Allergy);
 export type BoardRow=Bed&{occupied:boolean;tasksOpen:number|null;tasksOverdue:number|null;dosesDue:number|null;dosesOverdue:number|null;alerts:number|null;allergy:BoardAllergy};
-export type SourceKey="occupancy"|"census"|"throughput"|"encounters"|"doses"|"myTasks"|"verify"|"handovers"|"observations"|"duty"|"rosters";
+export type SourceKey="occupancy"|"census"|"throughput"|"encounters"|"doses"|"myTasks"|"verify"|"handovers"|"observations"|"duty"|"rosters"|"consultQueue"|"triageQueue";
+export type ConsultEntry={entryId:string;patientId:string;encounterId:string|null;pointNameEn:string;pointNameFr:string;state:string};
+export type TriageWaiting={caseId:string;patientId:string;stage:string;arrivedAt:string|null;emergency:boolean};
+export type Need="doseOverdue"|"doseDue"|"vitalsDue"|"news2"|"taskDue"|"triage"|"handover"|"admission"|"discharge";
+export type MyPatient={patientId:string;encounterId:string|null;bed:string|null;reasons:("task"|"handover"|"point")[];tasks:number;overdue:number;handovers:number;point:ConsultEntry|null;emergency:boolean};
+export type AttentionPatient={patientId:string;encounterId:string|null;bed:string|null;needs:Need[];dosesOverdue:number;dosesDue:number;tasksDue:number;alerts:number;critical:boolean};
 export type Figure={key:string;screen:string;count?:number;more?:boolean;phase?:Phase};
 
 export const NURSING_AREAS:readonly string[];
@@ -50,6 +55,14 @@ export function openObservationAlerts(rows:ObservationAlert[]):ObservationAlert[
 export function openDutyAlerts(rows:DutyAlert[]):DutyAlert[];
 export function buildBoard(beds:Bed[],joins?:{tasks?:Task[]|null;doses?:Dose[]|null;observations?:ObservationAlert[]|null;allergies?:Map<string,Read<Allergy>>}):BoardRow[];
 export function needsAttention(row:BoardRow):boolean;
+export function urgencyRank(row:BoardRow,options?:{critical?:Set<string>;now?:number}):number;
+export function pickMostUrgent(rows:BoardRow[],options?:{critical?:Set<string>;now?:number}):BoardRow|null;
+export function criticalPatients(alerts:ObservationAlert[]):Set<string>;
+export function myPatients(input:{tasks?:Task[];handovers?:Handover[];consult?:ConsultEntry[];place?:Map<string,{bed:string;encounterId:string|null}>}):MyPatient[];
+export const NEEDS:readonly Need[];
+export function attentionPatients(input:{board?:BoardRow[];doses?:Dose[];observations?:ObservationAlert[];tasks?:Task[];handovers?:Handover[];encounters?:Encounter[];triage?:TriageWaiting[];now?:Date}):AttentionPatient[];
+export function needCounts(rows:AttentionPatient[]):Record<Need,number>;
+export const NEED_TEXT:Readonly<Record<"en"|"fr",Record<string,string>>>;
 export function adtToday(encounters:Encounter[]|undefined,now?:Date):{admitted:Encounter[];dischargePlanned:Encounter[];discharged:Encounter[];expected:Encounter[]};
 export function rostersToday(rosters:Roster[]|undefined,now?:Date):Roster[];
 export function shiftsToday(shifts:Shift[]|undefined,now?:Date):{on:Shift[];later:Shift[]};

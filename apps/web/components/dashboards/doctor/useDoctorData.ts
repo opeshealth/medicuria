@@ -70,7 +70,9 @@ export function useDoctorData(state:ShellState):DoctorData{
    if(signal.aborted)return;
    setUpdatedAt(new Date());
    const got=Object.fromEntries(results.filter(([,rows])=>rows)) as Data;
-   const active=(got.encounters??[]).filter(e=>e.stage==="ACTIVE"||e.stage==="DISCHARGE_PLANNED").slice(0,LIMITS.patients);
+   // The visits assigned to this clinician come first, so their beds, names and allergies are read even in a large census.
+   const seenVisit=new Set<string>();
+   const active=[...(got.assigned??[]),...(got.encounters??[])].filter(e=>(e.stage==="ACTIVE"||e.stage==="DISCHARGE_PLANNED")&&!seenVisit.has(e.encounterId)&&!!seenVisit.add(e.encounterId)).slice(0,LIMITS.patients);
    const jobs:Promise<unknown>[]=[];
    // Beds: one placement read per active encounter in care scope. 404 = no active bed; any other failure is unknown, never "no bed".
    jobs.push(pool(active,LIMITS.concurrency,async e=>{

@@ -30,7 +30,10 @@ test("the consultation workspace opens on the handed-over patient, with one shar
  const overview=read(dir+"EncounterOverview.tsx"),bar=read(dir+"PatientContext.tsx");
  // one picker and one banner for every clinical screen; the hand-over is read once and never from storage
  assert.ok(overview.includes("<PatientContextBar")&&overview.includes("takeHandedPatient()")&&overview.includes("<ConsultationOverview"));
- assert.ok(bar.includes("<PatientBanner")&&bar.includes("<PatientPicker")&&bar.includes("<EncounterPicker")&&bar.includes("takeEncounterContext()")&&bar.includes("takePatientHandoff()"));
+ assert.ok(bar.includes("<PatientBanner")&&bar.includes("<PatientPicker")&&bar.includes("<EncounterPicker")&&bar.includes("takeActivePatient()"));
+ // the shared patient context still reads the existing one-use hand-overs
+ const shared=read("apps/web/lib/patient-context/active-patient.ts");
+ assert.ok(shared.includes("takeEncounterContext(now)")&&shared.includes("takePatientHandoff(now)"));
  for(const bad of ["localStorage","sessionStorage","useSearchParams"])assert.ok(!bar.includes(bad)&&!overview.includes(bad),bad);
  // arrival and start stay available for a visit that has not begun; no second picker is rendered for them
  assert.ok(overview.includes('<EncounterStatePanel embedded initialContext={visit}'));

@@ -3,7 +3,7 @@ import {uuidV4} from "../../lib/uuid";
 import {RecordLink} from "../record-detail/RecordDetail";
 import {DETAIL_TEXT} from "../record-detail/record-detail-text";
 import {recordPath} from "../record-detail/detail-routes.mjs";
-import {Check,ChevronRight,ClipboardCheck,ClipboardList,FilePen,FileText,Plus,Printer,RotateCcw,RotateCw,Save,Send,ShieldCheck,Trash2,UserCheck,UserRoundSearch,X} from "lucide-react";
+import {Check,ChevronRight,ClipboardCheck,ClipboardList,FilePen,FileText,Plus,Printer,RotateCcw,RotateCw,Save,Send,ShieldCheck,Trash2,UserCheck,X} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList} from "../app-shell/ListRead";
@@ -24,7 +24,6 @@ import {TerminologyPicker} from "./TerminologyPicker";
 import {Badge,CheckField,ConfirmDialog,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import type {Column} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import Link from "next/link";
@@ -32,8 +31,10 @@ import {useRouter} from "next/navigation";
 import type {MouseEvent} from "react";
 import {handOff,takeContext,M08_ROUTE} from "../../lib/m08/task-context";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
-import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
+import {setEncounterContext} from "../encounters/encounter-context";
+import {setPatientHandoff} from "../encounters/patient-handoff";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
+import {PatientContextBar} from "../encounters/PatientContext";
 
 /**
  * Prescribing screens: medication worklist, reconciliation, prescription editor, safety review, order detail, hold and cancellation, reassessment queue.
@@ -141,21 +142,20 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [ixChoice,setIxChoice]=useState<InteractionChoice>({ready:false});const [ixScreen,setIxScreen]=useState<InteractionScreen|null>(null);
  const [dxRetry,setDxRetry]=useState(0);
  // A patient handed over from the screen before is not asked for again; the picker appears only when no patient came with the task.
- const [pickPatient,setPickPatient]=useState(true);
+ const [seeded,setSeeded]=useState(false);
  const [savedEditor,setSavedEditor]=useState(()=>JSON.stringify(blankEditor()));
  const [encDx,setEncDx]=useState<{encounter:string;state:"idle"|"loading"|"ok"|"unavailable";rows:EncounterDiagnosis[]}>({encounter:"",state:"idle",rows:[]});
  useEffect(()=>{
-  // Older links carried ?patient= / ?patientId= / ?encounterId= / ?order=: honour them once, then scrub the identifiers from the address bar and history entry.
+  // Older links carried ?order=: honour it once, then scrub it from the address bar and history entry. The patient keys are read and scrubbed by takeActivePatient.
   const q=new URLSearchParams(location.search);
-  const qp=(k:string)=>{const raw=q.get(k)?.trim().toLowerCase()??"";return uuid.test(raw)?raw:undefined;};
-  const legacy={patient:qp("patientId")??qp("patient"),encounter:qp("encounterId"),order:qp("order")};
-  if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("order"))history.replaceState(history.state,"",location.pathname);
+  const rawOrder=q.get("order")?.trim().toLowerCase()??"";
   const m08=takeContext();
-  const enc=takeEncounterContext();
-  const patHanded=takePatientHandoff();
-  const initPatient=m08?.patient??enc?.patient??legacy.patient??patHanded??undefined;
-  const initEncounter=(!m08?.patient||enc?.patient===m08.patient?enc?.encounter:undefined)??(!m08?.patient||!legacy.patient||legacy.patient===m08.patient?legacy.encounter:undefined);
-  const initOrder=m08?.order??legacy.order??undefined;
+  // The shared patient context: a patient handed over from the chart or a list is prescribed for at once, never searched for again.
+  const handed=takeActivePatient(m08?.patient?{patient:m08.patient}:null);
+  if(q.has("order")){const rest=new URLSearchParams(location.search);rest.delete("order");history.replaceState(history.state,"",location.pathname+(rest.size?"?"+rest:""));}
+  const initPatient=handed?.patient||undefined;
+  const initEncounter=handed?.encounter||undefined;
+  const initOrder=m08?.order??(uuid.test(rawOrder)?rawOrder:undefined);
   if(initPatient){
    setPatient(initPatient);
    if(screen==="M08-S02")void loadRecons(initPatient);
@@ -163,11 +163,11 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   if(initEncounter)setEncounter(initEncounter);
   if(screen==="M08-S03"&&(initPatient||initEncounter)){
    const nextEditor={...blankEditor(),patient:initPatient??"",encounter:initEncounter??""};
-   if(initPatient)setPickPatient(false);
    setEditor(nextEditor);
    setSavedEditor(JSON.stringify(nextEditor));
   }
   if(initOrder){setOrder(initOrder);if(screen==="M08-S04"||screen==="M08-S05"||screen==="M08-S06")setAutoOrder(initOrder);}
+  setSeeded(true);
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  useEffect(()=>{
@@ -317,9 +317,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    </>}</section>}
 
   {screen==="M08-S02"&&<>
-   <section className={styles.panel}><div className="form-stack"><FormSection legend={t("whoLegend")}>
-     <PatientPicker id="md-p" label={t("patient")} value={patient} onChange={choosePatient} lang={lang}/>
-     <EncounterPicker id="md-e" label={t("encounter")} patient={patient} value={encounter} onChange={setEncounter} lang={lang}/></FormSection></div>
+   <section className={styles.panel}><div className="form-stack">
+     {seeded&&<PatientContextBar idPrefix="md" lang={lang} patient={patient} encounter={encounter} lockVisit={false} disabled={busy} onChange={next=>{if(next.patient!==patient)choosePatient(next.patient);if(next.encounter)setEncounter(next.encounter);else if(next.patient===patient)setEncounter("");}}/>}</div>
     {patient&&!reconRead&&<UnreadList reading={busy} failure={reconFail}/>}{reconRead&&recons.length===0&&<StateMessage kind="empty" message={t("noRecons")}/>}</section>
    {recons.map(r=><section key={r.reconciliationId} className={styles.panel}><h2>{label(lang,"st",r.status)} - {t("preparedBy")} <span style={wrap}>{who(r.preparedBy)}</span> · {showTime(r.preparedAt)}</h2>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("source")}</th><th>{t("medication")}</th><th>{t("doseText")}</th><th>{t("lastDose")}</th><th>{t("discrepancy")}</th><th>{t("disposition")}</th></tr></thead><tbody>{r.lines.map(l=><tr key={l.lineNo}><td>{label(lang,"src",l.sourceType)}</td><td style={wrap}>{l.reportedText??t("formularyEntry")}</td><td style={wrap}>{l.doseText??"-"}</td><td>{l.lastDoseAt?showTime(l.lastDoseAt):"-"}</td><td style={wrap}>{l.discrepancy?l.discrepancyNote:t("no")}</td><td>{label(lang,"dis",l.disposition)}</td></tr>)}</tbody></table></div>
@@ -343,14 +342,12 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <FormActions primary={t("prepare")} icon={<Send aria-hidden="true"/>} busy={busy} secondary={<button className={actions.secondary} type="button" disabled={lines.length>=50} onClick={()=>setLines(ls=>[...ls,blankLine()])}><Plus aria-hidden="true"/>{t("addLine")}</button>}/></form></section></>}
 
   {screen==="M08-S03"&&<section className={styles.panel} aria-label={t("s03")}>
-   {editor.patient&&uuid.test(editor.patient)&&<PatientBanner name={name(editor.patient)} demographics={editor.weight?t("weight")+": "+editor.weight+" "+editor.weightUnit:undefined} location={stateLabel(editor.priority,lang)} allergy={allergyStatus} lang={lang}
-    action={pickPatient?undefined:<button className={actions.secondary} type="button" onClick={()=>setPickPatient(true)}><UserRoundSearch aria-hidden="true"/>{W.changePatient[lang]}</button>}/>}
+   {seeded&&<PatientContextBar idPrefix="e" lang={lang} patient={editor.patient} encounter={editor.encounter} lockVisit={false} disabled={busy}
+    details={[editor.weight?t("weight")+": "+editor.weight+" "+editor.weightUnit:"",stateLabel(editor.priority,lang)].filter(Boolean).join(" · ")}
+    onChange={next=>{if(next.patient!==editor.patient){setCreated(null);setEditor({...blankEditor(),patient:next.patient,encounter:next.encounter});}else setEditor(x=>({...x,encounter:next.encounter}));}}/>}
    {(editor.dose||editor.routeCode||editor.freqCode||editor.duration)&&<div className={styles.notice} role="status" aria-live="polite"><strong>{W.summary[lang]}</strong>
     <p style={wrap}>{[editor.dose&&(editor.dose+" "+editor.unitCode).trim(),editor.routeCode&&t("routeCode")+": "+editor.routeCode,editor.freqCode&&t("freqCode")+": "+editor.freqCode,editor.asNeeded?t("asNeeded"):null,editor.duration&&(W.forDuration[lang]+" "+editor.duration+" "+editor.durationUnit).trim(),editor.indication].filter(Boolean).join(" · ")}</p></div>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}});}}><RequiredNote lang={lang}/>
-    <FormSection legend={pickPatient?t("whoLegend"):t("encounter")}>
-     {pickPatient&&<PatientPicker id="e-p" label={t("patient")} value={editor.patient} lang={lang} onChange={v=>{setCreated(null);setEditor({...blankEditor(),patient:v});}}/>}
-     <EncounterPicker id="e-e" label={t("encounter")} patient={editor.patient} value={editor.encounter} onChange={set("encounter")} lang={lang}/></FormSection>
     <FormSection legend={t("drug")} columns={2}><FormularyPicker id="e-f" lang={lang} required entry={editor.entry} version={editor.entryVersion} onChange={(entry,version)=>setEditor(x=>({...x,entry,entryVersion:version}))}/>
      <Select id="e-pr" lang={lang} required label={t("priority")} value={editor.priority} options={["routine","urgent","asap","stat"]} show={v=>stateLabel(v,lang)} onChange={set("priority")}/></FormSection>
     <FormSection legend={t("doseLegend")} columns={2} note={t("codedHint")}>

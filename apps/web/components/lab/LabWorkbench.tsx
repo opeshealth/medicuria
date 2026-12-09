@@ -11,20 +11,21 @@ import {useSearchParams} from "next/navigation";
 import {announceQueueChanged} from "../../lib/m19/queue-events";
 import {Check,CircleAlert,CircleCheck,ClipboardCheck,Eye,FileText,FlaskConical,PackageCheck,RotateCw,Send,Settings,TestTube,X} from "lucide-react";
 import {CheckField,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,useConfirmDialog} from "../dashboards/kit";
-import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {uuidV4} from "../../lib/uuid";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {bff,reason,uuid} from "../../lib/clinical-bff";
-import {takeEncounterContext} from "../encounters/encounter-context";
 import {takePatientHandoff} from "../encounters/patient-handoff";
+import {PatientContextBar} from "../encounters/PatientContext";
+import {useActivePatient} from "../../lib/patient-context/use-active-patient";
+import {PatientLabTask} from "./LabPatientTask";
 import {ExpectedResultWorklist} from "./ExpectedResultWorklist";
 import {LabSettings} from "./LabSettings";
 import {clearLabTask,takeLabTask,type LabTask} from "./lab-workflow";
 import {LAB_TEXT,asCode,plainCode,type Lang} from "./lab-text";
-import {LabContext,LabPatient,ListState,OrderList,PriorityBadge,StatusBadge,TaskLink,rows,s,useLab,useOrders,usePatientLabel,useTestNames,when,words,type Lab,type LabIcon,type QueueTab,type Row} from "./lab-kit";
+import {LabContext,LabPatient,ListState,OrderList,PriorityBadge,StatusBadge,TaskLink,rows,s,useLab,useOrderTask,useOrders,usePatientLabel,useTestNames,when,words,type Lab,type LabIcon,type QueueTab,type Row} from "./lab-kit";
 import {BenchWorklist,Collection,Entry,Receipt} from "./LabSpecimenSteps";
 import {Critical,ReportScreen,Verification} from "./LabResultSteps";
 import {RecordLink} from "../record-detail/RecordDetail";
@@ -139,6 +140,9 @@ function Orders(){
  const rangesMissing=useRangesMissing();
  const [onlyPatient,setOnlyPatient]=useState(""),[openId,setOpenId]=useState("");
  const onlyName=usePatientLabel(onlyPatient);
+ // Owner request 2026-12-09: clicking a patient opens that patient's laboratory page here, on the order's next step (call, collect, receive,
+ // results, verify), with no search. The M11-S01 hand-over stays with the details panel below, so this task does not take it.
+ const work=useOrderTask("M11-S01",true,false);
  // A patient handed over from the chart narrows the list to that patient; the reference is taken out of the address at once.
  useEffect(()=>{
   const params=new URLSearchParams(window.location.search);
@@ -176,8 +180,10 @@ function Orders(){
  return <>
   {rangesMissing&&<div className={css.notice} role="note"><p>{t.rangesMissing}</p><button type="button" className={css.secondary} onClick={openSettings}><Settings aria-hidden="true"/>{t.settingsTitle}</button></div>}
   {onlyPatient&&<div className={css.notice} role="status"><p>{t.onlyPatient} {onlyName}</p><button type="button" className={css.secondary} onClick={()=>setOnlyPatient("")}><X aria-hidden="true"/>{t.allPatients}</button></div>}
-  <OrderList id="lab-orders" tabs={tabs} orders={orders} only={onlyPatient||undefined} action={action}/>
-  {openId&&<OrderDetails key={openId} orderId={openId} close={()=>setOpenId("")} changed={()=>void orders.load()}/>}
+  {work.orderId?<PatientLabTask task={work} done={()=>void orders.load()}/>:<>
+   <OrderList id="lab-orders" tabs={tabs} orders={orders} only={onlyPatient||undefined} action={action} onOpen={order=>{setOpenId("");void work.open(s(order.orderId));}}/>
+   {openId&&<OrderDetails key={openId} orderId={openId} close={()=>setOpenId("")} changed={()=>void orders.load()}/>}
+  </>}
  </>;
 }
 function OrderDetails({orderId,close,changed}:{orderId:string;close:()=>void;changed:()=>void}){
@@ -225,24 +231,13 @@ function OrderDetails({orderId,close,changed}:{orderId:string;close:()=>void;cha
 
 function Request(){
  const {t,lang,get,post,busy,confirm}=useLab();
- const blank={patient:"",encounter:"",priority:"ROUTINE",tests:[] as string[],indication:"",constraints:""};
- const [f,setF]=useState(blank),[errors,setErrors]=useState<{patient?:string;encounter?:string;tests?:string}>({}),[testQuery,setTestQuery]=useState("");
+ const blank={priority:"ROUTINE",tests:[] as string[],indication:"",constraints:""};
+ // The patient and visit come with the user from the chart or the visit through the shared patient context (memory only, never the address);
+ // the picker shows only when the page was opened without a patient, or after "Change patient".
+ const active=useActivePatient();
+ const [form,setF]=useState(blank),[errors,setErrors]=useState<{patient?:string;encounter?:string;tests?:string}>({}),[testQuery,setTestQuery]=useState("");
+ const f={...form,patient:active.patient,encounter:active.encounter};
  const [catalog,setCatalog]=useState<Row[]|null>(null),[catalogFailed,setCatalogFailed]=useState(false);
- // The patient and visit come with the user from the chart or the visit; the references are taken out of the address at once.
- useEffect(()=>{
-  const carried=takeEncounterContext();
-  const params=new URLSearchParams(window.location.search);
-  const fromAddress=(key:string)=>{const value=(params.get(key)??"").trim().toLowerCase();return uuid.test(value)?value:"";};
-  const urlPatient=fromAddress("patientId"),urlEncounter=fromAddress("encounterId");
-  if(params.has("patientId")||params.has("encounterId")){
-   params.delete("patientId");params.delete("encounterId");
-   const rest=params.toString();
-   window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:"")+window.location.hash);
-  }
-  const patient=carried?.patient||urlPatient||takePatientHandoff()||"";
-  const encounter=carried?.encounter||(urlEncounter&&(!carried?.patient||carried.patient===urlPatient)?urlEncounter:"");
-  if(patient)setF(x=>({...x,patient,encounter}));
- },[]);
  const loadCatalog=useCallback(async()=>{
   const r=await get<{versions:Row[]}>("config/TEST");
   if(r){setCatalog(rows(r.versions).filter(v=>v.status==="ACTIVE"&&words(v.requiredAnalytes).length>0));setCatalogFailed(false);}else setCatalogFailed(true);
@@ -263,11 +258,8 @@ function Request(){
  const summary=[errors.patient,errors.encounter,errors.tests].filter(Boolean).join(" ");
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
   <RequiredNote lang={lang}/>
-  {uuid.test(f.patient)&&<LabPatient patientId={f.patient}/>}
-  <FormSection legend={t.requestPatient} columns={2} note={t.requester}>
-   <PatientPicker id="lr-pat" lang={lang} value={f.patient} onChange={next=>setF(x=>({...x,patient:next,encounter:""}))}/>
-   <EncounterPicker id="lr-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={encounter=>setF(x=>({...x,encounter}))}/>
-  </FormSection>
+  {active.seeded&&<PatientContextBar idPrefix="lr" lang={lang} patient={f.patient} encounter={f.encounter} disabled={busy} onChange={next=>{active.setVisit(next);setErrors({});}}/>}
+  <p className={css.helper}>{t.requester}</p>
   <FormSection legend={t.testsWanted+" *"} columns={2}>
    {!catalog?<ListState failed={catalogFailed} reload={()=>void loadCatalog()}/>:!catalog.length?<StateMessage kind="empty" message={t.noCatalogue}/>:<>
     <Field label={t.filterTests} lang={lang} hint={t.filterTestsHint} wide><input id="lr-search" type="search" value={testQuery} autoComplete="off" spellCheck={false} onChange={e=>setTestQuery(e.target.value)}/></Field>

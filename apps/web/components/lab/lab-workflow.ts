@@ -23,3 +23,36 @@ export function takeCriticalNotification(now=Date.now()){
  const value=critical;critical=null;
  return value&&value.expires>=now?value.id:"";
 }
+
+/**
+ * The one step a laboratory order is at, for the person reading it (owner request 2026-12-09: the patient page opens on the next step).
+ * Separation of duties is advisory here and enforced by the laboratory service: a specimen the reader collected waits for a second person's receipt
+ * (self_receipt_refused), and results the reader entered wait for a second person's verification (separation_of_duties).
+ * `collectedByMe` comes from the service; `staffId` is the signed-in staff id and is only compared with result `enteredBy`, never shown.
+ */
+export type LabStep="accept"|"collect"|"awaitReceipt"|"receive"|"enter"|"awaitVerify"|"verify"|"release"|"closed";
+type Rec=Record<string,unknown>;
+const recs=(v:unknown):Rec[]=>Array.isArray(v)?v.filter((x):x is Rec=>!!x&&typeof x==="object"):[];
+export function labStepFor(order:Rec|null|undefined,results:unknown,staffId:string|null|undefined):LabStep{
+ if(!order)return "closed";
+ const status=String(order.status??"");
+ if(status==="REQUESTED")return "accept";
+ if(status==="ACCEPTED"||status==="RECOLLECT_REQUIRED")return "collect";
+ if(status==="COLLECTED"){
+  const collected=recs(order.specimens).filter(x=>x.status==="COLLECTED");
+  return collected.length>0&&collected.every(x=>x.collectedByMe===true)?"awaitReceipt":"receive";
+ }
+ if(status==="RECEIVED")return "enter";
+ if(status==="PROCESSED"){
+  const entered=recs(results).filter(r=>r.status==="ENTERED");
+  if(!entered.length)return "enter";
+  const me=typeof staffId==="string"&&UUID.test(staffId)?staffId.toLowerCase():"";
+  return me&&entered.every(r=>String(r.enteredBy??"").toLowerCase()===me)?"awaitVerify":"verify";
+ }
+ if(status==="VERIFIED")return "release";
+ return "closed";
+}
+/** Whether the order's patient can be called now: only while a specimen is awaited, and only when the service reports calls (lastCalledAt is present). */
+export function canCallPatient(order:Rec|null|undefined):boolean{
+ return !!order&&("lastCalledAt" in order)&&(order.status==="ACCEPTED"||order.status==="RECOLLECT_REQUIRED");
+}

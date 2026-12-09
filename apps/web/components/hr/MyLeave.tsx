@@ -3,8 +3,8 @@
 import {useEffect,useRef,useState} from "react";
 import {call,newKey,type Result} from "../../lib/hr/client";
 import {enumLabel, type Lang} from "../../lib/hr/i18n";
-import {Send} from "lucide-react";
-import {Badge,Field,StateMessage} from "../dashboards/kit";
+import {CalendarClock,Send} from "lucide-react";
+import {Badge,Field,InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {showTime} from "../../lib/facility-profile";
 import styles from "./gate.module.css";
 
@@ -77,8 +77,7 @@ function Body({lang}:{lang:Lang}){
 
 export function MyLeave({lang}:{lang:Lang}){
  const [open,setOpen]=useState(false);
- return <details className={styles.gatePanel} onToggle={event=>setOpen(event.currentTarget.open)}>
-  <summary>{copy[lang].title}</summary>
+ return <InFrontDisclosure label={copy[lang].title} icon={CalendarClock} title={copy[lang].title} lang={lang} onOpenChange={setOpen}>
   {open&&<Body lang={lang}/>}
- </details>;
+ </InFrontDisclosure>;
 }

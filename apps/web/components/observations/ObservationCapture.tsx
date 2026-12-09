@@ -1,18 +1,15 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
-import {ClipboardList,Eraser,FileText,Languages,Pill,Save} from "lucide-react";
-import Link from "next/link";
+import {ClipboardList,FileText,Languages,Pill,Save} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
-import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
+import {PatientContextBar} from "../encounters/PatientContext";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
-import {isEncounterNavigation,setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
-import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,StateMessage,TabList,TabPanel,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -72,7 +69,7 @@ export default function ObservationCapture(){
  useFacilityProfile();
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
  const nameOf=usePatientNames([patient]);
- const allergyStatus=usePatientAllergyStatus(patient,lang);
+ const [seeded,setSeeded]=useState(false);
  const [revision,setRevision]=useState<number|null>(null);
  const [mode,setMode]=useState<"single"|"vitals">("vitals");
  const [vitals,setVitals]=useState(BLANK_VITALS);
@@ -102,19 +99,14 @@ export default function ObservationCapture(){
  useEffect(()=>{
   handoff.current=takeObservationCaptureHandoff()??handoff.current;
   const obsSeed=handoff.current;
-  const q=new URLSearchParams(window.location.search);
-  const qPat=q.get("patientId")??q.get("patient");
-  const qEnc=q.get("encounterId")??q.get("encounter");
-  if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("encounter"))window.history.replaceState(window.history.state,"",window.location.pathname);
-  const encCtx=takeEncounterContext();
-  const patHandoff=takePatientHandoff();
-  const pat=obsSeed?.patient??(qPat&&uuid.test(qPat)?qPat.toLowerCase():undefined)??encCtx?.patient??patHandoff??"";
-  const enc=obsSeed?.encounter??(qEnc&&uuid.test(qEnc)?qEnc.toLowerCase():undefined)??encCtx?.encounter??"";
+  // The shared patient context (lib/patient-context): a patient opened elsewhere is shown at once, never asked for again.
+  const taken=takeActivePatient(obsSeed);
   if(obsSeed)handoffBoundary.current??=continuityBoundary();
-  if(pat){
-   setPatient(pat);
-   if(enc)setEncounter(enc);
+  if(taken){
+   setPatient(taken.patient);
+   if(taken.encounter)setEncounter(taken.encounter);
   }
+  setSeeded(true);
   return()=>{epoch.current++;listEpoch.current++;};
  },[]);
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty||pending.current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",unload);return()=>{window.removeEventListener("beforeunload",unload);};},[dirty]);
@@ -284,23 +276,13 @@ export default function ObservationCapture(){
  /** Recording is a clinical commit: the nurse confirms the patient by name first. */
  const confirmed=async(run:()=>Promise<void>)=>{if(await ask({title:x.confirmTitle,message:x.confirmFor+" "+who+(lang==="fr"?" ?":"?"),confirmLabel:x.confirmYes,tone:"primary"}))await run();};
  const measureName=(c:string)=>{const p=PRESETS.find(q=>q[0]===c);return p?(lang==="fr"?p[3]:p[2]):c;};
- const bedsideLink=(target:string,label:ReactNode)=>{
-  const q=new URLSearchParams();
-  if(uuid.test(patient))q.set("patientId",patient.toLowerCase());
-  if(uuid.test(encounter))q.set("encounterId",encounter.toLowerCase());
-  const href=q.size?`${screenPath(target)}?${q.toString()}`:screenPath(target);
-  return <Link key={target} href={href} className="button button-secondary" onClick={e=>{
-   if(!isEncounterNavigation(e)||!uuid.test(patient))return;
-   setPatientHandoff(patient);
-   if(uuid.test(encounter))setEncounterContext({patient,encounter});
-  }}>{label}</Link>;
- };
+ const bedsideLink=(target:string,label:ReactNode)=><PatientTaskLink key={target} screen={target} patient={patient} encounter={encounter} className="button button-secondary">{label}</PatientTaskLink>;
  return <section className="syn-m06" lang={lang} data-real-screen-id="M06-S01">
   <header><h1 className="page-title">{x.title}</h1>
    <OutsideShell><button type="button" className="button button-secondary" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note" className="text-helper">{x.note}</p>
+  {seeded&&<PatientContextBar idPrefix="obs" lang={lang} patient={patient} encounter={encounter} disabled={busy} lockVisit={false} onChange={next=>{void changeContext(next.patient,next.encounter);}}/>}
   {uuid.test(patient)&&<>
-   <PatientBanner name={who} allergy={allergyStatus} lang={lang}/>
    <nav className="syn-m06-actions" aria-label={x.openFor}>
     {bedsideLink("M05-S01",<><FileText aria-hidden="true"/>{x.chart}</>)}
     {bedsideLink("M09-S01",<><Pill aria-hidden="true"/>{x.mar}</>)}
@@ -308,11 +290,6 @@ export default function ObservationCapture(){
    </nav>
   </>}
   <fieldset className="syn-m06-plain" disabled={busy}>
-  <div className="syn-m06-context">
-   <PatientPicker id="obs-patient" lang={lang} value={patient} onChange={id=>{void changeContext(id,"");}}/>
-   <EncounterPicker id="obs-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>{void changeContext(patient,id);}}/>
-   {(patient||encounter)&&<div className="syn-m06-actions"><button type="button" className="button button-secondary" onClick={()=>{void changeContext("","");}}><Eraser aria-hidden="true"/>{x.clear}</button></div>}
-  </div>
   {phase==="loading"&&<StateMessage kind="loading" message={x.loading} lang={lang}/>}
   {phase==="unavailable"&&<StateMessage kind="error" message={x.unavailable} onRetry={()=>void load()} lang={lang}/>}
   {(phase==="login"||phase==="denied")&&<StateMessage kind={phase} message={x[phase]} lang={lang}/>}

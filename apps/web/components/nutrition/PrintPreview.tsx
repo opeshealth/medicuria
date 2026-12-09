@@ -1,6 +1,7 @@
 "use client";
 import {Printer,RotateCw} from "lucide-react";
 import {useEffect,useState} from "react";
+import {InFrontDisclosure} from "../dashboards/kit";
 import {call} from "../../lib/nutrition/client";
 import {fmtTime,styles,useNutrition,useStaffLabel} from "./ui";
 
@@ -47,8 +48,7 @@ export function NutritionPrintPreview({kind,id}:{kind:"orders"|"trays";id:string
  const value=(f:Field)=>f.value===null||f.value===undefined?t.notHeld
   :typeof f.value==="object"&&!Array.isArray(f.value)?Object.entries(f.value as Record<string,unknown>).map(([k,v])=>show(k,v)).filter(x=>x!=="—").join(" · ")||"—"
   :show("",f.value);
- return <details className={styles.panel} onToggle={e=>setOpen(e.currentTarget.open)}>
-  <summary><Printer aria-hidden="true"/> {t.open}</summary>
+ return <InFrontDisclosure label={t.open} icon={Printer} title={t.open} size="wide" lang={lang==="fr"?"fr":"en"} initialFocus="close" onOpenChange={setOpen}>
   {open&&!model&&!failed&&<p role="status">{t.loading}</p>}
   {failed&&<p role="alert">{t.failed} <button type="button" onClick={()=>setTurn(n=>n+1)}><RotateCw aria-hidden="true"/>{t.retry}</button></p>}
   {model&&<article aria-label={words(model.templateName)}>
@@ -58,5 +58,5 @@ export function NutritionPrintPreview({kind,id}:{kind:"orders"|"trays";id:string
    <p className={styles.hint}>{t.blockers}: {model.blockers.length}</p>
    <div className={styles.actions}><button type="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button></div>
   </article>}
- </details>;
+ </InFrontDisclosure>;
 }

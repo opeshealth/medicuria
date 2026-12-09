@@ -7,7 +7,7 @@ import type {AuditEvent,Failure,Order,Page,WorklistRow} from "../../lib/nutritio
 import {allergyCall} from "../../lib/allergies/client";
 import {enumLabel,errorKey,safetyLabel} from "../../lib/nutrition/i18n";
 import {Ban,Check,Hourglass,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
-import {FacilityDateTimeInput,facilityNowInput,isoToFacilityInput} from "../dashboards/kit";
+import {FacilityDateTimeInput,InFrontDialog,facilityNowInput,isoToFacilityInput} from "../dashboards/kit";
 import {ActionButton,M26,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient,PatientSelect,useStaffLabel,useWardPatients} from "./ui";
 
 const DIETS=["REGULAR","DIABETIC","RENAL","CARDIAC","LOW_SODIUM","HIGH_PROTEIN","CLEAR_LIQUID","FULL_LIQUID","PUREED","NIL_BY_MOUTH"];
@@ -195,7 +195,8 @@ function Inner(){
       {mode==="amend"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setMode("new");setForm(blank(form.patientRef));}}><X aria-hidden="true"/>{t("common.cancel")}</button>}
      </div>
     </form>
-    <ActionError failure={failure} onReload={()=>{detail.reload();list.reload();setFailure(null);}}/>
+    {/* While a reason dialog is open it shows the refusal itself, next to the field. */}
+    {pending===null&&<ActionError failure={failure} onReload={()=>{detail.reload();list.reload();setFailure(null);}}/>}
     {done&&<Notice>{done}</Notice>}
    </section>
 
@@ -225,12 +226,16 @@ function Inner(){
       <ActionButton icon={X} label={t("or.cancel")} tone="secondary" need={M26.cancel} onClick={()=>{setPending("cancel");setReason("");}} reason={why(["PRESCRIBED","APPROVED"])}/>
       <ActionButton icon={Ban} label={t("or.revoke")} tone="danger" need={M26.revoke} onClick={()=>{setPending("revoke");setReason("");}} reason={why(["APPROVED"])}/>
      </div>
-     {pending&&<form className={styles.formGrid+" "+styles.listBody} onSubmit={e=>{e.preventDefault();void act(pending);}}>
-      <Field id="or-reason" label={t("or.reasonPrompt")} wide><input id="or-reason" className={styles.input} autoFocus maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
-      <div className={styles.actions}>
-       <ActionButton icon={Check} label={t("or.confirm")} tone={pending==="revoke"?"danger":"primary"} need={pending==="revoke"?M26.revoke:pending==="cancel"?M26.cancel:M26.approve} onClick={()=>void act(pending)} reason={reason.trim()?null:t(errorKey("reason_required"))} busy={busy}/>
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPending(null)}><X aria-hidden="true"/>{t("common.cancel")}</button></div>
-     </form>}
+     <InFrontDialog open={pending!==null} onClose={()=>setPending(null)} title={pending==="revoke"?t("or.revoke"):t("or.cancel")} icon={pending==="revoke"?Ban:X} size="simple" lang={lang==="fr"?"fr":"en"} busy={busy}
+      patient={{name:patients.label(order.patientRef),detail:enumLabel(lang,"diet",order.dietCategory)+" · "+enumLabel(lang,"order",order.status)}}>
+      {pending&&<form className={styles.formGrid} onSubmit={e=>{e.preventDefault();void act(pending);}}>
+       <Field id="or-reason" label={t("or.reasonPrompt")} wide><input id="or-reason" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
+       <ActionError failure={failure} onReload={()=>{detail.reload();list.reload();setFailure(null);}}/>
+       <div className={styles.actions}>
+        <ActionButton icon={Check} label={t("or.confirm")} tone={pending==="revoke"?"danger":"primary"} need={pending==="revoke"?M26.revoke:pending==="cancel"?M26.cancel:M26.approve} onClick={()=>void act(pending)} reason={reason.trim()?null:t(errorKey("reason_required"))} busy={busy}/>
+        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={()=>setPending(null)}><X aria-hidden="true"/>{t("common.cancel")}</button></div>
+      </form>}
+     </InFrontDialog>
      <NutritionPrintPreview kind="orders" id={order.id}/>
      <h3>{t("or.history")}</h3>
      {history.phase==="failed"&&history.failure&&<FailureView failure={history.failure} onRetry={history.reload}/>}

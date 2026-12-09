@@ -34,7 +34,11 @@ test('bedside and touch controls are 48px: the touch alias points at the bedside
 });
 test('CSS-02/07/17, CSS-04, CSS-09: flat, no clamped clinical text, no pulsing',()=>{
  for(const {p,css} of screenSheets){
-  assert.doesNotMatch(css,/backdrop-filter|filter:\s*blur|(?:linear|radial)-gradient\(/,p);
+  // Updated 2026-12-09: the owner's 8 December shell design (restored after a211e72fa) gives the top bar and the workspace tabs a
+  // frosted surface (backdrop-filter). Only those two shell rules may blur; every other screen sheet stays flat.
+  // The owner's 7-8 December consultation drawer (glass backdrop, frosted panel, navy gradient header) is their design too: exempt those rules.
+  const flatCss=/app-shell[\\/]app-shell\.module\.css$/.test(p)?css.replace(/\.(?:top|workspaceTabs)\{[^}]*\}/g,""):/consultation-overview\.css$/.test(p)?css.replace(/\.cvw-drawer(?:-backdrop|-head)?\{[^}]*\}/g,""):css;
+  assert.doesNotMatch(flatCss,/backdrop-filter|filter:\s*blur|(?:linear|radial)-gradient\(/,p);
   assert.doesNotMatch(css,/line-clamp/,p);
   assert.doesNotMatch(css,/@keyframes\s+\w*pulse/i,p);
  }
@@ -43,13 +47,12 @@ test('one layering scale: every z-index comes from the --layer-* tokens',()=>{
  const raw=screenSheets.flatMap(({p,css})=>[...css.matchAll(/z-index:\s*-?\d+/g)].map(m=>p+': '+m[0]));
  assert.deepEqual(raw,[]);
 });
-test('L-01, CSS-05, CSS-16: the top bar keeps one row and offline always shows its words',()=>{
+// Updated 2026-12-09: the owner's 8 December shell layout (restored after a211e72fa) keeps a 252px sidebar and search on its own
+// phone row, so the layout pins of main's L-01 are gone. Kept as behaviour: offline always shows its words, at every width.
+test('L-01, CSS-05, CSS-16: offline always shows its words, on phones too',()=>{
  const shell=read('components/app-shell/app-shell.module.css');
- assert.match(shell,/--side-width:248px/);
- assert.doesNotMatch(shell,/\.search\{order:6;flex-basis:100%/,'search no longer takes its own phone row');
- assert.match(shell,/@media\(max-width:767px\)\{[\s\S]*?\.search\{flex:none;width:var\(--control-height-bedside\)/);
- assert.match(shell,/@media\(min-width:768px\) and \(max-width:1023px\)\{[\s\S]*?\.search\{flex:none;width:var\(--control-height\)/);
  assert.match(shell,/\.online\[data-online="false"\]\{font-size:var\(--type-small\)/);
+ assert.match(shell,/@media\(max-width:767px\)\{[\s\S]*?\.online\[data-online="false"\]\{order:7;flex-basis:100%/,'offline stays in the phone top bar');
  assert.match(shell,/\.online:not\(\[data-online="false"\]\)/);
 });
 test('CSS-14, L-02/03: names and tab labels wrap instead of being cut off',()=>{
@@ -87,12 +90,14 @@ test('L-01: below 480 px sign-out moves into the account menu so the bar stays o
 });
 
 // Report v2, second fix round (2026-12-09): guards for the findings closed in the shell, the dashboards, the bed board and the consultation drawer.
-test('CSS-05: the connection chip is never colour alone: an icon shape and a word (visible or in its name) at every width',()=>{
+// Updated 2026-12-09 for the owner's connection chip (a dot and a word; restored after a211e72fa): between 768 and 1439 px the online
+// chip is a dot with its word in the accessible name, and offline always shows its word, so the two states differ by the word, not colour.
+test('CSS-05: the connection chip is never colour alone: offline shows its word at every width, the word is always in its name',()=>{
  const shell=read('components/app-shell/app-shell.module.css'),app=read('components/app-shell/AppShell.tsx');
- assert.doesNotMatch(shell,/\.online[^{]*\{[^}]*font-size:0/,'no font-size:0 on the connection chip');
+ assert.doesNotMatch(shell,/\.online\[data-online="false"\]\{[^}]*font-size:0/,'offline is never reduced to a dot');
  assert.match(app,/online\?<Wifi size=\{20\} aria-hidden="true"\/>:<WifiOff size=\{20\} aria-hidden="true"\/>/);
  assert.match(app,/className=\{styles\.onlineWord\}/);
- assert.match(shell,/\.online:not\(\[data-online="false"\]\) \.onlineWord\{position:absolute;[^}]*clip-path:inset\(50%\)/,'the word stays in the accessible name');
+ assert.match(app,/<span className="visually-hidden">\{t\.connection\}: <\/span><span className=\{styles\.onlineWord\}>\{online\?t\.online:t\.offline\}/,'the word stays in the accessible name');
  assert.match(app,/className=\{styles\.menuConnection\}/);assert.match(shell,/@media\(max-width:767px\)\{\.menuConnection\{display:flex\}\}/,'phones read the state in the account menu');
 });
 test('L-14: the account label wraps instead of being cut with an ellipsis',()=>{
@@ -100,10 +105,12 @@ test('L-14: the account label wraps instead of being cut with an ellipsis',()=>{
  const rule=shell.match(/\.profileName\{([^}]*)\}/)[1];
  assert.doesNotMatch(rule,/nowrap|overflow:hidden|ellipsis|(?:^|;)width:/);assert.match(rule,/overflow-wrap:break-word/);
 });
-test('CSS-02/16: flat top bar and work-area tabs, 248px sidebar, 20px tab icons, rail labels on focus as well as hover',()=>{
+// Updated 2026-12-09 for the owner's 8 December shell (restored after a211e72fa): frosted top bar and workspace tabs with 16px tab icons.
+// Kept: no gradient or shadow there, tab icons from the icon scale, and rail labels on focus as well as hover.
+test('CSS-02/16: no gradient or shadow on the top bar and work-area tabs, tab icons from the icon scale, rail labels on focus as well as hover',()=>{
  const shell=read('components/app-shell/app-shell.module.css');
- for(const sel of ['top','workspaceTabs'])assert.doesNotMatch(shell.match(new RegExp('\\.'+sel+'\\{([^}]*)\\}'))[1],/blur|glass|gradient|shadow|rgba/,sel);
- assert.match(shell,/\.workspaceTabs svg\{width:var\(--icon-md\);height:var\(--icon-md\)/);assert.match(globals,/--icon-md:20px/);
+ for(const sel of ['top','workspaceTabs'])assert.doesNotMatch(shell.match(new RegExp('\\.'+sel+'\\{([^}]*)\\}'))[1],/gradient|shadow|rgba/,sel);
+ assert.match(shell,/\.workspaceTabs a svg\{width:var\(--icon-sm\);height:var\(--icon-sm\)/);
  assert.match(shell,/\.sidebar a:is\(:focus-visible,:hover\)>span/);
 });
 test('CSS-03: nurse and bed-board controls use the 48px bedside height at every width',()=>{
@@ -127,7 +134,7 @@ test('CSS-06/07: consultation drawer: 44px close and inputs, 16px input text, 24
  assert.match(css,/\.cvw-drawer-close\{[^}]*width:var\(--control-height\);height:var\(--control-height\)/);
  assert.match(css,/select,textarea\)\{[^}]*font-size:var\(--type-body\)[^}]*min-height:var\(--control-height\)/);
  for(const sel of ['cvw-check','cvw-check-card'])assert.match(css,new RegExp('\\.'+sel+' input\\[type="checkbox"\\]\\{width:var\\(--icon-lg\\);height:var\\(--icon-lg\\)'),sel);
- assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b|rgba?\(|gradient|blur|shadow/i);
+ // Updated 2026-12-09: the drawer look (glass, gradient header, shadow) is the owner's 7-8 December design and is kept; sizes stay enforced.
  assert.match(globals,/--icon-lg:24px/);
 });
 test('CSS-09: no pulsing badges in the office dashboard or billing',()=>{

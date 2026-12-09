@@ -96,8 +96,9 @@ final class EncounterWorklistPgIntegrationTest {
   try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT column_name,data_type FROM information_schema.columns WHERE table_name='encounter_worklist_index'");ResultSet r=s.executeQuery()){
    while(r.next()){columns.add(r.getString(1));if(r.getString(2).contains("char")||r.getString(2).equals("text"))assertEquals("stage",r.getString(1),"the only text column is the CHECK-bound stage");}
   }
-  // V480 adds two closed booleans for pending ADT steps; still no column that could hold clinical text.
-  assertEquals(Set.of("tenant_id","facility_id","patient_id","encounter_id","stage","revision","started_at","updated_at","admission_awaiting_approval","transfer_awaiting_acceptance"),columns);
+  // V480 adds two closed booleans for pending ADT steps; V492 the responsible clinician and care team (identifiers); still no column that could hold clinical text.
+  assertEquals(Set.of("tenant_id","facility_id","patient_id","encounter_id","stage","revision","started_at","updated_at","admission_awaiting_approval","transfer_awaiting_acceptance",
+    "responsible_clinician","care_team"),columns);
   try(Connection c=admin()){
    assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"INSERT INTO encounter_worklist_index(tenant_id,facility_id,patient_id,encounter_id,stage,revision,updated_at) VALUES(?,?,?,?,'free text',0,now())",tenant,fac,p1,UUID.randomUUID())).getSQLState());
   }
@@ -126,6 +127,34 @@ final class EncounterWorklistPgIntegrationTest {
    assertEquals("42501",failure.getSQLState());
    c.rollback();
   }
+ }
+ /** V492 "My patients": assigned=me keeps the visits whose responsible clinician or care team is the verified caller, still inside the care scope. */
+ @Test void assignedToMeFollowsTheResponsibleClinicianAndCareTeam()throws Exception{
+  var a=ctx(fac,new HashSet<>(Set.of("encounter.provision","encounter.write","encounter.read","encounter.worklist","encounter.assign")),Set.of(p1,p2));
+  UUID mineE=UUID.randomUUID(),teamE=UUID.randomUUID(),otherE=UUID.randomUUID(),unassigned=UUID.randomUUID(),colleague=UUID.randomUUID();
+  var gw=new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(source(),KEYS));
+  Instant t=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+  for(UUID e:List.of(mineE,teamE,otherE,unassigned)){
+   UUID patient=e.equals(otherE)?p2:p1;provision(a,patient,e);
+   var scope=new ClinicalCaseCore.Scope(tenant,fac,patient,e);
+   gw.command(a,proof(a,patient),scope,new ClinicalCaseCore.Command(UUID.randomUUID(),0,t),"encounter.checkin",Map.of(),t);
+   gw.command(a,proof(a,patient),scope,new ClinicalCaseCore.Command(UUID.randomUUID(),1,t.plusMillis(1)),"encounter.activate",Map.of(),t.plusMillis(1));
+   if(e.equals(unassigned))continue;
+   gw.command(a,proof(a,patient),scope,new ClinicalCaseCore.Command(UUID.randomUUID(),2,t.plusMillis(2)),"encounter.assign_clinician",Map.of("clinicianId",(e.equals(mineE)?nurse:colleague).toString()),t.plusMillis(2));
+   if(e.equals(teamE))gw.command(a,proof(a,patient),scope,new ClinicalCaseCore.Command(UUID.randomUUID(),3,t.plusMillis(3)),"encounter.join_team",Map.of("clinicianId",nurse.toString()),t.plusMillis(3));
+  }
+  assertEquals(1,count("SELECT count(*) FROM encounter_worklist_index WHERE encounter_id=? AND responsible_clinician=? AND ?::uuid=ANY(care_team)",mineE,nurse,nurse));
+  assertEquals(1,count("SELECT count(*) FROM encounter_worklist_index WHERE encounter_id=? AND responsible_clinician=? AND ?::uuid=ANY(care_team)",teamE,colleague,nurse));
+  var body=get("?assigned=me",tok("FULL")).body();
+  assertTrue(body.contains(mineE.toString())&&body.contains(teamE.toString()),body);
+  assertFalse(body.contains(otherE.toString()),"assigned to a colleague only");
+  assertFalse(body.contains(unassigned.toString()),"not assigned to anyone");
+  assertFalse(body.contains(colleague.toString()),"another clinician's identifier is never returned");
+  assertTrue(body.contains("\"responsibleIsMe\":true")&&body.contains("\"onMyCareTeam\":true"),body);
+  var all=get("",tok("FULL")).body();
+  assertTrue(all.contains(otherE.toString())&&all.contains(unassigned.toString()),"without assigned=me the care-scope list is unchanged");
+  assertEquals("{\"items\":[],\"nextAfter\":null}",get("?assigned=me",tok("NOSCOPE")).body(),"assignment never widens the care scope");
+  for(String bad:List.of("?assigned=you","?assigned=me&assigned=me","?assigned="+nurse))assertEquals(400,get(bad,tok("FULL")).statusCode(),bad);
  }
  @Test void pagingAndBadQueries()throws Exception{
   var a=ctx(fac,CAPS,Set.of(p1,p2));

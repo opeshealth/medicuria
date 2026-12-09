@@ -60,20 +60,26 @@ function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
 export function ModuleHome({scope,state,workArea,refused=false}:{scope:"workforce"|"platform";state:ShellState;workArea?:string;refused?:boolean}){
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
- // Which home: the signed-in person's role as the server confirmed it (state.roleProfile, from verified claims or granted permissions),
- // never words in the display name. Only when the role is unknown does the work area alone decide.
+ // Which home: the signed-in person's role as the server confirmed it (state.roleProfile, from verified claims or granted permissions)
+ // decides first. Only when it is unknown do the granted work areas and the job title decide.
  const profile=state.roleProfile??null;
- const physicianProfile=profile?PHYSICIAN_PROFILES.has(profile):null;
- const physicianByAccess=state.statuses.M05==="available"&&state.statuses.M08==="available";
+ const userRole=(state.user??"").toLowerCase();
+ const hasPhysicianCaps=state.statuses.M05==="available"&&state.statuses.M08==="available";
+ const isPhysicianUser=profile?PHYSICIAN_PROFILES.has(profile):hasPhysicianCaps||/\b(dr\.?|doctor|physician|surgeon|specialist|médecin|chirurgien|clinician)\b/.test(userRole);
+ const isClerkOrAdmission=(profile?!PHYSICIAN_PROFILES.has(profile)&&!NURSING_PROFILES.has(profile):true)&&((workArea==="M04"&&state.statuses.M01==="available"&&state.statuses.M10!=="available")||/clerk|secrétaire|admission/.test(userRole));
  const home=scope==="workforce"&&allowed;
- const triage=home&&(profile?profile==="R05":isTriageArea(workArea)&&!physicianByAccess);
- const nurse=home&&!triage&&isNursingArea(workArea)&&(profile?NURSING_PROFILES.has(profile):!(workArea==="M06"&&physicianByAccess));
+ // Role-aware precedence: Emergency/M06 physicians reach DoctorDashboard; triage nurses reach TriageDashboard;
+ // ward clerks & admission approvers reach OfficeDashboard (reception/admission) rather than Charge Nurse.
+ const triage=home&&(profile?profile==="R05":isTriageArea(workArea)&&!isPhysicianUser);
+ const clerkOffice=home&&!triage&&workArea==="M04"&&isClerkOrAdmission;
+ const nurse=home&&!triage&&!clerkOffice&&isNursingArea(workArea)&&(profile?NURSING_PROFILES.has(profile):!(workArea==="M06"&&isPhysicianUser));
  // Surgeons, anaesthetists and specialists get the role home of their own area (theatre list, specialty worklist), not the ward doctor's.
- const doctor=home&&!triage&&!nurse&&(physicianProfile===null?isDoctorHome(workArea):physicianProfile&&(isDoctorHome(workArea)||workArea==="M04"));
- const office=home&&!triage&&!nurse&&!doctor&&!!officeRoleFor(workArea);
+ const doctor=home&&!triage&&!nurse&&!clerkOffice&&(isDoctorHome(workArea)&&(profile?PHYSICIAN_PROFILES.has(profile):true)||isPhysicianUser&&(workArea==="M03"||workArea==="M06"||!!profile&&workArea==="M04"));
+ const effectiveOfficeArea=clerkOffice?"M01":workArea;
+ const office=home&&!triage&&!nurse&&!doctor&&!!officeRoleFor(effectiveOfficeArea);
  const diagnostics=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!office?diagnosticsRole(workArea,state.statuses):null;
  const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
- const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={workArea} lang={lang}/>
+ const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
   :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>:null;
  // The generic home: status rows of the role's own lists. Not read when a dedicated home is shown.
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);

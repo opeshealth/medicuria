@@ -1,0 +1,82 @@
+// The laboratory patient page (owner request 2026-12-09): one click on a queued patient opens that patient on the order's next step.
+// Run: node --test apps/web/components/lab/lab-flow.test.mjs
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {canCallPatient,handoffLabTask,labStepFor,takeLabTask} from "./lab-workflow.ts";
+
+const ME="11111111-1111-4111-8111-111111111111",OTHER="22222222-2222-4222-8222-222222222222",ORDER="33333333-3333-4333-8333-333333333333";
+const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
+
+test("the page opens on the step the order is at",()=>{
+ assert.equal(labStepFor({status:"REQUESTED"},[],ME),"accept");
+ assert.equal(labStepFor({status:"ACCEPTED"},[],ME),"collect");
+ assert.equal(labStepFor({status:"RECOLLECT_REQUIRED"},[],ME),"collect");
+ assert.equal(labStepFor({status:"RECEIVED"},[],ME),"enter");
+ assert.equal(labStepFor({status:"PROCESSED"},[],ME),"enter","no entered value left: back to entry");
+ assert.equal(labStepFor({status:"VERIFIED"},[],ME),"release");
+ assert.equal(labStepFor({status:"CANCELLED"},[],ME),"closed");
+ assert.equal(labStepFor(null,[],ME),"closed");
+});
+
+test("the collector waits for a second person's receipt; anyone else receives",()=>{
+ const collected=me=>({status:"COLLECTED",specimens:[{status:"COLLECTED",collectedByMe:me},{status:"REJECTED"}]});
+ assert.equal(labStepFor(collected(true),[],ME),"awaitReceipt");
+ assert.equal(labStepFor(collected(false),[],ME),"receive");
+ assert.equal(labStepFor({status:"COLLECTED",specimens:[{status:"COLLECTED"}]},[],ME),"receive","unknown collector: the service decides");
+});
+
+test("the person who entered the results waits for another verifier",()=>{
+ const order={status:"PROCESSED"};
+ assert.equal(labStepFor(order,[{status:"ENTERED",enteredBy:ME},{status:"VERIFIED",enteredBy:OTHER}],ME),"awaitVerify");
+ assert.equal(labStepFor(order,[{status:"ENTERED",enteredBy:ME.toUpperCase()}],ME),"awaitVerify","ids compare without case");
+ assert.equal(labStepFor(order,[{status:"ENTERED",enteredBy:ME},{status:"ENTERED",enteredBy:OTHER}],ME),"verify");
+ assert.equal(labStepFor(order,[{status:"ENTERED",enteredBy:OTHER}],ME),"verify");
+ assert.equal(labStepFor(order,[{status:"ENTERED",enteredBy:ME}],null),"verify","signed-in staff unknown: the service decides");
+});
+
+test("a patient is called only while a sample is awaited and only when the service records calls",()=>{
+ assert.equal(canCallPatient({status:"ACCEPTED",lastCalledAt:null}),true);
+ assert.equal(canCallPatient({status:"RECOLLECT_REQUIRED",lastCalledAt:"2026-12-09T08:00:00Z"}),true);
+ assert.equal(canCallPatient({status:"COLLECTED",lastCalledAt:null}),false);
+ assert.equal(canCallPatient({status:"ACCEPTED"}),false,"an older service without calls: no button");
+});
+
+test("the order travels in memory, once, and only as a record id",()=>{
+ assert.equal(handoffLabTask("M11-S03",{order:"not-an-id"}),false);
+ assert.equal(takeLabTask("M11-S03"),null);
+ assert.equal(handoffLabTask("M11-S03",{order:ORDER.toUpperCase()},1000),true);
+ assert.equal(takeLabTask("M11-S06",1000),null,"another screen does not take it");
+ assert.deepEqual(takeLabTask("M11-S03",1000),{order:ORDER});
+ assert.equal(takeLabTask("M11-S03",1000),null,"read once");
+ handoffLabTask("M11-S03",{order:ORDER},1000);
+ assert.equal(takeLabTask("M11-S03",1000+120001),null,"expires");
+});
+
+test("no patient or order identifier is put in an address by the laboratory screens",()=>{
+ for(const f of ["./LabPatientTask.tsx","./LabSpecimenSteps.tsx","./LabWorkbench.tsx","./lab-kit.tsx"]){
+  const src=read(f);
+  assert.doesNotMatch(src,/[?&](order|orderId|specimen|patientId|encounterId)=/,f);
+  assert.doesNotMatch(src,/sessionStorage|localStorage/,f);
+ }
+ // the report screen still honours an older ?order= link once, then removes it from the address
+ const results=read("./LabResultSteps.tsx");
+ assert.match(results,/query\.delete\("order"\)/);
+});
+
+test("the sample type is the order's own, confirmed, never chosen from a built-in list",()=>{
+ const steps=read("./LabSpecimenSteps.tsx");
+ assert.match(steps,/const sampleType=plainCode\(s\(chosen\?\.specimenTypeCode\),lang\)/,"read from the specimen row of the order");
+ assert.match(steps,/if\(!typeOk\)found\.type=t\.needSampleType/,"collection refused until the type is confirmed");
+ assert.doesNotMatch(steps,/<select[^>]*lc-type|SPECIMEN_TYPES|WHOLE_BLOOD|SERUM/,"no sample type list");
+ assert.doesNotMatch(steps,/specimenTypeCode\s*:/,"the type is never sent: the service keeps the ordered type");
+});
+
+test("no dead end: the collector and the enterer are not sent to a step the service refuses them",()=>{
+ const steps=read("./LabSpecimenSteps.tsx");
+ assert.match(steps,/x\.collectedByMe===true\)[\s\S]{0,200}awaitReceiptTitle/,"collector sees who must receive");
+ assert.match(steps,/&&!selfEntered\?<TaskLink screen="M11-S07"/,"no verify link for one's own results");
+ const page=read("./LabPatientTask.tsx");
+ for(const step of ["collect","awaitReceipt","receive","enter","awaitVerify","verify","release","accept"])assert.match(page,new RegExp('"'+step+'"'),step);
+ assert.match(page,/"orders\/"\+s\(order\.orderId\)\+"\/call",\{callOutcome/,"the call goes to the laboratory service");
+});

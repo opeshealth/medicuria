@@ -38,11 +38,13 @@ test("the laboratory BFF allows exactly the documented routes", () => {
   assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED"));
  }
  assert.equal(gets,20);
- assert.equal(posts,24);
+ assert.equal(posts,25);
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);
  }
  assert.ok(!lab.policy("POST","critical/"+ID+"/timeout")&&!lab.policy("GET","critical/"+ID+"/timeout"),"no route closes a critical result by time");
+ // patient call (V483): POST only, an order id only, no other verb on the order
+ assert.ok(lab.policy("POST","orders/"+ID+"/call")&&!lab.policy("GET","orders/"+ID+"/call")&&!lab.policy("POST","orders/not-a-uuid/call")&&!lab.policy("POST","orders/"+ID+"/recall"));
  assert.ok(!lab.policy("GET","orders/"+ID+"/accept")&&!lab.policy("POST","worklist")&&!lab.policy("POST","orders/"+ID+"/results"));
  assert.ok(lab.validSegments(["orders",ID,"accept"])&&!lab.validSegments([])&&!lab.validSegments(["..",ID])&&!lab.validSegments(["a","b","c","d","e"])&&!lab.validSegments(["a b"]));
  assert.equal(lab.scopedQuery("GET",new URLSearchParams("x=1")),null);

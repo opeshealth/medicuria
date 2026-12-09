@@ -7,7 +7,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS,fill,isRelease,printKinds,printSrc,reason,uncertainOutcome,validPurpose} from "../../lib/m31/document-print";
 import type {ArchiveDetail,Locale,PrintBody,PrintKind,PrintRelease} from "../../lib/m31/document-print";
-import {Field,FormSection} from "../dashboards/kit";
+import {Field,FormSection,InFrontDialog} from "../dashboards/kit";
 
 type Call=<T>(path:string,init?:{method:"POST";body:unknown})=>Promise<T>;
 type Props={call:Call;itemId:string;locale:Locale;onChanged:()=>void;attempts:Map<string,PrintBody>};
@@ -105,13 +105,12 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
      <input name="printPurpose" type="text" required aria-required="true" maxLength={2048} autoComplete="off" value={purpose} onChange={e=>setPurpose(e.target.value)} disabled={busy||confirming}/></Field>
    </FormSection>
    {!confirming&&<button type="submit" className={styles.opsPrimary} disabled={busy||!validPurpose(purpose)}><Printer aria-hidden="true"/>{t.action}</button>}
-   {confirming&&<div role="alertdialog" aria-labelledby="m31-print-confirm-title" aria-describedby="m31-print-confirm-body">
-    <strong id="m31-print-confirm-title">{t.confirmTitle}</strong>
-    <p id="m31-print-confirm-body">{fill(t.confirmBody,{v:String(detail.documentVersion),lang:detail.language==="fr"?"français":"English",kind:t[kind]})}</p>
-    <button type="button" ref={confirmRef} disabled={busy} onClick={()=>send({documentVersion:detail.documentVersion!,expectedVersion:detail.itemVersion,
-     printPurpose:purpose.trim(),printKind:kind,commandId:uuidV4()})}><Check aria-hidden="true"/>{busy?t.busy:t.confirm}</button>{" "}
-    <button type="button" disabled={busy} onClick={()=>setConfirming(false)}><X aria-hidden="true"/>{t.cancel}</button>
-   </div>}
+   <InFrontDialog open={confirming} onClose={()=>setConfirming(false)} title={t.confirmTitle} icon={Printer} size="simple" lang={locale==="fr"?"fr":"en"} busy={busy} initialFocus={confirmRef}
+    footer={<><button type="button" className="button-secondary" disabled={busy} onClick={()=>setConfirming(false)}><X aria-hidden="true"/>{t.cancel}</button>
+     <button type="button" ref={confirmRef} className="button-primary" disabled={busy} onClick={()=>send({documentVersion:detail.documentVersion!,expectedVersion:detail.itemVersion,
+      printPurpose:purpose.trim(),printKind:kind,commandId:uuidV4()})}><Check aria-hidden="true"/>{busy?t.busy:t.confirm}</button></>}>
+    <p>{fill(t.confirmBody,{v:String(detail.documentVersion),lang:detail.language==="fr"?"français":"English",kind:t[kind]})}</p>
+   </InFrontDialog>
   </form>}
   {release&&<div>
    <iframe key={release.printId} ref={frame} title={t.frame} src={printSrc(release.itemId,release.printId)} sandbox="allow-same-origin allow-modals" onLoad={openPrint} className={styles.opsScreenOnly}

@@ -28,6 +28,10 @@ test("attribute body uses only active governed codes and invents nothing", () =>
  assert.deepEqual(a.attributeBody(f({kind:"IDENTIFIER",code:"SYN.ID",issuer:" I ",value:" v "}),codes,"c"),{commandId:"c",kind:"IDENTIFIER",code:"SYN.ID",issuer:"I",value:"v"});
  assert.deepEqual(a.attributeBody(f({kind:"CONTACT",code:"syn.use",value:"v"}),codes,"c"),{commandId:"c",kind:"CONTACT",code:"syn.use",value:"v"});
  assert.deepEqual(a.attributeBody(f({kind:"ALIAS",value:"n"}),[],"c"),{commandId:"c",kind:"ALIAS",value:"n"});
+ // V489: occupation is free text like an alias, without a governed code.
+ assert.deepEqual(a.attributeBody(f({kind:"OCCUPATION",value:" Teacher "}),codes,"c"),{commandId:"c",kind:"OCCUPATION",value:"Teacher"});
+ assert.equal(a.attributeBody(f({kind:"OCCUPATION",value:"  "}),[],"c"),null);
+ assert.ok(a.ATTRIBUTE_KINDS.includes("OCCUPATION"));
  assert.equal(a.attributeBody(f({kind:"ADDRESS"}),[],"c"),null);
  assert.deepEqual(a.attributeBody(f({kind:"ADDRESS",locality:"L"}),[],"c"),{commandId:"c",kind:"ADDRESS",locality:"L"});
  assert.deepEqual(a.activeCodes(codes,"ALIAS"),[]);

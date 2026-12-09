@@ -445,7 +445,7 @@
   "/api/v1/clinical/lab/orders/{id}": {
    "get": {
     "operationId": "getLabOrder",
-    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id",
+    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1368,6 +1368,92 @@
          "commandId"
         ],
         "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/orders/{id}/call": {
+   "post": {
+    "operationId": "callLabPatient",
+    "summary": "Record a call of the patient to the collection point (CALLED or NO_ANSWER) while a specimen is awaited; never moves the order. The order reads give lastCalledAt, lastCallOutcome and lastCalledByName (registered name, never a staff id)",
+    "x-required-capability": "lab:specimen",
+    "x-outbox-events": [
+     "lab.patient.called"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or stale_version: the row changed since the caller read the given expectedVersion"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "callOutcome",
+         "commandId"
+        ],
+        "properties": {
+         "callOutcome": {
+          "type": "string",
+          "enum": [
+           "CALLED",
+           "NO_ANSWER"
+          ]
+         },
          "commandId": {
           "type": "string",
           "format": "uuid"

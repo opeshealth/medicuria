@@ -135,6 +135,8 @@
 .opsOrderBtns{display:inline-flex;gap:6px;margin-inline-start:8px;vertical-align:middle}
 .opsOrderBtns button{min-height:var(--control-height);min-width:var(--control-height);padding:4px 8px;border:1px solid var(--control-border);border-radius:6px;background:#fff;color:var(--navy);display:inline-flex;align-items:center;justify-content:center}
 .opsOrderBtns button>svg{margin-inline-end:0}
+/* Owner's 36 px order buttons on desktop; 44 px touch targets on touch screens (merged from main). */
+@media (pointer:coarse){.opsOrderBtns button{min-height:var(--control-height);min-width:var(--control-height)}}
 .opsRecordFilterBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 .opsRecordFilterBar input[type="search"]{flex:1 1 180px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--control-border);border-radius:8px;background:#fff;color:var(--text);font-size:var(--type-body)}
 .opsExportBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--control-border);border-radius:8px;background:#fff;color:var(--navy);font-weight:650;font-size:var(--type-helper)}

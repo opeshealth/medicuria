@@ -1,9 +1,9 @@
 "use client";
-import {ArrowRight,RefreshCw,Save,Send} from "lucide-react";
+import {ArrowRight,FilePlus2,RefreshCw,Save,Send} from "lucide-react";
 import {useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
-import {StateMessage} from "../dashboards/kit";
+import {InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {FIN_PAGES,type FinSlug} from "../../lib/programmes/pages";
 import {Decide,Loaded,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 import {CodeLists,OwnerReadings,OwnerScreens,Unavailable} from "./CareWorkspace";
@@ -81,11 +81,11 @@ function CostCentres({c}:{c:Ctx}){
 function Snapshot({c,centre,after}:{c:Ctx;centre:string;after:()=>void}){
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,after);
  const field=(k:string,label:string,type="text")=><Text key={k} id={"sn-"+k+centre} label={c.w(label)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type} area={k==="sources"||k==="reason"}/>;
- return <details><summary>{c.w("newDraft")}</summary><div className={styles.formGrid}>
+ return <InFrontDisclosure label={c.w("newDraft")} icon={FilePlus2} title={c.w("newDraft")} lang={c.lang} busy={cmd.busy} saved={cmd.ok}><div className={styles.formGrid}>
   {field("start","periodStart","date")}{field("end","periodEnd","date")}{field("cur","currency")}{field("direct","direct","number")}{field("allocated","allocated","number")}
   {field("basis","basis")}{field("approval","financeApproval")}{field("sources","sources")}{field("reason","reason")}</div>
   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("fin/cost-snapshots",{costCentreId:centre,periodStart:f.start,periodEnd:f.end,currency:f.cur,
-   directMinor:Number(f.direct),allocatedMinor:Number(f.allocated),allocationBasis:f.basis,financeApprovalRef:f.approval,sourceRefs:lines(f.sources??""),reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>;
+   directMinor:Number(f.direct),allocatedMinor:Number(f.allocated),allocationBasis:f.basis,financeApprovalRef:f.approval,sourceRefs:lines(f.sources??""),reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</InFrontDisclosure>;
 }
 
 

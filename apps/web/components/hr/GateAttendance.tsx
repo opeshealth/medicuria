@@ -1,5 +1,6 @@
 "use client";
-import {LogIn,LogOut,RotateCw,X} from "lucide-react";
+import {LogIn,LogOut,RotateCw,ScanLine,X} from "lucide-react";
+import {InFrontDisclosure} from "../dashboards/kit";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
@@ -28,7 +29,8 @@ type Direction="IN"|"OUT";
 type Pending={scan:string;direction:Direction;key:string;proof?:string};
 type Receipt={visitId:string;at:string;direction:Direction;gate:string;commandId:string;staffNumber:string};
 
-export function GateAttendance({lang,kind="BADGE",next,onRecorded}:{lang:Lang;kind?:ScanType;next?:Direction;onRecorded?:()=>void}){
+/** Opens in front of the page. embedded: already inside another dialog (My workday), so it renders in place instead of stacking a second one. */
+export function GateAttendance({lang,kind="BADGE",next,onRecorded,embedded=false}:{lang:Lang;kind?:ScanType;next?:Direction;onRecorded?:()=>void;embedded?:boolean}){
  useFacilityProfile();
  const t=labels[lang];
  const [camera,setCamera]=useState<Direction|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
@@ -73,14 +75,15 @@ export function GateAttendance({lang,kind="BADGE",next,onRecorded}:{lang:Lang;ki
   void submit({scan:value,direction:camera,key:newKey()});
  }
  function start(direction:Direction){setMessage("");setCamera(direction);}
- return <details className={styles.gatePanel} onToggle={e=>{if(!e.currentTarget.open)setCamera(null);}}>
-  <summary>{kind==="GATE"?t.self:t.badge}</summary><p>{kind==="GATE"?t.gateHint:t.badgeHint}</p>
+ const title=kind==="GATE"?t.self:t.badge;
+ const body=<><p>{kind==="GATE"?t.gateHint:t.badgeHint}</p>
   <div className={styles.actions}>
    {camera?<button type="button" className="button-secondary" onClick={()=>setCamera(null)}><X aria-hidden="true" className="icon-md"/>{t.cancel}</button>:
     pending.current?<button type="button" className="button-secondary" disabled={busy} onClick={()=>pending.current&&void submit(pending.current)}><RotateCw aria-hidden="true" className="icon-md"/>{t.retry}</button>:
     (next?[next]:["IN","OUT"] as Direction[]).map(dir=><button key={dir} type="button" className="button-secondary" disabled={busy} onClick={()=>start(dir)}>{dir==="IN"?<LogIn aria-hidden="true" className="icon-md"/>:<LogOut aria-hidden="true" className="icon-md"/>}{t[dir]}</button>)}
   </div>
   {camera&&<QrCamera label={t.camera} onRead={read} onError={()=>{setCamera(null);setMessage(t.cameraError);}}/>}
-  <p role="status">{message}</p>
- </details>;
+  <p role="status">{message}</p></>;
+ if(embedded)return <section className={styles.gatePanel} aria-label={title}><h3>{title}</h3>{body}</section>;
+ return <InFrontDisclosure label={title} icon={ScanLine} title={title} lang={lang} busy={busy} initialFocus="close" onOpenChange={open=>{if(!open)setCamera(null);}}>{body}</InFrontDisclosure>;
 }

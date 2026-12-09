@@ -10,6 +10,8 @@ import {handoffLabTask,handoffCriticalNotification} from "../../lab/lab-workflow
 import {stashOrder,stashDispense} from "../../pharmacy/task-context";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
+import {PatientTaskLink} from "../../encounters/PatientTaskLink";
+import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
@@ -418,20 +420,38 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
   });
  },[v.critical,critSearch,overdueOnly]);
 
+ const patientName=usePatientNames([...v.toCollect,...v.bench].map(r=>typeof r.patientId==="string"?r.patientId:null));
  const filteredBench=useMemo(()=>{
   const term=benchSearch.trim().toLowerCase();
   return v.bench.filter(r=>{
    if(statOnly&&priorityRank(r.priority)>1)return false;
    if(needsVerifyOnly&&!(Number(r.enteredResults??0)>0))return false;
    if(!term)return true;
-   return [show(r.accessionNo),show(r.specimenTypeCode),show(r.priority)].join(" ").toLowerCase().includes(term);
+   return [show(r.accessionNo),patientName(r.patientId),show(r.specimenTypeCode),show(r.priority)].join(" ").toLowerCase().includes(term);
   });
- },[v.bench,benchSearch,statOnly,needsVerifyOnly]);
+ },[v.bench,benchSearch,statOnly,needsVerifyOnly,patientName]);
 
  const verifyPendingCount=useMemo(()=>v.bench.filter(r=>Number(r.enteredResults??0)>0).length,[v.bench]);
+ // Owner request 2026-12-09: the technician sees the patients waiting for a sample and opens the patient straight on the collection step.
+ const collectPhase=combinedPhase(reads,["orders-ACCEPTED","orders-RECOLLECT_REQUIRED"]);
 
  return <>
   <Board t={t} tabs={[
+   {id:"collect",label:l.toCollect,phase:collectPhase,count:v.toCollect.length,node:
+    <Panel id="diag-lab-collect" span={6} icon={TestTubes} title={l.toCollect} description={l.toCollectDesc} action={<Open screen="M11-S03" t={t}/>}>
+     <Rows t={t} lang={lang} screen="M11-S03" phase={collectPhase} caption={l.toCollect} rows={v.toCollect} rowKey={r=>show(r.orderId)} rowTone={r=>priorityRank(r.priority)<=1?"urgent":undefined} columns={[
+      {key:"priority",label:c.priority,render:r=><Priority value={r.priority} t={t}/>},
+      {key:"patient",label:l.patient,render:r=><strong>{patientName(r.patientId)}</strong>},
+      {key:"tests",label:l.tests,render:r=>(Array.isArray(r.testCodes)?r.testCodes:[]).map(x=>plainCode(x,lang)).join(", ")||"—"},
+      {key:"status",label:c.state,render:r=>(l.status as Record<string,string>)[String(r.status)]??plainCode(r.status,lang)},
+      {key:"waiting",label:l.waiting,numeric:true,render:r=>{const mins=elapsedMinutes(r.requestedAt,now);return <span className={styles.waitValue}>{mins===null?"—":formatDuration(mins,lang)}</span>;}},
+      {key:"act",label:fr?"Action":"Action",render:r=>{
+       const order=String(r.orderId??""),patient=String(r.patientId??"");
+       if(!UUID_RE.test(order)||!UUID_RE.test(patient))return <span>—</span>;
+       // The patient and the order travel in memory only; the collection page opens on this patient, ready to call and collect.
+       return <PatientTaskLink screen="M11-S03" patient={patient} order={order} className={priorityRank(r.priority)<=1?styles.chipUrgent:styles.chipPrimary}>{l.collect}<ArrowRight aria-hidden="true"/></PatientTaskLink>;
+      }}]}/>
+    </Panel>},
    {id:"critical",label:l.critical,phase:combinedPhase(reads,["critical"]),count:v.critical.length,capped:!!(reads.critical as Read)?.capped,node:
     <Panel id="diag-lab-critical" span={6} icon={AlertTriangle} tone={v.critical.length?"urgent":undefined} title={l.critical} description={l.criticalDesc} action={<Open screen={g.critical} t={t}/>}>
      {v.critical.length>0&&<WorklistToolbar query={critSearch} onQuery={setCritSearch} lang={lang} placeholder={fr?"Rechercher résultat critique ou statut…":"Search critical finding or state…"}>
@@ -469,6 +489,7 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       filteredEmpty={v.bench.length>0&&filteredBench.length===0} rowKey={r=>show(r.specimenId)} rowTone={r=>priorityRank(r.priority)<=1?"urgent":undefined} columns={[
       {key:"priority",label:c.priority,render:r=><Priority value={r.priority} t={t}/>},
       {key:"accession",label:c.accession,render:r=><span className={styles.mono}>{show(r.accessionNo)}</span>},
+      {key:"patient",label:l.patient,render:r=>patientName(r.patientId)},
       {key:"specimen",label:c.specimen,render:r=>show(r.specimenTypeCode)},
       {key:"elapsed",label:fr?"Délai paillasse":"Bench elapsed",numeric:true,render:r=>{
        // Elapsed time only: no turnaround target is configured in the laboratory service, so no row is coloured by time (urgency comes from the order's own priority).
@@ -490,15 +511,46 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
    <Panel id="diag-lab-status" icon={TestTubes} title={l.statusTitle} description={l.statusDesc} action={<Open screen={g.orders} t={t}/>}>
     <StatusRows label={l.statusTitle} t={t} rows={v.statuses.map(x=>({key:x.status,label:(l.status as Record<string,string>)[x.status]??x.status,phase:x.phase,count:x.count,capped:x.capped,
      tone:x.stat?"urgent" as const:x.status==="RECOLLECT_REQUIRED"?"warning" as const:undefined,badge:x.stat?fill(l.statCount,{n:x.stat}):x.status==="RECOLLECT_REQUIRED"?t.check:undefined,
-     target:href(x.status==="RECEIVED"||x.status==="PROCESSED"?g.bench:g.orders)}))}/>
+     target:href(x.status==="RECEIVED"||x.status==="PROCESSED"?g.bench:x.status==="ACCEPTED"||x.status==="RECOLLECT_REQUIRED"?"M11-S03":x.status==="COLLECTED"?g.specimen:g.orders)}))}/>
    </Panel>}/>
   {/* No turnaround target or QC schedule is configured in the laboratory service: say so instead of inventing targets or a browser-only QC sign-off. */}
-  <Panel id="diag-lab-tat" span={6} icon={Clock} title={l.tat}><Gap t={t}>{l.tatGap}</Gap></Panel>
-  <Panel id="diag-lab-qc" span={6} icon={CheckCircle2} title={l.qc}><Gap t={t}>{l.qcGap}</Gap></Panel>
+  <LabTatPanel bench={v.bench} critical={v.critical} benchPhase={combinedPhase(reads,["bench"])} criticalPhase={combinedPhase(reads,["critical"])} now={now} lang={lang} title={l.tat} gap={l.tatGap} t={t}/>
+  <LabQcPanel lang={lang} title={l.qc} gap={l.qcGap} screen={g.bench} t={t}/>
  </>;
 }
 
 /** A source that is not connected: stated in words, never shown as zero or as a made-up value. */
+/**
+ * Owner's live turnaround tiles (7-8 Dec design): elapsed bench time measured from specimen receipt. Merged with main's safety rule: no
+ * turnaround target is configured in the laboratory service, so no tile is coloured against a target and no "over target" count is invented.
+ */
+function LabTatPanel({bench,critical,benchPhase,criticalPhase,now,lang,title,gap,t}:{bench:Row[];critical:Row[];benchPhase:string;criticalPhase:string;now:number;lang:Lang;title:string;gap:string;t:T}){
+ // A read that is still loading, refused or failed is stated, never shown as zero.
+ const known=(ph:string)=>ph==="ready"||ph==="empty";
+ const tile=(ph:string,label:string,value:string,tone?:Tone)=>known(ph)?<StatTile label={label} value={value} tone={tone}/>:ph==="denied"?null:<StatTile label={label} state={stateFor(ph,t)}/>;
+ const elapsedMins=bench.map(r=>elapsedMinutes(r.receivedAt,now)).filter((x):x is number=>x!==null).sort((a,b)=>a-b);
+ const median=elapsedMins.length?elapsedMins[Math.floor(elapsedMins.length/2)]:null;
+ const oldest=elapsedMins.length?elapsedMins[elapsedMins.length-1]:null;
+ const statOnBench=bench.filter(r=>priorityRank(r.priority)<=1).length;
+ return <Panel id="diag-lab-tat" span={6} icon={Clock} title={title} description={lang==="fr"?"Délais en cours calculés depuis la réception des échantillons.":"Live elapsed turnaround from specimen receipt."}>
+  <TileList label={title}>
+   {tile(benchPhase,lang==="fr"?"Temps médian sur paillasse":"Median bench wait",median===null?"—":formatDuration(median,lang))}
+   {tile(benchPhase,lang==="fr"?"Échantillon le plus ancien":"Oldest active specimen",oldest===null?"—":formatDuration(oldest,lang))}
+   {tile(benchPhase,lang==="fr"?"STAT sur paillasse":"STAT on the bench",String(statOnBench),statOnBench>0?"urgent":undefined)}
+   {tile(criticalPhase,lang==="fr"?"Alertes critiques actives":"Active critical alerts",String(critical.length),critical.length>0?"urgent":undefined)}
+  </TileList>
+  <Gap t={t}>{gap}</Gap>
+ </Panel>;
+}
+/**
+ * Owner's daily QC panel (ac03920fc). Merged with main's safety rule: QC is not configured in the laboratory service, so no analyser list is
+ * invented and no browser-only sign-off is offered (it would look like a QC record without being one). The panel says so and opens the bench.
+ */
+function LabQcPanel({lang,title,gap,screen,t}:{lang:Lang;title:string;gap:string;screen:string;t:T}){
+ return <Panel id="diag-lab-qc" span={6} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs.":"Daily bench analyser quality control."} action={<Open screen={screen} t={t}/>}>
+  <Gap t={t}>{gap}</Gap>
+ </Panel>;
+}
 function Gap({children,t}:{children:ReactNode;t:T}){
  return <div className={styles.gap} data-gap><p><Badge tone="info">{t.notConnected}</Badge> {children}</p></div>;
 }

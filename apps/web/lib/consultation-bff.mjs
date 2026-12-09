@@ -10,8 +10,11 @@ const REFUSALS=["code_in_use","command_id_reused","conflict","stale_revision","s
 const privacyHeaders={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const TOKEN=/^token=[A-Za-z0-9_-]{43}$/;
 
-function upstream(method,segments,query){
+/** The fixed route table: a browser path to the one clinical-core path it may reach, or null. Exported for the route test. */
+export function upstream(method,segments,query){
  const [area,a,b,...rest]=segments;
+ // What triage recorded for a visit opened from a list (no queue entry in hand). Read only, no query.
+ if(area==="queue"&&a==="encounter")return method==="GET"&&!query&&rest.length===1&&rest[0]==="triage"&&validUuid(b)&&b===b.toLowerCase()?"/api/v1/triage/consultation-queue/encounter/"+b+"/triage":null;
  if(rest.length)return null;
  if(area==="points"){
   const base="/api/v1/triage/consultation-points";
@@ -25,6 +28,8 @@ function upstream(method,segments,query){
   if(a===undefined)return base;
   if(!validUuid(a))return null;
   if(b===undefined)return base+"/"+a;
+  // The room or door patients are called to (V490): a point setting kept by the calling service.
+  if(b==="door")return a===a.toLowerCase()?"/api/v1/triage/queue-calls/points/"+a+"/door":null;
   return ["staff","staff-removal","qr-token"].includes(b)?base+"/"+a+"/"+b:null;
  }
  if(area!=="queue")return null;

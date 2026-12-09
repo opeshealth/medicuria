@@ -4,7 +4,7 @@ import {billingTabPath,billingTabForHref,screenLabel} from "../../lib/app-shell/
 import {OutsideShell,useSidebarRoutes} from "../app-shell/ShellControls";
 import {usePathname} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {ArrowRight,Banknote,BedDouble,BellRing,BookOpen,Clock,FilePlus,FileText,Inbox,QrCode,Receipt,Settings,Undo2,Wallet,X} from "lucide-react";
+import {ArrowRight,Banknote,BedDouble,BellRing,BookOpen,Clock,FilePlus,FileText,Inbox,Landmark,QrCode,Receipt,Settings,Undo2,Wallet,X} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {call} from "../../lib/m19/client";
 import {BillingFlow,Frame,styles,useBilling} from "./ui";
@@ -14,11 +14,13 @@ import {PatientFoliosScreen} from "./PatientFoliosScreen";
 import {LedgerScreen} from "./LedgerScreen";
 import {VerifyPanel} from "./VerifyPanel";
 import {ApprovalsScreen} from "./ApprovalsScreen";
+import {ExpensesReconciliationScreen} from "./ExpensesReconciliationScreen";
 
-// Expenses and bank reconciliation have no service behind them (no expense or reconciliation records exist in billing), so they are not offered.
-const TABS=["S01","folios","S02","S03","S04","S05","S06","S07","approvals","ledger","verify","setup"] as const;
+// Expenses and bank reconciliation (the owner's design) are offered; billing has no expense or reconciliation routes yet, so the page
+// shows the service's refusal until those routes exist (see AWAITING_SERVER_ROUTES in lib/m19/proxy-policy.ts).
+const TABS=["S01","folios","S02","S03","S04","S05","S06","S07","approvals","ledger","expenses","verify","setup"] as const;
 export type Tab=(typeof TABS)[number];
-const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,folios:BedDouble,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,approvals:Inbox,ledger:BookOpen,verify:QrCode,setup:Settings};
+const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,folios:BedDouble,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,approvals:Inbox,ledger:BookOpen,expenses:Landmark,verify:QrCode,setup:Settings};
 /**
  * Which billing permissions make a page useful. A page is offered when the person holds at least one of them; the service still
  * checks every action. "verify" needs only read access. When the permissions cannot be read, every page is offered (fail-open for
@@ -35,6 +37,7 @@ const TAB_NEEDS:Record<Tab,readonly string[]>={
  S07:["m19:cashier","m19:shift_approve","m19:print"],
  approvals:["m19:config_approve","m19:discount_approve","m19:refund_approve","m19:shift_approve","m19:coverage_approve","m19:issue","m19:dispute_resolve"],
  ledger:["m19:post","m19:config","m19:config_approve","m19:shift_approve"],
+ expenses:["m19:post","m19:config","m19:config_approve","m19:shift_approve"],
  verify:["m19:read"],
  setup:["m19:config","m19:config_approve"]
 };
@@ -177,7 +180,7 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
  },[embed]);
  const can=useCallback((p:string)=>perms===null||perms.includes(p),[perms]);
  const flow=useMemo(()=>({carry,go:(x:string,next:Carry={})=>{if(TABS.includes(x as Tab))show(x as Tab,next);},queueTotal,newQueueIds,ackQueueAlerts,refreshQueue,can}),[carry,show,queueTotal,newQueueIds,ackQueueAlerts,refreshQueue,can]);
- const isVirtualTab=tab==="setup"||tab==="folios"||tab==="ledger"||tab==="verify"||tab==="approvals";
+ const isVirtualTab=tab==="setup"||tab==="folios"||tab==="ledger"||tab==="verify"||tab==="approvals"||tab==="expenses";
  // Pages the role menu already lists are not repeated here; the strip only offers the ones the menu does not have, and only the
  // pages this person's billing permissions make useful (the open page always stays).
  const strip=TABS.filter(x=>x===tab||(!sidebar.includes(tabPath(x))&&tabAllowed(x,perms)));
@@ -193,7 +196,7 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
    <OutsideShell><LanguageChoice/></OutsideShell>
   </header>
   {strip.length>1&&<div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
-   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="folios"||x==="ledger"||x==="verify"||x==="approvals";const screenIdAttr=!embed&&!isVirtual&&(tab===x||(isVirtualTab&&x==="S01"))?"M19-"+x:undefined;return <button key={x} data-screen-id={screenIdAttr} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
+   {strip.map((x,i)=>{const Icon=TAB_ICON[x];const isVirtual=x==="setup"||x==="folios"||x==="ledger"||x==="verify"||x==="approvals"||x==="expenses";const screenIdAttr=!embed&&!isVirtual&&(tab===x||(isVirtualTab&&x==="S01"))?"M19-"+x:undefined;return <button key={x} data-screen-id={screenIdAttr} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
     onClick={()=>show(x,{})} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/>{t("tab."+x)}
     {x==="folios"&&unclearedFolioCount>0&&<span className={styles.tabBadge}>{unclearedFolioCount}</span>}
     {x==="S04"&&(newQueueIds.length>0
@@ -216,7 +219,7 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
   </div>}
   <div id="m19-panel" className={styles.stack} role={strip.length>1?"tabpanel":undefined} aria-labelledby="m19-title">
    {tab==="S01"&&<S01/>}{tab==="folios"&&<PatientFoliosScreen/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<S04/>}
-   {tab==="S05"&&<S05/>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="approvals"&&<ApprovalsScreen/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="verify"&&<VerifyPanel/>}{tab==="setup"&&<Setup/>}
+   {tab==="S05"&&<S05/>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="approvals"&&<ApprovalsScreen/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="expenses"&&<ExpensesReconciliationScreen/>}{tab==="verify"&&<VerifyPanel/>}{tab==="setup"&&<Setup/>}
   </div>
  </BillingFlow.Provider>;
 }
