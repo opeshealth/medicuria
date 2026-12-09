@@ -11,8 +11,15 @@ import java.util.*;
 /** One source audit row expressed as the M34 ingest envelope. Holds identifiers and digests, never the row content. */
 public final class Evidence {
  private Evidence(){}
- public record Scope(UUID cell,UUID facility){
-  public Scope{Objects.requireNonNull(cell);Objects.requireNonNull(facility);}
+ /**
+  * One facility the relay serves. Streams and deliveries are keyed by cell and facility. A source whose first scope column is tenant_id
+  * (the clinical database) is read with the tenant instead of the cell; where the two are the same id the tenant may be left out.
+  */
+ public record Scope(UUID cell,UUID facility,UUID tenant){
+  public Scope{Objects.requireNonNull(cell);Objects.requireNonNull(facility);Objects.requireNonNull(tenant);}
+  public Scope(UUID cell,UUID facility){this(cell,facility,cell);}
+  /** The value of the source's first scope column for this scope. */
+  public UUID first(Registry.Source s){return "tenant_id".equals(s.scopeColumns().get(0))?tenant:cell;}
  }
  public record SourceRow(UUID eventId,UUID actor,UUID subject,String action,String outcome,Instant occurredAt,String canonicalJson){}
  public record Envelope(UUID streamId,UUID sourceId,UUID sourceEventId,UUID sourceActor,UUID subjectRef,long sequence,String action,

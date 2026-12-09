@@ -34,16 +34,16 @@ public final class Relay {
  }
 
  private interface Work<T>{T run(Connection c)throws SQLException;}
- private <T> T scoped(Connections db,List<String> settings,Evidence.Scope scope,Work<T> w)throws SQLException{
+ private <T> T scoped(Connections db,List<String> settings,UUID first,Evidence.Scope scope,Work<T> w)throws SQLException{
   try(Connection c=db.open()){
    c.setAutoCommit(false);
    try(PreparedStatement s=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){
-    s.setString(1,settings.get(0));s.setString(2,scope.cell().toString());s.setString(3,settings.get(1));s.setString(4,scope.facility().toString());s.executeQuery();
+    s.setString(1,settings.get(0));s.setString(2,first.toString());s.setString(3,settings.get(1));s.setString(4,scope.facility().toString());s.executeQuery();
    }
    try{T out=w.run(c);c.commit();return out;}catch(SQLException|RuntimeException e){try{c.rollback();}catch(SQLException ignored){}throw e;}
   }
  }
- private <T> T relayTx(Evidence.Scope scope,Work<T> w)throws SQLException{return scoped(relayDb,List.of("medicuria.cell","medicuria.facility"),scope,w);}
+ private <T> T relayTx(Evidence.Scope scope,Work<T> w)throws SQLException{return scoped(relayDb,List.of("medicuria.cell","medicuria.facility"),scope.cell(),scope,w);}
 
  public Summary runOnce(){
   int captured=0,delivered=0,retrying=0,awaiting=0,blocked=0;
@@ -99,7 +99,7 @@ public final class Relay {
   int total=0;Instant lastAt=from;UUID lastId=new UUID(0,0);Instant high=watermark;String unusable=null;
   while(true){
    Instant pageAt=lastAt;UUID pageId=lastId;
-   List<Evidence.SourceRow> rows=scoped(source,s.scopeSettings(),scope,c->read(c,s,scope,pageAt,pageId));
+   List<Evidence.SourceRow> rows=scoped(source,s.scopeSettings(),scope.first(s),scope,c->read(c,s,scope,pageAt,pageId));
    if(rows.isEmpty())break;
    Enqueued done=enqueue(s,scope,stream,rows);total+=done.added();
    if(done.unusableCode()!=null){
@@ -136,7 +136,7 @@ public final class Relay {
    "ORDER BY t."+s.occurredAt()+",t."+s.eventId()+" LIMIT ?";
   List<Evidence.SourceRow> out=new ArrayList<>();
   try(PreparedStatement p=c.prepareStatement(sql)){
-   p.setQueryTimeout(30);p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterId);p.setInt(5,policy.batch());
+   p.setQueryTimeout(30);p.setObject(1,scope.first(s));p.setObject(2,scope.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterId);p.setInt(5,policy.batch());
    try(ResultSet r=p.executeQuery()){
     while(r.next())out.add(new Evidence.SourceRow(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),
      s.fixedAction()!=null?s.fixedAction():r.getString(4),r.getString(5),r.getTimestamp(6).toInstant(),r.getString(7)));
