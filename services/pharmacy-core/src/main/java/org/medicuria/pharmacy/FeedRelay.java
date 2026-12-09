@@ -150,7 +150,9 @@ public final class FeedRelay {
  private void markCaptureQuietly(Scope s,String error){try{markCapture(s,error);}catch(SQLException e){report(s,"RELAY_STATE_UNAVAILABLE");}}
 
  // ---------------------------------------------------------------- delivery
- private record Row(UUID eventId,String kind,UUID orderRef,Long orderVersion,UUID dispenseId,int attempts,Instant occurredAt){}
+ record Row(UUID eventId,String kind,UUID orderRef,Long orderVersion,UUID dispenseId,int attempts,Instant occurredAt){}
+ /** Decodes one claimed delivery. wasNull() is read straight after getLong(4): it reports on the last column read. */
+ static Row claimRow(ResultSet r)throws SQLException{UUID event=r.getObject(1,UUID.class);String kind=r.getString(2);UUID ref=r.getObject(3,UUID.class);long v=r.getLong(4);Long version=r.wasNull()?null:v;return new Row(event,kind,ref,version,r.getObject(5,UUID.class),r.getInt(6),r.getTimestamp(7).toInstant());}
 
  /** Leases due rows. attempts is advanced here and doubles as the fence: a worker whose lease expired can no longer write a result. */
  private List<Row> claim(Scope s)throws SQLException{
@@ -163,7 +165,7 @@ public final class FeedRelay {
     p.setObject(1,worker);p.setTimestamp(2,Timestamp.from(now.plusSeconds(policy.leaseSeconds())));p.setTimestamp(3,Timestamp.from(now));p.setTimestamp(4,Timestamp.from(now));p.setInt(5,policy.batch());
     List<Row> out=new ArrayList<>();
     try(ResultSet r=p.executeQuery()){
-     while(r.next()){long v=r.getLong(4);out.add(new Row(r.getObject(1,UUID.class),r.getString(2),r.getObject(3,UUID.class),r.wasNull()?null:v,r.getObject(5,UUID.class),r.getInt(6),r.getTimestamp(7).toInstant()));}
+     while(r.next())out.add(claimRow(r));
     }
     return out;
    }

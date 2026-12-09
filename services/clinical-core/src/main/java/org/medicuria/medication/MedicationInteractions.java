@@ -152,10 +152,14 @@ final class MedicationInteractions {
   if(now.blocked())throw new SafetyRefused("interaction_contraindicated");
   Integer cv=now.content()==null?null:now.content().version();
   var rows=SafetySql.query(c,"SELECT status,content_version,findings::text FROM medication_interaction_screens WHERE tenant_id=? AND order_id=? AND order_version=? AND stage='PHARMACY_VERIFY' ORDER BY screened_at DESC LIMIT 1",
-   r->{int v=r.getInt(2);return new Object[]{r.getString(1),r.wasNull()?null:v,r.getString(3)};},a.tenantId(),order,version);
-  if(rows.isEmpty())throw new SafetyRefused("interaction_review_required");
-  Object[] last=rows.get(0);
-  if(!now.status().equals(last[0])||!Objects.equals(cv,last[1])||!parsed(findingsJson(now)).equals(parsed((String)last[2])))throw new SafetyRefused("interaction_review_required");
+   MedicationInteractions::reviewRow,a.tenantId(),order,version);
+  if(rows.isEmpty()||!reviewCovers(now.status(),cv,findingsJson(now),rows.get(0)))throw new SafetyRefused("interaction_review_required");
+ }
+ /** Decodes one recorded review as {status, content version or null, findings json}. wasNull() must be read straight after getInt(2): it reports on the last column read. */
+ static Object[] reviewRow(ResultSet r) throws SQLException {String status=r.getString(1);int v=r.getInt(2);Integer version=r.wasNull()?null:v;return new Object[]{status,version,r.getString(3)};}
+ /** True when the recorded review matches the screening as it is now: same status, same content version (both null when no content is installed) and the same findings. */
+ static boolean reviewCovers(String nowStatus,Integer nowContentVersion,String nowFindingsJson,Object[] review){
+  return nowStatus.equals(review[0])&&Objects.equals(nowContentVersion,review[1])&&parsed(nowFindingsJson).equals(parsed((String)review[2]));
  }
  /** Map equality ignores key order, which jsonb does not keep. */
  private static Object parsed(String json){return SafetyJson.parse(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
