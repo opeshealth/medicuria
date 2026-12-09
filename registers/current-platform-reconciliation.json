@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-09T23:00:18+00:00",
-  "mainShaInspected": "7028f28f5b2fde514b126aa5a969082367e4bbb7",
+  "generatedAtUtc": "2026-12-09T23:01:49+00:00",
+  "mainShaInspected": "d4b9af2d25406558ccbf0efdaece7156f7529c65",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 6
+    "openPrs": 5
   },
   "activeWork": {
     "claude": {
@@ -226,14 +226,6 @@
     }
   },
   "openPullRequests": [
-    {
-      "number": 548,
-      "title": "fix(M40): restore drill restores roles, backs up staff sign-in, recovery inventory",
-      "head": "e6ee5caed7870f0d389e89f3abf5e2c678277813",
-      "branch": "claude/fix-restore-drill",
-      "base": "main",
-      "draft": false
-    },
     {
       "number": 549,
       "title": "fix(SEDM): deployment-manager preview binds to loopback by default",
