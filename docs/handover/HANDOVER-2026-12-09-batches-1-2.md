@@ -94,3 +94,33 @@ Written at the weekly-limit cut-off. Repository: https://github.com/opeshealth/m
   - `docs/handover/HANDOVER-2026-12-09-live-issuer-and-ui.md` (deploy session);
   - `docs/handover/HANDOVER-2026-12-09-mobile-builds.md` (mobile session).
 - **Uncommitted, unreviewed facility-images edits** by a stopped agent remain in `D:\Medicuria`, in operations-core and the BFF. Review them before committing; do not build from the working tree.
+
+## Final state (2026-12-09, about 10:10 UTC)
+- **Live:** `/opt/medicuria/current` points to **d489e9e63** (ward pages and flat clinical workspace, staff sign-in pages, Gradle fix). Everything after it on main is docs only. Checked over ssh; web is healthy.
+- **Local demo:**
+  - The web app was building **d489e9e63** from the clean export `D:\medicuria-export-d489e9e63` (log `...\scratchpad\local-d489.txt`).
+  - Earlier attempts went wrong: stopping the 93e6cdde7 build did not stop Docker's build, so that image won, and the bfce3612c build hung.
+  - Check with `docker exec medicuria-synthetic-web-1 cat /app/apps/web/.next/BUILD_ID`: the BUILD_ID file must be newer than 10:00 UTC. The page "Appointment booked. The lists are up to date." text must also be found under `/app/apps/web/.next`.
+  - If not, rerun `upgrade.sh web` from that folder.
+  - Local staff-signin (a73cc18a2) is not part of the local stack yet; live runs it.
+- **Clinical-core database run (complete):** PostgreSQL 18.6 with the restricted runtime role, all 196 migrations, the M24 peer. **716 tests: 10 failures, 15 errors, BUILD FAILURE.** Failing classes:
+  - **Batch 2, to fix first:** `triage.ConsultationMissedCallPgIntegrationTest`. Two tests get 503 `service_unavailable`, with the log line "payment clearance read refused: SafetyRefused unavailable". The fee clearance gate correctly refuses when no billing peer is reachable, but this test has no fake clearance reader. Give the test a stub that says "cleared"; do not weaken the gate.
+  - **Possibly batch 1:** `longitudinal.EncounterWorklistPgIntegrationTest` fails with "clinical resource unavailable" (the `assigned=me` work, V492).
+  - **Harness:** `nursing.NursingHttpPgIntegrationTest` fails with "M24 did not start".
+  - **Not yet triaged:**
+    - `medication.MedicationPgIntegrationTest` (10 errors) and `medication.MedicationHttpPgIntegrationTest`;
+    - `doseadministration.MedicationContentBindingPgIntegrationTest`;
+    - `imaging.ImagingHttpPgIntegrationTest`;
+    - `allergy.NutritionContextDeliveryPgIntegrationTest`;
+    - `production.CellWriteFencePgIntegrationTest`;
+    - `registration.ClinicalWiringPgIntegrationTest`, `registration.PatientReferenceIntegrityPgIntegrationTest` and `registration.PatientReversalAndProofPgIntegrationTest`;
+    - `safety.PatientSafetyStatePgIntegrationTest`.
+    Compare against c3b8b83f0 (before batch 1) to see which failures are older. The reports are in `services/clinical-core/target/surefire-reports`.
+  - **Passed (batch 1–2):**
+    - NurseShiftAssignment (8), NursingTaskDirection (3), LabHttp (4);
+    - QueueCalls (2 + 11), ConsultationEncounterTriage (4), ConsultationArrivalHttpHandler (9);
+    - TriageArrivalGate (1), TriagePg (10).
+  - The throwaway database `medicuria-b2-pg` has been removed.
+- **Export folders to delete:**
+  - after the local build: `D:\medicuria-export-93e6cdde7`, `D:\medicuria-export-bfce3612c` and `D:\medicuria-export-d489e9e63`;
+  - `D:\medicuria-export` needs the owner's approval.
