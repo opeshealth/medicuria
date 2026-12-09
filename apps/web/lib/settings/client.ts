@@ -71,8 +71,8 @@ export function checkedValue(s:Pick<Setting,"type"|"min"|"max"|"pattern"|"option
  if(s.type==="INTEGER"){if(!/^\d{1,9}$/.test(text))return null;const n=Number(text);return n>=s.min&&n<=s.max?n:null;}
  if(s.type==="CHOICE")return (s.options??[]).includes(text)?text:null;
  if(s.type==="TEXT"){
-  if(!text)return "";
-  if(text.length>s.max||/[\u0000-\u001f]/.test(text))return null;
+  if(!text)return s.min>0?null:"";
+  if(text.length<s.min||text.length>s.max||/[\u0000-\u001f]/.test(text))return null;
   return !s.pattern||whole(s.pattern).test(text)?text:null;
  }
  return null;

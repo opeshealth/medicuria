@@ -1233,6 +1233,30 @@ class HrPgIntegrationTest {
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.facility_setting_history"));
  }
 
+ /** Every new person gets a generated staff ID from the hospital's prefix setting; the old staff number stays as it was (spec D2, D8). */
+ @Test void onboardingGivesEveryPersonAGeneratedStaffId(){
+  FacilitySettings fs=new FacilitySettings(db);Actor manager=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
+  Map<String,Object> first=body(ok(staff.onboard(officer,k(),new OnboardRequest(null,"Ama","Fon",dept,pos,HIRE,"STANDARD",null))));
+  String id1=(String)first.get("staffId");
+  assertTrue(id1.matches("STF-000001-\\d"),id1);
+  assertEquals(id1,first.get("staffNumber"),"with no old number, the staff number is the staff ID");
+  ok(fs.change(manager,k(),"staff_id_prefix",new FacilitySettings.Change("PPH",0L,"Padre Pio prefix")));
+  Map<String,Object> second=body(ok(staff.onboard(officer,k(),new OnboardRequest("OLD-77","Bea","Ndi",dept,pos,HIRE,"STANDARD",null))));
+  assertTrue(((String)second.get("staffId")).matches("PPH-000002-\\d"),String.valueOf(second.get("staffId")));
+  assertEquals("OLD-77",second.get("staffNumber"),"an old number is kept beside the new staff ID");
+  // a replayed command returns the same ID instead of using a new number
+  UUID cmd=k();var req=new OnboardRequest(null,"Dan","Ewo",dept,pos,HIRE,"STANDARD",null);
+  Object replayed=body(ok(staff.onboard(officer,cmd,req))).get("staffId");
+  assertTrue(String.valueOf(replayed).matches("PPH-000003-\\d"));
+  assertEquals(replayed,body(ok(staff.onboard(officer,cmd,req))).get("staffId"));
+  // a typed number may not look like a generated ID
+  assertEquals("invalid_staff",code(()->staff.onboard(officer,k(),new OnboardRequest("PPH-000999-1","Eve","Fo",dept,pos,HIRE,"STANDARD",null))));
+  // the database refuses a second person with the same staff ID in this hospital
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("UPDATE medicuria_hr.staff SET staff_id=? WHERE staff_id<>?",id1,id1));
+  @SuppressWarnings("unchecked") var rows=(List<Map<String,Object>>)staff.list(officer,null,null,null,0,50).get("items");
+  assertTrue(rows.stream().anyMatch(r->id1.equals(r.get("staffId"))),"the directory shows the staff ID");
+ }
+
  @SuppressWarnings("unchecked") static Map<String,Object> settingNamed(Map<String,Object> view,String key){
   return ((List<Map<String,Object>>)view.get("settings")).stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow();
  }

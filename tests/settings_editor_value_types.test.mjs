@@ -34,6 +34,9 @@ test("each value type is checked before it is sent",()=>{
  assert.equal(checkedValue(name,"Hôpital Saint-Jean (Nord), 2"),"Hôpital Saint-Jean (Nord), 2","letters of any language, as the service accepts them");
  assert.equal(checkedValue(name,"Name <b>"),null);
  assert.equal(checkedValue(setting({type:"TEXT",max:20,pattern:"[a-z"}),"anything"),"anything","a rule the browser cannot read is left to the service");
+ const prefix=setting({type:"TEXT",min:2,max:6,pattern:"^[A-Z]{2,6}$"});
+ assert.equal(checkedValue(prefix," PPH "),"PPH","the staff ID prefix is trimmed");
+ for(const bad of ["","P","pph","PPHTOOLONG"])assert.equal(checkedValue(prefix,bad),null,"a required text with a minimum refuses "+JSON.stringify(bad));
  const choice=setting({type:"CHOICE",options:["EXACT_TIME","MIDNIGHT"]});
  assert.equal(checkedValue(choice,"MIDNIGHT"),"MIDNIGHT");assert.equal(checkedValue(choice,"NOON"),null);
 });

@@ -1,5 +1,7 @@
 package org.medicuria.hr;
 
+import org.medicuria.hr.domain.StaffIds;
+
 import static org.medicuria.hr.Db.m;
 
 import java.math.BigDecimal;
@@ -61,21 +63,30 @@ public class StaffService {
  public Reply onboard(Actor a,UUID cmd,OnboardRequest r){
   a.require(Perm.STAFF_MANAGE);
   return db.command(a,cmd,"ONBOARD",r,()->{
-   if(r==null||!Domain.validCode(r.staffNumber())||r.givenName()==null||r.givenName().isBlank()||r.givenName().length()>120||r.familyName()==null||r.familyName().isBlank()||
+   if(r==null||r.staffNumber()!=null&&(!Domain.validCode(r.staffNumber())||StaffIds.GENERATED.matcher(r.staffNumber()).matches())||r.givenName()==null||r.givenName().isBlank()||r.givenName().length()>120||r.familyName()==null||r.familyName().isBlank()||
       r.familyName().length()>120||r.departmentId()==null||r.positionId()==null||r.hireDate()==null)throw new Violation("invalid_staff");
    String cls=r.classification()==null?"STANDARD":r.classification();
    if(!List.of("STANDARD","CONFIDENTIAL").contains(cls))throw new Violation("invalid_classification");
    if(cls.equals("CONFIDENTIAL"))a.require(Perm.CONFIDENTIAL_READ);
    if(r.hireDate().isAfter(today().plusDays(366)))throw new Violation("effective_date_conflict",List.of("TOO_FAR_AHEAD"));
    if(db.rows("SELECT 1 FROM medicuria_hr.positions WHERE id=? AND department_id=?",r.positionId(),r.departmentId()).isEmpty())throw new Violation("not_found");
-   if(!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE staff_number=?",r.staffNumber()).isEmpty())throw new Violation("duplicate_record");
+   if(r.staffNumber()!=null&&!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE staff_number=?",r.staffNumber()).isEmpty())throw new Violation("duplicate_record");
+   String staffId=nextStaffId(a);
+   String staffNumber=r.staffNumber()==null?staffId:r.staffNumber();
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO medicuria_hr.staff(id,cell_id,facility_id,staff_number,given_name,family_name,status,classification,department_id,position_id,user_ref,hire_date,last_effective_date,version,created_by) "+
-    "VALUES (?,?,?,?,?,?,'ONBOARDING',?,?,?,?,?,?,1,?)",id,a.cell(),a.facility(),r.staffNumber(),r.givenName().strip(),r.familyName().strip(),cls,r.departmentId(),r.positionId(),r.userRef(),
+   db.jdbc.update("INSERT INTO medicuria_hr.staff(id,cell_id,facility_id,staff_id,staff_number,given_name,family_name,status,classification,department_id,position_id,user_ref,hire_date,last_effective_date,version,created_by) "+
+    "VALUES (?,?,?,?,?,?,?,'ONBOARDING',?,?,?,?,?,?,1,?)",id,a.cell(),a.facility(),staffId,staffNumber,r.givenName().strip(),r.familyName().strip(),cls,r.departmentId(),r.positionId(),r.userRef(),
     Date.valueOf(r.hireDate()),Date.valueOf(r.hireDate()),a.id());
-   db.audit(a,cmd,"STAFF",id,"ONBOARD",null,"ONBOARDING",1,m("staffNumber",r.staffNumber(),"classification",cls));
+   db.audit(a,cmd,"STAFF",id,"ONBOARD",null,"ONBOARDING",1,m("staffId",staffId,"staffNumber",staffNumber,"classification",cls));
    return new Reply(201,staff(a,id));
   });
+ }
+ /** Next staff ID for this hospital: the facility's prefix setting and the hospital-wide counter (row lock, so never repeated). */
+ private String nextStaffId(Actor a){
+  String prefix=FacilitySettings.text(FacilitySettings.current(db),"staff_id_prefix");
+  db.jdbc.update("INSERT INTO medicuria_hr.staff_id_counters(cell_id) VALUES (?) ON CONFLICT DO NOTHING",a.cell());
+  Long next=db.jdbc.queryForObject("UPDATE medicuria_hr.staff_id_counters SET last_value=last_value+1 WHERE cell_id=? RETURNING last_value",Long.class,a.cell());
+  return StaffIds.format(prefix,next);
  }
  /** The code is returned once and stored only as a hash; a replay of the same command confirms the issue with a null code. */
  public Reply issueBadge(Actor a,UUID cmd,UUID staffId){
@@ -118,7 +129,7 @@ public class StaffService {
  }
  /** Minimised projection: never includes compensation. Confidential rows are filtered by row-level security. */
  private Map<String,Object> staff(Actor a,UUID id){
-  return db.one("SELECT s.id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,s.department_id,d.code AS department_code,s.position_id,p.title AS position_title,"+
+  return db.one("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,s.department_id,d.code AS department_code,s.position_id,p.title AS position_title,"+
    "s.hire_date,s.termination_date,s.last_effective_date,s.version,s.updated_at FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id "+
    "JOIN medicuria_hr.positions p ON p.id=s.position_id WHERE s.id=?",id);
  }
@@ -130,13 +141,13 @@ public class StaffService {
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    if(q!=null&&!q.isBlank()){String like="%"+q.strip().toLowerCase().replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%";
-    w.append(" AND (lower(s.family_name) LIKE ? OR lower(s.given_name) LIKE ? OR lower(s.staff_number) LIKE ?)");args.add(like);args.add(like);args.add(like);}
+    w.append(" AND (lower(s.family_name) LIKE ? OR lower(s.given_name) LIKE ? OR lower(s.staff_number) LIKE ? OR lower(s.staff_id) LIKE ?)");args.add(like);args.add(like);args.add(like);args.add(like);}
    if(department!=null){w.append(" AND s.department_id=?");args.add(department);}
    if(status!=null){w.append(" AND s.status=?");args.add(status);}
    String from=" FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT s.id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,d.code AS department_code,p.title AS position_title,s.hire_date,s.version"+from+w+
+   return db.pageOf(db.rows("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,d.code AS department_code,p.title AS position_title,s.hire_date,s.version"+from+w+
     " ORDER BY s.family_name,s.given_name,s.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }

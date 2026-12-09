@@ -26,9 +26,8 @@ public final class CredentialStore {
 
   public record Result(Outcome outcome, String staffId, UUID userRef) {}
 
-  public record Settings(String prefix, int pinLength, int lockAfter, int lockMinutes, int adminLockAfter, boolean pinSignInEnabled) {
+  public record Settings(int pinLength, int lockAfter, int lockMinutes, int adminLockAfter, boolean pinSignInEnabled) {
     public Settings {
-      if (!StaffId.isValidPrefix(prefix)) throw new IllegalArgumentException("prefix");
       new PinPolicy(pinLength);
       limiter(lockAfter, lockMinutes, adminLockAfter);
     }
@@ -58,13 +57,13 @@ public final class CredentialStore {
         try (var r = q.executeQuery()) { if (r.next()) version = r.getLong(1) + 1; }
       }
       update(c, """
-          INSERT INTO medicuria_signin.settings(cell_id,staff_id_prefix,pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled,version,updated_by)
-          VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(cell_id) DO UPDATE SET staff_id_prefix=EXCLUDED.staff_id_prefix,pin_length=EXCLUDED.pin_length,
+          INSERT INTO medicuria_signin.settings(cell_id,pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled,version,updated_by)
+          VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(cell_id) DO UPDATE SET pin_length=EXCLUDED.pin_length,
           lock_after=EXCLUDED.lock_after,lock_minutes=EXCLUDED.lock_minutes,admin_lock_after=EXCLUDED.admin_lock_after,
           pin_signin_enabled=EXCLUDED.pin_signin_enabled,version=EXCLUDED.version,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()""",
-          cell, s.prefix(), s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled(), version, actor);
-      String json = String.format("{\"prefix\":\"%s\",\"pin_length\":%d,\"lock_after\":%d,\"lock_minutes\":%d,\"admin_lock_after\":%d,\"pin_signin_enabled\":%b}",
-          s.prefix(), s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled());
+          cell, s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled(), version, actor);
+      String json = String.format("{\"pin_length\":%d,\"lock_after\":%d,\"lock_minutes\":%d,\"admin_lock_after\":%d,\"pin_signin_enabled\":%b}",
+          s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled());
       update(c, "INSERT INTO medicuria_signin.settings_history(change_id,cell_id,version,value,reason,actor_id) VALUES (?,?,?,?::jsonb,?,?)",
           UUID.randomUUID(), cell, version, json, reason.strip(), actor);
       audit(c, cell, null, "SETTINGS_CHANGED", null, actor, reason.strip(), Instant.now());
@@ -85,25 +84,21 @@ public final class CredentialStore {
 
   // ---- account creation -----------------------------------------------------------------------------------------------------
 
-  /** Creates the sign-in account with an administrator-issued one-time password; returns the new staff ID. */
-  public String createAccount(UUID cell, UUID userRef, char[] oneTimePassword, UUID actor) throws Exception {
+  /**
+   * Creates the sign-in account for a staff ID that HR generated (spec D2: HR is the one place IDs are made), with an
+   * administrator-issued one-time password. Refuses an ID that is not a well-formed generated staff ID or is already taken.
+   */
+  public void createAccount(UUID cell, String staffId, UUID userRef, char[] oneTimePassword, UUID actor) throws Exception {
     try {
+      if (!StaffId.isValid(staffId)) throw new IllegalArgumentException("not a generated staff ID");
       if (oneTimePassword == null || oneTimePassword.length < MIN_PASSWORD) throw new IllegalArgumentException("one-time password too short");
       String hash = hasher.hash(oneTimePassword);
       try (var c = tx()) {
-        Settings s = settings(c, cell);
-        update(c, "INSERT INTO medicuria_signin.staff_id_counters(cell_id) VALUES (?) ON CONFLICT DO NOTHING", cell);
-        int next;
-        try (var q = c.prepareStatement("UPDATE medicuria_signin.staff_id_counters SET last_value=last_value+1 WHERE cell_id=? RETURNING last_value")) {
-          q.setObject(1, cell);
-          try (var r = q.executeQuery()) { r.next(); next = r.getInt(1); }
-        }
-        String staffId = StaffId.format(s.prefix(), next);
+        settings(c, cell);
         update(c, "INSERT INTO medicuria_signin.credentials(cell_id,staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,created_by) VALUES (?,?,?,?,true,NULL,true,?)",
             cell, staffId, userRef, hash, actor);
         audit(c, cell, staffId, "ACCOUNT_CREATED", null, actor, null, Instant.now());
         c.commit();
-        return staffId;
       }
     } finally {
       wipe(oneTimePassword);
@@ -254,11 +249,11 @@ public final class CredentialStore {
   }
 
   private static Settings settings(Connection c, UUID cell) throws SQLException {
-    try (var q = c.prepareStatement("SELECT staff_id_prefix,pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled FROM medicuria_signin.settings WHERE cell_id=?")) {
+    try (var q = c.prepareStatement("SELECT pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
         if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
-        return new Settings(r.getString(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getInt(5), r.getBoolean(6));
+        return new Settings(r.getInt(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getBoolean(5));
       }
     }
   }

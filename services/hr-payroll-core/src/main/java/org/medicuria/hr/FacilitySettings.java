@@ -16,7 +16,8 @@ import org.medicuria.hr.domain.Domain.*;
 public class FacilitySettings {
  static final List<SettingSpec> SPECS=List.of(
   SettingSpec.number("shift_template_minutes","Length suggested for a new shift template, in minutes","Durée proposée pour un nouveau modèle de poste, en minutes",480,30,960),
-  SettingSpec.governed("min_rest_hours","Minimum rest between two shifts of one person, in hours","Repos minimal entre deux postes d’une même personne, en heures",0,24));
+  SettingSpec.governed("min_rest_hours","Minimum rest between two shifts of one person, in hours","Repos minimal entre deux postes d’une même personne, en heures",0,24),
+  SettingSpec.text("staff_id_prefix","Letters at the start of every new staff ID (2 to 6 capital letters)","Lettres au début de chaque nouvel identifiant d’agent (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"));
  public record Change(Object value,Long expectedVersion,String reason){}
  public record Decision(UUID proposalId,String decision,String note){}
  private final Db db;
@@ -30,6 +31,7 @@ public class FacilitySettings {
    if(out.containsKey((String)r.get("settingKey")))out.put((String)r.get("settingKey"),spec((String)r.get("settingKey")).check(db.decode((String)r.get("value"))));
   return out;
  }
+ static String text(Map<String,Object> current,String key){return (String)current.get(key);}
  static long number(Map<String,Object> current,String key){return ((Number)current.get(key)).longValue();}
  /** A governed number in force, or setting_not_approved naming the key when nobody has approved one and the deployment gave no seed. */
  static long governed(Db db,String key){

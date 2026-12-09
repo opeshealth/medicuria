@@ -60,8 +60,8 @@ const en = {
  "enum.recon.NOT_DUE": "Nothing due", "enum.recon.MISSING": "Missing", "enum.recon.INSTRUCTED": "Waiting", "enum.recon.CONFIRMED": "Confirmed", "enum.recon.FAILED": "Failed", "enum.recon.MISMATCH": "Mismatch",
  // S01
  "dir.title": "Staff directory", "dir.intro": "Find staff by name, number, department or status. Pay and contract terms are never shown here.",
- "dir.search": "Search name or staff number", "dir.col.name": "Name", "dir.col.number": "Number", "dir.col.dept": "Department and position", "dir.col.status": "Status", "dir.col.hire": "Hire date",
- "dir.open": "Open employment record", "dir.onboard": "Onboard a staff member", "dir.number": "Staff number", "dir.given": "Given name", "dir.family": "Family name", "dir.hire": "Hire date",
+ "dir.search": "Search name, staff ID or number", "dir.col.name": "Name", "dir.col.number": "Staff ID", "dir.col.dept": "Department and position", "dir.col.status": "Status", "dir.col.hire": "Hire date",
+ "dir.open": "Open employment record", "dir.onboard": "Onboard a staff member", "dir.number": "Staff number", "dir.oldNumber": "Previous staff number", "dir.idHint": "Optional. The staff ID is created automatically when you save.", "dir.created": "Record created. Staff ID: {id}", "dir.noId": "(no staff ID yet)", "dir.given": "Given name", "dir.family": "Family name", "dir.hire": "Hire date",
  "dir.classification": "Classification", "dir.create": "Create record", "dir.newDept": "New department", "dir.newPos": "New position", "dir.code": "Code", "dir.name": "Name", "dir.posTitle": "Title",
  "dir.addDept": "Add department", "dir.addPos": "Add position", "dir.confidentialNote": "Confidential records are visible only with the confidential-records permission.",
  // S02
@@ -170,8 +170,8 @@ const fr: Record<Key, string> = {
  "enum.adjst.REQUESTED": "En attente d’approbation", "enum.adjst.APPROVED": "Approuvé", "enum.adjst.REJECTED": "Refusé", "enum.adjst.APPLIED": "Payé dans un lot",
  "enum.recon.NOT_DUE": "Rien à payer", "enum.recon.MISSING": "Manquant", "enum.recon.INSTRUCTED": "En attente", "enum.recon.CONFIRMED": "Confirmé", "enum.recon.FAILED": "Échoué", "enum.recon.MISMATCH": "Écart",
  "dir.title": "Annuaire du personnel", "dir.intro": "Trouvez le personnel par nom, numéro, service ou état. Le salaire et les conditions du contrat ne sont jamais affichés ici.",
- "dir.search": "Rechercher un nom ou un numéro", "dir.col.name": "Nom", "dir.col.number": "Numéro", "dir.col.dept": "Service et poste", "dir.col.status": "État", "dir.col.hire": "Date d’embauche",
- "dir.open": "Ouvrir le dossier d’emploi", "dir.onboard": "Accueillir un agent", "dir.number": "Numéro d’agent", "dir.given": "Prénom", "dir.family": "Nom de famille", "dir.hire": "Date d’embauche",
+ "dir.search": "Rechercher un nom, un identifiant ou un numéro", "dir.col.name": "Nom", "dir.col.number": "Identifiant d’agent", "dir.col.dept": "Service et poste", "dir.col.status": "État", "dir.col.hire": "Date d’embauche",
+ "dir.open": "Ouvrir le dossier d’emploi", "dir.onboard": "Accueillir un agent", "dir.number": "Numéro d’agent", "dir.oldNumber": "Ancien numéro d’agent", "dir.idHint": "Facultatif. L’identifiant d’agent est créé automatiquement à l’enregistrement.", "dir.created": "Dossier créé. Identifiant d’agent : {id}", "dir.noId": "(pas encore d’identifiant)", "dir.given": "Prénom", "dir.family": "Nom de famille", "dir.hire": "Date d’embauche",
  "dir.classification": "Classification", "dir.create": "Créer le dossier", "dir.newDept": "Nouveau service", "dir.newPos": "Nouveau poste", "dir.code": "Code", "dir.name": "Nom", "dir.posTitle": "Intitulé",
  "dir.addDept": "Ajouter le service", "dir.addPos": "Ajouter le poste", "dir.confidentialNote": "Les dossiers confidentiels ne sont visibles qu’avec l’autorisation correspondante.",
  "emp.intro": "Changements d’état datés et versions de contrat. Chaque changement est demandé par une personne et approuvé par une autre.",

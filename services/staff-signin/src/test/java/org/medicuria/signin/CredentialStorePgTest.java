@@ -47,11 +47,15 @@ class CredentialStorePgTest {
       s.execute(Files.readString(Path.of("db/migration/V001__staff_credentials.sql")));
     }
     store = new CredentialStore(this::connect, HASHER);
-    store.saveSettings(cell, new CredentialStore.Settings("PPH", 6, 5, 15, 10, true), admin, "pilot defaults for test");
+    store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true), admin, "pilot defaults for test");
   }
 
+  private final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
+
   private String newAccount(String oneTimePassword) throws Exception {
-    return store.createAccount(cell, UUID.randomUUID(), oneTimePassword.toCharArray(), admin);
+    String id = StaffId.format("PPH", seq.incrementAndGet());
+    store.createAccount(cell, id, UUID.randomUUID(), oneTimePassword.toCharArray(), admin);
+    return id;
   }
 
   private String ready(String pw, String pin) throws Exception {
@@ -61,28 +65,21 @@ class CredentialStorePgTest {
     return id;
   }
 
-  @Test void createdAccountGetsAFormattedUniqueStaffId() throws Exception {
-    String a = newAccount("first-time-test-pw"), b = newAccount("first-time-test-pw");
-    assertEquals("PPH-000001-" + a.charAt(a.length() - 1), a);
-    assertTrue(StaffId.isValid(a) && StaffId.isValid(b));
-    assertNotEquals(a, b);
-  }
-
-  @Test void prefixChangeAppliesToLaterIdsOnly() throws Exception {
+  @Test void accountTakesTheStaffIdHrGeneratedAndRefusesOthers() throws Exception {
     String a = newAccount("first-time-test-pw");
-    store.saveSettings(cell, new CredentialStore.Settings("PPHB", 6, 5, 15, 10, true), admin, "second site opens");
-    String b = newAccount("first-time-test-pw");
-    assertTrue(a.startsWith("PPH-") && b.startsWith("PPHB-"));
-    assertEquals(2, store.settingsHistoryCount(cell));
+    assertThrows(Exception.class, () -> store.createAccount(cell, a, UUID.randomUUID(), "first-time-test-pw".toCharArray(), admin), "same ID twice");
+    String bad = StaffId.format("PPH", 127);
+    String wrongCheck = bad.substring(0, bad.length() - 1) + (char) ('0' + ((bad.charAt(bad.length() - 1) - '0' + 1) % 10));
+    assertThrows(IllegalArgumentException.class, () -> store.createAccount(cell, wrongCheck, UUID.randomUUID(), "first-time-test-pw".toCharArray(), admin), "bad check digit");
+    assertThrows(IllegalArgumentException.class, () -> store.createAccount(cell, "OLD-77", UUID.randomUUID(), "first-time-test-pw".toCharArray(), admin), "old staff number");
+    assertThrows(IllegalArgumentException.class, () -> store.createAccount(cell, StaffId.format("PPH", 5000), UUID.randomUUID(), "short".toCharArray(), admin), "short one-time password");
   }
 
-  @Test void concurrentCreationNeverRepeatsAnId() throws Exception {
-    var ids = ConcurrentHashMap.<String>newKeySet();
-    var pool = Executors.newFixedThreadPool(8);
-    for (int i = 0; i < 200; i++) pool.submit(() -> { ids.add(store.createAccount(cell, UUID.randomUUID(), "first-time-test-pw".toCharArray(), admin)); return null; });
-    pool.shutdown();
-    assertTrue(pool.awaitTermination(2, TimeUnit.MINUTES));
-    assertEquals(200, ids.size());
+  @Test void settingsChangesAreKeptInHistory() throws Exception {
+    store.saveSettings(cell, new CredentialStore.Settings(8, 5, 15, 10, true), admin, "longer PINs from January");
+    assertEquals(8, store.settings(cell).pinLength());
+    assertEquals(2, store.settingsHistoryCount(cell));
+    assertThrows(IllegalArgumentException.class, () -> store.saveSettings(cell, new CredentialStore.Settings(8, 5, 15, 10, true), admin, "no"));
   }
 
   @Test void firstSignInRequiresPasswordAndPinBeforeAnythingElse() throws Exception {
@@ -115,7 +112,7 @@ class CredentialStorePgTest {
   @Test void pinRefusedWhenNotAllowedForTheRoleOrHospital() throws Exception {
     String id = ready("new-test-password-1", "402917");
     assertEquals(Outcome.PIN_NOT_ALLOWED, store.signIn(cell, id, Method.PIN, "402917".toCharArray(), false, t0).outcome());
-    store.saveSettings(cell, new CredentialStore.Settings("PPH", 6, 5, 15, 10, false), admin, "PIN sign-in paused");
+    store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, false), admin, "PIN sign-in paused");
     assertEquals(Outcome.PIN_NOT_ALLOWED, store.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0).outcome());
     assertEquals(Outcome.GRANTED, store.signIn(cell, id, Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0).outcome());
   }

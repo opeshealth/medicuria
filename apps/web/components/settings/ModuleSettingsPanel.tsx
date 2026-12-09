@@ -16,7 +16,7 @@ const TEXT={
   save:"Save",saved:"Saved.",changed:"Changed, not saved",confirm:"Save this change?",confirmBody:"{name}: {from} → {to}. It applies to this hospital at once and is recorded with your name and reason.",cancel:"Cancel",invalid:"Check the value and the reason.",stale:"Another person changed this setting. The latest value is shown; check it and save again.",
   order:"The warning or first value must not be higher than the critical or longest value.",failed:"Not saved. You can try again.",
   ownCodes:"Codes as the hospital writes them: letters, digits, dots, underscores or hyphens. Both names are required.",badOwnCode:"Use the allowed characters only, with no duplicate.",
-  badText:"Use at most {max} characters, in the form shown.",textRule:"At most {max} characters. Leave empty if not used.",badChoice:"Choose one of the options.",choose:"Choose",empty:"Not set",
+  badText:"Use at most {max} characters, in the form shown.",textRule:"At most {max} characters. Leave empty if not used.",textRequired:"Required: {min} to {max} characters, in the form shown.",badChoice:"Choose one of the options.",choose:"Choose",empty:"Not set",
   numbersRule:"1 to {n} whole numbers from {min} to {max}, each larger than the one before, separated by commas.",
   amountsRule:"1 to {n} different amounts in the smallest currency unit (for example cents), from {min} to {max}, separated by commas. Not set until the hospital enters its own.",badAmounts:"Enter 1 to {n} different whole amounts in the allowed range, separated by commas.",badNumbers:"Enter 1 to {n} whole numbers in the allowed range, each larger than the one before.",
   payersRule:"One entry per third-party payer: the payer reference and the hospital's category code (capital letters, digits and underscores). Not allowed as a category: {reserved}. With no entry, every payer is shown as not mapped.",
@@ -28,7 +28,7 @@ const TEXT={
   save:"Enregistrer",saved:"Enregistré.",changed:"Modifié, non enregistré",confirm:"Enregistrer cette modification ?",confirmBody:"{name} : {from} → {to}. Elle s'applique aussitôt à cet hôpital et est enregistrée avec votre nom et le motif.",cancel:"Annuler",invalid:"Vérifiez la valeur et le motif.",stale:"Une autre personne a modifié ce paramètre. La dernière valeur est affichée ; vérifiez-la puis enregistrez.",
   order:"La valeur d'alerte ou la première valeur ne doit pas dépasser la valeur critique ou maximale.",failed:"Non enregistré. Vous pouvez réessayer.",
   ownCodes:"Codes tels que l'hôpital les écrit : lettres, chiffres, points, tirets bas ou tirets. Les deux noms sont obligatoires.",badOwnCode:"Utilisez uniquement les caractères autorisés, sans doublon.",
-  badText:"Utilisez au plus {max} caractères, dans la forme indiquée.",textRule:"Au plus {max} caractères. Laissez vide si non utilisé.",badChoice:"Choisissez une des options.",choose:"Choisir",empty:"Non défini",
+  badText:"Utilisez au plus {max} caractères, dans la forme indiquée.",textRule:"Au plus {max} caractères. Laissez vide si non utilisé.",textRequired:"Obligatoire : {min} à {max} caractères, dans la forme indiquée.",badChoice:"Choisissez une des options.",choose:"Choisir",empty:"Non défini",
   numbersRule:"De 1 à {n} nombres entiers de {min} à {max}, chacun plus grand que le précédent, séparés par des virgules.",
   amountsRule:"De 1 à {n} montants différents dans la plus petite unité monétaire (par exemple les centimes), de {min} à {max}, séparés par des virgules. Non défini tant que l'hôpital n'a pas saisi les siens.",badAmounts:"Saisissez de 1 à {n} montants entiers différents dans la plage autorisée, séparés par des virgules.",badNumbers:"Saisissez de 1 à {n} nombres entiers dans la plage autorisée, chacun plus grand que le précédent.",
   payersRule:"Une entrée par tiers payant : la référence du payeur et le code de catégorie de l'hôpital (majuscules, chiffres et tiret bas). Interdits comme catégorie : {reserved}. Sans entrée, chaque payeur est affiché comme non classé.",
@@ -115,7 +115,7 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
   setNotice(r.code==="setting_order_invalid"?t.order:r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:t.failed);
  };
  const off=!canEdit||busy;
- const textRule=t.textRule.replace("{max}",String(s.max));
+ const textRule=(s.min>0?t.textRequired.replace("{min}",String(s.min)):t.textRule).replace("{max}",String(s.max));
  const numbersRule=(amounts?t.amountsRule:t.numbersRule).replace("{n}",String(most)).replace("{min}",String(s.min)).replace("{max}",String(s.max));
  const rules=list?(own?t.ownCodes:t.list)+(s.locked.length?" "+t.locked+": "+s.locked.join(", ")+".":""):s.type==="TEXT"?textRule:s.type==="CHOICE"?t.range+": "+(s.options??[]).join(", ")+".":
   numbers?numbersRule:payers?t.payersRule.replace("{reserved}",reserved.join(", ")):t.range+": "+s.min+" – "+s.max+".";

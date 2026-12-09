@@ -11,9 +11,16 @@ import {enumLabel} from "../../lib/hr/i18n";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
-type Row={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
+type Row={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
 const STATUSES=["ONBOARDING","ACTIVE","SUSPENDED","TERMINATED"] as const;
 type Org={departments:{id:string;code:string;name:string}[];positions:{id:string;code:string;title:string;departmentId:string}[]};
+
+/** The staff ID people sign in with; an older staff number, when HR kept one, follows it in small text. */
+function StaffIdCell({r}:{r:Row}){
+ const {t}=useHr();
+ if(!r.staffId)return <>{r.staffNumber} <span className={styles.hint}>{t("dir.noId")}</span></>;
+ return <>{r.staffId}{r.staffNumber!==r.staffId&&<> <span className={styles.hint}>{t("dir.oldNumber")}: {r.staffNumber}</span></>}</>;
+}
 
 function Inner(){
  const {t,lang}=useHr();
@@ -26,16 +33,17 @@ function Inner(){
  const list=useLoad<Page<Row>>(s=>call("GET","staff",{signal:s,query:{q:q.trim()||undefined,departmentId:dept||undefined,status:status||undefined,page,size:25}}),[q,dept,status,page,done],true);
  const counts=useStatusCounts("staff",STATUSES,{q:q.trim()||undefined,departmentId:dept||undefined},[q,dept,done]);
  const all=STATUSES.every(x=>counts[x]!==undefined)?STATUSES.reduce((n,x)=>n+(counts[x]??0),0):undefined;
- async function run<T>(fn:()=>Promise<Result<T>>,ok?:()=>void){
+ async function run<T>(fn:()=>Promise<Result<T>>,ok?:(data:any)=>void){
   if(busy)return;setBusy(true);setFailure(null);setDone(null);
   const r=await fn();setBusy(false);
   if(!r.ok){setFailure(r);return;}
-  ok?.();
+  ok?.((r as any).data);
  }
  const edit=(patch:Partial<typeof f>)=>{setF(x=>({...x,...patch}));key.current=newKey();setFailure(null);};
  const deptName=(code:string)=>(org.data?.departments??[]).find(d=>d.code===code)?.name||code;
  const positions=(org.data?.positions??[]).filter(p=>!f.dept||p.departmentId===f.dept);
- const onboardReason=!/^[A-Z0-9_-]{1,32}$/.test(f.number)||!f.given.trim()||!f.family.trim()||!UUID_RE.test(f.dept)||!UUID_RE.test(f.pos)||!f.hire?t("disabled.input"):null;
+ const numberOk=!f.number||/^[A-Z0-9_-]{1,32}$/.test(f.number)&&!/^[A-Z]{2,6}-[0-9]{6}-[0-9]$/.test(f.number);
+ const onboardReason=!numberOk||!f.given.trim()||!f.family.trim()||!UUID_RE.test(f.dept)||!UUID_RE.test(f.pos)||!f.hire?t("disabled.input"):null;
 
  return <div className={styles.cols}>
   <section className={styles.panel} aria-label={t("dir.title")}>
@@ -57,11 +65,11 @@ function Inner(){
       <thead><tr><th scope="col">{t("dir.col.name")}</th><th scope="col">{t("dir.col.number")}</th><th scope="col">{t("dir.col.dept")}</th><th scope="col">{t("dir.col.status")}</th><th scope="col">{t("dir.col.hire")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
       <tbody>{list.data.items.map(r=><tr key={r.id}>
        <th scope="row">{r.familyName}, {r.givenName}{r.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",r.classification)}</Badge></>}</th>
-       <td className={styles.mono}>{r.staffNumber}</td><td>{deptName(r.departmentCode)} · {r.positionTitle}</td>
+       <td className={styles.mono}><StaffIdCell r={r}/></td><td>{deptName(r.departmentCode)} · {r.positionTitle}</td>
        <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></td><td>{fmtDay(r.hireDate)}</td>
        <td><Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}><FolderOpen aria-hidden="true" className="icon-md"/>{t("dir.open")}</Link></td></tr>)}</tbody></table></div>
      <ul className={styles.cards}>{list.data.items.map(r=><li key={r.id} className={styles.card}>
-      <strong>{r.familyName}, {r.givenName}</strong> <span className={styles.mono}>{r.staffNumber}</span>
+      <strong>{r.familyName}, {r.givenName}</strong> <span className={styles.mono}><StaffIdCell r={r}/></span>
       <dl><dt>{t("dir.col.dept")}</dt><dd>{deptName(r.departmentCode)} · {r.positionTitle}</dd><dt>{t("dir.col.status")}</dt><dd><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></dd><dt>{t("dir.col.hire")}</dt><dd>{fmtDay(r.hireDate)}</dd></dl>
       <Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}><FolderOpen aria-hidden="true" className="icon-md"/>{t("dir.open")}</Link></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
@@ -75,7 +83,7 @@ function Inner(){
    {org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
    <section className={styles.panel} aria-label={t("dir.onboard")}>
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.onboard")} columns={2}>
-      <Field id="on-n" required label={t("dir.number")}><input id="on-n" className={styles.mono} value={f.number} maxLength={32} onChange={e=>edit({number:e.target.value.trim().toUpperCase()})}/></Field>
+      <Field id="on-n" label={t("dir.oldNumber")} hint={t("dir.idHint")}><input id="on-n" className={styles.mono} value={f.number} maxLength={32} onChange={e=>edit({number:e.target.value.trim().toUpperCase()})}/></Field>
       <Field id="on-h" required label={t("dir.hire")}><input id="on-h" type="date" value={f.hire} onChange={e=>edit({hire:e.target.value})}/></Field>
       <Field id="on-g" required label={t("dir.given")}><input id="on-g" value={f.given} maxLength={120} onChange={e=>edit({given:e.target.value})}/></Field>
       <Field id="on-f" required label={t("dir.family")}><input id="on-f" value={f.family} maxLength={120} onChange={e=>edit({family:e.target.value})}/></Field>
@@ -87,7 +95,7 @@ function Inner(){
        {["STANDARD","CONFIDENTIAL"].map(c=><option key={c} value={c}>{enumLabel(lang,"class",c)}</option>)}</select></Field>
      </FormSection>
      <div className={styles.actions}><ActionButton need={M24.staffManage} icon={UserPlus} tone="primary" label={t("dir.create")} reason={onboardReason} busy={busy}
-      onClick={()=>void run(()=>call("POST","staff",{key:key.current,body:{staffNumber:f.number,givenName:f.given.trim(),familyName:f.family.trim(),departmentId:f.dept,positionId:f.pos,hireDate:f.hire,classification:f.cls,userRef:null}}),()=>{key.current=newKey();setF({...f,number:"",given:"",family:""});setDone(t("dir.create"));})}/></div></form>
+      onClick={()=>void run(()=>call("POST","staff",{key:key.current,body:{staffNumber:f.number||null,givenName:f.given.trim(),familyName:f.family.trim(),departmentId:f.dept,positionId:f.pos,hireDate:f.hire,classification:f.cls,userRef:null}}),(created)=>{key.current=newKey();setF({...f,number:"",given:"",family:""});setDone(created?.staffId?t("dir.created").replace("{id}",created.staffId):t("dir.create"));})}/></div></form>
    </section>
    <section className={styles.panel} aria-label={t("dir.newDept")}>
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.newDept")} columns={2}>
