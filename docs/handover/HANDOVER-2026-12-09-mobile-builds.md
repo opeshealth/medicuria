@@ -17,10 +17,12 @@ Session: UI/UX and mobile audit, then mobile release setup. Written at the weekl
 
 ## Builds
 
-| App | Build ID | State | APK |
-|---|---|---|---|
-| Patient 1.0.0 (preview, live) | `283f3b75-b347-452d-95a4-bd549a7750d5` | **Finished** | https://expo.dev/artifacts/eas/iWQ5gkHGDvduUPMZKzPiOpTcwXxrAjvhCXUHeE9qX3c.apk |
-| Staff 1.0.0 (preview, live) | the build after `4ff42ea3-9a46-4eef-af8f-b616573a4c86` | Was uploading when this session stopped | Fetch it with `npx eas-cli build:list --platform android --limit 1` from `apps/staff-mobile` |
+| App | Build ID | State | APK | Size | SHA-256 |
+|---|---|---|---|---|---|
+| Staff 1.0.0 (versionCode 1, preview, live) | `d8928acf-4b6b-40a9-a1c0-a3115e1ee4dc` | **Finished** | https://expo.dev/artifacts/eas/uikbj1HT1CS0O0kaSQbViy3bg6hcow2vTHfmG81mYrE.apk | 84,878,392 bytes | `331f56407554aa37ef69bf505f40c084dcfaa03d538e62d9b5089ef06568d6a9` |
+| Patient 1.0.0 (versionCode 1, preview, live) | `283f3b75-b347-452d-95a4-bd549a7750d5` | **Finished** | https://expo.dev/artifacts/eas/iWQ5gkHGDvduUPMZKzPiOpTcwXxrAjvhCXUHeE9qX3c.apk | 61,749,230 bytes | `64e4a8efd54e6037afa936fee1fd2c36291712b52a4c25715ae0a4b596846e39` |
+
+Both were sent on 9 December to the live deploy session for www.medicuria.com/mobile-app, asking it to host the files on the site itself; expo.dev artifact links can expire. Check that the page shows them.
 
 How the failures were fixed:
 1. **Install with the wrong installer:** the tracked `bun.lock` made EAS install with bun. `.easignore` (`91c39ba79`) leaves it out of the upload.
@@ -30,7 +32,7 @@ Neither APK has been installed on a phone yet.
 
 ## Next steps
 
-1. When the staff build finishes, send its APK URL; the patient URL has been sent. Send the URLs and build IDs to the live deploy session ("Platform audit and UI/UX cleanup", `local_dc7b0616-64a2-486b-8d63-304f328aa1c6`). It publishes them on medicuria.com/mobile-app with version, size, SHA-256 and date. If a build fails again, read its "Install dependencies" or "Run gradlew" log on expo.dev.
+1. Done: both APK URLs, sizes and hashes were sent to the live deploy session ("Platform audit and UI/UX cleanup", `local_dc7b0616-64a2-486b-8d63-304f328aa1c6`). It publishes them on medicuria.com/mobile-app with version, size, SHA-256 and date. If a build fails again, read its "Install dependencies" or "Run gradlew" log on expo.dev.
 2. Install each APK on a real Android phone and run the device test script in `E:\medicabria\upgrade\mobile_audit_report_2026-12-09.md` section 7. Record the evidence in the M18, M24 and M38 acceptance matrices. All scenarios stay NOT_RUN until then.
 3. The patient app shows only a refusal until M18 Issue #71 authorisation is granted and `MEDICURIA_PORTAL_PATIENT_SESSION=token` is enabled on live.
 4. Before store upload, the owner provides:
