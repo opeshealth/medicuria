@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-09T06:44:32+00:00",
-  "mainShaInspected": "39684be71f4ec85c02ebd275858fe5f803626c22",
+  "generatedAtUtc": "2026-12-09T06:48:33+00:00",
+  "mainShaInspected": "7773ca886b7f961b560947c68f36f5f0952cff47",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -301,7 +301,7 @@
     },
     {
       "id": "M04",
-      "codeSignals": 20,
+      "codeSignals": 21,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
         "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
@@ -313,8 +313,8 @@
         "services/clinical-core/db/migration/V480__m04_worklist_pending_adt_steps.sql",
         "services/clinical-core/db/migration/V481__m04_ward_rounds_and_bed_markers.sql",
         "services/clinical-core/db/migration/V482__m04_ward_setup_and_round_frequency.sql",
-        "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R040__m04_ward_privilege_consent_runtime_scope.sql"
+        "services/clinical-core/db/migration/V492__m04_worklist_assigned_clinicians.sql",
+        "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -447,7 +447,7 @@
     },
     {
       "id": "M11",
-      "codeSignals": 17,
+      "codeSignals": 19,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
         "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
@@ -458,9 +458,9 @@
         "services/clinical-core/db/migration/V452__m11_expected_result_actions.sql",
         "services/clinical-core/db/migration/V472__m11_lab_report_acknowledgements.sql",
         "services/clinical-core/db/migration/V474__m11_critical_attempt_receiver.sql",
+        "services/clinical-core/db/migration/V483__m11_lab_patient_calls.sql",
         "services/clinical-core/db/runtime-authority/R090__m11_lab_config_audit_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R091__m11_lab_orders_specimens_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R092__m11_lab_results_verification_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R091__m11_lab_orders_specimens_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
