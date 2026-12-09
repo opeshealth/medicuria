@@ -16,3 +16,5 @@ grep -v '^#' /init/personas.catalog | while IFS='|' read -r module key label aud
   echo "persona minted: $key ($audience)"
 done
 sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog
+# The portal staff who check and open the demo patient's portal account (then run init/activate-demo-portal.sh in the seed container).
+sh /init/portal-activation-env.sh "$OUT"

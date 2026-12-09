@@ -260,3 +260,80 @@ test("the ward board note states what the board shows, with no 'not connected ye
   assert.match(note,lang==="en"?/two identifiers/:/deux identifiants/,lang);
  }
 });
+
+// Ward setup lives in the admin panel, never in code: no invented ward number, floor, wing or round frequency.
+const wardDir=load(path.join(root,"apps/web/lib/beds/ward-directory.ts"));
+test("ward details come only from the ward record; nothing is invented when it is not set up",()=>{
+ assert.equal(wardDir.WARD_DIRECTORY,undefined,"no built-in ward directory");
+ for(const ward of ["MED-A","ICU","MAT-1","W1"]){
+  const info=wardDir.resolveWardInfo({ward,name:"Medical"},"en");
+  assert.equal(info.wardNumber,undefined,ward);assert.equal(info.floor,undefined,ward);assert.equal(info.wing,undefined,ward);
+  assert.equal(info.roundingHours,null,ward+": no round frequency is assumed");assert.equal(info.specialtyLabel,undefined,ward);
+  assert.ok(info.Icon,"the icon is still chosen from the ward's own code and name");
+ }
+ const set=wardDir.resolveWardInfo({ward:"W1",wardNumber:" 12 ",floor:"Level 3",wing:"North",specialty:"SURGERY",roundingHours:4},"fr");
+ assert.deepEqual([set.wardNumber,set.floor,set.wing,set.roundingHours,set.specialtyLabel!==undefined],["12","Level 3","North",4,true]);
+ for(const bad of [0,-1,1.5,null,undefined])assert.equal(wardDir.resolveWardInfo({ward:"W1",roundingHours:bad},"en").roundingHours,null,String(bad));
+ assert.equal(nurse.parserFor("occupancy")({wards:[{wardId:W1,ward:"W1",name:"Medical",bedsInService:2,occupied:1,free:1}]})[0].roundingHours,null,"the parser assumes no round frequency");
+ assert.equal(nurse.parserFor("occupancy")({wards:[{wardId:W1,ward:"W1",name:"Medical",roundingHours:3,bedsInService:2,occupied:1,free:1}]})[0].roundingHours,3);
+ const src=readFileSync(path.join(root,"apps/web/lib/beds/ward-directory.ts"),"utf8");
+ assert.doesNotMatch(src,/Floor \d|North Wing|roundingHours\s*:\s*\d|\?\?\s*2\b/,"no ward layout or round frequency is written in code");
+});
+
+test("nursing home and bed board say 'Round frequency not set up' instead of computing a due time, and leave unset floor and wing out",()=>{
+ const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
+ assert.match(tsx,/!r\.nextRoundDueAt&&<>.*Fréquence des tournées non configurée.*Round frequency not set up/);
+ assert.match(tsx,/\(info\.floor\|\|info\.wing\)&&<div className=\{styles\.censusMeta\}>/);
+ const board=readFileSync(path.join(root,"apps/web/components/beds/BedBoard.tsx"),"utf8");
+ assert.match(board,/!b\.nextRoundDueAt&&<>.*\{t\.noRoundFrequency\}/);
+ assert.match(board,/noRoundFrequency:"Round frequency not set up"/);assert.match(board,/noRoundFrequency:"Fréquence des tournées non configurée"/);
+ assert.match(board,/\[info\.specialtyLabel,info\.floor,info\.wing\]\.some\(Boolean\)&&/);
+ const rounds=readFileSync(path.join(root,"apps/web/components/beds/WardRoundsPanel.tsx"),"utf8");
+ assert.match(rounds,/ds==="ok"\?t\.onTrack:t\.noFrequency/);
+ const admin=readFileSync(path.join(root,"apps/web/components/beds/WardAdminPanel.tsx"),"utf8");
+ assert.doesNotMatch(admin,/"Floor 2"|"East Wing"|"Central Wing"/,"the ward form fills in no floor or wing");
+ const reg=JSON.parse(readFileSync(path.join(root,"apps/web/lib/m29/facility-settings.json"),"utf8")).find(s=>s.key==="m04.wardRoundFrequencyHours");
+ assert.ok(reg&&reg.default===null&&reg.clinical===true&&reg.state==="working"&&reg.approvePermission==="bed:round_frequency:approve","round frequency is a governed two-person clinical setting with no default");
+});
+
+// V482 ward setup form: the bed board sends the ward number, floor and wing it was given, and the round frequency goes through a proposal
+// that a different person confirms.
+const setupPanel=load(path.join(root,"apps/web/components/beds/WardSetupPanel.tsx"));
+const adminPanel=load(path.join(root,"apps/web/components/beds/WardAdminPanel.tsx"));
+const bedsPolicy=load(path.join(root,"apps/web/lib/beds/proxy-policy.ts"));
+const CMD="12345678-1234-4234-8234-123456789abc";
+test("ward form: only what was typed is sent, and blank details are 'not set up', never a made-up value",()=>{
+ assert.deepEqual(adminPanel.newWardBody({code:"ORTH-1",name:" Orthopaedics ",wardNumber:"",floor:" ",wing:""}),{code:"ORTH-1",name:"Orthopaedics"});
+ assert.deepEqual(adminPanel.newWardBody({code:"ORTH-1",name:"Ortho",wardNumber:" 12 ",floor:"Level 3",wing:"North"}),{code:"ORTH-1",name:"Ortho",wardNumber:"12",floor:"Level 3",wing:"North"});
+ assert.deepEqual(setupPanel.detailsBody(4,{wardNumber:"",floor:" Level 2 ",wing:"  "}),{expectedRevision:4,wardNumber:null,floor:"Level 2",wing:null});
+ const src=readFileSync(path.join(root,"apps/web/components/beds/WardAdminPanel.tsx"),"utf8");
+ assert.doesNotMatch(src,/specialty:|SPECIALTIES/,"the beds service has no specialty field, so none is sent");
+ assert.match(src,/<WardSetupPanel lang=\{lang\} ward=\{ward\} onChanged=\{onChanged\}\/>/);
+});
+test("round frequency: a whole number of hours with a reason is proposed; refusals are explained, including self-confirmation",()=>{
+ assert.deepEqual(setupPanel.proposalBody(CMD,"4","Night staffing review"),{commandId:CMD,hours:4,reason:"Night staffing review"});
+ for(const h of ["0","25","","2.5","-1","abc","100"])assert.equal(setupPanel.proposalBody(CMD,h,"Night staffing review"),null,h);
+ assert.equal(setupPanel.proposalBody(CMD,"4","ok"),null,"a reason is required");
+ assert.equal(setupPanel.setupPhase(403,"second_person_required"),"self");
+ assert.equal(setupPanel.setupPhase(409,"proposal_open"),"open");
+ assert.equal(setupPanel.setupPhase(409,"stale_revision"),"stale");
+ assert.equal(setupPanel.setupPhase(403,"permission_denied"),"denied");
+ assert.equal(setupPanel.setupPhase(503,"unavailable"),"unavailable");
+ for(const lang of ["en","fr"]){const t=setupPanel.WARD_SETUP_TEXT[lang];for(const k of Object.keys(setupPanel.WARD_SETUP_TEXT.en))assert.ok(k in t,k+" "+lang);}
+ assert.equal(setupPanel.WARD_SETUP_TEXT.fr.noFrequency,"Fréquence des tournées non configurée");
+ const src=readFileSync(path.join(root,"apps/web/components/beds/WardSetupPanel.tsx"),"utf8");
+ assert.match(src,/idempotencyKey:body\.commandId/,"one command id per intent is reused on retry");
+ assert.match(src,/view\.canApprove&&<button/,"only a person with approval rights sees Confirm; the server refuses the proposer");
+ const html=renderToStaticMarkup(React.createElement(setupPanel.WardSetupPanel,{lang:"en",ward:W1,onChanged:async()=>{}}));
+ assert.match(html,/Loading ward setup/);
+});
+test("beds proxy maps the ward setup routes and nothing else",()=>{
+ assert.ok(bedsPolicy.policy("GET","ward-setup/"+W1));
+ for(const r of ["ward-details","round-frequency","round-frequency-confirm","round-frequency-withdraw"])assert.ok(bedsPolicy.policy("POST",r+"/"+W1),r);
+ assert.ok(!bedsPolicy.policy("POST","ward-setup/"+W1));assert.ok(!bedsPolicy.policy("GET","round-frequency/"+W1));
+ assert.equal(bedsPolicy.upstreamRoute("ward-setup/"+W1),"/api/v1/clinical/wards/"+W1+"/round-frequency");
+ assert.equal(bedsPolicy.upstreamRoute("ward-details/"+W1),"/api/v1/clinical/wards/"+W1+"/details");
+ assert.equal(bedsPolicy.upstreamRoute("round-frequency/"+W1),"/api/v1/clinical/wards/"+W1+"/round-frequency/proposals");
+ assert.equal(bedsPolicy.upstreamRoute("round-frequency-confirm/"+W1),"/api/v1/clinical/ward-round-frequency-proposals/"+W1+"/confirm");
+ assert.equal(bedsPolicy.upstreamRoute("round-frequency-withdraw/"+W1),"/api/v1/clinical/ward-round-frequency-proposals/"+W1+"/withdraw");
+});

@@ -5,6 +5,8 @@
  */
 const UUID = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
+/** Widest day window scheduling-core serves (SchedulingStore refuses more than 31 days); the proxy refuses it first. An API limit, not a hospital choice. */
+const DAY_WINDOW_MAX_MS = 31 * 86400000;
 
 const GET_ROUTES = [
   "appointments",
@@ -116,7 +118,7 @@ export function scopedQuery(route: string, q: URLSearchParams): URLSearchParams 
   if (kind === "day" || kind === "availability" || kind === "roster") {
     const from = Date.parse(copy.get("from")!), to = Date.parse(copy.get("to")!);
     // A day window: the end after the start, and no wider than 31 days.
-    if (!(to > from) || to - from > 31 * 86400000) return null;
+    if (!(to > from) || to - from > DAY_WINDOW_MAX_MS) return null;
   }
   return copy;
 }

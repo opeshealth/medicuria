@@ -463,16 +463,17 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
        <span className={styles.censusWardIdent}>
         <span className={styles.censusIconBox} aria-hidden="true"><WIcon size={15}/></span>
         <span className={styles.censusWardCode}>{w.ward}</span>
-        <span className={styles.censusWardNum}>{info.wardNumber}</span>
+        {info.wardNumber&&info.wardNumber.toUpperCase()!==w.ward.trim().toUpperCase()?<span className={styles.censusWardNum}>{info.wardNumber}</span>:null}
        </span>
        <span className={styles.censusPct} data-pressure={pressure}>{pct}%</span>
       </div>
       {w.name&&<span className={styles.censusWardName}>{w.name}</span>}
-      <div className={styles.censusMeta}>
-       <span>{info.floor}</span>
-       <span aria-hidden="true">·</span>
-       <span>{info.wing}</span>
-      </div>
+      {/* Floor and wing come only from ward setup; when not set up they are left out, never invented. */}
+      {(info.floor||info.wing)&&<div className={styles.censusMeta}>
+       {info.floor&&<span>{info.floor}</span>}
+       {info.floor&&info.wing&&<span aria-hidden="true">·</span>}
+       {info.wing&&<span>{info.wing}</span>}
+      </div>}
       <Meter now={w.occupied} max={w.bedsInService} tone={pressure==="full"?"urgent":pressure==="high"?"warning":"info"}/>
       <div className={styles.censusMeta}>
        <span>{w.occupied}/{w.bedsInService} {t.occupied.toLowerCase()}</span>
@@ -821,6 +822,8 @@ function WardBedCards({rows,opMeta,nameOf,t,lang,onOpenNews2}:{rows:BoardRow[];o
       {meta?.expectedDischarge&&<><span aria-hidden="true">·</span><span>{lang==="fr"?"Sortie":"Exp. D/C"}: {meta.expectedDischarge}</span></>}
       <span aria-hidden="true">·</span>
       <span className={roundOverdue?styles.bedRoundLate:undefined}>{roundOverdue?(lang==="fr"?"Tournée en retard":"Round overdue"):r.lastRoundAt?`${lang==="fr"?"Visité":"Rounded"} ${clock(r.lastRoundAt)}`:(lang==="fr"?"Aucune tournée":"No round yet")}</span>
+      {/* No due time from the service: the ward has no round frequency set up. Say so; never compute one from a default. */}
+      {!r.nextRoundDueAt&&<><span aria-hidden="true">·</span><span data-round-frequency="not-set-up">{lang==="fr"?"Fréquence des tournées non configurée":"Round frequency not set up"}</span></>}
       {r.lastNews2!=null&&<><span aria-hidden="true">·</span><span>NEWS2 {r.lastNews2}</span></>}
      </div>
      {meta&&(meta.acuity!=="STANDARD"||meta.iso!=="NONE"||meta.evs!=="CLEAN")&&<div className={styles.bedOpLine}>

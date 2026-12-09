@@ -50,7 +50,10 @@ test("the note and diagnosis editors guard refresh, in-app links and cancellable
  for(const host of [notes,dx])assert.match(host,/useUnsavedNavigation\(\{dirty,pending:/);
  for(const event of ["beforeunload","click","navigate"]){assert.ok(guard.includes(`addEventListener("${event}"`));assert.ok(guard.includes(`removeEventListener("${event}"`));}
  assert.ok(guard.includes("pending.current"));assert.ok(guard.includes("event.stopImmediatePropagation()"));
- assert.match(links,/if\(dirty&&!window\.confirm\(leave\[lang\]\)\)\{e\.preventDefault\(\);return;\}/);
+ // window.confirm was replaced by the design system's accessible dialog (confirmAccessible): with unsaved changes the link
+ // still never navigates by itself, and it hands off and leaves only when the person confirms.
+ assert.match(links,/if\(dirty\)\{\s*e\.preventDefault\(\);\s*const href=M05_ROUTE\(s\);\s*void confirmAccessible\(leave\[lang\],lang\)\.then\(ok=>\{if\(ok\)\{send\(\);window\.location\.assign\(href\);\}\}\);\s*return;\s*\}/);
+ assert.doesNotMatch(links,/window\.confirm\(/);
 });
 test("M05 canonical routes still resolve to the existing M05 renderers",()=>{
  const page=src("apps/web/app/workforce/clinical/[screenId]/page.tsx");

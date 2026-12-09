@@ -609,6 +609,8 @@ printf 'DEMO_PATIENTS=%s\n' "$DEMO_PATIENTS" >> "$OUT/seed/ids.env"
 printf 'BILLING=%s\nSTOREKEEPER=%s\nFACILITIES=%s\nDRIVER=%s\nMORTUARY=%s\nPORTALACCT=%s\n' "$BILLING" "$STOREKEEPER" "$FACILITIES" "$DRIVER" "$MORTUARY" "$PORTALACCT" >> "$OUT/seed/ids.env"
 printf 'LABVERIFIER=%s\nSTORESCLERK=%s\nASSETOFFICER=%s\nNUTRIWRITER=%s\n' "$LABVERIFIER" "$STORESCLERK" "$ASSETOFFICER" "$NUTRIWRITER" >> "$OUT/seed/ids.env"
 printf 'CONSULT_TRIAGE=%s\nCONSULT_CLINICIAN=%s\nCONSULT_WARDNURSE=%s\n' "$TRIAGE" "$CLINICIAN" "$WARDNURSE" >> "$OUT/seed/ids.env"
+# The portal staff who check and open the demo patient's portal account (seed.sh runs init/activate-demo-portal.sh).
+sh /init/portal-activation-env.sh "$OUT"
 # actor|permissions: workforce_grants the seed writes. BFF and M20 tokens are a subset of these.
 cat > "$OUT/seed/ops_grants.txt" <<EOG
 $EVREQ|$EVR

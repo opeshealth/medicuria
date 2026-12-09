@@ -69,11 +69,16 @@ public final class BedOccupancyJdbc {
    a.tenantId(),a.facilityId(),UUID.randomUUID(),bed,revision,type,correlation);
  }
 
- public UUID createWard(TrustedAccessContext a,String code,String name,Instant now){
+ public UUID createWard(TrustedAccessContext a,String code,String name,Instant now){return createWard(a,code,name,new WardSetupJdbc.Details(null,null,null),now);}
+ /** A new ward with its optional floor, wing and number (V482); the round frequency is set only through a confirmed proposal. */
+ public UUID createWard(TrustedAccessContext a,String code,String name,WardSetupJdbc.Details details,Instant now){
   need(a,"bed:manage");
-  if(code==null||!CODE.matcher(code).matches()||name==null||name.isBlank()||name.length()>120)throw new Refused("invalid_input");
+  if(code==null||!CODE.matcher(code).matches()||name==null||name.isBlank()||name.length()>120||details==null)throw new Refused("invalid_input");
   UUID id=UUID.randomUUID();
-  return tx(c->{exec(c,"INSERT INTO ward_units (tenant_id,facility_id,ward_id,ward_code,ward_name,status,revision,created_at) VALUES (?,?,?,?,?,'ACTIVE',1,?)",a.tenantId(),a.facilityId(),id,code,name.strip(),now);return id;});
+  if(details.floor()==null&&details.wing()==null&&details.wardNumber()==null)
+   return tx(c->{exec(c,"INSERT INTO ward_units (tenant_id,facility_id,ward_id,ward_code,ward_name,status,revision,created_at) VALUES (?,?,?,?,?,'ACTIVE',1,?)",a.tenantId(),a.facilityId(),id,code,name.strip(),now);return id;});
+  return tx(c->{exec(c,"INSERT INTO ward_units (tenant_id,facility_id,ward_id,ward_code,ward_name,status,revision,created_at,floor_label,wing_label,ward_number) VALUES (?,?,?,?,?,'ACTIVE',1,?,?,?,?)",
+   a.tenantId(),a.facilityId(),id,code,name.strip(),now,details.floor(),details.wing(),details.wardNumber());return id;});
  }
  public UUID addBed(TrustedAccessContext a,UUID ward,String code,Instant now){
   need(a,"bed:manage");
@@ -272,12 +277,15 @@ public final class BedOccupancyJdbc {
   need(a,"bed:read");
   return tx(c->{
    List<Map<String,Object>> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT w.ward_id,w.ward_code,w.ward_name,count(b.bed_id) FILTER (WHERE b.status='IN_SERVICE'),count(b.bed_id) FILTER (WHERE b.status='OUT_OF_SERVICE'),count(x.assignment_id) FROM ward_units w LEFT JOIN ward_beds b ON b.tenant_id=w.tenant_id AND b.facility_id=w.facility_id AND b.ward_id=w.ward_id LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL WHERE w.status='ACTIVE' GROUP BY w.ward_id,w.ward_code,w.ward_name ORDER BY w.ward_code")){
+   try(PreparedStatement s=c.prepareStatement("SELECT w.ward_id,w.ward_code,w.ward_name,count(b.bed_id) FILTER (WHERE b.status='IN_SERVICE'),count(b.bed_id) FILTER (WHERE b.status='OUT_OF_SERVICE'),count(x.assignment_id),w.revision,w.ward_number,w.floor_label,w.wing_label,w.round_frequency_hours FROM ward_units w LEFT JOIN ward_beds b ON b.tenant_id=w.tenant_id AND b.facility_id=w.facility_id AND b.ward_id=w.ward_id LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL WHERE w.status='ACTIVE' GROUP BY w.ward_id,w.ward_code,w.ward_name,w.revision,w.ward_number,w.floor_label,w.wing_label,w.round_frequency_hours ORDER BY w.ward_code")){
     s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      long inService=r.getLong(4),oos=r.getLong(5),occ=r.getLong(6);
      Map<String,Object> m=new LinkedHashMap<>();m.put("wardId",r.getString(1));m.put("ward",r.getString(2));m.put("name",r.getString(3));
-     m.put("bedsInService",inService);m.put("bedsOutOfService",oos);m.put("occupied",occ);m.put("free",Math.max(0,inService-occ));out.add(m);
+     m.put("bedsInService",inService);m.put("bedsOutOfService",oos);m.put("occupied",occ);m.put("free",Math.max(0,inService-occ));
+     // V482 ward setup: null when not set up; the round frequency is the approved one only.
+     m.put("revision",r.getLong(7));m.put("wardNumber",r.getString(8));m.put("floor",r.getString(9));m.put("wing",r.getString(10));
+     int h=r.getInt(11);m.put("roundingHours",r.wasNull()?null:h);out.add(m);
     }}
    }
    return out;

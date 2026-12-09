@@ -52,7 +52,9 @@ test("Delivery ledger sources exist and the REAL operations screens carry their 
  assert.equal(langTables.en["wb.workflowGate"],"{gate}. Your permissions and any required independent verification still apply.");
  assert.equal(langTables.fr["wb.workflowGate"],"{gate}. Vos droits et les vérifications indépendantes requises restent applicables.");
  // Authorized-only data language: nothing is presented without a verified session.
- assert.match(ui,/No authorized records are available for this workstation/);
+ // 32b074062 (plain wording) replaced "No authorized records are available for this workstation" with a plain empty state;
+ // the list is still only filled from the authorized scoped read, and the sign-in gate above still comes first.
+ assert.match(workbench,/viewItems\.length===0\?<StateMessage kind="empty" message=\{lang==="fr"\?"Rien n'est enregistré ici pour le moment\.":"Nothing is recorded here yet\."\}\/>/);
  // Every canonical flow declares a non-empty workflow safety gate that the workbench renders.
  const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
  for(const [id,flow] of Object.entries(flows)){

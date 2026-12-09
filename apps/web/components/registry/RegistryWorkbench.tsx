@@ -13,7 +13,8 @@ import {AttributeCodeGovernance,PatientAttributesPanel,type AttributeLeaveGuard}
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {PatientSearch} from "./PatientSearch";
 import {Panel,Badge,StateMessage,type Tone} from "../dashboards/kit";
-import {Save,ShieldCheck,GitMerge,RefreshCw,Check} from "lucide-react";
+import {Save,ShieldCheck,GitMerge,RefreshCw,Check,Printer} from "lucide-react";
+import {identityCardPrintPath} from "../../lib/print-bound/source-links";
 import {recordNumber,sexLabel,ageYears} from "../../lib/registry/patient-search";
 import s from "./patient-search.module.css";
 import {MergeGovernance} from "./MergeGovernance";
@@ -43,7 +44,7 @@ const dict={
   target:"Record to keep",request:"Propose merge (nothing is merged)",
   lineage:"Superseded demographic states",none:"No superseded states.",merged:"Merged into",
   known:"Known",estimated:"Estimated age",unknown:"Unknown",age:"Estimated age (years)",selected:"Selected patient",record:"Record no.",change:"Change patient",
-  loading:"Loading…",unknownNote:"Record what the patient can tell you now. An unknown name or birth date stays unknown and can be completed later.",sex:"Administrative sex",sexMale:"Male",sexFemale:"Female",sexOther:"Other",sexUnknown:"Unknown"},
+  loading:"Loading…",unknownNote:"Record what the patient can tell you now. An unknown name or birth date stays unknown and can be completed later.",sex:"Administrative sex",sexMale:"Male",sexFemale:"Female",sexOther:"Other",sexUnknown:"Unknown",printCard:"Print patient identity card"},
  fr:{language:"Langue",work:"Trouver le patient",status:"État d'identité",
   
   denied:"Non enregistré : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
@@ -54,7 +55,7 @@ const dict={
   target:"Dossier à conserver",request:"Proposer une fusion (rien n'est fusionné)",
   lineage:"États démographiques remplacés",none:"Aucun état remplacé.",merged:"Fusionné dans",
   known:"Connue",estimated:"Âge estimé",unknown:"Inconnue",age:"Âge estimé (années)",selected:"Patient sélectionné",record:"N° de dossier",change:"Changer de patient",
-  loading:"Chargement…",unknownNote:"Notez ce que le patient peut indiquer maintenant. Un nom ou une date de naissance inconnus restent inconnus et pourront être complétés plus tard.",sex:"Sexe administratif",sexMale:"Masculin",sexFemale:"Féminin",sexOther:"Autre",sexUnknown:"Inconnu"}
+  loading:"Chargement…",unknownNote:"Notez ce que le patient peut indiquer maintenant. Un nom ou une date de naissance inconnus restent inconnus et pourront être complétés plus tard.",sex:"Sexe administratif",sexMale:"Masculin",sexFemale:"Féminin",sexOther:"Autre",sexUnknown:"Inconnu",printCard:"Imprimer la carte d'identité du patient"}
 } as const;
 const tone=(status:string):Tone|undefined=>status==="VERIFIED"?"good":status==="PROVISIONAL"?"warning":status==="MERGED"?"info":undefined;
 const BIRTH=["KNOWN","ESTIMATED_AGE","UNKNOWN"] as const;
@@ -143,7 +144,8 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
     <div><dt>{t.status}</dt><dd><Badge tone={tone(sel.identityStatus)}>{stateLabel(sel.identityStatus,lang)}</Badge></dd></div>
     <div><dt>{t.sex}</dt><dd>{sexLabel(sel.administrativeSex,lang)}</dd></div>
     <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth??(sel.estimatedAgeYears!=null?"~"+sel.estimatedAgeYears:"—")}{sel.dateOfBirth&&ageYears(sel.dateOfBirth)!==null?" ("+ageYears(sel.dateOfBirth)+")":""}</dd></div>
-    {sel.mergedInto&&<div><dt>{t.merged}</dt><dd className={s.mono}>{recordNumber(sel.mergedInto)}</dd></div>}</dl></Panel>}
+    {sel.mergedInto&&<div><dt>{t.merged}</dt><dd className={s.mono}>{recordNumber(sel.mergedInto)}</dd></div>}</dl>
+   {(()=>{const href=identityCardPrintPath(sel.patientId,sel.identityStatus,sel.mergedInto,sel.legalName);return href?<p><a className={s.secondary} href={href}><Printer size={20} aria-hidden="true"/>{t.printCard}</a></p>:null;})()}</Panel>}
   {screen==="M01-S02"&&<div className={styles.panel}>
    <RegistrationForm lang={lang} register={register} guard={proceed=>attributeGuard.current(proceed)} onRegistered={registered}/>
    {created&&<RecordArrival key={created} patientId={created} lang={lang}/>}

@@ -57,10 +57,11 @@
 /* The figures table. Stacked, each row a block and each cell carrying its column name, until the frame of the table (not the window:
    beside the sidebar a 768px screen leaves far less) is wide enough for the columns. The text columns wrap between words, figures and
    status badges stay on one line, and a table that still does not fit scrolls inside its own frame, never the page. */
-.figureWrap{min-width:0;max-inline-size:100%;overflow-x:auto;container:statfigures/inline-size}
+/* L-13: the frame is positioned and the visually hidden header row is clipped, so that row (618 px wide) can no longer escape the frame and widen the page. */
+.figureWrap{position:relative;min-width:0;max-inline-size:100%;overflow-x:auto;container:statfigures/inline-size}
 .figures{inline-size:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .figures caption{display:block;padding-bottom:var(--space-2);text-align:start;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
-.figures thead{position:absolute;inline-size:1px;block-size:1px;margin:-1px;padding:0;border:0;clip-path:inset(50%);white-space:nowrap}
+.figures thead{position:absolute;inset-block-start:0;inset-inline-start:0;inline-size:1px;block-size:1px;margin:-1px;padding:0;border:0;overflow:clip;clip-path:inset(50%);white-space:nowrap}
 .figures tbody tr{display:block;padding:var(--space-3) 0;border-top:1px solid var(--border)}
 .figures tbody th,.figures tbody td{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--space-2);padding:var(--space-1) 0;text-align:start;font-weight:400;overflow-wrap:break-word;hyphens:auto}
 .figures tbody th::before,.figures tbody td::before{content:attr(data-label);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;color:var(--muted)}
@@ -69,7 +70,7 @@
 .cellBody{display:block;min-width:0}
 
 /* Department activity: one row per ward or clinic, the indicators across, inside its own bordered frame. */
-.crossWrap{min-width:0;max-inline-size:100%;overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-control);container:statcross/inline-size}
+.crossWrap{position:relative;min-width:0;max-inline-size:100%;overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-control);container:statcross/inline-size}
 .cross tbody tr{padding-inline:var(--space-3)}
 .cross tbody tr:first-child{border-top:0}
 .cross tbody tr[data-total]{background:var(--surface-subtle)}
@@ -107,7 +108,7 @@
 /* The table layout, inside a frame of at least 40rem (the figures) or 60rem (a ward or clinic row and its ten indicators). */
 @container statfigures (min-width:40rem){
  .figures caption{display:table-caption}
- .figures thead{position:static;inline-size:auto;block-size:auto;margin:0;clip-path:none;white-space:normal}
+ .figures thead{position:static;inline-size:auto;block-size:auto;margin:0;overflow:visible;clip-path:none;white-space:normal}
  .figures tbody tr{display:table-row;padding:0;border-top:0}
  .figures thead th{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--navy);font-size:var(--type-helper);line-height:var(--lh-helper);text-align:start;vertical-align:bottom;overflow-wrap:normal;word-break:normal}
  .figures tbody th,.figures tbody td{display:table-cell;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border);vertical-align:top;hyphens:manual}
@@ -116,7 +117,7 @@
 }
 @container statcross (min-width:60rem){
  .figures caption{display:table-caption}
- .figures thead{position:static;inline-size:auto;block-size:auto;margin:0;clip-path:none;white-space:normal}
+ .figures thead{position:static;inline-size:auto;block-size:auto;margin:0;overflow:visible;clip-path:none;white-space:normal}
  .figures tbody tr{display:table-row;padding:0;border-top:0}
  .figures thead th{padding:var(--space-2);border-bottom:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--navy);font-size:var(--type-helper);line-height:var(--lh-helper);text-align:start;vertical-align:bottom;overflow-wrap:normal;word-break:normal;white-space:nowrap}
  .figures tbody th,.figures tbody td{display:table-cell;padding:var(--space-2);border-bottom:1px solid var(--border);vertical-align:top;hyphens:manual}

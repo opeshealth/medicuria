@@ -11,7 +11,8 @@ test('P03-B0094 pins restricted Postgres driver as server runtime dependency',()
  assert.equal(web.private,true);
 });
 test('P03-B0095 requires actual Next server module external to preserve native pg loading',()=>{
- assert.match(read('apps/web/next.config.ts'),/serverExternalPackages: \['pg'\]/);
+ // Formatting only: next.config.ts is now written without a space after the colon.
+ assert.match(read('apps/web/next.config.ts'),/serverExternalPackages:\s*\['pg'\]/);
  const inst=read('apps/web/instrumentation.ts');
  assert.match(inst,/NEXT_RUNTIME!=="nodejs"/);
  assert.match(inst,/await initializeProductionStaffIdentity\(\)/);

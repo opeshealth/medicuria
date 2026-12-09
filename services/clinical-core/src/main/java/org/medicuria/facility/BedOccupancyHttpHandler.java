@@ -31,7 +31,9 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:(wards)(?:/(occupancy)|/("+U+")/(beds))?|(beds)/("+U+")/(assignments|service)|(bed-assignments)/("+U+")/(release)|(encounters)/("+U+")/(bed-transfer|bed))$");
  /** True when this handler owns the path; the production router dispatches on it. */
  private static final Pattern BOARD=Pattern.compile("^/api/v1/clinical/(?:wards/("+U+")/(rounds)|beds/("+U+")/(meta))$");
- public static boolean handles(String rawPath){return rawPath!=null&&(ROUTE.matcher(rawPath).matches()||BOARD.matcher(rawPath).matches());}
+ /** V482 ward setup: details, the round-frequency view and proposals, and the second person's decision. */
+ private static final Pattern SETUP=Pattern.compile("^/api/v1/clinical/(?:wards/("+U+")/(details|round-frequency|round-frequency/proposals)|ward-round-frequency-proposals/("+U+")/(confirm|withdraw))$");
+ public static boolean handles(String rawPath){return rawPath!=null&&(ROUTE.matcher(rawPath).matches()||BOARD.matcher(rawPath).matches()||SETUP.matcher(rawPath).matches());}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final BedOccupancyJdbc.PlacementGuard guard;private final BedProjectionStatus projection;
  /** Historical constructor: bed exclusivity only (no ward privilege / consent / encounter-binding checks). Production wiring should use the guarded one. */
  public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock){
@@ -61,18 +63,34 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
  private static void allow(Map<String,Object> b,String... keys){if(!Set.of(keys).equals(b.keySet()))throw new IllegalArgumentException("fields");}
+ private static void allowSome(Map<String,Object> b,Set<String> required,Set<String> optional){
+  if(!b.keySet().containsAll(required))throw new IllegalArgumentException("fields");
+  for(String k:b.keySet())if(!required.contains(k)&&!optional.contains(k))throw new IllegalArgumentException("fields");
+ }
  private static Integer score(Object v){if(v==null)return null;if(!(v instanceof Long l)||l<0||l>20)throw new IllegalArgumentException("score");return l.intValue();}
  /** Adds the bed markers and the current stay's last round to each bed of the board. A missing V481 table must not break placement, so an
   *  unavailable extras read leaves the beds as they are (the board then shows default markers). */
- private static List<Map<String,Object>> withExtras(List<Map<String,Object>> beds,WardBoardJdbc board,TrustedAccessContext a,UUID ward){
+ private static List<Map<String,Object>> withExtras(List<Map<String,Object>> beds,WardBoardJdbc board,TrustedAccessContext a,UUID ward,Integer frequencyHours){
   Map<String,Map<String,Object>> extras;
   try{extras=board.boardExtras(a,ward);}catch(BedOccupancyJdbc.Refused r){return beds;}
-  for(var b:beds){var e=extras.get(String.valueOf(b.get("bedId")));if(e!=null)b.putAll(e);}
+  for(var b:beds){
+   var e=extras.get(String.valueOf(b.get("bedId")));if(e!=null)b.putAll(e);
+   // V482: due from the approved frequency only (last round of this stay, else the start of the stay). Null when none is approved, the bed
+   // is free, or the rounds could not be read (never computed from a default).
+   Instant due=b.get("assignmentId")==null||e==null?null:WardSetupJdbc.nextRoundDue(instant(b.get("assignedAt")),instant(e.get("lastRoundAt")),frequencyHours);
+   b.put("nextRoundDueAt",due==null?null:due.toString());
+  }
   return beds;
+ }
+ private static Instant instant(Object v){return v instanceof String s?Instant.parse(s):null;}
+ /** The ward's setup for a board read; null fields when the V482 columns cannot be read, so placement never depends on them. */
+ private static Map<String,Object> setupOrEmpty(WardSetupJdbc setup,TrustedAccessContext a,UUID ward){
+  try{return WardSetupJdbc.fields(setup.setup(a,ward));}
+  catch(BedOccupancyJdbc.Refused r){var m=new LinkedHashMap<String,Object>();m.put("wardId",ward.toString());m.put("wardNumber",null);m.put("floor",null);m.put("wing",null);m.put("roundingHours",null);return m;}
  }
  private static int statusFor(String code){
   return switch(code){
-   case "permission_denied","ward_privilege_required"->403;case "not_found","patient_not_found"->404;
+   case "permission_denied","ward_privilege_required","second_person_required"->403;case "proposal_open","already_decided"->409;case "not_found","patient_not_found"->404;
    case "bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
    case "invalid_input","invalid_reason","constraint_violation","note_required"->422;
    default->503;
@@ -87,11 +105,17 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
    if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    var m=ROUTE.matcher(uri.getRawPath());
    var board=BOARD.matcher(uri.getRawPath());
-   boolean isBoard=board.matches();
-   if(!isBoard&&!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   var setup=SETUP.matcher(uri.getRawPath());
+   boolean isBoard=board.matches(),isSetup=!isBoard&&setup.matches();
+   if(!isBoard&&!isSetup&&!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod();
    String kind;UUID id=null;
-   if(isBoard){
+   if(isSetup){
+    if(setup.group(1)!=null){id=UUID.fromString(setup.group(1));
+     kind=switch(setup.group(2)){case "details"->"ward-details";case "round-frequency"->"ward-setup";default->"propose-frequency";};}
+    else{id=UUID.fromString(setup.group(3));kind=setup.group(4).equals("confirm")?"confirm-frequency":"withdraw-frequency";}
+   }
+   else if(isBoard){
     if(board.group(2)!=null){kind=method.equals("GET")?"rounds":"record-round";id=UUID.fromString(board.group(1));}
     else{kind="markers";id=UUID.fromString(board.group(3));}
    }
@@ -99,7 +123,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
    else if(m.group(5)!=null){kind=m.group(7).equals("assignments")?"assign":"service";id=UUID.fromString(m.group(6));}
    else if(m.group(8)!=null){kind="release";id=UUID.fromString(m.group(9));}
    else{kind=m.group(13).equals("bed")?"placement":"transfer";id=UUID.fromString(m.group(12));}
-   boolean read=kind.equals("occupancy")||kind.equals("placement")||kind.equals("list-beds")||kind.equals("rounds");
+   boolean read=kind.equals("occupancy")||kind.equals("placement")||kind.equals("list-beds")||kind.equals("rounds")||kind.equals("ward-setup");
    if(!method.equals(read?"GET":"POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -123,6 +147,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
    }
    var svc=new BedOccupancyJdbc(connections.forActor(a),guard);
    var boardSvc=new WardBoardJdbc(connections.forActor(a));
+   var setupSvc=new WardSetupJdbc(connections.forActor(a));
    try{
     switch(kind){
      case "rounds"->send(x,200,"{\"rounds\":"+render(boardSvc.rounds(a,id))+"}",rid);
@@ -145,8 +170,29 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
       send(x,200,"{\"bedId\":"+json(id.toString())+",\"metaRevision\":"+next+",\"meta\":"+render(meta)+"}",rid);}
      case "occupancy"->send(x,200,"{\"wards\":"+render(svc.occupancy(a))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);
      case "placement"->send(x,200,render(svc.placementOf(a,id)),rid);
-     case "list-beds"->send(x,200,"{\"beds\":"+render(withExtras(svc.bedsOfWard(a,id),boardSvc,a,id))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);
-     case "create-ward"->{allow(body,"code","name");UUID w=svc.createWard(a,text(body,"code"),text(body,"name"),now);send(x,201,"{\"wardId\":"+json(w.toString())+"}",rid);}
+     case "list-beds"->{var ws=setupOrEmpty(setupSvc,a,id);Integer hours=ws.get("roundingHours") instanceof Integer freq?freq:null;
+      send(x,200,"{\"ward\":"+render(ws)+",\"beds\":"+render(withExtras(svc.bedsOfWard(a,id),boardSvc,a,id,hours))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);}
+     case "create-ward"->{
+      allowSome(body,Set.of("code","name"),Set.of("floor","wing","wardNumber"));
+      UUID w=svc.createWard(a,text(body,"code"),text(body,"name"),WardSetupJdbc.details(body.get("floor"),body.get("wing"),body.get("wardNumber")),now);
+      send(x,201,"{\"wardId\":"+json(w.toString())+"}",rid);}
+     case "ward-details"->{
+      allowSome(body,Set.of("expectedRevision"),Set.of("floor","wing","wardNumber"));
+      if(!(body.get("expectedRevision") instanceof Long rev)||rev<1)throw new IllegalArgumentException("revision");
+      long next=setupSvc.updateDetails(a,id,rev,WardSetupJdbc.details(body.get("floor"),body.get("wing"),body.get("wardNumber")));
+      send(x,200,"{\"wardId\":"+json(id.toString())+",\"revision\":"+next+"}",rid);}
+     case "ward-setup"->send(x,200,render(setupSvc.view(a,id)),rid);
+     case "propose-frequency"->{
+      allow(body,"commandId","hours","reason");
+      var p=setupSvc.propose(a,uuid(body.get("commandId")),id,WardSetupJdbc.hours(body.get("hours")),text(body,"reason"),now);
+      send(x,p.replayed()?200:201,render(WardSetupJdbc.render(p)),rid);}
+     case "confirm-frequency"->{
+      allow(body,"commandId");
+      var p=setupSvc.confirm(a,uuid(body.get("commandId")),id,now);
+      send(x,200,render(WardSetupJdbc.render(p)),rid);}
+     case "withdraw-frequency"->{
+      allow(body,"commandId");uuid(body.get("commandId"));
+      send(x,200,"{\"withdrawn\":"+setupSvc.withdraw(a,id,now)+"}",rid);}
      case "add-bed"->{allow(body,"code");UUID b=svc.addBed(a,id,text(body,"code"),now);send(x,201,"{\"bedId\":"+json(b.toString())+"}",rid);}
      case "assign"->{
       allow(body,"commandId","encounterId","patientId");

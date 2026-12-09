@@ -11,9 +11,15 @@ ROUTES = {
     ('POST', P + '/beds/{id}/assignments'), ('POST', P + '/beds/{id}/service'),
     ('POST', P + '/bed-assignments/{id}/release'), ('POST', P + '/encounters/{id}/bed-transfer'), ('GET', P + '/encounters/{id}/bed'),
     ('GET', P + '/wards/{id}/rounds'), ('POST', P + '/wards/{id}/rounds'), ('POST', P + '/beds/{id}/meta'),
+    # V482 ward setup: details, the round-frequency view and its maker-checker proposals
+    ('POST', P + '/wards/{id}/details'), ('GET', P + '/wards/{id}/round-frequency'), ('POST', P + '/wards/{id}/round-frequency/proposals'),
+    ('POST', P + '/ward-round-frequency-proposals/{id}/confirm'), ('POST', P + '/ward-round-frequency-proposals/{id}/withdraw'),
 }
 FIELDS = {
-    'createWard': {'code', 'name'}, 'addBed': {'code'}, 'assignBed': {'commandId', 'encounterId', 'patientId'},
+    'createWard': {'code', 'name', 'floor', 'wing', 'wardNumber'}, 'addBed': {'code'},
+    'updateWardDetails': {'expectedRevision', 'floor', 'wing', 'wardNumber'},
+    'proposeWardRoundFrequency': {'commandId', 'hours', 'reason'},
+    'confirmWardRoundFrequency': {'commandId'}, 'withdrawWardRoundFrequency': {'commandId'}, 'assignBed': {'commandId', 'encounterId', 'patientId'},
     'setBedService': {'expectedRevision', 'inService'}, 'releaseBedAssignment': {'commandId', 'reason'},
     'transferEncounterBed': {'commandId', 'toBedId', 'reason'},
     'setBedMarkers': {'expectedRevision', 'evs', 'iso', 'cohort', 'acuity', 'expectedDischarge'},
@@ -27,7 +33,11 @@ def round_fields():
     return set(re.findall(r'"([A-Za-z0-9]+)"', fixed)) | set(re.findall(r'"([A-Za-z0-9]+)"', checks))
 
 def allow_lists(src):
-    return {frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1))) for m in re.finditer(r'allow\(body,([^)]*)\)', src)}
+    exact = {frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1))) for m in re.finditer(r'allow\(body,([^)]*)\)', src)}
+    # allowSome(body,Set.of(required...),Set.of(optional...)): the accepted fields are both sets together
+    some = {frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1) + m.group(2)))
+            for m in re.finditer(r'allowSome\(body,Set\.of\(([^)]*)\),Set\.of\(([^)]*)\)\)', src)}
+    return exact | some
 
 class Parity(unittest.TestCase):
     def test_contract_routes_equal_handler_routes(self):
@@ -52,7 +62,7 @@ class Parity(unittest.TestCase):
                     self.assertFalse(schema['additionalProperties'])
                     self.assertFalse({'tenantId', 'facilityId', 'actorId', 'role'} & set(schema['properties']))
     def test_handler_drift_is_detected(self):
-        mutated = JAVA.replace('allow(body,"code","name")', 'allow(body,"code","name","extra")', 1)
+        mutated = JAVA.replace('allow(body,"commandId","hours","reason")', 'allow(body,"commandId","hours","reason","extra")', 1)
         self.assertNotEqual(mutated, JAVA)
         self.assertNotEqual(allow_lists(mutated), {frozenset(v) for v in FIELDS.values()})
 

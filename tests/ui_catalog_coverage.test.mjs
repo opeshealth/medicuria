@@ -17,16 +17,19 @@ const listing=read("apps/web/app/ui/catalog/page.tsx");
 const css=read("apps/web/app/ui/catalog/interaction.css");
 const sheet=read("apps/web/app/ui/catalog/catalog.css");
 
-test("canonical scope: exactly 40 modules + 12 shared screens = 261 stable routes",()=>{
- assert.equal(specs.length,261);
- assert.equal(new Set(specs.map(s=>s.screenId)).size,261);
+// The register holds the original 261 screens plus 11 registered later (M19-S08, M20-S07, M28-S21..S27, M39-S06, M40-S07), all list layouts.
+const LATER=new Set(["M19-S08","M20-S07","M28-S21","M28-S22","M28-S23","M28-S24","M28-S25","M28-S26","M28-S27","M39-S06","M40-S07"]);
+test("canonical scope: exactly 40 modules + 12 shared screens = 261 original + 11 later stable routes",()=>{
+ assert.equal(specs.length,272);
+ assert.equal(specs.filter(s=>!LATER.has(s.screenId)).length,261);
+ assert.equal(new Set(specs.map(s=>s.screenId)).size,272);
  assert.equal(new Set(specs.filter(s=>s.module!=="SHARED").map(s=>s.module)).size,40);
  assert.equal(specs.filter(s=>s.module==="SHARED").length,12);
- assert.equal(specs.filter(s=>s.module!=="SHARED").length,249);
- assert.equal(register.total_screens,261);
+ assert.equal(specs.filter(s=>s.module!=="SHARED").length,260);
+ assert.equal(register.total_screens,272);
 });
 test("seven layouts have a complete specimen control inventory",()=>{
- const expected={F:100,X:62,L:43,D:36,B:10,T:6,H:4};
+ const expected={F:100,X:62,L:43+LATER.size,D:36,B:10,T:6,H:4};
  for(const [type,count] of Object.entries(expected)){
   assert.equal(specs.filter(s=>s.layout===type).length,count,type);
   assert.ok(UI_LAYOUT_CONFIG[type],type);

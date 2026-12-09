@@ -75,7 +75,8 @@ test("M17 package screens P01-P08 cover the 24 canonical screens, bilingual and 
 });
 test("bound printables bind only real source fields and refuse without a source",async()=>{
  const {load,present,validRef,isBoundCode}=await import("../apps/web/lib/print-bound/bindings.ts");
- assert.ok(isBoundCode("P09")&&!isBoundCode("P03")&&!validRef("x")&&validRef(U));
+ // P03 (laboratory result report) is now bound to the lab service (lib/lab/print-p03.ts); P06 is still a blank template only.
+ assert.ok(isBoundCode("P09")&&isBoundCode("P03")&&!isBoundCode("P06")&&!validRef("x")&&validRef(U));
  const from=async(code,bodies)=>{let i=0;const r=await load(code,U,async()=>({status:200,body:bodies[i++]}));assert.ok(!r.reason,r.reason);return present(code,r.records,"en").fields;};
  assert.deepEqual(await from("P09",[{patient_ref:U,recipient_facility:"F",reason_code:"R",urgency:null}]),{patient_2:{value:U},referral_1:{value:"F"},referral_2:{value:"R"}});
  assert.deepEqual((await from("P14",[{unitRef:"UR",productCode:"PC",reservation:null},[{recordedAt:"T",kind:"START",observationCode:null}]])).transfusion_4,{value:"T / START"});

@@ -8,7 +8,8 @@ import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {X,ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,LayoutGrid,Link2,List,Lock,LockOpen,PackagePlus,RefreshCw,Repeat,TimerOff,UserCheck,UserX} from "lucide-react";
+import {X,ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,LayoutGrid,Link2,List,Lock,LockOpen,PackagePlus,Printer,RefreshCw,Repeat,TimerOff,UserCheck,UserX} from "lucide-react";
+import {appointmentSlipPrintPath} from "../../lib/print-bound/source-links";
 import {BLOCK_REASONS,CLOSURE_REASONS,reasonLabel} from "../../lib/scheduling/reason-codes";
 import {referralReasonLabel} from "../../lib/referrals/reason-codes";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
@@ -83,7 +84,7 @@ const dict={
   moveSlot:"New slot",moveResource:"Resource of the new slot",serviceDetail:"Resource",duration:"Duration",minutes:"min",zoneLabel:"Time zone",slotDetail:"Chosen slot",closure:"Closure reason",
   linked:"Linked",none:"None",addSlot:"Add",removeSlot:"Remove",extraResource:"Co-booked resource",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",
   badRange:"The end must be after the start.",chooseRow:"Select a row in the list to see its actions.",referralsFail:"The referral list could not be read.",handedContext:"Patient",clearContext:"Remove",
-  nextClinical:"Next clinical steps",sendTriage:"Send to triage",openEncounter:"Open encounter",openChart:"Clinical chart"},
+  nextClinical:"Next clinical steps",sendTriage:"Send to triage",openEncounter:"Open encounter",openChart:"Clinical chart",printSlip:"Print appointment and preparation slip"},
  fr:{language:"Langue",subject:"Patient vérifié",proof:"Référence de la preuve du patient",
   resource:"Ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"Créneau ouvert",
   start:"Début du créneau",end:"Fin du créneau",book:"Réserver le rendez-vous",publish:"Publier la disponibilité",
@@ -128,7 +129,7 @@ const dict={
   moveSlot:"Nouveau créneau",moveResource:"Ressource du nouveau créneau",serviceDetail:"Ressource",duration:"Durée",minutes:"min",zoneLabel:"Fuseau horaire",slotDetail:"Créneau choisi",closure:"Motif de clôture",
   linked:"Lié",none:"Aucun",addSlot:"Ajouter",removeSlot:"Retirer",extraResource:"Ressource co-réservée",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",
   badRange:"La fin doit suivre le début.",chooseRow:"Choisissez une ligne de la liste pour voir ses actions.",referralsFail:"La liste des orientations n'a pas pu être lue.",handedContext:"Patient",clearContext:"Retirer",
-  nextClinical:"Suite du parcours clinique",sendTriage:"Envoyer au triage",openEncounter:"Ouvrir la consultation",openChart:"Dossier clinique"}
+  nextClinical:"Suite du parcours clinique",sendTriage:"Envoyer au triage",openEncounter:"Ouvrir la consultation",openChart:"Dossier clinique",printSlip:"Imprimer la fiche de rendez-vous et de préparation"}
 } as const;
 type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;resourceCode:string;
  resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
@@ -651,6 +652,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <div><dt>{t.status}</dt><dd>{stateLabel(selected.status,lang)}</dd></div>
       {detail.closureReasonCode&&<div><dt>{t.closure}</dt><dd>{reasonLabel(CLOSURE_REASONS,detail.closureReasonCode,lang)}</dd></div>}</dl>:
      <UnreadList failure={detailFailure} reading={!detailFailure}/>}
+    {(()=>{const href=detail?appointmentSlipPrintPath(selected.id,selected.status):"";return href?<p><a className={act.secondary} href={href}><Printer aria-hidden="true"/>{t.printSlip}</a></p>:null;})()}
     <h2>{t.actions}</h2>
     {["REQUESTED","CONFIRMED"].includes(selected.status)&&<details key={selected.id}><summary>{lang==="fr"?"La preuve de ce rendez-vous a expiré":"The proof of this appointment has expired"}</summary>
      <p className={styles.muted}>{lang==="fr"?"Contrôlez de nouveau l'identité du même patient, puis marquez l'arrivée.":"Check the same patient's identity again, then mark the arrival."}</p>

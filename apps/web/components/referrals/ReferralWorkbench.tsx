@@ -13,6 +13,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import Link from "next/link";
 import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleCheck,CircleX,FilePlus,FolderCheck,FolderOpen,Link2,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,UserCheck,X} from "lucide-react";
+import {referralLetterPrintPath} from "../../lib/print-bound/source-links";
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
 import {browserReferralIntents,type PendingIntent} from "../../lib/referrals/intents";
 import styles from "./referral-workspace.module.css";
@@ -68,7 +69,7 @@ const dictionary={
   decision:"Receiving decision",request:"Clinical request",wrongState:"This step does not apply to the referral at its present status.",
   linked:"Linked",none:"None",appointmentsFail:"The appointment list could not be read.",escReason:"Escalation reason code",closureProof:"Attendance proof",
   tabToSend:"To send",tabWaiting:"Awaiting reply",tabReturned:"Refused",tabAccepted:"Accepted",tabFollowup:"In follow-up",tabClosed:"Closed",
-  viewNew:"New referral",viewList:"Referrals in progress",nextStep:"Continue",close2:"Close",print:"Print referral letter",
+  viewNew:"New referral",viewList:"Referrals in progress",nextStep:"Continue",close2:"Close",print:"Print referral letter",printLetter:"Print the referral letter as sent",
   confirmBody:"{action}: {patient}, {reason}. Do you confirm?"},
  fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement…",all:"Toutes",subject:"Patient",recipient:"Établissement receveur",
   reason:"Motif de référence",summary:"Résumé médical signé",
@@ -104,7 +105,7 @@ const dictionary={
   decision:"Décision de réception",request:"Demande clinique",wrongState:"Cette étape ne s'applique pas à la référence dans son état actuel.",
   linked:"Lié",none:"Aucun",appointmentsFail:"La liste des rendez-vous n'a pas pu être lue.",escReason:"Code du motif d'escalade",closureProof:"Preuve de présence",
   tabToSend:"À envoyer",tabWaiting:"En attente de réponse",tabReturned:"Refusées",tabAccepted:"Acceptées",tabFollowup:"En suivi",tabClosed:"Closes",
-  viewNew:"Nouvelle référence",viewList:"Références en cours",nextStep:"Continuer",close2:"Fermer",print:"Imprimer la lettre de référence",
+  viewNew:"Nouvelle référence",viewList:"Références en cours",nextStep:"Continuer",close2:"Fermer",print:"Imprimer la lettre de référence",printLetter:"Imprimer la lettre de référence envoyée",
   confirmBody:"{action} : {patient}, {reason}. Confirmez-vous ?"}
 } as const;
 type Form={patientRef:string;recipientFacility:string;reasonCode:string;summaryEncounter:string;summaryNote:string;adviceEncounter:string;
@@ -449,6 +450,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      {detail?.lastTransitionReason&&<div><dt>{t.reasonCol}</dt><dd>{words(detail.lastTransitionReason)}</dd></div>}
      {detail&&<div><dt>{t.linkTitle}</dt><dd>{detail.link?t.encounter+": "+(detail.link.encounter_ref?t.linked:t.none)+" · "+t.appointment+": "+(detail.link.appointment_ref?t.linked:t.none):t.noLink}</dd></div>}
     </dl>
+    {(()=>{const href=referralLetterPrintPath(selected.id,selected.status);return href?<div className={styles.actions}><a className={secondary} href={href}><Printer {...I}/>{t.printLetter}</a></div>:null;})()}
     {detailState==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
     {detailState==="error"&&<div role="alert"><StateMessage kind="unavailable" message={t.detailFailed+notice} action={<button type="button" className={secondary} onClick={()=>void loadDetail(selected.id)}><RefreshCw {...I}/>{t.tryAgain}</button>}/></div>}
     {stepScreen&&stepScreen!==screen&&<div className={styles.actions}><Link href={screenPath(stepScreen)} onClick={event=>{if(!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey)carried={id:selected.id,expires:Date.now()+60_000};}}><ArrowRightLeft {...I}/>{t.nextStep}: {screenLabel(stepScreen,lang)}</Link></div>}

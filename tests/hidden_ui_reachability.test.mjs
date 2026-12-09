@@ -35,7 +35,8 @@ const ID=/"((?:G|M\d{2}(?:-P\d{2})?)-S\d{2})"/g;
  * (id, module) => description of the renderer, or null when the id would fall through to UnintegratedScreen.
  */
 export function dispatcher(pageSource){
- const src=stripComments(pageSource);
+ // Windows checkouts (core.autocrlf) give CRLF; the block patterns below are written for LF.
+ const src=stripComments(pageSource.replace(/\r\n/g,"\n"));
  const opStart=src.indexOf("if(operational.has(screenId)){");
  const opEnd=src.indexOf("return <UnintegratedScreen");
  assert.ok(opStart>0&&opEnd>opStart,"the canonical screen page still ends in the operational subset and the UnintegratedScreen fallback");

@@ -525,6 +525,22 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Invalid'}
+  /facility-settings/{settingKey}/decision:
+    post:
+      tags: [Settings]
+      operationId: settingsDecide
+      summary: Second-person decision on an open two-person setting proposal; APPROVE puts it in force, REJECT closes it with a note (m26:plan_release). The proposer can never decide their own proposal (approver_must_be_independent).
+      parameters:
+        - {name: settingKey, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{2,59}$'}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [proposalId, decision], properties: {proposalId: {type: string, format: uuid}, decision: {type: string, enum: [APPROVE, REJECT]}, note: {type: string, minLength: 5, maxLength: 300, description: Required when decision is REJECT.}}}}}}
+      responses:
+        '200': {description: Settings after the decision, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Invalid'}
 components:
   securitySchemes:
     oidc:

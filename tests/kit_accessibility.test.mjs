@@ -57,3 +57,30 @@ test('CSS-14, L-02/03: names and tab labels wrap instead of being cut off',()=>{
  assert.match(office,/\.tabs button\{[^}]*white-space:normal/);
  assert.match(billing,/\.queueTab\{[^}]*overflow-wrap:anywhere/);
 });
+test('L-09, L-16, L-04: dashboard tab buttons wrap; the tab strip wraps instead of scrolling the page',()=>{
+ const dash=screenSheets.filter(({p})=>/[\/]components[\/]dashboards[\/]/.test(p));
+ const bad=dash.flatMap(({p,css})=>[...css.matchAll(/([^{}]*\.tabs? button[^{}]*)\{([^{}]*)\}/g)].filter(m=>/white-space:\s*nowrap/.test(m[2])).map(m=>p+': '+m[1].trim()));
+ assert.deepEqual(bad,[]);
+ for(const p of ['components/dashboards/diagnostics/diagnostics.module.css','components/dashboards/nurse/nurse.module.css']){
+  const css=read(p);
+  assert.match(css,/\.tabs\{display:flex;flex-wrap:wrap;[^}]*min-width:0/,p);
+  assert.match(css,/\.tabs button\{[^}]*min-width:0;max-width:100%;overflow-wrap:break-word/,p);
+ }
+});
+test('L-04: nurse patient labels and the cards that hold them can shrink and wrap',()=>{
+ const nurse=read('components/dashboards/nurse/nurse.module.css');
+ assert.doesNotMatch(nurse,/\.ref\{[^}]*nowrap/);
+ for(const sel of ['handoverCard','handoverTop>div','bedCard','censusCard'])assert.match(nurse,new RegExp('\.'+sel.replace('>','>')+'\{[^}]*min-width:0'),sel);
+});
+test('L-13: the visually hidden statistics header row is clipped (overflow:clip, not hidden) inside its positioned frame',()=>{
+ const stats=read('components/statistics/statistics.module.css');
+ assert.match(stats,/\.figureWrap\{position:relative;/);
+ assert.match(stats,/\.crossWrap\{position:relative;/);
+ assert.match(stats,/\.figures thead\{position:absolute;[^}]*overflow:clip;clip-path:inset\(50%\)/);
+});
+test('L-01: below 480 px sign-out moves into the account menu so the bar stays one row with a scrollbar',()=>{
+ const shell=read('components/app-shell/app-shell.module.css'),app=read('components/app-shell/AppShell.tsx');
+ assert.match(shell,/@media\(max-width:479px\)\{\.tools>\[data-shell-signout\]\{display:none\}\.menuOnlySmall\{display:flex/);
+ assert.match(shell,/@media\(max-width:359px\)\{\.tools>\[data-bar-lang\]\{display:none\}\.menuOnlySmall>\[data-menu-lang\]\{display:inline-flex\}\}/);
+ assert.match(app,/data-shell-signout-menu/);assert.match(app,/className=\{styles\.lang\} data-menu-lang/);
+});

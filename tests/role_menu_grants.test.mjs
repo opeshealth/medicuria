@@ -1,0 +1,171 @@
+// Every role menu entry either opens for the signed-in role or is not shown (audit finding L-12). A menu entry the role cannot open must never be
+// offered and then bounce the person back to "My work"; a page the role cannot open says so with the ?refused=1 notice instead of a silent return.
+// Grants are the synthetic stack's: init/secrets.sh + init/personas.catalog + init/pilot-roles.catalog (pilot roles on, as on the demo).
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {DEMO_ROLES} from "../apps/web/lib/demo-login.mjs";
+import {moduleStatus} from "../apps/web/lib/app-shell/module-status.mjs";
+import {hiddenMenuEntries} from "../apps/web/lib/app-shell/role-profile.mjs";
+import {AUDIENCE_ENV} from "../apps/web/lib/service-token-exchange.mjs";
+import roleNav from "../apps/web/lib/app-shell/role-nav.json" with {type:"json"};
+import catalog from "../apps/web/lib/app-shell/catalog.json" with {type:"json"};
+
+const root=new URL("../",import.meta.url);
+const read=p=>readFileSync(new URL(p,root),"utf8").replace(/\r\n/g,"\n");
+
+// Effective permissions per synthetic persona, keyed by issuer audience suffix (same reading as tests/synthetic_personas_single_source.test.mjs).
+function syntheticPersonas(){
+ const seed=read("deploy/synthetic/init/secrets.sh");
+ const vars={};
+ for(const m of seed.matchAll(/^([A-Z][A-Z0-9_]*)="([^"$]*)"$/gm))vars[m[1]]=m[2];
+ const aud={OPS:"operations",PHARM:"pharmacy",CLIN:"clinical",PRIV:"privacy"};
+ const personas=new Map();
+ const block=seed.slice(seed.indexOf('cat > "$OUT/issuer/personas.txt" <<PERS'),seed.indexOf("\nPERS\n"));
+ for(const line of block.split("\n").slice(1)){
+  const f=line.split("|");if(f.length<7)continue;
+  const ents={};
+  for(const e of f.slice(6).join("|").split(";")){
+   const [a,v=""]=e.split("=");
+   const name=a.startsWith("$")?aud[a.slice(1)]:a.replace("medicuria-synthetic-","");
+   const perms=v.startsWith("$")?(vars[v.slice(1)]??""):v;
+   ents[name]=[...(ents[name]??[]),...perms.split(",").filter(Boolean)];
+  }
+  personas.set(f[0],{key:f[0],actor:f[2],ents});
+ }
+ for(const l of read("deploy/synthetic/init/personas.catalog").split("\n")){
+  if(!l||l.startsWith("#"))continue;const f=l.split("|");
+  if(f[3]==="existing"||personas.has(f[1]))continue;
+  personas.set(f[1],{key:f[1],actor:null,ents:{[f[3]]:(f[4]??"").split(",").filter(Boolean)}});
+ }
+ // Audiences secrets.sh appends to one persona line (sed "/^key|/ s|$|;medicuria-synthetic-<audience>=<permissions>|").
+ const APPEND=new RegExp(String.raw`/\^([a-z0-9]+)\|/ s\|\\\$\|;medicuria-synthetic-([a-z]+)=([^|]*)\|`,"g");
+ for(const m of seed.matchAll(APPEND)){
+  const p=personas.get(m[1]);if(p)p.ents[m[2]]=[...(p.ents[m[2]]??[]),...m[3].split(",").filter(Boolean)];
+ }
+ const roster={};
+ for(const m of seed.matchAll(/^grant\.\d+\.actor=(\$[A-Z]+)\ngrant\.\d+\.tenant=.*\ngrant\.\d+\.facility=.*\ngrant\.\d+\.capabilities=(.*)$/gm))roster[m[1]]=m[2].split(",");
+ const table=seed.slice(seed.indexOf("done <<EOF3"),seed.indexOf("\nEOF3\n",seed.indexOf("done <<EOF3")));
+ for(const line of table.split("\n").slice(1)){const f=line.split("|");if(f.length===3)roster[f[0]]=[...f[2].split(","),"patient:read","patient:view","facility:view"];}
+ for(const p of personas.values())if(p.actor&&roster[p.actor])p.ents.clinical=[...(p.ents.clinical??[]),...roster[p.actor]];
+ for(const l of read("deploy/synthetic/init/pilot-roles.catalog").split("\n")){
+  if(!l||l.startsWith("#"))continue;const [key,a,,extra]=l.split("|");const p=personas.get(key);if(!p)continue;
+  p.ents[a]=[...new Set([...(p.ents[a]??[]),...extra.split(",").filter(Boolean)])];
+ }
+ return personas;
+}
+
+// Shell service name -> issuer audience suffix, from the synthetic compose files (MEDICURIA_*_OIDC_AUDIENCE: medicuria-synthetic-<suffix>).
+const compose=["compose.yaml","compose.e2e.yaml"].map(f=>read("deploy/synthetic/"+f)).join("\n");
+const audienceOf=service=>{
+ const m=compose.match(new RegExp(AUDIENCE_ENV[service]+":\\s*medicuria-synthetic-([a-z0-9-]+)"));
+ return m?m[1]:service;
+};
+const personas=syntheticPersonas();
+const modules=catalog.groups.flatMap(g=>g.modules);
+const screenModule=new Map([...catalog.shared.screens.map(s=>[s.id,"SHARED"]),...modules.flatMap(m=>m.screens.map(s=>[s.id,m.id]))]);
+// Every origin configured: only the grants decide. The Issue #71 gate is checked both ways (off: the module is not offered; on: the grants decide).
+const env=new Proxy({},{get:(_,k)=>typeof k==="string"&&k.startsWith("MEDICURIA_")&&!k.includes("_AUTHORIZATION")&&!k.endsWith("_ENABLED")?"configured":undefined});
+
+/** What the shell computes for one persona: module statuses, the menu entries it hides, and the screens of its role menu. */
+function session(persona,{gateOn}){
+ const p=personas.get(persona);
+ const exchange={};
+ for(const m of modules)if(m.service)exchange[m.service]={ok:true,permissions:p.ents[audienceOf(m.service)]??[]};
+ const statuses=Object.fromEntries(modules.map(m=>[m.id,moduleStatus(gateOn?{...m,gated:false}:m,env,{signedIn:true,identityReady:true},exchange)]));
+ const hidden=new Set(hiddenMenuEntries(Object.fromEntries(Object.entries(exchange).map(([s,r])=>[s,r.permissions]))));
+ return {statuses,hidden};
+}
+const menuScreens=profile=>roleNav.roles[profile].groups.flatMap(g=>g.ids).filter(id=>id!=="G-S04");
+// AppShell (components/app-shell/AppShell.tsx): once any module is confirmed, a role menu page is shown only when its module is "available" (or the
+// screen is shared) and the server did not list it in hiddenMenu.
+const shown=(id,{statuses,hidden})=>{const mod=screenModule.get(id);if(!mod)return false;return (mod==="SHARED"||statuses[mod]==="available")&&!hidden.has(id);};
+// The screen page (app/workforce/clinical/[screenId]/page.tsx) refuses a module whose status is "role" or "off".
+const opens=(id,{statuses})=>{const mod=screenModule.get(id);return !!mod&&(mod==="SHARED"||statuses[mod]!=="role"&&statuses[mod]!=="off");};
+
+test("every role menu entry the shell shows opens for that role (never a silent bounce)",()=>{
+ let checked=0;
+ for(const card of DEMO_ROLES){
+  if(card.portal)continue;
+  assert.ok(personas.has(card.persona),card.id+": persona "+card.persona+" has grants");
+  assert.ok(roleNav.roles[card.menu],card.id+": menu "+card.menu);
+  for(const gateOn of [false,true]){
+   const s=session(card.persona,{gateOn});
+   for(const id of menuScreens(card.menu)){
+    if(!shown(id,s))continue;
+    checked++;
+    assert.ok(opens(id,s),`${card.id} (${card.menu}) is offered ${id} but the page would refuse it`);
+   }
+  }
+ }
+ assert.ok(checked>500,"the check covered the menus ("+checked+")");
+});
+
+test("the platform administrator's menu lists only screens its grants open (L-12)",()=>{
+ const card=DEMO_ROLES.find(r=>r.id==="it-admin");
+ assert.equal(card.persona,"itadmin");assert.equal(card.menu,"R47");
+ const s=session("itadmin",{gateOn:true});
+ const dead=menuScreens("R47").filter(id=>!(shown(id,s)&&opens(id,s)));
+ assert.deepEqual(dead,[],"R47 entries the IT administrator cannot open: "+dead.join(", "));
+ // The integration, device, offline and fleet screens are watched, never changed, by the administrator: read permissions only.
+ const p=personas.get("itadmin");
+ const held=Object.values(p.ents).flat().filter(x=>/^m3[5689]:/.test(x));
+ assert.deepEqual([...new Set(held)].sort(),["m35:read","m36:read","m38:history_read","m38:sync_read","m39:fleet_read","m39:route_read"]);
+ // Audit stays independent of the administrators it audits: no audit grant, so no audit entry in the menu.
+ assert.ok(!Object.values(p.ents).flat().some(x=>x.startsWith("m34:")),"itadmin holds no audit permission");
+ assert.ok(!menuScreens("R47").some(id=>id.startsWith("M34-")),"R47 lists no audit screen");
+});
+
+// Role menus no demo sign-in uses yet: nobody can test them, so nothing decides their entries. A new sign-in card for one of them brings it under the next test.
+const NO_SIGN_IN_MENUS=["R03","R13","R14","R17","R46","R52","R56","R57"];
+
+test("every entry of every role menu opens for at least one person who signs in with that menu, or is not in the menu",()=>{
+ const cards=DEMO_ROLES.filter(r=>!r.portal);
+ const profiles=[...new Set(cards.map(r=>r.menu))];
+ assert.deepEqual(Object.keys(roleNav.roles).filter(k=>!profiles.includes(k)).sort(),[...NO_SIGN_IN_MENUS].sort(),"menus without a sign-in");
+ const dead=[];
+ for(const profile of profiles){
+  const sessions=cards.filter(r=>r.menu===profile).map(r=>session(r.persona,{gateOn:true}));
+  for(const id of menuScreens(profile))if(!sessions.some(s=>shown(id,s)&&opens(id,s)))dead.push(profile+" "+id);
+ }
+ assert.deepEqual(dead,[],"menu entries no person of the role can open: grant the narrowest permission the server checks, or take the entry out of the menu");
+});
+
+test("the grants that open those entries keep every two-person step on two people",()=>{
+ const has=(k,x)=>Object.values(personas.get(k).ents).flat().includes(x);
+ const never={
+  clinician:["m31:approve","m31:publish","m02:book"],surgeon:["m31:approve","m31:publish"],
+  anaesthetist:["medication:prescribe","medication:administer","medication:authorize"],theatrenurse:["nursing_task:verify"],
+  wardnurse:["imaging:request","imaging:verify"],triagenurse:["observation.verify"],wardmanager:["m24:attendance_capture","m24:leave_request","m24:roster_manage"],
+  pharmtech:["m21:approve","m22:approve","m22:release"],billing:["m21:receive","m21:approve","m24:payroll_approve","m24:payment_confirm","m24:payroll_prepare","m28:export_approve"],
+  storekeeper:["m21:match","m21:approve"],biomedtech:["m36:verify","m36:review","m36:activate"],hrofficer:["m33:account_onboard","m33:account_verify"],
+  coveragemaker:["m20:auth_request","m20:auth_record","m20:adjudicate"],privacyreviewer:["m18:proxy_verify","m18:proxy_activate"],
+  docauthor:["patient:merge-decide","patient:update"],imagingreporter:["imaging:verify"],dietitian:["allergy:record"],
+  integrationengineer:["m36:enrol","m38:sync_submit"],notificationcomposer:["m35:replay_dispatch"],fleetoperator:["m40:recovery_authorize"]
+ };
+ for(const [k,list] of Object.entries(never))for(const x of list)assert.ok(!has(k,x),k+" must not hold "+x);
+ // Audit stays apart from every administrator.
+ for(const k of ["itadmin","reliabilityoperator","reliabilityapprover","fleetoperator","fleetapprover","integrationengineer","identityreviewer"])
+  assert.ok(!Object.values(personas.get(k).ents).flat().some(x=>x.startsWith("m34:")),k+" holds no audit permission");
+});
+
+test("a refused screen returns to My work with the visible notice, never silently",()=>{
+ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+ const redirects=[...page.matchAll(/redirect\(([^)]*)\)/g)].map(m=>m[1]);
+ assert.ok(redirects.length>=3);
+ for(const target of redirects)assert.equal(target,'"/workforce?refused=1"',"screen gate redirect "+target);
+ assert.match(page,/if\(access==="role"\|\|access==="off"\)redirect\("\/workforce\?refused=1"\);/);
+ const home=read("apps/web/app/workforce/page.tsx");
+ assert.ok(home.includes('refused={query.refused==="1"}'),"My work reads ?refused=1");
+ const moduleHome=read("apps/web/components/app-shell/ModuleHome.tsx");
+ assert.ok(moduleHome.includes("{refused&&<p className={styles.refusedNotice} role=\"status\" data-refused-notice>"),"My work shows the refusal notice");
+ // The shell's own filter is the one this test models.
+ const shell=read("apps/web/components/app-shell/AppShell.tsx");
+ assert.ok(shell.includes('const canOpen=(id:string)=>anyConfirmed?state.statuses[id]==="available":isNavigableStatus(state.statuses[id]);'));
+ assert.ok(shell.includes('(x.screen.module==="SHARED"||canOpen(x.screen.module))&&usable(x.id,x.screen.route)'));
+ // Screens with their own address use the same gate and the same notice.
+ const settings=read("apps/web/app/workforce/fleet/configuration/page.tsx");
+ assert.match(settings,/const access=\(await loadShellState\(\)\)\.statuses\.M39;\n if\(access==="role"\|\|access==="off"\)redirect\("\/workforce\?refused=1"\);/);
+ const programmes=read("apps/web/app/workforce/programmes/layout.tsx");
+ assert.ok(programmes.includes('redirect("/workforce?refused=1")')&&!programmes.includes('redirect("/workforce")'),"programmes refusal shows the notice");
+});

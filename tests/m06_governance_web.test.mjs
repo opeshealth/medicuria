@@ -219,7 +219,8 @@ test("acknowledgement and action are separate closed commands",async()=>{
 });
 test("the alert worklist is on an existing screen, in both languages",()=>{
  const page=readFileSync("apps/web/app/workforce/clinical/[screenId]/page.tsx","utf8");
- assert.match(page,/M06-S02"\)return <><LongitudinalReadWorkspace[^\n]*<AlertWorklist\/>/);
+ // The screen now shows its parts as tabs (TabbedScreenStack); the alert worklist is still mounted on M06-S02 beside the measurements.
+ assert.match(page,/M06-S02"\)return <><ScreenHeading screenId=\{screenId\}\/><TabbedScreenStack tabs=\{\[\s*\{id:"trends"[^\n]*<LongitudinalReadWorkspace screenId="M06-S02"\/>\},\s*\{id:"alerts"[^\n]*content:<AlertWorklist\/>\}/);
  const src=readFileSync("apps/web/components/observations/ObservationGovernance.tsx","utf8"),dict=src.slice(src.indexOf("const at={"),src.indexOf("const ACTIONS="));
  const keys=s=>[...s.matchAll(/(?:^|[,{]\s*|\n\s*)([A-Za-z_]+):"/g)].map(m=>m[1]).sort();
  const cut=dict.indexOf(" fr:{");assert.deepEqual(keys(dict.slice(0,cut)),keys(dict.slice(cut)));

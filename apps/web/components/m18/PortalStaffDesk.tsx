@@ -20,6 +20,8 @@ import styles from "./m18.module.css";
 type Lang="en"|"fr";
 export type DeskSection="ACCOUNTS"|"MESSAGES"|"BOOKINGS"|"RELEASES"|"CORRECTIONS"|"SETTINGS";
 type Phase="loading"|"ready"|"error"|"signin"|"forbidden";
+/** Widest date window Scheduling (M02) serves in one appointments read; a limit of that API, not a hospital choice. */
+const SCHEDULING_READ_MAX_MS=31*24*3600*1000;
 
 const D={
  en:{
@@ -287,7 +289,7 @@ function BookingsDesk(s:Shared){
  /** Booked M02 appointments of this patient inside the dates the patient asked for (Scheduling allows 31 days per read). */
  const readBooked=useCallback(async(row:BookingRow)=>{
   setBooked({state:"loading",rows:[],capped:false});
-  const from=Date.parse(row.window_start),to=Date.parse(row.window_end),max=31*24*3600*1000;
+  const from=Date.parse(row.window_start),to=Date.parse(row.window_end),max=SCHEDULING_READ_MAX_MS;
   if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from){setBooked({state:"fail",rows:[],capped:false});return;}
   const end=Math.min(to,from+max);
   const r=await schedulingApi<{items?:Booked[]}>("GET","appointments/page",{query:{from:new Date(from).toISOString(),to:new Date(end).toISOString(),limit:100}});

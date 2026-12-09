@@ -88,7 +88,10 @@ test("every document that is not validly issued carries the shared repeating pag
  }
  const pages=[...printCss.matchAll(/@page syn-doc-\w+\{.*/g)].map(m=>m[0]);
  assert.equal(pages.length,5);
- for(const rule of pages)assert.ok(rule.includes('counter(page) " / " counter(pages)'),rule);
+ // 64a8eb10c sized the label page to the real 70 x 40 mm label with a 2 mm margin: a single label has no room for a page-number
+ // margin box, so it is exempt; its "SAMPLE · NOT VALID" mark still comes from <PrintMark> inside the sheet (checked above).
+ for(const rule of pages)if(!rule.startsWith("@page syn-doc-label{"))assert.ok(rule.includes('counter(page) " / " counter(pages)'),rule);
+ assert.ok(pages.some(r=>r.startsWith("@page syn-doc-label{size:70mm 40mm")),"the label page is the real label size");
  // An unnamed @page mark would follow client-side navigation onto a validly issued document.
  assert.doesNotMatch(read("apps/web/app/documents/document-print.css"),/@page\s*\{[^}]*@bottom/);
 });

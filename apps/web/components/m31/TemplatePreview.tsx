@@ -71,7 +71,9 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
       {mode==="print"&&<button type="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.printNow}</button>}
      </div>
      <h3>{t.sample}</h3>
+     {/* The repeating PREVIEW mark is the panel's first child so it heads every printed page, before the branding header. */}
      <div id="m31-preview-panel" role="tabpanel" aria-labelledby={`m31-preview-tab-${mode}`} data-preview-mode={mode} className="print-marked" style={{width:previewWidth[mode],maxWidth:"100%",background:mode==="print"?"#fff":undefined,color:mode==="print"?"#000":undefined,padding:16,border:"1px solid currentColor"}}>
+      <PrintMark id="M31" title="Template preview" titleFr="Aperçu du modèle" locale={lang} kind="preview" reference={selected.id+" v"+selected.version}/>
       <div style={{display:"flex",alignItems:"center",gap:12,paddingBottom:10,marginBottom:12,borderBottom:"2px solid #073656"}}>
        <Seal size={44} color={BRAND.blue} id="m31-preview-seal"/>
        <div>
@@ -79,7 +81,6 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
         <small style={{fontSize:11,color:"#475569"}}>{String(selected.fields?.title||selected.fields?.templateName||"Clinical Template")} · v{selected.version}</small>
        </div>
       </div>
-      <PrintMark id="M31" title="Template preview" titleFr="Aperçu du modèle" locale={lang} kind="preview" reference={selected.id+" v"+selected.version}/>
       {stored.definition.sections.map(s=><section key={s.key} aria-label={s.title[lang]}>
        <h4>{s.title[lang]}</h4>
        <div style={{display:"grid",gridTemplateColumns:"repeat("+columns+",minmax(0,1fr))",gap:12}}>

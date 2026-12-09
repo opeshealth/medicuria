@@ -95,10 +95,15 @@ test("domain workstations cannot claim server mutation, PHI persistence, or clin
  assert.ok(!source.includes("method:\"PATCH\""));
  assert.ok(!source.includes("method:\"DELETE\""));
 });
+// M31-S01 and M31-S03 used to redirect to the two catalogues. They now open the M31 module screens (upgradedNonclinicalSlices above),
+// so the pin checks that the two catalogues still exist and link to each other, instead of the retired redirects.
 test("both document catalogue families remain linked without clinical issuance",()=>{
  const source=readFileSync(new URL("../apps/web/app/workforce/clinical/[screenId]/page.tsx",import.meta.url),"utf8");
- assert.ok(source.includes("redirect(\"/hospital-documents\")"));
- assert.ok(source.includes("redirect(\"/ui/printables\")"));
+ assert.ok(source.includes('if(screenId==="M31-S03")return <TemplatePreview'),"M31-S03 is the module's template preview");
+ const unified=readFileSync(new URL("../apps/web/app/hospital-documents/UnifiedHospitalDocuments.tsx",import.meta.url),"utf8");
+ const printables=readFileSync(new URL("../apps/web/app/ui/printables/PrintLibraryClient.tsx",import.meta.url),"utf8");
+ assert.ok(unified.includes('<Link href="/ui/printables">'),"the hospital document catalogue links to the print library");
+ assert.ok(printables.includes('<Link href="/hospital-documents">'),"the print library links back to the hospital document catalogue");
 });
 
 test("new M01 and M03 read screens map to real services, not disabled generic placeholders",()=>{

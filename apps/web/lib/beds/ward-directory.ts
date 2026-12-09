@@ -31,66 +31,6 @@ export type BedEquipment =
  | "TELEMETRY"
  | "CRIB";
 
-export type WardMeta = {
- wardNumber: string;
- specialty: WardSpecialty;
- floor: { en: string; fr: string };
- wing: { en: string; fr: string };
- roundingHours: number;
-};
-
-export const WARD_DIRECTORY: Record<string, WardMeta> = {
- "MED-A": {
-  wardNumber: "W-01",
-  specialty: "MEDICINE",
-  floor: { en: "Floor 2", fr: "2e étage" },
-  wing: { en: "East Wing", fr: "Aile Est" },
-  roundingHours: 2,
- },
- "SURG-B": {
-  wardNumber: "W-02",
-  specialty: "SURGERY",
-  floor: { en: "Floor 2", fr: "2e étage" },
-  wing: { en: "West Wing", fr: "Aile Ouest" },
-  roundingHours: 2,
- },
- ICU: {
-  wardNumber: "W-03",
-  specialty: "ICU",
-  floor: { en: "Floor 3", fr: "3e étage" },
-  wing: { en: "North Wing", fr: "Aile Nord" },
-  roundingHours: 1,
- },
- "MAT-1": {
-  wardNumber: "W-04",
-  specialty: "MATERNITY",
-  floor: { en: "Floor 1", fr: "1er étage" },
-  wing: { en: "South Wing", fr: "Aile Sud" },
-  roundingHours: 2,
- },
- "PED-1": {
-  wardNumber: "W-05",
-  specialty: "PEDIATRICS",
-  floor: { en: "Floor 1", fr: "1er étage" },
-  wing: { en: "East Wing", fr: "Aile Est" },
-  roundingHours: 2,
- },
- "OBS-ED": {
-  wardNumber: "W-06",
-  specialty: "EMERGENCY",
-  floor: { en: "Ground Floor", fr: "Rez-de-chaussée" },
-  wing: { en: "Acute Wing", fr: "Aile Urgences" },
-  roundingHours: 1,
- },
- "ISO-1": {
-  wardNumber: "W-07",
-  specialty: "ISOLATION",
-  floor: { en: "Floor 3", fr: "3e étage" },
-  wing: { en: "South Wing", fr: "Aile Sud" },
-  roundingHours: 1,
- },
-};
-
 export function inferWardSpecialty(code: string, name?: string, explicit?: string): WardSpecialty {
  const raw = `${explicit || ""} ${code || ""} ${name || ""}`.toUpperCase();
  if (raw.includes("ICU") || raw.includes("INTENSIVE") || raw.includes("REANIM")) return "ICU";
@@ -103,6 +43,18 @@ export function inferWardSpecialty(code: string, name?: string, explicit?: strin
  return "GENERAL";
 }
 
+/** Optional text from ward setup: trimmed, or undefined when it was not set up. */
+const setUp = (v: string | undefined | null): string | undefined => {
+ const s = typeof v === "string" ? v.trim() : "";
+ return s ? s : undefined;
+};
+
+/**
+ * What the screens show about a ward, taken only from the ward record the beds service returns. Hospital setup lives in the admin
+ * panel, never in code: a ward number, floor, wing, specialty or round frequency that was not set up is left undefined (or null) and
+ * the screen leaves it out. Nothing is invented, and no round frequency is assumed. The icon is a picture chosen from the ward's own
+ * code and name; the specialty label is shown only when setup gives the specialty.
+ */
 export function resolveWardInfo(w: {
  ward: string;
  name?: string;
@@ -110,30 +62,28 @@ export function resolveWardInfo(w: {
  specialty?: string;
  floor?: string;
  wing?: string;
- roundingHours?: number;
+ roundingHours?: number | null;
 }, lang: "en" | "fr"): {
- wardNumber: string;
+ wardNumber?: string;
  specialty: WardSpecialty;
- floor: string;
- wing: string;
- roundingHours: number;
+ floor?: string;
+ wing?: string;
+ /** Hours between nursing rounds from ward setup; null when the ward has none set up (never a default). */
+ roundingHours: number | null;
  Icon: LucideIcon;
- specialtyLabel: string;
+ specialtyLabel?: string;
 } {
- const known = WARD_DIRECTORY[w.ward.toUpperCase()];
- const specialty = inferWardSpecialty(w.ward, w.name, w.specialty || known?.specialty);
- const wardNumber = w.wardNumber || known?.wardNumber || w.ward.toUpperCase();
- const floor = w.floor || (known ? known.floor[lang] : lang === "fr" ? "Étage principal" : "Main Floor");
- const wing = w.wing || (known ? known.wing[lang] : lang === "fr" ? "Bâtiment central" : "Central Block");
- const roundingHours = w.roundingHours ?? known?.roundingHours ?? 2;
+ const explicit = setUp(w.specialty);
+ const specialty = inferWardSpecialty(w.ward, w.name, explicit);
+ const hours = w.roundingHours;
  return {
-  wardNumber,
+  wardNumber: setUp(w.wardNumber),
   specialty,
-  floor,
-  wing,
-  roundingHours,
+  floor: setUp(w.floor),
+  wing: setUp(w.wing),
+  roundingHours: typeof hours === "number" && Number.isInteger(hours) && hours > 0 ? hours : null,
   Icon: wardSpecialtyIcon(specialty),
-  specialtyLabel: wardSpecialtyLabel(specialty, lang),
+  specialtyLabel: explicit ? wardSpecialtyLabel(specialty, lang) : undefined,
  };
 }
 

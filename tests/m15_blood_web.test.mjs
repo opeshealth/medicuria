@@ -126,7 +126,7 @@ test("M15 printables print only the sheet, escape every value and say when a val
  assert.ok(html.includes("[Not recorded]")&&html.includes("WORKING COPY")&&html.includes(SLIP_TEMPLATE.CROSSMATCH)&&html.includes("NOT VERIFIED"));
  assert.ok(slipHtml({kind:"ISSUE",lang:"fr",title:"t",hospital:{name:"H",lines:[],footer:null},printedAt:"x",sections:[]}).includes("COPIE DE TRAVAIL"));
  const ui=read(root+"components/m15/BloodBankWorkbench.tsx");
- assert.ok(ui.includes('slip("ISSUE"')&&ui.includes('slip("REACTION"')&&ui.includes("printCrossmatch")&&ui.includes('publicPagePath("boundPrintables","P14")'));
+ assert.ok(ui.includes('slip("ISSUE"')&&ui.includes('slip("REACTION"')&&ui.includes("printCrossmatch")&&ui.includes("transfusionRecordPrintPath(sel.unitId,sel.state)"));
  assert.ok(!ui.includes("window.print()"),"the workspace itself is never printed");
 });
 

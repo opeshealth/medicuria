@@ -83,7 +83,8 @@ test("M31-S06 opens the document archive, which mounts the print panel; M31-S04 
  const read=f=>readFileSync(resolve(f),"utf8");
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.match(page,/screenId==="M31-S06"\)return <DocumentArchive name=/);
- assert.match(page,/screenId==="M31-S04"\)return <>\{workbench\}<DocumentContentPanel\/><\/>/);
+ // M31-S04 now shows the workbench and the content panel as two tabs instead of stacking them.
+ assert.match(page,/screenId==="M31-S04"\)return <TabbedScreenStack tabs=\{\[\s*\{id:"records"[^\n]*content:workbench\},\s*\{id:"content"[^\n]*content:<DocumentContentPanel\/>\}/);
  assert.ok(page.indexOf('screenId==="M31-S06"')<page.indexOf("const workbench=<OperationsWorkbench"),"the generic workbench is not used for M31-S06");
  assert.match(read("apps/web/components/m31/DocumentArchive.tsx"),/<DocumentPrintPanel key=\{selected\}/);
  const panel=read("apps/web/components/m31/DocumentPrintPanel.tsx");
@@ -111,7 +112,8 @@ test("M31-S06 labels first prints, copies and reprints, and only trusts the answ
 test("M31-S05 signs and amends only from the stored document; no digest is typed and the generic form offers neither action",async()=>{
  const read=f=>readFileSync(resolve(f),"utf8");
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
- assert.match(page,/screenId==="M31-S05"\)return <>\{workbench\}<DocumentSigningPanel\/><\/>/);
+ // M31-S05 now shows the workbench and the signing panel as two tabs instead of stacking them.
+ assert.match(page,/screenId==="M31-S05"\)return <TabbedScreenStack tabs=\{\[\s*\{id:"records"[^\n]*content:workbench\},\s*\{id:"signing"[^\n]*content:<DocumentSigningPanel\/>\}/);
  assert.deepEqual(JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows["M31-S05"].actions,[]);
  const panel=read("apps/web/components/m31/DocumentSigningPanel.tsx");
  assert.match(panel,/src=\{renditionSrc\(stored\.itemId,stored\.contentDigest\)\} sandbox=""/,"the stored bytes are displayed unchanged and cannot run scripts");

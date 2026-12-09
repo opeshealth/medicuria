@@ -28,6 +28,10 @@ import static org.medicuria.operations.blood.BloodWorkflow.State;
 public final class BloodStore {
  private static final String ROLE="medicuria_operations_runtime";
  private static final String CODE="[A-Za-z0-9_.:/-]{1,160}";
+ /** Input sanity bound (about ten years) on the validity window of a proposed policy row or a lab result; the hospital and the laboratory enter the actual dates. */
+ static final java.time.Duration MAX_VALIDITY=java.time.Duration.ofDays(3660);
+ /** Clock tolerance between the reporting device and the server: a reaction onset more than five minutes in the future is refused as an entry error. */
+ static final java.time.Duration ONSET_CLOCK_SKEW=java.time.Duration.ofSeconds(300);
  private final JdbcTemplate jdbc;
  private final TransactionTemplate tx;
  private final JsonMapper json;
@@ -179,7 +183,7 @@ public final class BloodStore {
   if(r.sourceRef()==null||r.sourceRef().strip().length()<3||r.sourceRef().length()>160)throw new WorkflowViolation("invalid_blood_policy");
   Instant from=null,until=null;
   if("ADD".equals(action)){from=instant(r.validFrom());until=instant(r.validUntil());
-   if(!until.isAfter(from)||until.isAfter(from.plus(java.time.Duration.ofDays(3660))))throw new WorkflowViolation("invalid_blood_policy");}
+   if(!until.isAfter(from)||until.isAfter(from.plus(MAX_VALIDITY)))throw new WorkflowViolation("invalid_blood_policy");}
   else if(r.validFrom()!=null||r.validUntil()!=null)throw new WorkflowViolation("invalid_blood_policy");
   Instant f=from,u=until;
   return scoped(a,()->{
@@ -656,7 +660,7 @@ public final class BloodStore {
  static ReactionDetail reaction(ReactionDetail d){
   if(d==null||!REACTION_CATEGORIES.contains(d.category())||!REACTION_SEVERITIES.contains(d.severity())||d.onsetAt()==null||d.transfusionStopped()==null)
    throw new WorkflowViolation("invalid_reaction_detail");
-  if(d.onsetAt().isAfter(Instant.now().plusSeconds(300)))throw new WorkflowViolation("invalid_reaction_detail");
+  if(d.onsetAt().isAfter(Instant.now().plus(ONSET_CLOCK_SKEW)))throw new WorkflowViolation("invalid_reaction_detail");
   List<String> signs=d.signs()==null?List.of():d.signs();
   if(signs.size()>24||signs.stream().anyMatch(x->x==null||!x.matches("[A-Z0-9_]{2,40}")))throw new WorkflowViolation("invalid_reaction_detail");
   return new ReactionDetail(d.category(),d.severity(),List.copyOf(new TreeSet<>(signs)),d.onsetAt(),d.transfusionStopped(),note(d.note()));
@@ -716,7 +720,7 @@ public final class BloodStore {
   }else throw new WorkflowViolation("invalid_blood_action");
   String sample=code(r.sampleRef(),160);
   Instant until=req(r.validUntil());
-  if(!until.isAfter(Instant.now())||until.isAfter(Instant.now().plus(java.time.Duration.ofDays(3660))))throw new WorkflowViolation("invalid_range");
+  if(!until.isAfter(Instant.now())||until.isAfter(Instant.now().plus(MAX_VALIDITY)))throw new WorkflowViolation("invalid_range");
   return scoped(a,()->{
    var prior=jdbc.queryForList("SELECT result_id,kind,patient_ref,group_code,unit_id,result_code,sample_ref,valid_until FROM medicuria_operations.blood_lab_results "+
     "WHERE cell_id=? AND facility_id=? AND recorded_by=? AND command_id=?",a.cell(),a.facility(),a.actor(),cmd);

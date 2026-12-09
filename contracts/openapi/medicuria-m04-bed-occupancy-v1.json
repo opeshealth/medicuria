@@ -64,6 +64,117 @@
       "format": "date-time"
      }
     }
+   },
+   "WardSetup": {
+    "type": "object",
+    "description": "Ward setup (V482). Every field is null until the hospital sets it up; nothing has a default. roundingHours is the APPROVED round frequency only (second-person confirmed).",
+    "required": [
+     "wardNumber",
+     "floor",
+     "wing",
+     "roundingHours"
+    ],
+    "properties": {
+     "wardId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "revision": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "wardNumber": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,15}$"
+     },
+     "floor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40
+     },
+     "wing": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 60
+     },
+     "roundingHours": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1,
+      "maximum": 24
+     }
+    }
+   },
+   "RoundFrequencyProposal": {
+    "type": "object",
+    "required": [
+     "proposalId",
+     "wardId",
+     "hours",
+     "reason",
+     "status",
+     "proposedBy",
+     "proposedAt"
+    ],
+    "properties": {
+     "proposalId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "wardId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "hours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 24
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 500
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "PROPOSED",
+       "CONFIRMED",
+       "WITHDRAWN"
+      ]
+     },
+     "proposedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "proposedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "confirmedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "confirmedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
    }
   }
  },
@@ -96,6 +207,30 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 120
+         },
+         "floor": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 40,
+          "description": "Blank or null: not set up"
+         },
+         "wing": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 60,
+          "description": "Blank or null: not set up"
+         },
+         "wardNumber": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 16,
+          "description": "Letters, digits, space . _ / -; blank or null: not set up"
          }
         }
        }
@@ -127,7 +262,8 @@
      "409": {
       "description": "Duplicate ward code"
      }
-    }
+    },
+    "description": "Creates a ward. Floor, wing and ward number are optional administrative fields (bed:manage); the round frequency is never set here (see the round-frequency proposals)."
    }
   },
   "/api/v1/clinical/wards/occupancy": {
@@ -169,7 +305,34 @@
           "wards": {
            "type": "array",
            "items": {
-            "type": "object"
+            "allOf": [
+             {
+              "$ref": "#/components/schemas/WardSetup"
+             },
+             {
+              "type": "object",
+              "properties": {
+               "ward": {
+                "type": "string"
+               },
+               "name": {
+                "type": "string"
+               },
+               "bedsInService": {
+                "type": "integer"
+               },
+               "bedsOutOfService": {
+                "type": "integer"
+               },
+               "occupied": {
+                "type": "integer"
+               },
+               "free": {
+                "type": "integer"
+               }
+              }
+             }
+            ]
            }
           },
           "asOf": {
@@ -296,8 +459,12 @@
           },
           "bedProjection": {
            "$ref": "#/components/schemas/BedProjection"
+          },
+          "ward": {
+           "$ref": "#/components/schemas/WardSetup"
           }
-         }
+         },
+         "description": "Each occupied bed carries nextRoundDueAt: the last round of the current stay (or the start of the stay when there is none) plus the ward's approved roundingHours; null when no frequency is approved, the bed is free, or the rounds could not be read."
         }
        }
       }
@@ -943,6 +1110,441 @@
      },
      "409": {
       "description": "Stale marker revision"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/wards/{wardId}/details": {
+   "post": {
+    "operationId": "updateWardDetails",
+    "summary": "Edit the floor, wing and ward number (bed:manage)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "wardId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Saved; the new ward revision",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "wardId",
+          "revision"
+         ],
+         "properties": {
+          "wardId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "revision": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Stale revision"
+     },
+     "422": {
+      "description": "Invalid input"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "expectedRevision"
+        ],
+        "properties": {
+         "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "floor": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 40,
+          "description": "Blank or null: not set up"
+         },
+         "wing": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 60,
+          "description": "Blank or null: not set up"
+         },
+         "wardNumber": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 16,
+          "description": "Letters, digits, space . _ / -; blank or null: not set up"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/wards/{wardId}/round-frequency": {
+   "get": {
+    "operationId": "wardRoundFrequency",
+    "summary": "The ward setup and its round-frequency proposals (bed:read)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "wardId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Setup, the 20 newest proposals and what the caller may do",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/WardSetup"
+          },
+          {
+           "type": "object",
+           "required": [
+            "proposals",
+            "canPropose",
+            "canApprove"
+           ],
+           "properties": {
+            "proposals": {
+             "type": "array",
+             "items": {
+              "$ref": "#/components/schemas/RoundFrequencyProposal"
+             }
+            },
+            "canPropose": {
+             "type": "boolean"
+            },
+            "canApprove": {
+             "type": "boolean"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/wards/{wardId}/round-frequency/proposals": {
+   "post": {
+    "operationId": "proposeWardRoundFrequency",
+    "summary": "Propose a nursing round frequency for the ward (bed:manage). Takes effect only after a different person confirms it.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "wardId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Proposed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoundFrequencyProposal"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "409": {
+      "description": "Another proposal for this ward is open, or the command id was used with other values"
+     },
+     "422": {
+      "description": "Invalid input"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "hours",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "hours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/ward-round-frequency-proposals/{proposalId}/confirm": {
+   "post": {
+    "operationId": "confirmWardRoundFrequency",
+    "summary": "Confirm a proposed round frequency (bed:round_frequency:approve). The proposer can never confirm their own proposal (403 second_person_required).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "proposalId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Confirmed and applied to the ward",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoundFrequencyProposal"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Already confirmed or withdrawn"
+     },
+     "422": {
+      "description": "Invalid input"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/ward-round-frequency-proposals/{proposalId}/withdraw": {
+   "post": {
+    "operationId": "withdrawWardRoundFrequency",
+    "summary": "Withdraw an open proposal (its proposer, or a person with bed:round_frequency:approve). The ward keeps its current frequency.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "proposalId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Withdrawn (false when it already was)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "withdrawn"
+         ],
+         "properties": {
+          "withdrawn": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Already confirmed or withdrawn"
+     },
+     "422": {
+      "description": "Invalid input"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
      }
     }
    }

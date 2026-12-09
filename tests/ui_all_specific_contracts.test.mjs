@@ -54,7 +54,8 @@ test("every source-record has a non-submittable clinical command and explicit ac
   assert.ok(s.fields.every(f=>f.source.includes("MEDICURIA_UIUX_Master_v1.1.md")),s.id);
   assert.ok(s.fields.every(f=>f.requiredness.includes("awaiting")),s.id);
  }
- for(const needle of ['disabled className="syn-specific-locked"','if(document.visibilityState==="hidden")','onSubmit={e=>{e.preventDefault();onReview();}}','No hospital query was sent','No authorized','role="tablist"','role="tabpanel"'])assert.ok(render.includes(needle),needle);
+ // Preview drafts are wiped when the app shell ends or switches the session (medicuria:session-reset), no longer on every tab switch.
+ for(const needle of ['disabled className="syn-specific-locked"','window.addEventListener("medicuria:session-reset",reset)','onSubmit={e=>{e.preventDefault();onReview();}}','No hospital query was sent','No authorized','role="tablist"','role="tabpanel"'])assert.ok(render.includes(needle),needle);
 });
 test("all seven layouts have operational preview controls and no invented clinical values",()=>{
  for(const code of ["F","L","D","X","B","T","H"]){

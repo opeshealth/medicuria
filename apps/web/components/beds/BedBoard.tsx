@@ -42,7 +42,7 @@ type Ward={
  specialty?:string;
  floor?:string;
  wing?:string;
- roundingHours?:number;
+ roundingHours?:number|null;
  bedsInService:number;
  bedsOutOfService:number;
  occupied:number;
@@ -104,7 +104,7 @@ const dict={
   lookup:"Show current bed",found:"Current bed",none:"This stay has no bed at present.",
   all:"All",dirty:"To clean",isolation:"Isolation",filterLabel:"Filter beds by status",searchBeds:"Search bed, bay or occupant",noMatchingBeds:"No beds match the active filter.",
   confirmReleaseTitle:"Confirm bed release",confirmReleaseAction:"Release bed",loading:"Loading…",confirmFor:"for",yes:"Confirm",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",discharge:"Discharge",openFor:"Open for this patient",
-  roundsTab:"Ward rounds",floorplan:"Floor plan",table:"Table",roundOverdue:"Round overdue",roundOk:"Rounded",metaSynced:"Cleaning, isolation, cohort, acuity and discharge dates are synced across ward workstations.",
+  roundsTab:"Ward rounds",floorplan:"Floor plan",table:"Table",roundOverdue:"Round overdue",roundOk:"Rounded",noRoundFrequency:"Round frequency not set up",metaSynced:"Cleaning, isolation, cohort, acuity and discharge dates are synced across ward workstations.",
   bedPrep:"Bed preparation & safety",markClean:"Mark clean",selectForTransfer:"Select patient for transfer",transferReady:"Patient selected for transfer. Now select a free destination bed.",
   confirmOutTitle:"Take bed out of service",confirmOutAction:"Take out of service",
   folioBalance:"Running hospital balance",cleared:"Cleared for discharge",balanceDue:"Balance due",wipShort:"Unbilled WIP",openFolio:"Open patient folio",overrideDischarge:"Emergency override release",clearanceBlocked:"Discharge paused pending financial clearance or approved credit."},
@@ -118,7 +118,7 @@ const dict={
   lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Ce séjour n'a pas de lit pour le moment.",
   all:"Tous",dirty:"À nettoyer",isolation:"Isolement",filterLabel:"Filtrer les lits par état",searchBeds:"Rechercher un lit, secteur ou occupant",noMatchingBeds:"Aucun lit ne correspond au filtre actif.",
   confirmReleaseTitle:"Confirmer la libération du lit",confirmReleaseAction:"Libérer le lit",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d'administration",discharge:"Sortie",openFor:"Ouvrir pour ce patient",
-  roundsTab:"Tournées",floorplan:"Plan",table:"Tableau",roundOverdue:"Tournée en retard",roundOk:"Visité",metaSynced:"Les repères de nettoyage, d'isolement, de cohorte, d'acuité et de sortie sont synchronisés sur le service.",
+  roundsTab:"Tournées",floorplan:"Plan",table:"Tableau",roundOverdue:"Tournée en retard",roundOk:"Visité",noRoundFrequency:"Fréquence des tournées non configurée",metaSynced:"Les repères de nettoyage, d'isolement, de cohorte, d'acuité et de sortie sont synchronisés sur le service.",
   bedPrep:"Préparation & sécurité du lit",markClean:"Marquer propre",selectForTransfer:"Sélectionner pour transfert",transferReady:"Patient sélectionné pour le transfert. Choisissez maintenant un lit de destination libre.",
   confirmOutTitle:"Mettre le lit hors service",confirmOutAction:"Mettre hors service",
   folioBalance:"Encours hospitalier",cleared:"Quitus financier valide",balanceDue:"Solde à régler",wipShort:"En-cours 4181",openFolio:"Ouvrir le folio patient",overrideDischarge:"Libération d’urgence (dérogation)",clearanceBlocked:"Sortie suspendue en attente de règlement financier ou d’exonération."}
@@ -509,18 +509,15 @@ export function BedBoard({screen}:{screen:Screen}){
        <span className={bb.wardCardIdent}>
         <span className={bb.wardIconBox} aria-hidden="true"><Icon size={16}/></span>
         <span>{w.ward}</span>
-        {sameCode(info.wardNumber,w.ward)?null:<span className={bb.wardNumber}>{info.wardNumber}</span>}
+        {info.wardNumber&&!sameCode(info.wardNumber,w.ward)?<span className={bb.wardNumber}>{info.wardNumber}</span>:null}
        </span>
        <span className={bb.wardOccPct} data-pressure={pressure}>{pct}%</span>
       </div>
       <div className={bb.wardCardName}>{w.name}</div>
-      <div className={bb.wardCardLoc}>
-       <span>{info.specialtyLabel}</span>
-       <span aria-hidden="true">·</span>
-       <span>{info.floor}</span>
-       <span aria-hidden="true">·</span>
-       <span>{info.wing}</span>
-      </div>
+      {/* Only what ward setup holds: a specialty, floor or wing that was not set up is left out, never invented. */}
+      {[info.specialtyLabel,info.floor,info.wing].some(Boolean)&&<div className={bb.wardCardLoc}>
+       {[info.specialtyLabel,info.floor,info.wing].filter((v):v is string=>Boolean(v)).map((v,i)=><span key={i}>{i>0&&<span aria-hidden="true">· </span>}{v}</span>)}
+      </div>}
       <div className={bb.meter} aria-hidden="true"><span style={{width:`${Math.min(100,pct)}%`}} data-pressure={pressure}/></div>
       <div className={bb.wardCardCounts}>
        <span>{w.occupied}/{w.bedsInService} {t.occupied.toLowerCase()}</span>
@@ -616,6 +613,7 @@ export function BedBoard({screen}:{screen:Screen}){
          {b.patientId&&<div className={bb.roundStatusLine} data-due={roundOverdue?"overdue":undefined}>
           <Clock size={12} aria-hidden="true"/>
           <span>{roundOverdue?t.roundOverdue:b.lastRoundAt?`${t.roundOk} ${showTime(b.lastRoundAt)}`:(lang==="fr"?"Aucune tournée":"No round yet")}</span>
+          {!b.nextRoundDueAt&&<><span aria-hidden="true">·</span><span data-round-frequency="not-set-up">{t.noRoundFrequency}</span></>}
           {b.lastNews2!=null&&<><span aria-hidden="true">·</span><span><HeartPulse size={12} aria-hidden="true"/> NEWS2 {b.lastNews2}</span></>}
          </div>}
          {(m.iso!=="NONE"||m.acuity!=="STANDARD"||m.evs!=="CLEAN"||m.cohort!=="ANY"||Boolean(m.expectedDischarge))&&<div className={bb.flagRow}>

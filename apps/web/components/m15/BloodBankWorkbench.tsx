@@ -6,7 +6,7 @@
  */
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactElement,ReactNode} from "react";
-import {Activity,ArrowLeft,Check,CheckCheck,CircleAlert,CircleCheck,CircleX,ClipboardCheck,Eye,FileText,FlaskConical,PackagePlus,Play,Plus,Printer,RotateCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube,Trash2,Undo2,Unlock,UserSearch} from "lucide-react";
+import {Activity,ArrowLeft,Check,CheckCheck,CircleAlert,CircleCheck,CircleX,ClipboardCheck,Eye,FlaskConical,PackagePlus,Play,Plus,Printer,RotateCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube,Trash2,Undo2,Unlock,UserSearch} from "lucide-react";
 import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,useConfirmDialog,type Column,type Tone} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
@@ -20,7 +20,7 @@ import {recordNumber} from "../../lib/registry/patient-search";
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus,type LabResult,type OpenReaction} from "../../lib/m15/client";
 import {readWristband,compareIdentity,shortRecord} from "../../lib/m15/bedside";
 import {createCommandIntents} from "../../lib/allergies/command-intent";
-import {publicPagePath} from "../../lib/app-shell/public-page-routes.mjs";
+import {transfusionRecordPrintPath} from "../../lib/print-bound/source-links";
 import {crossmatchSections,issueSections,reactionSections,useBloodSlip} from "./BloodBankWorkbenchPrint";
 import {type Screen} from "../../lib/m15/screens";
 import {BloodPolicySettings} from "./BloodPolicySettings";
@@ -78,7 +78,7 @@ const d={
   confirmWithdraw:"Withdraw this verified result? A unit reserved on it can no longer be issued or transfused.",confirmReject:"Reject this result? It will not be used.",
   noLab:"No laboratory result is recorded yet.",labUnread:"The laboratory results could not be loaded. This does not mean there are none.",patientEvidence:"Laboratory results for this patient",
   verifiedGroup:"Verified blood group",verifiedXm:"Verified crossmatch with this unit",awaiting:"Waiting for verification by a second person",noneYet:"None yet",
-  printCrossmatch:"Print crossmatch worksheet",printIssue:"Print issue slip",printReaction:"Print reaction report",printRecord:"Open the transfusion record",
+  printCrossmatch:"Print crossmatch worksheet",printIssue:"Print issue slip",printReaction:"Print reaction report",printRecord:"Print transfusion monitoring record",
   scanWristband:"Scan the patient's wristband",scanHint:"Scan the barcode on the wristband with the scanner.",recordOnly:"This scan holds only the record number. Scan the wristband barcode, or choose the patient from the list.",
   unreadable:"The wristband could not be read. Scan again, or choose the patient from the list.",cannotScan:"Wristband cannot be scanned: choose the patient",useScan:"Scan the wristband instead",
   reservedFor:"Reserved for",scannedIs:"Identified at the bedside",identMatch:"Same patient",identMismatch:"DIFFERENT PATIENT: do not transfuse",
@@ -125,7 +125,7 @@ const d={
   confirmWithdraw:"Retirer ce résultat validé ? Une unité réservée sur cette base ne pourra plus être délivrée ni transfusée.",confirmReject:"Rejeter ce résultat ? Il ne sera pas utilisé.",
   noLab:"Aucun résultat de laboratoire n’est encore enregistré.",labUnread:"Les résultats du laboratoire n’ont pas pu être chargés. Cela ne signifie pas qu’il n’y en a pas.",patientEvidence:"Résultats du laboratoire pour ce patient",
   verifiedGroup:"Groupe sanguin validé",verifiedXm:"Épreuve de compatibilité validée avec cette unité",awaiting:"En attente de validation par une deuxième personne",noneYet:"Aucun pour l’instant",
-  printCrossmatch:"Imprimer la fiche de compatibilité",printIssue:"Imprimer le bon de délivrance",printReaction:"Imprimer la déclaration de réaction",printRecord:"Ouvrir la fiche transfusionnelle",
+  printCrossmatch:"Imprimer la fiche de compatibilité",printIssue:"Imprimer le bon de délivrance",printReaction:"Imprimer la déclaration de réaction",printRecord:"Imprimer la fiche de surveillance transfusionnelle",
   scanWristband:"Scanner le bracelet du patient",scanHint:"Scannez le code-barres du bracelet avec le lecteur.",recordOnly:"Cette lecture ne contient que le numéro de dossier. Scannez le code-barres du bracelet, ou choisissez le patient dans la liste.",
   unreadable:"Le bracelet n’a pas pu être lu. Scannez à nouveau, ou choisissez le patient dans la liste.",cannotScan:"Bracelet illisible : choisir le patient",useScan:"Scanner le bracelet à la place",
   reservedFor:"Réservée pour",scannedIs:"Identifié au chevet",identMatch:"Même patient",identMismatch:"PATIENT DIFFÉRENT : ne pas transfuser",
@@ -611,7 +611,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
       {submit(t.reviewReaction,<Stethoscope aria-hidden="true"/>)}</form>}
     </>}
     {screen==="M15-S06"&&<div className={ui.rowActions}>
-     <a className={ui.secondary} href={publicPagePath("boundPrintables","P14")+"?ref="+sel.unitId}><FileText aria-hidden="true"/>{t.printRecord}</a>
+     {(()=>{const href=transfusionRecordPrintPath(sel.unitId,sel.state);return href?<a className={ui.secondary} href={href}><Printer aria-hidden="true"/>{t.printRecord}</a>:null;})()}
      {events?.some(x=>x.kind==="REACTION")&&<button type="button" className={ui.secondary} onClick={()=>slip("REACTION",reactionSections(lang,sel,events,slipNames))}><Printer aria-hidden="true"/>{t.printReaction}</button>}
     </div>}
     {screen==="M15-S06"&&<Panel title={t.timeline}>

@@ -23,6 +23,8 @@ type Row=Record<string,string|number|boolean|null>;
 type Notice={kind:"ok"|"error";text:string}|null;
 const uuid=/^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}$/;
 const base="/api/operations/proxy/M25/transport/";
+/** Widest range the utilisation report accepts: operations-core TransportService refuses more than 366 days, so the form says so first. */
+const REPORT_MAX_MS=366*86400000;
 const L_K:Record<string,Key>={
  trip:"trans.tripIdentifier",
  respondTitle:"trans.driverDispatchResponse",
@@ -358,7 +360,7 @@ function Utilisation(){
  async function show(e:FormEvent){
   e.preventDefault();
   const f=new Date(from),u=new Date(to);
-  if(Number.isNaN(f.getTime())||Number.isNaN(u.getTime())||u<=f||(u.getTime()-f.getTime())>366*86400000){setNotice({kind:"error",text:C.badRange});return;}
+  if(Number.isNaN(f.getTime())||Number.isNaN(u.getTime())||u<=f||(u.getTime()-f.getTime())>REPORT_MAX_MS){setNotice({kind:"error",text:C.badRange});return;}
   setBusy(true);setNotice(null);
   try{setRows(await call<Record<string,unknown>[]>("reports/utilization?from="+encodeURIComponent(f.toISOString())+"&to="+encodeURIComponent(u.toISOString())+"&limit=200"));}
   catch(err){setRows(null);setNotice({kind:"error",text:message(err,t)});}

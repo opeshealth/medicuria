@@ -388,9 +388,9 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
          <li><button type="button" className={styles.profileMenuAction} onClick={()=>{setProfileOpen(false);setShortcutsOpen(true);}}><Keyboard size={20} aria-hidden="true"/>{t.shortcuts}</button></li>
          <li><button type="button" className={styles.profileMenuAction} onClick={toggleThemePreview}>{themePreview==="dark"?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}{themePreview==="dark"?t.themeDarkOn:t.themeLightOn}</button></li>
         </ul>
-        {/* Below 360 px the top bar keeps one row: language and sign-out move here (they are hidden from the bar at that width). */}
+        {/* Phones keep the top bar to one row: below 480 px sign-out moves here, below 360 px language too (each is hidden from the bar at that width). */}
         <div className={styles.menuOnlySmall}>
-         <div role="group" aria-label={t.lang} className={styles.lang}>
+         <div role="group" aria-label={t.lang} className={styles.lang} data-menu-lang>
           <button type="button" aria-pressed={lang==="en"} aria-label={t.toEn} onClick={()=>change("en")}>EN</button>
           <button type="button" aria-pressed={lang==="fr"} aria-label={t.toFr} onClick={()=>change("fr")}>FR</button>
          </div>

@@ -34,14 +34,6 @@
    "reason": "Display age of fleet health data; the platform operator owns it, not a hospital."
   },
   {
-   "file": "apps/web/components/hr/Preparation.tsx",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example rule set shown in the editor; payroll uses only the approved rule set stored by the hospital."
-  },
-  {
    "file": "apps/web/components/imaging/ImagingCommissioning.tsx",
    "kind": "time_zone",
    "text": "Africa/Douala",
@@ -112,6 +104,14 @@
    "count": 2,
    "category": "example_text",
    "reason": "Example of the IANA format in a label; the stored zone is M02 facility_settings."
+  },
+  {
+   "file": "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+   "kind": "phone",
+   "text": "+86400000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Not a phone number: the end of a one-day appointments/day query (start + 86400000 ms)."
   },
   {
    "file": "apps/web/lib/m05/task-context.ts",
@@ -328,6 +328,14 @@
    "count": 1,
    "category": "security_ceiling",
    "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/FeedTokens.java",
+   "kind": "duration",
+   "text": "minusSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Token renewal margin: a feed token is renewed one minute before it or its grant expires."
   },
   {
    "file": "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java",
@@ -941,9 +949,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 4,
-   "category": "security_ceiling",
-   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof; also the identity-proof revocation relay poll interval"
+   "count": 6,
+   "category": "technical_timeout",
+   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility); software timing, not a hospital choice."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/production/StaffCellHttpHandler.java",
@@ -1253,9 +1261,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 3,
-   "category": "security_ceiling",
-   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+   "count": 4,
+   "category": "technical_timeout",
+   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility); software timing, not a hospital choice."
   },
   {
    "file": "services/content-client/src/main/java/org/medicuria/contentclient/ContentActivations.java",
@@ -1783,7 +1791,15 @@
    "text": "Duration.ofDays(3660)",
    "count": 1,
    "category": "validation_bound",
-   "reason": "Upper bound (about ten years) for the validity window of one proposed blood bank authority row; the hospital enters the actual window."
+   "reason": "MAX_VALIDITY: input sanity bound (about ten years) on the validity window of a proposed blood bank policy row or lab result; the hospital and laboratory enter the actual dates."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "ONSET_CLOCK_SKEW: device-to-server clock tolerance; a transfusion reaction onset more than five minutes in the future is refused as an entry error."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Service.java",
@@ -2413,6 +2429,1086 @@
    "count": 1,
    "category": "example_text",
    "reason": "Synthetic billing preview data (demo tariff, amounts, currency and hospital name). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabCriticalSweepWorker.java",
+   "kind": "duration",
+   "text": "MIN_SECONDS = 30",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Lower bound of the approved setting MEDICURIA_M11_CRITICAL_SWEEP_SECONDS (critical-result sweep interval); a configured value below it is refused with a warning, never clamped."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabCriticalSweepWorker.java",
+   "kind": "duration",
+   "text": "MAX_SECONDS = 900",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of the approved setting MEDICURIA_M11_CRITICAL_SWEEP_SECONDS (critical-result sweep interval); a configured value above it is refused with a warning, never clamped."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StatisticsService.java",
+   "kind": "duration",
+   "text": "DEFAULT_RELEASE_WAIT_HOURS=24",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Documented default of the maker-checker governed setting STATISTICS/RELEASE_WAIT_HOURS (pharmacy settings), used only until the hospital approves its own value; the report names the hours used."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StatisticsService.java",
+   "kind": "duration",
+   "text": "DEFAULT_MOVEMENT_WAIT_HOURS=168",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Documented default of the maker-checker governed setting STATISTICS/MOVEMENT_WAIT_HOURS (pharmacy settings), used only until the hospital approves its own value; the report names the hours used."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StatisticsService.java",
+   "kind": "duration",
+   "text": "plusDays(90)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Threshold is part of the published statistics indicator pharmacy.stock_expiring_90_days, whose code names it; a hospital-specific threshold needs a new indicator key (M13 owner decision), not a silent change of this one."
+  },
+  {
+   "file": "apps/web/components/m18/PortalStaffDesk.tsx",
+   "kind": "duration",
+   "text": "24*3600*1000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "SCHEDULING_READ_MAX_MS: 31-day ceiling of one scheduling-core appointments read (SchedulingStore refuses wider windows); an API limit, not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/transport/TransportActionsPanel.tsx",
+   "kind": "duration",
+   "text": "366*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "REPORT_MAX_MS: mirrors the 366-day ceiling TransportService enforces on the utilisation report range, so the form refuses it before the call."
+  },
+  {
+   "file": "apps/web/lib/app-shell/load-shell-state.ts",
+   "kind": "duration",
+   "text": "5*60_000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "JWKS_TTL_MS: in-process cache lifetime of the identity provider signing keys; software timing, not a hospital choice."
+  },
+  {
+   "file": "apps/web/lib/scheduling/proxy-policy.ts",
+   "kind": "duration",
+   "text": "31 * 86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "DAY_WINDOW_MAX_MS: mirrors the 31-day window ceiling SchedulingStore enforces; the proxy refuses a wider query before forwarding it."
+  },
+  {
+   "file": "apps/web/app/documents/DocumentRenderer.tsx",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 3,
+   "category": "example_text",
+   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
+  },
+  {
+   "file": "apps/web/app/documents/DocumentRenderer.tsx",
+   "kind": "hospital_name",
+   "text": "Centre Hospitalier Universitaire",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
+  },
+  {
+   "file": "apps/web/app/documents/DocumentRenderer.tsx",
+   "kind": "hospital_name",
+   "text": "Saint-Raphaël University Hospital",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
+  },
+  {
+   "file": "apps/web/app/documents/DocumentRenderer.tsx",
+   "kind": "phone",
+   "text": "+237 233 42 18 90",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
+  },
+  {
+   "file": "apps/web/app/documents/DocumentRenderer.tsx",
+   "kind": "phone",
+   "text": "+237 677 48 12 09",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
+  },
+  {
+   "file": "apps/web/components/imaging/ImagingWorkbench.tsx",
+   "kind": "phone",
+   "text": "+86400000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Not a phone number: the end of a one-day appointments/day query (start + 86400000 ms)."
+  },
+  {
+   "file": "apps/web/components/m29/text.ts",
+   "kind": "currency",
+   "text": "EUR",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example ISO 4217 codes in the help text of the currency field; the hospital types its own currency."
+  },
+  {
+   "file": "apps/web/components/m29/text.ts",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example ISO 4217 codes in the help text of the currency field; the hospital types its own currency."
+  },
+  {
+   "file": "apps/web/components/scheduling/pickers.tsx",
+   "kind": "duration",
+   "text": "31*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "31-day ceiling of one scheduling-core availability read (SchedulingStore refuses wider windows); an API limit, not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/statistics/periods.ts",
+   "kind": "duration",
+   "text": "MAX_DAYS=366",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Longest reporting period of the statistics contract v1 (366 days, a leap year); the same bound in every service and in the web proxy."
+  },
+  {
+   "file": "apps/web/lib/brand/marks.mjs",
+   "kind": "hospital_name",
+   "text": "Integrated Hospital",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Medicuria product descriptor in the brand mark (Integrated Hospital Information System), not the name of a hospital."
+  },
+  {
+   "file": "apps/web/lib/dose-administration/task-context.ts",
+   "kind": "duration",
+   "text": "15*60*1000",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime of the one-use sessionStorage hand-off between M09 task screens; limits how long a stale reference survives, not a hospital choice."
+  },
+  {
+   "file": "apps/web/lib/statistics/proxy-policy.mjs",
+   "kind": "duration",
+   "text": "MAX_DAYS=366",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Longest reporting period of the statistics contract v1 (366 days, a leap year); the same bound in every service and in the web proxy."
+  },
+  {
+   "file": "apps/web/lib/statistics/rma-template.draft.json",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 6,
+   "category": "example_text",
+   "reason": "Draft, non-official RMA layout shipped for configuration; the hospital's assigned report form (report-forms settings) replaces it, currency rows included."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "currency",
+   "text": "INR",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 18,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "defaultLookbackDays: 30",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "exportRetentionDays: 7",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "intakeMinutes: 30",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "maxLatenessMinutes: 10",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "maxLatenessMinutes: 15",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "maxLatenessMinutes: 30",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "maxPeriodDays: 180",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "maxPeriodDays: 365",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "maxPeriodDays: 90",
+   "count": 4,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "maxStalenessMinutes: 120",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "maxStalenessMinutes: 30",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "maxStalenessMinutes: 60",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "overlapMinutes: 15",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "reminderMinutes: 15",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "retryMaxSeconds: 180",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "rpoMinutes: 15",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "runIntervalSeconds: 300",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "duration",
+   "text": "scanMaxAgeSeconds: 120",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "hospital_name",
+   "text": "Diabetology Clinic",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "hospital_name",
+   "text": "Hôpital Universitaire",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "hospital_name",
+   "text": "Internal Medicine Clinic",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "hospital_name",
+   "text": "Main Outpatient Clinic",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "hospital_name",
+   "text": "Medicuria Teaching Hospital",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "hospital_name",
+   "text": "Monthly Hospital",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "hospital_name",
+   "text": "Saint-Raphaël University Hospital",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237 233 42 18 90",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102201",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102202",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102203",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102204",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102205",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102206",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102207",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102208",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102209",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "phone",
+   "text": "+237677102210",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "amount: \"92500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "amount: 185000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "amount: 2890000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "amount: 340000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "amount: 4250000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "amount: 92500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "amount: 960000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 12500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 2000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 3000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 4500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 5000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 5500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 6500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 7500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 8500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "price",
+   "text": "priceMinor: 9500",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/backend.mjs",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 3,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m33.mjs",
+   "kind": "hospital_name",
+   "text": "Medicuria Teaching Hospital",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/oidc.mjs",
+   "kind": "duration",
+   "text": "5 * 60 * 1000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/ward-state.mjs",
+   "kind": "duration",
+   "text": "maxHours: 168",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/ward-state.mjs",
+   "kind": "duration",
+   "text": "meanHours: 54",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/ward-state.mjs",
+   "kind": "duration",
+   "text": "medianHours: 42",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/ward-state.mjs",
+   "kind": "duration",
+   "text": "minHours: 8",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/ward-state.mjs",
+   "kind": "duration",
+   "text": "roundingHours: 1",
+   "count": 3,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/ward-state.mjs",
+   "kind": "duration",
+   "text": "roundingHours: 2",
+   "count": 5,
+   "category": "example_text",
+   "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 6,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "minusDays(6)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "minusMonths(2)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 5,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "plusDays(6)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "plusDays(7)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "plusMonths(3)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Clock tolerance: a report cutoff more than five minutes in the future is refused as an entry error."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java",
+   "kind": "duration",
+   "text": "plusYears(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/ContextDelivery.java",
+   "kind": "duration",
+   "text": "CLAIM_SECONDS=60",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox claim lease and minimum remaining authorisation time for one nutrition context delivery attempt; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/ContextDelivery.java",
+   "kind": "duration",
+   "text": "interval '20 seconds'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox claim lease and minimum remaining authorisation time for one nutrition context delivery attempt; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/PatientOhnMergeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox dispatcher recheck interval and retry back-off ceiling; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/PatientOhnMergeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox dispatcher recheck interval and retry back-off ceiling; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/InpatientArea.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/OutpatientArea.java",
+   "kind": "duration",
+   "text": "interval '12 months'",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Definition of the ROLLING_12_MONTHS option named by the caller (repeat visit within the last twelve months)."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/StatPeriod.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/StatisticsHttpHandler.java",
+   "kind": "duration",
+   "text": "MAX_DAYS=366",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Longest reporting period of the statistics contract v1 (366 days, a leap year); the same bound in every service and in the web proxy."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox dispatcher recheck interval and retry back-off ceiling; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox dispatcher recheck interval and retry back-off ceiling; software timing."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/ProfileService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Clock and time-zone tolerance: a credential issue date more than one day after today's UTC date is refused as an entry error."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Threshold is part of the published statistics indicator finance.invoices_unsettled_over_30d, whose code names it; a hospital-specific threshold needs a new indicator key (M19 owner decision), not a silent change of this one."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Threshold is part of the published statistics indicator finance.charges_posted_not_invoiced_over_7d, whose code names it; a hospital-specific threshold needs a new indicator key (M19 owner decision), not a silent change of this one."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/statistics/StatPeriod.java",
+   "kind": "duration",
+   "text": "MAX_DAYS=366",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Longest reporting period of the statistics contract v1 (366 days, a leap year); the same bound in every service and in the web proxy."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/statistics/StatPeriod.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StatisticsReport.java",
+   "kind": "duration",
+   "text": "MAX_DAYS=366",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Longest reporting period of the statistics contract v1 (366 days, a leap year); the same bound in every service and in the web proxy."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StatisticsReport.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/CertificateAlerts.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "HTTP connect/request timeout of an internal call; software timing."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/CertificateAlerts.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "HTTP connect/request timeout of an internal call; software timing."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/StatisticsReport.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/referrals-core/src/main/java/org/medicuria/referrals/StatisticsReport.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/AutoBackup.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Wait before retrying a failed automatic backup target; the backup interval itself is the setting backup_full_interval_hours."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/BackupAlerts.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "HTTP connect/request timeout of an internal call; software timing."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/BackupAlerts.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "HTTP connect/request timeout of an internal call; software timing."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/BackupDestinations.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Throttle of the automatic copy pass (at most once an hour); which destinations are used is the hospital's choice, and backup frequency is the setting backup_full_interval_hours."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/FailoverService.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "HTTP connect/request timeout of an internal call; software timing."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/FailoverService.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "HTTP connect/request timeout of an internal call; software timing."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/FailoverService.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "HTTP connect/request timeout of an internal call; software timing."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/ServerHealth.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "HTTP connect/request timeout of an internal call; software timing."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/ServerHealth.java",
+   "kind": "duration",
+   "text": "interval '24 hours'",
+   "count": 5,
+   "category": "validation_bound",
+   "reason": "Fixed 24-hour look-back of the server health summary, which its labels name (errors, warnings, failed backups and copies in the last 24 hours)."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStatistics.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Threshold is part of the published statistics indicator scheduling.not_closed_24h_after_slot, whose code names it; a hospital-specific threshold needs a new indicator key (M02 owner decision), not a silent change of this one."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStatisticsReport.java",
+   "kind": "duration",
+   "text": "MAX_DAYS=366",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Longest reporting period of the statistics contract v1 (366 days, a leap year); the same bound in every service and in the web proxy."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStatisticsReport.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/StatisticsReport.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/install/PackageInstaller.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(1)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Freshness of installer evidence and lifetime of one install operation for a signed specialty package; protects the install, not a hospital choice."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/install/PackageInstaller.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(30)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Freshness of installer evidence and lifetime of one install operation for a signed specialty package; protects the install, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/WardSetupJdbc.java",
+   "kind": "duration",
+   "text": "MIN_HOURS=1",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Lower bound of the governed setting m04.wardRoundFrequencyHours (V482 CHECK 1 to 24); the hospital proposes and a second person confirms the actual value, which has no default."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/WardSetupJdbc.java",
+   "kind": "duration",
+   "text": "MAX_HOURS=24",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of the governed setting m04.wardRoundFrequencyHours (V482 CHECK 1 to 24); the hospital proposes and a second person confirms the actual value, which has no default."
   }
  ]
 }

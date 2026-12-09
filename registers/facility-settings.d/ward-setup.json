@@ -1,0 +1,97 @@
+[
+ {
+  "key": "m04.wardRoundFrequencyHours",
+  "module": "M04",
+  "labelEn": "Hours between nursing rounds, per ward",
+  "labelFr": "Heures entre deux tournées infirmières, par service",
+  "type": "INTEGER",
+  "default": null,
+  "min": 1,
+  "max": 24,
+  "allowed": "Whole number of hours for each ward; no value until the hospital sets it",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/wards/{wardId}/round-frequency",
+  "writeApi": "POST /api/v1/clinical/wards/{wardId}/round-frequency/proposals",
+  "screenId": "M04-S04",
+  "permission": "bed:manage",
+  "effect": "immediate",
+  "basis": "Nursing care policy set by the hospital for each ward. One person proposes (bed:manage); a different person confirms (bed:round_frequency:approve, POST /api/v1/clinical/ward-round-frequency-proposals/{proposalId}/confirm); the database refuses self-confirmation. No default: until a value is confirmed, screens say 'Round frequency not set up' and no round is due. Edited on the bed board (M04-S04), ward setup.",
+  "table": "ward_units.round_frequency_hours (V482), ward_round_frequency_proposals",
+  "state": "working",
+  "clinical": true,
+  "web": {
+   "read": ""
+  },
+  "approvePermission": "bed:round_frequency:approve"
+ },
+ {
+  "key": "m04.wardFloor",
+  "module": "M04",
+  "labelEn": "Floor of each ward",
+  "labelFr": "Étage de chaque service",
+  "type": "text",
+  "default": null,
+  "max": 40,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/wards/{wardId}/round-frequency",
+  "writeApi": "POST /api/v1/clinical/wards/{wardId}/details",
+  "screenId": "M04-S04",
+  "permission": "bed:manage",
+  "effect": "immediate",
+  "basis": "Ward layout entered by the hospital. No default: a floor that is not set up is left out of the bed board and the nursing home. Set when the ward is created or in the ward setup on the bed board (M04-S04).",
+  "table": "ward_units.floor_label (V482)",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m04.wardWing",
+  "module": "M04",
+  "labelEn": "Wing or block of each ward",
+  "labelFr": "Aile ou bâtiment de chaque service",
+  "type": "text",
+  "default": null,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/wards/{wardId}/round-frequency",
+  "writeApi": "POST /api/v1/clinical/wards/{wardId}/details",
+  "screenId": "M04-S04",
+  "permission": "bed:manage",
+  "effect": "immediate",
+  "basis": "Ward layout entered by the hospital. No default: a wing that is not set up is left out of the bed board and the nursing home. Set when the ward is created or in the ward setup on the bed board (M04-S04).",
+  "table": "ward_units.wing_label (V482)",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m04.wardNumber",
+  "module": "M04",
+  "labelEn": "Number of each ward",
+  "labelFr": "Numéro de chaque service",
+  "type": "text",
+  "default": null,
+  "max": 16,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/wards/{wardId}/round-frequency",
+  "writeApi": "POST /api/v1/clinical/wards/{wardId}/details",
+  "screenId": "M04-S04",
+  "permission": "bed:manage",
+  "effect": "immediate",
+  "basis": "Ward numbering entered by the hospital. No default: a number that is not set up is left out; the ward code identifies the ward. Set when the ward is created or in the ward setup on the bed board (M04-S04).",
+  "table": "ward_units.ward_number (V482)",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": ""
+  }
+ }
+]

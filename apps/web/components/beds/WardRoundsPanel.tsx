@@ -72,6 +72,7 @@ const dict={
   dueSoon:"Due soon",
   onTrack:"On track",
   unrounded:"Not rounded yet",
+  noFrequency:"Round frequency not set up",
   selectBed:"Select a bed to record a round",
   roundType:"Round type",
   checklist:"Bedside safety checks (4Ps & clinical safety)",
@@ -110,6 +111,7 @@ const dict={
   dueSoon:"Bientôt due",
   onTrack:"À jour",
   unrounded:"Non encore visité",
+  noFrequency:"Fréquence des tournées non configurée",
   selectBed:"Sélectionnez un lit pour enregistrer une tournée",
   roundType:"Type de tournée",
   checklist:"Contrôles de sécurité au chevet (4P et clinique)",
@@ -310,7 +312,7 @@ export function WardRoundsPanel({
     {occupied.map(b=>{
      const ds=dueStatus(b.nextRoundDueAt,nowMs);
      const isSel=b.bedId===selectedBedId;
-     const statusLabel=ds==="overdue"?t.overdue:ds==="soon"?t.dueSoon:ds==="ok"?t.onTrack:t.unrounded;
+     const statusLabel=ds==="overdue"?t.overdue:ds==="soon"?t.dueSoon:ds==="ok"?t.onTrack:t.noFrequency;
      return <button key={b.bedId} type="button" role="listitem" className={bb.roundBedBtn} aria-pressed={isSel} data-due={ds} onClick={()=>selectBed(b)}>
       <div className={bb.roundBedTop}>
        <span className={bb.roundBedCode}>{b.bed}{b.room?` · ${b.room}`:""}</span>

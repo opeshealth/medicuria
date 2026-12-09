@@ -10,12 +10,12 @@ import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
+import {WardSetupPanel} from "./WardSetupPanel";
 
 /** M04-S04 ward creation, bed creation and ward privilege/float-pass management. Server stays authoritative for bed:manage. */
 type Locale="en"|"fr";
 type Phase="idle"|"saving"|"done"|"revoked"|"exists"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
 const PRIVILEGES=["ADMIT","TRANSFER","DISCHARGE","FLOAT_ACCESS"] as const;
-const SPECIALTIES=["MEDICINE","SURGERY","ICU","MATERNITY","PEDIATRICS","EMERGENCY","ISOLATION","GENERAL"] as const;
 
 type StaffGrant={
  grantId:string;
@@ -43,7 +43,7 @@ const dict={
   newWard:"New ward",
   wardCode:"Ward code",
   wardName:"Ward name",
-  wardSpecialty:"Specialty",
+  wardNumber:"Ward number (optional)",
   wardFloor:"Floor / Level",
   wardWing:"Wing / Block",
   addWard:"Create ward",
@@ -95,7 +95,7 @@ const dict={
   newWard:"Nouveau service",
   wardCode:"Code du service",
   wardName:"Nom du service",
-  wardSpecialty:"Spécialité",
+  wardNumber:"Numéro du service (facultatif)",
   wardFloor:"Étage / Niveau",
   wardWing:"Aile / Bâtiment",
   addWard:"Créer le service",
@@ -136,13 +136,20 @@ const dict={
  },
 } as const;
 
+/** The create-ward body: code and name, plus the ward number, floor and wing only when typed. Exported for tests. */
+export function newWardBody(v:{code:string;name:string;wardNumber:string;floor:string;wing:string}){
+ const body:Record<string,string>={code:v.code,name:v.name.trim()};
+ for(const k of ["wardNumber","floor","wing"] as const){const s=v[k].trim();if(s)body[k]=s;}
+ return body;
+}
+
 const failure=(status:number):Phase=>status===401?"signin":status===403||status===404?"denied":status===409?"conflict":status===400||status===422?"invalid":"unavailable";
 
 export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;onChanged:()=>Promise<void>}){
  const t=dict[lang];
- const [code,setCode]=useState(""),[room,setRoom]=useState("Bay A");
+ const [code,setCode]=useState("");
  const [staff,setStaff]=useState(""),[staffName,setStaffName]=useState(""),[privilege,setPrivilege]=useState<typeof PRIVILEGES[number]>("FLOAT_ACCESS");
- const [wardCode,setWardCode]=useState(""),[wardName,setWardName]=useState(""),[wardSpecialty,setWardSpecialty]=useState<typeof SPECIALTIES[number]>("MEDICINE"),[wardFloor,setWardFloor]=useState("Floor 2"),[wardWing,setWardWing]=useState("East Wing");
+ const [wardCode,setWardCode]=useState(""),[wardName,setWardName]=useState(""),[wardNumber,setWardNumber]=useState(""),[wardFloor,setWardFloor]=useState(""),[wardWing,setWardWing]=useState("");
  const [until,setUntil]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[created,setCreated]=useState("");
  const [stale,setStale]=useState(false);
@@ -185,16 +192,18 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
   return k in t?String(t[k]):stateLabel(p,lang);
  };
 
+ /** Ward number, floor and wing are sent only when typed (V482): nothing is filled in for the hospital. The round frequency is not set
+  *  here: it is proposed and confirmed by two people in the ward setup below. */
  const createWard=async()=>{
   if(busy||wardWhy)return;setPhase("saving");setStale(false);
-  const r=await bff<{wardId:string}>("beds","POST","ward",{body:{code:wardCode,name:wardName.trim(),specialty:wardSpecialty,floor:wardFloor.trim()||"Floor 2",wing:wardWing.trim()||"Central Wing"}});
+  const r=await bff<{wardId:string}>("beds","POST","ward",{body:newWardBody({code:wardCode,name:wardName,wardNumber,floor:wardFloor,wing:wardWing})});
   if(!r.ok){setPhase(await refused(r.status,r.error));return;}
-  setWardCode("");setWardName("");setPhase("done");await onChanged();
+  setWardCode("");setWardName("");setWardNumber("");setWardFloor("");setWardWing("");setPhase("done");await onChanged();
  };
 
  const create=async()=>{
   if(busy||createWhy)return;setPhase("saving");setStale(false);
-  const r=await bff<{bedId:string}>("beds","POST","bed/"+ward,{body:{code,room:room.trim()||"Main Bay"}});
+  const r=await bff<{bedId:string}>("beds","POST","bed/"+ward,{body:{code}});
   if(!r.ok){setPhase(await refused(r.status,r.error));return;}
   setCreated(r.data.bedId);setCode("");setPhase("done");await onChanged();
  };
@@ -281,7 +290,6 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void create();}}>
     <FormSection legend={t.bedSection} columns={2}>
      <Field label={t.code} lang={lang} required hint={t.codeHint}><input id="wa-code" value={code} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value.toUpperCase())} placeholder={t.phCode}/></Field>
-     <Field label={t.room} lang={lang}><input id="wa-room" value={room} maxLength={60} autoComplete="off" onChange={e=>setRoom(e.target.value)} placeholder={t.phRoom}/></Field>
     </FormSection>
     <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>
     {createWhy&&<small id="wa-create-why">{createWhy}</small>}
@@ -291,7 +299,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
     <FormSection legend={t.newWard} columns={2}>
      <Field label={t.wardCode} lang={lang} required hint={t.codeHint}><input id="wa-ward-code" value={wardCode} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setWardCode(e.target.value.toUpperCase())} placeholder={t.phWardCode}/></Field>
      <Field label={t.wardName} lang={lang} required><input id="wa-ward-name" value={wardName} maxLength={120} autoComplete="off" onChange={e=>setWardName(e.target.value)} placeholder={t.phWardName}/></Field>
-     <Field label={t.wardSpecialty} lang={lang}><select id="wa-ward-spec" value={wardSpecialty} onChange={e=>setWardSpecialty(e.target.value as typeof SPECIALTIES[number])}>{SPECIALTIES.map(sp=><option key={sp} value={sp}>{sp}</option>)}</select></Field>
+     <Field label={t.wardNumber} lang={lang}><input id="wa-ward-number" value={wardNumber} maxLength={16} autoComplete="off" onChange={e=>setWardNumber(e.target.value)}/></Field>
      <Field label={t.wardFloor} lang={lang}><input id="wa-ward-floor" value={wardFloor} maxLength={40} onChange={e=>setWardFloor(e.target.value)}/></Field>
      <Field label={t.wardWing} lang={lang}><input id="wa-ward-wing" value={wardWing} maxLength={60} onChange={e=>setWardWing(e.target.value)}/></Field>
     </FormSection>
@@ -300,6 +308,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
    </form>
   </>}
 
+  {ward&&<WardSetupPanel lang={lang} ward={ward} onChanged={onChanged}/>}
   <StaleBanner lang={lang} show={stale}/>
   <div role="status" aria-live="polite" data-ward-admin-status={phase}>{t[phase]}{created&&phase==="done"&&<span data-created-bed={created}/>}</div>
  </section>;

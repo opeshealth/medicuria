@@ -7,7 +7,10 @@ test("M01-S01 query classification: name, reference, phone, too short",()=>{
  assert.deepEqual(p.classifyQuery("  Marie   Ngono "),{kind:"name",legalName:"Marie Ngono"});
  assert.equal(p.classifyQuery("0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D").kind,"reference");
  assert.equal(p.classifyQuery("+237 6 77 12 34 56").kind,"phone");
- for(const q of ["Marie","ab","Jean 2"])assert.equal(p.classifyQuery(q).kind,"short",q);
+ // 065768f83 accepts a single name of 2+ letters (people with one legal name). This opens no browsing: the server matches the
+ // keyed hash of the whole normalized legal name (PatientLookupIndexer.token), so "Marie" finds only a person legally named "Marie".
+ assert.deepEqual(p.classifyQuery("Marie"),{kind:"name",legalName:"Marie"});
+ for(const q of ["a","Jean 2","x".repeat(201)])assert.equal(p.classifyQuery(q).kind,"short",q);
  assert.equal(p.classifyQuery("").kind,"empty");
 });
 test("birth date, age, sex and request body",()=>{

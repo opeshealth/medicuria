@@ -23,7 +23,7 @@
 .censusHeader h2 svg{width:18px;height:18px;flex-shrink:0}
 .censusSummary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0;font-size:.875rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .censusGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px}
-.censusCard{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);text-align:start;cursor:pointer;font:inherit;transition:background-color .15s ease,border-color .15s ease}
+.censusCard{display:grid;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);text-align:start;cursor:pointer;font:inherit;transition:background-color .15s ease,border-color .15s ease}
 .censusCard:hover{background:var(--surface-hover);border-color:var(--navy)}
 .censusCard[aria-pressed="true"]{border-color:var(--navy);background:var(--subtle);outline:1px solid var(--navy);outline-offset:-2px}
 .censusCardTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -48,8 +48,8 @@
 .queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px var(--card-padding) var(--card-padding);min-width:0}
 .queue section,.queue section[data-tone]{border:0;padding:16px 0 0;border-radius:0}
 .queue section h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
-.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;cursor:pointer;margin-bottom:-1px;white-space:nowrap}
+.tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0;min-width:0}
+.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px;min-width:0;max-width:100%;overflow-wrap:break-word}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
 .tabs button:is([aria-selected="true"],[aria-pressed="true"]){color:var(--link);border-bottom-color:var(--link);font-weight:700}
 .tabs button[data-late] span{color:var(--danger);font-weight:700}
@@ -61,7 +61,9 @@
 .note svg{width:20px;height:20px;flex-shrink:0;fill:none;margin-top:2px}
 .muted{color:var(--muted)}
 .cellStack{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
-.ref{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+/* L-04: a patient label ("name · reference") wraps between words. Kept on one line it widened the SBAR card in the side column
+   (a grid item sizes to its content) past the window edge at 1280 px. */
+.ref{font-variant-numeric:tabular-nums;font-weight:600;overflow-wrap:break-word;min-width:0}
 .rowLink{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;color:var(--link);font-weight:600;text-underline-offset:4px}
 .rowLink svg{width:18px;height:18px;fill:none}
 .subhead{margin:20px 0 8px;font-size:1rem;font-weight:600;color:var(--navy)}
@@ -121,7 +123,7 @@
 .quickChipPrimary:hover{background:var(--nav-hover);color:var(--surface)}
 
 .bedGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
-.bedCard{display:grid;gap:10px;padding:14px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);align-content:start}
+.bedCard{display:grid;gap:10px;min-width:0;padding:14px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);align-content:start}
 .bedCard[data-tone="urgent"]{border-color:var(--danger);background:var(--danger-bg)}
 .bedCard[data-tone="free"]{background:var(--subtle)}
 .bedCard[data-tone="out"]{border-style:dashed;background:var(--subtle)}
@@ -131,7 +133,7 @@
 .bedEquipLine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.75rem;color:var(--muted)}
 .bedEquipItem{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .bedRoundLate{color:var(--danger);font-weight:700}
-.bedPatient{font-size:.9375rem;font-weight:600;color:var(--navy);text-decoration:none}
+.bedPatient{font-size:.9375rem;font-weight:600;color:var(--navy);text-decoration:none;overflow-wrap:break-word;min-width:0}
 .bedPatient:hover{text-decoration:underline}
 .bedCardMeta{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .bedOpLine{display:flex;flex-wrap:wrap;gap:6px;font-size:.75rem;font-weight:600}
@@ -167,8 +169,9 @@
 
 /* Nursing SBAR Handover Preview Cards */
 .handoverList{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.handoverCard{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--subtle)}
-.handoverTop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.handoverCard{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--subtle)}
+.handoverTop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.handoverTop>div{min-width:0}
 .handoverMeta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:2px;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .handoverSituation{margin:0;font-size:.84rem;color:var(--text);line-height:1.45;overflow-wrap:anywhere}
 .handoverActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}

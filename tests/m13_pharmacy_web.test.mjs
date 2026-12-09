@@ -60,7 +60,9 @@ test("M13-S01..S07 render through the one canonical route, bilingual, labelled, 
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(s=>s.module==="M13");
  assert.equal(canon.length,7);
  assert.ok(page.includes('screen.module==="M13"')&&page.includes("<PharmacyWorkbench screen={screenId as PharmacyScreen}/>"));
- for(const c of canon){assert.ok(ui.includes('"'+c.id+'"'),c.id);assert.ok(ui.includes(c.name),c.name);assert.ok(ui.includes(c.primary_action),c.primary_action);}
+ // The register keeps the authority's action wording; the plain-wording pass (32b074062) renamed three buttons on screen.
+ const plain={"Open dispensing workbench":"Verify and reserve","Reserve selected stock":"Reserve stock","Consume release authorization":"Confirm the release"};
+ for(const c of canon){assert.ok(ui.includes('"'+c.id+'"'),c.id);assert.ok(ui.includes(c.name),c.name);assert.ok(ui.includes('"'+(plain[c.primary_action]??c.primary_action)+'"'),c.primary_action);}
  for(const [en,fr] of [["Dispensing queue","File de dispensation"],["Stock reserved","Stock réservé"],["Release review pending","Revue de libération en attente"],["Authorized for handover","Autorisé pour la remise"],["Handed over","Remis"],["Reconciled","Rapproché"],["Outcome unknown","Résultat inconnu"]])assert.ok(ui.includes(en)&&ui.includes(fr),en);
  for(const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"../dashboards/kit/Form","aria-pressed","lang={lang}",'<th scope="col"','bff<','"pharmacy"','"module_not_authorized"'.slice(1,-1)])assert.ok(ui.includes(marker),marker);
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));

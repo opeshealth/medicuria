@@ -42,7 +42,8 @@ const displayName=(claims:VerifiedClaims)=>{
 const modules=catalog.groups.flatMap(group=>group.modules);
 const services=[...new Set([...modules.map(m=>m.service).filter((s):s is ServiceName=>!!s),"programmes" as ServiceName])];
 
-/** Per-process memory of answers that are slow to fetch and identical between page loads. Only successful answers are kept, never errors. */
+/** Per-process memory of answers that are slow to fetch and identical between page loads. Only successful answers are kept, never errors.
+ * JWKS_TTL_MS is a cache lifetime for the identity provider's signing keys (software timing, not a hospital choice): a rotated key is picked up within five minutes. */
 const CAPABILITY_TTL_MS=30_000,JWKS_TTL_MS=5*60_000,CAPABILITY_MAX=500;
 const capabilityCache=new Map<string,{expires:number;result:ExchangeResult}>();
 const jwksCache=new Map<string,{expires:number;value:Promise<unknown>}>();

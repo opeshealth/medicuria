@@ -1,7 +1,8 @@
 "use client";
 import {announceQueueChanged} from "../../lib/m19/queue-events";
 import {uuidV4} from "../../lib/uuid";
-import {AlertTriangle,Check,Save,Search,Send,ShieldCheck,Undo2,Wallet} from "lucide-react";
+import {AlertTriangle,Check,Printer,Save,Search,Send,ShieldCheck,Undo2,Wallet} from "lucide-react";
+import {dischargeSummaryPrintPath} from "../../lib/print-bound/source-links";
 import Link from "next/link";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -38,7 +39,7 @@ const dict={
   makerChecker:"An outcome is proposed by one person and confirmed by a different person; a death needs its own confirmation right. Confirmation ends the bed stay.",
   consentDecision:"Consent decision",consentBasis:"Consent basis",evidence:"Consent record reference",recordConsent:"Record consent evidence",
   denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",current:"Current outcome",noOutcome:"No outcome recorded for this stay.",loading:"Loading…",confirmFor:"for",yes:"Confirm",
-  openFolio:"Open patient folio",overrideDischarge:"Emergency override confirm",clearanceBlocked:"Discharge blocked pending financial clearance.",cleared:"Financially cleared",folioDue:"Outstanding balance"},
+  openFolio:"Open patient folio",overrideDischarge:"Emergency override confirm",clearanceBlocked:"Discharge blocked pending financial clearance.",cleared:"Financially cleared",folioDue:"Outstanding balance",printDischarge:"Print discharge summary"},
  fr:{census:"Recensement et débit",readAt:"Chiffres enregistrés à",window:"Fenêtre (jours)",ward:"Service",inService:"En service",occupied:"Occupés",free:"Libres",rate:"Occupation %",longest:"Séjour le plus long (h)",average:"Séjour moyen (h)",
   facility:"Total de l'établissement",admissions:"Admissions",discharged:"Sorties",deceased:"Décès",transfers:"Transferts sortants",inError:"Libérés par erreur",los:"Durée de séjour des séjours clos (heures)",
   encounters:"Séjours",mean:"Moyenne",median:"Médiane",min:"Min",max:"Max",none:"Aucun séjour clos dans la fenêtre.",
@@ -49,7 +50,7 @@ const dict={
   makerChecker:"Une issue est proposée par une personne et confirmée par une autre ; un décès exige un droit de confirmation distinct. La confirmation met fin au séjour en lit.",
   consentDecision:"Décision de consentement",consentBasis:"Fondement du consentement",evidence:"Référence du dossier de consentement",recordConsent:"Enregistrer la preuve de consentement",
   denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",current:"Issue actuelle",noOutcome:"Aucune issue enregistrée pour ce séjour.",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",
-  openFolio:"Ouvrir le folio patient",overrideDischarge:"Confirmer par dérogation d’urgence",clearanceBlocked:"Sortie bloquée en attente du quitus financier.",cleared:"Quitus financier valide",folioDue:"Solde dû"}
+  openFolio:"Ouvrir le folio patient",overrideDischarge:"Confirmer par dérogation d’urgence",clearanceBlocked:"Sortie bloquée en attente du quitus financier.",cleared:"Quitus financier valide",folioDue:"Solde dû",printDischarge:"Imprimer le résumé de sortie"}
 } as const;
 const n=(v:number|undefined)=>v===undefined||v===null?"—":String(v);
 
@@ -197,6 +198,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
     <EncounterPicker id="dp-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
    </FormSection>
    {current&&<p role="status">{t.current}: <strong>{stateLabel(current.outcome,lang)}</strong> · {stateLabel(current.status,lang)} · {current.reason} · {showTime(current.confirmedAt??current.proposedAt)}</p>}
+   {(()=>{const href=current?dischargeSummaryPrintPath(f.encounter,current.status,current.outcome):"";return href?<p><a className={act.secondary+" button"} href={href}><Printer aria-hidden="true"/>{t.printDischarge}</a></p>:null;})()}
    {current?.clearance&&uuid.test(f.patient)&&<div className={bb.clearanceBox} data-cleared={current.clearance.cleared?"true":"false"}>
     <div className={bb.clearanceMeta}>
      {current.clearance.cleared?<ShieldCheck size={16} aria-hidden="true"/>:<AlertTriangle size={16} aria-hidden="true"/>}

@@ -303,6 +303,11 @@
    "m28:stat_submit"
   ],
   [
+   "R26",
+   "m28:read_financial",
+   "m19:cashier"
+  ],
+  [
    "R38",
    "m28:read_financial"
   ],
@@ -380,20 +385,29 @@
    "m33:account_onboard"
   ],
   [
+   "R48",
+   "m39:fleet_read"
+  ],
+  [
    "R45",
    "m40:health_read"
   ],
   [
-   "R48",
-   "m39:fleet_read"
+   "R59",
+   "m35:read",
+   "m37:create"
+  ],
+  [
+   "R44",
+   "m35:read"
   ],
   [
    "R45",
    "m38:sync_read"
   ],
   [
-   "R44",
-   "m35:read"
+   "R30",
+   "m23:pm_record"
   ],
   [
    "R60",
@@ -440,6 +454,16 @@
    "m30:package_read"
   ],
   [
+   "R01",
+   "m31:create",
+   "medication:prescribe"
+  ],
+  [
+   "R20",
+   "m31:create",
+   "m14:perform"
+  ],
+  [
    "R37",
    "m31:create"
   ],
@@ -462,6 +486,11 @@
   [
    "R10",
    "bed:assign"
+  ],
+  [
+   "R22",
+   "nursing_task:perform",
+   "m14:intraop"
   ],
   [
    "R06",
@@ -606,6 +635,11 @@
    "m15:read"
   ],
   [
+   "R27",
+   "m20:eligibility",
+   "!m19:cashier"
+  ],
+  [
    "R26",
    "m19:read",
    "m20:read"
@@ -655,12 +689,20 @@
    "m24:attendance_capture"
   ],
   [
+   "R29",
+   "m22:issue"
+  ],
+  [
    "R28",
    "m21:read"
   ],
   [
    "R29",
    "m22:read"
+  ],
+  [
+   "R33",
+   "m25:dispatch"
   ],
   [
    "R30",
@@ -1032,7 +1074,6 @@
      "en": "Follow-ups",
      "fr": "Suivis",
      "ids": [
-      "M02-S02",
       "M04-S06",
       "M04-S07",
       "M04-S03",
@@ -1153,7 +1194,6 @@
      "fr": "Rendez-vous et suivis",
      "ids": [
       "M02-S01",
-      "M02-S02",
       "M02-S03"
      ]
     },
@@ -1330,8 +1370,7 @@
       "M04-S03",
       "M04-S04",
       "M04-S05",
-      "M10-S01",
-      "M14-S06"
+      "M10-S01"
      ]
     },
     {
@@ -1341,15 +1380,6 @@
       "M10-S02",
       "M10-S03",
       "M10-S05"
-     ]
-    },
-    {
-     "en": "Medication exceptions",
-     "fr": "Exceptions médicamenteuses",
-     "ids": [
-      "M09-S01",
-      "M09-S04",
-      "M09-S05"
      ]
     },
     {
@@ -1559,17 +1589,8 @@
      "ids": [
       "M11-S05",
       "M11-S06",
-      "M11-S07",
       "M11-S08",
       "M11-S09"
-     ]
-    },
-    {
-     "en": "Device review",
-     "fr": "Revue des appareils",
-     "ids": [
-      "M36-S04",
-      "M36-S05"
      ]
     },
     {
@@ -1625,7 +1646,6 @@
      "en": "Reporting & verification",
      "fr": "Comptes rendus et vérification",
      "ids": [
-      "M12-S06",
       "M12-S07"
      ]
     },
@@ -1633,8 +1653,7 @@
      "en": "Equipment",
      "fr": "Équipements",
      "ids": [
-      "M23-S01",
-      "M36-S05"
+      "M23-S01"
      ]
     },
     {
@@ -1681,8 +1700,7 @@
      "en": "Preoperative review",
      "fr": "Revue préopératoire",
      "ids": [
-      "M14-S03",
-      "M14-S04"
+      "M14-S03"
      ]
     },
     {
@@ -1802,13 +1820,6 @@
      ]
     },
     {
-     "en": "Privacy disclosure",
-     "fr": "Divulgation et confidentialité",
-     "ids": [
-      "M32-S04"
-     ]
-    },
-    {
      "en": "Preferences",
      "fr": "Préférences",
      "ids": [
@@ -1913,8 +1924,7 @@
      "en": "Billing coordination",
      "fr": "Facturation",
      "ids": [
-      "M19-S01",
-      "M19-S03"
+      "M19-S01"
      ]
     },
     {
@@ -2228,10 +2238,7 @@
      "fr": "Identité patient",
      "ids": [
       "M01-S01",
-      "M01-S03",
-      "M01-S04",
-      "M01-S05",
-      "M01-S06"
+      "M01-S03"
      ]
     },
     {
@@ -2242,21 +2249,6 @@
       "M31-S04",
       "M31-S05",
       "M31-S06"
-     ]
-    },
-    {
-     "en": "Provenance",
-     "fr": "Provenance",
-     "ids": [
-      "M34-S03"
-     ]
-    },
-    {
-     "en": "Disclosure requests",
-     "fr": "Demandes de divulgation",
-     "ids": [
-      "M32-S04",
-      "M32-S05"
      ]
     },
     {
@@ -2723,15 +2715,6 @@
      ]
     },
     {
-     "en": "Audit and evidence",
-     "fr": "Audit et preuves",
-     "ids": [
-      "M34-S01",
-      "M34-S02",
-      "M34-S04"
-     ]
-    },
-    {
      "en": "My workday, preferences and help",
      "fr": "Ma journée, préférences et aide",
      "ids": [
@@ -2804,9 +2787,7 @@
      "en": "Coverage and payer records",
      "fr": "Couverture et payeurs",
      "ids": [
-      "M20-S01",
-      "M20-S02",
-      "M20-S03"
+      "M20-S01"
      ]
     },
     {
@@ -2821,8 +2802,7 @@
      "en": "Billing reference",
      "fr": "Facturation",
      "ids": [
-      "M19-S01",
-      "M19-S03"
+      "M19-S01"
      ]
     },
     {
@@ -2897,16 +2877,6 @@
       "M36-S03",
       "M36-S04",
       "M36-S05"
-     ]
-    },
-    {
-     "en": "Clinical observations",
-     "fr": "Observations cliniques",
-     "ids": [
-      "M06-S02",
-      "M06-S03",
-      "M06-S05",
-      "M11-S06"
      ]
     },
     {
@@ -3153,8 +3123,7 @@
      "en": "Reporting worklist",
      "fr": "Liste de lecture",
      "ids": [
-      "M12-S01",
-      "M12-S04"
+      "M12-S01"
      ]
     },
     {
@@ -3233,8 +3202,7 @@
      "en": "Medication",
      "fr": "Médicaments",
      "ids": [
-      "M08-S05",
-      "M09-S01"
+      "M08-S05"
      ]
     },
     {
@@ -3282,8 +3250,7 @@
      "en": "Recovery and handover",
      "fr": "Réveil et transmission",
      "ids": [
-      "M14-S06",
-      "M04-S05"
+      "M14-S06"
      ]
     },
     {
@@ -3561,13 +3528,6 @@
      "fr": "Liste de paillasse",
      "ids": [
       "M11-S05"
-     ]
-    },
-    {
-     "en": "Device readings",
-     "fr": "Lectures des dispositifs",
-     "ids": [
-      "M36-S04"
      ]
     },
     {
@@ -4112,8 +4072,7 @@
      "en": "Billing reference",
      "fr": "Référence de facturation",
      "ids": [
-      "M19-S01",
-      "M19-S03"
+      "M19-S01"
      ]
     },
     {
@@ -4273,14 +4232,6 @@
      ]
     },
     {
-     "en": "My roster and leave",
-     "fr": "Mon planning et mes congés",
-     "ids": [
-      "M24-S03",
-      "M24-S04"
-     ]
-    },
-    {
      "en": "My workday, preferences and help",
      "fr": "Ma journée, préférences et aide",
      "ids": [
@@ -4312,8 +4263,7 @@
      "en": "Prices and payers",
      "fr": "Tarifs et assureurs",
      "ids": [
-      "M19-S08",
-      "M20-S07"
+      "M19-S08"
      ]
     },
     {
@@ -4321,14 +4271,6 @@
      "fr": "Modèles de documents",
      "ids": [
       "M31-S03"
-     ]
-    },
-    {
-     "en": "Clinical content",
-     "fr": "Contenu clinique",
-     "ids": [
-      "M30-S04",
-      "M30-S05"
      ]
     },
     {
@@ -4499,8 +4441,7 @@
      "en": "Theatre schedule and emergencies",
      "fr": "Programme opératoire et urgences",
      "ids": [
-      "M14-S01",
-      "M14-S02"
+      "M14-S01"
      ]
     },
     {

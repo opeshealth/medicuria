@@ -56,6 +56,8 @@ PROOF=$(cat /proc/sys/kernel/random/uuid)
 $PV -c "INSERT INTO medicuria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256) VALUES('$PROOF','$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E','$APPROVER',now()-interval '1 minute',now()+interval '45 days',repeat('a',64))"
 # The synthetic patient's portal account: the demo patient persona signs in as this account.
 psql -d portal_synthetic_test -v ON_ERROR_STOP=1 -q -c "INSERT INTO medicuria_portal.accounts(id,cell_id,facility_id,subject_ref,inviter_id) VALUES('$PORTALACCT','$CELL','$FACILITY','$PATIENT','$APPROVER')"
+# ...then checked by a second person and opened by a third, through the same lifecycle the M18 staff screens use, so the demo patient can sign in.
+sh /init/activate-demo-portal.sh
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432), present only when the e2e lane extracted it to /demo.
 if [ -f /demo/medicuria-demo.json ]; then
   $CL -v tenant="$TENANT" -v facility="$FACILITY" -v approver="$APPROVER" -v labverifier="$LABVERIFIER" -f /init/seed-demo-clinical.sql
