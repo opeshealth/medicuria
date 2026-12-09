@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-09T23:03:14+00:00",
-  "mainShaInspected": "152ef2fe882cd8dc5e209f96813c3ea59eff7a88",
+  "generatedAtUtc": "2026-12-09T23:06:07+00:00",
+  "mainShaInspected": "0c6032abc8a590b3ba2665974896c2609a3aff0d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 4
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -226,30 +226,6 @@
     }
   },
   "openPullRequests": [
-    {
-      "number": 549,
-      "title": "fix(SEDM): deployment-manager preview binds to loopback by default",
-      "head": "508d919de6075b8702c57bddb0eeca8082e3292a",
-      "branch": "claude/fix-signin-exposure",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 550,
-      "title": "fix(M11): an enabled laboratory refuses to start without the critical-result sweep",
-      "head": "02b67a23186835721a9ac77c5e3154eef5612d16",
-      "branch": "claude/fix-lab-sweep-visibility",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 551,
-      "title": "fix: M17 drafts byte-for-byte, M27 contract evidence reads, audit relay gaps recorded",
-      "head": "31a3f2c7e6fbba85abd0acc0fae334e3bff0c306",
-      "branch": "claude/fix-audit-contracts-lineendings",
-      "base": "main",
-      "draft": false
-    },
     {
       "number": 553,
       "title": "fix(M39/M40): image revision labels and production connection budget",
