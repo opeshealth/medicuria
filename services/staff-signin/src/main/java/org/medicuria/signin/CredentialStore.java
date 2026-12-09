@@ -125,7 +125,7 @@ public final class CredentialStore {
           hasher.verifyAgainstNothing(secret);
           return refused();
         }
-        if (method == Method.PIN && (!s.pinSignInEnabled() || !pinAllowedForRole)) return new Result(Outcome.PIN_NOT_ALLOWED, null, null);
+        if (method == Method.PIN && (!s.pinSignInEnabled() || !pinAllowedForRole || row.passwordOnly)) return new Result(Outcome.PIN_NOT_ALLOWED, null, null);
         var state = row.state();
         if (limiter.status(state, now) != SignInLimiter.Status.OPEN) {
           audit(c, cell, row.staffId, "SIGNIN_DENIED", method.name(), null, null, now);
@@ -220,10 +220,21 @@ public final class CredentialStore {
     }
   }
 
+  /** Marks an account as password-only (spec D6) or lifts that; audited with the reason. */
+  public void adminSetPasswordOnly(UUID cell, String staffId, boolean passwordOnly, UUID actor, String reason) throws Exception {
+    requireReason(reason);
+    try (var c = tx()) {
+      if (lockRow(c, cell, staffId) == null) throw new IllegalArgumentException("unknown staff ID");
+      update(c, "UPDATE medicuria_signin.credentials SET password_only=?,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?", passwordOnly, cell, staffId);
+      audit(c, cell, staffId, "PASSWORD_ONLY_CHANGED", null, actor, reason.strip(), Instant.now());
+      c.commit();
+    }
+  }
+
   // ---- helpers --------------------------------------------------------------------------------------------------------------
 
   private record Row(String staffId, UUID userRef, String passwordHash, boolean mustSetPassword, String pinHash, boolean mustSetPin,
-      int failures, Instant lockedUntil, boolean adminLocked) {
+      int failures, Instant lockedUntil, boolean adminLocked, boolean passwordOnly) {
     SignInLimiter.State state() { return new SignInLimiter.State(failures, lockedUntil, adminLocked); }
   }
 
@@ -259,14 +270,14 @@ public final class CredentialStore {
   }
 
   private static Row lockRow(Connection c, UUID cell, String staffId) throws SQLException {
-    try (var q = c.prepareStatement("SELECT staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,failures,locked_until,admin_locked FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=? FOR UPDATE")) {
+    try (var q = c.prepareStatement("SELECT staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,failures,locked_until,admin_locked,password_only FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=? FOR UPDATE")) {
       q.setObject(1, cell);
       q.setString(2, staffId);
       try (ResultSet r = q.executeQuery()) {
         if (!r.next()) return null;
         Timestamp until = r.getTimestamp(8);
         return new Row(r.getString(1), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4), r.getString(5), r.getBoolean(6), r.getInt(7),
-            until == null ? null : until.toInstant(), r.getBoolean(9));
+            until == null ? null : until.toInstant(), r.getBoolean(9), r.getBoolean(10));
       }
     }
   }

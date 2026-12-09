@@ -44,7 +44,9 @@ class CredentialStorePgTest {
   @BeforeEach void schema() throws Exception {
     try (var c = connect(); var s = c.createStatement()) {
       s.execute("DROP SCHEMA IF EXISTS medicuria_signin CASCADE");
-      s.execute(Files.readString(Path.of("db/migration/V001__staff_credentials.sql")));
+      try (var files = Files.list(Path.of("db", "migration"))) {
+        for (Path f : files.filter(x -> x.toString().endsWith(".sql")).sorted().toList()) s.execute(Files.readString(f));
+      }
     }
     store = new CredentialStore(this::connect, HASHER);
     store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true), admin, "pilot defaults for test");

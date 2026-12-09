@@ -1,0 +1,243 @@
+package org.medicuria.signin;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** The sign-in pages over HTTP. Opt-in like CredentialStorePgTest. Every secret here is a test value. */
+class SignInHttpPgTest {
+  private static String url, user, password;
+  private static final String RETURN = "https://app.example.org/oidc/staff-signin-return";
+  private static final String REDEEM = "redeem-secret-for-tests-only-0123456789";
+  private static final String STATE = "state-abcdefghijklmnop";
+  private final UUID cell = UUID.randomUUID();
+  private final UUID admin = UUID.randomUUID();
+  private CredentialStore store;
+  private SignInServer server;
+  private String base;
+  private HttpClient http;
+  private int seq;
+
+  @BeforeAll static void env() {
+    assumeTrue("1".equals(System.getenv("MEDICURIA_SIGNIN_PG_TEST")), "set MEDICURIA_SIGNIN_PG_TEST=1 with a disposable PostgreSQL");
+    url = System.getenv("MEDICURIA_SIGNIN_TEST_JDBC_URL");
+    user = System.getenv("MEDICURIA_SIGNIN_TEST_USER");
+    password = System.getenv("MEDICURIA_SIGNIN_TEST_PASSWORD");
+  }
+
+  @BeforeEach void start() throws Exception {
+    try (var c = DriverManager.getConnection(url, user, password); var s = c.createStatement()) {
+      s.execute("DROP SCHEMA IF EXISTS medicuria_signin CASCADE");
+      try (var files = Files.list(Path.of("db", "migration"))) {
+        for (Path f : files.filter(x -> x.toString().endsWith(".sql")).sorted().toList()) s.execute(Files.readString(f));
+      }
+    }
+    store = new CredentialStore(() -> DriverManager.getConnection(url, user, password), new SecretHasher());
+    store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true), admin, "pilot defaults for test");
+    server = new SignInServer(store, new SignInServer.Config(cell, RETURN, REDEEM, false, 20), Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC));
+    int port = server.start("127.0.0.1", 0);
+    base = "http://127.0.0.1:" + port;
+    http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+  }
+
+  @AfterEach void stop() { if (server != null) server.stop(); }
+
+  // ---- helpers ---------------------------------------------------------------------------------------------------------------
+
+  private record Page(int status, String body, Map<String, String> headers, String cookie) {}
+
+  private String account() throws Exception {
+    String id = StaffId.format("PPH", ++seq);
+    store.createAccount(cell, id, UUID.randomUUID(), "first-time-test-pw".toCharArray(), admin);
+    return id;
+  }
+
+  private Page get(String path, String cookie) throws Exception {
+    var b = HttpRequest.newBuilder(URI.create(base + path)).GET();
+    if (cookie != null) b.header("Cookie", cookie);
+    return page(http.send(b.build(), HttpResponse.BodyHandlers.ofString()), cookie);
+  }
+
+  private Page post(String path, String cookie, Map<String, String> form) throws Exception {
+    String body = form.entrySet().stream().map(e -> enc(e.getKey()) + "=" + enc(e.getValue())).collect(Collectors.joining("&"));
+    var b = HttpRequest.newBuilder(URI.create(base + path)).header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body));
+    if (cookie != null) b.header("Cookie", cookie);
+    return page(http.send(b.build(), HttpResponse.BodyHandlers.ofString()), cookie);
+  }
+
+  private static Page page(HttpResponse<String> r, String cookie) {
+    Map<String, String> h = new LinkedHashMap<>();
+    r.headers().map().forEach((k, v) -> h.put(k.toLowerCase(), String.join("; ", v)));
+    String set = r.headers().firstValue("set-cookie").map(v -> v.split(";", 2)[0]).orElse(cookie);
+    return new Page(r.statusCode(), r.body(), h, set);
+  }
+
+  private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
+
+  private static String csrf(Page p) {
+    var m = Pattern.compile("name=\"csrf\" value=\"([^\"]+)\"").matcher(p.body());
+    assertTrue(m.find(), "form has a csrf field");
+    return m.group(1);
+  }
+
+  private Page begin() throws Exception {
+    Page p = get("/start?state=" + STATE, null);
+    assertEquals(200, p.status());
+    assertNotNull(p.cookie());
+    return p;
+  }
+
+  private Page signIn(Page form, String staffId, String method, String secret) throws Exception {
+    return post("/signin", form.cookie(), Map.of("csrf", csrf(form), "staff_id", staffId, "method", method, "secret", secret));
+  }
+
+  private String codeFrom(Page redirect) {
+    assertEquals(303, redirect.status(), redirect.body());
+    String loc = redirect.headers().get("location");
+    assertTrue(loc.startsWith(RETURN + "?code="), loc);
+    assertTrue(loc.endsWith("&state=" + STATE), loc);
+    return loc.substring((RETURN + "?code=").length(), loc.indexOf("&state="));
+  }
+
+  private HttpResponse<String> redeem(String code, String secret) throws Exception {
+    return http.send(HttpRequest.newBuilder(URI.create(base + "/internal/redeem")).header("Authorization", "Bearer " + secret)
+        .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString("code=" + enc(code))).build(),
+        HttpResponse.BodyHandlers.ofString());
+  }
+
+  private String ready(String pin) throws Exception {
+    String id = account();
+    Page first = signIn(begin(), id, "PASSWORD", "first-time-test-pw");
+    Page done = post("/signin/first", first.cookie(), Map.of("csrf", csrf(first), "current", "first-time-test-pw",
+        "new_password", "new-test-password-1", "new_password2", "new-test-password-1", "new_pin", pin, "new_pin2", pin));
+    codeFrom(done);
+    return id;
+  }
+
+  // ---- tests -----------------------------------------------------------------------------------------------------------------
+
+  @Test void startPageIsBilingualFlatAndUncached() throws Exception {
+    Page en = begin();
+    assertTrue(en.body().contains("Staff ID") && en.body().contains("Password") && en.body().contains("PIN"));
+    assertTrue(en.body().contains("href=\"/start?state=" + STATE + "&amp;lang=fr\""), "a link switches to French");
+    assertTrue(en.body().contains("autocomplete=\"username\""));
+    assertFalse(en.body().contains("box-shadow") || en.body().contains("gradient"), "flat");
+    assertEquals("no-store", en.headers().get("cache-control"));
+    assertTrue(en.headers().get("content-security-policy").contains("frame-ancestors 'none'"));
+    Page fr = get("/start?state=" + STATE + "&lang=fr", null);
+    assertTrue(fr.body().contains("Identifiant d’agent") && fr.body().contains("Mot de passe") && fr.body().contains("lang=\"fr\""));
+  }
+
+  @Test void startRefusesAMissingOrOddState() throws Exception {
+    assertEquals(400, get("/start", null).status());
+    assertEquals(400, get("/start?state=%3Cscript%3E", null).status());
+  }
+
+  @Test void firstSignInCannotFinishWithoutSettingPasswordAndPin() throws Exception {
+    String id = account();
+    Page first = signIn(begin(), id, "PASSWORD", "first-time-test-pw");
+    assertEquals(200, first.status());
+    assertTrue(first.body().contains("Set your PIN"), "the first-sign-in page asks for a PIN");
+    assertNull(first.headers().get("location"), "no code before the PIN is set");
+    Page easy = post("/signin/first", first.cookie(), Map.of("csrf", csrf(first), "current", "first-time-test-pw",
+        "new_password", "new-test-password-1", "new_password2", "new-test-password-1", "new_pin", "123456", "new_pin2", "123456"));
+    assertEquals(422, easy.status());
+    assertTrue(easy.body().contains("too easy to guess"));
+    Page mismatch = post("/signin/first", easy.cookie(), Map.of("csrf", csrf(easy), "current", "first-time-test-pw",
+        "new_password", "new-test-password-1", "new_password2", "new-test-password-1", "new_pin", "402917", "new_pin2", "402918"));
+    assertEquals(422, mismatch.status());
+    assertTrue(mismatch.body().contains("do not match"));
+    Page done = post("/signin/first", mismatch.cookie(), Map.of("csrf", csrf(mismatch), "current", "first-time-test-pw",
+        "new_password", "new-test-password-1", "new_password2", "new-test-password-1", "new_pin", "402917", "new_pin2", "402917"));
+    String code = codeFrom(done);
+    var r = redeem(code, REDEEM);
+    assertEquals(200, r.statusCode());
+    assertTrue(r.body().contains("\"staff_id\":\"" + id + "\""), r.body());
+    assertEquals(400, redeem(code, REDEEM).statusCode(), "a code works once");
+  }
+
+  @Test void pinAndPasswordBothSignIn() throws Exception {
+    String id = ready("402917");
+    assertEquals(200, redeem(codeFrom(signIn(begin(), id, "PIN", "402917")), REDEEM).statusCode());
+    assertEquals(200, redeem(codeFrom(signIn(begin(), id.toLowerCase().replace("-", ""), "PASSWORD", "new-test-password-1")), REDEEM).statusCode());
+  }
+
+  @Test void everyRefusalSaysTheSameThing() throws Exception {
+    String id = ready("402917");
+    Page wrong = signIn(begin(), id, "PIN", "402918");
+    Page unknown = signIn(begin(), StaffId.format("PPH", 900), "PIN", "402917");
+    Page garbage = signIn(begin(), "<b>x</b>", "PIN", "402917");
+    store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, false), admin, "PIN sign-in paused");
+    Page pinOff = signIn(begin(), id, "PIN", "402917");
+    for (Page p : new Page[] {wrong, unknown, garbage, pinOff}) {
+      assertEquals(401, p.status());
+      assertTrue(p.body().contains("We could not sign you in."), p.body());
+      assertFalse(p.body().contains("<b>x</b>"), "typed text is escaped");
+      assertFalse(p.body().contains("402917") || p.body().contains("402918"), "the secret is never echoed");
+    }
+    assertTrue(garbage.body().contains("&lt;b&gt;x&lt;/b&gt;"), "the typed ID is kept, escaped");
+  }
+
+  @Test void passwordOnlyAccountCannotUseAPin() throws Exception {
+    String id = ready("402917");
+    store.adminSetPasswordOnly(cell, id, true, admin, "holds administrator powers");
+    assertEquals(401, signIn(begin(), id, "PIN", "402917").status());
+    assertEquals(303, signIn(begin(), id, "PASSWORD", "new-test-password-1").status());
+  }
+
+  @Test void pinResetLeadsToTheSetPinPage() throws Exception {
+    String id = ready("402917");
+    store.adminResetPin(cell, id, admin, "staff member forgot the PIN");
+    Page set = signIn(begin(), id, "PASSWORD", "new-test-password-1");
+    assertEquals(200, set.status());
+    assertTrue(set.body().contains("Choose a new PIN"));
+    Page done = post("/signin/pin", set.cookie(), Map.of("csrf", csrf(set), "current", "new-test-password-1", "new_pin", "583012", "new_pin2", "583012"));
+    codeFrom(done);
+    assertEquals(303, signIn(begin(), id, "PIN", "583012").status());
+  }
+
+  @Test void formsNeedTheirFlowCookieAndToken() throws Exception {
+    String id = ready("402917");
+    Page form = begin();
+    assertEquals(403, post("/signin", null, Map.of("csrf", csrf(form), "staff_id", id, "method", "PIN", "secret", "402917")).status());
+    assertEquals(403, post("/signin", form.cookie(), Map.of("csrf", "forged", "staff_id", id, "method", "PIN", "secret", "402917")).status());
+    assertEquals(403, post("/signin/first", form.cookie(), Map.of("csrf", csrf(form), "current", "x", "new_password", "y", "new_password2", "y", "new_pin", "402917", "new_pin2", "402917")).status(),
+        "the first-sign-in step cannot be reached without passing the sign-in step");
+  }
+
+  @Test void tooManyAttemptsFromOneAddressAreSlowedDown() throws Exception {
+    Page form = begin();
+    int last = 0;
+    for (int i = 0; i < 21; i++) last = post("/signin", form.cookie(), Map.of("csrf", csrf(form), "staff_id", StaffId.format("PPH", 700 + i), "method", "PIN", "secret", "402917")).status();
+    assertEquals(429, last);
+  }
+
+  @Test void redeemNeedsTheSharedSecret() throws Exception {
+    String id = ready("402917");
+    String code = codeFrom(signIn(begin(), id, "PIN", "402917"));
+    assertEquals(401, redeem(code, "wrong-secret").statusCode());
+    assertEquals(200, redeem(code, REDEEM).statusCode(), "a refused redeem does not burn the code");
+    assertEquals(400, redeem("nonsense", REDEEM).statusCode());
+  }
+}
