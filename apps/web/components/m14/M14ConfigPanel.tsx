@@ -4,7 +4,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {Badge,CheckField,Field,FormActions,FormSection,Panel,PanelAction,RequiredNote,StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {useStaffNames} from "../notes/use-staff-names";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {LoadFence,CONFIG_CODE,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/m14/m14";
+import {LoadFence,CONFIG_CODE,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/m14/theatre-workflow";
 
 /**
  * Theatre configuration (W3-03): rooms, procedures, surgical safety checklist items, monitoring fields, counts, recovery

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // SYNTHETIC-DATA ONLY navigation runner for M11 Laboratory (GATED BUILD, Issue #71) (worker w8, navigation work order ORIGINAL_CLAUDE).
 // Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml). Each case reports exactly one of
 // PASS, NOT_VERIFIED, BROKEN or BLOCKED. A case that could not run is never a PASS. No clinical, security or acceptance claim is made.
@@ -176,7 +177,7 @@ async function screenCases(ctx, screen, lang) {
     });
     if (errors.length) record(screen.id, lang, "page errors", "BROKEN", errors.join(" | "));
   } finally {
-    await page.screenshot({ path: path.join(OUT, `${lang}-${screen.id}.png`), fullPage: true }).catch(() => {});
+    await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lang}-${screen.id}.png`)), fullPage: true }).catch(() => {});
     await page.close();
   }
 }
@@ -212,7 +213,7 @@ async function mobileCase(browser, screen) {
     if (!(await link.isVisible())) throw new Error("screen link not reachable from the mobile menu");
     await page.keyboard.press("Escape");
   });
-  await page.screenshot({ path: path.join(OUT, `mobile-${screen.id}.png`), fullPage: true }).catch(() => {});
+  await page.screenshot({ path: path.join(OUT, screenEvidenceName(`mobile-${screen.id}.png`)), fullPage: true }).catch(() => {});
   await ctx.close();
 }
 

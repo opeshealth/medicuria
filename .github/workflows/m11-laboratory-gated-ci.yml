@@ -12,7 +12,7 @@ on:
       - 'apps/web/components/lab/**'
       - 'apps/web/lib/lab/**'
       - 'apps/web/app/api/lab/**'
-      - 'registers/acceptance/modules/M11.json'
+      - 'registers/acceptance/modules/laboratory.json'
       - '.github/workflows/m11-laboratory-gated-ci.yml'
   push:
     branches: [main]

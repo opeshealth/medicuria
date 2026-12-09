@@ -20,7 +20,7 @@ on:
       - 'apps/web/app/api/registry/**'
       - 'apps/web/app/api/beds/**'
       - 'tests/m01_m04_web.test.mjs'
-      - 'tests/m01_s01_s03_web.test.mjs'
+      - 'tests/patient-search-and-identity-profile.test.mjs'
       - 'tests/m01_attributes_web.test.mjs'
       - 'tests/m01_identity_extensions_contract.test.mjs tests/m01_attributes_web.test.mjs'
       - 'tests/m01_document_catalog.test.mjs'
@@ -41,7 +41,7 @@ jobs:
         with:
           node-version: '26'
       - name: BFF policy, proxy hardening and screen wiring contract tests
-        run: node --test tests/m01_m04_web.test.mjs tests/m04_encounter_screens_web.test.mjs tests/m04_bed_projection_status.test.mjs tests/m05_diagnoses_web.test.mjs tests/m01_s01_s03_web.test.mjs tests/m01_identity_extensions_contract.test.mjs tests/m01_identity_proof_web.test.mjs tests/m01_document_catalog.test.mjs tests/m05_note_commands_web.test.mjs
+        run: node --test tests/m01_m04_web.test.mjs tests/m04_encounter_screens_web.test.mjs tests/m04_bed_projection_status.test.mjs tests/m05_diagnoses_web.test.mjs tests/patient-search-and-identity-profile.test.mjs tests/m01_identity_extensions_contract.test.mjs tests/m01_identity_proof_web.test.mjs tests/m01_document_catalog.test.mjs tests/m05_note_commands_web.test.mjs
       - name: Boundary of this evidence
         if: always()
         run: echo 'Contract tests only. The shared Next/lockfile build lane is separately owned and currently failing on main (stale @medicuria/ux-core lock); no browser run was made. No clinical acceptance is implied.'

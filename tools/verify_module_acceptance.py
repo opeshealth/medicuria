@@ -67,7 +67,8 @@ def audit(root=ROOT):
     report = []
     for m in canonical:
         module = m["id"]
-        d = load(f"registers/acceptance/modules/{module}.json")
+        stem = m["fileStem"]
+        d = load(f"registers/acceptance/modules/{stem}.json")
         if d.get("moduleId") != module:
             errors.append(f"{module}: mismatched moduleId")
         expected = {s["id"] for s in screens if s["module"] == module}

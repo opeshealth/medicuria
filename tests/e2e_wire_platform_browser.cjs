@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // SYNTHETIC-DATA ONLY: real-browser journeys for M28, M32 and M38 against deploy/synthetic (compose.yaml + compose.e2e.yaml with MEDICURIA_E2E_BFF_BACKENDS=1).
 // Each journey signs in as a persona holding only the permissions that screen needs, navigates through its workspace and task links, saves, reloads and checks the record is still shown.
 // No acceptance, clinical or security claim is made. Exit code is non-zero if any journey fails.
@@ -117,7 +118,7 @@ const journeys = [
   try { await signIn(page, persona); await run(page); console.log(`PASS ${name}`); }
   catch (e) {
    failed++; console.log(`FAIL ${name} at ${new URL(page.url()).pathname}: ${String(e.message).slice(0, 400)}`);
-   await page.screenshot({ path: path.join(OUT, name.split(" ")[0] + ".png"), fullPage: true }).catch(() => {});
+   await page.screenshot({ path: path.join(OUT, screenEvidenceName(name.split(" ")[0] + ".png")), fullPage: true }).catch(() => {});
   }
   await ctx.close();
  }

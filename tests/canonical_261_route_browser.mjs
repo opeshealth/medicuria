@@ -1,3 +1,4 @@
+import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import {screenIdForHref} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
@@ -142,7 +143,7 @@ async function checkBrowser(screen, width, collection) {
       if (width === 320) await exerciseFallback(page, screen);
     }
     if (collection === viewportResults && width !== 768 && [...representatives.values()].some(representative => representative.id === screen.id)) {
-      const name = screen.id + "-" + width + ".png";
+      const name = screenEvidenceName(screen.id + "-" + width + ".png");
       const file = resolve(folder, name);
       await page.screenshot({path: file, fullPage: true, timeout: 8000});
       samples.push({id: screen.id, width, file: name, sha256: createHash("sha256").update(readFileSync(file)).digest("hex")});

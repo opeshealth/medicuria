@@ -2,163 +2,203 @@
   "module_register": [
     {
       "id": "M01",
-      "name": "Patient registration"
+      "name": "Patient registration",
+      "fileStem": "patient-registration"
     },
     {
       "id": "M02",
-      "name": "Appointments and scheduling"
+      "name": "Appointments and scheduling",
+      "fileStem": "appointments-and-scheduling"
     },
     {
       "id": "M03",
-      "name": "Triage and emergency intake"
+      "name": "Triage and emergency intake",
+      "fileStem": "triage-and-emergency-intake"
     },
     {
       "id": "M04",
-      "name": "Encounters, admission and beds"
+      "name": "Encounters, admission and beds",
+      "fileStem": "encounters-admission-and-beds"
     },
     {
       "id": "M05",
-      "name": "Clinical notes and diagnoses"
+      "name": "Clinical notes and diagnoses",
+      "fileStem": "clinical-notes-and-diagnoses"
     },
     {
       "id": "M06",
-      "name": "Observations and vitals"
+      "name": "Observations and vitals",
+      "fileStem": "observations-and-vitals"
     },
     {
       "id": "M07",
-      "name": "Allergies"
+      "name": "Allergies",
+      "fileStem": "allergies"
     },
     {
       "id": "M08",
-      "name": "Medication prescribing"
+      "name": "Medication prescribing",
+      "fileStem": "medication-prescribing"
     },
     {
       "id": "M09",
-      "name": "Medication administration"
+      "name": "Medication administration",
+      "fileStem": "medication-administration"
     },
     {
       "id": "M10",
-      "name": "Nursing care"
+      "name": "Nursing care",
+      "fileStem": "nursing-care"
     },
     {
       "id": "M11",
-      "name": "Laboratory"
+      "name": "Laboratory",
+      "fileStem": "laboratory"
     },
     {
       "id": "M12",
-      "name": "Imaging and radiology"
+      "name": "Imaging and radiology",
+      "fileStem": "imaging-and-radiology"
     },
     {
       "id": "M13",
-      "name": "Pharmacy dispensing"
+      "name": "Pharmacy dispensing",
+      "fileStem": "pharmacy-dispensing"
     },
     {
       "id": "M14",
-      "name": "Surgery and theatre"
+      "name": "Surgery and theatre",
+      "fileStem": "surgery-and-theatre"
     },
     {
       "id": "M15",
-      "name": "Blood bank"
+      "name": "Blood bank",
+      "fileStem": "blood-bank"
     },
     {
       "id": "M16",
-      "name": "Referrals and transitions"
+      "name": "Referrals and transitions",
+      "fileStem": "referrals-and-transitions"
     },
     {
       "id": "M17",
-      "name": "Specialty clinical packages"
+      "name": "Specialty clinical packages",
+      "fileStem": "specialty-clinical-packages"
     },
     {
       "id": "M18",
-      "name": "Patient portal"
+      "name": "Patient portal",
+      "fileStem": "patient-portal"
     },
     {
       "id": "M19",
-      "name": "Billing and cashier"
+      "name": "Billing and cashier",
+      "fileStem": "billing-and-cashier"
     },
     {
       "id": "M20",
-      "name": "Insurance and claims"
+      "name": "Insurance and claims",
+      "fileStem": "insurance-and-claims"
     },
     {
       "id": "M21",
-      "name": "Procurement and suppliers"
+      "name": "Procurement and suppliers",
+      "fileStem": "procurement-and-suppliers"
     },
     {
       "id": "M22",
-      "name": "Stores"
+      "name": "Stores",
+      "fileStem": "stores"
     },
     {
       "id": "M23",
-      "name": "Assets and maintenance"
+      "name": "Assets and maintenance",
+      "fileStem": "assets-and-maintenance"
     },
     {
       "id": "M24",
-      "name": "Human resources and payroll"
+      "name": "Human resources and payroll",
+      "fileStem": "human-resources-and-payroll"
     },
     {
       "id": "M25",
-      "name": "Transport and ambulances"
+      "name": "Transport and ambulances",
+      "fileStem": "transport-and-ambulances"
     },
     {
       "id": "M26",
-      "name": "Catering and diets"
+      "name": "Catering and diets",
+      "fileStem": "catering-and-diets"
     },
     {
       "id": "M27",
-      "name": "Mortuary"
+      "name": "Mortuary",
+      "fileStem": "mortuary"
     },
     {
       "id": "M28",
-      "name": "Operations and analytics"
+      "name": "Operations and analytics",
+      "fileStem": "operations-and-analytics"
     },
     {
       "id": "M29",
-      "name": "Facility configuration"
+      "name": "Facility configuration",
+      "fileStem": "facility-configuration"
     },
     {
       "id": "M30",
-      "name": "Terminology and clinical content"
+      "name": "Terminology and clinical content",
+      "fileStem": "terminology-and-clinical-content"
     },
     {
       "id": "M31",
-      "name": "Forms and documents"
+      "name": "Forms and documents",
+      "fileStem": "forms-and-documents"
     },
     {
       "id": "M32",
-      "name": "Consent and privacy"
+      "name": "Consent and privacy",
+      "fileStem": "consent-and-privacy"
     },
     {
       "id": "M33",
-      "name": "Identity and access"
+      "name": "Identity and access",
+      "fileStem": "identity-and-access"
     },
     {
       "id": "M34",
-      "name": "Audit and provenance"
+      "name": "Audit and provenance",
+      "fileStem": "audit-and-provenance"
     },
     {
       "id": "M35",
-      "name": "Interoperability"
+      "name": "Interoperability",
+      "fileStem": "interoperability"
     },
     {
       "id": "M36",
-      "name": "Devices and gateways"
+      "name": "Devices and gateways",
+      "fileStem": "devices-and-gateways"
     },
     {
       "id": "M37",
-      "name": "Notifications"
+      "name": "Notifications",
+      "fileStem": "notifications"
     },
     {
       "id": "M38",
-      "name": "Offline synchronization"
+      "name": "Offline synchronization",
+      "fileStem": "offline-synchronization"
     },
     {
       "id": "M39",
-      "name": "Tenant and cell fleet"
+      "name": "Tenant and cell fleet",
+      "fileStem": "tenant-and-cell-fleet"
     },
     {
       "id": "M40",
-      "name": "Reliability and recovery"
+      "name": "Reliability and recovery",
+      "fileStem": "reliability-and-recovery"
     }
   ]
 }

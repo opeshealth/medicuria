@@ -14,7 +14,7 @@ import {HierarchySection} from "./HierarchySection";
 import {ProfileSection,profileDirty,useHospitalProfile} from "./ProfileSection";
 import {SettingGroups} from "./SettingsRegister";
 import {AREA,SECTIONS,SECTION_OF,type Locale,type SectionKey} from "./text";
-import styles from "./m29.module.css";
+import styles from "./facility-configuration.module.css";
 
 // The hospital profile values have their own forms; every other registered setting is listed in its section.
 const SETTINGS=(register as unknown as Setting[]).filter(s=>!s.key.startsWith("m29.facilityProfile."));

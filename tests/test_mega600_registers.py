@@ -55,15 +55,17 @@ def check(doc, root=ROOT):
 
 
 def registers():
-    return sorted(REG.glob("M*.json"))
+    return sorted(p for p in REG.glob("*.json") if p.name != "recovery-scan.json")
 
 
 class Positive(unittest.TestCase):
     def test_every_register_is_valid(self):
         self.assertTrue(registers(), "at least one module register")
+        modules = json.loads((ROOT / "registers/canonical-modules.json").read_text(encoding="utf-8"))["module_register"]
+        filenames = {m["id"]: m["fileStem"] for m in modules}
         for p in registers():
             doc = json.loads(p.read_text(encoding="utf-8"))
-            self.assertEqual(doc["module"], p.stem)
+            self.assertEqual(filenames[doc["module"]], p.stem)
             self.assertEqual(check(doc), [], p.name)
 
 

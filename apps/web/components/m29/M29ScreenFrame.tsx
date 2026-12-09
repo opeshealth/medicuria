@@ -4,7 +4,7 @@ import type {ReactNode} from "react";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {StateMessage} from "../dashboards/kit";
 import {AREA,type Locale} from "./text";
-import styles from "./m29.module.css";
+import styles from "./facility-configuration.module.css";
 
 export type LoadState="loading"|"authorized"|"signin"|"forbidden"|"unavailable";
 type Props={screenId:string;title:string;lead?:string;locale:Locale;setLocale:(l:Locale)=>void;state:LoadState;onRefresh:()=>void;children:ReactNode};

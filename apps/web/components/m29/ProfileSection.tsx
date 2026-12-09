@@ -10,7 +10,7 @@ import {showTime} from "../../lib/facility-profile";
 import {Seal} from "../brand/Brand";
 import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage} from "../dashboards/kit";
 import {AREA,PROFILE_FIELDS,fieldWord,fill,person,type Locale,type SectionKey} from "./text";
-import styles from "./m29.module.css";
+import styles from "./facility-configuration.module.css";
 
 type ProfileSectionKey="profile"|"billing"|"documents";
 type Name=keyof ProfileValues;

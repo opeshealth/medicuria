@@ -15,7 +15,7 @@ import {Activity,Archive,Check,Eye,Link2,LogIn,MapPin,Play,PlusCircle,Send,Shiel
 import {api,gatewayKey,ref,unitRe,uuid,str,type Row} from "../../lib/m36/client";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import type {Screen} from "../../lib/m36/screens";
-import styles from "./m36.module.css";
+import styles from "./devices-and-gateways.module.css";
 /** Facility time zone and format (M02 zone, M29 profile), never the browser clock. */
 const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?showTime(v):"—";
 

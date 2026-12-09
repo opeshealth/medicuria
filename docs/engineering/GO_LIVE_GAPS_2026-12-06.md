@@ -77,7 +77,7 @@ For each module, the authorization is the same kind of item: a written reference
 | M11 | Lab test catalogue and critical limits approved by the lab director; alert relay to M37 |
 | M12 | PACS and scheduling connections |
 | M13 | Real formulary and stock codes. The pharmacy release authority needs an issuer token exchange. The demo uses a synthetic issuer, and `compose.e2e.yaml` carries its own `M13_AUTHORIZATION_REF` for the feed relay |
-| M14, M15 | Not checked in detail. Read `registers/acceptance/modules/M14.json` and `M15.json` |
+| M14, M15 | Not checked in detail. Read `registers/acceptance/modules/surgery-and-theatre.json` and `blood-bank.json` |
 | M17 | Approved specialty clinical definitions. None exist, so M17 stays off |
 | M18 | Patient identity adapter (section 2) and a consent policy |
 | M19 | Approved currency (XAF with 0 decimals) created and approved by two people in Setup. The server takes whole smallest-unit numbers only, and the screen sets the scale. The guard has only unit tests, not a browser test |

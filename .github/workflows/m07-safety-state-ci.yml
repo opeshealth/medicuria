@@ -20,8 +20,8 @@ on:
       - 'apps/web/lib/allergies/**'
       - 'apps/web/app/api/allergies/**'
       - 'apps/web/app/workforce/clinical/**'
-      - 'registers/mega600/M07.json'
-      - 'registers/acceptance/modules/M07.json'
+      - 'registers/mega600/allergies.json'
+      - 'registers/acceptance/modules/allergies.json'
       - '.github/workflows/m07-safety-state-ci.yml'
   push:
     branches: [main]

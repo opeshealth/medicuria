@@ -1,3 +1,4 @@
+import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import assert from "node:assert/strict";
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import {resolve} from "node:path";
@@ -49,7 +50,7 @@ try{
    });
    result.viewports.push({screenId,width,tabs,locked,firstTabSelected:focus==="true",apiRequests, ...visual});
    if(visual.overflow||visual.glow||visual.overlap||tabs!==3||!locked||focus!=="true"||apiRequests.length)result.issues.push({screenId,width,tabs,locked,focus,apiRequests,visual});
-   await page.screenshot({path:resolve(out,screenId+"-"+width+".png"),fullPage:true});
+   await page.screenshot({path:resolve(out,screenEvidenceName(screenId+"-"+width+".png")),fullPage:true});
    if(screenId==="G-S01"&&width===1440){
     const pw=page.locator('input[type="password"]');
     assert.equal(await pw.count(),1);

@@ -8,7 +8,7 @@ import {StateMessage} from "../dashboards/kit";
 import {notificationHref} from "../../lib/notification-links";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "../../app/workforce/referrals/referrals.module.css";
-import v24 from "./v24.module.css";
+import v24 from "./notification-actions.module.css";
 import {stateWord} from "../reliability/state-words";
 import type {NotificationApi} from "./NotificationWorkbench";
 export type InboxRow={item_id:string;title:string|null;severity:string|null;reference:string|null;template_ref:string|null;channel:string;state:string;local_escalated_at?:string|null;ack_deadline_at:string|null;created_at:string};
