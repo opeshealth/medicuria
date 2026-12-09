@@ -448,6 +448,8 @@ final class ProductionCompositionRootPgIntegrationTest {
    assertEquals(503,call(p2,"GET",lab,tok(clin),null).statusCode());
   }finally{server.stop(0);}
   var open=config(freePort());open.put("MEDICURIA_M07_ENABLED","true");open.put("MEDICURIA_M07_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M12_ENABLED","true");open.put("MEDICURIA_M12_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M10_ENABLED","true");open.put("MEDICURIA_M10_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M08_ENABLED","true");open.put("MEDICURIA_M08_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M09_ENABLED","true");open.put("MEDICURIA_M09_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M11_ENABLED","true");open.put("MEDICURIA_M11_AUTHORIZATION_REF","synthetic-ref-0001");
+  // An open M11 needs its scheduled critical-result sweep (synthetic identity and facility; the interval is a test value, not a hospital setting).
+  open.put("MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID",UUID.randomUUID().toString());open.put("MEDICURIA_M11_CRITICAL_SWEEP_FACILITIES",UUID.randomUUID().toString());open.put("MEDICURIA_M11_CRITICAL_SWEEP_SECONDS","900");
   int p3=Integer.parseInt(open.get("MEDICURIA_CLINICAL_PORT"));server=boot(open);
   try{
    for(String p:List.of(allergies,imaging,nursing,medication,mar,lab))assertNotEquals(503,call(p3,"GET",p,tok(clin),null).statusCode(),"the gate opens with both inputs: "+p);
