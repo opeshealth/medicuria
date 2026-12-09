@@ -1,0 +1,26 @@
+node_modules/
+dist/
+.next/
+.expo/
+coverage/
+*.class
+.DS_Store
+.env*
+!.env.example
+target/
+**/target/
+
+# Local compiler and interpreter caches
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+apps/web/next-env.d.ts
+
+# Marks a synthetic stack whose data must be kept (see deploy/synthetic/up.sh)
+deploy/synthetic/.pilot-keep
+deploy/synthetic/import/csv/
+# Reports from tools/local_ci.py
+.local-ci/
+
+# EAS Build: npm workspaces (package-lock.json) are the install source; bun.lock would make EAS install with bun.
+bun.lock
