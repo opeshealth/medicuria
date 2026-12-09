@@ -3,6 +3,7 @@
 Generated from `init/personas.catalog` by `e2e/persona-table.cjs`. SYNTHETIC identities only; no real staff, patient or clinical value.
 The first persona listed for each module is the one `tests/e2e_every_screen.cjs` signs in as. Modules M07-M15, M17-M20 and M36 are dark gated builds (Issue #71); their personas exist so the gate refusal is observed, not bypassed.
 M24 and M26 need governed values and stay off without them. "existing" personas take their grants from `init/secrets.sh`.
+Every staff account (not patient portal accounts) also holds the HR audience self-service grants staff:self_profile, m24:self_gate_scan, m24:self_workday_read from `init/staff-self-profile.sh`: own record only, no approve or manage permission.
 
 | Module | Persona | Role | Audience | Permissions |
 |---|---|---|---|---|

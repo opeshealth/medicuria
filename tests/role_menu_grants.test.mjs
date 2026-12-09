@@ -52,8 +52,13 @@ function syntheticPersonas(){
   if(!l||l.startsWith("#"))continue;const [key,a,,extra]=l.split("|");const p=personas.get(key);if(!p)continue;
   p.ents[a]=[...new Set([...(p.ents[a]??[]),...extra.split(",").filter(Boolean)])];
  }
+ // init/staff-self-profile.sh (run by secrets.sh and refresh-personas.sh): every staff account holds the HR self-service grants; patient portal
+ // accounts (portal audience without an m18: staff permission) do not.
+ for(const p of personas.values())if(!isPatientAccount(p))p.ents.hr=[...new Set([...(p.ents.hr??[]),...STAFF_SELF_PERMS])];
  return personas;
 }
+const isPatientAccount=p=>!!p.ents.portal&&!p.ents.portal.some(x=>x.startsWith("m18:"));
+const STAFF_SELF_PERMS=read("deploy/synthetic/init/staff-self-profile.sh").match(/^SELF_PERMS=([a-z0-9_:,]+)$/m)[1].split(",");
 
 // Shell service name -> issuer audience suffix, from the synthetic compose files (MEDICURIA_*_OIDC_AUDIENCE: medicuria-synthetic-<suffix>).
 const compose=["compose.yaml","compose.e2e.yaml"].map(f=>read("deploy/synthetic/"+f)).join("\n");
@@ -168,4 +173,17 @@ test("a refused screen returns to My work with the visible notice, never silentl
  assert.match(settings,/const access=\(await loadShellState\(\)\)\.statuses\.M39;\n if\(access==="role"\|\|access==="off"\)redirect\("\/workforce\?refused=1"\);/);
  const programmes=read("apps/web/app/workforce/programmes/layout.tsx");
  assert.ok(programmes.includes('redirect("/workforce?refused=1")')&&!programmes.includes('redirect("/workforce")'),"programmes refusal shows the notice");
+});
+
+test("staff self-service grants (own gate scan, own workday) reach every staff account and open no HR screen by themselves (SM-02)",()=>{
+ assert.deepEqual([...STAFF_SELF_PERMS].sort(),["m24:self_gate_scan","m24:self_workday_read","staff:self_profile"]);
+ for(const p of STAFF_SELF_PERMS)assert.doesNotMatch(p,/approve|manage|record|decide|authorize|verify/,p+" is self-service only");
+ for(const card of DEMO_ROLES){
+  const p=personas.get(card.persona);if(!p)continue;
+  if(card.portal){assert.ok(!(p.ents.hr??[]).some(x=>STAFF_SELF_PERMS.includes(x)),card.id+": portal accounts get no staff self-service");continue;}
+  for(const x of ["m24:self_gate_scan","m24:self_workday_read"])assert.ok(p.ents.hr.includes(x),card.persona+" holds "+x);
+  // Only these grants on the HR audience: the HR module is not offered.
+  if(p.ents.hr.every(x=>STAFF_SELF_PERMS.includes(x)))assert.equal(session(card.persona,{gateOn:true}).statuses.M24,"role",card.persona+" sees no HR module");
+ }
+ assert.equal(session("wardnurse",{gateOn:true}).statuses.M24,"role");
 });

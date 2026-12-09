@@ -4,7 +4,7 @@ export type Locale = "en" | "fr";
 export const dict = {
  en: {
   syntheticOnly: "Test build connected to a synthetic stack. Not for real patient data.",
-  signIn: "Sign in", signOut: "Sign out", signingIn: "Opening secure sign-in", checkActivation: "Check activation", retry: "Try again", refresh: "Refresh", loading: "Loading",
+  signIn: "Sign in", signOut: "Sign out", signedInPortal: "Signed in.", signingIn: "Opening secure sign-in", checkActivation: "Check activation", retry: "Try again", refresh: "Refresh", loading: "Loading",
   status: {
    NOT_CONFIGURED: "This build has no sign-in configuration, so it stays locked.",
    SIGNED_OUT: "Sign in with your organization account to continue.",
@@ -26,7 +26,7 @@ export const dict = {
    secure_storage_unavailable: "Secure storage on this device is not available.", device_registration_not_permitted: "Your role cannot register this device.", device_read_not_permitted: "Your role cannot check this device.",
    device_revoked: "This device was revoked.", device_not_found: "This device is no longer known to the hospital.", device_user_mismatch: "This device is enrolled for another person.",
    device_not_active: "This device is not active.", device_renewal_not_permitted: "Your role cannot renew this device session.", erase_incomplete: "Local data could not be fully erased. Contact support.",
-   offline_runtime_unavailable: "Offline storage could not be started on this device.", network: "No connection to the hospital.", unavailable: "The hospital service is not answering."
+   offline_runtime_unavailable: "Offline storage could not be started on this device.", offline_not_used: "This app does not keep health data on the phone for offline use.", network: "No connection to the hospital.", unavailable: "The hospital service is not answering."
   } as Record<string, string>,
   errorOther: "Something went wrong. Support code",
   nav: { S01: "Status", S02: "Pending", S03: "Conflicts", S04: "Transfers", S05: "History" },
@@ -57,7 +57,7 @@ export const dict = {
  },
  fr: {
   syntheticOnly: "Version de test connectée à un environnement synthétique. Ne pas utiliser avec de vraies données patient.",
-  signIn: "Se connecter", signOut: "Se déconnecter", signingIn: "Ouverture de la connexion sécurisée", checkActivation: "Vérifier l’activation", retry: "Réessayer", refresh: "Actualiser", loading: "Chargement",
+  signIn: "Se connecter", signOut: "Se déconnecter", signedInPortal: "Connecté.", signingIn: "Ouverture de la connexion sécurisée", checkActivation: "Vérifier l’activation", retry: "Réessayer", refresh: "Actualiser", loading: "Chargement",
   status: {
    NOT_CONFIGURED: "Cette version n’a pas de configuration de connexion ; elle reste verrouillée.",
    SIGNED_OUT: "Connectez-vous avec le compte de votre organisation pour continuer.",
@@ -79,7 +79,7 @@ export const dict = {
    secure_storage_unavailable: "Le stockage sécurisé de cet appareil n’est pas disponible.", device_registration_not_permitted: "Votre rôle ne peut pas inscrire cet appareil.", device_read_not_permitted: "Votre rôle ne peut pas vérifier cet appareil.",
    device_revoked: "Cet appareil a été révoqué.", device_not_found: "Cet appareil n’est plus connu de l’hôpital.", device_user_mismatch: "Cet appareil est inscrit pour une autre personne.",
    device_not_active: "Cet appareil n’est pas actif.", device_renewal_not_permitted: "Votre rôle ne peut pas renouveler la session de cet appareil.", erase_incomplete: "Les données locales n’ont pas pu être entièrement effacées. Contactez l’assistance.",
-   offline_runtime_unavailable: "Le stockage hors ligne n’a pas pu démarrer sur cet appareil.", network: "Pas de connexion avec l’hôpital.", unavailable: "Le service de l’hôpital ne répond pas."
+   offline_runtime_unavailable: "Le stockage hors ligne n’a pas pu démarrer sur cet appareil.", offline_not_used: "Cette application ne conserve pas de données de santé sur le téléphone pour l’usage hors ligne.", network: "Pas de connexion avec l’hôpital.", unavailable: "Le service de l’hôpital ne répond pas."
   } as Record<string, string>,
   errorOther: "Un problème est survenu. Code d’assistance",
   nav: { S01: "État", S02: "En attente", S03: "Conflits", S04: "Transferts", S05: "Historique" },

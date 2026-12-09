@@ -44,7 +44,13 @@ if (new Set(keys).size !== keys.length) problems.push("duplicate module/key in c
 
 if (problems.length) { for (const p of problems) console.error("PERSONA ERROR:", p); process.exit(1); }
 
-let md = `# Synthetic personas by module\n\nGenerated from \`init/personas.catalog\` by \`e2e/persona-table.cjs\`. SYNTHETIC identities only; no real staff, patient or clinical value.\nThe first persona listed for each module is the one \`tests/e2e_every_screen.cjs\` signs in as. Modules M07-M15, M17-M20 and M36 are dark gated builds (Issue #71); their personas exist so the gate refusal is observed, not bypassed.\nM24 and M26 need governed values and stay off without them. "existing" personas take their grants from \`init/secrets.sh\`.\n\n| Module | Persona | Role | Audience | Permissions |\n|---|---|---|---|---|\n`;
+// Self-service grants every staff account holds on the HR audience (init/staff-self-profile.sh is the single source).
+const selfMatch = fs.readFileSync(path.join(root, "init/staff-self-profile.sh"), "utf8").match(/^SELF_PERMS=([a-z0-9_:,]+)\r?$/m);
+if (!selfMatch) { console.error("PERSONA ERROR: init/staff-self-profile.sh has no SELF_PERMS line"); process.exit(1); }
+const selfPerms = selfMatch[1].split(",");
+if (selfPerms.some(p => /(approve|manage|record|decide|authorize|verify)/.test(p) || !/^(staff:self_|m24:self_)/.test(p))) { console.error("PERSONA ERROR: staff self-service grants must be self-service only"); process.exit(1); }
+const selfNote = `Every staff account (not patient portal accounts) also holds the HR audience self-service grants ${selfPerms.join(", ")} from \`init/staff-self-profile.sh\`: own record only, no approve or manage permission.\n`;
+let md = `# Synthetic personas by module\n\nGenerated from \`init/personas.catalog\` by \`e2e/persona-table.cjs\`. SYNTHETIC identities only; no real staff, patient or clinical value.\nThe first persona listed for each module is the one \`tests/e2e_every_screen.cjs\` signs in as. Modules M07-M15, M17-M20 and M36 are dark gated builds (Issue #71); their personas exist so the gate refusal is observed, not bypassed.\nM24 and M26 need governed values and stay off without them. "existing" personas take their grants from \`init/secrets.sh\`.\n${selfNote}\n| Module | Persona | Role | Audience | Permissions |\n|---|---|---|---|---|\n`;
 for (const r of rows) md += `| ${r.module} | \`${r.key}\` | ${r.label.replace(/^SYNTHETIC /, "")} | ${r.audience} | ${r.perms.length ? r.perms.join(", ") : (r.audience === "existing" ? "see init/secrets.sh" : "none (session only)")} |\n`;
 const file = path.join(root, "PERSONAS.md");
 if (process.argv.includes("--check")) {

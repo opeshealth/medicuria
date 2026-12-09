@@ -41,3 +41,16 @@ test("the pilot roles are opt-in and applied by one script",()=>{
  const script=readFileSync(new URL("../deploy/synthetic/init/pilot-roles.sh",import.meta.url),"utf8");
  assert.ok(script.includes("ops_grants.txt")&&script.includes("roster.txt")&&script.includes("personas.txt"));
 });
+
+test("own gate scan and own workday come to every staff account from staff-self-profile.sh, never from a pilot role (SM-02)",()=>{
+ const self=readFileSync(new URL("../deploy/synthetic/init/staff-self-profile.sh",import.meta.url),"utf8").match(/^SELF_PERMS=([a-z0-9_:,]+)\r?$/m)[1].split(",");
+ assert.ok(self.includes("m24:self_gate_scan")&&self.includes("m24:self_workday_read"));
+ for(const p of self)assert.match(p,/^(staff:self_|m24:self_)[a-z_]+$/,p+" is self-service");
+ for(const p of self)assert.doesNotMatch(p,/approve|manage|record|decide|authorize|verify/,p+" carries no approval or management");
+ for(const r of rows)for(const p of r.perms)assert.ok(!p.startsWith("m24:self_"),r.key+" gets "+p+" from staff-self-profile.sh, not a pilot role");
+ // The staff-self-profile step runs before the pilot roles, which merge and so keep it.
+ const secrets=readFileSync(new URL("../deploy/synthetic/init/secrets.sh",import.meta.url),"utf8");
+ assert.ok(secrets.indexOf('sh /init/staff-self-profile.sh "$OUT"')<secrets.indexOf("then sh /init/pilot-roles.sh"));
+ const refresh=readFileSync(new URL("../deploy/synthetic/init/refresh-personas.sh",import.meta.url),"utf8");
+ assert.ok(refresh.indexOf('sh /init/staff-self-profile.sh "$OUT"')>0&&refresh.indexOf('sh /init/staff-self-profile.sh "$OUT"')<refresh.indexOf("sh /init/pilot-roles.sh"));
+});

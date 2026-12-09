@@ -6,9 +6,10 @@ import { secureBase } from "../../offline-device-sdk/src/mobile.ts";
 export type HttpLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 export type Primitives = { randomBytes(n: number): Uint8Array; sha256(data: Uint8Array): Promise<ArrayBuffer | Uint8Array> };
 export type OidcConfig = { issuer: string; clientId: string; redirectUri: string };
-export type Endpoints = { authorization: string; token: string };
+/** endSession and revocation are optional in discovery; sign-out uses whichever the issuer advertises (audit PM-03). */
+export type Endpoints = { authorization: string; token: string; endSession?: string | null; revocation?: string | null };
 export type Claims = { sub: string; exp: number; cell: string | null; facility: string | null; permissions: string[] };
-export type OidcResult<T> = { ok: true; value: T } | { ok: false; code: string };
+export type OidcResult<T> = { ok: true; value: T; idToken?: string } | { ok: false; code: string };
 
 const b64url = (u: Uint8Array) => { let s = ""; for (const b of u) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const form = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("&");
@@ -27,16 +28,36 @@ export async function discover(http: HttpLike, issuer: string): Promise<OidcResu
  try {
   const r = await http(base + "/.well-known/openid-configuration", { method: "GET", headers: { Accept: "application/json" } });
   if (!r.ok) return { ok: false, code: "issuer_unavailable" };
-  const d = await r.json() as { issuer?: unknown; authorization_endpoint?: unknown; token_endpoint?: unknown };
+  const d = await r.json() as { issuer?: unknown; authorization_endpoint?: unknown; token_endpoint?: unknown; end_session_endpoint?: unknown; revocation_endpoint?: unknown };
   if (d.issuer !== issuer || typeof d.authorization_endpoint !== "string" || typeof d.token_endpoint !== "string") return { ok: false, code: "issuer_mismatch" };
   const origin = new URL(base).origin;
   if (new URL(d.authorization_endpoint).origin !== origin || new URL(d.token_endpoint).origin !== origin) return { ok: false, code: "issuer_mismatch" };
-  return { ok: true, value: { authorization: d.authorization_endpoint, token: d.token_endpoint } };
+  // Optional sign-out endpoints are used only when they are on the issuer's own origin; anything else is ignored, never followed.
+  const same = (v: unknown) => { try { return typeof v === "string" && new URL(v).origin === origin ? v : null; } catch { return null; } };
+  return { ok: true, value: { authorization: d.authorization_endpoint, token: d.token_endpoint, endSession: same(d.end_session_endpoint), revocation: same(d.revocation_endpoint) } };
  } catch { return { ok: false, code: "issuer_unavailable" }; }
 }
 
+/** prompt=login: the issuer asks for the password again even if a browser cookie from an earlier person survived (shared phones, audit PM-03). */
 export function authorizeUrl(c: OidcConfig, e: Endpoints, p: { challenge: string; state: string }): string {
- return e.authorization + "?" + form({ response_type: "code", client_id: c.clientId, redirect_uri: c.redirectUri, scope: "openid", code_challenge: p.challenge, code_challenge_method: "S256", state: p.state });
+ return e.authorization + "?" + form({ response_type: "code", client_id: c.clientId, redirect_uri: c.redirectUri, scope: "openid", code_challenge: p.challenge, code_challenge_method: "S256", state: p.state, prompt: "login" });
+}
+
+/** Where the issuer sends the browser back after RP-initiated logout. It must be registered on the issuer next to the sign-in redirect. */
+export const logoutRedirect = (c: OidcConfig) => c.redirectUri.replace(/\/oauth\/callback$/, "/oauth/logout");
+
+/** RP-initiated logout URL (OpenID Connect RP-Initiated Logout 1.0), or null when the issuer advertises no end_session_endpoint. */
+export function endSessionUrl(c: OidcConfig, e: Endpoints, idToken: string | null): string | null {
+ if (!e.endSession) return null;
+ const q: Record<string, string> = { client_id: c.clientId, post_logout_redirect_uri: logoutRedirect(c) };
+ if (idToken) q.id_token_hint = idToken;
+ return e.endSession + (e.endSession.includes("?") ? "&" : "?") + form(q);
+}
+
+/** RFC 7009 revocation for a public client. Best effort: true only when the issuer answered 200. */
+export async function revokeToken(http: HttpLike, e: Endpoints, c: OidcConfig, token: string): Promise<boolean> {
+ if (!e.revocation) return false;
+ try { const r = await http(e.revocation, { method: "POST", headers: FORM, body: form({ token, token_type_hint: "access_token", client_id: c.clientId }) }); return r.ok; } catch { return false; }
 }
 
 /** The redirect must be our exact redirect URI and carry the state we generated. */
@@ -53,9 +74,9 @@ export function parseCallback(url: string, redirectUri: string, state: string): 
 async function postToken(http: HttpLike, endpoint: string, body: Record<string, string>): Promise<OidcResult<string>> {
  try {
   const r = await http(endpoint, { method: "POST", headers: FORM, body: form(body) });
-  const j = await r.json().catch(() => null) as { access_token?: unknown; error?: unknown } | null;
+  const j = await r.json().catch(() => null) as { access_token?: unknown; id_token?: unknown; error?: unknown } | null;
   if (!r.ok || typeof j?.access_token !== "string") return { ok: false, code: typeof j?.error === "string" ? j.error : "token_unavailable" };
-  return { ok: true, value: j.access_token };
+  return typeof j.id_token === "string" ? { ok: true, value: j.access_token, idToken: j.id_token } : { ok: true, value: j.access_token };
  } catch { return { ok: false, code: "token_unavailable" }; }
 }
 export const redeemCode = (http: HttpLike, e: Endpoints, c: OidcConfig, code: string, verifier: string) =>

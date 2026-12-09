@@ -5,6 +5,7 @@ import { MobileController } from '../src/controller.ts';
 import { dict } from '../src/i18n.ts';
 import type { Dict, Locale } from '../src/i18n.ts';
 import { mergeBy, readHeads, readPage } from '../src/paging.ts';
+import { codeLabel, codeWords } from '../src/labels.ts';
 import type { Head, Part } from '../src/paging.ts';
 import { Btn, Card, Chips, Field, Note, P, Row } from './kit';
 import { useSnapshot } from './SessionCard';
@@ -43,8 +44,8 @@ export function StaffHome({ controller, locale, uuid }: Props) {
  </>;
 }
 const str = (v: unknown) => v === null || v === undefined || v === '' ? '—' : String(v);
-/** "note.add" / "ATTENDANCE_CLOCK_IN" read as words; the server keeps the code. */
-const words = (v: unknown) => { const w = String(v ?? '').replace(/[._-]+/g, ' ').trim().toLowerCase(); return w ? w.charAt(0).toUpperCase() + w.slice(1) : '—'; };
+/** Codes are shown through the EN/FR tables in src/labels.ts (audit OS-04): the server keeps the code, the screen never shows it. */
+const langOf = (t: Dict): Locale => t === dict.fr ? 'fr' : 'en';
 
 function Status({ t, locale, v, c, open }: { t: Dict; locale: Locale; v: OfflineView | null; c: MobileController; open: () => void }) {
  const s = useSnapshot(c);
@@ -66,9 +67,9 @@ function RowCard({ t, locale, r }: { t: Dict; locale: Locale; r: QueueRow }) {
  const known = (t.state as Record<string, string>)[r.state];
  // Words, not codes; the duplicate-request key stays internal (audit W10-06).
  return <Card>
-  <Row label={t.action} value={words(r.operationType) + ' · ' + words(r.recordType)} />
-  <Row label={t.state_} value={known ?? words(r.state)} />
-  {open && <><Row label={t.record} value={r.recordTag} /><Row label={t.localTime} value={new Date(r.createdLocalAt).toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-GB')} /><Row label={t.attempts} value={r.attempts} />{r.code ? <Row label={t.reason} value={words(r.code)} /> : null}</>}
+  <Row label={t.action} value={codeLabel('operation', r.operationType, locale) + ' · ' + codeLabel('record', r.recordType, locale)} />
+  <Row label={t.state_} value={known ?? codeWords(r.state)} />
+  {open && <><Row label={t.record} value={r.recordTag} /><Row label={t.localTime} value={new Date(r.createdLocalAt).toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-GB')} /><Row label={t.attempts} value={r.attempts} />{r.code ? <Row label={t.reason} value={codeLabel('reason', r.code, locale)} /> : null}</>}
   <Btn secondary label={open ? t.close : t.open} onPress={() => setOpen(!open)} />
  </Card>;
 }
@@ -89,7 +90,7 @@ function NewChange({ t, v, c, uuid }: { t: Dict; v: OfflineView | null; c: Mobil
  if (!current) return <Card title={t.newChange}><P muted>{t.noOperations}</P></Card>;
  return <Card title={t.newChange}>
   <Text>{t.operation}</Text>
-  <Chips items={ops.map(o => ({ id: o.operationType, label: o.operationType }))} active={current.operationType} onSelect={setOp} />
+  <Chips items={ops.map(o => ({ id: o.operationType, label: codeLabel('operation', o.operationType, langOf(t)) }))} active={current.operationType} onSelect={setOp} />
   {/* The key gives each change type its own records, selection, draft and requests, so nothing carries over from the previous one. */}
   <ChangeForm key={current.operationType + '/' + current.recordType} t={t} c={c} uuid={uuid} current={current} synced={v?.lastSyncAt + '/' + v?.referenceAt} />
  </Card>;
@@ -134,7 +135,7 @@ function ChangeForm({ t, c, uuid, current, synced }: { t: Dict; c: MobileControl
   setSending(true);
   try {
    const r = await d.createCommand({ commandId: uuid(), operationType: current.operationType, recordType: head.recordType, recordKey: head.recordKey, baseVersion: head.headVersion, baseEpoch: head.ownershipEpoch, fields: [field], payload: { [field]: value }, createdLocalAt: new Date(now).toISOString(), expiresAt: new Date(now + current.maxQueueAgeMinutes * 60_000).toISOString() });
-   setMsg(r.ok ? { text: t.queued, alert: false } : { text: t.refused + ': ' + r.code.replace(/_/g, ' '), alert: true });
+   setMsg(r.ok ? { text: t.queued, alert: false } : { text: t.refused + ': ' + codeLabel('reason', r.code, langOf(t)), alert: true });
    if (r.ok) { setField(''); setValue(''); }
   } finally { setSending(false); }
  };
@@ -166,7 +167,7 @@ function ServerList({ t, c, path, render }: { t: Dict; c: MobileController; path
   if (n !== request.current) return;
   setReading(false);
   if (r.ok) setState({ list: { ...r.value, items: mergeBy(x => x.id, more?.items ?? [], r.value.items) }, note: null });
-  else setState({ list: null, note: r.status === 403 ? t.noPermission : t.unavailable + ' (' + r.code.replace(/_/g, ' ') + ')' });
+  else setState({ list: null, note: r.status === 403 ? t.noPermission : t.unavailable + ' ' + codeLabel('reason', r.code, langOf(t)) });
  }, [c, path, t]);
  useEffect(() => { void read(null); return () => { request.current++; }; }, [read]);
  const { list } = state;

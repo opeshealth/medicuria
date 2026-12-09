@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { MobileController } from '../src/controller.ts';
 import type { Locale } from '../src/i18n.ts';
-import { classify, pcall } from '../src/portal.ts';
+import { classify, outcomeUnknown, pcall } from '../src/portal.ts';
+import { codeLabel, codeWords } from '../src/labels.ts';
 import type { Failure, Phase, Portal } from '../src/portal.ts';
 import { Btn, Card, Chips, Note, P, Row, colors } from './kit';
 
@@ -38,7 +39,8 @@ const COPY = {
   recordsTitle: 'Shared documents', noRecords: 'The hospital has not shared any document with you yet.', document: 'Document', sharedOn: 'Shared on',
   moreTitle: 'Account', account: 'Portal account', webOnly: 'Bills and payments, your preferences and correction requests are in the patient portal on the web.',
   privacyNote: 'Your record is hidden as soon as you switch apps or lock your screen.',
-  refresh: 'Refresh', loading: 'Loading', ok: 'Sent.', failure: 'The request was not accepted. Support code: ',
+  refresh: 'Refresh', loading: 'Loading', ok: 'Sent.', failure: 'The request was not accepted. Contact the hospital if this happens again.',
+  maybeSent: 'This may have been sent. Check the list before sending again.',
   phase: { signin: 'Sign in again to continue.', identity: 'Your identity could not be confirmed. Contact the hospital.', not_authorized: 'The portal is not open at this hospital yet.',
    forbidden: 'You are not allowed to see this.', external: 'This hospital service is not connected yet.', unavailable: 'The portal could not be reached. Try again later.',
    offline: 'You are offline.', error: 'Something went wrong. Try again.' } as Record<Phase, string>,
@@ -62,7 +64,8 @@ const COPY = {
   recordsTitle: 'Documents communiqués', noRecords: 'L’hôpital ne vous a encore communiqué aucun document.', document: 'Document', sharedOn: 'Communiqué le',
   moreTitle: 'Compte', account: 'Compte portail', webOnly: 'Les factures et paiements, vos préférences et les demandes de correction se trouvent sur le portail patient web.',
   privacyNote: 'Votre dossier est masqué dès que vous changez d’application ou verrouillez l’écran.',
-  refresh: 'Actualiser', loading: 'Chargement', ok: 'Envoyé.', failure: 'La demande n’a pas été acceptée. Code d’assistance : ',
+  refresh: 'Actualiser', loading: 'Chargement', ok: 'Envoyé.', failure: 'La demande n’a pas été acceptée. Contactez l’hôpital si cela se reproduit.',
+  maybeSent: 'Cet envoi a peut-être abouti. Vérifiez la liste avant de renvoyer.',
   phase: { signin: 'Reconnectez-vous pour continuer.', identity: 'Votre identité n’a pas pu être confirmée. Contactez l’hôpital.', not_authorized: 'Le portail n’est pas encore ouvert dans cet hôpital.',
    forbidden: 'Vous n’êtes pas autorisé à voir ceci.', external: 'Ce service de l’hôpital n’est pas encore connecté.', unavailable: 'Le portail est injoignable. Réessayez plus tard.',
    offline: 'Vous êtes hors connexion.', error: 'Un problème est survenu. Réessayez.' } as Record<Phase, string>,
@@ -73,16 +76,13 @@ type Words = (typeof COPY)[Locale];
 /** The app's own wording, exported for the behaviour tests. */
 export const PATIENT_COPY = COPY;
 
-/** "GENERAL_MEDICINE" -> "General medicine": configured codes carry no separate label. */
-function words(code: unknown): string {
- const w = String(code ?? '').replace(/[_-]+/g, ' ').trim().toLowerCase();
- return w ? w.charAt(0).toUpperCase() + w.slice(1) : '—';
-}
+/* Codes (services, teams, decline reasons, categories, relationships) are shown through the EN/FR label tables in
+ * src/labels.ts (audit PM-09): an unknown name reads as words, an unknown reason as a plain sentence, never the code. */
 const STATUS: Record<string, [string, string]> = {
  REQUESTED: ['Requested', 'Demandé'], CONFIRMED: ['Confirmed', 'Confirmé'], DECLINED: ['Declined', 'Refusé'], CANCELLED: ['Cancelled', 'Annulé'],
  CHECKED_IN: ['Checked in', 'Enregistré'], OPEN: ['Open', 'Ouvert'], CLOSED: ['Closed', 'Fermé']
 };
-const status = (v: string, l: Locale) => STATUS[v]?.[l === 'fr' ? 1 : 0] ?? words(v);
+const status = (v: string, l: Locale) => STATUS[v]?.[l === 'fr' ? 1 : 0] ?? codeWords(v);
 /** Facility time zone from the portal; UTC (and said so) until the hospital sets one. Never the phone's zone. */
 function when(v: unknown, l: Locale, zone: string | null): string {
  if (typeof v !== 'string' || !v) return '—';
@@ -120,6 +120,13 @@ function useIntent() {
  const last = useRef<{ sig: string; key: string } | null>(null);
  return { key: (sig: string, uuid: () => string) => { if (!last.current || last.current.sig !== sig) last.current = { sig, key: uuid() }; return last.current.key; }, done: () => { last.current = null; } };
 }
+/** What a refused or unanswered POST tells the person. An unknown outcome is never "offline" or "not sent": it may have
+ * reached the hospital, so the list is refreshed and the person checks it first (audit PM-05). */
+function sendResult(f: Failure, t: Words): { text: string; unknown: boolean } {
+ if (outcomeUnknown(f)) return { text: t.maybeSent, unknown: true };
+ const ph = classify(f);
+ return { text: ph === 'error' ? t.failure : t.phase[ph], unknown: false };
+}
 
 export function PatientHome({ controller, locale, activeTab = 'home', moreSlot }: {
  controller: Pick<MobileController, 'portal'>; locale: Locale; activeTab?: PatientTab; moreSlot?: React.ReactNode;
@@ -133,7 +140,7 @@ export function PatientHome({ controller, locale, activeTab = 'home', moreSlot }
  const zoneRead = useLoad<{ configured?: boolean; timeZone?: string }>(portal, 'time-zone', '');
  const zone = zoneRead.data?.configured === true && typeof zoneRead.data.timeZone === 'string' ? zoneRead.data.timeZone : null;
  const dependants = Array.isArray(home.data?.proxySubjects) ? home.data!.proxySubjects! : [];
- const nameOf = (d: ProxySubject) => d.displayName || (d.relationship ? words(d.relationship) : t.other);
+ const nameOf = (d: ProxySubject) => d.displayName || (d.relationship ? codeLabel('relationship', d.relationship, locale) : t.other);
  const acting = dependants.find(d => d.patientId === subject);
  const scopeLabel = subject ? (acting ? nameOf(acting) : t.other) : t.myself;
  if (!portal) return <Card title={t.homeTitle}><Note alert>{t.unconfigured}</Note></Card>;
@@ -157,7 +164,7 @@ export function PatientHome({ controller, locale, activeTab = 'home', moreSlot }
   <Card title={t.homeTitle}>
    <Row label={t.actingFor} value={scopeLabel} />
    <Gate l={home} t={t} />
-   {sections.map(([k, v]) => <Row key={k} label={t.sections[k] ?? words(k)} value={v.allowed ? String(v.count ?? 0) : t.notAvailable} />)}
+   {sections.map(([k, v]) => <Row key={k} label={t.sections[k] ?? codeWords(k)} value={v.allowed ? String(v.count ?? 0) : t.notAvailable} />)}
   </Card>
   <Card title={t.scopeTitle}><P>{t.scope}</P></Card>
   <Card title={t.proxyTitle}>
@@ -193,8 +200,10 @@ function Appointments({ p, t, locale, subject, zone, scopeLabel }: Shared) {
    subject: subject || null, serviceCode: service, locationRef: null, windowStart: start.toISOString(), windowEnd: end.toISOString(), contactChannel: null } });
   setBusy(false);
   if (r.ok) { intent.done(); setService(''); setNote({ text: t.ok, alert: false }); void list.reload(); return; }
-  const f = r as Failure, ph = classify(f);
-  setNote({ text: ph === 'error' ? t.failure + f.code : t.phase[ph], alert: true });
+  // Unknown outcome: the key stays for these inputs (a retry is a replay, not a second booking) and the list is re-read.
+  const out = sendResult(r as Failure, t);
+  setNote({ text: out.text, alert: true });
+  if (out.unknown) void list.reload();
  };
  const svc = Array.isArray(services.data) ? services.data : [];
  return <>
@@ -202,9 +211,9 @@ function Appointments({ p, t, locale, subject, zone, scopeLabel }: Shared) {
    <Row label={t.actingFor} value={scopeLabel} />
    <Gate l={list} t={t} />
    {list.phase === 'ready' && (!list.data?.length ? <Note>{t.noAppointments}</Note> : list.data.map(a => <View key={a.id} style={s.item}>
-    <Text style={s.itemTitle}>{words(a.serviceCode)} · {status(a.status, locale)}</Text>
+    <Text style={s.itemTitle}>{codeLabel('service', a.serviceCode, locale)} · {status(a.status, locale)}</Text>
     <Text style={s.itemMeta}>{a.startsAt ? t.starts + ': ' + when(a.startsAt, locale, zone) : t.requested + ': ' + when(a.windowStart, locale, zone) + ' – ' + when(a.windowEnd, locale, zone)}</Text>
-    {a.declineReason ? <Text style={s.itemMeta}>{words(a.declineReason)}</Text> : null}
+    {a.declineReason ? <Text style={s.itemMeta}>{codeLabel('decline', a.declineReason, locale)}</Text> : null}
    </View>))}
    <Btn secondary label={t.refresh} onPress={() => { void list.reload(); }} />
   </Card>
@@ -212,7 +221,7 @@ function Appointments({ p, t, locale, subject, zone, scopeLabel }: Shared) {
    <Gate l={services} t={t} />
    {services.phase === 'ready' && (svc.length === 0 ? <Note>{t.noServices}</Note> : <>
     <Text style={s.label}>{t.service}</Text>
-    <Chips items={svc.map(c => ({ id: c, label: words(c) }))} active={service} onSelect={v => { setService(v); setNote(null); }} />
+    <Chips items={svc.map(c => ({ id: c, label: codeLabel('service', c, locale) }))} active={service} onSelect={v => { setService(v); setNote(null); }} />
     <Text style={s.label}>{t.window}</Text>
     <Chips items={[{ id: '7' as const, label: t.within7 }, { id: '14' as const, label: t.within14 }, { id: '30' as const, label: t.within30 }]} active={days} onSelect={setDays} />
     <Btn label={t.book} disabled={busy || !service} onPress={() => { void book(); }} />
@@ -250,8 +259,9 @@ function Messages({ p, t, locale, subject, zone, scopeLabel }: Shared) {
    void list.reload(); if (openId === id) void detail.reload();
    return;
   }
-  const f = r as Failure, ph = classify(f);
-  setNote({ id, text: f.code === 'thread_team_mismatch' ? t.teamMismatch : ph === 'error' ? t.failure + f.code : t.phase[ph], alert: true });
+  const f = r as Failure, out = sendResult(f, t);
+  setNote({ id, text: f.code === 'thread_team_mismatch' ? t.teamMismatch : out.text, alert: true });
+  if (out.unknown) { void list.reload(); if (openId === id) void detail.reload(); }
  };
  const send = () => {
   if (!d) return;
@@ -265,7 +275,7 @@ function Messages({ p, t, locale, subject, zone, scopeLabel }: Shared) {
    <Gate l={list} t={t} />
    {list.phase === 'ready' && (!list.data?.length ? <Note>{t.noThreads}</Note> : list.data.map(th => <View key={th.id} style={s.item}>
     <Text style={s.itemTitle}>{th.subjectLine}</Text>
-    <Text style={s.itemMeta}>{words(th.teamCode)} · {when(th.lastMessageAt, locale, zone)} · {status(th.status, locale)}{th.unread > 0 ? ' · ' + th.unread + ' ' + t.unread : ''}</Text>
+    <Text style={s.itemMeta}>{codeLabel('team', th.teamCode, locale)} · {when(th.lastMessageAt, locale, zone)} · {status(th.status, locale)}{th.unread > 0 ? ' · ' + th.unread + ' ' + t.unread : ''}</Text>
     <Btn secondary label={t.open} onPress={() => setOpenId(th.id)} />
    </View>))}
    <Btn secondary label={t.refresh} onPress={() => { void list.reload(); }} />
@@ -273,7 +283,7 @@ function Messages({ p, t, locale, subject, zone, scopeLabel }: Shared) {
   {openId ? <Card title={d ? d.subjectLine : t.messagesTitle}>
    {detail.phase === 'ready' && !d ? <Note alert>{t.phase.unavailable}</Note> : <Gate l={detail} t={t} />}
    {d && <>
-    <P muted>{t.replyTeam + words(d.teamCode)}</P>
+    <P muted>{t.replyTeam + codeLabel('team', d.teamCode, locale)}</P>
     {d.messages.map(m => <View key={m.id} style={[s.item, m.senderKind === 'STAFF' && s.fromTeam]}>
      <Text style={s.itemMeta}>{m.senderKind === 'STAFF' ? t.team : t.you} · {when(m.createdAt, locale, zone)}</Text>
      <Text style={s.body}>{m.body}</Text>
@@ -298,7 +308,7 @@ function Records({ p, t, locale, subject, zone, scopeLabel }: Shared) {
   <Row label={t.actingFor} value={scopeLabel} />
   <Gate l={r} t={t} />
   {r.phase === 'ready' && (!items.length ? <Note>{t.noRecords}</Note> : items.map(i => <View key={i.releaseId} style={s.item}>
-   <Text style={s.itemTitle}>{i.title || (i.category ? words(i.category) : t.document)}</Text>
+   <Text style={s.itemTitle}>{i.title || (i.category ? codeLabel('category', i.category, locale) : t.document)}</Text>
    <Text style={s.itemMeta}>{t.sharedOn} {when(i.releasedAt, locale, zone)}</Text>
    {i.summary ? <P>{i.summary}</P> : null}
   </View>))}

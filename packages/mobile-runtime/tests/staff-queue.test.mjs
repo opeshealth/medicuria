@@ -118,11 +118,11 @@ test("changing the change type drops the old record, its draft and any late repl
  await a.open("S02");
  await a.ui.tap("N-1");
  await draft(a.ui);
- await a.ui.tap("vitals.add");
+ await a.ui.tap("Record vital signs");
  assert.ok(!a.ui.has("N-1"), "a note must not stay selectable under a vitals change");
  assert.ok(!a.ui.enabled(t.queue));
  assert.equal(a.ui.value(t.value), "", "the note draft must not move to another change type");
- await a.ui.tap("note.add");
+ await a.ui.tap("Add a note");
  release(null); await a.ui.settle();
  assert.ok(a.ui.has("N-1") && !a.ui.has("V-1"), "a late vitals reply must not replace the note list");
  assert.equal(a.commands.length, 0);
@@ -131,7 +131,7 @@ test("changing the change type drops the old record, its draft and any late repl
 test("a record is used only after the person picks it, and the command carries that record's own type, version and epoch", async () => {
  const a = app({ heads: [head("note", "N-1"), head("vitals", "V-1"), head("vitals", "V-2", { headVersion: 4, ownershipEpoch: 3 })] });
  await a.open("S02");
- await a.ui.tap("vitals.add");
+ await a.ui.tap("Record vital signs");
  await draft(a.ui);
  assert.ok(!a.ui.enabled(t.queue), "no record is preselected");
  await a.ui.tap("V-2");
@@ -160,10 +160,10 @@ test("while a change is being kept it cannot be sent twice or moved to another r
 test("an operations list that changes order does not move the selection to another operation", async () => {
  const a = app({ heads: [head("note", "N-1"), head("vitals", "V-1")] });
  await a.open("S02");
- await a.ui.tap("vitals.add"); await a.ui.tap("V-1"); await draft(a.ui);
+ await a.ui.tap("Record vital signs"); await a.ui.tap("V-1"); await draft(a.ui);
  a.view.operations = [...OPS].reverse(); a.view.lastSyncAt = 2;
  await a.emit();
- assert.deepEqual(a.ui.selected().slice(-2), ["vitals.add", "V-1"]);
+ assert.deepEqual(a.ui.selected().slice(-2), ["Record vital signs", "V-1"]);
  assert.equal(a.ui.value(t.value), "synthetic");
 });
 
@@ -173,7 +173,7 @@ test("records after the first 100 are reachable, including when another type fil
  assert.ok(a.ui.has("N-0099") && !a.ui.has("N-0249"));
  await a.ui.tap(t.showMore); await a.ui.tap(t.showMore);
  assert.ok(a.ui.has("N-0249"));
- await a.ui.tap("vitals.add");
+ await a.ui.tap("Record vital signs");
  assert.ok(a.ui.has("V-0000"), "the first vitals record is on the third page");
  while (a.ui.has(t.showMore)) await a.ui.tap(t.showMore);
  await a.ui.tap("V-0129"); await draft(a.ui); await a.ui.tap(t.queue);
@@ -218,7 +218,7 @@ test("a slow device view cannot overwrite a newer one", async () => {
  a.device.view = () => new Promise(r => { release = r; }); await a.emit();
  a.device.view = async () => ({ ...a.view, rows: [{ seq: 1, operationType: "note.add", recordType: "note", state: "QUEUED" }] }); await a.emit();
  release({ ...a.view, rows: [] }); await a.ui.settle();
- assert.ok(a.ui.text().includes("Note add · Note"), "the newer view is shown, in words (audit W10-06)");
+ assert.ok(a.ui.text().includes("Add a note · Note"), "the newer view is shown, in words (audit W10-06; EN/FR labels, audit OS-04)");
 });
 
 for (const [tab, path, field] of [["S03", "conflicts", "kind"], ["S04", "transfers", "fromOwner"], ["S05", "reconciliations", "reviewer"]])

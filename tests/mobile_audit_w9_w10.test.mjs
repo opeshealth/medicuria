@@ -15,7 +15,8 @@ test("W10-06: the offline queue shows words, not states or duplicate-request key
   const ui=read(app+"/OfflinePanel.tsx");
   assert.ok(!ui.includes("r.idempotencyRef"),app);
   assert.ok(!/\{r\.state\}/.test(ui),app);
-  assert.ok(ui.includes("t.states[r.state]")&&ui.includes("words(r.operationType)"),app);
+  // Words, never the code: the patient panel uses the EN/FR label tables (audit OS-04 / PM-09); the staff panel still uses words().
+  assert.ok(ui.includes("t.states[r.state]")&&(ui.includes("words(r.operationType)")||ui.includes("codeLabel('operation', r.operationType")),app);
   assert.ok(ui.includes('accessibilityRole="link"')&&ui.includes("Linking.openURL")&&ui.includes("/workforce/offline/synchronization-conflict-review"),app);
   assert.ok(ui.includes("u.protocol === 'https:'"),app+": only an https origin is linked");
  }

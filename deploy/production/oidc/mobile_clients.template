@@ -1,0 +1,16 @@
+# TEMPLATE, NOT ENABLED. Public native clients of the two Medicuria mobile apps, for the hospital's production identity provider.
+# The hospital owner registers them on the live issuer; nothing in the repository or the chart turns them on. See
+# docs/deployment/MOBILE_APPS_LIVE_CONFIGURATION.md for the identity provider settings and the matching EAS build variables.
+#
+# Same line format as the synthetic issuer's mobile_clients file (deploy/synthetic/init/secrets.sh): client id, exact redirect URI and the
+# comma-separated allowed audiences, separated by vertical bars. Comment lines hold no vertical bar.
+#   - public client: no client secret, authorization code with PKCE (S256) only, no implicit or password grant;
+#   - exactly one redirect, compared as an exact string (no wildcard, no prefix): <app.json "scheme">://oauth/callback;
+#   - the token exchange (urn:ietf:params:oauth:grant-type:token-exchange) may target only the listed audiences. The client holds no secret,
+#     so this list is its only privilege boundary: never add the clinical, operations or any other service audience.
+# Replace each ${...} with the chart value named below; the client ids may be renamed, then set the same id in EAS.
+#   ${OFFLINE_AUDIENCE}  services.offline-sync-core.oidcAudience
+#   ${HR_AUDIENCE}       services.hr-payroll-core.oidcAudience   (staff gate self-scan and own workday, M24 Attendance)
+#   ${PORTAL_AUDIENCE}   services.portal-core.oidcAudience
+medicuria-staff-mobile|org.medicuria.staff://oauth/callback|${OFFLINE_AUDIENCE},${HR_AUDIENCE}
+medicuria-patient-mobile|org.medicuria.patient://oauth/callback|${PORTAL_AUDIENCE},${OFFLINE_AUDIENCE}

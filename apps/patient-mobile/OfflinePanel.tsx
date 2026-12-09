@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { MobileOfflineDevice } from '../../packages/offline-device-sdk/src/index';
 import type { OfflineView } from '../../packages/offline-device-sdk/src/index';
+import { codeLabel, codeWords } from '../../packages/mobile-runtime/src/labels';
 /** M38 offline status + queue view. Root.tsx attaches the runtime through configureOfflineRuntime() after sign-in; absent => fail closed (NO_IDENTITY). */
 let runtime: MobileOfflineDevice | null = null;
 const changed = new Set<() => void>();
@@ -15,11 +16,8 @@ const T = {
   short: { NO_IDENTITY: 'Synchro hors ligne : non connecté', UNAVAILABLE: 'Synchro hors ligne indisponible', LOCKED: 'Synchro hors ligne verrouillée', READY: 'Synchro hors ligne prête', SYNCING: 'Synchronisation', OFFLINE: 'Hors ligne', RETRY_LATER: 'Nouvelle tentative', SUSPENDED: 'Synchro arrêtée', WIPED: 'Données locales effacées' } as Record<string, string>,
   states: { QUEUED: 'En attente d’envoi', SUBMITTED: 'Envoyée, en attente de réponse', PENDING_DOMAIN: 'Reçue, pas encore confirmée', APPLIED: 'Enregistrée', DUPLICATE: 'Déjà enregistrée', CONFLICTED: 'Conflit à résoudre', DENIED: 'Rejetée', EXPIRED: 'Expirée, non envoyée' } as Record<string, string> }
 } as const;
-/** Configured codes ("ATTENDANCE_CLOCK_IN") read as words ("Attendance clock in"); the server still holds the code. */
-function words(code: string | null | undefined): string {
- const w = String(code ?? '').replace(/[_-]+/g, ' ').trim().toLowerCase();
- return w ? w.charAt(0).toUpperCase() + w.slice(1) : '';
-}
+/* Operation types, record types and reasons are shown through the EN/FR tables in packages/mobile-runtime/src/labels.ts
+ * (audit OS-04 / PM-09); the server still holds the code and it never reaches the screen as-is. */
 /** Web page where conflicts are resolved. Only an https origin set at build time is used; without it the panel says where to go in words. */
 const CONFLICT_PATH = '/workforce/offline/synchronization-conflict-review';
 function conflictUrl(): string | null {
@@ -62,7 +60,7 @@ export default function OfflinePanel({ locale }: { locale: 'en' | 'fr' }) {
   <Text accessibilityLiveRegion="polite" style={s.text}>{t[ind]}</Text>
   {c && <Text style={s.text}>{t.queued}: {c.queued + c.submitted} · {t.pendingDomain}: {c.pendingDomain} · {t.conflicted}: {c.conflicted} · {t.denied}: {c.denied}</Text>}
   {c && v!.rows.length === 0 && <Text style={s.text}>{t.none}</Text>}
-  {v?.rows.filter(r => r.state === 'QUEUED' || r.state === 'SUBMITTED' || r.state === 'PENDING_DOMAIN' || r.state === 'CONFLICTED' || r.state === 'DENIED').map(r => <Text key={r.seq} style={s.row}>{t.change} {r.seq}: {words(r.operationType)} · {words(r.recordType)} · {t.states[r.state] ?? words(r.state)}{r.code ? ' · ' + t.reasonLabel + ': ' + words(r.code) : ''}</Text>)}
+  {v?.rows.filter(r => r.state === 'QUEUED' || r.state === 'SUBMITTED' || r.state === 'PENDING_DOMAIN' || r.state === 'CONFLICTED' || r.state === 'DENIED').map(r => <Text key={r.seq} style={s.row}>{t.change} {r.seq}: {codeLabel('operation', r.operationType, locale)} · {codeLabel('record', r.recordType, locale)} · {t.states[r.state] ?? codeWords(r.state)}{r.code ? ' · ' + t.reasonLabel + ': ' + codeLabel('reason', r.code, locale) : ''}</Text>)}
   {c && c.conflicted > 0 && (link
    ? <Pressable accessibilityRole="link" accessibilityHint={t.resolveWebHint} onPress={() => { void Linking.openURL(link); }} style={s.link}><Text style={s.linkText}>{t.resolveWeb}</Text></Pressable>
    : <Text style={s.text}>{t.resolveWebNone}</Text>)}

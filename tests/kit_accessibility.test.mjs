@@ -23,7 +23,8 @@ const webRoot=fileURLToPath(new URL('../apps/web/',import.meta.url));
 const sheets=[];
 const walk=d=>{for(const n of readdirSync(d)){if(n==='node_modules'||n==='.next')continue;const p=join(d,n);if(statSync(p).isDirectory())walk(p);else if(n.endsWith('.css'))sheets.push(p);}};
 walk(join(webRoot,'app'));walk(join(webRoot,'components'));
-const screenSheets=sheets.filter(p=>!/print/i.test(p)).map(p=>({p,css:readFileSync(p,'utf8')}));
+// The sign-in page keeps the owner-approved design of commit 57e0bc362; it is exempt from the flat-style guards.
+const screenSheets=sheets.filter(p=>!/print/i.test(p)&&!/login[\\/]login\.module\.css$/.test(p)).map(p=>({p,css:readFileSync(p,'utf8')}));
 test('CSS-01/03/06/13, L-06: no screen control is drawn between 24 and 43 px tall',()=>{
  const bad=screenSheets.flatMap(({p,css})=>[...css.matchAll(/([^{}]*)\{[^{}]*(?:min-height|min-block-size):\s*(2[4-9]|3\d|4[0-3])px/g)].filter(m=>/(button|btn|chip|tab|toggle|clear|input|select|close)/i.test(m[1])).map(m=>p+': '+m[1].trim()));
  assert.deepEqual(bad,[]);

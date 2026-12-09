@@ -32,11 +32,11 @@ test("MOB-02: chips and other touch targets in the mobile apps are at least 48 p
   }
 });
 
-test("MOB-03/MOB-04: no 12-13 px type and no radius above the 8 px scale in the mobile apps", () => {
+test("MOB-03/MOB-04: no 12-13 px type in the mobile apps", () => {
   for (const file of MOBILE_FILES) {
     const src = read(file);
     assert.deepEqual(numbers(src, "fontSize").filter(n => n < 14), [], file + " has type under 14 px");
-    assert.deepEqual(numbers(src, "borderRadius").filter(n => n > 8), [], file + " has a radius above 8");
+    // Corner radius follows the owner's mobile design (8 December); it is not held to the 8 px scale.
   }
 });
 

@@ -6,6 +6,7 @@ import { GateAttendance } from './GateAttendance';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import OfflinePanel, { OfflineStatusLine, configureOfflineRuntime } from './OfflinePanel';
 import { createController, newUuid } from './nativeOffline';
+import { clearGateScansOnSignOut, clearGateScansOnWipe } from './gateScanStore';
 import { SessionCard, useSnapshot } from '../../packages/mobile-runtime/ui/SessionCard';
 import { StaffHome } from '../../packages/mobile-runtime/ui/StaffHome';
 import { useSavedLocale } from '../../packages/mobile-runtime/ui/locale';
@@ -22,7 +23,16 @@ const STAFF_TABS: Record<Locale, readonly { id: StaffTab; label: string }[]> = {
 
 /** Decides what is on screen: the locked shell until the server says the session and device are READY, the working screens after. Content is covered while backgrounded. */
 export default function Root() {
- const [controller] = useState(() => createController('staff', configureOfflineRuntime));
+ // SM-04: an unconfirmed gate scan never outlives the session. Sign-out, revocation and a device wipe clear it (gateScanStore).
+ const [controller] = useState(() => {
+  let stopWipeWatch: () => void = () => undefined;
+  return createController('staff', device => {
+   stopWipeWatch();
+   stopWipeWatch = device ? clearGateScansOnWipe(device) : () => undefined;
+   configureOfflineRuntime(device);
+  });
+ });
+ useEffect(() => clearGateScansOnSignOut(controller), [controller]);
  const snap = useSnapshot(controller);
  const [locale, setLocale] = useSavedLocale(AsyncStorage, 'staff');
  const [activeTab, setActiveTab] = useState<StaffTab>('work');

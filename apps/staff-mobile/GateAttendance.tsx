@@ -8,6 +8,7 @@ import { apiCall } from '../../packages/mobile-runtime/src/enrollment';
 import { isCrossing, recordCrossing, scanKind } from '../../packages/mobile-runtime/src/attendance';
 import type { Crossing, Direction, ScanKind, Witness } from '../../packages/mobile-runtime/src/attendance';
 import { Btn, Card, Chips, Note, P, Row } from '../../packages/mobile-runtime/ui/kit';
+import { forgetGateScan, gateScanGeneration, gateScanSlot, saveGateScan } from './gateScanStore';
 
 const copy = {
  en: { title:'Gate attendance', gate:'My attendance', badge:'Scan staff badges', IN:'Check in', OUT:'Check out', scan:'Open QR scanner', cancel:'Close scanner',
@@ -50,7 +51,7 @@ const witness:Witness = async (origin, body, badge) => {
 
 export function GateAttendance({controller,locale}:{controller:MobileController;locale:Locale}) {
  const t=copy[locale], access=controller.attendance(), snap=controller.snapshot();
- const slot=['attendance_v1',snap.userId,snap.scope,snap.deviceId].map(x=>encodeURIComponent(x??'').replace(/%/g,'_')).join('.');
+ const slot=gateScanSlot(snap.userId,snap.scope,snap.deviceId),since=useRef(gateScanGeneration());
  const self=!!access?.permissions.includes('m24:self_gate_scan'), attendant=!!access?.permissions.includes('m24:gate_record');
  const canRead=!!access?.permissions.includes('m24:self_workday_read');
  const [kind,setKind]=useState<ScanKind>(self?'GATE':'BADGE'),[direction,setDirection]=useState<Direction>('IN');
@@ -103,11 +104,12 @@ export function GateAttendance({controller,locale}:{controller:MobileController;
  async function submit(c:Crossing){
   if(busy.current||!access||!active.current)return;
   busy.current=true;setMessage('busy');setReceipt(null);setPending(c);
-  const save=(item:Crossing)=>SecureStore.setItemAsync(slot,JSON.stringify(item),{keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY});
+  // SM-04: saved through gateScanStore, which drops this write if sign-out or a wipe cleared the scans after this screen opened.
+  const save=(item:Crossing)=>saveGateScan(slot,JSON.stringify(item),since.current);
   try {
    await save(c);
    const r=await recordCrossing(access.api,c,witness,save,()=>active.current && !!access.api.token());
-   if(r.ok || !r.retry)await SecureStore.deleteItemAsync(slot);
+   if(r.ok || !r.retry)await forgetGateScan(slot);
    if(!active.current)return;
    if(r.ok){setPending(null);setReceipt(r.receipt);setMessage(null);refresh(v=>v+1);}
    else {if(!r.retry)setPending(null);setMessage(r.reason);}

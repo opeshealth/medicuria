@@ -7,6 +7,7 @@ The Helm chart defines the services, web tier, migration jobs and network polici
 | [REQUIRED_INPUTS.md](REQUIRED_INPUTS.md) | Everything a deployer must supply |
 | [KMS_PROVIDER_INTERFACE.md](KMS_PROVIDER_INTERFACE.md) | How a real key custody adapter plugs in |
 | [BACKUP_RESTORE_RUNBOOK.md](BACKUP_RESTORE_RUNBOOK.md) | Backup and restore procedure |
+| [oidc/mobile_clients.template](oidc/mobile_clients.template) | Template, not enabled: the two public PKCE clients of the staff and patient apps for the live issuer. [Mobile live configuration](../../docs/deployment/MOBILE_APPS_LIVE_CONFIGURATION.md) |
 
 ## Images
 

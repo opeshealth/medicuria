@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Scan the attendance QR code at the hospital gate."
+  }
+}

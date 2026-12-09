@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Scannez le code QR de présence au poste de garde de l’hôpital."
+  }
+}

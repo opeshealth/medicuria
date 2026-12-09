@@ -163,7 +163,7 @@ test("M18-S05: a draft changed or started while a send is pending is not erased 
 for (const locale of ["en", "fr"]) test("M18-S05 " + locale + ": the receiving team is shown, a server team mismatch is explained and the draft is kept", async () => {
  const ui = await open(locale);
  await ui.press(ui.w.open, 0);
- assert.ok(ui.w.replyTeam && ui.text().includes(ui.w.replyTeam + "Cardiology"));
+ assert.ok(ui.w.replyTeam && ui.text().includes(ui.w.replyTeam + (locale === "fr" ? "Cardiologie" : "Cardiology")), "team name in the screen language (audit PM-09)");
  await ui.type("Keep me"); ui.holdPosts(true); await ui.press(ui.w.send);
  await ui.settle(() => ui.posts[0].send({ error: "thread_team_mismatch" }, 409));
  assert.ok(ui.w.teamMismatch && ui.text().includes(ui.w.teamMismatch)); assert.equal(ui.reply(), "Keep me");
