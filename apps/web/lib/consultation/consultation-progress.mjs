@@ -1,0 +1,58 @@
+/**
+ * Consultation progress (owner request 2026-12-09: each step shows what is saved and what is not).
+ * Pure helpers shared by the consultation chart and its tests. Nothing here decides a clinical rule: a step counts as saved only
+ * when a record the clinical services returned (or a save they confirmed) belongs to this visit.
+ */
+
+/** Steps that have a record to count. Other steps (allergies, follow-up, referral, finish) open their own screen and show no state. */
+export const COUNTED_STEPS=Object.freeze(["vitals","note","dx","rx","lab","img"]);
+
+const lower=v=>typeof v==="string"?v.trim().toLowerCase():"";
+
+/** Same record identifier, whatever the letter case the service used. */
+export function sameId(a,b){
+ const x=lower(a),y=lower(b);
+ return x!==""&&x===y;
+}
+
+/** How many rows belong to this visit; null while the list is not loaded (unknown is never shown as "not yet"). */
+export function countForVisit(rows,encounterId,key="encounter"){
+ if(!Array.isArray(rows))return null;
+ return rows.filter(r=>r&&typeof r==="object"&&sameId(r[key],encounterId)).length;
+}
+
+/**
+ * The state of one step: "saved" when this visit holds at least one record for it (or one was saved from this chart),
+ * "todo" when the list was read and holds none, null when the step has no record to count or its list could not be read.
+ */
+export function stepState(step,counts,savedHere){
+ if(!COUNTED_STEPS.includes(step))return null;
+ if(savedHere instanceof Set&&savedHere.has(step))return "saved";
+ const n=counts?.[step];
+ if(typeof n!=="number"||!Number.isFinite(n))return null;
+ return n>0?"saved":"todo";
+}
+
+/** "2 of 6 steps saved": only steps whose state is known are counted. */
+export function progressSummary(states){
+ const known=states.filter(s=>s==="saved"||s==="todo");
+ return {saved:known.filter(s=>s==="saved").length,known:known.length};
+}
+
+/**
+ * The queue ticket to finish from the chart, from the queue list the server returned. Only a ticket that is in consultation can be
+ * finished; a ticket no longer in the list was already finished or removed by someone else.
+ */
+export function ticketToFinish(body,entryId){
+ const entries=body&&typeof body==="object"&&Array.isArray(body.entries)?body.entries:null;
+ if(!entries)return {kind:"unreadable"};
+ const entry=entries.find(e=>e&&typeof e==="object"&&sameId(e.entryId,entryId));
+ if(!entry)return {kind:"gone"};
+ if(entry.state!=="IN_CONSULTATION"||typeof entry.revision!=="number")return {kind:"not-started",state:typeof entry.state==="string"?entry.state:null};
+ return {kind:"ready",entryId:entry.entryId,revision:entry.revision};
+}
+
+/** A COMPLETE counts only when the receipt names this ticket at the next revision (same rule as the queue). */
+export function finishConfirmed(ticket,receipt){
+ return Boolean(receipt&&typeof receipt==="object"&&receipt.entryId===ticket.entryId&&receipt.revision===ticket.revision+1);
+}

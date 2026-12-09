@@ -235,7 +235,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
 /** Another patient: nothing read or entered for the previous one stays on screen. */
  const choosePatient=(id:string)=>{setPatient(id);setEncounter("");setRecons([]);setReconRead(false);setReconFail(null);setLines([blankLine()]);if(screen==="M08-S02"&&id)void run(()=>loadRecons(id));};
  const chooseOrder=(id:string)=>{setOrder(id);setDetail(null);setError("");setOverride("");setIxScreen(null);setIxChoice({ready:false});if(id)void run(()=>loadDetail(id));};
- const orderLink=(id:string)=><Link href={here("M08-S05")} onClick={go(here("M08-S05"),{order:id})} data-m08-order-link="M08-S05" style={wrap}><ChevronRight className="icon-sm" aria-hidden="true"/>{t("open")}</Link>;
+ const orderLink=(id:string,patient:string)=><Link className="button-open" href={here("M08-S05")} onClick={go(here("M08-S05"),{order:id})} data-m08-order-link="M08-S05" aria-label={t("open")+": "+patient}><ChevronRight className="icon-sm" aria-hidden="true"/>{t("open")}</Link>;
  const clinicalHref=(target:"M05-S01"|"M05-S02",patientId:string,encounterId:string)=>{const qs=new URLSearchParams({patientId,encounterId}).toString();return `${screenPath(target)}?${qs}`;};
  const carryClinical=(patientId:string,encounterId:string,forM08=false)=>{setEncounterContext({patient:patientId,encounter:encounterId});setPatientHandoff(patientId);if(forM08)handOff({patient:patientId});};
  const doseText=(q?:FhirQty)=>q?q.value+" "+q.code:"";
@@ -277,8 +277,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const listed=screen==="M08-S07"||listTab==="all"?matching:matching.filter(r=>listTab==="review"?r.reviewRequired:r.openStop);
  const reassess=(r:Row)=>void run(async()=>{const z=await send<{outcome:string}>("reassess-"+r.orderId,"reassess/"+r.orderId,{});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));await readRows();}});
  const columns:Column<Row>[]=[
-  {key:"patient",label:t("patient"),render:r=><span style={wrap}>{name(r.patientId)}</span>},
-  {key:"medication",label:t(screen==="M08-S07"?"affectedOrder":"medication"),render:r=><span style={wrap}>{r.medication}<br/>{orderLink(r.orderId)} <RecordLink href={recordPath("prescription",r.orderId)} label={DETAIL_TEXT[lang].openRecord}/></span>},
+  {key:"patient",label:t("patient"),render:r=><strong style={wrap}>{name(r.patientId)}</strong>},
+  {key:"medication",label:t(screen==="M08-S07"?"affectedOrder":"medication"),render:r=><><span style={wrap}>{r.medication}</span><span className="actions">{orderLink(r.orderId,name(r.patientId))}<RecordLink href={recordPath("prescription",r.orderId)} label={DETAIL_TEXT[lang].openRecord}/></span></>},
   {key:"status",label:t("status"),render:r=><Badge tone={r.status==="AUTHORIZED"?"good":r.status==="HELD"?"warning":undefined}>{label(lang,"st",r.status)}</Badge>},
   {key:"priority",label:t("priority"),render:r=><Badge tone={priorityTone(r.priority)}>{stateLabel(r.priority,lang)}</Badge>},
   {key:"prescriber",label:t(screen==="M08-S07"?"responsible":"prescriber"),render:r=><span style={wrap}>{who(r.prescriberId)}</span>},

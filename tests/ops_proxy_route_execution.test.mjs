@@ -107,7 +107,8 @@ test("anything longer than the longest allow-listed route is refused as an inval
 
 test("every https-only staff BFF proxy has a TLS edge route, certificate name and https origin in the e2e overlay",()=>{
  const overlay=readFileSync("deploy/synthetic/compose.e2e.yaml","utf8");
- const edge=readFileSync("deploy/synthetic/e2e/tls-edge.mjs","utf8");
+ // The TLS edge takes its host routes from e2e/edge-routes.mjs (tls-edge.mjs imports it).
+ const edge=readFileSync("deploy/synthetic/e2e/tls-edge.mjs","utf8")+readFileSync("deploy/synthetic/e2e/edge-routes.mjs","utf8");
  const secrets=readFileSync("deploy/synthetic/init/secrets.sh","utf8");
  for(const [name,env] of [["analytics","ANALYTICS"],["audit","AUDIT"],["content","CONTENT"],["fleet","FLEET"],["integrations","INTEGRATION_MANAGEMENT"],["offline","OFFLINE"],["reliability","RELIABILITY"]]){
   const host=name+"-api-synthetic.test";

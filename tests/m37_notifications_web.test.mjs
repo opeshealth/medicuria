@@ -53,7 +53,7 @@ test("all four canonical M37 screens render the live bilingual workstation", () 
  for (const id of canon) assert.ok(ui.includes('"'+id+'"'), id);
  assert.ok(page.includes('screen.module==="M37"')&&page.includes("<NotificationWorkbench"));
  assert.ok(page.indexOf('screen.module==="M37"')<page.indexOf("opsCatalog.modules.find"),"M37 is routed before the generic workbench");
- for (const marker of ["Français","screenLabel(screen,lang)",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}",'loading:"Loading"','loading:"Chargement"',"{t.loading}"]) assert.ok(ui.includes(marker), marker);
+ for (const marker of ["Français","screenLabel(screen,lang)",'aria-live="polite"','role="status"','role="alert"',"htmlFor=",'aria-haspopup="dialog"',"<DetailPanel","lang={lang}",'loading:"Loading"','loading:"Chargement"',"{t.loading}"]) assert.ok(ui.includes(marker), marker);
  for (const call of ['"connectors/M37/queue"',"/attempts","/receipts","/acknowledge",'"connectors/M37/templates"','"connectors/M37/templates/activate"','"connectors/M37/preferences"','"connectors/M37/escalations/sweep"','"connectors/M37/unconfirmed/sweep"','"connectors/M37/dispatch"','"connectors/M37/settings"',"/redrive"]) assert.ok(ui.includes(call), call);
 });
 

@@ -14,6 +14,7 @@ import {AlarmClock,BellRing,CalendarClock,Check,CheckCheck,ChevronDown,Eye,FileP
 import {PersonalInbox} from "./PersonalInbox";
 import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
+import {DetailPanel} from "../ui/DetailPanel";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./v24.module.css";
 import {CheckField,FacilityDateTimeInput,Field as KitField,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
@@ -205,11 +206,15 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
     <thead><tr><th><span className="visually-hidden">{t.select}</span></th><th>{t.open}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.sent}</th><th>{t.created}</th></tr></thead>
     <tbody>{shown.map(j=>{const ackable=["DELIVERED","ESCALATED"].includes(j.state);return <tr key={j.item_id}>
      <td><input type="checkbox" aria-label={t.select+": "+(j.template_ref||t.noTemplate)+", "+showTime(j.created_at)} disabled={!ackable||busy} checked={checkedIds.includes(j.item_id)} onChange={e=>setCheckedIds(prev=>e.target.checked?[...prev,j.item_id]:prev.filter(x=>x!==j.item_id))}/></td>
-     <td><button type="button" className="button-open" aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}><Eye className="icon-md" aria-hidden="true"/>{t.open}<span className="visually-hidden">: {j.template_ref||t.noTemplate}, {showTime(j.created_at)}</span></button></td>
+     <td><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>void pick(j)}><Eye className="icon-md" aria-hidden="true"/>{t.open}<span className="visually-hidden">: {j.template_ref||t.noTemplate}, {showTime(j.created_at)}</span></button></td>
      <td>{label(j.state)}</td><td>{stateWord(lang,j.channel)}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>;})}</tbody></table></div>}
    {rows.length>=25&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}><ChevronDown className="icon-md" aria-hidden="true"/>{t.more}</button></div>}
   </div>}
-  {sel&&screen!=="M37-S03"&&<div className={styles.details}><dl>
+  {/* The chosen notification opens in front of the list, not below it. */}
+  <DetailPanel open={!!sel&&screen!=="M37-S03"} onClose={()=>setSel(null)} title={sel?.template_ref||t.noTemplate} closeLabel={lang==="fr"?"Fermer":"Close"}>
+  {sel&&<div className={styles.details}>
+   {notice&&<p className={styles.notice} role="status">{notice}</p>}
+   <dl>
     <div><dt>{t.template}</dt><dd>{sel.template_ref||t.noTemplate}</dd></div><div><dt>{t.created}</dt><dd>{showTime(sel.created_at)}</dd></div><div><dt>{t.state}</dt><dd>{label(sel.state)}</dd></div>
     {sel.next_attempt_at&&<div><dt>{t.nextAttempt}</dt><dd>{showTime(sel.next_attempt_at)}</dd></div>}
     {sel.ack_deadline_at&&<div><dt>{t.deadline}</dt><dd>{showTime(sel.ack_deadline_at)}</dd></div>}
@@ -222,14 +227,15 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    {screen==="M37-S02"&&sel.state==="QUEUED"&&<div className={styles.grid}>
     <FacilityDateTimeInput id="sch-at" label={t.scheduleAt} lang={lang} value={when} onChange={setWhen}/>
     <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!when} onClick={()=>void scheduleIt()}><CalendarClock className="icon-md" aria-hidden="true"/>{t.schedule}</button></div></div>}
+   {screen==="M37-S04"&&sel.state==="DEAD_LETTERED"&&<div className={styles.grid}>
+    <label className={styles.field} htmlFor="rd-why">{t.reason}<input id="rd-why" value={reason} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setReason(e.target.value)}/></label>
+    <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void redrive()}><RotateCcw className="icon-md" aria-hidden="true"/>{t.redrive}</button></div></div>}
   </div>}
+  </DetailPanel>
   {screen==="M37-S04"&&<div className={styles.panel}><div className={styles.actions}>
     <button type="button" className={v24.primary} disabled={busy} onClick={()=>{void ask({title:t.sweepEsc,message:t.confirmSweep,confirmLabel:t.sweepEsc,tone:"primary"}).then(ok=>{if(ok)void run<{escalated:number}>("POST","connectors/M37/escalations/sweep",{},d=>t.escalated+": "+d.escalated);});}}><BellRing className="icon-md" aria-hidden="true"/>{t.sweepEsc}</button>
     <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{void ask({title:t.sweepUnc,message:t.confirmSweep,confirmLabel:t.sweepUnc,tone:"primary"}).then(ok=>{if(ok)void run<{retried:number}>("POST","connectors/M37/unconfirmed/sweep",{},d=>t.retried+": "+d.retried);});}}><AlarmClock className="icon-md" aria-hidden="true"/>{t.sweepUnc}</button>
-    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{void ask({title:t.dispatch,message:t.confirmDispatch,confirmLabel:t.dispatch,tone:"primary"}).then(ok=>{if(ok)void run("POST","connectors/M37/dispatch",{});});}}><Send className="icon-md" aria-hidden="true"/>{t.dispatch}</button></div>
-    {sel?.state==="DEAD_LETTERED"&&<div className={styles.grid}>
-     <label className={styles.field} htmlFor="rd-why">{t.reason}<input id="rd-why" value={reason} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setReason(e.target.value)}/></label>
-     <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void redrive()}><RotateCcw className="icon-md" aria-hidden="true"/>{t.redrive}</button></div></div>}</div>}
+    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{void ask({title:t.dispatch,message:t.confirmDispatch,confirmLabel:t.dispatch,tone:"primary"}).then(ok=>{if(ok)void run("POST","connectors/M37/dispatch",{});});}}><Send className="icon-md" aria-hidden="true"/>{t.dispatch}</button></div></div>}
   {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><RoleRoutes api={api} lang={lang}/><ReceiptKeys lang={lang}/></>}
   {screen==="M37-S03"&&cfg&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void saveSettings();}}>
    <FormSection legend={t.settingsTitle} columns={2} note={t.settingsNote}>

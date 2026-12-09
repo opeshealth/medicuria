@@ -84,7 +84,7 @@ test("M31-S06 opens the document archive, which mounts the print panel; M31-S04 
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.match(page,/screenId==="M31-S06"\)return <DocumentArchive name=/);
  // M31-S04 now shows the workbench and the content panel as two tabs instead of stacking them.
- assert.match(page,/screenId==="M31-S04"\)return <TabbedScreenStack tabs=\{\[\s*\{id:"records"[^\n]*content:workbench\},\s*\{id:"content"[^\n]*content:<DocumentContentPanel\/>\}/);
+ assert.match(page,/screenId==="M31-S04"\)return <TabbedScreenStack tabs=\{\[\s*\{id:"patient"[^\n]*content:<ClinicalDocuments\/>\},\s*\{id:"records"[^\n]*content:workbench\},\s*\{id:"content"[^\n]*content:<DocumentContentPanel\/>\}/);
  assert.ok(page.indexOf('screenId==="M31-S06"')<page.indexOf("const workbench=<OperationsWorkbench"),"the generic workbench is not used for M31-S06");
  assert.match(read("apps/web/components/m31/DocumentArchive.tsx"),/<DocumentPrintPanel key=\{selected\}/);
  const panel=read("apps/web/components/m31/DocumentPrintPanel.tsx");

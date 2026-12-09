@@ -10,7 +10,7 @@ import {CareChartLink} from "../care-chart/CareChartLink";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import bb from "./bed-board.module.css";
-import {PhoneSheet,usePhoneSheet} from "../dashboards/kit";
+import {DetailPanel} from "../ui/DetailPanel";
 
 type Locale="en"|"fr";
 
@@ -240,8 +240,16 @@ export function WardRoundsPanel({
  const noteRequired=anyUnchecked||(parsedPain!==null&&parsedPain>=7)||(parsedNews2!==null&&parsedNews2>=5);
  const news2Critical=parsedNews2!==null&&parsedNews2>=7;
 
- // On a phone the split stacks, so a bed the nurse picks opens its rounding form as a full-screen sheet (PhoneSheet).
- const [sheetOpen,setSheetOpen]=useState(false),phone=usePhoneSheet();
+ // Below 960px the split stacks, so a bed the nurse picks opens its rounding form in the detail panel instead of under the bed list.
+ // From 960px the form stays beside the list.
+ const [sheetOpen,setSheetOpen]=useState(false),[narrow,setNarrow]=useState(false);
+ useEffect(()=>{
+  if(typeof window.matchMedia!=="function")return;
+  const query=window.matchMedia("(max-width:959.98px)");
+  const sync=()=>setNarrow(query.matches);
+  sync();query.addEventListener("change",sync);
+  return()=>query.removeEventListener("change",sync);
+ },[]);
  const selectBed=(b:RoundBed)=>{
   setSheetOpen(true);
   setSelectedBedId(b.bedId);
@@ -339,9 +347,8 @@ export function WardRoundsPanel({
    </div>
 
    {/* Right: Structured Bedside Rounding Form */}
-   <PhoneSheet open={sheetOpen&&!!selectedBed} onClose={()=>setSheetOpen(false)} lang={lang} size="wide" icon={ClipboardCheck}
-    title={selectedBed?selectedBed.bed+" — "+(selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—"):t.selectBed}>
-   {phone&&notice&&<p className={bb.roundsNotice} role="status">{notice}</p>}
+   {(()=>{const roundForm=<>
+   {narrow&&notice&&<p className={bb.roundsNotice} role="status">{notice}</p>}
    {selectedBed&&<form className={bb.roundForm} onSubmit={e=>void submitRound(e)}>
     <div className={bb.roundFormHead}>
      <div className={bb.roundFormTopRow}>
@@ -406,36 +413,38 @@ export function WardRoundsPanel({
      </button>
     </div>
    </form>}
-   </PhoneSheet>
+   </>;
+   return narrow?<DetailPanel open={sheetOpen&&!!selectedBed} onClose={()=>setSheetOpen(false)} closeLabel={lang==="fr"?"Fermer":"Close"} wide
+    title={selectedBed?selectedBed.bed+" — "+(selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—"):t.selectBed}>{roundForm}</DetailPanel>:roundForm;})()}
   </div>}
 
   {/* Ward Rounding Audit Log */}
   <div className={bb.roundsLogSection}>
    <h4>{t.logTitle}</h4>
-   {!rounds.length?<p className={bb.roundsEmpty}>{t.noLog}</p>:<div className={bb.roundsTableWrap}>
-    <table className={bb.roundsTable}>
+   {!rounds.length?<p className={bb.roundsEmpty}>{t.noLog}</p>:<div className="list-rows-wrap">
+    <table className="list-rows">
      <thead>
       <tr>
-       <th>{t.time}</th>
-       <th>{t.bed}</th>
-       <th>{t.patient}</th>
-       <th>{t.type}</th>
-       <th>{t.checks}</th>
-       <th>{t.clinician}</th>
-       <th>{t.summary}</th>
+       <th scope="col">{t.time}</th>
+       <th scope="col">{t.bed}</th>
+       <th scope="col">{t.patient}</th>
+       <th scope="col">{t.type}</th>
+       <th scope="col">{t.checks}</th>
+       <th scope="col">{t.clinician}</th>
+       <th scope="col">{t.summary}</th>
       </tr>
      </thead>
      <tbody>
       {rounds.slice(0,20).map(r=>{
        const passed=Object.values(r.checks).filter(Boolean).length;
-       return <tr key={r.roundId} data-escalated={r.escalationNeeded||undefined}>
-        <td className={bb.tabular}>{showTime(r.recordedAt)}</td>
-        <td className={bb.tabular}><strong>{r.bed}</strong></td>
-        <td>{r.patientId?patientLabel(who[r.patientId],lang):"—"}</td>
-        <td>{roundTypeLabel(r.roundType)}</td>
-        <td className={bb.tabular}><CheckCircle2 size={13} aria-hidden="true"/> {passed}/6</td>
-        <td>{staff.find(r.recordedBy)?.displayName??t.staffUnknown}</td>
-        <td>
+       return <tr key={r.roundId} data-escalated={r.escalationNeeded||undefined} className={r.escalationNeeded?bb.roundEscalated:undefined}>
+        <td data-label={t.time} data-time="">{showTime(r.recordedAt)}</td>
+        <td data-label={t.bed} data-time=""><strong>{r.bed}</strong></td>
+        <td data-label={t.patient} data-primary="">{r.patientId?patientLabel(who[r.patientId],lang):"—"}</td>
+        <td data-label={t.type}>{roundTypeLabel(r.roundType)}</td>
+        <td data-label={t.checks} data-time=""><CheckCircle2 size={13} aria-hidden="true"/> {passed}/6</td>
+        <td data-label={t.clinician}>{staff.find(r.recordedBy)?.displayName??t.staffUnknown}</td>
+        <td data-label={t.summary}>
          <div className={bb.roundLogSummary}>
           <span>{r.note||"—"}</span>
           <span className={bb.roundLogMeta}>

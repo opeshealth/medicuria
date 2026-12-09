@@ -50,27 +50,12 @@ Staff using Attendance need, on the HR audience, the self-service permissions `m
 - Confirm a redirect other than the exact URI is refused.
 - Record the device, build and result as evidence; a configured build is not an accepted release.
 
-## Evaluation builds for the synthetic demo at app.medicuria.com
+## Evaluation builds for the synthetic demo
 
-The demo serves its synthetic issuer and the three APIs the apps use on its own public address
-(`deploy/synthetic/e2e/edge-routes.mjs`, `MEDICURIA_SYNTHETIC_ISSUER=https://app.medicuria.com/oidc`). Every patient there is invented.
-Build the `preview` profile (Android APK) with:
-
-| Variable | Value |
-|---|---|
-| `EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER` | `https://app.medicuria.com/oidc` |
-| `EXPO_PUBLIC_MEDICURIA_STAFF_CLIENT_ID` | `medicuria-synthetic-staff-mobile` |
-| `EXPO_PUBLIC_MEDICURIA_PATIENT_CLIENT_ID` | `medicuria-synthetic-patient-mobile` |
-| `EXPO_PUBLIC_MEDICURIA_OFFLINE_API` | `https://app.medicuria.com/api/v1/offline` |
-| `EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE` | `medicuria-synthetic-offline` |
-| `EXPO_PUBLIC_MEDICURIA_HR_API` | `https://app.medicuria.com/api/v1/hr` |
-| `EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE` | `medicuria-synthetic-hr` |
-| `EXPO_PUBLIC_MEDICURIA_PORTAL_API` | `https://app.medicuria.com/api/v1/portal` |
-| `EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE` | `medicuria-synthetic-portal` |
-| `EXPO_PUBLIC_MEDICURIA_WEB_ORIGIN` | `https://app.medicuria.com` |
-| `EXPO_PUBLIC_MEDICURIA_SYNTHETIC_STACK` | leave unset: the apps then say the data is not real |
-
-The issuer registers the redirects `com.medicuria.staff://oauth/callback` and `com.medicuria.patient://oauth/callback`. The staff client may
-exchange for the offline and HR audiences, the patient client for portal and offline. It has no `end_session_endpoint` or
-`revocation_endpoint`, so sign-out clears the app and does not end the issuer session.
-
+The public synthetic demo serves its issuer and the three APIs the apps use under its own web address
+(`deploy/synthetic/e2e/edge-routes.mjs`, issuer `<web host>/oidc`, APIs `<web host>/api/v1/{portal,hr,offline}`). Every patient there is invented.
+The build values are stored in the Expo project's `preview` environment (EAS environment variables of the staff and patient projects),
+not in this repository. Build the `preview` profile (Android APK). The apps register the redirects `com.medicuria.staff://oauth/callback`
+and `com.medicuria.patient://oauth/callback`; the staff client may exchange for the offline and HR audiences, the patient client for portal
+and offline. The synthetic issuer has no `end_session_endpoint` or `revocation_endpoint`, so sign-out clears the app and does not end the
+issuer session.

@@ -1,18 +1,24 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {RefreshCw} from "lucide-react";
-import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {ArrowLeft,CheckCheck,FileText,RefreshCw} from "lucide-react";
+import {roleHomes,screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {finishConfirmed,ticketToFinish} from "../../lib/consultation/consultation-progress.mjs";
+import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
+import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {uuid} from "../../lib/clinical-bff";
+import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import {takeContext as takeTaskContext} from "../../lib/m05/task-context";
 import {takeClinicalWorkspaceEntry} from "../../lib/m05/clinical-workspace-entry";
-import {Badge,StateMessage} from "../dashboards/kit";
+import {Badge,ConfirmDialog,StateMessage} from "../dashboards/kit";
 import ConsultationOverview from "../consultation/ConsultationOverview";
 import {useM05NavigationHandoff} from "../notes/M05TaskLinks";
 import {StartVisit} from "../notes/StartVisit";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import {CareChartLink} from "../care-chart/CareChartLink";
+import {PatientTaskLink} from "./PatientTaskLink";
 import {EncounterStatePanel} from "./EncounterCommands";
 import {QueueTriageRecord} from "../triage/QueueTriageRecord";
 import {PatientContextBar,takeHandedPatient,type PatientVisit} from "./PatientContext";
@@ -24,18 +30,36 @@ import workspace from "./encounter-workspace.module.css";
  * Every step of the consultation starts from here and carries the patient and the visit with it.
  */
 type Phase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
+type Finish="idle"|"busy"|"gone"|"not-started"|"refused";
 const READ_TIMEOUT_MS=20000;
+/** The consultation queue lives on the doctor's home; the chart returns there when the consultation is finished. */
+const QUEUE_HOME=roleHomes.M05;
+const QUEUE_API="/api/clinical/triage/consultation/queue";
+const finishText={
+ en:{back:"Back to the consultation queue",finish:"Finish consultation",finishTitle:"Finish this consultation?",
+  finishMessage:"The patient leaves your consultation queue. Notes, diagnoses and orders already saved stay on the chart; anything not saved is lost.",
+  finishConfirm:"Finish and return to the queue",finishing:"Finishing the consultation.",
+  finishGone:"This patient is no longer in your consultation queue: the consultation was already finished or the patient was removed.",
+  finishNotStarted:"The consultation has not been started from the queue, so it cannot be finished here. Start it from the queue first.",
+  finishRefused:"The consultation could not be confirmed as finished. Check the queue before trying again."},
+ fr:{back:"Retour à la file de consultation",finish:"Terminer la consultation",finishTitle:"Terminer cette consultation ?",
+  finishMessage:"Le patient quitte votre file de consultation. Les notes, diagnostics et prescriptions déjà enregistrés restent au dossier ; ce qui n’est pas enregistré est perdu.",
+  finishConfirm:"Terminer et revenir à la file",finishing:"Clôture de la consultation.",
+  finishGone:"Ce patient n’est plus dans votre file de consultation : la consultation était déjà terminée ou le patient a été retiré.",
+  finishNotStarted:"La consultation n’a pas été commencée depuis la file ; elle ne peut pas être terminée ici. Commencez-la d’abord depuis la file.",
+  finishRefused:"La fin de la consultation n’a pas pu être confirmée. Vérifiez la file avant de réessayer."}
+} as const;
 const text={
  en:{intro:"History, vitals, notes, diagnoses, orders and follow-up for one visit.",loading:"Opening the visit.",login:"Your session has ended. Sign in again to continue.",
   denied:"This visit is not in your care, or your role cannot open it. Choose another patient or ask the ward to assign you.",
-  unavailable:"The visit could not be opened. Check the connection and try again.",retry:"Try again",status:"Visit status"},
+  unavailable:"The visit could not be opened. Check the connection and try again.",retry:"Try again",status:"Visit status",documents:"Clinical documents"},
  fr:{intro:"Antécédents, constantes, notes, diagnostics, prescriptions et suivi pour une consultation.",loading:"Ouverture de la consultation.",login:"Votre session est terminée. Reconnectez-vous pour continuer.",
   denied:"Cette consultation n’est pas dans vos soins, ou votre rôle ne permet pas de l’ouvrir. Choisissez un autre patient ou demandez au service de vous l’affecter.",
-  unavailable:"La consultation n’a pas pu être ouverte. Vérifiez la connexion et réessayez.",retry:"Réessayer",status:"État de la consultation"}
+  unavailable:"La consultation n’a pas pu être ouverte. Vérifiez la connexion et réessayez.",retry:"Réessayer",status:"État de la consultation",documents:"Documents cliniques"}
 } as const;
 
 export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01"}){
- const [lang]=useShellLanguage(),t=text[lang];
+ const [lang]=useShellLanguage(),t=text[lang],sidebar=useSidebarRoutes();
  const [visit,setVisit]=useState<PatientVisit>({patient:"",encounter:""});
  const [seeded,setSeeded]=useState(false),[phase,setPhase]=useState<Phase>("idle"),[stage,setStage]=useState(""),[attempt,setAttempt]=useState(0);
  const [noVisits,setNoVisits]=useState(false),[visitListKey,setVisitListKey]=useState(0);
@@ -74,8 +98,47 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const onVisitsLoaded=useCallback((rows:unknown[],listed?:boolean)=>setNoVisits(listed===true&&rows.length===0),[]);
  const chartReady=phase==="ready"&&opened.current===visit.patient+"/"+visit.encounter;
  const sendNoteContext=useM05NavigationHandoff(chartReady?visit:null);
+ // Finishing from the chart: the queue ticket the patient came from is read again for its current revision, finished,
+ // and only a receipt for that ticket at the next revision counts; then the doctor is back on the queue, which reads itself again.
+ const f=finishText[lang];
+ const router=useRouter();
+ const who=usePatientIdentities(visit.patient?[visit.patient]:[]);
+ const patientName=patientLabel(who[visit.patient],lang);
+ const [confirmFinish,setConfirmFinish]=useState(false),[finish,setFinish]=useState<Finish>("idle");
+ const fromQueue=screen==="M05-S01"&&triage!==null&&triage.patient===visit.patient;
+ useEffect(()=>{setFinish("idle");setConfirmFinish(false);},[visit.patient,visit.encounter]);
+ const finishConsultation=useCallback(async()=>{
+  if(!triage||finish==="busy")return;
+  setFinish("busy");
+  const accept={Accept:"application/json"};
+  try{
+   const r=await fetch(QUEUE_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:accept});
+   const ticket=ticketToFinish(r.status===200?await r.json():null,triage.entry);
+   if(ticket.kind!=="ready"){setConfirmFinish(false);setFinish(ticket.kind==="gone"?"gone":ticket.kind==="not-started"?"not-started":"refused");return;}
+   const p=await fetch(QUEUE_API+"/"+ticket.entryId,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{...accept,"Content-Type":"application/json",...csrfHeader()},
+    body:JSON.stringify({action:"COMPLETE",expectedRevision:ticket.revision})});
+   const receipt=p.status===200?await p.json():null;
+   setConfirmFinish(false);
+   if(!finishConfirmed(ticket,receipt)){setFinish("refused");return;}
+   setFinish("idle");setTriage(null);
+   router.push(QUEUE_HOME);
+  }catch{setConfirmFinish(false);setFinish("refused");}
+ },[triage,finish,router]);
  return <section className={baseStyles.root+" "+workspace.root+" "+workspace.stack} lang={lang} data-real-screen-id={screen}>
-  <header className={workspace.stack}><h1>{screenLabel(screen,lang)}</h1><p className="form-note">{t.intro}</p></header>
+  <header className={workspace.stack}><h1>{screenLabel(screen,lang)}</h1><p className="form-note">{t.intro}</p>
+   {screen==="M05-S01"&&<div className={workspace.context}>
+    <Link href={QUEUE_HOME} className="button-secondary" prefetch={false}><ArrowLeft className="icon-md" aria-hidden="true"/>{f.back}</Link>
+    {fromQueue&&chartReady&&<button type="button" className="button-primary" aria-haspopup="dialog" disabled={finish==="busy"} onClick={()=>setConfirmFinish(true)}><CheckCheck className="icon-md" aria-hidden="true"/>{f.finish}</button>}
+   </div>}
+   <div aria-live="polite">
+    {finish==="busy"&&<StateMessage kind="loading" message={f.finishing}/>}
+    {finish==="gone"&&<StateMessage kind="unavailable" message={f.finishGone}/>}
+    {finish==="not-started"&&<StateMessage kind="unavailable" message={f.finishNotStarted}/>}
+    {finish==="refused"&&<StateMessage kind="error" message={f.finishRefused}/>}
+   </div>
+  </header>
+  <ConfirmDialog open={confirmFinish} lang={lang} title={f.finishTitle} message={f.finishMessage} patientName={patientName} confirmLabel={f.finishConfirm} busy={finish==="busy"}
+   onConfirm={()=>void finishConsultation()} onCancel={()=>setConfirmFinish(false)}/>
   {seeded&&<PatientContextBar idPrefix="cw" lang={lang} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{if(visit.patient!==next.patient){setTriage(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}
@@ -86,7 +149,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    {phase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} action={<button type="button" className="button-secondary" onClick={again}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
   </div>
   {chartReady&&<>
-   <p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/></p>
+   <p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/> {sidebar.includes(screenPath("M31-S04"))&&<PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="button-secondary"><FileText className="icon-md" aria-hidden="true"/>{t.documents}</PatientTaskLink>}</p>
    {stage==="PLANNED"&&<EncounterStatePanel embedded initialContext={visit} onCommandComplete={again}/>}
    <ConsultationOverview patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}
     triageEntryId={triage&&triage.patient===visit.patient?triage.entry:null}

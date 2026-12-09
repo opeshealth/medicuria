@@ -139,6 +139,7 @@ async function encounterFromM04(page, lang) {
   await signIn(page, "wardclerk");
   await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
+  await page.locator("[data-open-new-visit]").click();
   await page.locator("#wl-patient").selectOption(patient);
   const prov = awaitResponse(page, r => new URL(r.url()).pathname.endsWith("/provision") && r.request().method() === "POST");
   await page.getByRole("button", { name: lang === "fr" ? "Créer la consultation" : "Create encounter", exact: true }).click();

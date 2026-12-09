@@ -169,7 +169,8 @@ test("M03-S01 queue: auto-loads and refreshes, keeps server order, hides revisio
  for(const f of ["t.fStation","t.fUrgency","t.fLook","t.fReassess","t.fReady"])assert.ok(q.includes(f),f);
  assert.ok(q.includes("noteRef.current?.focus()"),"focus moves to the command result");
  const css=read("apps/web/app/workforce/clinical/triage-queue.module.css");
- assert.ok(/@media \(max-width:767px\)\{[^}]*\.table\{display:none\}[^}]*\.cards\{display:grid\}/.test(css)&&css.includes("min-height:var(--control-height)"),"cards and bedside controls on phones");
+ // Patients are always a list: one list-rows table on every screen size (stacked labelled rows on a phone), never cards.
+ assert.ok(q.includes('<table className="list-rows">')&&q.includes("data-label={t.patient}")&&!q.includes("q.cards")&&!css.includes(".cards{")&&css.includes("min-height:var(--control-height)"),"a patient list and bedside controls on phones");
 });
 
 test("disconnected synthetic display has no governed policy; clinical writes still require the real cell",async()=>{

@@ -10,7 +10,8 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {announceQueueChanged} from "../../lib/m19/queue-events";
 import {Check,CircleAlert,CircleCheck,ClipboardCheck,Eye,FileText,FlaskConical,PackageCheck,RotateCw,Send,Settings,TestTube,X} from "lucide-react";
-import {CheckField,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {DetailPanel} from "../ui/DetailPanel";
 import {uuidV4} from "../../lib/uuid";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -172,8 +173,8 @@ function Orders(){
   const id=s(order.orderId),next=NEXT_STEP[s(order.status)];
   return <>
    {order.status==="REQUESTED"&&<button type="button" className={css.secondary} disabled={busy} onClick={()=>void accept(order)}><Check aria-hidden="true"/>{t.accept}</button>}
-   {next&&<TaskLink screen={next.screen} context={{order:id}} icon={next.icon}>{t[next.label]}</TaskLink>}
-   <button type="button" className={css.quiet} aria-expanded={openId===id} onClick={()=>setOpenId(openId===id?"":id)}><Eye aria-hidden="true"/>{t.details}</button>
+   {next&&<TaskLink open screen={next.screen} context={{order:id}} icon={next.icon}>{t[next.label]}</TaskLink>}
+   <button type="button" className={css.quiet} aria-haspopup="dialog" onClick={()=>setOpenId(id)}><Eye aria-hidden="true"/>{t.details}</button>
    <RecordLink href={recordPath("labOrder",id)} label={DETAIL_TEXT[lang].openRecord}/>
   </>;
  };
@@ -182,7 +183,10 @@ function Orders(){
   {onlyPatient&&<div className={css.notice} role="status"><p>{t.onlyPatient} {onlyName}</p><button type="button" className={css.secondary} onClick={()=>setOnlyPatient("")}><X aria-hidden="true"/>{t.allPatients}</button></div>}
   {work.orderId?<PatientLabTask task={work} done={()=>void orders.load()}/>:<>
    <OrderList id="lab-orders" tabs={tabs} orders={orders} only={onlyPatient||undefined} action={action} onOpen={order=>{setOpenId("");void work.open(s(order.orderId));}}/>
-   {openId&&<OrderDetails key={openId} orderId={openId} close={()=>setOpenId("")} changed={()=>void orders.load()}/>}
+   {/* The order details open over the list, at the top of the screen, never below a long list (owner rule 2026-12-09). */}
+   <DetailPanel open={!!openId} onClose={()=>setOpenId("")} title={t.orderDetails} closeLabel={t.closeDetails}>
+    {openId&&<OrderDetails key={openId} orderId={openId} close={()=>setOpenId("")} changed={()=>void orders.load()}/>}
+   </DetailPanel>
   </>}
  </>;
 }
@@ -204,7 +208,7 @@ function OrderDetails({orderId,close,changed}:{orderId:string;close:()=>void;cha
   if(await post("orders/"+orderId+"/cancel",{reasonCode:code,...(Number.isSafeInteger(order.version)?{expectedVersion:order.version as number}:{})})){changed();close();}
  };
  const specimens=rows(order?.specimens);
- return <Panel title={t.orderDetails} action={<button type="button" className={css.quiet} onClick={close}><X aria-hidden="true"/>{t.closeDetails}</button>}>
+ return <>
   {!order?<ListState failed={failed} reload={()=>void load()}/>:<>
    <LabPatient patientId={order.patientId} detail={testNames(order.tests)} place={stateLabel(order.priority,lang)}/>
    <dl className={css.facts}>
@@ -226,7 +230,7 @@ function OrderDetails({orderId,close,changed}:{orderId:string;close:()=>void;cha
     </FormSection>
    </form>}
   </>}
- </Panel>;
+ </>;
 }
 
 function Request(){

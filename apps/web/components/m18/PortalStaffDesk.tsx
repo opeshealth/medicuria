@@ -15,6 +15,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {api as schedulingApi} from "../../lib/scheduling/client";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {Badge,Button,ConfirmDialog,Field,FormError,FormSection,Panel,StateMessage,TabList,TabPanel,WorklistTable,type Column,type Tone} from "../dashboards/kit";
+import {DetailPanel} from "../ui/DetailPanel";
 import styles from "./m18.module.css";
 
 type Lang="en"|"fr";
@@ -70,7 +71,7 @@ const D={
   settingsEmpty:"Nothing is set up in this list yet.",entry:"Entry",entryState:"In use",addEntry:"Add an entry",entryLabel:"Entry, in a few words",
   entryHint:"For example: parent. It is saved as a short code.",add:"Add",turnOff:"Turn off",turnOn:"Turn on",inUse:"In use",off:"Off",
   needEntry:"Give the entry in 2 to 64 letters or numbers.",list:"List",
-  selected:"Selected",none:"Open an item from the list first.",
+  selected:"Selected",
   codes:{independent_checker_required:"A different member of staff must do this step.",stale_version:"Someone changed this record a moment ago. Refresh and try again.",
    invalid_transition:"This record is no longer waiting for this step.",thread_closed:"This conversation is closed.",permission_denied:"Your role does not allow this action.",
    idempotency_collision:"This request was already sent with other values. Refresh and try again.",
@@ -117,7 +118,7 @@ const D={
   settingsEmpty:"Rien n’est encore configuré dans cette liste.",entry:"Entrée",entryState:"Utilisée",addEntry:"Ajouter une entrée",entryLabel:"Entrée, en quelques mots",
   entryHint:"Par exemple : parent. Elle est enregistrée sous forme de code court.",add:"Ajouter",turnOff:"Désactiver",turnOn:"Activer",inUse:"Utilisée",off:"Désactivée",
   needEntry:"Indiquez l’entrée en 2 à 64 lettres ou chiffres.",list:"Liste",
-  selected:"Sélection",none:"Ouvrez d’abord un élément de la liste.",
+  selected:"Sélection",
   codes:{independent_checker_required:"Un autre membre du personnel doit faire cette étape.",stale_version:"Quelqu’un vient de modifier cet élément. Actualisez et réessayez.",
    invalid_transition:"Cet élément n’attend plus cette étape.",thread_closed:"Cette conversation est fermée.",permission_denied:"Votre rôle ne permet pas cette action.",
    idempotency_collision:"Cette demande a déjà été envoyée avec d’autres valeurs. Actualisez et réessayez.",
@@ -174,7 +175,11 @@ function ListState({phase,t,lang,onRetry}:{phase:Phase;t:Words;lang:Lang;onRetry
 }
 
 type Shared={lang:Lang;t:Words;busy:boolean;setBusy:(b:boolean)=>void;offline:boolean;
- say:(text:string,good:boolean)=>void};
+ say:(text:string,good:boolean)=>void;notice?:{text:string;good:boolean}|null};
+/** The page's last result, repeated inside an open record so a refusal is seen without closing it. */
+function PanelNotice({notice}:{notice?:{text:string;good:boolean}|null}){
+ return notice?<p role={notice.good?"status":"alert"} className={styles.banner} data-tone={notice.good?"good":"danger"}>{notice.text}</p>:null;
+}
 
 /** Runs one command; reports the refusal in plain words. Returns the new state on success. */
 async function command(s:Shared,route:string,body:object,key:string):Promise<string|null>{
@@ -226,7 +231,7 @@ function MessagesDesk(s:Shared){
   {key:"team",label:t.team,render:r=>stateLabel(r.team_code,lang)},
   {key:"last",label:t.lastMessage,render:r=>when(r.last_message_at)},
   {key:"status",label:t.status,render:r=><Badge tone={r.status==="OPEN"?"info":undefined}>{stateLabel(r.status,lang)}</Badge>},
-  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={open?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)+", "+r.subject_line} onClick={()=>{setBody("");setError("");intent.done();void load(r.id);}}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+name(r.subject_ref)+", "+r.subject_line} onClick={()=>{setBody("");setError("");intent.done();void load(r.id);}}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const send=async()=>{
   if(!open)return;
@@ -239,6 +244,7 @@ function MessagesDesk(s:Shared){
  return <>
   <Panel title={t.threads} action={<Button icon={RefreshCw} onClick={()=>void list.reload()} disabled={s.busy}>{t.refresh}</Button>}>
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
+   <FormError message={openFail||null}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.threadsEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-threads"/>
     <TabPanel idPrefix="m18-threads" tabKey={view} active>
@@ -246,9 +252,10 @@ function MessagesDesk(s:Shared){
     </TabPanel>
    </div>)}
   </Panel>
-  <Panel title={t.conversation+(open?": "+name(open.subjectRef)+" — "+open.subjectLine:"")}>
-   <FormError message={openFail||null}/>
-   {!open?<StateMessage kind="empty" message={t.none}/>:<div className="form-stack">
+  {/* The conversation opens in front of the list, not below it. */}
+  <DetailPanel open={open!==null} onClose={()=>{setOpen(null);setBody("");intent.done();}} title={t.conversation+(open?": "+name(open.subjectRef)+" — "+open.subjectLine:"")} closeLabel={t.close} wide>
+   <PanelNotice notice={s.notice}/>
+   {open&&<div className="form-stack">
     <ol className={styles.messages} aria-label={t.conversation}>
      {open.messages.map(m=><li key={m.id} className={styles.message} data-from={m.senderKind==="STAFF"?"team":"patient"}>
       <p className={styles.messageMeta}><strong>{m.senderKind==="STAFF"?t.fromTeam:t.fromPatient}</strong> · {when(m.createdAt)}</p>
@@ -267,7 +274,7 @@ function MessagesDesk(s:Shared){
       </div>
      </form>}
    </div>}
-  </Panel>
+  </DetailPanel>
  </>;
 }
 
@@ -314,7 +321,7 @@ function BookingsDesk(s:Shared){
   {key:"window",label:t.window,render:r=>when(r.window_start)+" – "+when(r.window_end)},
   {key:"status",label:t.status,render:r=><Badge tone={tone(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"received",label:t.received,render:r=>when(r.created_at)},
-  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const after=async(ok:string|null)=>{if(ok){confirmIntent.done();declineIntent.done();setSelected(null);await list.reload(true);}};
  const confirm=async()=>{
@@ -342,8 +349,9 @@ function BookingsDesk(s:Shared){
     </TabPanel>
    </div>)}
   </Panel>
-  <Panel title={t.selected+(selected?": "+name(selected.subject_ref)+" — "+stateLabel(selected.service_code,lang):"")}>
-   {!selected?<StateMessage kind="empty" message={t.none}/>:selected.status!=="REQUESTED"?
+  <DetailPanel open={selected!==null} onClose={()=>setSelected(null)} title={t.selected+(selected?": "+name(selected.subject_ref)+" — "+stateLabel(selected.service_code,lang):"")} closeLabel={t.close}>
+   <PanelNotice notice={s.notice}/>
+   {!selected?null:selected.status!=="REQUESTED"?
     <p>{stateLabel(selected.status,lang)}{selected.starts_at?" · "+when(selected.starts_at):""}{selected.decline_reason?" · "+t.reason+": "+stateLabel(selected.decline_reason,lang):""}</p>:
     <div className="form-stack">
      <FormError message={error||null}/>
@@ -364,7 +372,7 @@ function BookingsDesk(s:Shared){
       <div className="form-actions"><Button variant="danger" icon={CalendarX} disabled={s.busy||s.offline} onClick={askDecline}>{t.decline}</Button></div>
      </FormSection>
     </div>}
-  </Panel>
+  </DetailPanel>
   <ConfirmDialog open={confirmDecline&&Boolean(selected)} lang={lang} tone="danger" busy={s.busy} title={t.decline}
    patientName={selected?name(selected.subject_ref):undefined} message={t.declineMessage} confirmLabel={t.decline}
    onCancel={()=>setConfirmDecline(false)} onConfirm={()=>void decline()}/>
@@ -394,7 +402,7 @@ function ReleasesDesk(s:Shared){
   {key:"resource",label:t.resource,render:r=>r.resource_ref},
   {key:"status",label:t.status,render:r=><Badge tone={tone(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"requested",label:t.requested,render:r=>when(r.created_at)},
-  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const after=async(ok:string|null)=>{if(ok){approveIntent.done();withdrawIntent.done();setSelected(null);await list.reload(true);}};
  const approve=async()=>{
@@ -419,8 +427,9 @@ function ReleasesDesk(s:Shared){
     </TabPanel>
    </div>)}
   </Panel>
-  <Panel title={t.selected+(selected?": "+name(selected.subject_ref):"")}>
-   {!selected?<StateMessage kind="empty" message={t.none}/>:<div className="form-stack">
+  <DetailPanel open={selected!==null} onClose={()=>setSelected(null)} title={t.selected+(selected?": "+name(selected.subject_ref):"")} closeLabel={t.close}>
+   <PanelNotice notice={s.notice}/>
+   {selected&&<div className="form-stack">
     <p>{t.resource}: {selected.resource_ref} · <Badge tone={tone(selected.status)}>{stateLabel(selected.status,lang)}</Badge></p>
     <FormError message={error||null}/>
     <div className="form-actions"><Button variant="primary" icon={ShieldCheck} busy={s.busy} disabled={s.offline||selected.status!=="PENDING"} onClick={()=>void approve()}>{t.approve}</Button></div>
@@ -429,7 +438,7 @@ function ReleasesDesk(s:Shared){
      <div className="form-actions"><Button variant="danger" icon={Undo2} disabled={s.busy||s.offline||selected.status==="WITHDRAWN"} onClick={askWithdraw}>{t.withdraw}</Button></div>
     </FormSection>
    </div>}
-  </Panel>
+  </DetailPanel>
   <ConfirmDialog open={confirmWithdraw&&Boolean(selected)} lang={lang} tone="danger" busy={s.busy} title={t.withdraw}
    patientName={selected?name(selected.subject_ref):undefined} message={t.withdrawMessage} confirmLabel={t.withdraw}
    onCancel={()=>setConfirmWithdraw(false)} onConfirm={()=>void withdraw()}/>
@@ -460,7 +469,7 @@ function CorrectionsDesk(s:Shared){
   {key:"item",label:t.item,render:r=>r.target_ref},
   {key:"status",label:t.status,render:r=><Badge tone={tone(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"received",label:t.received,render:r=>when(r.created_at)},
-  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const ask=(accept:boolean)=>{if(!CODE.test(toCode(outcome))){setError(t.needReason);return;}setError("");setPending(accept);};
  const resolve=async()=>{
@@ -482,8 +491,9 @@ function CorrectionsDesk(s:Shared){
     </TabPanel>
    </div>)}
   </Panel>
-  <Panel title={t.selected+(selected?": "+name(selected.subject_ref):"")}>
-   {!selected?<StateMessage kind="empty" message={t.none}/>:<div className="form-stack">
+  <DetailPanel open={selected!==null} onClose={()=>setSelected(null)} title={t.selected+(selected?": "+name(selected.subject_ref):"")} closeLabel={t.close}>
+   <PanelNotice notice={s.notice}/>
+   {selected&&<div className="form-stack">
     <p>{t.item}: {selected.target_ref} · <Badge tone={tone(selected.status)}>{stateLabel(selected.status,lang)}</Badge></p>
     <FormSection legend={t.statement}>
      <p className={styles.messageBody}>{selected.statement_text||t.noStatement+(selected.statement_ref?" ("+selected.statement_ref+")":"")}</p>
@@ -497,7 +507,7 @@ function CorrectionsDesk(s:Shared){
       </div>
      </FormSection>}
    </div>}
-  </Panel>
+  </DetailPanel>
   <ConfirmDialog open={pending!==null&&Boolean(selected)} lang={lang} tone={pending?"primary":"danger"} busy={s.busy}
    title={pending?t.accept:t.reject} patientName={selected?name(selected.subject_ref):undefined} message={t.resolveMessage}
    confirmLabel={pending?t.accept:t.reject} onCancel={()=>setPending(null)} onConfirm={()=>void resolve()}/>
@@ -533,7 +543,7 @@ function AccountsDesk(s:Shared){
   {key:"patient",label:t.patient,render:r=><strong>{name(r.subject_ref)}</strong>},
   {key:"status",label:t.status,render:r=><Badge tone={accountTone(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"opened",label:t.opened,render:r=>when(r.created_at)},
-  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const after=async(ok:string|null)=>{if(ok){stepIntent.done();setAsk(null);await list.reload(true);}};
  const invite=async()=>{
@@ -579,8 +589,9 @@ function AccountsDesk(s:Shared){
     </TabPanel>
    </div>)}
   </Panel>
-  <Panel title={t.selected+(selected?": "+name(selected.subject_ref):"")}>
-   {!selected?<StateMessage kind="empty" message={t.none}/>:<div className="form-stack">
+  <DetailPanel open={selected!==null} onClose={()=>setSelected(null)} title={t.selected+(selected?": "+name(selected.subject_ref):"")} closeLabel={t.close}>
+   <PanelNotice notice={s.notice}/>
+   {selected&&<div className="form-stack">
     <p><Badge tone={accountTone(st)}>{stateLabel(st,lang)}</Badge>
      {st==="SUSPENDED"&&selected.suspend_reason?" · "+t.suspendedFor+": "+stateLabel(selected.suspend_reason,lang):""}
      {st==="CLOSED"&&selected.close_reason?" · "+t.closedFor+": "+stateLabel(selected.close_reason,lang):""}</p>
@@ -599,7 +610,7 @@ function AccountsDesk(s:Shared){
      </div>
     </FormSection>}
    </div>}
-  </Panel>
+  </DetailPanel>
   <Panel title={t.invite}>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void invite();}}>
     <p className="text-helper">{t.inviteNote}</p>
@@ -667,9 +678,9 @@ function SettingsDesk(s:Shared){
 }
 
 /** One care-team section of the portal. The parent owns language, offline state and the result banner. */
-export function PortalStaffDesk({section,lang,offline,busy,setBusy,say}:{section:DeskSection;lang:Lang;offline:boolean;busy:boolean;
- setBusy:(b:boolean)=>void;say:(text:string,good:boolean)=>void}){
- const s:Shared={lang,t:D[lang],busy,setBusy,offline,say};
+export function PortalStaffDesk({section,lang,offline,busy,setBusy,say,notice}:{section:DeskSection;lang:Lang;offline:boolean;busy:boolean;
+ setBusy:(b:boolean)=>void;say:(text:string,good:boolean)=>void;notice?:{text:string;good:boolean}|null}){
+ const s:Shared={lang,t:D[lang],busy,setBusy,offline,say,notice};
  if(section==="ACCOUNTS")return <AccountsDesk {...s}/>;
  if(section==="SETTINGS")return <SettingsDesk {...s}/>;
  if(section==="MESSAGES")return <MessagesDesk {...s}/>;

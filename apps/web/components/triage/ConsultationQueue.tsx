@@ -3,6 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {clinicalWorkspaceSessionBoundary,CLINICAL_WORKSPACE_ROUTE,handoffQueueWorkspace} from "../../lib/m05/clinical-workspace-entry";
 import {QueueTriageRecord} from "./QueueTriageRecord";
+import {DetailPanel} from "../ui/DetailPanel";
 import {queueRowFacts} from "../../lib/consultation/patient-summary.mjs";
 import {Check,CircleAlert,ClipboardList,Clock,CreditCard,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,UserX,X} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -28,14 +29,14 @@ const TEXT={
   emergency:"Emergency",unranked:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",waiting:"min waiting",SCAN:"Checked in by QR",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
   WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",call:"Call",recall:"Call again",noAnswer:"No answer",start:"Start consultation",resume:"Resume chart",complete:"Finish",remove:"Remove",reason:"Reason for removing",confirm:"Confirm removal",cancel:"Cancel",
   refused:"The action could not be confirmed. Check the updated queue before trying again.",
-  view:"Triage",hide:"Hide triage",handoffFailed:"The chart could not be opened for this session. Refresh the queue and try again."},
+  view:"Triage",handoffFailed:"The chart could not be opened for this session. Refresh the queue and try again."},
  fr:{title:"File de consultation",retry:"Réessayer",updated:"Mis à jour à",loading:"Chargement de la file…",failed:"La file de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La dernière actualisation a échoué ; cette liste peut être périmée.",
   noPoint:"Vous n'êtes affecté à aucun point de consultation. Contactez l'administrateur.",empty:"Aucun patient n'attend à vos points de consultation.",stageEmpty:"Aucun patient dans cette étape.",hidden:"Patients en attente hors de votre secteur de soins, non affichés",truncated:"La liste est longue ; tous les patients ne sont pas affichés.",
   tabAll:"Tous",tabEmergency:"Urgence",tabWaiting:"En attente",tabCalled:"Appelés",tabActive:"En consultation",tabsLabel:"Étapes de la file",
   emergency:"Urgence",unranked:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",waiting:"min d'attente",SCAN:"Arrivée par code QR",TRIAGE:"Orienté par le triage",REGISTRATION:"Depuis l'accueil",
   WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",call:"Appeler",recall:"Rappeler",noAnswer:"Sans réponse",start:"Commencer la consultation",resume:"Reprendre le dossier",complete:"Terminer",remove:"Retirer",reason:"Motif du retrait",confirm:"Confirmer le retrait",cancel:"Annuler",
   refused:"L’action n’a pas pu être confirmée. Vérifiez la file actualisée avant de réessayer.",
-  view:"Triage",hide:"Masquer le triage",handoffFailed:"Le dossier n’a pas pu être ouvert pour cette session. Actualisez la file et réessayez."}
+  view:"Triage",handoffFailed:"Le dossier n’a pas pu être ouvert pour cette session. Actualisez la file et réessayez."}
 } as const;
 const CLEARED=["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"];
 const BASE="/api/clinical/triage/consultation/queue";
@@ -148,12 +149,15 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
        {e.state==="IN_CONSULTATION"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"COMPLETE")}><Check aria-hidden="true"/>{t.complete}</button>}
        {e.state==="WAITING"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/>{t.start}</button>}
        {e.state==="CALLED"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"NO_ANSWER")}><PhoneMissed aria-hidden="true"/>{t.noAnswer}</button>}
-       <button type="button" className={styles.secondary} aria-expanded={viewing===e.entryId} onClick={()=>setViewing(viewing===e.entryId?"":e.entryId)}><ClipboardList aria-hidden="true"/>{viewing===e.entryId?t.hide:t.view}</button>
+       <button type="button" className={styles.secondary} aria-haspopup="dialog" aria-label={t.view+": "+patientLabel(who[e.patientId],lang)} onClick={()=>setViewing(e.entryId)}><ClipboardList aria-hidden="true"/>{t.view}</button>
        <button type="button" className={styles.secondary} disabled={busy} onClick={()=>{setRemoving(e.entryId);setReason("");}}><UserX aria-hidden="true"/>{t.remove}</button>
       </div>}
-     {viewing===e.entryId&&<QueueTriageRecord entryId={e.entryId} lang={lang}/>}
     </li>;})}</ol>
   </>}
+  {(()=>{const v=entries.find(e=>e.entryId===viewing);
+   return <DetailPanel open={Boolean(v)} onClose={()=>setViewing("")} title={v?t.view+" · "+patientLabel(who[v.patientId],lang):t.view} closeLabel={lang==="fr"?"Fermer":"Close"}>
+    {v&&<QueueTriageRecord entryId={v.entryId} lang={lang}/>}
+   </DetailPanel>;})()}
  </section>;
 }
 export default ConsultationQueue;

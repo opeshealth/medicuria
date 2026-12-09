@@ -1,7 +1,7 @@
 "use client";
 import {announceQueueChanged} from "../../lib/m19/queue-events";
 import {clientIntents,requestIntent} from "../../lib/uuid";
-import {AlertTriangle,Check,Printer,Save,Search,Send,ShieldCheck,Undo2,Wallet} from "lucide-react";
+import {AlertTriangle,Check,ClipboardPen,Printer,Save,Search,Send,ShieldCheck,Undo2,Wallet} from "lucide-react";
 import {dischargeSummaryPrintPath} from "../../lib/print-bound/source-links";
 import Link from "next/link";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -18,6 +18,7 @@ import {bff,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
+import {DetailPanel} from "../ui/DetailPanel";
 import {useCurrencyName} from "../../lib/m19/currency-name";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent:number;longestStayHours:number;averageStayHours:number};
@@ -34,7 +35,7 @@ const dict={
   encounters:"Encounters",mean:"Mean",median:"Median",min:"Min",max:"Max",none:"No closed encounter in the window.",
   note:"Counts cover the beds of your hospital only. No patient is named.",
   signin:"Hospital sign-in required.",forbidden:"Your role cannot access these figures.",unavailable:"The figures could not be loaded.",
-  disposition:"Outcome and admission consent",outcome:"Outcome",reason:"Reason (3 to 500 characters)",pending:"Outcomes waiting for confirmation",noPending:"No outcome is waiting for confirmation.",review:"Review",yours:"Your proposal: another person must confirm it.",proposedAt:"Proposed",patient:"Patient",action:"Action",more:"Only the 100 oldest proposals are shown.",consentTitle:"Admission consent evidence",lastConsent:"Latest consent evidence",noConsent:"No consent evidence recorded for this encounter.",consentUnread:"Consent evidence could not be read.",needStay:"Choose the patient and the stay.",needReason:"Enter a reason of at least 3 characters.",needEvidence:"Enter the consent record reference.",GRANTED:"Granted",REFUSED:"Refused",WITHDRAWN:"Withdrawn",PATIENT:"Patient",LEGAL_REPRESENTATIVE:"Legal representative",propose:"Propose outcome",
+  disposition:"Outcome and admission consent",recordOutcome:"Record an outcome",outcome:"Outcome",reason:"Reason (3 to 500 characters)",pending:"Outcomes waiting for confirmation",noPending:"No outcome is waiting for confirmation.",review:"Review",yours:"Your proposal: another person must confirm it.",proposedAt:"Proposed",patient:"Patient",action:"Action",more:"Only the 100 oldest proposals are shown.",consentTitle:"Admission consent evidence",lastConsent:"Latest consent evidence",noConsent:"No consent evidence recorded for this encounter.",consentUnread:"Consent evidence could not be read.",needStay:"Choose the patient and the stay.",needReason:"Enter a reason of at least 3 characters.",needEvidence:"Enter the consent record reference.",GRANTED:"Granted",REFUSED:"Refused",WITHDRAWN:"Withdrawn",PATIENT:"Patient",LEGAL_REPRESENTATIVE:"Legal representative",propose:"Propose outcome",
   confirm:"Confirm outcome",withdraw:"Withdraw proposal",
   makerChecker:"An outcome is proposed by one person and confirmed by a different person; a death needs its own confirmation right. Confirmation ends the bed stay.",
   consentDecision:"Consent decision",consentBasis:"Consent basis",evidence:"Consent record reference",recordConsent:"Record consent evidence",
@@ -45,7 +46,7 @@ const dict={
   encounters:"Séjours",mean:"Moyenne",median:"Médiane",min:"Min",max:"Max",none:"Aucun séjour clos dans la fenêtre.",
   note:"Les chiffres portent uniquement sur les lits de votre hôpital. Aucun patient n'est nommé.",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas de voir ces chiffres.",unavailable:"Les chiffres n'ont pas pu être chargés.",
-  disposition:"Issue du séjour et consentement à l'admission",outcome:"Issue",reason:"Motif (3 à 500 caractères)",pending:"Issues en attente de confirmation",noPending:"Aucune issue n'attend de confirmation.",review:"Examiner",yours:"Votre proposition : une autre personne doit la confirmer.",proposedAt:"Proposée",patient:"Patient",action:"Action",more:"Seules les 100 propositions les plus anciennes sont affichées.",consentTitle:"Preuve de consentement à l'admission",lastConsent:"Dernière preuve de consentement",noConsent:"Aucune preuve de consentement enregistrée pour ce séjour.",consentUnread:"La preuve de consentement n'a pas pu être lue.",needStay:"Choisissez le patient et le séjour.",needReason:"Saisissez un motif d'au moins 3 caractères.",needEvidence:"Saisissez la référence du dossier de consentement.",GRANTED:"Accordé",REFUSED:"Refusé",WITHDRAWN:"Retiré",PATIENT:"Patient",LEGAL_REPRESENTATIVE:"Représentant légal",propose:"Proposer l'issue",
+  disposition:"Issue du séjour et consentement à l'admission",recordOutcome:"Enregistrer une issue",outcome:"Issue",reason:"Motif (3 à 500 caractères)",pending:"Issues en attente de confirmation",noPending:"Aucune issue n'attend de confirmation.",review:"Examiner",yours:"Votre proposition : une autre personne doit la confirmer.",proposedAt:"Proposée",patient:"Patient",action:"Action",more:"Seules les 100 propositions les plus anciennes sont affichées.",consentTitle:"Preuve de consentement à l'admission",lastConsent:"Dernière preuve de consentement",noConsent:"Aucune preuve de consentement enregistrée pour ce séjour.",consentUnread:"La preuve de consentement n'a pas pu être lue.",needStay:"Choisissez le patient et le séjour.",needReason:"Saisissez un motif d'au moins 3 caractères.",needEvidence:"Saisissez la référence du dossier de consentement.",GRANTED:"Accordé",REFUSED:"Refusé",WITHDRAWN:"Retiré",PATIENT:"Patient",LEGAL_REPRESENTATIVE:"Représentant légal",propose:"Proposer l'issue",
   confirm:"Confirmer l'issue",withdraw:"Retirer la proposition",
   makerChecker:"Une issue est proposée par une personne et confirmée par une autre ; un décès exige un droit de confirmation distinct. La confirmation met fin au séjour en lit.",
   consentDecision:"Décision de consentement",consentBasis:"Fondement du consentement",evidence:"Référence du dossier de consentement",recordConsent:"Enregistrer la preuve de consentement",
@@ -128,6 +129,8 @@ export function DispositionPanel({lang}:{lang:Locale}){
  const [clearanceBlockedOutcome,setClearanceBlockedOutcome]=useState<string | null>(null);
  const [pending,setPending]=useState<{items:Pending[];truncated:boolean}|null>(null),[failed,setFailed]=useState<ReadFailure|null>(null),[reading,setReading]=useState(true);
  const [consentNow,setConsentNow]=useState("");
+ // The outcome and consent forms open in the detail panel, from a pending row ("Review") or from "Record an outcome", never under the list.
+ const [formOpen,setFormOpen]=useState(false);
  const who=usePatientIdentities([...(pending?.items??[]).map(x=>x.patientId),...(uuid.test(f.patient)?[f.patient]:[])]);
  const {ask,dialog}=useConfirmDialog(lang);
  /** Proposing or confirming how a stay ended names the patient and the outcome first. */
@@ -187,15 +190,18 @@ export function DispositionPanel({lang}:{lang:Locale}){
   if(consentWhy){setNotice(consentWhy);return;}
   if(await run("consent/"+f.encounter.toLowerCase(),{patientId:f.patient.toLowerCase(),decision:f.decision,basis:f.basis,evidenceRef:f.evidence.trim()}))await readConsent(f.encounter);
  };
- return <div className={styles.panel}><h2>{t.disposition}</h2>
+ return <div className={styles.panel}><div className={styles.head}><h2>{t.disposition}</h2>
+  <button type="button" className="button-secondary" data-open-outcome="" aria-haspopup="dialog" onClick={()=>setFormOpen(true)}><ClipboardPen aria-hidden="true"/>{t.recordOutcome}</button></div>
   <p className={styles.warning} role="note">{t.makerChecker}</p>
   <h3>{t.pending}</h3>
-  {!pending?<UnreadList failure={failed} reading={reading}/>:!pending.items.length?<p role="status">{t.noPending}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-   <thead><tr><th>{t.patient}</th><th>{t.outcome}</th><th>{t.reason}</th><th>{t.proposedAt}</th><th>{t.action}</th></tr></thead>
-   <tbody>{pending.items.map(p=><tr key={p.outcomeId}><td>{patientLabel(who[p.patientId],lang)}</td><td>{stateLabel(p.outcome,lang)}</td><td>{p.reason}</td><td>{showTime(p.proposedAt)}{p.ownProposal&&<><br/><small>{t.yours}</small></>}</td>
-    <td><button className={act.secondary+" button"} type="button" aria-pressed={f.encounter===p.encounterId} disabled={busy} onClick={()=>setF(s=>({...s,patient:p.patientId,encounter:p.encounterId}))}><Search aria-hidden="true"/>{t.review}</button></td></tr>)}</tbody></table></div>}
+  {!pending?<UnreadList failure={failed} reading={reading}/>:!pending.items.length?<p role="status">{t.noPending}</p>:<div className="list-rows-wrap"><table className="list-rows">
+   <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.outcome}</th><th scope="col">{t.reason}</th><th scope="col">{t.proposedAt}</th><th scope="col">{t.action}</th></tr></thead>
+   <tbody>{pending.items.map(p=><tr key={p.outcomeId} data-handed={f.encounter===p.encounterId||undefined}><td data-label={t.patient} data-primary="">{patientLabel(who[p.patientId],lang)}</td><td data-label={t.outcome}>{stateLabel(p.outcome,lang)}</td><td data-label={t.reason}>{p.reason}</td><td data-label={t.proposedAt} data-time="">{showTime(p.proposedAt)}{p.ownProposal&&<><br/><small>{t.yours}</small></>}</td>
+    <td data-action=""><button className="button-open" type="button" aria-pressed={f.encounter===p.encounterId} aria-label={t.review+": "+patientLabel(who[p.patientId],lang)} disabled={busy} aria-haspopup="dialog" onClick={()=>{setF(s=>({...s,patient:p.patientId,encounter:p.encounterId}));setFormOpen(true);}}><Search aria-hidden="true"/>{t.review}</button></td></tr>)}</tbody></table></div>}
   {pending?.truncated&&<p role="note">{t.more}</p>}
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  <DetailPanel open={formOpen} onClose={()=>setFormOpen(false)} title={uuid.test(f.patient)?t.disposition+" · "+patientLabel(who[f.patient],lang):t.disposition} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+  {notice&&<p className={styles.notice} role="status">{notice}</p>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void propose();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.disposition} columns={2}>
@@ -237,6 +243,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
    <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(consentWhy)} aria-describedby={consentWhy?"dp-consent-why":undefined}><Save aria-hidden="true"/>{t.recordConsent}</button></div>
    {consentWhy&&<small id="dp-consent-why">{consentWhy}</small>}
   </form>
+  </DetailPanel>
   {dialog}
  </div>;
 }

@@ -75,6 +75,7 @@ import {TemplatePreview} from "../../../../components/m31/TemplatePreview";
 import {DocumentArchive} from "../../../../components/m31/DocumentArchive";
 import {DocumentContentPanel} from "../../../../components/m31/DocumentContentPanel";
 import {DocumentSigningPanel} from "../../../../components/m31/DocumentSigningPanel";
+import ClinicalDocuments from "../../../../components/clinical-documents/ClinicalDocuments";
 import {M29Hierarchy} from "../../../../components/m29/M29Hierarchy";
 import {M29ImpactScreen} from "../../../../components/m29/M29Impact";
 import {PrivacyWorkbench,type Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
@@ -286,9 +287,11 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
    moduleId={operationsModule.id} screenId={opsScreen.id}
    name={opsScreen.name} nameFr={opsScreen.nameFr}
    action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}>{operationsModule.id==="M25"&&<TransportBoardPanel screenId={opsScreen.id}/>}</OperationsWorkbench>;
-  // M31-S04: the shared workbench creates the document; this panel stores the content that is later signed and printed.
+  // M31-S04: first the patient's clinical documents (notes of every visit, read from clinical-core); M31 document records carry no
+  // patient, so the record workbench alone never showed a clinician any document. The workbench and content panel stay for document staff.
   if(screenId==="M31-S04")return <TabbedScreenStack tabs={[
-   {id:"records",labelEn:"Documents",labelFr:"Documents",content:workbench},
+   {id:"patient",labelEn:"Patient documents",labelFr:"Documents du patient",content:<ClinicalDocuments/>},
+   {id:"records",labelEn:"Document records",labelFr:"Registre des documents",content:workbench},
    {id:"content",labelEn:"Document content",labelFr:"Contenu du document",content:<DocumentContentPanel/>},
   ]}/>;
   // M31-S05: the workbench keeps the record and its evidence; signing and amending use the stored document only.

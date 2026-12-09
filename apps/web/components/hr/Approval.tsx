@@ -8,6 +8,7 @@ import {call,newKey,showMoney,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
 import type {Key} from "../../lib/hr/i18n";
+import {DetailPanel} from "../ui/DetailPanel";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
 const STATUSES=["SUBMITTED","APPROVED","RECONCILED","CALCULATED","REJECTED","REVERSED"] as const;
@@ -43,7 +44,8 @@ function Inner(){
  const why=(allowed:string[]):string|null=>!r?t("disabled.select"):allowed.includes(r.status)?null:t("disabled.status",{status:enumLabel(lang,"run",r.status)});
  const confReason=!conf?null:conf.fail?(conf.reason.trim()?null:t("err.reason_required")):!/^[A-Za-z0-9._:/-]{6,120}$/.test(conf.ref)||!validMoney(conf.amount)||!/^[A-Z]{3}$/.test(conf.currency)||!conf.at?t("disabled.input"):null;
 
- return <div className={styles.cols}>
+ return <>
+ <div className={styles.cols}>
   <section className={styles.panel} aria-label={t("pa.runs")}>
    <h2>{t("pa.runs")}</h2>
    <TabList idPrefix="pa-status" label={t("common.status")} active={status} onChange={x=>{setStatus(x);setPage(0);}}
@@ -55,7 +57,7 @@ function Inner(){
     {runs.data&&runs.data.items.length===0&&runs.phase!=="failed"&&<Empty/>}
     {runs.data&&runs.data.items.length>0&&runs.phase!=="failed"&&<>
      <ul className={styles.list}>{runs.data.items.map((x:any)=><li key={x.id}>
-      <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setFailure(null);setMode(null);setConf(null);setExported(null);}}>
+      <button type="button" className={styles.row} aria-haspopup="dialog" onClick={()=>{setSel(x.id);setFailure(null);setMode(null);setConf(null);setExported(null);}}>
        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"run",x.status)}</Badge> <strong>{x.employerCode} · {x.countryCode}</strong> {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)} · {t("pp.runNo",{n:x.runNo})}</span>
        <span className={styles.hint}>{t("pp.staffCount",{n:x.staffCount})} · {t("pp.totalNet")} {showMoney(x.totalNet,lang)} {String(x.currency).trim()}</span></button></li>)}</ul>
      <Pager page={runs.data.page} size={runs.data.size} total={runs.data.total} onPage={setPage}/></>}
@@ -63,11 +65,17 @@ function Inner(){
    </TabPanel>
   </section>
 
-  <div>
+  {!sel&&(failure||done)&&<div>
+   <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>
+   {done&&<Notice>{done}</Notice>}
+  </div>}
+ </div>
+ {/* The chosen run opens in front of the list, not below it. */}
+ <DetailPanel open={!!sel} onClose={()=>{setSel(null);setMode(null);setConf(null);setExported(null);}} title={r?t("pp.runNo",{n:r.runNo}):t("pa.runs")} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+  <div className={styles.cols}><div>
    <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>
    {done&&<Notice>{done}</Notice>}
    <section className={styles.panel} aria-label={t("pa.runs")} aria-live="polite">
-    {!sel&&<p>{t("pa.select")}</p>}
     {sel&&detail.phase==="loading"&&!r&&<Loading/>}
     {sel&&detail.phase==="failed"&&detail.failure&&<FailureView failure={detail.failure} onRetry={detail.reload}/>}
     {r&&<>
@@ -151,7 +159,8 @@ function Inner(){
      <ul className={styles.list}>{rec.data.lines.map((l:any)=><li key={l.staffId} className={styles.card}><span className={styles.mono}>{l.staffNumber}</span> {l.familyName} · {showMoney(l.expected,lang)} · <Badge tone={toneFor(l.state)}>{enumLabel(lang,"recon",l.state)}</Badge></li>)}</ul>
      <div className={styles.actions}><ActionButton need={M24.reconcile} icon={Scale} label={t("pa.reconcile")} confirmFor={runName} busy={busy} reason={why(["APPROVED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/reconcile`,{body:{expectedVersion:r.version}}),()=>{setDone(t("pa.reconcile"));})}/></div></>}
    </section>}
-  </div>
- </div>;
+  </div></div>
+ </DetailPanel>
+ </>;
 }
 export function Approval(){return <HrFrame screen="M24-S06" intro="pa.intro"><Inner/></HrFrame>;}

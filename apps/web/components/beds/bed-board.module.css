@@ -39,7 +39,7 @@
 .bayHeading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin:0 0 var(--space-2);padding-bottom:var(--space-1);border-bottom:1px solid var(--divider);font-size:.875rem;font-weight:700;color:var(--navy)}
 .bayCount{font-size:.75rem;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 
-.floorplanGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:var(--space-3);margin-top:var(--space-2)}
+.floorplanGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,275px),1fr));gap:var(--space-3);margin-top:var(--space-2)}
 .bedTile{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--border-strong);border-radius:var(--radius-card);background:var(--surface);align-content:start}
 .bedTile[data-kind="occupied"]{border-color:var(--info-fg);background:var(--info-bg-v3)}
 .bedTile[data-kind="free"]{border-color:var(--success-fg);background:var(--success-bg-v3)}
@@ -52,7 +52,7 @@
 .bedStateLabel{font-size:var(--type-helper);font-weight:700;color:var(--navy)}
 .bedStateLabel[data-kind="free"]{color:var(--success-fg)}
 .bedStateLabel[data-kind="out"]{color:var(--muted)}
-.bedOccupant{font-size:var(--type-body);font-weight:600;color:var(--text)}
+.bedOccupant{font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title);color:var(--text);overflow-wrap:anywhere}
 /* The occupant's name selects that bed and patient: a bedside tap target, not text. */
 .bedOccupantBtn{display:flex;align-items:center;width:100%;min-height:var(--control-height-bedside);padding:var(--space-1) var(--space-2);border:1px solid transparent;border-radius:var(--radius-control);background:none;font-family:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer}
 .bedOccupantBtn:hover{background:var(--surface-hover);text-decoration:underline}
@@ -135,11 +135,9 @@
 
 .roundsLogSection{display:grid;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--divider)}
 .roundsLogSection h4{margin:0;font-size:.9375rem;font-weight:700;color:var(--navy)}
-.roundsTableWrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-control)}
-.roundsTable{width:100%;border-collapse:collapse;font-size:.84rem}
-.roundsTable th,.roundsTable td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:start;vertical-align:top}
-.roundsTable thead th{background:var(--subtle);color:var(--navy);font-weight:700;white-space:nowrap}
-.roundsTable tr[data-escalated]{background:var(--danger-bg)}
+/* Round log rows use the shared row strips (globals.css .list-rows); an escalated round keeps its danger tint. */
+.roundEscalated.roundEscalated>td{background:var(--danger-bg);border-color:var(--danger-border)}
+@media(max-width:767px){.roundEscalated.roundEscalated{background:var(--danger-bg);border-color:var(--danger-border)}.roundEscalated.roundEscalated>td{background:none}}
 .tabular{font-variant-numeric:tabular-nums;white-space:nowrap}
 .roundLogSummary{display:grid;gap:2px}
 .roundLogMeta{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}

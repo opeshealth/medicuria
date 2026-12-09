@@ -5,7 +5,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {TriageCasePicker,usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
-import {ArrowRightLeft,BedDouble,CheckCheck,ChevronDown,ChevronUp,CircleCheck,ClipboardCheck,FileText,Play,RefreshCw,Save,Send,ShieldCheck,UserX,X} from "lucide-react";
+import {ArrowRightLeft,BedDouble,CheckCheck,CircleCheck,ClipboardCheck,FileText,FolderOpen,Play,RefreshCw,Save,Send,ShieldCheck,UserX,X} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
@@ -16,6 +16,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {PatientBanner,StaffPicker,StateMessage,useConfirmDialog,type StateKind} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff} from "../encounters/patient-handoff";
+import {DetailPanel} from "../ui/DetailPanel";
 import {isEncounterNavigation} from "../encounters/encounter-context";
 import {csrfHeader} from "../../lib/clinical-bff";
 type Locale="en"|"fr";
@@ -257,15 +258,16 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
    {listState!=="ready"?<StateMessage kind={LIST_KIND[listState]} message={t.s05[listState]} action={listState==="failed"?retry:undefined}/>:
    <ul className={cx.caseList} aria-labelledby="s05-list">{queue.map(r=>{const open=r.caseId===kase;
     return <li key={r.caseId} className={open?cx.caseRow+" "+cx.caseOpen:cx.caseRow}>
-     <button type="button" className={cx.caseButton} aria-expanded={open} aria-controls="s05-steps" onClick={()=>pick(open?null:r)}>
+     <button type="button" className={cx.caseButton} aria-haspopup="dialog" onClick={()=>pick(r)}>
       <span className={cx.caseMain}><strong>{patientLabel(who[r.patientId],lang)}</strong><span>{triageWord(r.stage,lang)}</span></span>
       <span className={cx.caseMeta}>{t.s05.colArrived} {showTime(r.arrivedAt)}</span>
-      <span className={cx.caseAction}>{open?<ChevronUp size={20} aria-hidden="true"/>:<ChevronDown size={20} aria-hidden="true"/>}{open?t.s05.close:t.s05.open}</span></button></li>;})}</ul>}
+      <span className={cx.caseAction}><FolderOpen size={20} aria-hidden="true"/>{t.s05.open}</span></button></li>;})}</ul>}
   </div>:
   <div className={styles.panel}>
    <TriageCasePicker id={screen+"-case"} lang={lang} value={kase} onChange={pick}/>
    {!info&&!busy&&!notice&&<p className={cx.note}>{t.pickHint}</p>}
   </div>}
+  {(()=>{const caseDetail=<>
   <StaleBanner lang={lang} show={stale}/>
   <div aria-live="polite" ref={statusRef} tabIndex={-1}>{busy&&<p className={styles.notice}>{t.busy}</p>}{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {info&&UUID.test(patient)&&(
@@ -366,6 +368,9 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
     <div className={styles.actions}><button type="button" className={cx.secondary} disabled={busy||!need(f.absentReason)} onClick={()=>void commit(t.x.absent,[{action:"QUEUE_PATIENT_UNAVAILABLE",extra:{rationale:f.absentReason}}],"danger")}><UserX size={20} aria-hidden="true"/>{t.x.absent}</button></div></>}</div>}
    {stage!=="PRIORITIZED"&&stage!=="ASSIGNED"&&stage!=="CALLED"&&<p className={cx.note}>{t.x.notNow}</p>}
   </div>}
+  </>;
+   // On the handover list (S05) the chosen case opens in the detail panel over the list, never below it.
+   return isS05?<DetailPanel open={Boolean(kase)} onClose={()=>pick(null)} title={info&&UUID.test(patient)?t.s05.open+" · "+name:t.s05.open} closeLabel={t.s05.close} wide>{caseDetail}</DetailPanel>:caseDetail;})()}
   {dialog}
  </section>;
 }

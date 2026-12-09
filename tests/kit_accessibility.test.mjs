@@ -74,7 +74,8 @@ test('L-09, L-16, L-04: dashboard tab buttons wrap; the tab strip wraps instead 
 test('L-04: nurse patient labels and the cards that hold them can shrink and wrap',()=>{
  const nurse=read('components/dashboards/nurse/nurse.module.css');
  assert.doesNotMatch(nurse,/\.ref\{[^}]*nowrap/);
- for(const sel of ['handoverCard','handoverTop>div','bedCard','censusCard'])assert.match(nurse,new RegExp('\.'+sel.replace('>','>')+'\{[^}]*min-width:0'),sel);
+ // Patients are always a list (owner rule): handover and bed cards became list rows; the ward cards hold no patients.
+ for(const sel of ['censusCard'])assert.match(nurse,new RegExp('\.'+sel.replace('>','>')+'\{[^}]*min-width:0'),sel);
 });
 test('L-13: the visually hidden statistics header row is clipped (overflow:clip, not hidden) inside its positioned frame',()=>{
  const stats=read('components/statistics/statistics.module.css');
@@ -124,7 +125,8 @@ test('CSS-04/14: SBAR situation not clamped; ward name wraps; MAR bed label and 
  const nurse=read('components/dashboards/nurse/nurse.module.css');
  assert.doesNotMatch(nurse.match(/\.handoverSituation\{([^}]*)\}/)[1],/clamp|-webkit-box|ellipsis|max-height|overflow:hidden/);
  assert.doesNotMatch(nurse.match(/\.censusWardName\{([^}]*)\}/)[1],/ellipsis|nowrap/);
- for(const sel of ['marPatientMeta','marDoseMed','handoverMeta','marDoseDue'])assert.match(nurse,new RegExp('\\.'+sel+'\\{[^}]*font-size:var\\(--type-(?:helper|body)\\)'),sel);
+ // handoverMeta went with the handover cards (now list rows); the remaining labels keep their size.
+ for(const sel of ['marPatientMeta','marDoseMed','marDoseDue'])assert.match(nurse,new RegExp('\\.'+sel+'\\{[^}]*font-size:var\\(--type-(?:helper|body)\\)'),sel);
 });
 test('CSS-01: dashboard search clear buttons are a full 44px target',()=>{
  for(const p of ['diagnostics/diagnostics','office/office'])assert.match(read('components/dashboards/'+p+'.module.css'),/\.searchClear\{[^}]*min-height:var\(--control-height\)/,p);

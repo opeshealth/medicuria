@@ -11,6 +11,7 @@ import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
 import {QueueCallBanner} from "./QueueCallBanner";
+import {DetailPanel} from "../ui/DetailPanel";
 import {Badge,CheckField,ConfirmDialog,InFrontDialog,WithInFrontConfirm,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,StructuredInspector,TabList,TabPanel,isoToFacilityInput,type StateKind} from "../dashboards/kit";
 import {humanize,portalMoney,statusWord,toCode,type CurrencyName} from "../../lib/m18/words";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -152,8 +153,6 @@ function S02({c}:{c:Ctx}){
  const {t,w,lang}=c;const r=useLoad<RecordView>("record",c.subject);
  useAutoRefresh(()=>r.reload(true));
  const [opened,setOpened]=useState<OpenedRecord|null>(null);const [msg,setMsg]=useState("");
- const viewer=useRef<HTMLElement>(null);
- useEffect(()=>{if(opened)viewer.current?.focus();},[opened]);
  const catLabel=(cat:string|undefined)=>cat==="LAB_RESULT"?w.labResult:cat==="PRESCRIPTION"?w.prescription:cat==="VISIT_SUMMARY"?w.visitSummary:cat?humanize(cat):w.document;
  const catTone=(cat:string|undefined)=>cat==="LAB_RESULT"?"info":cat==="PRESCRIPTION"?"warning":"good";
  const titleOf=(i:RecordItem)=>i.title||catLabel(i.category);
@@ -186,16 +185,16 @@ function S02({c}:{c:Ctx}){
     </div>
    </li>)}</ul>)}
   <FormError message={msg}/>
-  {opened&&<section ref={viewer} tabIndex={-1} className={styles.panel} data-quiet aria-label={w.viewer}>
-   <h2 className={styles.rowTitle}>{opened.title}<Badge tone={catTone(opened.category)}>{catLabel(opened.category)}</Badge></h2>
+  {/* The opened document shows in front of the list, not below it. */}
+  <DetailPanel open={opened!==null} onClose={()=>setOpened(null)} closeLabel={w.close}
+   title={opened?<>{opened.title} <Badge tone={catTone(opened.category)}>{catLabel(opened.category)}</Badge></>:w.viewer}
+   actions={<button type="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{w.print}</button>}>
+  {opened&&<section aria-label={w.viewer}>
    <p className={styles.hint}>{t.provenance} {opened.releasedAt?portalTime(opened.releasedAt,lang,c.zone):"—"}</p>
    {opened.summary?<p className={styles.pre}>{opened.summary}</p>:<p className={styles.hint}>{w.noSummary}</p>}
    {opened.details&&Object.keys(opened.details).length>0&&<StructuredInspector data={opened.details} lang={lang} title={w.details}/>}
-   <div className={styles.buttons}>
-    <button type="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{w.print}</button>
-    <button type="button" onClick={()=>setOpened(null)}><X aria-hidden="true"/>{w.close}</button>
-   </div>
   </section>}
+  </DetailPanel>
  </div>;
 }
 

@@ -7,6 +7,7 @@ import {TabList,TabPanel} from "../dashboards/kit";
 import {call,newKey,parseJsonObject,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
+import {DetailPanel} from "../ui/DetailPanel";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 /** A starting point for a new rule set, in the currency entered on the form (no currency is assumed). */
@@ -58,9 +59,9 @@ function Inner(){
   {/* Labour (pay) rules are their own section: they are approved by a second person and change rarely, apart from period and run work. */}
   <TabList idPrefix="pp-view" label={t("pp.views")} active={view} onChange={x=>{if(!busy)setView(x as "prep"|"rules");}}
    tabs={[{key:"prep",label:t("pp.runs")},{key:"rules",label:t("pp.rules"),count:rules.data?draftRules:undefined,urgent:draftRules>0}]}/>
-  <ActionError failure={failure?.code==="invalid_rule_set"?null:failure} onReload={()=>{detail.reload();setFailure(null);}}/>
+  {!sel&&<ActionError failure={failure?.code==="invalid_rule_set"?null:failure} onReload={()=>{detail.reload();setFailure(null);}}/>}
   {problems.length>0&&<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert"><strong>{t("err.invalid_rule_set")}</strong><p>{t("pp.problemsNote")}</p><ul lang="en">{problems.slice(0,30).map((p,i)=><li key={i} className={styles.mono}>{p}</li>)}</ul></div>}
-  {done&&<Notice>{done}</Notice>}
+  {!sel&&done&&<Notice>{done}</Notice>}
   <TabPanel idPrefix="pp-view" tabKey="rules" active={view==="rules"}>
    <section className={styles.panel} aria-label={t("pp.rules")}>
     <h2>{t("pp.rules")}</h2><p className={styles.hint}>{t("pp.ruleNote")}</p>
@@ -136,13 +137,19 @@ function Inner(){
     {runs.data&&runs.data.items.length===0&&runs.phase!=="failed"&&<Empty/>}
     {runs.data&&runs.data.items.length>0&&runs.phase!=="failed"&&<>
      <ul className={styles.list}>{runs.data.items.map((x:any)=><li key={x.id}>
-      <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setFailure(null);}}>
+      <button type="button" className={styles.row} aria-haspopup="dialog" onClick={()=>{setSel(x.id);setFailure(null);}}>
        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"run",x.status)}</Badge> <strong>{x.employerCode} · {x.countryCode}</strong> {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)} · {t("pp.runNo",{n:x.runNo})}</span>
        <span className={styles.hint}>{t("pp.staffCount",{n:x.staffCount})} · {t("pp.totalNet")} {showMoney(x.totalNet,lang)} {String(x.currency).trim()}</span></button></li>)}</ul>
      <Pager page={runs.data.page} size={runs.data.size} total={runs.data.total} onPage={setPage}/></>}
    </section>
+  </div>
+ </div></TabPanel>
+  {/* The chosen run opens in front of the lists, not below them. */}
+  <DetailPanel open={!!sel} onClose={()=>setSel(null)} title={run0?t("pp.runNo",{n:run0.runNo}):t("pp.runs")} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+   <div className={styles.cols}><div>
+   <ActionError failure={failure?.code==="invalid_rule_set"?null:failure} onReload={()=>{detail.reload();setFailure(null);}}/>
+   {done&&<Notice>{done}</Notice>}
    <section className={styles.panel} aria-label={t("pp.lines")} aria-live="polite">
-    {!sel&&<p>{t("pp.select")}</p>}
     {sel&&detail.phase==="loading"&&!run0&&<Loading/>}
     {sel&&detail.phase==="failed"&&detail.failure&&<FailureView failure={detail.failure} onRetry={detail.reload}/>}
     {run0&&<>
@@ -159,8 +166,8 @@ function Inner(){
      <details><summary>{t("pp.breakdown")}</summary><p className={styles.hint}>{t("pp.componentNote")}</p>{run0.lines.map((l:any)=><div key={l.id} className={styles.card}><strong>{l.staffNumber}</strong><ul>{(l.breakdown as any[]).map((b,i)=><li key={i} className={styles.mono}>{b.kind==="EARNING"?"+":"−"} {b.code}: {showMoney(b.amount,lang)}</li>)}</ul></div>)}</details>
     </>}
    </section>
-  </div>
- </div></TabPanel>
+   </div></div>
+  </DetailPanel>
  </>;
 }
 export function Preparation(){return <HrFrame screen="M24-S05" intro="pp.intro"><Inner/></HrFrame>;}

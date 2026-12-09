@@ -11,6 +11,7 @@ import type {ReportStatus,StatReport,StatReportType} from "../../lib/statistics/
 import {PrepareReport} from "./PrepareReport";
 import type {Preset} from "./PrepareReport";
 import {ReportView} from "./ReportView";
+import {DetailPanel} from "../ui/DetailPanel";
 import {monthOf} from "./periods";
 import {Busy,DueZoneNote,Fail,Nothing,PageHead,StatProvider,StatusBadge,an,fmtTime,periodWords,screenHref,styles,typeName,useLoad,useStat} from "./ui";
 import type {Key} from "./i18n";
@@ -62,6 +63,8 @@ function Lists({onOpen}:{onOpen:(id:string)=>void}){
  const {t,lang,today}=useStat();
  const [tab,setTab]=useState<Tab>("due");
  const [preset,setPreset]=useState<Preset|null>(null);
+ // Preparing a report opens in front of the lists, not at the end of the due list.
+ const [prepOpen,setPrepOpen]=useState(false);
  const types=useLoad(s=>listReportTypes({signal:s}),[],false);
  const span=useMemo(()=>today?{from:monthOf(today,-1).from,to:today}:null,[today]);
  const calendar=useLoad(s=>span?reportCalendar(span,{signal:s}):new Promise<never>(()=>{}),[span?.from,span?.to]);
@@ -78,11 +81,13 @@ function Lists({onOpen}:{onOpen:(id:string)=>void}){
  const tabs=[{key:"due" as const,label:t("rep.tabDue"),count:calendar.data?due.length:undefined,urgent:due.some(e=>e.overdue===true)},
   ...STEPS.map(s=>({key:s.key,label:t(s.label),count:lists[s.key].data?.total}))];
  const prepare=(e:Preset)=>{
-  setPreset({...e});
-  requestAnimationFrame(()=>{const h=document.getElementById("prep-h");h?.scrollIntoView({block:"start"});document.getElementById("prep-type")?.focus();});
+  setPreset({...e});setPrepOpen(true);
+  requestAnimationFrame(()=>{document.getElementById("prep-type")?.focus();});
  };
  return <>
-  <PageHead title="title.reports" intro="intro.reports"/>
+  <PageHead title="title.reports" intro="intro.reports">
+   <Button variant="primary" icon={FilePlus2} onClick={()=>{setPreset(null);setPrepOpen(true);}}>{t("prep.title")}</Button>
+  </PageHead>
   <TabList tabs={tabs} active={tab} onChange={setTab} label={t("title.reports")} idPrefix="rep" className={styles.statTabs}/>
   <TabPanel idPrefix="rep" tabKey="due" active={tab==="due"} className={styles.tabBody}>
    {calendar.phase==="failed"?<Fail failure={calendar.failure!} onRetry={calendar.reload}/>:!calendar.data?<Busy/>:due.length===0?<Nothing message="rep.nothingDue"/>:
@@ -112,8 +117,10 @@ function Lists({onOpen}:{onOpen:(id:string)=>void}){
     </div>
    </>}
    <p className={styles.helper}>{t("rep.dueNote")}</p>
-   <PrepareReport types={types.data} preset={preset} onCreated={onOpen} onOpen={onOpen}/>
   </TabPanel>
+  <DetailPanel open={prepOpen} onClose={()=>setPrepOpen(false)} title={t("prep.title")} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+   <PrepareReport types={types.data} preset={preset} onCreated={onOpen} onOpen={onOpen}/>
+  </DetailPanel>
   {STEPS.map(s=><TabPanel key={s.key} idPrefix="rep" tabKey={s.key} active={tab===s.key} className={styles.tabBody}>
    <ReportRows list={lists[s.key]} types={types.data} onOpen={onOpen} empty={s.empty}/>
   </TabPanel>)}

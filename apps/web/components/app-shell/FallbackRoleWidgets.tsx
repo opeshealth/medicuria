@@ -318,7 +318,7 @@ export function FallbackRoleWidgets({workArea,state,lang,refreshKey=0}:{workArea
  const quiet:StateProps={kind:"empty",message:t.empty};
 
  return <DashboardGrid>
-  <Panel id="role-worklist" title={config.title[lang]} icon={config.icon} span={side?8:12} action={<PanelAction href={routeOf(config.primaryScreen)}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>}>
+  <Panel id="role-worklist" title={config.title[lang]} icon={config.icon} span={side?8:12} action={<PanelAction open href={routeOf(config.primaryScreen)}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>}>
    <div className={styles.list} data-fallback-role-widget={config.area} data-phase={phase}>
     {phase==="loading"?<HomeSkeleton lang={lang} rows={4}/>
      :phase==="unavailable"?<HomeFailed lang={lang} onRetry={again}/>
@@ -344,8 +344,8 @@ export function FallbackRoleWidgets({workArea,state,lang,refreshKey=0}:{workArea
   </Panel>
   {side&&<div className={styles.side} data-span={4}>
    {bayItems.length>0&&<Panel title={t.bays} span={12}><PriorityList label={t.bays} items={bayItems}/></Panel>}
-   {sourceItems.length>0&&<Panel title={t.sources} span={12} action={<PanelAction href={routeOf("M28-S04")}>{t.open}<ArrowRight aria-hidden="true"/></PanelAction>}><PriorityList label={t.sources} items={sourceItems}/></Panel>}
-   {linked&&<Panel title={config.secondaryTitle?.[lang]??t.linked} span={12} action={<PanelAction href={routeOf(config.secondaryTarget??config.primaryScreen)}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>}>
+   {sourceItems.length>0&&<Panel title={t.sources} span={12} action={<PanelAction open href={routeOf("M28-S04")}>{t.open}<ArrowRight aria-hidden="true"/></PanelAction>}><PriorityList label={t.sources} items={sourceItems}/></Panel>}
+   {linked&&<Panel title={config.secondaryTitle?.[lang]??t.linked} span={12} action={<PanelAction open href={routeOf(config.secondaryTarget??config.primaryScreen)}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>}>
     {secondaryPhase==="loading"?<HomeSkeleton lang={lang} rows={2}/>:secondaryPhase==="unavailable"?<HomeFailed lang={lang} onRetry={again}/>:<PriorityList label={config.secondaryTitle?.[lang]??t.linked} items={linkedItems} empty={quiet}/>}
    </Panel>}
   </div>}

@@ -2,11 +2,15 @@
 .desk{display:grid;gap:var(--space-4);min-width:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .head h2,.head h3{display:flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--type-section-title)}
-.list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
 .row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--space-3);align-items:start;padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);overflow-wrap:anywhere}
 .number{margin:0;min-width:3ch;font-size:var(--type-kpi);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;text-align:center}
 .body{display:grid;gap:var(--space-1);min-width:0}
 .body p{margin:0}
+.name{font-size:var(--type-card-title);line-height:var(--lh-card-title)}
+.name strong{font-weight:var(--weight-title)}
+.meta{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.name .meta{font-weight:400}
 .actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
 .actions button,.desk button,.desk select,.desk input{min-height:var(--control-height)}
 .actions button,.desk button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}

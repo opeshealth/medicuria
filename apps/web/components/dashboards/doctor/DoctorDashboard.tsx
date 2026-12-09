@@ -105,7 +105,7 @@ function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,row
     action:onClearFilter?<button type="button" className={styles.expandBtn} onClick={onClearFilter}><X aria-hidden="true"/>{lang==="fr"?"Effacer les filtres":"Clear filters"}</button>:undefined}
   :stateOf(phase,t,<HomeRetry lang={lang} onRetry={onRetry}/>);
  return <Panel id={"doctor-"+id} title={title} description={hint} icon={icon} span={span}
-  action={href?<PanelAction href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}>
+  action={href?<PanelAction open href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}>
   <div data-doctor-panel={id} data-phase={phase}>
    {phase==="loading"?<HomeSkeleton lang={lang}/>:<WorklistTable clinical caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={tableState}/>}
    {phase==="ready"&&(onToggleExpand&&(rows.length>LIMITS.rows||expanded)?<div className={styles.expandRow}>

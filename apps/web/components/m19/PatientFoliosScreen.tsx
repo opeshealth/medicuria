@@ -20,6 +20,7 @@ import {call} from "../../lib/m19/client";
 import {announceQueueChanged,onQueueChanged} from "../../lib/m19/queue-events";
 import type {Failure} from "../../lib/m19/client";
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
+import {DetailPanel} from "../ui/DetailPanel";
 import {
   AmountField,
   Badge,
@@ -50,6 +51,8 @@ export function PatientFoliosScreen() {
   const [filter, setFilter] = useState<FolioFilter>("ALL");
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string>("");
+  // The folio opens in front of the list only when asked for (row Open, or a link that names the account or patient).
+  const [panelOpen, setPanelOpen] = useState(false);
   const [depTender, setDepTender] = useState("");
   const [depAmount, setDepAmount] = useState("");
   const [depExt, setDepExt] = useState("");
@@ -120,6 +123,7 @@ export function PatientFoliosScreen() {
   useEffect(() => {
     if (urlTargetAccount && items.some((i) => String(i.accountId) === urlTargetAccount)) {
       setSelectedId(urlTargetAccount);
+      setPanelOpen(true);
       setUrlTargetAccount("");
       return;
     }
@@ -127,6 +131,7 @@ export function PatientFoliosScreen() {
       const match = items.find((i) => String(i.patientRef || "").toLowerCase() === urlTargetPatient);
       if (match?.accountId) {
         setSelectedId(String(match.accountId));
+        setPanelOpen(true);
         setUrlTargetPatient("");
         return;
       }
@@ -365,8 +370,8 @@ export function PatientFoliosScreen() {
         ) : items.length === 0 ? (
           <Empty />
         ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
+          <div className="list-rows-wrap">
+            <table className="list-rows">
               <caption className={styles.hint}>{t("folios.title")}</caption>
               <thead>
                 <tr>
@@ -396,8 +401,8 @@ export function PatientFoliosScreen() {
                   const isSelected = row.accountId === selectedId;
                   const outDebt = Number(row.outstandingDebtMinor ?? (Number(row.unbilledWipMinor ?? 0) + Number(row.billedDueMinor ?? 0)));
                   return (
-                    <tr key={row.accountId} className={isSelected ? styles.rowSelected : undefined}>
-                      <td>
+                    <tr key={row.accountId} data-handed={isSelected || undefined}>
+                      <td data-label={t("s04.patient")} data-primary="">
                         <div className={styles.compactStack}>
                           <strong>{row.patientName}</strong>
                           {row.latestCareLabel && (
@@ -407,7 +412,7 @@ export function PatientFoliosScreen() {
                           )}
                         </div>
                       </td>
-                      <td>
+                      <td data-label={t("folios.wardBed")}>
                         {row.isAdmitted ? (
                           <div className={styles.compactStack}>
                             <span className={styles.statusLine}>
@@ -424,26 +429,26 @@ export function PatientFoliosScreen() {
                           <span className={styles.hint}>{t("folios.outpatientTag")}</span>
                         )}
                       </td>
-                      <td className={styles.num}>
+                      <td className={styles.num} data-label={t("folios.wipShort")}>
                         <Money minor={row.unbilledWipMinor ?? 0} currency={row.currency} />
                       </td>
-                      <td className={styles.num}>
+                      <td className={styles.num} data-label={t("folios.billedDue")}>
                         <Money minor={row.billedDueMinor ?? 0} currency={row.currency} />
                       </td>
-                      <td className={styles.num}>
+                      <td className={styles.num} data-label={t("folios.outstandingDebt")}>
                         <strong>
                           <Money minor={outDebt} currency={row.currency} />
                         </strong>
                       </td>
-                      <td className={styles.num}>
+                      <td className={styles.num} data-label={t("folios.deposits")}>
                         <Money minor={row.depositsHeldMinor ?? 0} currency={row.currency} />
                       </td>
-                      <td className={styles.num}>
+                      <td className={styles.num} data-label={t("folios.netPayable")}>
                         <strong>
                           <Money minor={row.netPayableMinor ?? 0} currency={row.currency} />
                         </strong>
                       </td>
-                      <td>
+                      <td data-label={t("common.status")}>
                         <span className={`${styles.badge} ${row.cleared ? styles.ok : styles.warn}`}>
                           <span className={styles.statusLine}>
                             {row.cleared ? (
@@ -455,13 +460,14 @@ export function PatientFoliosScreen() {
                           </span>
                         </span>
                       </td>
-                      <td>
+                      <td data-label={t("common.actions")} data-action="">
                         <button
                           type="button"
-                          className={`${styles.btn} ${isSelected ? "" : styles.btnSecondary}`}
-                          aria-pressed={isSelected}
+                          className="button-open"
+                          aria-haspopup="dialog"
                           onClick={() => {
                             setSelectedId(row.accountId);
+                            setPanelOpen(true);
                             setPrintedDoc(null);
                             setActionFailure(null);
                           }}
@@ -479,13 +485,17 @@ export function PatientFoliosScreen() {
         )}
       </section>
 
+      <DetailPanel
+        open={panelOpen && !!selectedId}
+        onClose={() => setPanelOpen(false)}
+        title={`${t("folios.inspectorTitle")} — ${d.patientName || "…"}`}
+        closeLabel={lang === "fr" ? "Fermer" : "Close"}
+        wide
+      >
       {selectedId && (
-        <section className={styles.panel} aria-labelledby="folio-inspector">
+        <section aria-label={t("folios.inspectorTitle")}>
           <div className={styles.toolbar}>
             <div>
-              <h2 id="folio-inspector">
-                {t("folios.inspectorTitle")} — {d.patientName || "…"}
-              </h2>
               <p className={styles.hint}>
                 {bedInfo
                   ? `${bedInfo.wardCode} · ${bedInfo.bed}${bedInfo.acuity ? ` (${bedInfo.acuity})` : ""}`
@@ -785,6 +795,7 @@ export function PatientFoliosScreen() {
           )}
         </section>
       )}
+      </DetailPanel>
 
       <Confirm
         open={confirmInterim}

@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type MouseEvent,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText,Info,LayoutGrid,List,ListOrdered,Lock,MessagesSquare,PauseCircle,RotateCcw,Search,ShieldAlert,Siren,Stethoscope,Ticket,TriangleAlert,WifiOff} from "lucide-react";
+import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText,Info,ListOrdered,Lock,MessagesSquare,PauseCircle,RotateCcw,Search,ShieldAlert,Siren,Stethoscope,Ticket,TriangleAlert,WifiOff} from "lucide-react";
 import {Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -23,7 +23,6 @@ type Lang="en"|"fr";
 type T=Record<string,string>;
 type Loaded=Partial<Record<SourceKey,Read>>;
 type QueueFilter="all"|"urgent"|"waiting"|"assessing"|"handoff"|"holds";
-type ViewMode="table"|"cards";
 
 /** One bounded GET on the existing BFF; offline and network failures read as unavailable, never as empty. */
 async function readQueue(url:string,signal:AbortSignal):Promise<Read>{
@@ -131,7 +130,7 @@ function ActionChip({href,patientId,primary,urgent,children}:{href:string;patien
  return <Link className={cls} href={href} onClick={onClick}>{children}</Link>;
 }
 
-const OpenAll=({screen,t}:{screen:string;t:T})=><PanelAction href={screenRoute(screen)}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>;
+const OpenAll=({screen,t}:{screen:string;t:T})=><PanelAction open href={screenRoute(screen)}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>;
 const rowsOf=(r:Read|undefined)=>(hasRows(r)?r!.rows??[]:[]) as QueueRow[];
 
 function primaryTarget(r:{caseId:string;patientId:string;stage:string;emergency?:boolean},lang:Lang){
@@ -199,7 +198,6 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  const [queueFilter,setQueueFilter]=useState<QueueFilter>("all");
  const [stageFilter,setStageFilter]=useState<string>("");
  const [queueQuery,setQueueQuery]=useState("");
- const [viewMode,setViewMode]=useState<ViewMode>("table");
  const [showAllRows,setShowAllRows]=useState(false);
 
  const isUrgentRow=(r:QueueRow)=>Boolean(r.safetyHold||r.manualEscalation||r.emergency||readinessKey(r)==="emergencyNoPayment");
@@ -357,14 +355,10 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
         <Search aria-hidden="true"/>
         <input type="search" value={queueQuery} onChange={e=>setQueueQuery(e.target.value)} placeholder={fr?"Rechercher patient, priorité ou étape…":"Search patient, priority, or stage…"} aria-label={fr?"Rechercher dans la file de triage":"Search triage queue"} autoComplete="off"/>
        </label>
-       <div className={styles.viewToggle} role="group" aria-label={fr?"Mode d'affichage":"View mode"}>
-        <button type="button" className={viewMode==="table"?styles.viewBtnActive:styles.viewBtn} aria-pressed={viewMode==="table"} onClick={()=>setViewMode("table")}><List aria-hidden="true"/>{fr?"Tableau":"Table"}</button>
-        <button type="button" className={viewMode==="cards"?styles.viewBtnActive:styles.viewBtn} aria-pressed={viewMode==="cards"} onClick={()=>setViewMode("cards")}><LayoutGrid aria-hidden="true"/>{fr?"Cartes":"Cards"}</button>
-       </div>
       </div>
      </div>}
-     {viewMode==="table"||!filteredQueue.length?(
-      <WorklistTable<QueueRow> clinical caption={t.queueCaption} rows={visibleQueue} rowKey={r=>r.caseId}
+     {/* Patients are always a list (owner rule): the queue has no card view. */}
+     <WorklistTable<QueueRow> clinical caption={t.queueCaption} rows={visibleQueue} rowKey={r=>r.caseId}
        rowTone={queueRowTone}
        state={hasRows(loaded.queue)&&queue.length?(filteredQueue.length?undefined:{kind:"empty",message:fr?"Aucun patient ne correspond à ce filtre.":"No patients match the active filter."}):stateOf(loaded.queue?.phase,t)}
        columns={[
@@ -376,31 +370,6 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
         {key:"status",label:t.status,render:r=><span className={styles.pill}><StatusPill r={r} t={t}/></span>},
         {key:"go",label:fr?"Orientation":"Handoff",render:r=>renderRowActions(r)},
        ]}/>
-     ):(
-      <ul className={styles.edCardGrid} aria-label={t.queueCaption}>
-       {visibleQueue.map(r=>{
-        const tone=queueRowTone(r);
-        const pName=priorityNameOf(r.priorityCode);
-        return <li key={r.caseId} className={styles.edCard} data-tone={tone}>
-         <div className={styles.edCardHead}>
-          <div className={styles.cellStack}>
-           <strong>{patientDisplay(r.patientId)}</strong>
-           <span className={styles.ref}>{queueLabel(queue.indexOf(r),lang)}</span>
-          </div>
-          <span className={styles.pill}><StatusPill r={r} t={t}/></span>
-         </div>
-         <dl className={styles.edCardMeta}>
-          <div><dt>{t.edPriorityCol}</dt><dd>{pName??t.edUnranked}</dd></div>
-          <div><dt>{t.wait}</dt><dd><WaitCell arrivedAt={r.arrivedAt} now={now} lang={lang}/></dd></div>
-          <div><dt>{t.arrival}</dt><dd><time dateTime={r.arrivedAt}>{clockOnly(r.arrivedAt)}</time></dd></div>
-          <div><dt>{t.stage}</dt><dd>{t["stage_"+r.stage]??r.stage}</dd></div>
-          {r.consultationPoint&&<div><dt>{t.edPoint}</dt><dd>{r.consultationPoint}</dd></div>}
-         </dl>
-         {renderRowActions(r)}
-        </li>;
-       })}
-      </ul>
-     )}
      {hasRows(loaded.queue)&&loaded.queue!.more&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
      {filteredQueue.length>QUEUE_ROWS&&(
       <div className={styles.expandRow}>

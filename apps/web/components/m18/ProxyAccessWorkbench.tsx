@@ -14,6 +14,7 @@ import {Badge,Button,CheckField,ConfirmDialog,FacilityDateTimeInput,Field,FormAc
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {PortalStaffDesk,useIntentKey,type DeskSection} from "./PortalStaffDesk";
+import {DetailPanel} from "../ui/DetailPanel";
 
 type Locale="en"|"fr";
 type Phase="loading"|"ready"|"error"|"signin"|"forbidden";
@@ -163,7 +164,7 @@ export function ProxyAccessWorkbench(){
   {key:"relationship",label:t.relationship,render:r=>stateLabel(r.relationship_code,lang)},
   {key:"scopes",label:t.scopes,render:r=>r.scopes.map(x=>stateLabel(x,lang)).join(", ")||"—"},
   {key:"expires",label:t.expires,render:r=>showTime(r.expires_at)},
-  {key:"open",label:t.open,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.select+": "+name(r.subject_ref)} onClick={()=>{setSelected(r);setForm(f=>({...f,verifyRef:"",reason:""}));}}><Eye aria-hidden="true"/>{t.select}</button>},
+  {key:"open",label:t.open,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.select+": "+name(r.subject_ref)} onClick={()=>{setSelected(r);setForm(f=>({...f,verifyRef:"",reason:""}));}}><Eye aria-hidden="true"/>{t.select}</button>},
  ];
  return <div className={styles.workbench} lang={lang} data-screen-id="M18-S07">
   <div className={styles.head}>
@@ -177,7 +178,7 @@ export function ProxyAccessWorkbench(){
   {section!=="ACCESS"&&<TabPanel idPrefix="m18-section" tabKey={section} active>
    {offline&&<p role="alert" className={styles.banner} data-tone="danger">{t.offline}</p>}
    {message&&<p role={message.good?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message.good?"good":"danger"}>{message.text}</p>}
-   <div className={styles.workbench}><PortalStaffDesk section={section} lang={lang} offline={offline} busy={busy} setBusy={setBusy} say={(text,good)=>setMessage({text,good})}/></div>
+   <div className={styles.workbench}><PortalStaffDesk section={section} lang={lang} offline={offline} busy={busy} setBusy={setBusy} say={(text,good)=>setMessage({text,good})} notice={message}/></div>
   </TabPanel>}
   {section==="ACCESS"&&<TabPanel idPrefix="m18-section" tabKey="ACCESS" active>
   <div className={styles.workbench}>
@@ -198,8 +199,10 @@ export function ProxyAccessWorkbench(){
      </TabPanel>
     </div>}
    </Panel>
-   <Panel title={t.selected+(selected?": "+name(selected.subject_ref):"")}>
-    {!selected?<StateMessage kind="empty" message={t.none}/>:<div className="form-stack">
+   {/* The chosen access record opens in front of the list, not below it. */}
+   <DetailPanel open={selected!==null} onClose={()=>setSelected(null)} title={t.selected+(selected?": "+name(selected.subject_ref):"")} closeLabel={lang==="fr"?"Fermer":"Close"}>
+    {message&&<p role={message.good?"status":"alert"} className={styles.banner} data-tone={message.good?"good":"danger"}>{message.text}</p>}
+    {selected&&<div className="form-stack">
      <FormSection legend={t.checkTitle}>
       <Field label={t.verifyRef} lang={lang}><input value={form.verifyRef} onChange={e=>set("verifyRef")(e.target.value)} spellCheck={false} autoComplete="off"/></Field>
       <div className="form-actions">
@@ -212,7 +215,7 @@ export function ProxyAccessWorkbench(){
       <div className="form-actions"><Button variant="danger" icon={Ban} disabled={busy||offline||selected.status==="REVOKED"} onClick={()=>act("revoke")}>{t.revoke}</Button></div>
      </FormSection>
     </div>}
-   </Panel>
+   </DetailPanel>
    <Panel title={t.newGrant}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();create();}}>
      <FormError message={accounts===null?t.accountsFail:config===null?t.configFail:null}/>

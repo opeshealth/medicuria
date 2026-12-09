@@ -131,7 +131,7 @@ function Priority({value,t}:{value:unknown;t:T}){
 }
 function Open({screen,t,label}:{screen:string;t:T;label?:string}){
  const target=href(screen);if(!target)return null;
- return <Link className={styles.open} href={target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,target)}>{label??t.open}<ArrowRight aria-hidden="true"/></Link>;
+ return <Link className="button-open" href={target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,target)}>{label??t.open}<ArrowRight aria-hidden="true"/></Link>;
 }
 function RowChip({screen,params,patientId,onNavigate,variant="secondary",children}:{
  screen:string;params?:Record<string,string|null|undefined>;patientId?:unknown;onNavigate?:()=>void;variant?:"primary"|"urgent"|"secondary";children:ReactNode;
@@ -224,7 +224,7 @@ function StatusRows({label,rows,t}:{label:string;rows:StatusRow[];t:T}){
  return <ul className={styles.statusRows} aria-label={label} data-status-rows>{shown.map(r=><li key={r.key} data-zero={!r.count||undefined}>
   <span>{r.label}</span>
   {r.count?<><strong>{countText(t,r.count,!!r.capped)}</strong>{r.badge&&<Badge tone={r.tone}>{r.badge}</Badge>}
-   {r.target&&<Link className={styles.open} href={r.target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,r.target!)}>{t.open}<ArrowRight aria-hidden="true"/></Link>}</>
+   {r.target&&<Link className="button-open" href={r.target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,r.target!)}>{t.open}<ArrowRight aria-hidden="true"/></Link>}</>
    :<span className={styles.statusQuiet}>{t.empty}</span>}
  </li>)}</ul>;
 }

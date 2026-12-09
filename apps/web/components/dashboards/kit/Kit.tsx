@@ -38,10 +38,12 @@ export function Button({variant="secondary",icon:I,href,type="button",disabled,b
  return <button type={type} className={"button-"+variant} disabled={disabled||busy} aria-busy={busy||undefined} onClick={onClick} aria-label={ariaLabel} aria-describedby={describedBy}>{body}</button>;
 }
 
-/** The quiet action of a panel header (for example "Open full list"), as a link or a button. */
-export function PanelAction({href,onClick,icon:I,children}:{href?:string;onClick?:()=>void;icon?:Icon;children:ReactNode}){
+/** The action of a panel header, as a link or a button. Quiet by default; with open (for example "Open full list") it has the
+ * sidebar colour with white text, like every other Open button (globals.css .button-open). */
+export function PanelAction({href,onClick,icon:I,open=false,children}:{href?:string;onClick?:()=>void;icon?:Icon;open?:boolean;children:ReactNode}){
  const body=<>{I&&<I aria-hidden="true"/>}{children}</>;
- return href?<Link className={styles.action} href={href}>{body}</Link>:<button type="button" className={styles.action} onClick={onClick}>{body}</button>;
+ const className=open?"button-open":styles.action;
+ return href?<Link className={className} href={href}>{body}</Link>:<button type="button" className={className} onClick={onClick}>{body}</button>;
 }
 
 /** Wrap StatTiles in TileList so they form a list with one responsive, wrapping grid of compact tiles (same size on every dashboard). */

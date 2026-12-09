@@ -1,4 +1,5 @@
 "use client";
+import {DetailPanel} from "./ui/DetailPanel";
 import {uuidV4} from "../lib/uuid";
 import {RecordLink} from "./record-detail/RecordDetail";
 import {DETAIL_TEXT} from "./record-detail/record-detail-text";
@@ -10,7 +11,7 @@ import {OutsideShell} from "./app-shell/ShellControls";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {refusalKind} from "../lib/app-shell/module-status.mjs";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {ArrowRight,Check,Download,LogIn,LogOut,Plus,RefreshCw,RotateCcw,X} from "lucide-react";
+import {ArrowRight,Check,Download,LogIn,LogOut,Plus,RefreshCw,RotateCcw} from "lucide-react";
 import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,columnLabel,useOpsLang,type TFn} from "./OpsLang";
 import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
 import styles from "../app/workforce/operations/operations.module.css";
@@ -766,7 +767,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
          action={<button type="button" className="button-secondary" onClick={()=>{setRecordQuery("");setStatusFilter("ALL");}}><RotateCcw aria-hidden="true"/>{lang==="fr"?"Effacer la recherche":"Clear the search"}</button>}/>
         :<ul className={styles.opsRecords}>{filteredViewItems.map(item=><li key={item.id}>
          <button type="button" onClick={()=>open(item)} disabled={busy} className={styles.opsRecord}
-          aria-pressed={selected?.id===item.id}>
+          aria-haspopup="dialog" aria-pressed={selected?.id===item.id}>
           <strong>{String(item.fields.title||codeLabel(t,item.recordType))}</strong>
           <small>{codeLabel(t,item.recordType)} · {t("wb.version")} {item.version}</small>
           <Badge>{codeLabel(t,item.status)}</Badge>
@@ -800,11 +801,14 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
      </form>
     </section>}
    </div>
-   {selected&&<section className={styles.opsPanel} aria-labelledby="record-detail-heading">
+   {/* The chosen record opens in front of the list and the create form, not below them. */}
+   <DetailPanel open={!!selected} onClose={()=>{if(!busy)open(null);}} closeLabel={t("wb.closeDetail")} wide
+    title={selected?String(selected.fields.title||codeLabel(t,selected.recordType)):t("wb.records")}>
+   {selected&&<section aria-labelledby="record-detail-heading">
+    {notice&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
     <div className={styles.opsHeader}>
-     <div><h3 id="record-detail-heading" tabIndex={-1}>{String(selected.fields.title||codeLabel(t,selected.recordType))}</h3>
+     <div><h3 id="record-detail-heading" tabIndex={-1} className="visually-hidden">{String(selected.fields.title||codeLabel(t,selected.recordType))}</h3>
       <p className={styles.caption}>{codeLabel(t,selected.recordType)} · {codeLabel(t,selected.status)} · {t("wb.version")} {selected.version}</p></div>
-     <button type="button" className="button-secondary" disabled={busy} onClick={()=>open(null)}><X aria-hidden="true"/>{t("wb.closeDetail")}</button>
     </div>
     {selectedAttempt&&<p className={styles.caption}>
      {codeLabel(t,selectedAttempt.kind==="transition"?
@@ -897,6 +901,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
       </form>
      </section>}
    </section>}
+   </DetailPanel>
    {moduleId==="M21"&&screenId==="M21-S01"&&<ProcurementReportPanel call={call}/>}
    {moduleId==="M21"&&screenId==="M21-S01"&&<ProcurementGovernancePanel call={call}/>}
    {moduleId==="M21"&&<ProcurementCodeDatalists call={call}/>}

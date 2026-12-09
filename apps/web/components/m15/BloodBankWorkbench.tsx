@@ -382,7 +382,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   {key:"expiry",label:t.expiry,render:expiry},
   {key:"storage",label:t.storage,render:u=>u.storageCode??"—"},
   {key:"patient",label:t.patient,render:u=>u.reservation?patientName(u.reservation.patientRef):"—"},
-  {key:"action",label:t.action,render:u=><button type="button" className={ui.secondary} onClick={()=>pick(u)}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"action",label:t.action,render:u=><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>pick(u)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const retry=<button type="button" className={ui.secondary} onClick={()=>void refresh(sel?.unitId)}><RotateCw aria-hidden="true"/>{t.retry}</button>;
  const hasRules=screen==="M15-S02"||screen==="M15-S03";

@@ -21,6 +21,7 @@ import {handOff,takeContext} from "../../lib/dose-administration/task-context";
 import {uuid} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {DetailPanel} from "../ui/DetailPanel";
 import {dict,errorText,type Lang,type Key} from "./dose-administration-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import marCss from "./mar.module.css";
@@ -79,6 +80,8 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const [bcmaWristband,setBcmaWristband]=useState(""),[bcmaMedCode,setBcmaMedCode]=useState("");
  const [encounterId,setEncounterId]=useState("");
  const [changingPatient,setChangingPatient]=useState(false);
+ const [marOpen,setMarOpen]=useState(false);
+ useEffect(()=>{if(!uuid.test(f.patient))setMarOpen(false);},[f.patient]);
  const [workQuery,setWorkQuery]=useState(""),[overdueOnly,setOverdueOnly]=useState(false);
  const changeLang=(l:Lang)=>{setLang(l);};
  const [work,setWork]=useState<Worklist|null>(null),[workFail,setWorkFail]=useState<{status:number;code:string}|null>(null),[reading,setReading]=useState(false),[workStale,setWorkStale]=useState(false);
@@ -330,33 +333,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  </div>:null;
  const taskLink=(target:DoseAdministrationScreen,text:string,go:()=>void)=><a href={screenPath(target)} onClick={go}><ChevronRight className="icon-sm" aria-hidden="true"/>{text}</a>;
  const field=(label:Key,value:ReactNode)=><div><dt>{t(label)}</dt><dd>{value||"-"}</dd></div>;
- return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
-  <h1>{t(HEADING[screen])}</h1>
-  <div className={styles.actions}><OutsideShell><label className={styles.field} htmlFor="m09-lang">{t("language")}<select id="m09-lang" value={lang} onChange={e=>changeLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <p role="note" className={styles.muted}>{t("banner")}</p>
-  <div aria-live="polite" role="status">{busy?t("loading"):notice}</div>
-  {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}<div role="alert">{error}</div>
-  {f.patient&&uuid.test(f.patient)&&<>
-   <PatientBanner name={name(f.patient)} demographics={mar?(mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")):undefined} location={selected?doseLabel(selected):undefined} allergy={allergyStatus} lang={lang}/>
-   <div className={marCss.patientLinks} aria-label={t("openFor")}>
-    {patientLink("M05-S01",<><FileText aria-hidden="true"/>{t("chart")}</>)}
-    {patientLink("M06-S01",<><Activity aria-hidden="true"/>{t("vitals")}</>)}
-    {patientLink("M10-S01",<><ClipboardList aria-hidden="true"/>{t("tasks")}</>)}
-   </div>
-  </>}
-  {screen==="M09-S01"&&<>
-   <section className={styles.panel} aria-labelledby="m09-due"><h2 id="m09-due">{t("dueHeading")}</h2>
-    {workStale&&<StateMessage kind="unavailable" message={t("workStale")} action={retryWork}/>}
-    {!work?(reading||!workFail?<StateMessage kind="loading" message={t("loading")}/>:<StateMessage kind="error" message={t("workFailed")} action={retryWork}/>):work.items.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<>
-     <TabList idPrefix="m09-due" label={t("dueHeading")} active={overdueOnly?"overdue":"all"} onChange={k=>setOverdueOnly(k==="overdue")} tabs={[{key:"all",label:t("dueTotal"),count:work.total},{key:"overdue",label:t("late"),count:work.overdue,urgent:work.overdue>0}]}/>
-     <TabPanel idPrefix="m09-due" tabKey={overdueOnly?"overdue":"all"} active>
-     <input type="search" className={marCss.search} aria-label={t("search")} placeholder={t("search")} value={workQuery} onChange={e=>setWorkQuery(e.target.value)}/>
-     {work.total>work.items.length&&<p className={styles.muted}>{t("moreDue")}</p>}
-     {filteredWork.length===0?<StateMessage kind="empty" message={t("noMatch")}/>:<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("dueHeading")}</caption><thead><tr><th scope="col">{t("patient")}</th><th scope="col">{t("colMedication")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
-      <tbody>{filteredWork.map(d=><tr key={d.doseId}><td>{name(d.patientId)}</td><td>{d.medicationDisplay??"-"}</td><td>{when(d.scheduledAt)}</td><td><div className={marCss.rowActions}>{d.overdue&&<strong>{t("late")} · </strong>}<button className="button button-secondary" type="button" onClick={()=>choosePatient(d.patientId)}><List aria-hidden="true"/>{t("openRecord")}</button><a className="button button-secondary" href={screenPath("M09-S02")} onClick={()=>handOff({patient:d.patientId,dose:d.doseId})}><ClipboardCheck aria-hidden="true"/>{t("checkGive")}</a></div></td></tr>)}</tbody></table></div>}</TabPanel></>}
-   </section>
-   {witnessQueue}
-   <section className={styles.panel} aria-labelledby="m09-mar"><h2 id="m09-mar">{t("marHeading")}</h2>
+ const marSection=<section className={styles.panel} aria-labelledby="m09-mar"><h2 id="m09-mar">{t("marHeading")}</h2>
     {patientChoice}
     {f.patient&&!mar&&(busy||!marFail?<StateMessage kind="loading" message={t("loading")}/>:<StateMessage kind="error" message={t("marFailed")} action={<button className="button button-secondary" type="button" onClick={()=>void loadMar()}><RefreshCw aria-hidden="true"/>{t("retry")}</button>}/>)}
     {mar&&<>
@@ -400,7 +377,36 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
       <thead><tr><th scope="col">{t("colMedication")}</th><th scope="col">{t("colDoseUnit")}</th><th scope="col">{t("colRoute")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colActual")}</th><th scope="col">{t("colStatus")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
       <tbody>{filteredMarDoses.map(d=>{const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});return <tr key={d.doseId}><td>{d.medicationDisplay??codeOf(d.medication)}</td><td>{d.doseValue} {codeOf(d.unit)}</td><td>{codeOf(d.route)}</td><td>{when(d.scheduledAt)}</td><td>{when(d.record?.occurredAt)}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.status==="HELD"?t("held"):"-"}{(d.status==="DUE"||d.status==="CHECKED")&&<><br/>{taskLink("M09-S02",t("open"),go)}<br/>{taskLink("M09-S04",t("s04"),go)}</>}{d.record&&<><br/>{taskLink("M09-S05",t("s05"),go)}</>}</td></tr>;})}</tbody></table></div>}
     </>}
-   </section></>}
+   </section>;
+ return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
+  <h1>{t(HEADING[screen])}</h1>
+  <div className={styles.actions}><OutsideShell><label className={styles.field} htmlFor="m09-lang">{t("language")}<select id="m09-lang" value={lang} onChange={e=>changeLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
+  <p role="note" className={styles.muted}>{t("banner")}</p>
+  <div aria-live="polite" role="status">{busy?t("loading"):notice}</div>
+  {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}<div role="alert">{error}</div>
+  {f.patient&&uuid.test(f.patient)&&<>
+   <PatientBanner name={name(f.patient)} demographics={mar?(mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")):undefined} location={selected?doseLabel(selected):undefined} allergy={allergyStatus} lang={lang}/>
+   <div className={marCss.patientLinks} aria-label={t("openFor")}>
+    {patientLink("M05-S01",<><FileText aria-hidden="true"/>{t("chart")}</>)}
+    {patientLink("M06-S01",<><Activity aria-hidden="true"/>{t("vitals")}</>)}
+    {patientLink("M10-S01",<><ClipboardList aria-hidden="true"/>{t("tasks")}</>)}
+   </div>
+  </>}
+  {screen==="M09-S01"&&<>
+   <section className={styles.panel} aria-labelledby="m09-due"><h2 id="m09-due">{t("dueHeading")}</h2>
+    {workStale&&<StateMessage kind="unavailable" message={t("workStale")} action={retryWork}/>}
+    {!work?(reading||!workFail?<StateMessage kind="loading" message={t("loading")}/>:<StateMessage kind="error" message={t("workFailed")} action={retryWork}/>):work.items.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<>
+     <TabList idPrefix="m09-due" label={t("dueHeading")} active={overdueOnly?"overdue":"all"} onChange={k=>setOverdueOnly(k==="overdue")} tabs={[{key:"all",label:t("dueTotal"),count:work.total},{key:"overdue",label:t("late"),count:work.overdue,urgent:work.overdue>0}]}/>
+     <TabPanel idPrefix="m09-due" tabKey={overdueOnly?"overdue":"all"} active>
+     <input type="search" className={marCss.search} aria-label={t("search")} placeholder={t("search")} value={workQuery} onChange={e=>setWorkQuery(e.target.value)}/>
+     {work.total>work.items.length&&<p className={styles.muted}>{t("moreDue")}</p>}
+     {filteredWork.length===0?<StateMessage kind="empty" message={t("noMatch")}/>:<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("dueHeading")}</caption><thead><tr><th scope="col">{t("patient")}</th><th scope="col">{t("colMedication")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
+      <tbody>{filteredWork.map(d=><tr key={d.doseId}><td>{name(d.patientId)}</td><td>{d.medicationDisplay??"-"}</td><td>{when(d.scheduledAt)}</td><td><div className={marCss.rowActions}>{d.overdue&&<strong>{t("late")} · </strong>}<button className="button-open" type="button" aria-haspopup="dialog" onClick={()=>{choosePatient(d.patientId);setMarOpen(true);}}><List aria-hidden="true"/>{t("openRecord")}</button><a className="button button-secondary" href={screenPath("M09-S02")} onClick={()=>handOff({patient:d.patientId,dose:d.doseId})}><ClipboardCheck aria-hidden="true"/>{t("checkGive")}</a></div></td></tr>)}</tbody></table></div>}</TabPanel></>}
+   </section>
+   {witnessQueue}
+   {/* "Open record" on a due dose opens that patient's administration record over the list (owner rule 2026-12-09); chosen with the picker it stays here. */}
+   {!(marOpen&&uuid.test(f.patient))&&marSection}
+   <DetailPanel open={marOpen&&uuid.test(f.patient)} onClose={()=>setMarOpen(false)} title={name(f.patient)} closeLabel={lang==="fr"?"Fermer":"Close"} wide>{marOpen&&uuid.test(f.patient)&&marSection}</DetailPanel></>}
   {screen==="M09-S02"&&<section className={styles.panel}>{allergyWarning}<p className={styles.muted}>{t("checkHint")}</p><p className={styles.muted}>{t("manualHint")}</p>
    <div className={marCss.bcmaBox}>
     <div className={marCss.bcmaTitle}><ScanBarcode className="icon-md" aria-hidden="true"/>{t("scanTitle")}</div>

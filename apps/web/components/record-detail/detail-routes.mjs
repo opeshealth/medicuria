@@ -4,7 +4,7 @@
  */
 const RECORD_ID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
-/** The record pages, by kind: the address base, the module that owns the record and the list it is opened from. */
+/** The record pages, by kind: the address base, the module that owns the record and the list it is opened from (`modules`: every work area that may open it). */
 export const RECORD_PAGES=Object.freeze({
  labOrder:{base:"/workforce/laboratory/orders",module:"M11",list:"M11-S01"},
  imagingRequest:{base:"/workforce/radiology/requests",module:"M12",list:"M12-S01"},
@@ -15,6 +15,8 @@ export const RECORD_PAGES=Object.freeze({
  mortuaryCase:{base:"/workforce/mortuary/cases",module:"M27",list:"M27-S01"},
  workOrder:{base:"/workforce/maintenance/work-orders",module:"M23",list:"M23-S03"},
  stockItem:{base:"/workforce/stores/items",module:"M22",list:"M22-S01"},
+ // One medicine of the formulary. Prescribers, the pharmacy and the formulary editors all open it, so any of the three work areas lets the page render.
+ medicine:{base:"/workforce/prescriptions/medicines",module:"M08",list:"M08-S01",modules:["M08","M13","M30"]},
 });
 
 /** True for a well-formed record reference (a version 1 to 8 UUID). */

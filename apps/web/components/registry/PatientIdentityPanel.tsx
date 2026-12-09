@@ -5,7 +5,7 @@ import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {CalendarPlus,ClipboardList,HeartPulse,PencilLine,UserCheck,UserPlus,Users,RefreshCw} from "lucide-react";
+import {CalendarPlus,ClipboardList,FileText,HeartPulse,PencilLine,UserCheck,UserPlus,Users,RefreshCw} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row} from "../../lib/registry/patient-filter";
@@ -17,11 +17,11 @@ import s from "./patient-search.module.css";
 type Detail=Row&{mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;administrativeSex?:string|null;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
 const dict={
  en:{searchIntro:"Find the patient first. Register a new patient only when the search finds no one.",recordIntro:"Identity, contact details and earlier versions of one patient record.",newPatient:"Register new patient",find:"Find the patient",profile:"Identity",sex:"Sex",dob:"Date of birth",years:"years",estimated:"estimated",record:"Record no.",status:"Identity check",unknownName:"Name not recorded",language:"Preferred language",merged:"Merged into record",
-  lineage:"Earlier versions of these details",none:"No earlier versions.",fix:"Request a correction",bookAppt:"Book appointment",sendTriage:"Check in",openEncounters:"Visits",openChart:"Clinical chart",change:"Change patient",loading:"Opening the patient record…",
+  lineage:"Earlier versions of these details",none:"No earlier versions.",fix:"Request a correction",bookAppt:"Book appointment",sendTriage:"Check in",openEncounters:"Visits",openChart:"Clinical chart",documents:"Clinical documents",change:"Change patient",loading:"Opening the patient record…",
   login:"Sign in to open patient records.",denied:"This record is not available to your role.",unavailable:"The patient record could not be read. Try again in a moment.",
   dup:"Possible duplicates",dupUnknown:"Open a patient to check for possible duplicates.",dupNone:"No possible duplicate found. This does not prove the patient is registered only once.",dupLeads:"possible duplicate record(s) found with the same name and date of birth. Review before merging anything.",dupUnavailable:"Duplicate check not available for your role, or it could not be read. This does not mean there are no duplicates.",review:"Review duplicates",dupOff:"The duplicate check is not available on this screen."},
  fr:{searchIntro:"Cherchez d'abord le patient. N'enregistrez un nouveau patient que si la recherche ne trouve personne.",recordIntro:"Identité, coordonnées et versions antérieures d'un dossier patient.",newPatient:"Enregistrer un nouveau patient",find:"Trouver le patient",profile:"Identité",sex:"Sexe",dob:"Date de naissance",years:"ans",estimated:"estimé",record:"N° de dossier",status:"Contrôle d'identité",unknownName:"Nom non renseigné",language:"Langue préférée",merged:"Fusionné dans le dossier",
-  lineage:"Versions antérieures de ces données",none:"Aucune version antérieure.",fix:"Demander une correction",bookAppt:"Prendre rendez-vous",sendTriage:"Enregistrer l'arrivée",openEncounters:"Séjours et consultations",openChart:"Dossier clinique",change:"Changer de patient",loading:"Ouverture du dossier patient…",
+  lineage:"Versions antérieures de ces données",none:"Aucune version antérieure.",fix:"Demander une correction",bookAppt:"Prendre rendez-vous",sendTriage:"Enregistrer l'arrivée",openEncounters:"Séjours et consultations",openChart:"Dossier clinique",documents:"Documents cliniques",change:"Changer de patient",loading:"Ouverture du dossier patient…",
   login:"Connectez-vous pour ouvrir les dossiers patients.",denied:"Ce dossier n'est pas accessible à votre rôle.",unavailable:"Le dossier patient n'a pas pu être lu. Réessayez dans un instant.",
   dup:"Doublons possibles",dupUnknown:"Ouvrez un patient pour vérifier les doublons possibles.",dupNone:"Aucun doublon possible trouvé. Cela ne prouve pas que le patient n'est enregistré qu'une fois.",dupLeads:"dossier(s) en doublon possible avec le même nom et la même date de naissance. Examinez-les avant toute fusion.",dupUnavailable:"Vérification des doublons indisponible pour votre rôle, ou elle n'a pas pu être lue. Cela ne signifie pas qu'il n'y a pas de doublon.",review:"Examiner les doublons",dupOff:"La vérification des doublons n'est pas disponible sur cet écran."}
 } as const;
@@ -82,6 +82,7 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
       <Link className={s.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><UserCheck size={20} aria-hidden="true"/>{t.sendTriage}</Link>
       <Link className={s.secondary} href={screenPath("M04-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><ClipboardList size={20} aria-hidden="true"/>{t.openEncounters}</Link>
       <Link className={s.secondary} href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><HeartPulse size={20} aria-hidden="true"/>{t.openChart}</Link>
+      {sidebar.includes(screenPath("M31-S04"))&&<Link className={s.secondary} href={screenPath("M31-S04")} onClick={()=>setPatientHandoff(sel.patientId)}><FileText size={20} aria-hidden="true"/>{t.documents}</Link>}
      </>}
      {canRequestCorrection(sel.identityStatus,sel.mergedInto)&&<Link className={s.secondary} href={screenPath("M01-S04")} onClick={()=>setPatientHandoff(sel.patientId)}><PencilLine size={20} aria-hidden="true"/>{t.fix}</Link>}
     </div>

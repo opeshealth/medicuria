@@ -11,7 +11,7 @@ import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {canCallPatient,labStepFor,type LabStep,type LabTask} from "./lab-workflow";
 import {plainCode} from "./lab-text";
-import {LabPatient,Retry,rows,s,useLab,useTestNames,when,type LabIcon,type OrderTask,type Row} from "./lab-kit";
+import {LabPatient,Retry,TaskHeading,rows,s,useLab,usePatientLabel,useTestNames,when,type LabIcon,type OrderTask,type Row} from "./lab-kit";
 import {CollectionForm,EntryForm,ReceiptForm} from "./LabSpecimenSteps";
 import {VerificationForm} from "./LabResultSteps";
 import css from "./lab-workspace.module.css";
@@ -67,6 +67,7 @@ export function PatientLabTask({task,done,screen}:{task:OrderTask;done:()=>void;
  const order=task.order;
  const step=order?labStepFor(order,task.results,staff):"closed";
  const reload=()=>{done();void task.reload();};
+ const patient=usePatientLabel(order?.patientId);
  const banner=order?<LabPatient patientId={order.patientId} detail={testNames(order.tests)} place={stateLabel(order.priority,lang)}/>:null;
  const form=(()=>{
   if(!order)return null;
@@ -87,6 +88,7 @@ export function PatientLabTask({task,done,screen}:{task:OrderTask;done:()=>void;
   }
  })();
  return <div className={css.stack} data-lab-step={step}>
+  <TaskHeading>{order?patient+" · "+testNames(order.tests):t.loading}</TaskHeading>
   <div><button type="button" className={css.quiet} onClick={task.close}><ArrowLeft aria-hidden="true"/>{t.backToQueue}</button></div>
   {task.failed?<StateMessage kind="error" message={t.orderFailed} action={<Retry onClick={()=>void task.reload()}/>}/>
    :!order?<StateMessage kind="loading" message={t.loading}/>:<>

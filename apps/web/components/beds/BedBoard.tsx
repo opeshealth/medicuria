@@ -16,7 +16,7 @@ import {readSavedWard,saveWard} from "../../lib/beds/ward-memory";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {ConfirmDialog,PatientBanner,PhoneSheet,StateMessage,TabList,useConfirmDialog,type TabItem} from "../dashboards/kit";
+import {ConfirmDialog,PatientBanner,StateMessage,TabList,useConfirmDialog,type TabItem} from "../dashboards/kit";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
@@ -28,6 +28,7 @@ import styles from "../../app/workforce/referrals/referrals.module.css";
 import {CensusPanel,DispositionPanel} from "./AdtPanel";
 import {WardAdminPanel} from "./WardAdminPanel";
 import {WardRoundsPanel} from "./WardRoundsPanel";
+import {DetailPanel} from "../ui/DetailPanel";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
 
@@ -97,7 +98,7 @@ const dict={
   occupied:"Occupied",inService:"In service",outOfService:"Out of service",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
   unavailable:"Bed information could not be loaded.",denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",
   warning:"A bed holds one patient and a stay holds one bed. A transfer moves the patient completely or not at all.",
-  assign:"Place the patient in this bed",reserve:"Reserve this bed for the admission",reserveHint:"Reserving proposes this bed for the approved admission; the patient is placed in a second step.",reserved:"The bed is reserved for this admission.",needApproval:"The admission must be approved before a bed can be reserved.",alreadyReserved:"A bed is already reserved for this admission.",reserveFailed:"The reservation could not be checked. Try again.",release:"Release the bed",reason:"Release reason",
+  assignBed:"Assign bed",releaseBed:"Release bed",assign:"Place the patient in this bed",reserve:"Reserve this bed for the admission",reserveHint:"Reserving proposes this bed for the approved admission; the patient is placed in a second step.",reserved:"The bed is reserved for this admission.",needApproval:"The admission must be approved before a bed can be reserved.",alreadyReserved:"A bed is already reserved for this admission.",reserveFailed:"The reservation could not be checked. Try again.",release:"Release the bed",reason:"Release reason",
   takeOut:"Take out of service",putIn:"Return to service",transfer:"Transfer the patient to this bed",transferReason:"Transfer reason",
   pick:"Select a bed first.",noWards:"No wards in your facility.",noBeds:"No beds in this ward.",notCertified:"Bed information is shown as recorded at your hospital.",
   lookup:"Show current bed",found:"Current bed",none:"This stay has no bed at present.",
@@ -111,7 +112,7 @@ const dict={
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Les informations sur les lits n'ont pas pu être chargées.",denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
   warning:"Un lit accueille un seul patient et un séjour occupe un seul lit. Un transfert déplace le patient entièrement ou pas du tout.",
-  assign:"Placer le patient dans ce lit",reserve:"Réserver ce lit pour l’admission",reserveHint:"La réservation propose ce lit pour l’admission approuvée ; le patient est placé dans un second temps.",reserved:"Le lit est réservé pour cette admission.",needApproval:"L’admission doit être approuvée avant de réserver un lit.",alreadyReserved:"Un lit est déjà réservé pour cette admission.",reserveFailed:"La réservation n’a pas pu être vérifiée. Réessayez.",release:"Libérer le lit",reason:"Motif de sortie du lit",
+  assignBed:"Attribuer un lit",releaseBed:"Libérer un lit",assign:"Placer le patient dans ce lit",reserve:"Réserver ce lit pour l’admission",reserveHint:"La réservation propose ce lit pour l’admission approuvée ; le patient est placé dans un second temps.",reserved:"Le lit est réservé pour cette admission.",needApproval:"L’admission doit être approuvée avant de réserver un lit.",alreadyReserved:"Un lit est déjà réservé pour cette admission.",reserveFailed:"La réservation n’a pas pu être vérifiée. Réessayez.",release:"Libérer le lit",reason:"Motif de sortie du lit",
   takeOut:"Mettre hors service",putIn:"Remettre en service",transfer:"Transférer le patient vers ce lit",transferReason:"Motif du transfert",
   pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service dans votre établissement.",noBeds:"Aucun lit dans ce service.",notCertified:"Les informations de lit sont affichées telles qu'enregistrées dans votre établissement.",
   lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Ce séjour n'a pas de lit pour le moment.",
@@ -140,7 +141,8 @@ export function BedBoard({screen}:{screen:Screen}){
  const [f,setF]=useState({encounter:"",patient:"",releaseReason:"DISCHARGED" as typeof RELEASE[number],transferReason:"BED_CHANGE" as "BED_CHANGE"|"TRANSFERRED"});
  const [bedFilter,setBedFilter]=useState<BedFilter>("all");
  const [bedQuery,setBedQuery]=useState("");
- const [bedView,setBedView]=useState<"grid"|"table"|"rounds">("grid");
+ // Patients are always a list (owner rule): the board opens on the patient list; the floor plan of empty and occupied beds stays one tab away.
+ const [bedView,setBedView]=useState<"grid"|"table"|"rounds">("table");
  const [evsMeta,setEvsMeta]=useState<Record<string,BedMeta>>({});
  const [confirmRelease,setConfirmRelease]=useState(false);
  const [confirmOutOfService,setConfirmOutOfService]=useState(false);
@@ -282,6 +284,7 @@ export function BedBoard({screen}:{screen:Screen}){
    setNotice(t.success);
    announceQueueChanged();
    await load();if(ward)await loadBeds(ward);
+   return true;
   }finally{setBusy(false);}
  };
 
@@ -316,14 +319,14 @@ export function BedBoard({screen}:{screen:Screen}){
  const assign=()=>{if(assignWhy){setNotice(assignWhy);return;}
   if(!bedOnBoard(bed)){setNotice(t.pick);return;}
   const intent=["assign",bed!.bedId,f.encounter.toLowerCase(),f.patient.toLowerCase()].join("|");
-  void run("assign/"+bed!.bedId,{commandId:commandFor(intent),encounterId:f.encounter.toLowerCase(),patientId:f.patient.toLowerCase()},intent);};
+  void run("assign/"+bed!.bedId,{commandId:commandFor(intent),encounterId:f.encounter.toLowerCase(),patientId:f.patient.toLowerCase()},intent).then(ok=>{if(ok)setBedForm("");});};
  const release=()=>{if(!bed||!bed.assignmentId){setNotice(t.needOccupied);return;}
   setConfirmRelease(true);};
  const executeRelease=()=>{
   setConfirmRelease(false);
   if(!bed||!bed.assignmentId)return;
   const intent=["release",bed.assignmentId,f.releaseReason].join("|");
-  void run("release/"+bed.assignmentId,{commandId:commandFor(intent),reason:f.releaseReason},intent);
+  void run("release/"+bed.assignmentId,{commandId:commandFor(intent),reason:f.releaseReason},intent).then(ok=>{if(ok)setBedForm("");});
  };
  const service=(inService:boolean)=>{
   if(!bed){setNotice(t.pick);return;}
@@ -389,8 +392,11 @@ export function BedBoard({screen}:{screen:Screen}){
  const bedsideLink=(target:string,patientId:string,encounterId:string|null,label:ReactNode)=>
   <PatientTaskLink key={target} screen={target} patient={patientId} encounter={encounterId} className={bb.bedsideChip}>{label}</PatientTaskLink>;
 
- // On a phone the chosen bed's detail opens as a full-screen sheet when a bed is tapped; larger screens keep it in place.
+ // The chosen bed's detail opens in the detail panel over the board (full screen on a phone), never below the bed list.
  const [bedSheet,setBedSheet]=useState(false);
+ // Assign and release open their forms in the detail panel: from the page actions or from the chosen bed's panel, never under the board.
+ const [bedForm,setBedForm]=useState<""|"assign"|"release">("");
+ const openBedForm=(kind:"assign"|"release")=>{setBedSheet(false);setBedForm(kind);};
  const selectBed=(b:Bed)=>{
   setBedSheet(true);
   setBed(b);
@@ -402,8 +408,9 @@ export function BedBoard({screen}:{screen:Screen}){
  const chosenBedMeta=bed?metaOf(bed):null;
  const chosenBed=<>
   <p role="status">{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
-  <PhoneSheet open={bedSheet&&!!bed} onClose={()=>setBedSheet(false)} lang={lang} icon={BedSingle}
-   title={bed?t.bed+" "+bed.bed+(bed.room?" ("+bed.room+")":""):t.noBed} description={bed?stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):undefined}>
+  <DetailPanel open={bedSheet&&!!bed} onClose={()=>setBedSheet(false)} closeLabel={lang==="fr"?"Fermer":"Close"} wide
+   title={bed?t.bed+" "+bed.bed+(bed.room?" ("+bed.room+")":""):t.noBed}>
+  {bed&&<p className={styles.muted}>{stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):"")}</p>}
   {bed?.patientId&&<>
    <PatientBanner
     name={occupantOf(bed)}
@@ -422,6 +429,7 @@ export function BedBoard({screen}:{screen:Screen}){
      setF(s=>({...s,patient:bed.patientId!,encounter:bed.encounterId!}));
      setNotice(t.transferReady);setBedSheet(false);
     }}><ArrowRightLeft aria-hidden="true"/>{t.selectForTransfer}</button>}
+    {screen==="M04-S04"&&bed.assignmentId&&<button type="button" className={bb.bedsideChip} aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/>{t.releaseBed}</button>}
    </nav>
    {bed.clearance&&<div className={bb.clearanceBox} data-cleared={bed.clearance.cleared?"true":"false"}>
     <div className={bb.clearanceMeta}>
@@ -435,6 +443,7 @@ export function BedBoard({screen}:{screen:Screen}){
     </Link>
    </div>}
   </>}
+  {screen==="M04-S04"&&bed&&!bed.assignmentId&&bed.status==="IN_SERVICE"&&<div className={styles.actions}><button type="button" className="button-primary" data-bed-assign="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/>{t.assignBed}</button></div>}
   {bed&&chosenBedMeta&&<div className={bb.inspectorBox}>
    <div className={bb.inspectorHead}>
     <span>{t.bedPrep} · {bed.bed}</span>
@@ -472,7 +481,7 @@ export function BedBoard({screen}:{screen:Screen}){
     <input type="date" value={chosenBedMeta.expectedDischarge} onChange={e=>void setMeta(bed,{expectedDischarge:e.target.value})}/>
    </label>}
   </div>}
-  </PhoneSheet>
+  </DetailPanel>
  </>;
 
  const stayPickers=(prefix:string)=><>
@@ -482,6 +491,10 @@ export function BedBoard({screen}:{screen:Screen}){
 
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div><h1>{current[lang]}</h1></div>
+   {screen==="M04-S04"&&state==="ready"&&<div className={styles.actions}>
+    <button type="button" className="button-primary" data-open-assign-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/>{t.assignBed}</button>
+    <button type="button" className="button-secondary" data-open-release-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/>{t.releaseBed}</button>
+   </div>}
    <OutsideShell><label className={styles.lang} htmlFor="bb-lang">{t.language}<select id="bb-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s.id==="M04-S04"?<BedDouble className="icon-md" aria-hidden="true"/>:<ArrowRightLeft className="icon-md" aria-hidden="true"/>}{s[lang]}</Link>)}</nav></OutsideShell>
@@ -537,8 +550,8 @@ export function BedBoard({screen}:{screen:Screen}){
      {activeWard?<>{wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name)}{activeWard.name?.trim()&&<span className="visually-hidden"> ({wardHead(activeWardInfo?.wardNumber,activeWard.ward)})</span>}</>:t.beds}
     </h2>
     <div role="tablist" aria-label={lang==="fr"?"Affichage du service":"Ward view"} className={bb.viewSwitch}>
-     <button type="button" role="tab" aria-selected={bedView==="grid"} className={bb.viewBtn} onClick={()=>setBedView("grid")}><LayoutGrid className="icon-sm" aria-hidden="true"/>{t.floorplan}</button>
      <button type="button" role="tab" aria-selected={bedView==="table"} className={bb.viewBtn} onClick={()=>setBedView("table")}><List className="icon-sm" aria-hidden="true"/>{t.table}</button>
+     <button type="button" role="tab" aria-selected={bedView==="grid"} className={bb.viewBtn} onClick={()=>setBedView("grid")}><LayoutGrid className="icon-sm" aria-hidden="true"/>{t.floorplan}</button>
      {screen==="M04-S04"&&<button type="button" role="tab" aria-selected={bedView==="rounds"} className={bb.viewBtn} onClick={()=>setBedView("rounds")}>
       <ClipboardCheck className="icon-sm" aria-hidden="true"/>{t.roundsTab}{overdueRoundsCount>0?` (${overdueRoundsCount})`:""}
      </button>}
@@ -635,11 +648,11 @@ export function BedBoard({screen}:{screen:Screen}){
        })}
       </div>
      </div>)}
-    </>:<div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th>{t.bed}</th><th>{lang==="fr"?"Secteur":"Bay / Room"}</th><th>{t.state}</th><th>{t.occupant}</th><th>{t.since}</th><th>{t.openFor}</th></tr></thead>
-     <tbody>{visibleBeds.map(b=><tr key={b.bedId}><td><button className={bb.bedSelectBtn} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>selectBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
-      <td>{b.room||"—"}</td><td>{stateOf(b)}</td><td>{occupantOf(b)}</td><td>{b.assignedAt?showTime(b.assignedAt):"—"}</td>
-      <td>{b.patientId?<div className={bb.bedsideRow}>
+    </>:<div className="list-rows-wrap"><table className="list-rows">
+     <thead><tr><th scope="col">{t.bed}</th><th scope="col">{lang==="fr"?"Secteur":"Bay / Room"}</th><th scope="col">{t.state}</th><th scope="col">{t.occupant}</th><th scope="col">{t.since}</th><th scope="col">{t.openFor}</th></tr></thead>
+     <tbody>{visibleBeds.map(b=><tr key={b.bedId} data-handed={bed?.bedId===b.bedId||undefined}><td data-label={t.bed}><button className={bb.bedSelectBtn} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>selectBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
+      <td data-label={lang==="fr"?"Secteur":"Bay / Room"}>{b.room||"—"}</td><td data-label={t.state}>{stateOf(b)}</td><td data-label={t.occupant} data-primary="">{occupantOf(b)}</td><td data-label={t.since} data-time="">{b.assignedAt?showTime(b.assignedAt):"—"}</td>
+      <td data-label={t.openFor}>{b.patientId?<div className={bb.bedsideRow}>
        {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
        {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
        {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
@@ -651,6 +664,9 @@ export function BedBoard({screen}:{screen:Screen}){
 
   {screen==="M04-S04"&&<div className={styles.panel}>
    {chosenBed}
+   <DetailPanel open={bedForm==="assign"} onClose={()=>setBedForm("")} title={t.assignBed} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+   <p role="status">{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
+   {notice&&<p className={styles.notice}>{notice}</p>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(assignWhy){assign();return;}void sure(t.assign).then(ok=>{if(ok)assign();});}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.assign} columns={2}>{stayPickers("bb")}</FormSection>
@@ -659,6 +675,10 @@ export function BedBoard({screen}:{screen:Screen}){
     <p id="bb-reserve-hint" className={bb.roundsSub}>{t.reserveHint}</p>
     {assignWhy&&<small id="bb-assign-why">{assignWhy}</small>}
    </form>
+   </DetailPanel>
+   <DetailPanel open={bedForm==="release"} onClose={()=>setBedForm("")} title={t.releaseBed} closeLabel={lang==="fr"?"Fermer":"Close"}>
+   <p role="status">{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
+   {notice&&<p className={styles.notice}>{notice}</p>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();release();}}>
     <FormSection legend={t.release} columns={2}>
      <Field label={t.reason} lang={lang} required><select id="bb-rel" value={f.releaseReason} onChange={e=>setF(s=>({...s,releaseReason:e.target.value as typeof RELEASE[number]}))}>{RELEASE.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
@@ -673,6 +693,7 @@ export function BedBoard({screen}:{screen:Screen}){
      </div>
     </div>}
    </form>
+   </DetailPanel>
    <h3>{t.serviceTitle}</h3>
    <div className={styles.actions}><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="IN_SERVICE"||!!bed.assignmentId} onClick={()=>service(false)}><Ban aria-hidden="true"/>{t.takeOut}</button><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="OUT_OF_SERVICE"} onClick={()=>service(true)}><Check aria-hidden="true"/>{t.putIn}</button></div>
   </div>}

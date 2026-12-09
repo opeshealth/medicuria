@@ -2013,8 +2013,8 @@
       },
       {
        "id": "M31-S04",
-       "en": "Document workbench",
-       "fr": "Espace de travail documentaire",
+       "en": "Clinical documents",
+       "fr": "Documents cliniques",
        "route": "/workforce/documents/document-workbench"
       },
       {

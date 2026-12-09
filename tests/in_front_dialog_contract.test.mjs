@@ -140,8 +140,11 @@ test("split screens keep their detail in place on larger screens and open it as 
  assert.match(component,/export function PhoneSheet\(/);
  assert.match(component,/"\(max-width:600px\),\(max-height:480px\)"/,"same breakpoint as the sheet CSS");
  const rounds=read("components/beds/WardRoundsPanel.tsx"),beds=read("components/beds/BedBoard.tsx");
- assert.match(rounds,/<PhoneSheet open=\{sheetOpen&&!!selectedBed\}/);
- assert.match(beds,/<PhoneSheet open=\{bedSheet&&!!bed\}/);
+ // Ward rounds keep the form beside the bed list from 960px; below that the form opens in the shared detail panel.
+ assert.match(rounds,/<DetailPanel open=\{sheetOpen&&!!selectedBed\}/);
+ assert.match(rounds,/max-width:959\.98px/);
+ // The bed board's chosen bed opens in the shared detail panel over the board on every screen size (never below the bed list).
+ assert.match(beds,/<DetailPanel open=\{bedSheet&&!!bed\}/);
  // The patient-context links stay inside the bed detail.
  assert.match(rounds,/PatientTaskLink/);
  assert.match(beds,/PatientTaskLink/);

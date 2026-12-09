@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {ArrowLeft,BedDouble,BriefcaseMedical,ExternalLink,ListOrdered} from "lucide-react";
+import {ArrowLeft,BedDouble,BriefcaseMedical,ExternalLink,FolderOpen,ListOrdered} from "lucide-react";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -11,6 +11,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {areaName,codeFromSlug,kindLabel,onDutyNow,rostersCovering,type Area,type DutyShift} from "../../lib/hospital-areas/areas.mjs";
 import {Badge,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {getJson,refused,useHospitalAreas} from "./data";
 import {KIND_ICONS,TEXT,type Lang,type Text} from "./text";
 import styles from "./hospital-areas.module.css";
@@ -50,10 +51,14 @@ function QueueBlock({pointIds,lang,t}:{pointIds:string[];lang:Lang;t:Text}){
    <div className={styles.counts}><Badge tone="info">{t.waiting}: {count("WAITING")}</Badge><Badge tone="info">{t.called}: {count("CALLED")}</Badge>
     <Badge tone="good">{t.inConsultation}: {count("IN_CONSULTATION")}</Badge>{rows.some(r=>r.emergency)&&<Badge tone="urgent">{t.emergency}: {rows.filter(r=>r.emergency).length}</Badge>}</div>
    {rows.length===0?<StateMessage kind="empty" lang={lang} message={t.queueNone}/>:
-    <ul className={styles.rows}>{rows.map(r=><li key={r.entryId}>
-     <div><strong>{r.queueNumber!=null?r.queueNumber+" · ":""}{patientLabel(who[r.patientId],lang)}</strong><br/><span>{lang==="fr"?r.pointNameFr:r.pointNameEn}</span></div>
-     <span>{r.emergency&&<Badge tone="urgent">{t.emergency}</Badge>} <Badge tone={r.state==="WAITING"?"info":"good"}>{stateLabel(r.state)}</Badge></span>
-    </li>)}</ul>}
+    // Patients are always a list (owner rule): one row per patient, stacked as labelled rows on a phone.
+    <div className="list-rows-wrap"><table className="list-rows"><caption className="visually-hidden">{t.queue}</caption>
+     <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.point}</th><th scope="col">{t.status}</th></tr></thead>
+     <tbody>{rows.map(r=><tr key={r.entryId}>
+      <td data-primary="" data-label={t.patient}>{r.queueNumber!=null?r.queueNumber+" · ":""}{patientLabel(who[r.patientId],lang)}</td>
+      <td data-label={t.point}>{lang==="fr"?r.pointNameFr:r.pointNameEn}</td>
+      <td data-label={t.status}>{r.emergency&&<><Badge tone="urgent">{t.emergency}</Badge> </>}<Badge tone={r.state==="WAITING"?"info":"good"}>{stateLabel(r.state)}</Badge></td>
+     </tr>)}</tbody></table></div>}
   </>}
  </Block>;
 }
@@ -87,8 +92,15 @@ function InpatientBlock({wardIds,lang,t}:{wardIds:string[];lang:Lang;t:Text}){
     return <Badge key={id} tone={w?"info":"warning"}>{w?`${w.name||w.ward}: ${w.occupied} ${t.occupied}, ${w.free} ${t.free}`:t.wardUnknown}</Badge>;
    })}</div>
    {data.beds.length===0?<StateMessage kind="empty" lang={lang} message={t.inpatientsNone}/>:
-    <ul className={styles.rows}>{data.beds.map(b=>{const w=data.wards.find(x=>String(x.wardId).toLowerCase()===b.wardId);
-     return <li key={b.wardId+b.bed+b.patientId}><strong>{patientLabel(who[b.patientId],lang)}</strong><span>{t.ward} {w?.name||w?.ward||"—"} · {t.bed} {b.bed}</span></li>;})}</ul>}
+    <div className="list-rows-wrap"><table className="list-rows"><caption className="visually-hidden">{t.inpatients}</caption>
+     <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.ward}</th><th scope="col">{t.bed}</th><th scope="col">{t.open}</th></tr></thead>
+     <tbody>{data.beds.map(b=>{const w=data.wards.find(x=>String(x.wardId).toLowerCase()===b.wardId);const name=patientLabel(who[b.patientId],lang);
+      return <tr key={b.wardId+b.bed+b.patientId}>
+       <td data-primary="" data-label={t.patient}>{name}</td>
+       <td data-label={t.ward}>{w?.name||w?.ward||"—"}</td>
+       <td data-time="" data-label={t.bed}>{b.bed}</td>
+       <td data-action=""><PatientTaskLink screen="M04-S04" patient={b.patientId} className="button-open" aria-label={t.open+": "+name}><FolderOpen aria-hidden="true"/>{t.open}</PatientTaskLink></td>
+      </tr>;})}</tbody></table></div>}
   </>}
  </Block>;
 }

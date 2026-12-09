@@ -199,7 +199,7 @@ function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatient
  const t=OFFICE_TEXT[ctx.lang],s=itemState(panel,loaded,{partial:panel.from.length>1}),baseHref=route(panel.target);
  const pq=(panel as OfficePanel&{query?:string}).query;
  const href=baseHref&&pq?`${baseHref}?${pq}`:baseHref;
- const action=href?<PanelAction href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined;
+ const action=href?<PanelAction open href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined;
  const id="office-panel-"+panel.id;
 
  const [query,setQuery]=useState("");
@@ -462,7 +462,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
     ?"Agrégation automatique des soins non facturés (4181 : journées lits, tours de salle, doses eMAR, bilans labo vérifiés) et des factures émises (4111). Vérifiez l’apurement du compte 4111, prévisualisez le récapitulatif avec QR code ou délivrez le reçu final de sortie signé."
     :"Real-time aggregation of unbilled inpatient care (4181 WIP: bed days, ward rounds, eMAR doses, verified lab results) and issued invoices (4111). Verify 4111 settlement, open a read-only Preview Summary with QR code, or issue the final signed discharge receipt."}
    span={12}
-   action={foliosHref?<PanelAction href={foliosHref}>{fr?"Ouvrir tous les folios":"Open all inpatient folios"}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}
+   action={foliosHref?<PanelAction open href={foliosHref}>{fr?"Ouvrir tous les folios":"Open all inpatient folios"}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}
   >
    {notice&&<p role="status" style={{padding:"0.5rem 0.75rem",marginBlockEnd:"0.75rem",borderRadius:"6px",background:notice.tone==="ok"?"rgba(16,185,129,0.12)":"rgba(245,158,11,0.15)",fontWeight:500}}>{notice.text}</p>}
    {doc?.documentId&&<div data-office-print-preview style={{border:"1px solid var(--border-subtle, #cbd5e1)",borderRadius:"8px",padding:"0.75rem",marginBlockEnd:"1rem",background:"var(--surface-1, #f8fafc)"}}>

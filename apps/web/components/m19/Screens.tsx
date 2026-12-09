@@ -18,6 +18,7 @@ import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {buildConfigBody,CONFIG_FIELDS} from "../../lib/m19/i18n";
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
+import {DetailPanel} from "../ui/DetailPanel";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,useOptionLabel,When} from "./ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,6 +85,8 @@ export function S01(){
  const [status,setStatus]=useState("OPEN");const [sel,setSel]=useState("");const [q,setQ]=useState("");
  const [patient,setPatient]=useState("");const [enc,setEnc]=useState("");const [visit,setVisit]=useState("");const [cur,setCur]=useState("");
  const [dlg,setDlg]=useState<""|"draft"|"close">("");
+ // The account opens in front of the list only from its row Open button; a row's draft-invoice shortcut keeps the list in view.
+ const [shown,setShown]=useState(false);
  const [statementDoc,setStatementDoc]=useState<PrintedDoc|null>(null);
  const [statementTitle,setStatementTitle]=useState("");
  const accounts=useLoad<Row[]>(s=>call("GET","accounts",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done,printAct.done]);
@@ -131,10 +134,10 @@ export function S01(){
      <option value="">{t("common.any")}</option><option value="OPEN">{t("status.OPEN")}</option><option value="CLOSED">{t("status.CLOSED")}</option></select></Field>
     <div className={styles.searchInput}><Field id="s01-q" label={t("s04.patient")}><input id="s01-q" type="search" className={styles.input} value={q} onChange={e=>setQ(e.target.value)} placeholder={t("common.search")}/></Field></div>
    </div>
-   <PrintPreview doc={statementDoc} title={statementTitle||t("s01.statement")} onClose={()=>setStatementDoc(null)}/>
-   <Status a={printAct}/>
+   {!shown&&<PrintPreview doc={statementDoc} title={statementTitle||t("s01.statement")} onClose={()=>setStatementDoc(null)}/>}
+   {!shown&&<Status a={printAct}/>}
    <Listing load={accounts} empty={filteredAccounts.length===0}>
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s01.list")}</caption>
+    <div className="list-rows-wrap"><table className="list-rows"><caption className={styles.hint}>{t("s01.list")}</caption>
      <thead><tr>
       <th scope="col">{t("common.patient")}</th>
       <th scope="col">{t("common.status")}</th>
@@ -153,26 +156,26 @@ export function S01(){
       const isCleared=d?Boolean(d.cleared):(billedDue===0&&unbilledWip===0);
       const bd=(d?.chargeBreakdown&&typeof d.chargeBreakdown==="object")?(d.chargeBreakdown as Record<string,number>):{};
       return <tr key={a.accountId}>
-       <td>
+       <td data-label={t("common.patient")} data-primary="">
         <strong>{d?.patientName||patientName(a.patientRef)}</strong>
         {d?.isAdmitted&&<div className={styles.hint}><strong>{[d.wardCode,d.bedCode].filter(Boolean).join(" · ")}</strong>{d.latestCareLabel?` · ${d.latestCareLabel}`:""}</div>}
        </td>
-       <td><Badge status={a.status}/></td>
-       <td className={styles.num}><Money minor={a.chargedMinor} currency={a.currency}/></td>
-       <td className={styles.num}>
+       <td data-label={t("common.status")}><Badge status={a.status}/></td>
+       <td className={styles.num} data-label={t("s01.charged")}><Money minor={a.chargedMinor} currency={a.currency}/></td>
+       <td className={styles.num} data-label={t("s01.unbilledWip")}>
         <Money minor={unbilledWip} currency={a.currency}/>
         {unbilledWip>0&&<div className={styles.hint}>Bed: <Money minor={bd.BED_DAY??0} currency={a.currency}/> · eMAR: <Money minor={bd.EMAR_DOSE??0} currency={a.currency}/> · Lab: <Money minor={bd.LAB_TEST??0} currency={a.currency}/></div>}
        </td>
-       <td className={styles.num}><Money minor={billedDue} currency={a.currency}/></td>
-       <td className={styles.num}>
+       <td className={styles.num} data-label={t("folios.billedDue")}><Money minor={billedDue} currency={a.currency}/></td>
+       <td className={styles.num} data-label={t("folios.outstandingDebt")}>
         <strong><Money minor={outstandingDebt} currency={a.currency}/></strong>
         <div className={styles.hint}>4181 + 4111</div>
        </td>
-       <td>
+       <td data-label={t("clr.title")}>
         <span className={`${styles.badge} ${isCleared?styles.ok:styles.warn}`}>{isCleared?t("folios.cleared"):t("folios.uncleared")}</span>
        </td>
-       <td><div className={styles.row}>
-        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===a.accountId} onClick={()=>{setSel(a.accountId);}}><Eye aria-hidden="true"/>{t("s01.detail")}</button>
+       <td data-label={t("common.actions")}><div className={styles.row}>
+        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-haspopup="dialog" onClick={()=>{setSel(a.accountId);setShown(true);}}><Eye aria-hidden="true"/>{t("s01.detail")}</button>
         <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/accounts/"+a.accountId+"/preview-summary",{body:{locale:lang}}),doc=>{setStatementTitle(t("folios.previewSummary"));setStatementDoc(doc);})}><Printer aria-hidden="true"/>{t("folios.previewSummary")}</button>
         {isCleared?(
          <button type="button" className={styles.btn} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/accounts/"+a.accountId+"/discharge-receipt",{body:{locale:lang}}),doc=>{setStatementTitle(t("folios.dischargeReceipt"));setStatementDoc(doc);})}><ShieldCheck aria-hidden="true"/>{t("folios.dischargeReceipt")}</button>
@@ -188,7 +191,9 @@ export function S01(){
      })}</tbody></table></div>
    </Listing>
   </section>
-  {sel&&<section className={styles.panel} aria-labelledby="s01-d"><h2 id="s01-d">{t("s01.detail")}</h2>
+  <DetailPanel open={shown&&!!sel} onClose={()=>setShown(false)} title={t("s01.detail")} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+  {sel&&<section aria-label={t("s01.detail")}>
+   <PrintPreview doc={statementDoc} title={statementTitle||t("s01.statement")} onClose={()=>setStatementDoc(null)}/>
    <Listing load={detail} empty={!detail.data?.accountId}>
     <div className={styles.toolbar}>
      <p className={styles.hint}>{detail.data?.currency} · <Badge status={detail.data?.status}/> · {t("s01.charged")}: <Money minor={detail.data?.chargedMinor??0} currency={detail.data?.currency}/> · {t("s01.unbilledWip")}: <Money minor={Number(selectedDebt?.unbilledWipMinor??0)} currency={detail.data?.currency}/> · {t("folios.outstandingDebt")}: <strong><Money minor={Number(selectedDebt?.outstandingDebtMinor??((detail.data?.invoices??[]).reduce((s:number,i:Row)=>i.status==="CANCELLED"?s:s+Number(i.patientDueMinor??0),0)))} currency={detail.data?.currency}/></strong></p>
@@ -209,6 +214,7 @@ export function S01(){
    <Status a={act}/><Status a={printAct}/>
   </section>}
   {sel&&<Clearance key={sel} account={sel} patient={String(detail.data?.patientRef??"")} open={detail.data?.status==="OPEN"}/>}
+  </DetailPanel>
   <section className={styles.panel} aria-labelledby="s01-open"><h2 id="s01-open">{t("s01.open")}</h2>
    {currencies.loading?<Loading/>:currencies.failure?<FailureView failure={currencies.failure} onRetry={currencies.reload}/>:active.length===0?<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("need.currency")}</p>:
    <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(reason)return;void act.run(()=>call("POST","accounts",{body:{patientRef:patient,encounterRef:enc||undefined,visitRef:visit||undefined,currency:cur}}),()=>{setPatient("");setEnc("");setVisit("");});}}>
@@ -393,15 +399,16 @@ export function S03(){
     <div className={styles.searchInput}><Field id="s03-q" label={t("s04.patient")}><input id="s03-q" type="search" className={styles.input} value={q} onChange={e=>setQ(e.target.value)} placeholder={t("common.search")}/></Field></div>
    </div>
    <Listing load={list} empty={filtered.length===0}>
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s03.list")}</caption>
+    <div className="list-rows-wrap"><table className="list-rows"><caption className={styles.hint}>{t("s03.list")}</caption>
      <thead><tr><th scope="col">{t("s03.number")}</th><th scope="col">{t("s04.patient")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("common.total")}</th><th scope="col" className={styles.num}>{t("common.balance")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
-     <tbody>{filtered.map(i=><tr key={i.invoiceId}><td>{i.invoiceNumber??"—"}</td><td>{patientName(i.patientRef)}</td><td><Badge status={i.status}/>{i.disputeOpen?<> · <strong>{t("s03.disputeOpen")}</strong></>:null}</td>
-      <td className={styles.num}><Money minor={i.totalMinor} currency={i.currency}/></td>
-      <td className={styles.num}><Money minor={i.patientDueMinor??0} currency={i.currency}/></td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===i.invoiceId} onClick={()=>{setSel(i.invoiceId);setPrintedInv(null);}}><Eye aria-hidden="true"/>{t("s03.lines")}</button> <RecordLink href={recordPath("invoice",i.invoiceId)} label={DETAIL_TEXT[lang].openRecord}/></td></tr>)}</tbody></table></div>
+     <tbody>{filtered.map(i=><tr key={i.invoiceId}><td data-label={t("s03.number")}>{i.invoiceNumber??"—"}</td><td data-label={t("s04.patient")} data-primary="">{patientName(i.patientRef)}</td><td data-label={t("common.status")}><Badge status={i.status}/>{i.disputeOpen?<> · <strong>{t("s03.disputeOpen")}</strong></>:null}</td>
+      <td className={styles.num} data-label={t("common.total")}><Money minor={i.totalMinor} currency={i.currency}/></td>
+      <td className={styles.num} data-label={t("common.balance")}><Money minor={i.patientDueMinor??0} currency={i.currency}/></td>
+      <td data-label={t("common.actions")} data-action=""><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-haspopup="dialog" onClick={()=>{setSel(i.invoiceId);setPrintedInv(null);}}><Eye aria-hidden="true"/>{t("s03.lines")}</button> <RecordLink href={recordPath("invoice",i.invoiceId)} label={DETAIL_TEXT[lang].openRecord}/></td></tr>)}</tbody></table></div>
    </Listing></section>
-  {sel&&<section className={styles.panel} aria-labelledby="s03-d"><div className={styles.toolbar}><h2 id="s03-d">{t("s03.number")} {d.invoiceNumber??"—"} <Badge status={d.status??"DRAFT"}/></h2>
-   {d.dueDate&&<span className={styles.hint}>{t("s03.dueDate")}: <When value={d.dueDate}/></span>}</div>
+  <DetailPanel open={!!sel} onClose={()=>{setSel("");setPrintedInv(null);}} title={<>{t("s03.number")} {d.invoiceNumber??"—"} <Badge status={d.status??"DRAFT"}/></>} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+  {sel&&<section aria-label={t("s03.lines")}>
+   {d.dueDate&&<p className={styles.hint}>{t("s03.dueDate")}: <When value={d.dueDate}/></p>}
    <Listing load={detail} empty={!d.invoiceId}>
     <PrintPreview doc={printedInv} title={t("s03.printOfficial")} onClose={()=>setPrintedInv(null)}/>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s03.lines")}</caption>
@@ -427,6 +434,7 @@ export function S03(){
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/invoices/"+sel,{body:{locale:lang}}),p=>setPrintedInv(p))}><Printer aria-hidden="true"/>{t("s03.printOfficial")}</button>
     </div><Status a={act}/><Status a={printAct}/>
    </Listing></section>}
+  </DetailPanel>
   <Confirm open={dlg==="issue"} title={t("s03.issue")} body={t("s03.issueBody")} confirmLabel={t("s03.issue")} busy={act.busy} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/issue")}/>
   <Confirm open={dlg==="alloc"} title={t("s03.allocate")} body={t("s03.allocations")} confirmLabel={t("s03.allocate")} busy={act.busy} disabled={allocMinor===null||allocMinor<=0||allocMinor>Number(d.patientDueMinor||0)||payerRef.trim()===""} onCancel={()=>setDlg("")}
    onConfirm={()=>post("invoices/"+sel+"/allocations",{payerRef:payerRef.trim(),amountMinor:allocMinor})}>
@@ -477,15 +485,15 @@ function CaptureLists(){
  return <>
   <section className={styles.panel} aria-labelledby="s04-c"><h2 id="s04-c">{t("wl.uninvoiced")}</h2>
    <Listing load={open.load} empty={open.items.length===0}>
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("wl.uninvoiced")}</caption>
+    <div className="list-rows-wrap"><table className="list-rows"><caption className={styles.hint}>{t("wl.uninvoiced")}</caption>
      <thead><tr><th scope="col">{t("s04.patient")}</th><th scope="col">{t("wl.item")}</th><th scope="col" className={styles.num}>{t("wl.amount")}</th><th scope="col">{t("common.status")}</th></tr></thead>
-     <tbody>{open.items.map(r=><tr key={r.chargeId}><td>{shownName(r,names)}</td><td>{r.description} × {r.quantity}</td><td className={styles.num}><Money minor={r.amountMinor} currency={r.currency}/></td><td><Badge status={r.status}/></td></tr>)}</tbody></table></div>
+     <tbody>{open.items.map(r=><tr key={r.chargeId}><td data-label={t("s04.patient")} data-primary="">{shownName(r,names)}</td><td data-label={t("wl.item")}>{r.description} × {r.quantity}</td><td className={styles.num} data-label={t("wl.amount")}><Money minor={r.amountMinor} currency={r.currency}/></td><td data-label={t("common.status")}><Badge status={r.status}/></td></tr>)}</tbody></table></div>
    </Listing><Pager list={open}/></section>
   <section className={styles.panel} aria-labelledby="s04-n"><h2 id="s04-n">{t("wl.unpriced")}</h2><p className={styles.hint}>{t("wl.unpricedNote")}</p>
    <Listing load={unpriced.load} empty={unpriced.items.length===0}>
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("wl.unpriced")}</caption>
+    <div className="list-rows-wrap"><table className="list-rows"><caption className={styles.hint}>{t("wl.unpriced")}</caption>
      <thead><tr><th scope="col">{t("s04.patient")}</th><th scope="col">{t("wl.item")}</th><th scope="col">{t("wl.reason")}</th></tr></thead>
-     <tbody>{unpriced.items.map(r=><tr key={r.sourceKind+r.sourceRef}><td>{shownName(r,names)}</td><td>{opt(String(r.sourceKind))} · {r.sourceLabel} ({r.sourceCode})</td><td>{t("reason."+(!r.reason?"waiting":REASONS.includes(r.reason)?r.reason:"other"))}</td></tr>)}</tbody></table></div>
+     <tbody>{unpriced.items.map(r=><tr key={r.sourceKind+r.sourceRef}><td data-label={t("s04.patient")} data-primary="">{shownName(r,names)}</td><td data-label={t("wl.item")}>{opt(String(r.sourceKind))} · {r.sourceLabel} ({r.sourceCode})</td><td data-label={t("wl.reason")}>{t("reason."+(!r.reason?"waiting":REASONS.includes(r.reason)?r.reason:"other"))}</td></tr>)}</tbody></table></div>
    </Listing><Pager list={unpriced}/></section>
  </>;
 }
@@ -747,19 +755,19 @@ export function S04(){
      <Status a={lookupAct}/></>}
    </div>}
    <Listing load={invoices} empty={filteredUnpaid.length===0}>
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s04.queueTitle")}</caption>
+    <div className="list-rows-wrap"><table className="list-rows"><caption className={styles.hint}>{t("s04.queueTitle")}</caption>
      <thead><tr><th scope="col">{t("s04.origin")} / {t("s03.number")}</th><th scope="col">{t("s04.patient")}</th><th scope="col">{t("s04.item")}</th><th scope="col" className={styles.num}>{t("common.balance")}</th><th scope="col" className={styles.num}>{t("s04.outstandingDebt")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{filteredUnpaid.map(i=>{
       const meta=catMeta(i.orderCategory);
       const isNew=flow.newQueueIds.includes(i.invoiceId);
       const outDebt=Number(i.outstandingDebtMinor??(Number(i.unbilledWipMinor??0)+Number(i.patientDueMinor??0)));
       return <tr key={i.invoiceId} className={isNew?styles.queueRowNew:undefined}>
-       <td><span className={`${styles.badge} ${meta.cls}`}>{meta.label}</span>{isNew&&<span className={styles.newTag}>{t("s04.newTag")}</span>}<span className={styles.refSub}>{i.invoiceNumber??"—"}</span></td>
-       <td>{shownName(i,refName)}{i.isAdmitted&&i.wardCode&&<span className={styles.refSub}>{i.wardCode} · {i.bedCode}</span>}</td>
-       <td>{i.orderSummary??i.invoiceNumber??"—"}</td>
-       <td className={styles.num}><Money minor={i.patientDueMinor} currency={i.currency}/></td>
-       <td className={styles.num}><strong><Money minor={outDebt} currency={i.currency}/></strong>{Number(i.unbilledWipMinor??0)>0&&<span className={styles.refSub}>4181: <Money minor={i.unbilledWipMinor} currency={i.currency}/></span>}</td>
-       <td><div className={styles.rowActions}>
+       <td data-label={t("s04.origin")+" / "+t("s03.number")}><span className={`${styles.badge} ${meta.cls}`}>{meta.label}</span>{isNew&&<span className={styles.newTag}>{t("s04.newTag")}</span>}<span className={styles.refSub}>{i.invoiceNumber??"—"}</span></td>
+       <td data-label={t("s04.patient")} data-primary="">{shownName(i,refName)}{i.isAdmitted&&i.wardCode&&<span className={styles.refSub}>{i.wardCode} · {i.bedCode}</span>}</td>
+       <td data-label={t("s04.item")}>{i.orderSummary??i.invoiceNumber??"—"}</td>
+       <td className={styles.num} data-label={t("common.balance")}><Money minor={i.patientDueMinor} currency={i.currency}/></td>
+       <td className={styles.num} data-label={t("s04.outstandingDebt")}><strong><Money minor={outDebt} currency={i.currency}/></strong>{Number(i.unbilledWipMinor??0)>0&&<span className={styles.refSub}>4181: <Money minor={i.unbilledWipMinor} currency={i.currency}/></span>}</td>
+       <td data-label={t("common.actions")} data-action=""><div className={styles.rowActions}>
         <button type="button" className={styles.btn} disabled={quickAct.busy||act.busy||!quickTt||(quickNeedsRef&&quickExt.trim()==="")} onClick={()=>markOrderPaid(i)}><Check aria-hidden="true"/>{t("s04.markPaid")}</button>
         <button type="button" className={`${styles.btn} ${inv===i.invoiceId&&payMode==="queued"?"":styles.btnSecondary}`} aria-pressed={inv===i.invoiceId&&payMode==="queued"} disabled={act.busy||quickAct.busy} onClick={()=>pickInvoice(i)}><Banknote aria-hidden="true"/>{t("s04.selectDetails")}</button>
        </div></td>
@@ -780,7 +788,7 @@ export function S04(){
     <PrintPreview doc={clearanceDoc} title={clearanceDocTitle||t("folios.previewSummary")} onClose={()=>setClearanceDoc(null)}/>
     <Status a={docAct}/><Status a={interimAct}/>
     <Listing load={patientDebt} empty={(patientDebt.data?.items??[]).length===0}>
-     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("folios.dischargeModuleTitle")}</caption>
+     <div className="list-rows-wrap"><table className="list-rows"><caption className={styles.hint}>{t("folios.dischargeModuleTitle")}</caption>
       <thead><tr>
        <th scope="col">{t("s04.patient")}</th>
        <th scope="col">{t("folios.wardBed")}</th>
@@ -796,15 +804,15 @@ export function S04(){
        const outDebt=Number(r.outstandingDebtMinor??(Number(r.unbilledWipMinor??0)+Number(r.billedDueMinor??0)));
        const isCleared=Boolean(r.cleared);
        return <tr key={r.accountId}>
-        <td><strong>{r.patientName}</strong>{r.latestCareLabel&&<span className={styles.refSub}>{r.latestCareLabel}</span>}</td>
-        <td><strong>{r.wardCode??"—"} · {r.bedCode??"—"}</strong>{r.dischargeProposed&&<span className={`${styles.badge} ${styles.warn}`}>{t("folios.dischargeProposed")}</span>}</td>
-        <td className={styles.num}><Money minor={r.unbilledWipMinor??0} currency={r.currency}/></td>
-        <td className={styles.num}><Money minor={r.billedDueMinor??0} currency={r.currency}/></td>
-        <td className={styles.num}><strong><Money minor={outDebt} currency={r.currency}/></strong></td>
-        <td className={styles.num}><Money minor={r.depositsHeldMinor??0} currency={r.currency}/></td>
-        <td className={styles.num}><strong><Money minor={r.netPayableMinor??0} currency={r.currency}/></strong></td>
-        <td><span className={`${styles.badge} ${isCleared?styles.ok:styles.warn}`}>{isCleared?t("folios.cleared"):t("folios.uncleared")}</span></td>
-        <td><div className={styles.rowActions}>
+        <td data-label={t("s04.patient")} data-primary=""><strong>{r.patientName}</strong>{r.latestCareLabel&&<span className={styles.refSub}>{r.latestCareLabel}</span>}</td>
+        <td data-label={t("folios.wardBed")}><strong>{r.wardCode??"—"} · {r.bedCode??"—"}</strong>{r.dischargeProposed&&<span className={`${styles.badge} ${styles.warn}`}>{t("folios.dischargeProposed")}</span>}</td>
+        <td className={styles.num} data-label={t("folios.wipShort")}><Money minor={r.unbilledWipMinor??0} currency={r.currency}/></td>
+        <td className={styles.num} data-label={t("folios.billedDue")}><Money minor={r.billedDueMinor??0} currency={r.currency}/></td>
+        <td className={styles.num} data-label={t("folios.outstandingDebt")}><strong><Money minor={outDebt} currency={r.currency}/></strong></td>
+        <td className={styles.num} data-label={t("folios.deposits")}><Money minor={r.depositsHeldMinor??0} currency={r.currency}/></td>
+        <td className={styles.num} data-label={t("folios.netPayable")}><strong><Money minor={r.netPayableMinor??0} currency={r.currency}/></strong></td>
+        <td data-label={t("common.status")}><span className={`${styles.badge} ${isCleared?styles.ok:styles.warn}`}>{isCleared?t("folios.cleared"):t("folios.uncleared")}</span></td>
+        <td data-label={t("common.actions")}><div className={styles.rowActions}>
          <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={docAct.busy||interimAct.busy} onClick={()=>void docAct.run(()=>call<PrintedDoc>("POST",`print/accounts/${r.accountId}/preview-summary`,{body:{locale:lang}}),doc=>{setClearanceDocTitle(t("folios.previewSummary"));setClearanceDoc(doc);})}><Eye aria-hidden="true"/>{t("folios.previewSummary")}</button>
          {isCleared?(
           <button type="button" className={styles.btn} disabled={docAct.busy||interimAct.busy} onClick={()=>void docAct.run(()=>call<PrintedDoc>("POST",`print/accounts/${r.accountId}/discharge-receipt`,{body:{locale:lang}}),doc=>{setClearanceDocTitle(t("folios.dischargeReceipt"));setClearanceDoc(doc);})}><ShieldCheck aria-hidden="true"/>{t("folios.dischargeReceipt")}</button>

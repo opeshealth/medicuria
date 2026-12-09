@@ -8,11 +8,11 @@
  */
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {ArrowLeft,ExternalLink,FolderOpen} from "lucide-react";
+import {ArrowLeft,ClipboardList,ExternalLink,FolderOpen,History,Link2,type LucideIcon} from "lucide-react";
 import {Panel,PatientBanner,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
-import {recordNumber} from "../../lib/registry/patient-search";
+import {recordNumber,sexLabel} from "../../lib/registry/patient-search";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -135,21 +135,21 @@ export function RecordPage({kind,title,lead,state,onRetry,actions,children}:{
 
 export type Fact={label:string;value:ReactNode;hidden?:boolean};
 /** The record's fields. An empty value reads "Not recorded"; nothing is made up. */
-export function Facts({title,facts}:{title?:string;facts:Fact[]}){
+export function Facts({title,icon=ClipboardList,facts}:{title?:string;icon?:LucideIcon;facts:Fact[]}){
  const {t}=useDetailText();
  const shown=facts.filter(f=>!f.hidden);
- return <Panel title={title??t.summary}>
+ return <Panel title={title??t.summary} icon={icon}>
   <dl className={css.facts}>{shown.map(f=><div key={f.label}><dt>{f.label}</dt><dd>{f.value===""||f.value==null?<span className={css.empty}>{t.notRecorded}</span>:f.value}</dd></div>)}</dl>
  </Panel>;
 }
 
 export type TimelineEvent={key:string;at:unknown;title:string;detail?:string};
 /** The record's history, oldest first, as the service recorded it. */
-export function Timeline({title,events,state,onRetry}:{title?:string;events:TimelineEvent[];state?:{kind:"loading"}|{kind:"failed";failure:Failure};onRetry?:()=>void}){
+export function Timeline({title,icon=History,events,state,onRetry}:{title?:string;icon?:LucideIcon;events:TimelineEvent[];state?:{kind:"loading"}|{kind:"failed";failure:Failure};onRetry?:()=>void}){
  const {lang,t}=useDetailText();
  const when=useWhen();
  const sorted=[...events].sort((a,b)=>(Date.parse(s(a.at))||0)-(Date.parse(s(b.at))||0));
- return <Panel title={title??t.history}>
+ return <Panel title={title??t.history} icon={icon}>
   {state?.kind==="loading"?<StateMessage kind="loading" message={t.loading} lang={lang}/>
    :state?.kind==="failed"?<StateMessage kind="unavailable" message={t.sectionFailed} lang={lang} onRetry={onRetry} retryLabel={t.retry}/>
    :!sorted.length?<StateMessage kind="empty" message={t.noHistory} lang={lang}/>
@@ -164,8 +164,22 @@ export function RecordPatient({patientId,detail}:{patientId:unknown;detail?:stri
  const who=usePatientIdentities(known?[id]:[]);
  const allergy=usePatientAllergyStatus(known?id:null,lang);
  if(!known)return null;
- return <PatientBanner name={patientLabel(who[id],lang)} identifier={recordNumber(id)} demographics={detail} allergy={allergy} lang={lang}
+ const person=who[id],sex=sexLabel(person?.sex,lang);
+ // The one patient banner: name, age, sex, record number and allergies (UI_RULES 3.5).
+ return <PatientBanner name={person?.name??patientLabel(person,lang)} age={person?.age!=null?person.age+" "+(lang==="fr"?"ans":"yrs"):undefined} sex={sex!=="—"?sex:undefined}
+  identifier={recordNumber(id)} demographics={detail} allergy={allergy} lang={lang}
   action={<Link className="button-secondary" href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(id)}><FolderOpen aria-hidden="true"/>{t.openChart}</Link>}/>;
+}
+
+export type RowColumn<T>={key:string;label:string;render:(row:T)=>ReactNode;primary?:boolean;time?:boolean;action?:boolean};
+/** Lines of a record (medicine lines, dispenses, batches, versions) in the shared list rows: one bordered strip per row on wide
+ * screens, one labelled block per row below 768 px, so nothing scrolls sideways at 320 px. */
+export function RecordRows<T>({caption,rows,rowKey,columns}:{caption:string;rows:T[];rowKey:(row:T)=>string;columns:RowColumn<T>[]}){
+ return <div className="list-rows-wrap"><table className="list-rows">
+  <caption className="visually-hidden">{caption}</caption>
+  <thead><tr>{columns.map(c=><th key={c.key} scope="col">{c.label}</th>)}</tr></thead>
+  <tbody>{rows.map(r=><tr key={rowKey(r)}>{columns.map(c=><td key={c.key} data-label={c.label} data-primary={c.primary?"":undefined} data-time={c.time?"":undefined} data-action={c.action?"":undefined}>{c.render(r)}</td>)}</tr>)}</tbody>
+ </table></div>;
 }
 
 export type RelatedLink={href:string;label:string;onClick?:()=>void};
@@ -173,15 +187,15 @@ export type RelatedLink={href:string;label:string;onClick?:()=>void};
 export function Related({links}:{links:RelatedLink[]}){
  const {t}=useDetailText();
  if(!links.length)return null;
- return <Panel title={t.related}>
+ return <Panel title={t.related} icon={Link2}>
   <ul className={css.links}>{links.map(l=><li key={l.href+l.label}><Link className={css.link} href={l.href} onClick={l.onClick}><ExternalLink aria-hidden="true"/>{l.label}</Link></li>)}</ul>
  </Panel>;
 }
 
-/** A link from a list row to the record's own page. */
+/** A link from a list row to the record's own page: an Open button (sidebar colour, white text; globals.css .button-open). */
 export function RecordLink({href,label}:{href:string|null;label:string}){
  if(!href)return null;
- return <Link className="button-quiet" href={href}><ExternalLink aria-hidden="true"/>{label}</Link>;
+ return <Link className="button-open" href={href}><ExternalLink aria-hidden="true"/>{label}</Link>;
 }
 
 export {css as detailCss};

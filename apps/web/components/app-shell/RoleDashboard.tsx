@@ -128,7 +128,7 @@ export function RoleStatusRows({cards,lang,loaded,onRetry}:{cards:DashboardCard[
    {state.phase==="ready"?<><strong>{state.more?t.more+" ":""}{state.count}</strong>{alert&&<span className={styles.rowBadge}>{t.alert}</span>}</>
     :state.phase==="unavailable"?<HomeFailed lang={lang} onRetry={onRetry}/>
     :<span className={styles.rowQuiet}>{t[state.phase]}</span>}
-   {target&&state.phase!=="denied"&&<Link className={styles.rowOpen} href={target} onClick={event=>workspaceNavigationIntent(event,target)}>{t.open}<ArrowRight aria-hidden="true"/></Link>}
+   {target&&state.phase!=="denied"&&<Link className="button-open" href={target} onClick={event=>workspaceNavigationIntent(event,target)}>{t.open}<ArrowRight aria-hidden="true"/></Link>}
   </li>;})}</ul>;
 }
 

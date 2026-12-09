@@ -148,12 +148,13 @@ export function useOrderTask(screen:LabTask,withResults:boolean,takeHandoff=true
 export type OrderTask=ReturnType<typeof useOrderTask>;
 
 /** Opens another laboratory step and carries the order (and specimen) with it in memory: nothing is put in the address or in browser storage. */
-export function TaskLink({screen,context,icon:Icon,children}:{screen:LabTask;context?:TaskContext;icon:LabIcon;children:ReactNode}){
+/** `open`: the link is a list row's way in to the patient's task, so it has the Open look (sidebar colour, white text). */
+export function TaskLink({screen,context,icon:Icon,open=false,children}:{screen:LabTask;context?:TaskContext;icon:LabIcon;open?:boolean;children:ReactNode}){
  const carry=(event:ReactMouseEvent)=>{
   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
   if(context)handoffLabTask(screen,context);else clearLabTask();
  };
- return <Link className={css.secondary} href={screenPath(screen)} onClick={carry}><Icon aria-hidden="true"/>{children}</Link>;
+ return <Link className={open?"button-open":css.secondary} href={screenPath(screen)} onClick={carry}><Icon aria-hidden="true"/>{children}</Link>;
 }
 
 /** The patient of the open task: name, age and record number, with the allergy flag. */
@@ -173,10 +174,24 @@ export function usePatientLabel(patientId:unknown){
  return patientLabel(who[id],lang);
 }
 
+/** The heading of a task that opens in place of its list (owner rule 2026-12-09: an opened record starts at the top). On opening it is brought to the
+ * top of the screen and takes the focus, so keyboard and screen reader users land on it too. The jump is instant, never a smooth scroll. */
+export function TaskHeading({children}:{children:ReactNode}){
+ const ref=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{
+  const heading=ref.current;if(!heading)return;
+  heading.focus({preventScroll:true});
+  const still=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  heading.scrollIntoView({block:"start",behavior:still?"instant":"auto"});
+ },[]);
+ return <h2 ref={ref} tabIndex={-1} className={css.taskHeading}>{children}</h2>;
+}
 /** The frame of an opened task: a way back to the list, then the task once its order is read. */
 export function TaskFrame({task,children}:{task:OrderTask;children:(order:Row)=>ReactNode}){
  const {t}=useLab();
+ const testNames=useTestNames(),patient=usePatientLabel(task.order?.patientId);
  return <div className={css.stack}>
+  <TaskHeading>{task.order?patient+" · "+testNames(task.order.tests):t.loading}</TaskHeading>
   <div><button type="button" className={css.quiet} onClick={task.close}><ArrowLeft aria-hidden="true"/>{t.backToList}</button></div>
   {task.failed?<StateMessage kind="error" message={t.orderFailed} action={<Retry onClick={()=>void task.reload()}/>}/>
    :!task.order?<StateMessage kind="loading" message={t.loading}/>:children(task.order)}

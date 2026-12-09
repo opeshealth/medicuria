@@ -12,6 +12,9 @@ import {StockList} from "./StockList";
 import {LabList} from "./LabList";
 import {OperationsList} from "./OperationsList";
 import {ImagingList} from "./ImagingList";
+import {RecordLink} from "../record-detail/RecordDetail";
+import {recordPath} from "../record-detail/detail-routes.mjs";
+import {DETAIL_TEXT} from "../record-detail/record-detail-text";
 
 type Entry={id:string;entryKey:string;versionNo:number;productVersionId:string;productCode:string;productDisplayEn?:string;formulation:string;route:string;permittedUse:string;
  restrictions:string[];status:string;supersedesId:string|null;authorId:string;approverId:string|null;decisionNote:string|null;version:number;updatedAt:string;history?:any[]};
@@ -103,6 +106,8 @@ function Inner(){
     {sel&&detail.phase==="failed"&&detail.failure&&<FailureView failure={detail.failure} onRetry={detail.reload}/>}
     {e&&<>
      <h2><Badge tone={toneFor(e.status)}>{enumLabel(lang,"formulary",e.status)}</Badge> {e.entryKey} v{e.versionNo}</h2>
+     {/* The medicine's own page: names, use and safety, pharmacy stock, versions and history, readable by prescribers and the pharmacy too. */}
+     <p><RecordLink href={recordPath("medicine",e.id)} label={DETAIL_TEXT[lang].openRecord}/></p>
      <dl className={styles.kv}>
       <dt>{t("fm.product")}</dt><dd><span className={styles.mono}>{e.productCode}</span> {e.productDisplayEn}</dd>
       <dt>{t("fm.formulation")}</dt><dd>{e.formulation}</dd><dt>{ROUTE.label[lang]}</dt><dd>{humanize(e.route)}</dd><dt>{t("fm.use")}</dt><dd>{e.permittedUse}</dd>

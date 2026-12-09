@@ -10,6 +10,7 @@ import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
+import {DetailPanel} from "../ui/DetailPanel";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
 const STATUSES=["DRAFT","SUBMITTED","PUBLISHED","SUPERSEDED","REJECTED"] as const;
@@ -44,7 +45,8 @@ function Inner(){
  const newReason=!UUID_RE.test(nr.dept)||!nr.start||!nr.end||nr.end<nr.start?t("disabled.input"):null;
  const shiftReason=why(["DRAFT"])??(!UUID_RE.test(sh.template)||!sh.date||(sh.staff!==""&&!UUID_RE.test(sh.staff))?t("disabled.input"):null);
 
- return <div className={styles.cols}>
+ return <>
+ <div className={styles.cols}>
   <div>
    <section className={styles.panel} aria-label={t("ro.list")}>
     <h2>{t("ro.list")}</h2>
@@ -61,7 +63,7 @@ function Inner(){
      {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
      {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
       <ul className={styles.list}>{list.data.items.map((x:any)=><li key={x.id}>
-       <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setChk(null);setFailure(null);setRejecting(false);}}>
+       <button type="button" className={styles.row} aria-haspopup="dialog" onClick={()=>{setSel(x.id);setChk(null);setFailure(null);setRejecting(false);}}>
         <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"roster",x.status)}</Badge> <strong>{deptName(x.departmentCode)}</strong> · {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)}</span>
         <span className={styles.hint}>{t("ro.revision",{n:x.revision})}</span></button></li>)}</ul>
       <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
@@ -100,11 +102,17 @@ function Inner(){
    </section>
   </div>
 
-  <div>
+  {!sel&&(failure||done)&&<div>
+   <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>
+   {done&&<Notice>{done}</Notice>}
+  </div>}
+ </div>
+ {/* The chosen roster opens in front of the list, not below it. */}
+ <DetailPanel open={!!sel} onClose={()=>{setSel(null);setRejecting(false);setChk(null);}} title={rosterName??t("ro.list")} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+  <div className={styles.cols}><div>
    <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>
    {done&&<Notice>{done}</Notice>}
    <section className={styles.panel} aria-label={t("ro.shifts")} aria-live="polite">
-    {!sel&&<p>{t("ro.select")}</p>}
     {sel&&detail.phase==="loading"&&!r&&<Loading/>}
     {sel&&detail.phase==="failed"&&detail.failure&&<FailureView failure={detail.failure} onRetry={detail.reload}/>}
     {r&&<>
@@ -142,8 +150,9 @@ function Inner(){
       onClick={()=>void run(()=>call("POST",`rosters/${r.id}/shifts`,{body:{templateId:sh.template,staffId:sh.staff||null,date:sh.date,overtime:sh.ot}}),()=>setDone(t("ro.add")))}/></div></form>
     </>}
    </section>
-  </div>
- </div>;
+  </div></div>
+ </DetailPanel>
+ </>;
 }
 function Settings(){const {lang}=useHr();return <><ModuleSettingsPanel base="/api/hr/proxy/facility-settings" lang={lang}/><SettingProposals base="/api/hr/proxy/facility-settings" lang={lang}/></>;}
 export function Roster(){return <HrFrame screen="M24-S03" intro="ro.intro"><Inner/><Settings/></HrFrame>;}

@@ -89,7 +89,8 @@ test("bed board, ward rounds, nursing and MAR screens open the handed-over patie
 
 test("tap targets: patient names and selection chips are bedside height at every width",()=>{
  const css=read("apps/web/components/dashboards/nurse/nurse.module.css"),bb=read("apps/web/components/beds/bed-board.module.css");
- for(const sel of ["bedPatient","selChip"])assert.match(css,new RegExp("\\."+sel+"\\{[^}]*min-height:var\\(--control-height-bedside\\)"),sel);
+ // The selection chips were a second patient list; the bed board list is the one way to choose a patient.
+ for(const sel of ["bedPatient"])assert.match(css,new RegExp("\\."+sel+"\\{[^}]*min-height:var\\(--control-height-bedside\\)"),sel);
  assert.match(bb,/\.bedOccupantBtn\{[^}]*min-height:var\(--control-height-bedside\)/);
 });
 

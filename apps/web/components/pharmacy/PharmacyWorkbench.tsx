@@ -21,6 +21,9 @@ import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboar
 import {Badge,FacilityDateTimeInput,InFrontDialog,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,useConfirmDialog,useInFrontAwareConfirm} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {InteractionPanel} from "../medication/InteractionPanel";
+import {DetailPanel} from "../ui/DetailPanel";
+import {RecordLink} from "../record-detail/RecordDetail";
+import {recordPath} from "../record-detail/detail-routes.mjs";
 import actions from "../shared-pickers/actions.module.css";
 import {ArrowRight,Check,CheckCheck,ClipboardCheck,FilePlus,FileText,HandHelping,KeyRound,Lock,LockOpen,MousePointerClick,PackageCheck,PackagePlus,Printer,RotateCw,Search,Send,Settings,ShieldCheck,Tag,TriangleAlert,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true} as const;
@@ -228,11 +231,13 @@ function useDispenseOptions(t:T,get:Props["get"]){
  const options=rows?.map(r=>({value:s(r.dispenseId).toLowerCase(),label:[patientName(r.patientRef),med(r.productCode),s(r.quantity)+" "+s(r.unit),label(t,r.status)].join(" · ")}))??null;
  return [options,load] as const;
 }
-function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNode[][]|undefined;pick?:(i:number)=>void;selected?:number;idKey?:string;empty:string}){
+/** One pharmacy list: each row is its own strip with a small gap (globals.css .list-rows); below 768 each row is a labelled card.
+ * The first column names the row (patient, exception or product) and stands out; `action` marks the last column as the row's way in. */
+function Table({head,rows,pick,selected,idKey,empty,action=false}:{head:string[];rows:ReactNode[][]|undefined;pick?:(i:number)=>void;selected?:number;idKey?:string;empty:string;action?:boolean}){
  if(!rows)return <UnreadList/>;
  if(!rows.length)return <StateMessage kind="empty" message={empty}/>;
- return <div className={styles.tableWrap}><table className={styles.table}><thead><tr>{pick&&<th scope="col">{idKey}</th>}{head.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
-  <tbody>{rows.map((r,i)=><tr key={i}>{pick&&<td data-label={idKey}><button type="button" aria-pressed={selected===i} onClick={()=>pick(i)}><MousePointerClick {...I}/>{idKey}</button></td>}{r.map((c,j)=><td key={j} data-label={head[j]||undefined}>{c}</td>)}</tr>)}</tbody></table></div>;
+ return <div className={"list-rows-wrap "+styles.listWrap}><table className="list-rows"><thead><tr>{pick&&<th scope="col">{idKey}</th>}{head.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
+  <tbody>{rows.map((r,i)=><tr key={i} data-handed={selected===i||undefined}>{pick&&<td data-action=""><button type="button" className="button-open" aria-pressed={selected===i} onClick={()=>pick(i)}><MousePointerClick {...I}/>{idKey}</button></td>}{r.map((c,j)=><td key={j} data-label={head[j]||undefined} data-primary={j===0?"":undefined} data-action={action&&j===r.length-1?"":undefined}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
 export function PharmacyWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
@@ -341,12 +346,13 @@ function Queue({t,get,busy}:Props){
  const next=(r:Row)=>{
   const stage=stageOf(r),dispense=s(r.latestDispenseId);
   // Every row opens its prescription record on the dispensing workbench; a later stage also offers its own next step.
-  const record=<Link key="r" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}><FileText {...I}/>{t.openRecord}</Link>;
-  const step=(href:string,icon:ReactNode,text:string)=><div key="o" className={styles.actions}><Link href={href} onClick={()=>stashDispense(dispense)}>{icon}{text}</Link>{record}</div>;
+  const who=orderName(r,patientName);
+  const record=<Link key="r" className="button-open" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)} aria-label={t.openRecord+": "+who}><FileText {...I}/>{t.openRecord}</Link>;
+  const step=(href:string,icon:ReactNode,text:string)=><div key="o" className={styles.actions}><Link className="button-open" href={href} onClick={()=>stashDispense(dispense)} aria-label={text+": "+who}>{icon}{text}</Link>{record}</div>;
   if(uuid.test(dispense)&&stage==="check")return step(screenPath("M13-S03"),<ShieldCheck {...I}/>,t.stageAction.check);
   if(uuid.test(dispense)&&stage==="handover")return step(screenPath("M13-S04"),<HandHelping {...I}/>,t.stageAction.handover);
   if(uuid.test(dispense)&&stage==="exception")return step(screenPath("M13-S05"),<TriangleAlert {...I}/>,t.stageAction.exception);
-  return <Link key="o" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}><ArrowRight {...I}/>{t.stageAction[stage]}</Link>;
+  return <Link key="o" className="button-open" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)} aria-label={t.stageAction[stage]+": "+who}><ArrowRight {...I}/>{t.stageAction[stage]}</Link>;
  };
  // Dispensing cannot work until the hospital's own lists exist: one state, with what is missing and where to set it, instead of a queue nobody can finish.
  if(missing?.length)return <StateMessage kind="unavailable" title={t.setupTitle} message={t.setupBody+" "+missing.map(k=>t.setupKinds[k]??k).join(", ")+"."}
@@ -358,7 +364,7 @@ function Queue({t,get,busy}:Props){
   <TabList idPrefix="pharmacy-queue" label={t.names["M13-S01"]} active={tab} onChange={setTab} tabs={STAGES.map(k=>({key:k,label:t.stages[k],count:count(k),urgent:k==="exception"&&count(k)>0}))}/>
   <TabPanel idPrefix="pharmacy-queue" tabKey={tab} active>
    {!visible.length?<StateMessage kind="empty" message={q?t.queueNoMatch:t.stageEmpty[tab]}/>
-    :<Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,t.nextStep]} empty={t.empty} rows={visible.map(r=>[orderName(r,patientName),med(r.productCode),s(r.quantity)+" "+s(r.unit),
+    :<Table action head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,t.nextStep]} empty={t.empty} rows={visible.map(r=>[orderName(r,patientName),med(r.productCode),s(r.quantity)+" "+s(r.unit),
      <Badge key="p" tone={urgency(r)<2?"urgent":urgency(r)===2?"warning":undefined}>{stateLabel(r.priority,lang)}</Badge>,r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.newOrder,next(r)])}/>}
   </TabPanel>
  </>;
@@ -442,7 +448,8 @@ function Workbench({t,get,post,busy,setNotice}:Props){
  // One primary action per view: reserving stock until a dispense exists for this prescription, then asking for its release.
  const reservedAlready=Boolean(rows?.length);
  return <>
-  {selected&&<PatientBanner name={orderName(selected,patientName)} demographics={med(selected.productCode)+" · "+s(selected.quantity)+" "+s(selected.unit)} location={stateLabel(selected.priority,lang)+" · "+(selected.latestDispenseStatus?label(t,selected.latestDispenseStatus):t.none)} allergy={allergyStatus} lang={lang}/>}
+  {selected&&<PatientBanner name={orderName(selected,patientName)} demographics={med(selected.productCode)+" · "+s(selected.quantity)+" "+s(selected.unit)} location={stateLabel(selected.priority,lang)+" · "+(selected.latestDispenseStatus?label(t,selected.latestDispenseStatus):t.none)} allergy={allergyStatus} lang={lang}
+   action={<RecordLink href={recordPath("prescription",s(selected.orderRef))} label={lang==="fr"?"Ouvrir la prescription":"Open prescription"}/>}/>}
   <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();reserve();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.orderSection} columns={2}>
@@ -584,12 +591,7 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
  const done=(ok:boolean)=>{if(ok){setEvidence("");void load();}};
  const check=(found:Err)=>{setErrors(found);if(Object.keys(found).length){setNotice(t.invalid);return false;}return true;};
  const evidenceError=():Err=>evidence.trim().length<3?{evidence:t.fieldRequired}:{};
- return <>
-  {sweep==="failed"?<StateMessage kind="error" message={t.sweepFailed} action={<button type="button" className={actions.secondary} onClick={()=>void load()}><RotateCw {...I}/>{t.tryAgain}</button>}/>
-   :sweep&&<p role="status" className="form-note">{sweep.ran?<>{t.sweepLast}: <time dateTime={s(sweep.lastRunAt)}>{showTime(s(sweep.lastRunAt))}</time>{sweep.configured===false?" · "+t.sweepUnconfigured:" · "+s(sweep.opened)+" "+t.sweepOpened+" · "+s(sweep.escalated)+" "+t.sweepEscalated}</>:t.sweepNever}</p>}
-  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows?.map(r=>[stateLabel(r.kind,langOfT(t)),r.stopConfirmationStatus==="PENDING"?t.pendingStop:r.stopConfirmationStatus==="CONFIRMED"?t.confirmedStop:stateLabel(r.status,langOfT(t)),options?.find(o=>o.value===s(r.dispenseId).toLowerCase())?.label??"—",r.openedAt?showTime(String(r.openedAt)):"—",r.escalatedAt?showTime(String(r.escalatedAt)):"—",(r.proposedOutcome?stateLabel(r.proposedOutcome,langOfT(t)):"—")])}/>
-  {selected&&<div className={styles.panel}><h2>{t.evidenceTitle}</h2><dl><dt>{t.recorded}</dt><dd>{details(selected.evidence)}</dd><dt>{t.proposedEvidence}</dt><dd>{s(selected.proposedEvidence)||"—"}</dd></dl></div>}
-  <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();if(!check(evidenceError()))return;void post("exceptions/"+id+"/proposal",{outcome,evidence:evidence.trim()}).then(done);}}>
+ const outcomeForm=<form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();if(!check(evidenceError()))return;void post("exceptions/"+id+"/proposal",{outcome,evidence:evidence.trim()}).then(done);}}>
    <FormSection legend={t.newException} columns={2}>
     <Field lang={langOfT(t)} label={t.outcome}><select id="pe-o" value={outcome} onChange={e=>setOutcome(e.target.value)}>{["HANDED_OVER","NOT_HANDED_OVER","NO_STOCK_EFFECT"].map(x=><option key={x} value={x}>{stateLabel(x,langOfT(t))}</option>)}</select></Field>
     <Pick t={t} id="pe-d" label={t.dispense} error={errors.disp} value={disp} onChange={changeDispense} options={options}/>
@@ -598,7 +600,17 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
    <FormActions primary={t.propose} icon={<Send {...I}/>} primaryClassName={styles.primaryAction} disabled={busy||selected?.status!=="OPEN"}
     secondary={<><button type="button" className={actions.secondary} disabled={busy||(selected?.status!=="PROPOSED"&&!retryStop)} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(done)}><CheckCheck {...I}/>{retryStop?t.retryStop:t.resolve}</button>
      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>{const found=evidenceError();if(!uuid.test(disp))found.disp=t.fieldRequired;if(!check(found))return;void post("exceptions",{dispenseId:disp.toLowerCase(),evidence:evidence.trim()}).then(done);}}><FilePlus {...I}/>{t.openDiscrepancy}</button></>}/>
-   <p className="form-note">{t.noClose}</p></form>
+   <p className="form-note">{t.noClose}</p></form>;
+ return <>
+  {sweep==="failed"?<StateMessage kind="error" message={t.sweepFailed} action={<button type="button" className={actions.secondary} onClick={()=>void load()}><RotateCw {...I}/>{t.tryAgain}</button>}/>
+   :sweep&&<p role="status" className="form-note">{sweep.ran?<>{t.sweepLast}: <time dateTime={s(sweep.lastRunAt)}>{showTime(s(sweep.lastRunAt))}</time>{sweep.configured===false?" · "+t.sweepUnconfigured:" · "+s(sweep.opened)+" "+t.sweepOpened+" · "+s(sweep.escalated)+" "+t.sweepEscalated}</>:t.sweepNever}</p>}
+  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows?.map(r=>[stateLabel(r.kind,langOfT(t)),r.stopConfirmationStatus==="PENDING"?t.pendingStop:r.stopConfirmationStatus==="CONFIRMED"?t.confirmedStop:stateLabel(r.status,langOfT(t)),options?.find(o=>o.value===s(r.dispenseId).toLowerCase())?.label??"—",r.openedAt?showTime(String(r.openedAt)):"—",r.escalatedAt?showTime(String(r.escalatedAt)):"—",(r.proposedOutcome?stateLabel(r.proposedOutcome,langOfT(t)):"—")])}/>
+  {/* A chosen exception opens over the list with its evidence and its outcome form (owner rule 2026-12-09); with none chosen the same form stays below
+      the list to open a new discrepancy. */}
+  <DetailPanel open={Boolean(selected)} onClose={()=>setSel(-1)} title={selected?t.evidenceTitle+": "+stateLabel(selected.kind,langOfT(t)):t.evidenceTitle} closeLabel={langOfT(t)==="fr"?"Fermer":"Close"}>
+   {selected&&<><div className={styles.panel}><dl><dt>{t.recorded}</dt><dd>{details(selected.evidence)}</dd><dt>{t.proposedEvidence}</dt><dd>{s(selected.proposedEvidence)||"—"}</dd></dl></div>{outcomeForm}</>}
+  </DetailPanel>
+  {!selected&&outcomeForm}
  </>;
 }
 /** A batch whose expiry date has passed while it still holds stock (date-only compare, local day). */
@@ -675,7 +687,8 @@ function Movements({t,get,post,busy,setNotice}:Props){
  const [stock,reloadStock]=useList(get,"stock");const med=useMedicineNames(t);
  const reasons=useCodes(get,"MOVEMENT_REASONS",f.type);
  const batches=stock?[...new Map<string,Option>(stock.map((r):[string,Option]=>[s(r.batchId).toLowerCase(),{value:s(r.batchId).toLowerCase(),label:med(r.productCode)+" · "+s(r.batchNo)+" · "+t.expiry+" "+s(r.expiryDate)}])).values()]:null;
- const id=sel>=0?s(rows?.[sel]?.movementId):"";
+ const chosen=sel>=0?rows?.[sel]:undefined;
+ const id=s(chosen?.movementId);
  const check=(keys:(keyof typeof f)[])=>{const found=Object.fromEntries(keys.filter(k=>!f[k].trim()).map(k=>[k,t.fieldRequired])) as Err;if(keys.includes("quantity")&&f.quantity&&!qty.test(f.quantity))found.quantity=t.badQty;setErrors(found);if(Object.keys(found).length){setNotice(t.invalid);return false;}return true;};
  const submit=()=>{if(!check(["batch","location","quantity","source","reason"])||!uuid.test(f.batch))return;
   void post("movements",{movementType:f.type,batchId:f.batch.toLowerCase(),locationCode:f.location.trim(),quantity:f.quantity,sourceRef:f.source.trim(),reasonCode:f.reason.trim()}).then(ok=>{if(ok){setF(x=>({...x,quantity:"",source:""}));void load();}});};
@@ -705,7 +718,12 @@ function Movements({t,get,post,busy,setNotice}:Props){
    <FormActions primary={t.newBatch} icon={<PackagePlus {...I}/>} primaryClassName={actions.secondary} disabled={busy}/>
   </form>
   <Table head={[t.movementType,t.product,t.batch,t.location,t.quantity,t.source,t.reason,t.approval]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows?.map(r=>[t.types[s(r.movementType)]??s(r.movementType),med(r.productCode),s(r.batchNo)||"—",s(r.locationCode)||"—",s(r.quantity),s(r.sourceRef),codeText(t,r.reasonCode),stateLabel(r.status,langOfT(t))])}/>
-  <div className="form-stack"><Input t={t} id="pm-note" label={t.note} value={note} onChange={setNote}/>
-   <div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy||sel<0} onClick={()=>decide(true)}><Check {...I}/>{t.approve}</button><button type="button" className={actions.secondary} disabled={busy||sel<0} onClick={()=>decide(false)}><X {...I}/>{t.rejectIt}</button></div></div>
+  {/* A chosen movement opens over the list with its details and its approval controls (owner rule 2026-12-09); a decision reloads the list and closes it. */}
+  <DetailPanel open={Boolean(chosen)} onClose={()=>setSel(-1)} title={chosen?(t.types[s(chosen.movementType)]??s(chosen.movementType))+": "+med(chosen.productCode):t.approval} closeLabel={lang==="fr"?"Fermer":"Close"}>
+   {chosen&&<><dl className={styles.panel}><dt>{t.movementType}</dt><dd>{t.types[s(chosen.movementType)]??s(chosen.movementType)}</dd><dt>{t.product}</dt><dd>{med(chosen.productCode)}</dd><dt>{t.batch}</dt><dd>{s(chosen.batchNo)||"—"}</dd>
+    <dt>{t.location}</dt><dd>{s(chosen.locationCode)||"—"}</dd><dt>{t.quantity}</dt><dd>{s(chosen.quantity)}</dd><dt>{t.source}</dt><dd>{s(chosen.sourceRef)||"—"}</dd><dt>{t.reason}</dt><dd>{codeText(t,chosen.reasonCode)}</dd><dt>{t.approval}</dt><dd>{stateLabel(chosen.status,lang)}</dd></dl>
+   <div className="form-stack"><Input t={t} id="pm-note" label={t.note} value={note} onChange={setNote}/>
+    <div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy} onClick={()=>decide(true)}><Check {...I}/>{t.approve}</button><button type="button" className={actions.secondary} disabled={busy} onClick={()=>decide(false)}><X {...I}/>{t.rejectIt}</button></div></div></>}
+  </DetailPanel>
  </>;
 }

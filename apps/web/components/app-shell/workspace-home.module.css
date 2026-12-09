@@ -52,7 +52,6 @@
 .rowQuiet{color:var(--muted);font-size:var(--type-label)}
 .rowBadge{display:inline-flex;align-items:center;min-height:var(--badge-height);padding:0 var(--space-2);border-radius:var(--radius-tag);background:var(--danger-bg);color:var(--danger);font-size:var(--type-label);font-weight:600}
 .rows li[data-alert]>svg,.rows li[data-alert] strong{color:var(--danger)}
-.rowOpen{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--control-height);padding:0 var(--space-1);color:var(--link);font-size:var(--type-label);font-weight:600;text-underline-offset:3px}
 
 /* Sign-in and set-up refusals, and the platform home. */
 .heading{margin-bottom:var(--space-5);min-width:0}
@@ -76,7 +75,7 @@
 
 @media(max-width:767px){
  .homeTitle h1,.heading h1,.refusal h1{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}
- .homeButton,.homeRetry,.signin,.rowOpen{min-height:var(--control-height-touch)}
+ .homeButton,.homeRetry,.signin{min-height:var(--control-height-touch)}
 }
 @media(max-width:600px){
  .homeTools,.homeTools>.homeButton{width:100%}

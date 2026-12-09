@@ -16,9 +16,10 @@ const LISTS={
  labOrder:"components/lab/LabWorkbench.tsx",imagingRequest:"components/imaging/ImagingWorkbench.tsx",prescription:"components/medication/MedicationWorkbench.tsx",
  referral:"components/referrals/ReferralWorkbench.tsx",invoice:"components/m19/Screens.tsx",payment:"components/m19/Screens.tsx",
  mortuaryCase:"components/MortuaryWorkbench.tsx",workOrder:"components/OperationsWorkbench.tsx",stockItem:"components/OperationsWorkbench.tsx",
+ medicine:"components/content/Formulary.tsx",
 };
 const COMPONENTS={labOrder:"LabOrderDetail",imagingRequest:"ImagingRequestDetail",prescription:"PrescriptionDetail",referral:"ReferralDetail",
- invoice:"BillingDetail",payment:"BillingDetail",mortuaryCase:"MortuaryCaseDetail",workOrder:"OperationsItemDetail",stockItem:"OperationsItemDetail"};
+ invoice:"BillingDetail",payment:"BillingDetail",mortuaryCase:"MortuaryCaseDetail",workOrder:"OperationsItemDetail",stockItem:"OperationsItemDetail",medicine:"MedicineDetail"};
 const pageFile=kind=>{
  const dir=join(WEB,"app",RECORD_PAGES[kind].base);
  const param=readdirSync(dir).find(name=>/^\[[a-zA-Z]+\]$/.test(name));
@@ -26,7 +27,7 @@ const pageFile=kind=>{
 };
 
 test("every record page has a readable word address under /workforce, with no module or screen code",()=>{
- assert.equal(Object.keys(RECORD_PAGES).length,9);
+ assert.equal(Object.keys(RECORD_PAGES).length,10);
  for(const [kind,page] of Object.entries(RECORD_PAGES)){
   assert.match(page.base,/^\/workforce(\/[a-z]+(-[a-z]+)*)+$/,kind);
   assert.doesNotMatch(page.base,/\b(M\d{2}|S\d{2}|G-S\d{2}|fin|hr|mal|sur|uhc)\b/i,kind);
@@ -78,7 +79,7 @@ test("references are validated before any read",()=>{
   for(const m of src.matchAll(/readJson<[^>]*>\(([^)]*)\)/g))assert.doesNotMatch(m[1],/https?:/,name);
   const paths=[...src.matchAll(/"\/api\/([a-z0-9]+)\/proxy\//g)].map(m=>m[1]);
   assert.ok(paths.length>0,name);
-  assert.ok(paths.every(p=>["lab","imaging","medication","referrals","m19","operations"].includes(p)),name+": "+paths.join(","));
+  assert.ok(paths.every(p=>["lab","imaging","medication","referrals","m19","operations","content","pharmacy"].includes(p)),name+": "+paths.join(","));
  }
  assert.match(kit,/credentials:"same-origin"/);
  assert.match(kit,/redirect:"error"/);

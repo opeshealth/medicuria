@@ -169,6 +169,7 @@ async function M04placement(page, lang, { patient, encounter, bedCode }) {
   const t = T[lang];
   await signIn(page, "wardclerk");
   await open(page, "M04-S05", lang);
+  await page.locator("[data-open-outcome]").click();
   await page.locator("#dp-pat").selectOption(patient);
   await page.locator("#dp-enc").selectOption(encounter);
   await page.locator("#dp-ev").fill("SYNTHETIC CONSENT FORM 1");
@@ -180,6 +181,7 @@ async function M04placement(page, lang, { patient, encounter, bedCode }) {
   await open(page, "M04-S04", lang);
   await page.getByRole("button", { name: /SYN-W1/ }).first().click();
   await page.getByRole("button", { name: bedCode, exact: true }).click();
+  await page.locator("[data-bed-assign]").click();
   await page.locator("#bb-pat").selectOption(patient);
   await page.locator("#bb-enc").selectOption(encounter);
   const a = awaitResponse(page, r => /\/api\/beds\/proxy\/assign\//.test(r.url()) && r.request().method() === "POST");
@@ -228,6 +230,7 @@ async function provision(page, lang, persona) {
   const t = T[lang], patient = seededPatient();
   await signIn(page, persona);
   await open(page, "M04-S01", lang);
+  await page.locator("[data-open-new-visit]").click();
   await page.locator("#wl-patient").selectOption(patient);
   const r = await clickAwaiting(page, t.provisionBtn, "/provision");
   if (r.status() !== 200) throw new Error(`provision answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);

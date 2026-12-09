@@ -12,6 +12,7 @@ import {Badge,ConfirmDialog,Panel,StateMessage,TabList,TabPanel} from "../dashbo
 import {stateWord} from "../reliability/state-words";
 import {M29ScreenFrame,type LoadState} from "./M29ScreenFrame";
 import {AREA,fieldWord,fill,isId,type Locale} from "./text";
+import {DetailPanel} from "../ui/DetailPanel";
 import styles from "./m29.module.css";
 
 type Item={id:string;recordType:string;status:string;version:number;fields:Record<string,string|number>};
@@ -85,15 +86,16 @@ export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
     <TabList tabs={tabs} active={tab} onChange={key=>{setTab(key);setSelected(null);setNotice(null);}} label={w.tabs} idPrefix="m29-publication"/>
     <TabPanel idPrefix="m29-publication" tabKey={tab} active>
      {inTab(tab).length===0?<StateMessage kind="empty" message={empty[tab]}/>:<ul className={styles.list}>{inTab(tab).map(i=><li key={i.id}>
-      <button type="button" className={styles.pick} aria-pressed={selected===i.id} onClick={()=>{setNotice(null);setSelected(i.id);}}>
+      <button type="button" className={styles.pick} aria-haspopup="dialog" onClick={()=>{setNotice(null);setSelected(i.id);}}>
        <strong>{title(i)}</strong><Badge tone={tab==="waiting"?"info":tab==="published"?"good":undefined}>{stateWord(locale,i.status)}</Badge>
        <small>{stateWord(locale,i.recordType)} · {t.version} {i.version}</small></button></li>)}</ul>}
     </TabPanel>
    </Panel>
-   <Panel title={chosen?title(chosen):t.changes}>
+  </div>
+  {/* The chosen change opens in front of the queue, not below it. */}
+  <DetailPanel open={selected!==null} onClose={()=>{setSelected(null);setNotice(null);}} title={chosen?title(chosen):t.changes} closeLabel={locale==="fr"?"Fermer":"Close"} wide>
     <p className={styles.status} role="status" aria-live="polite">{notice?.ok?notice.text:""}</p>
     {notice&&!notice.ok&&<StateMessage kind="error" message={notice.text}/>}
-    {!selected&&<StateMessage kind="empty" message={t.noSelection}/>}
     {selected&&impactFailed&&<StateMessage kind="error" message={w.detailFailed} action={<button type="button" className="button-secondary" onClick={()=>void loadImpact(selected)}><RefreshCw aria-hidden="true"/>{a.retry}</button>}/>}
     {selected&&!impact&&!impactFailed&&<StateMessage kind="loading" message={w.detailLoading}/>}
     {impact&&<>
@@ -116,8 +118,7 @@ export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
      <div className={styles.toolbar}>{actionsFor(impact.status).map(action=>
       <button key={action} type="button" disabled={busy||actionBlocked(action,impact)} onClick={()=>setPending(action)}><Check aria-hidden="true"/>{label(t,"action_",action,locale)}</button>)}</div>
     </>}
-   </Panel>
-  </div>
+  </DetailPanel>
   <ConfirmDialog open={pending!==null} lang={locale} tone={pending==="PUBLISH"||pending==="PUBLISH_SERVICE"?"primary":"danger"} busy={busy} title={t.confirmTitle} confirmLabel={t.confirm} cancelLabel={t.cancel}
    message={pending&&impact?fill(w.confirmBody,{action:label(t,"action_",pending,locale),name:chosen?title(chosen):impact.key}):""} onConfirm={()=>void decide()} onCancel={()=>setPending(null)}/>
  </M29ScreenFrame>;

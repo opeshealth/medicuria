@@ -52,7 +52,7 @@ export function Collection(){
  const tabs:QueueTab[]=[{key:"toCollect",label:t.tabs.toCollect,statuses:["ACCEPTED"]},{key:"collectAgain",label:t.tabs.collectAgain,statuses:["RECOLLECT_REQUIRED"]}];
  // Owner request 2026-12-09: the patient (or the button) opens that patient's laboratory page on the next step: call, collect, then the following steps.
  if(!task.orderId)return <OrderList id="lab-collect" tabs={tabs} orders={orders} onOpen={order=>void task.open(s(order.orderId))}
-  action={order=><button type="button" className={css.secondary} onClick={()=>void task.open(s(order.orderId))}><TestTube aria-hidden="true"/>{t.doCollect}</button>}/>;
+  action={order=><button type="button" className="button-open" onClick={()=>void task.open(s(order.orderId))}><TestTube aria-hidden="true"/>{t.doCollect}</button>}/>;
  return <PatientLabTask task={task} done={()=>void orders.load()}/>;
 }
 export function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
@@ -125,7 +125,7 @@ export function Receipt(){
  const task=useOrderTask("M11-S04",true);
  const tabs:QueueTab[]=[{key:"toReceive",label:t.tabs.toReceive,statuses:["COLLECTED"]}];
  if(!task.orderId)return <OrderList id="lab-receive" tabs={tabs} orders={orders} onOpen={order=>void task.open(s(order.orderId))}
-  action={order=><button type="button" className={css.secondary} onClick={()=>void task.open(s(order.orderId))}><PackageCheck aria-hidden="true"/>{t.doReceive}</button>}/>;
+  action={order=><button type="button" className="button-open" onClick={()=>void task.open(s(order.orderId))}><PackageCheck aria-hidden="true"/>{t.doReceive}</button>}/>;
  return <PatientLabTask task={task} done={()=>void orders.load()}/>;
 }
 export function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
@@ -198,7 +198,7 @@ export function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=
 export function BenchWorklist(){
  const {t}=useLab();
  const list=useLabList("worklist","specimens");
- return <BenchList id="lab-bench" list={list} action={row=><TaskLink screen="M11-S06" context={{order:s(row.orderId),specimen:s(row.specimenId)}} icon={FlaskConical}>{row.orderStatus==="RECEIVED"?t.doEnter:t.openResults}</TaskLink>}/>;
+ return <BenchList id="lab-bench" list={list} action={row=><TaskLink open screen="M11-S06" context={{order:s(row.orderId),specimen:s(row.specimenId)}} icon={FlaskConical}>{row.orderStatus==="RECEIVED"?t.doEnter:t.openResults}</TaskLink>}/>;
 }
 
 /** M11-S06: opened from a row it shows that order's results grid; opened on its own it shows the specimens waiting, to pick one. */
@@ -208,7 +208,7 @@ export function Entry(){
  const task=useOrderTask("M11-S06",true);
  if(!task.orderId)return <Panel title={t.waitingSpecimens}><BenchList id="lab-entry" list={list}
   onOpen={row=>void task.open(s(row.orderId),s(row.specimenId))}
-  action={row=><button type="button" className={css.secondary} onClick={()=>void task.open(s(row.orderId),s(row.specimenId))}><FlaskConical aria-hidden="true"/>{row.orderStatus==="RECEIVED"?t.doEnter:t.openResults}</button>}/></Panel>;
+  action={row=><button type="button" className="button-open" onClick={()=>void task.open(s(row.orderId),s(row.specimenId))}><FlaskConical aria-hidden="true"/>{row.orderStatus==="RECEIVED"?t.doEnter:t.openResults}</button>}/></Panel>;
  return <PatientLabTask task={task} screen="M11-S06" done={()=>void list.load()}/>;
 }
 type Draft={kind:string;value:string;unit:string};

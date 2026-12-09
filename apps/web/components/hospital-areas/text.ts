@@ -16,7 +16,7 @@ export const TEXT={
   queue:"Outpatient queue now",queueNone:"No patient is waiting at this area's consultation points.",
   waiting:"Waiting",called:"Called",inConsultation:"In consultation",emergency:"Emergency",
   queueDenied:"You do not have access to the consultation queue of this area.",queueFailed:"The consultation queue could not be loaded.",
-  point:"Consultation point",openQueue:"Open the triage queue",
+  point:"Consultation point",patient:"Patient",status:"Status",open:"Open",openQueue:"Open the triage queue",
   inpatients:"Admitted patients",inpatientsNone:"No patient is in a bed in this area's wards.",bed:"Bed",ward:"Ward",free:"free",occupied:"occupied",
   bedsDenied:"You do not have access to the beds of this area.",bedsFailed:"The beds of this area could not be loaded.",openBoard:"Open the bed board",
   wardUnknown:"Ward no longer found",
@@ -35,7 +35,7 @@ export const TEXT={
   problem_code:"Give a unique short code: a capital letter, then capital letters, digits or _ (2 to 32).",problem_kind:"Choose the kind of area.",
   problem_nameEn:"Give the English name (1 to 80 characters).",problem_nameFr:"Give the French name (1 to 80 characters).",
   problem_links:"Link at most 8 of each, 160 in all.",problem_count:"At most 30 areas.",problem_reason:"Give a reason of 5 to 300 characters.",
-  areaN:"Area",empty:"No area yet. Add the first one."
+  areaN:"Area",empty:"No area yet. Add the first one.",edit:"Edit",view:"View",close:"Close",unnamed:"New area",inactive:"Not in use"
  },
  fr:{
   title:"Services de l'hôpital",lead:"Les services de cet hôpital, tels que l'administrateur les a définis. Ouvrez un service pour voir ses patients et son personnel.",
@@ -46,7 +46,7 @@ export const TEXT={
   queue:"File de consultation en ce moment",queueNone:"Aucun patient n'attend aux points de consultation de ce service.",
   waiting:"En attente",called:"Appelé",inConsultation:"En consultation",emergency:"Urgence",
   queueDenied:"Vous n'avez pas accès à la file de consultation de ce service.",queueFailed:"La file de consultation n'a pas pu être chargée.",
-  point:"Point de consultation",openQueue:"Ouvrir la file de triage",
+  point:"Point de consultation",patient:"Patient",status:"Statut",open:"Ouvrir",openQueue:"Ouvrir la file de triage",
   inpatients:"Patients hospitalisés",inpatientsNone:"Aucun patient n'occupe un lit dans les unités de ce service.",bed:"Lit",ward:"Unité",free:"libres",occupied:"occupés",
   bedsDenied:"Vous n'avez pas accès aux lits de ce service.",bedsFailed:"Les lits de ce service n'ont pas pu être chargés.",openBoard:"Ouvrir le tableau des lits",
   wardUnknown:"Unité introuvable",
@@ -64,7 +64,7 @@ export const TEXT={
   problem_code:"Donnez un code court unique : une majuscule, puis des majuscules, chiffres ou _ (2 à 32).",problem_kind:"Choisissez le type de service.",
   problem_nameEn:"Donnez le nom en anglais (1 à 80 caractères).",problem_nameFr:"Donnez le nom en français (1 à 80 caractères).",
   problem_links:"Liez 8 éléments au plus de chaque, 160 au total.",problem_count:"30 services au plus.",problem_reason:"Donnez un motif de 5 à 300 caractères.",
-  areaN:"Service",empty:"Aucun service pour l'instant. Ajoutez le premier."
+  areaN:"Service",empty:"Aucun service pour l'instant. Ajoutez le premier.",edit:"Modifier",view:"Voir",close:"Fermer",unnamed:"Nouveau service",inactive:"Hors service"
  }
 } satisfies Record<Lang,Record<string,string>>;
 export type Text=Record<keyof typeof TEXT.en,string>;

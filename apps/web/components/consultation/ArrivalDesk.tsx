@@ -152,8 +152,8 @@ function ArrivalRow({lang,arrival:a,label,canIdentify,canCancel,onDone}:{lang:La
  return <>
   <p className={styles.number} aria-label={t.number+" "+a.queueNumber}>{a.queueNumber}</p>
   <div className={styles.body}>
-   <p><strong>{label}</strong>{a.declaredPhone?" · "+a.declaredPhone:""}</p>
-   <p>{lang==="fr"?a.pointNameFr:a.pointNameEn} · {t.how}: {t[a.channel]} · {new Date(a.recordedAt).toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit"})}</p>
+   <p className={styles.name}><strong>{label}</strong>{a.declaredPhone?<span className={styles.meta}>{" · "+a.declaredPhone}</span>:null}</p>
+   <p className={styles.meta}>{lang==="fr"?a.pointNameFr:a.pointNameEn} · {t.how}: {t[a.channel]} · {new Date(a.recordedAt).toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit"})}</p>
    <p><span className={styles.stage} data-stage={stage}>{t[stage]??String(stage)}</span></p>
    {answers.length>0&&<details className={styles.answersToggle}><summary>{t.answers}</summary><dl className={styles.answers}>{answers.map(x=><div key={x.questionId}><dt>{lang==="fr"?x.promptFr:x.promptEn}</dt>
     <dd>{x.value==="YES"?(lang==="fr"?"Oui":"Yes"):x.value==="NO"?(lang==="fr"?"Non":"No"):(lang==="fr"?x.valueFr:x.valueEn)??x.value}</dd></div>)}</dl></details>}

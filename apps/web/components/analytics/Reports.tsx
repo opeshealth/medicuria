@@ -6,6 +6,7 @@ import {BarChart,Figure} from "./parts";
 import {SheetActions} from "./SheetPreview";
 import {runSheet} from "./sheets";
 import {DocumentQrCode} from "../print-marks/DocumentQrCode";
+import {DetailPanel} from "../ui/DetailPanel";
 import Governance from "./Governance";
 import FeedSources from "./FeedSources";
 import {call} from "../../lib/analytics/client";
@@ -122,23 +123,22 @@ function Body(){
       <td>{nm(r)} <span className={styles.hint}>v{r.reportVersion}</span></td><td>{fmtDay(r.periodStart)}</td><td>{fmtDay(r.periodEnd)}</td>
       <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"run",r.status)}</Badge>{r.errorCode&&<span className={styles.hint}> {t(errorKey(r.errorCode),{code:""})}</span>}</td>
       <td>{fmtTime(lang,r.finishedAt??r.createdAt)}</td>
-      <td><button type="button" className="button-secondary" onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button></td>
+      <td><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button></td>
      </tr>)}</tbody>
     </table></div>
     <ul className={styles.cards}>{runs.data.items.map(r=><li key={r.id} className={styles.card}>
      <strong>{nm(r)}</strong>
      <dl><dt>{t("common.from")}</dt><dd>{fmtDay(r.periodStart)} → {fmtDay(r.periodEnd)}</dd><dt>{t("common.status")}</dt><dd>{enumLabel(lang,"run",r.status)}</dd></dl>
-     <button type="button" className="button-secondary" onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button>
+     <button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={runs.data.total} onPage={setPage}/>
    </>}
   </section>
-  <section className={styles.panel} aria-labelledby="res-h" aria-live="polite">
-   <div className={`${styles.actions} ${styles.spread}`}>
-    <h2 id="res-h">{t("rp.result")}</h2>
-    {detail.data&&detail.data.status==="SUCCEEDED"&&<SheetActions build={()=>runSheet(lang,detail.data!)}/>}
-   </div>
-   {!open?<p className={styles.hint}>{t("rp.pick")}</p>:detail.phase==="loading"&&!detail.data?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:
+  {/* The chosen run's result opens in front of the history, not below it. */}
+  <DetailPanel open={!!open} onClose={()=>setOpen("")} title={t("rp.result")} closeLabel={lang==="fr"?"Fermer":"Close"} wide
+   actions={detail.data&&detail.data.status==="SUCCEEDED"?<SheetActions build={()=>runSheet(lang,detail.data!)}/>:undefined}>
+  <section aria-label={t("rp.result")} aria-live="polite">
+   {!open?null:detail.phase==="loading"&&!detail.data?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:
     !detail.data?<Empty/>:detail.data.status!=="SUCCEEDED"?<p><Badge tone={toneFor(detail.data.status)}>{enumLabel(lang,"run",detail.data.status)}</Badge> {detail.data.status==="QUEUED"?t("rp.queuedNote"):""}</p>:<>
      <div className={styles.split}>
       <div>
@@ -162,6 +162,7 @@ function Body(){
      })}
     </>}
   </section>
+  </DetailPanel>
  </>;
 }
 export default function Reports(){

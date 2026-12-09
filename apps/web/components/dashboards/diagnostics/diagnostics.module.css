@@ -11,10 +11,8 @@
 .urgent svg{width:var(--icon-sm);height:var(--icon-sm);fill:none;flex-shrink:0}
 .urgent a:hover{background:var(--surface-hover)}
 .urgent a:hover span{text-decoration:underline;text-underline-offset:4px}
-.urgent a:focus-visible,.open:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.urgent a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-.open{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--link);font-weight:600;font-size:.875rem;text-underline-offset:4px;white-space:nowrap}
-.open svg{width:20px;height:20px;fill:none}
 .more{font-size:.875rem;margin:10px 0 0;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;color:var(--muted);font-variant-numeric:tabular-nums}
 .moreActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .expandBtn{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -80,7 +78,7 @@
 @media(forced-colors:active){.urgent a,.urgent li>span,.filterChip,.filterChipActive,.toggleChip,.toggleChipActive,.chipPrimary,.chipUrgent,.chipAction{border-color:CanvasText}}
 
 .calm{margin:0}
-@media(max-width:767px),(pointer:coarse){.open,.chipPrimary,.chipUrgent,.chipAction,.toggleChip,.toggleChipActive,.expandBtn,.filterChip,.filterChipActive,.clearChip,.searchClear{min-height:48px}}
+@media(max-width:767px),(pointer:coarse){.chipPrimary,.chipUrgent,.chipAction,.toggleChip,.toggleChipActive,.expandBtn,.filterChip,.filterChipActive,.clearChip,.searchClear{min-height:48px}}
 
 .banner{min-width:0}
 .banner[data-alert]>section{background:var(--danger-bg);border-color:var(--danger);padding:var(--card-padding-compact) var(--card-padding)}

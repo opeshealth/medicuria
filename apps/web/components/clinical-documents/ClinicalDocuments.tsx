@@ -1,0 +1,329 @@
+"use client";
+/**
+ * Clinical documents of one patient, newest first, from the existing allow-listed reads only (the server decides what the role sees):
+ * visit notes, discharges, laboratory reports, referral letters and prescriptions. Imaging reports have no patient-scoped read yet.
+ * A document opens in the shared DetailPanel; it prints on its own, and the bound hospital form opens where one exists.
+ * The patient travels in memory, never in an address.
+ */
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {CalendarDays,FileSignature,FileText,FlaskConical,LogOut,Lock,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,type LucideIcon} from "lucide-react";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {stateLabel} from "../../lib/clinical/server-message";
+import {bff,uuid} from "../../lib/clinical-bff";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {labPrintPath} from "../../lib/lab/events";
+import {dischargeSummaryPrintPath,referralLetterPrintPath} from "../../lib/print-bound/source-links";
+import {combineSources,dischargeDoc,documentDetail,documentRows,failureState,filterByType,labOrders,labReportDoc,mergeVisitReads,prescriptionDocs,referralDocs,
+ sectionLabel,typeCounts,visitsToRead,MAX_LAB_ORDERS,MAX_REFERRAL_PAGES,MAX_VISITS,REFERRAL_PAGE,TYPES} from "../../lib/clinical-documents/clinical-documents.mjs";
+import {Badge,StateMessage,TabList,type StateProps,type Tone} from "../dashboards/kit";
+import {DetailPanel} from "../ui/DetailPanel";
+import type {EncounterRow} from "../shared-pickers/pickers";
+import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {staffName,useStaffNames} from "../notes/use-staff-names";
+import styles from "./clinical-documents.module.css";
+
+type Lang="en"|"fr";
+type DocType="note"|"lab"|"imaging"|"referral"|"discharge"|"prescription";
+type Filter="all"|DocType;
+type SourceState="loading"|"ready"|"partial"|"limited"|"failed"|"denied"|"login"|"unavailable";
+type LabResult={id:string;testCode:string;analyteCode:string;value:string;unit:string;interpretation:string;status:string;referenceLower:unknown;referenceUpper:unknown;observedAt:string|null;verifiedAt:string|null;verifiedBy:string};
+type Doc={key:string;type:DocType;id:string;encounterId:string|null;title:string;status:string;at:string|null;
+ confidential?:boolean;parent?:string|null;visitAt?:string|null;visitStage?:string;data?:Record<string,unknown>};
+type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;signer:string|null;signedAt:string|null;cosignPending:boolean;sections:Record<string,string>};
+type Source={type:DocType;state:SourceState;docs:Doc[]};
+type Opened={doc:Doc;phase:"loading"|"ready"|"denied"|"failed";note:Note|null};
+
+const READ_TIMEOUT_MS=20000;
+const ICON:Record<DocType,LucideIcon>={note:FileText,lab:FlaskConical,imaging:ScanLine,referral:Send,discharge:LogOut,prescription:Pill};
+const TEXT={
+ en:{intro:"Notes, laboratory and imaging reports, referral letters, discharges and prescriptions of one patient, newest first.",
+  list:"Documents",types:"Document type",all:"All",note:"Notes",lab:"Lab reports",imaging:"Imaging reports",referral:"Referral letters",discharge:"Discharge summaries",prescription:"Prescriptions",
+  one_note:"Clinical note",one_lab:"Laboratory report",one_imaging:"Imaging report",one_referral:"Referral letter",one_discharge:"Discharge summary",one_prescription:"Prescription",
+  title:"Document",date:"Date",status:"Status",open:"Open",untitled:"Untitled note",confidential:"Confidential",amendment:"Amendment",
+  loading:"Reading the patient's documents.",empty:"No clinical document has been recorded for this patient yet.",emptyType:"No document of this type for this patient.",
+  retry:"Try again",close:"Close",print:"Print",printForm:"Print hospital form",signing:"Signature and amendments",editor:"Open in the note editor",
+  src_partial:"Some records could not be read; part of the list is missing.",src_limited:"Only the most recent records were searched; older ones may be missing.",
+  src_failed:"Could not be read. Try again.",src_denied:"Not available to your role.",src_login:"Your session has ended. Sign in again.",
+  src_imaging:"Imaging reports cannot be listed per patient yet. Open them from the imaging screens.",
+  older:"Only the {n} most recent visits are searched for notes and discharges.",
+  author:"Written by",signer:"Signed by",signedAt:"Signed on",notSigned:"Not signed yet",cosign:"Co-signature",cosignPending:"Waiting for co-signature",
+  body:"Note",sections:"Sections",noBody:"No text recorded.",readLoading:"Opening the document.",readDenied:"You cannot open this document.",readFailed:"The document could not be opened. Try again.",
+  visit:"Visit",visitOn:"Visit of",notStarted:"Visit not started",
+  outcome:"Outcome",reason:"Reason",proposed:"Proposed on",proposedBy:"Proposed by",confirmed:"Confirmed on",confirmedBy:"Confirmed by",
+  requested:"Requested on",orderedBy:"Ordered by",priority:"Priority",indication:"Indication",tests:"Tests",results:"Results",
+  test:"Test",value:"Result",range:"Reference range",interpretation:"Interpretation",verified:"Verified on",verifiedBy:"Verified by",
+  recipient:"Receiving facility",urgency:"Urgency",created:"Created on",updated:"Last change",deadline:"Reply expected by",
+  medication:"Medicine",prescriber:"Prescriber",review:"Needs review",stop:"Release stopped",yes:"Yes"},
+ fr:{intro:"Notes, comptes rendus de laboratoire et d'imagerie, lettres d'orientation, sorties et ordonnances d'un patient, du plus récent au plus ancien.",
+  list:"Documents",types:"Type de document",all:"Tous",note:"Notes",lab:"Comptes rendus de laboratoire",imaging:"Comptes rendus d'imagerie",referral:"Lettres d'orientation",discharge:"Résumés de sortie",prescription:"Ordonnances",
+  one_note:"Note clinique",one_lab:"Compte rendu de laboratoire",one_imaging:"Compte rendu d'imagerie",one_referral:"Lettre d'orientation",one_discharge:"Résumé de sortie",one_prescription:"Ordonnance",
+  title:"Document",date:"Date",status:"État",open:"Ouvrir",untitled:"Note sans titre",confidential:"Confidentiel",amendment:"Modification",
+  loading:"Lecture des documents du patient.",empty:"Aucun document clinique n'a encore été enregistré pour ce patient.",emptyType:"Aucun document de ce type pour ce patient.",
+  retry:"Réessayer",close:"Fermer",print:"Imprimer",printForm:"Imprimer le formulaire de l'hôpital",signing:"Signature et modifications",editor:"Ouvrir dans l'éditeur de notes",
+  src_partial:"Certains dossiers n'ont pas pu être lus ; une partie de la liste manque.",src_limited:"Seuls les dossiers les plus récents ont été consultés ; les plus anciens peuvent manquer.",
+  src_failed:"Lecture impossible. Réessayez.",src_denied:"Non accessible à votre rôle.",src_login:"Votre session est terminée. Reconnectez-vous.",
+  src_imaging:"Les comptes rendus d'imagerie ne peuvent pas encore être listés par patient. Ouvrez-les depuis les écrans d'imagerie.",
+  older:"Seules les {n} consultations les plus récentes sont consultées pour les notes et les sorties.",
+  author:"Rédigé par",signer:"Signé par",signedAt:"Signé le",notSigned:"Pas encore signé",cosign:"Contre-signature",cosignPending:"En attente de contre-signature",
+  body:"Note",sections:"Sections",noBody:"Aucun texte enregistré.",readLoading:"Ouverture du document.",readDenied:"Vous ne pouvez pas ouvrir ce document.",readFailed:"Le document n'a pas pu être ouvert. Réessayez.",
+  visit:"Consultation",visitOn:"Consultation du",notStarted:"Consultation non commencée",
+  outcome:"Issue",reason:"Motif",proposed:"Proposée le",proposedBy:"Proposée par",confirmed:"Confirmée le",confirmedBy:"Confirmée par",
+  requested:"Demandé le",orderedBy:"Prescrit par",priority:"Priorité",indication:"Indication",tests:"Examens",results:"Résultats",
+  test:"Examen",value:"Résultat",range:"Valeurs de référence",interpretation:"Interprétation",verified:"Validé le",verifiedBy:"Validé par",
+  recipient:"Établissement destinataire",urgency:"Urgence",created:"Créée le",updated:"Dernière modification",deadline:"Réponse attendue le",
+  medication:"Médicament",prescriber:"Prescripteur",review:"À réévaluer",stop:"Délivrance bloquée",yes:"Oui"}
+} as const;
+const TONE:Record<string,Tone|undefined>={SIGNED:"good",AMENDED:"info",VERIFIED:"good",ENTERED_IN_ERROR:"urgent",READY:"warning",REVIEW:"warning",DISCHARGED:"good",
+ AUTHORIZED:"good",HELD:"warning",SENT:"info",ACCEPTED:"good",ATTENDED:"good",CLOSED:undefined};
+
+async function getJson(url:string,signal:AbortSignal):Promise<{status:number;body:unknown}>{
+ const limit=new AbortController(),timer=setTimeout(()=>limit.abort(),READ_TIMEOUT_MS),stop=()=>limit.abort();
+ signal.addEventListener("abort",stop,{once:true});
+ try{
+  const r=await fetch(url,{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:limit.signal});
+  let body:unknown=null;try{body=await r.json();}catch{body=null;}
+  return {status:r.status,body};
+ }catch{return {status:0,body:null};}
+ finally{clearTimeout(timer);signal.removeEventListener("abort",stop);}
+}
+const failedSource=(type:DocType,status:number):Source=>({type,state:failureState(status) as SourceState,docs:[]});
+
+/** Visit notes and discharges: both are read per visit. */
+async function readVisits(patient:string,visits:EncounterRow[],signal:AbortSignal):Promise<[Source,Source]>{
+ const [notes,outcomes]=await Promise.all([
+  Promise.all(visits.map(async visit=>{
+   const r=await getJson("/api/clinical/longitudinal/"+patient+"/"+visit.encounterId+"/note-index?limit=100",signal);
+   if(r.status!==200)return {kind:"failed" as const,status:r.status};
+   const found=documentRows(r.body,patient,visit) as Doc[]|null;
+   return found?{kind:"ok" as const,rows:found}:{kind:"failed" as const,status:502};
+  })),
+  Promise.all(visits.map(async visit=>{
+   const r=await getJson("/api/beds/proxy/outcome/"+visit.encounterId,signal);
+   // No outcome recorded for a visit is the ordinary case, not a failure.
+   if(r.status===404)return {kind:"ok" as const,rows:[] as Doc[]};
+   if(r.status!==200)return {kind:"failed" as const,status:r.status};
+   const doc=dischargeDoc(r.body,patient,visit) as Doc|null;
+   return {kind:"ok" as const,rows:doc?[doc]:[]};
+  }))
+ ]);
+ const n=mergeVisitReads(notes) as {rows:Doc[];state:SourceState},o=mergeVisitReads(outcomes) as {rows:Doc[];state:SourceState};
+ return [{type:"note",state:n.state,docs:n.rows},{type:"discharge",state:o.state,docs:o.rows}];
+}
+async function readLab(patient:string,signal:AbortSignal):Promise<Source>{
+ const r=await getJson("/api/lab/proxy/patients/"+patient+"/orders",signal);
+ if(r.status!==200)return failedSource("lab",r.status);
+ const orders=labOrders(r.body,patient) as {orderId:string}[]|null;
+ if(!orders)return failedSource("lab",502);
+ const reads=await Promise.all(orders.slice(0,MAX_LAB_ORDERS).map(async (order:{orderId:string})=>{
+  const rr=await getJson("/api/lab/proxy/orders/"+order.orderId+"/results",signal);
+  return rr.status===200?labReportDoc(order,rr.body) as Doc|null|undefined:undefined;
+ }));
+ const docs=reads.filter((d):d is Doc=>!!d),failed=reads.some(d=>d===undefined);
+ return {type:"lab",state:failed?(docs.length||reads.some(d=>d===null)?"partial":"failed"):orders.length>MAX_LAB_ORDERS?"limited":"ready",docs};
+}
+async function readReferrals(patient:string,signal:AbortSignal):Promise<Source>{
+ const docs:Doc[]=[];let after="";
+ for(let page=0;page<MAX_REFERRAL_PAGES;page++){
+  const r=await getJson("/api/referrals/proxy/page?limit="+REFERRAL_PAGE+(after?"&after="+encodeURIComponent(after):""),signal);
+  if(r.status!==200)return page===0?failedSource("referral",r.status):{type:"referral",state:"partial",docs};
+  const found=referralDocs(r.body,patient) as Doc[]|null;
+  if(!found)return page===0?failedSource("referral",502):{type:"referral",state:"partial",docs};
+  docs.push(...found);
+  const next=(r.body as {nextCursor?:unknown}).nextCursor;
+  if(typeof next!=="string"||!next)return {type:"referral",state:"ready",docs};
+  after=next;
+ }
+ return {type:"referral",state:"limited",docs};
+}
+async function readPrescriptions(patient:string,signal:AbortSignal):Promise<Source>{
+ const r=await getJson("/api/medication/proxy/patientOrders/"+patient,signal);
+ if(r.status!==200)return failedSource("prescription",r.status);
+ const docs=prescriptionDocs(r.body,patient) as Doc[]|null;
+ return docs?{type:"prescription",state:"ready",docs}:failedSource("prescription",502);
+}
+
+/** Prints only the opened document, in a window of its own, so the page and the shell never print with it. */
+function printDocument(node:HTMLElement|null,title:string){
+ if(!node)return;
+ const w=window.open("","_blank","width=820,height=900");
+ if(!w)return;
+ const d=w.document;
+ d.title=title;
+ const style=d.createElement("style");
+ style.textContent="body{font-family:system-ui,sans-serif;font-size:11pt;line-height:1.5;color:#000;margin:2cm}h2,h3{margin:1em 0 .4em}dl{display:grid;grid-template-columns:max-content 1fr;gap:.2em 1em}dd{margin:0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.2em .4em;text-align:left}svg,button,a{display:none}p{white-space:pre-wrap}";
+ d.head.appendChild(style);
+ d.body.appendChild(d.importNode(node,true));
+ w.focus();w.print();
+}
+
+export default function ClinicalDocuments(){
+ useFacilityProfile();
+ const [lang]=useShellLanguage();
+ const t=TEXT[lang as Lang];
+ const staff=useStaffNames();
+ const [patient,setPatient]=useState(""),[seeded,setSeeded]=useState(false);
+ const [sources,setSources]=useState<Source[]|null>(null),[capped,setCapped]=useState(false);
+ const [filter,setFilter]=useState<Filter>("all"),[reload,setReload]=useState(0);
+ const [opened,setOpened]=useState<Opened|null>(null);
+ const printable=useRef<HTMLDivElement>(null);
+
+ useEffect(()=>{const handed=takeHandedPatient();if(handed)setPatient(handed.patient);setSeeded(true);},[]);
+
+ useEffect(()=>{
+  setSources(null);setCapped(false);setFilter("all");
+  if(!uuid.test(patient))return;
+  const controller=new AbortController(),signal=controller.signal;
+  void (async()=>{
+   const visitRead=(async():Promise<Source[]>=>{
+    const list=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+patient);
+    if(!list.ok)return [failedSource("note",list.status),failedSource("discharge",list.status)];
+    const all=Array.isArray(list.data?.items)?list.data.items:null;
+    if(!all)return [failedSource("note",502),failedSource("discharge",502)];
+    if(!signal.aborted)setCapped(all.length>MAX_VISITS);
+    const visits=visitsToRead(all,patient) as EncounterRow[];
+    return visits.length?readVisits(patient,visits,signal):[{type:"note",state:"ready",docs:[]},{type:"discharge",state:"ready",docs:[]}];
+   })();
+   const read=await Promise.all([visitRead,readLab(patient,signal),readReferrals(patient,signal),readPrescriptions(patient,signal)]);
+   if(signal.aborted)return;
+   setSources([...read[0],read[1],read[2],read[3],{type:"imaging",state:"unavailable",docs:[]}]);
+  })();
+  return()=>controller.abort();
+ },[patient,reload]);
+
+ const openDoc=useCallback(async(doc:Doc)=>{
+  if(doc.type!=="note"||!doc.encounterId){setOpened({doc,phase:"ready",note:null});return;}
+  setOpened({doc,phase:"loading",note:null});
+  const r=await getJson("/api/clinical/longitudinal/"+patient+"/"+doc.encounterId+"/notes/"+doc.id,new AbortController().signal);
+  const note=r.status===200?documentDetail(r.body,patient,doc.encounterId,doc.id) as Note|null:null;
+  setOpened(prev=>prev?.doc.key!==doc.key?prev:note?{doc,phase:"ready",note}:{doc,phase:r.status===401||r.status===403||r.status===404?"denied":"failed",note:null});
+ },[patient]);
+
+ const merged=useMemo(()=>sources?combineSources(sources) as {docs:Doc[];problems:{type:DocType;state:SourceState}[]}:null,[sources]);
+ const docs=merged?.docs??[];
+ const counts=useMemo(()=>typeCounts(docs) as Record<Filter,number>,[docs]);
+ const shown=useMemo(()=>filterByType(docs,filter) as Doc[],[docs,filter]);
+ const when=(v:unknown)=>typeof v==="string"&&v?showTime(v):"—";
+ const who=(v:unknown)=>staffName(staff,typeof v==="string"&&v?v:null,lang as Lang);
+ const word=(v:unknown)=>typeof v==="string"&&v?stateLabel(v,lang):"—";
+ const kind=(type:DocType)=>t[("one_"+type) as `one_${DocType}`];
+ const titleOf=(d:Doc,note?:Note|null)=>d.type==="note"?((note?.title??d.title).trim()||t.untitled):d.type==="prescription"&&d.title?d.title:d.type==="lab"&&d.title?kind("lab")+" · "+d.title:kind(d.type);
+ const printForm=(d:Doc)=>d.type==="lab"?labPrintPath(d.id):d.type==="discharge"&&d.encounterId?dischargeSummaryPrintPath(d.encounterId,"CONFIRMED",String(d.data?.outcome??"")):d.type==="referral"?referralLetterPrintPath(d.id,d.status):"";
+ const retry=<button type="button" className="button-secondary" onClick={()=>setReload(n=>n+1)}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>;
+ const problemText=(p:{type:DocType;state:SourceState})=>p.type==="imaging"?t.src_imaging:t[("src_"+(p.state==="unavailable"?"failed":p.state)) as "src_partial"|"src_limited"|"src_failed"|"src_denied"|"src_login"];
+ const problems=(merged?.problems??[]).filter(p=>filter==="all"||p.type===filter);
+ // Every source that can be read failed: one error message, never "no documents".
+ const allFailed=!!sources&&!docs.length&&sources.every(x=>x.type==="imaging"||x.state==="failed"||x.state==="login"||x.state==="denied");
+ const state:StateProps|null=!merged?{kind:"loading",message:t.loading}
+  :allFailed?{kind:merged.problems.some(p=>p.state==="login")?"login":"unavailable",message:merged.problems.some(p=>p.state==="login")?t.src_login:t.src_failed,action:retry}
+  :!docs.length?{kind:"empty",message:t.empty}:null;
+
+ const d=opened?.doc,note=opened?.note,data=d?.data??{};
+ const fact=(label:string,value:ReactNode,show=true)=>show?<div key={label}><dt>{label}</dt><dd>{value}</dd></div>:null;
+ const results=Array.isArray(data.results)?data.results as LabResult[]:[];
+ return <section className={styles.root} lang={lang} data-clinical-documents="">
+  <header className={styles.head}><h1>{screenLabel("M31-S04",lang)}</h1><p className="text-helper">{t.intro}</p></header>
+  {seeded&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setPatient(next.patient);}}/>}
+  {uuid.test(patient)&&<section className={styles.list} aria-labelledby="cd-list-h">
+   <h2 id="cd-list-h" className={styles.h2}><FileText className="icon-md" aria-hidden="true"/>{t.list}</h2>
+   {merged&&<TabList idPrefix="cd" label={t.types} active={filter} onChange={setFilter}
+    tabs={(["all",...TYPES] as Filter[]).map(key=>({key,label:t[key],count:key==="imaging"?undefined:counts[key]}))}/>}
+   <div aria-live="polite" className={styles.notices}>
+    {state&&<StateMessage {...state} lang={lang as Lang}/>}
+    {!state&&problems.length>0&&<ul className={styles.warn} role="status">{problems.map(p=>{const I=ICON[p.type];return <li key={p.type}>
+     {p.type==="imaging"?<I className="icon-md" aria-hidden="true"/>:<TriangleAlert className="icon-md" aria-hidden="true"/>}<span><strong>{t[p.type]}:</strong> {problemText(p)}</span></li>;})}
+     {problems.some(p=>p.state!=="limited"&&p.type!=="imaging")&&<li>{retry}</li>}</ul>}
+    {!state&&capped&&(filter==="all"||filter==="note"||filter==="discharge")&&<p className="text-helper">{t.older.replace("{n}",String(MAX_VISITS))}</p>}
+   </div>
+   {!state&&(!shown.length?(filter==="imaging"?null:<StateMessage kind="empty" message={t.emptyType} lang={lang as Lang}/>):
+    <div className="list-rows-wrap"><table className="list-rows">
+     <caption className="visually-hidden">{t.list}</caption>
+     <thead><tr><th scope="col">{t.title}</th><th scope="col">{t.date}</th><th scope="col">{t.status}</th><th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
+     <tbody>{shown.map(r=>{const I=r.confidential?Lock:ICON[r.type];return <tr key={r.key}>
+      <td data-primary="" data-label={t.title}><span className={styles.docTitle}>
+       <I className="icon-md" aria-label={r.confidential?t.confidential:undefined} aria-hidden={r.confidential?undefined:true}/>
+       <span className={styles.docText}><span>{titleOf(r)}</span><span className="text-helper">{kind(r.type)}</span></span>
+       {r.parent&&<Badge tone="info">{t.amendment}</Badge>}</span></td>
+      <td data-time="" data-label={t.date}><span className={styles.visit}><CalendarDays className="icon-md" aria-hidden="true"/>{r.at?when(r.at):t.notStarted}</span></td>
+      <td data-label={t.status}><Badge tone={TONE[r.status]}>{word(r.status)}</Badge></td>
+      <td data-action=""><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+titleOf(r)} onClick={()=>void openDoc(r)}><FileText aria-hidden="true"/>{t.open}</button></td>
+     </tr>;})}</tbody>
+    </table></div>)}
+  </section>}
+  <DetailPanel open={opened!==null} onClose={()=>setOpened(null)} closeLabel={t.close} wide
+   title={d?titleOf(d,note):""}
+   actions={d&&opened?.phase==="ready"&&<>
+    <button type="button" className="button-primary" onClick={()=>printDocument(printable.current,titleOf(d,note))}><Printer className="icon-md" aria-hidden="true"/>{t.print}</button>
+    {printForm(d)&&<a className="button-secondary" href={printForm(d)} target="_blank" rel="noopener"><FileSignature className="icon-md" aria-hidden="true"/>{t.printForm}</a>}
+    {d.type==="note"&&d.encounterId&&(d.status==="SIGNED"||d.status==="AMENDED"||d.status==="ENTERED_IN_ERROR")&&<PatientTaskLink screen="M05-S05" patient={patient} encounter={d.encounterId} note={d.id} className="button-secondary"><FileSignature className="icon-md" aria-hidden="true"/>{t.signing}</PatientTaskLink>}
+    {d.type==="note"&&d.encounterId&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={patient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{t.editor}</PatientTaskLink>}
+   </>}>
+   {opened?.phase==="loading"&&<StateMessage kind="loading" message={t.readLoading} lang={lang as Lang}/>}
+   {opened?.phase==="denied"&&<StateMessage kind="denied" message={t.readDenied} lang={lang as Lang}/>}
+   {opened?.phase==="failed"&&d&&<StateMessage kind="unavailable" message={t.readFailed} lang={lang as Lang} action={<button type="button" className="button-secondary" onClick={()=>void openDoc(d)}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
+   {d&&opened?.phase==="ready"&&<div ref={printable} className={styles.doc} data-clinical-document={d.type}>
+    <h2 className={styles.printOnlyTitle}>{titleOf(d,note)}</h2>
+    {d.type==="note"&&note&&<>
+     <dl className={styles.facts}>
+      {fact(t.status,<><Badge tone={TONE[note.status]}>{word(note.status)}</Badge>{note.confidential&&<Badge tone="warning" icon={Lock}>{t.confidential}</Badge>}</>)}
+      {fact(t.visit,d.visitAt?t.visitOn+" "+when(d.visitAt):t.notStarted)}
+      {fact(t.author,who(note.author))}
+      {fact(t.signer,note.signer?who(note.signer):t.notSigned)}
+      {fact(t.signedAt,when(note.signedAt),!!note.signedAt)}
+      {fact(t.cosign,t.cosignPending,note.cosignPending)}
+     </dl>
+     <h3 className={styles.h3}>{t.body}</h3>
+     <p className={styles.text}>{note.body.trim()||t.noBody}</p>
+     {Object.keys(note.sections).length>0&&<><h3 className={styles.h3}>{t.sections}</h3>
+      <dl className={styles.sections}>{Object.entries(note.sections).map(([k,v])=><div key={k}><dt>{sectionLabel(k,lang)}</dt><dd className={styles.text}>{v}</dd></div>)}</dl></>}
+    </>}
+    {d.type==="discharge"&&<dl className={styles.facts}>
+     {fact(t.outcome,<Badge tone={TONE[d.status]}>{word(data.outcome)}</Badge>)}
+     {fact(t.visit,d.visitAt?t.visitOn+" "+when(d.visitAt):t.notStarted)}
+     {fact(t.reason,word(data.reason))}
+     {fact(t.proposed,when(data.proposedAt))}{fact(t.proposedBy,who(data.proposedBy),!!data.proposedBy)}
+     {fact(t.confirmed,when(data.confirmedAt))}{fact(t.confirmedBy,who(data.confirmedBy),!!data.confirmedBy)}
+    </dl>}
+    {d.type==="lab"&&<>
+     <dl className={styles.facts}>
+      {fact(t.status,<Badge tone={TONE[d.status]}>{word(d.status)}</Badge>)}
+      {fact(t.tests,d.title||"—")}
+      {fact(t.requested,when(data.requestedAt))}
+      {fact(t.orderedBy,who(data.orderedBy),!!data.orderedBy)}
+      {fact(t.priority,word(data.priority),!!data.priority)}
+      {fact(t.indication,String(data.indication??""),!!data.indication)}
+     </dl>
+     <h3 className={styles.h3}>{t.results}</h3>
+     <div className="list-rows-wrap"><table className="list-rows">
+      <thead><tr><th scope="col">{t.test}</th><th scope="col">{t.value}</th><th scope="col">{t.range}</th><th scope="col">{t.interpretation}</th><th scope="col">{t.verified}</th></tr></thead>
+      <tbody>{results.map((x,i)=><tr key={x.id||i}>
+       <td data-primary="" data-label={t.test}>{[x.testCode,x.analyteCode].filter(Boolean).join(" · ")||"—"}</td>
+       <td data-label={t.value}>{[x.value,x.unit].filter(Boolean).join(" ")||"—"}{x.status==="AMENDED"&&<> <Badge tone="info">{word("AMENDED")}</Badge></>}</td>
+       <td data-label={t.range}>{x.referenceLower!=null||x.referenceUpper!=null?[x.referenceLower??"",x.referenceUpper??""].join(" – ")+(x.unit?" "+x.unit:""):"—"}</td>
+       <td data-label={t.interpretation}>{word(x.interpretation)}</td>
+       <td data-time="" data-label={t.verified}>{when(x.verifiedAt)}{x.verifiedBy&&<span className="text-helper"> · {who(x.verifiedBy)}</span>}</td>
+      </tr>)}</tbody>
+     </table></div>
+    </>}
+    {d.type==="referral"&&<dl className={styles.facts}>
+     {fact(t.status,<Badge tone={TONE[d.status]}>{word(d.status)}</Badge>)}
+     {fact(t.reason,word(data.reasonCode))}
+     {fact(t.urgency,word(data.urgency),!!data.urgency)}
+     {fact(t.recipient,String(data.recipientFacility||"—"))}
+     {fact(t.created,when(data.createdAt))}{fact(t.updated,when(data.updatedAt))}
+     {fact(t.deadline,when(data.responseDeadline),!!data.responseDeadline)}
+    </dl>}
+    {d.type==="prescription"&&<dl className={styles.facts}>
+     {fact(t.medication,d.title||"—")}
+     {fact(t.status,<Badge tone={TONE[d.status]}>{word(d.status)}</Badge>)}
+     {fact(t.priority,word(data.priority),!!data.priority)}
+     {fact(t.prescriber,who(data.prescriberId),!!data.prescriberId)}
+     {fact(t.updated,when(data.updatedAt))}
+     {fact(t.review,t.yes,data.reviewRequired===true)}
+     {fact(t.stop,t.yes,data.openStop===true)}
+    </dl>}
+   </div>}
+  </DetailPanel>
+ </section>;
+}

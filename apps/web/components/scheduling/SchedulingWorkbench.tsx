@@ -6,9 +6,9 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {X,ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,LayoutGrid,Link2,List,Lock,LockOpen,PackagePlus,Printer,RefreshCw,Repeat,TimerOff,UserCheck,UserX} from "lucide-react";
+import {X,ArrowLeft,ArrowRight,Ban,Bell,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Activity,FolderOpen,History,Hourglass,LayoutGrid,Link2,List,ListChecks,Lock,LockOpen,PackagePlus,Printer,RefreshCw,Repeat,TimerOff,UserCheck,Stethoscope,UserX} from "lucide-react";
 import {appointmentSlipPrintPath} from "../../lib/print-bound/source-links";
 import {BLOCK_REASONS,CLOSURE_REASONS,reasonLabel} from "../../lib/scheduling/reason-codes";
 import {referralReasonLabel} from "../../lib/referrals/reason-codes";
@@ -22,12 +22,17 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as referralApi,type Page as ReferralPage,type Row as ReferralRow} from "../../lib/referrals/client";
-import {ResourceSelect,SlotSelect,kindName,resourceName,type ResourceList} from "./pickers";
+import {ResourceSelect,SlotDayPicker,SlotSelect,kindName,resourceName,type ResourceList} from "./pickers";
+import {AppointmentPatientBanner} from "./AppointmentPatientBanner";
+import {actionTitle,appointmentActions,bookingStep,confirmationText,durationMinutes,durationText,historyLabel,needsConfirmation,reminderEvents,takesReason} from "./appointment-detail.mjs";
 import {RosterPanel} from "./RosterPanel";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {takeEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
+import {DetailPanel} from "../ui/DetailPanel";
+import {AppointmentStatusTabs} from "./AppointmentStatusTabs";
+import {APPOINTMENT_FILTER_PARAM,appointmentCounts,appointmentFilterOf,appointmentMatches} from "./appointment-status.mjs";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
@@ -89,10 +94,17 @@ const dict={
   workflow:"Scheduling workflow",
   patient:"Patient",time:"Date and time",kind:"Type",day:"Appointments of the day",dayDate:"Date",dayEmpty:"No appointment on this date.",dayMore:"More appointments exist on this date than are shown.",
   slotsTitle:"Slots",appointmentsTitle:"Appointments",waitTitle:"Waiting list",resourcesTitle:"Resources",moveHere:"Move to the chosen slot",moveEmpty:"No requested or confirmed appointment to move.",
-  moveSlot:"New slot",moveResource:"Resource of the new slot",serviceDetail:"Resource",duration:"Duration",minutes:"min",zoneLabel:"Time zone",slotDetail:"Chosen slot",closure:"Closure reason",
+  moveSlot:"New slot",moveResource:"Resource of the new slot",serviceDetail:"Resource",duration:"Duration",zoneLabel:"Time zone",slotDetail:"Chosen slot",closure:"Closure reason",
   linked:"Linked",none:"None",addSlot:"Add",removeSlot:"Remove",extraResource:"Co-booked resource",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",
   badRange:"The end must be after the start.",chooseRow:"Select a row in the list to see its actions.",referralsFail:"The referral list could not be read.",handedContext:"Patient",clearContext:"Remove",
-  nextClinical:"Next clinical steps",sendTriage:"Send to triage",openEncounter:"Open encounter",openChart:"Clinical chart",printSlip:"Print appointment and preparation slip"},
+  nextClinical:"Next clinical steps",sendTriage:"Send to triage",openEncounter:"Open encounter",openChart:"Clinical chart",printSlip:"Print appointment and preparation slip",
+  open:"Open",close:"Close",newAppointment:"New appointment",slotPanel:"Slot",waitPanel:"Waiting list entry",
+  appointment:"Appointment",clinician:"Clinician or resource",remindersTitle:"Reminders",noReminders:"No reminder has been requested for this appointment.",
+  reminderAt:"Reminder requested",rescheduleTitle:"Move to another slot",rescheduleNote:"Open times of the same clinician or resource. Co-booked rooms or equipment move with it when they are free at the new time.",
+  rescheduleGo:"Move to the chosen time",newTime:"New time",goBack:"Go back",reasonNote:"The reason is kept with a cancellation or a no-show.",
+  bookingSteps:"Booking steps",stepPatient:"Patient",stepResource:"Clinician or resource",stepSlot:"Date and time",stepBook:"Book",
+  pickPatient:"Check the patient's identity, then pick the patient.",pickResource:"Choose the clinician or resource.",pickSlot:"Choose an open time.",
+  noActions:"No further action is possible for this appointment.",bookedNote:"Appointment booked. The lists are up to date."},
  fr:{language:"Langue",subject:"Patient vérifié",proof:"Référence de la preuve du patient",
   resource:"Ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"Créneau ouvert",
   start:"Début du créneau",end:"Fin du créneau",book:"Réserver le rendez-vous",publish:"Publier la disponibilité",
@@ -134,10 +146,17 @@ const dict={
   workflow:"Parcours de planification",
   patient:"Patient",time:"Date et heure",kind:"Type",day:"Rendez-vous du jour",dayDate:"Date",dayEmpty:"Aucun rendez-vous à cette date.",dayMore:"D'autres rendez-vous existent à cette date.",
   slotsTitle:"Créneaux",appointmentsTitle:"Rendez-vous",waitTitle:"Liste d'attente",resourcesTitle:"Ressources",moveHere:"Déplacer vers le créneau choisi",moveEmpty:"Aucun rendez-vous demandé ou confirmé à déplacer.",
-  moveSlot:"Nouveau créneau",moveResource:"Ressource du nouveau créneau",serviceDetail:"Ressource",duration:"Durée",minutes:"min",zoneLabel:"Fuseau horaire",slotDetail:"Créneau choisi",closure:"Motif de clôture",
+  moveSlot:"Nouveau créneau",moveResource:"Ressource du nouveau créneau",serviceDetail:"Ressource",duration:"Durée",zoneLabel:"Fuseau horaire",slotDetail:"Créneau choisi",closure:"Motif de clôture",
   linked:"Lié",none:"Aucun",addSlot:"Ajouter",removeSlot:"Retirer",extraResource:"Ressource co-réservée",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",
   badRange:"La fin doit suivre le début.",chooseRow:"Choisissez une ligne de la liste pour voir ses actions.",referralsFail:"La liste des orientations n'a pas pu être lue.",handedContext:"Patient",clearContext:"Retirer",
-  nextClinical:"Suite du parcours clinique",sendTriage:"Envoyer au triage",openEncounter:"Ouvrir la consultation",openChart:"Dossier clinique",printSlip:"Imprimer la fiche de rendez-vous et de préparation"}
+  nextClinical:"Suite du parcours clinique",sendTriage:"Envoyer au triage",openEncounter:"Ouvrir la consultation",openChart:"Dossier clinique",printSlip:"Imprimer la fiche de rendez-vous et de préparation",
+  open:"Ouvrir",close:"Fermer",newAppointment:"Nouveau rendez-vous",slotPanel:"Créneau",waitPanel:"Inscription sur la liste d'attente",
+  appointment:"Rendez-vous",clinician:"Soignant ou ressource",remindersTitle:"Rappels",noReminders:"Aucun rappel n'a été demandé pour ce rendez-vous.",
+  reminderAt:"Rappel demandé",rescheduleTitle:"Déplacer vers un autre créneau",rescheduleNote:"Horaires libres du même soignant ou de la même ressource. Les salles ou équipements co-réservés suivent s'ils sont libres au nouvel horaire.",
+  rescheduleGo:"Déplacer vers l'horaire choisi",newTime:"Nouvel horaire",goBack:"Revenir",reasonNote:"Le motif est conservé avec une annulation ou une absence.",
+  bookingSteps:"Étapes de la réservation",stepPatient:"Patient",stepResource:"Soignant ou ressource",stepSlot:"Date et heure",stepBook:"Réserver",
+  pickPatient:"Vérifiez l'identité du patient, puis choisissez-le.",pickResource:"Choisissez le soignant ou la ressource.",pickSlot:"Choisissez un horaire libre.",
+  noActions:"Aucune autre action n'est possible pour ce rendez-vous.",bookedNote:"Rendez-vous réservé. Les listes sont à jour."}
 } as const;
 type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;resourceCode:string;
  resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
@@ -155,7 +174,7 @@ type Open={resourceId:string;resourceCode:string;slots:{slotId:string;startsAt:s
 type LinkView={encounterRef:string|null;referralRef:string|null;linkedAt:string};
 type HistoryEvent={action:string;version:number;created_at:string;actor_id?:string};
 type Reply={id?:string;status?:string;version?:number;linked?:boolean;slotsCreated?:number;slotsSkipped?:number};
-type Detail={startsAt:string;endsAt:string;resourceCode:string;resourceType:string;closureReasonCode?:string};
+type Detail={startsAt:string;endsAt:string;resourceCode:string;resourceType:string;closureReasonCode?:string;resourceId?:string;slotId?:string;version?:number};
 type DayItem={appointmentId:string;status:string;patientRef?:string;startsAt:string;endsAt:string;resourceCode:string;resourceType:string};
 type Day={items:DayItem[];truncated?:boolean};
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
@@ -229,6 +248,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [handedPatient,setHandedPatient]=useState("");
  const [booked,setBooked]=useState<string|null>(null);
  const wanted=useRef<string|undefined>(undefined);
+ // What the DetailPanel shows: the opened row ("row") or the page's new-record form ("form"). The list behind keeps its place.
+ const [panel,setPanel]=useState<"row"|"form"|null>(null);
+ // An appointment handed over from another screen opens in the panel once, when its row has loaded.
+ const openHanded=useRef(false);
+ // Appointment status filter, kept in the URL (?status=) so it survives a reload.
+ const [apptFilter,setApptFilter]=useState("all");
  const locked=busy||!online;
  const current=screens.find(s=>s.id===screen)!;
  const table=screen==="M02-S01"?"slots":screen==="M02-S02"?"slots":
@@ -246,10 +271,13 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{
   const h=readHandoff();
   wanted.current=h.appointmentId;
+  openHanded.current=Boolean(h.appointmentId);
   const q=new URLSearchParams(location.search);
   const urlRaw=q.get("patientId")?.trim().toLowerCase()??"";
   const urlPatient=uuid.test(urlRaw)?urlRaw:null;
-  if(q.has("patientId"))window.history.replaceState(window.history.state,"",location.pathname);
+  setApptFilter(appointmentFilterOf(q.get(APPOINTMENT_FILTER_PARAM)));
+  // The patient reference never stays in the address; other parameters (the status filter) do.
+  if(q.has("patientId")){q.delete("patientId");const rest=q.toString();window.history.replaceState(window.history.state,"",location.pathname+(rest?"?"+rest:""));}
   const enc=takeEncounterContext();
   const pat=!enc&&!urlPatient?takePatientHandoff():null;
   const handed=enc?.patient??urlPatient??pat;
@@ -257,6 +285,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(h.slotId||h.resourceId||handed||enc?.encounter){
    setForm(f=>({...f,...(h.slotId?{slotId:h.slotId,offeredSlotId:h.slotId}:{}),...(h.resourceId?{resourceId:h.resourceId}:{}),...(handed?{patientRef:handed}:{}),...(enc?.encounter?{encounterRef:enc.encounter}:{})}));
    if(h.slotId||h.resourceId)setCarried(true);
+   // A slot chosen on another screen opens the booking form straight away.
+   if(screen==="M02-S02"&&h.slotId)setPanel("form");
   }
   const sync=()=>setOnline(navigator.onLine!==false);
   sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);
@@ -294,6 +324,13 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   try{return new Date(iso).toLocaleTimeString(lang,{hour:"2-digit",minute:"2-digit",...(zone?{timeZone:zone}:{})});}
   catch{return iso.slice(11,16);}
  };
+ /** A local day (YYYY-MM-DD) in words, for example "Thu 10 Dec 2026". */
+ const dayWords=(isoDay:string)=>{
+  try{return new Date(isoDay+"T12:00:00Z").toLocaleDateString(lang,{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});}
+  catch{return isoDay;}
+ };
+ /** Start and end of a time range, the end as a time only when it falls on the same day. */
+ const span=(from:string,to:string)=>when(from)+" – "+(dayIsoOf(from)===dayIsoOf(to)?hhmm(to):when(to));
  const refresh=useCallback(async()=>{
   const reply=await api<Page>("GET",table+"/page",{query:{limit:50}});
   if(reply.ok){
@@ -351,7 +388,33 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const statusTabs=[{key:"ALL",label:t.allStatuses,count:rows.length},...[...statusCounts].map(([key,count])=>({key,label:stateLabel(key,lang),count}))];
  const [statusTab,setStatusTab]=useState("ALL");
  const activeStatus=statusCounts.has(statusTab)?statusTab:"ALL";
- const shownRows=activeStatus==="ALL"?rows:rows.filter(row=>row.status===activeStatus);
+ // The appointment list has fixed filters (all, upcoming, confirmed, arrived, missed, cancelled, completed) over the rows loaded.
+ const isAppointments=table==="appointments";
+ const nowMs=Date.now();
+ const startOf=(row:Row)=>slotOf(row.slot_id)?.starts_at;
+ const apptCounts=isAppointments?appointmentCounts(rows,startOf,nowMs):{};
+ const chooseApptFilter=(key:string)=>{
+  const next=appointmentFilterOf(key);setApptFilter(next);
+  const q=new URLSearchParams(window.location.search);
+  if(next==="all")q.delete(APPOINTMENT_FILTER_PARAM);else q.set(APPOINTMENT_FILTER_PARAM,next);
+  const rest=q.toString();window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:""));
+ };
+ const shownRows=isAppointments?rows.filter(row=>appointmentMatches(apptFilter,row,startOf(row),nowMs)):
+  activeStatus==="ALL"?rows:rows.filter(row=>row.status===activeStatus);
+ /** Opens a list row in the DetailPanel, at the top of the viewport, instead of below the list. */
+ const openRow=(row:Row)=>{
+  setSelected(row);setErrors({});setMessage("");if(table==="slots")pick("slotId",row.id);
+  if(table==="resources")pick("resourceId",row.id);else if(row.resource_id)pick("resourceId",row.resource_id);
+  // On the booking screen a slot opens the booking form with that slot filled in. Resource availability only picks the
+  // resource for its forms, which stay on the page.
+  if(screen!=="M02-S05")setPanel(screen==="M02-S02"?"form":"row");
+ };
+ const closePanel=()=>setPanel(null);
+ useEffect(()=>{
+  if(screen==="M02-S03"&&openHanded.current&&selected&&selected.id===wanted.current){openHanded.current=false;setPanel("row");}
+ },[screen,selected]);
+ // A record that left the list after a refresh closes its panel rather than leaving it empty.
+ useEffect(()=>{if(panel==="row"&&!selected)setPanel(null);},[panel,selected]);
  const loadMore=async()=>{
   if(busy||!cursor)return;
   setBusy(true);
@@ -427,10 +490,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  };
  const booking=()=>{
   const extra=ids(form.extraSlots);
-  if(!check([["proofId",uuid.test(form.proofId)&&uuid.test(form.patientRef)],["slotId",uuid.test(form.slotId)],
-   ["extraSlots",extra.length<=4&&extra.every(x=>uuid.test(x)),t.invalid]]))return;
+  if(!check([["proofId",uuid.test(form.proofId)&&uuid.test(form.patientRef),t.pickPatient],["resourceId",uuid.test(form.resourceId),t.pickResource],
+   ["slotId",uuid.test(form.slotId),t.pickSlot],["extraSlots",extra.length<=4&&extra.every(x=>uuid.test(x)),t.invalid]]))return;
+  // After a booking the slot is cleared, so a second press cannot book the same time again; the open times are read afresh.
   void run("appointments",{patientRef:form.patientRef,proofId:form.proofId,slotId:form.slotId,
-   ...(extra.length?{additionalSlotIds:extra}:{})});
+   ...(extra.length?{additionalSlotIds:extra}:{})},async()=>{setForm(f=>({...f,slotId:"",extraSlots:""}));setCarried(false);});
  };
  const waitlist=()=>{
   const priority=Number(form.priority);
@@ -440,7 +504,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    ["prefUntil",until===undefined||(Number.isFinite(until)&&(from===undefined||until>from)),t.badRange]]))return;
   void run("waitlist",{patientRef:form.patientRef,proofId:form.proofId,resourceId:form.resourceId,priority,
    ...(from!==undefined?{preferredFrom:new Date(from).toISOString()}:{}),
-   ...(until!==undefined?{preferredUntil:new Date(until).toISOString()}:{})});
+   ...(until!==undefined?{preferredUntil:new Date(until).toISOString()}:{})},async()=>setPanel(null));
  };
  const addResource=()=>{
   if(!check([["resourceCode",code.test(form.resourceCode),t.badCode],
@@ -504,24 +568,57 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    expiresAt=new Date(ms).toISOString();
   }
   const closing=name==="cancel"||name==="no-show";
-  if(closing&&form.closureReason&&!CLOSURE_REASONS.some(r=>r.code===form.closureReason)){setMessage(t.invalid);return;}
-  void run(base,slot?{expectedVersion:selected.version,slotId:form.offeredSlotId,
+  if(closing&&form.closureReason&&!CLOSURE_REASONS.some(r=>r.code===form.closureReason)){setErrors({closureReason:t.chooseReason});setMessage(t.invalid);return;}
+  const send=()=>void run(base,slot?{expectedVersion:selected.version,slotId:form.offeredSlotId,
    ...(expiresAt?{expiresAt}:{})}:
-   {expectedVersion:selected.version,...(closing&&form.closureReason?{reasonCode:form.closureReason}:{})});
+   {expectedVersion:selected.version,...(closing&&form.closureReason?{reasonCode:form.closureReason}:{})},
+   async()=>{if(closing)setForm(f=>({...f,closureReason:""}));});
+  // Closing an appointment asks first, in a dialog that names the patient, the time and the action (UI rules 5.4).
+  if(table==="appointments"&&needsConfirmation(name)){
+   const text=confirmationText({action:name,patient:names(selected.patient_ref),when:appointmentWhen(selected),
+    reason:takesReason(name)&&form.closureReason?reasonLabel(CLOSURE_REASONS,form.closureReason,lang):"",lang});
+   void confirmAccessible(text,lang,{title:actionTitle(name,lang),confirmLabel:actionTitle(name,lang),cancelLabel:t.goBack,tone:name==="fulfil"?"primary":"danger"})
+    .then(ok=>{if(ok)send();});
+   return;
+  }
+  send();
  };
+ /** The start of an appointment: from its detail when open, otherwise from its slot in the list. */
+ const appointmentWhen=(row:Row)=>detail&&selected?.id===row.id?when(detail.startsAt):slotOf(row.slot_id)?.starts_at?when(slotOf(row.slot_id)!.starts_at!):"";
  const blockAction=(name:"block"|"unblock")=>{
   if(!selected){setMessage(t.invalid);return;}
   if(name==="block"&&!BLOCK_REASONS.some(r=>r.code===form.blockReason)){setErrors({blockReason:t.chooseReason});setMessage(t.invalid);return;}
   void run("slots/"+selected.id+"/"+name,name==="block"?
    {expectedVersion:selected.version,reasonCode:form.blockReason}:{expectedVersion:selected.version});
  };
- const move=(id:string,version:number)=>{
-  if(!uuid.test(form.offeredSlotId)){setMessage(t.invalid);return;}
-  void run("appointments/"+id+"/reschedule",{expectedVersion:version,slotId:form.offeredSlotId});
+ /** Moves an appointment to the chosen open slot, after a confirmation that names the patient, the old and the new time. */
+ const move=(row:Row)=>{
+  if(!uuid.test(form.offeredSlotId)){setErrors({offeredSlotId:t.pickSlot});setMessage(t.invalid);return;}
+  const slotId=form.offeredSlotId;
+  const to=slotOf(slotId)?.starts_at?when(slotOf(slotId)!.starts_at!):"";
+  const text=confirmationText({action:"reschedule",patient:names(row.patient_ref),when:appointmentWhen(row),to,lang});
+  void confirmAccessible(text,lang,{title:actionTitle("reschedule",lang),confirmLabel:actionTitle("reschedule",lang),cancelLabel:t.goBack,tone:"primary"})
+   .then(ok=>{if(ok)void run("appointments/"+row.id+"/reschedule",{expectedVersion:row.version,slotId},async()=>{setForm(f=>({...f,offeredSlotId:""}));});});
  };
+ const panelShown=panel!==null&&screen!=="M02-S05";
+ const panelTitle=screen==="M02-S01"?t.slotPanel+(selected?.starts_at?" · "+when(selected.starts_at):""):
+  screen==="M02-S02"?t.book:
+  screen==="M02-S03"?t.details+(selected?" · "+names(selected.patient_ref):""):
+  panel==="form"?t.createWait:t.waitPanel+(selected?" · "+names(selected.patient_ref):"");
+ // Save results, booking alternatives and the changed-record banner: inside the panel while it is open, on the page otherwise.
+ const feedback=<>
+  {altNote&&<p className={styles.notice} role="status">{altNote}</p>}
+  {alternatives&&<div className={styles.panel} data-booking-alternatives={alternatives.resourceId}><p role="status">{t.alternatives}</p>
+   <ul>{alternatives.slots.map(a=><li key={a.slotId}>{when(a.startsAt)} – {when(a.endsAt)} <button type="button" onClick={()=>{change("slotId")(a.slotId);setAlternatives(null);}}><CalendarCheck aria-hidden="true"/>{t.useSlot}</button></li>)}</ul></div>}
+  <StaleBanner lang={lang} show={stale}/>
+  {message&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
+ </>;
  return <section className={styles.root+" "+styles.iconed} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div>
    <h1>{current[lang]}</h1></div>
+   {state==="ready"&&(screen==="M02-S02"||screen==="M02-S04")&&<div className={styles.actions}>
+    <button type="button" onClick={()=>{setErrors({});setMessage("");setPanel("form");}}>
+     {screen==="M02-S02"?<><CalendarPlus aria-hidden="true"/>{t.newAppointment}</>:<><Hourglass aria-hidden="true"/>{t.createWait}</>}</button></div>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
@@ -579,7 +676,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
          <span>{names(a.patientRef)}</span>
          <small>{stateLabel(a.status,lang)}</small>
         </Link>)}
-        {openOrBlocked.map(s=><button key={s.id} type="button" className={styles.timeSlotBtn} data-slot-status={s.status} aria-pressed={selected?.id===s.id} onClick={()=>{setSelected(s);setErrors({});pick("slotId",s.id);if(s.resource_id)pick("resourceId",s.resource_id);}}>
+        {openOrBlocked.map(s=><button key={s.id} type="button" className={styles.timeSlotBtn} data-slot-status={s.status} aria-pressed={selected?.id===s.id} onClick={()=>openRow(s)}>
          {s.starts_at?hhmm(s.starts_at):""} · {stateLabel(s.status,lang)}
         </button>)}
        </div></td>;
@@ -592,14 +689,15 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&<div className={styles.panel}>
    <h2>{({slots:t.slotsTitle,appointments:t.appointmentsTitle,waitlist:t.waitTitle,resources:t.resourcesTitle})[table]}</h2>
    <p className={styles.muted}>{t.facilityZone}: {zone||t.zoneNotSet}. {zone&&t.facilityZoneHelp}</p>
-   {statusTabs.length>2&&<TabList idPrefix="m02-status" label={t.statusTabs} tabs={statusTabs} active={activeStatus} onChange={setStatusTab}/>}
-   {!rows.length?<StateMessage kind="empty" message={t.empty}/>:
-    <div className="list-rows-wrap"><table className="list-rows">
+   {isAppointments?<AppointmentStatusTabs idPrefix="m02-appt" lang={lang} label={t.statusTabs} active={apptFilter} counts={apptCounts} onChange={chooseApptFilter}/>:
+    statusTabs.length>2&&<TabList idPrefix="m02-status" label={t.statusTabs} tabs={statusTabs} active={activeStatus} onChange={setStatusTab}/>}
+   {!shownRows.length?<div {...(isAppointments?{role:"tabpanel",id:"m02-appt-panel","aria-labelledby":"m02-appt-tab-"+apptFilter}:{})}><StateMessage kind="empty" message={t.empty}/></div>:
+    <div className="list-rows-wrap" {...(isAppointments?{role:"tabpanel",id:"m02-appt-panel","aria-labelledby":"m02-appt-tab-"+apptFilter}:{})}><table className="list-rows">
      <thead><tr>{table==="slots"&&<><th>{t.start}</th><th>{t.end}</th><th>{t.serviceDetail}</th></>}
       {table==="appointments"&&<><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th></>}
       {table==="waitlist"&&<><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.priority}</th></>}
       {table==="resources"&&<><th>{t.resourceCode}</th><th>{t.kind}</th><th>{t.rosterRequired}</th></>}
-      <th>{t.status}</th><th><span className="visually-hidden">{t.select}</span></th></tr></thead>
+      <th>{t.status}</th><th><span className="visually-hidden">{screen==="M02-S05"?t.select:t.open}</span></th></tr></thead>
      <tbody>{shownRows.map(row=><tr key={row.id} data-handed={handedPatient&&row.patient_ref?.toLowerCase()===handedPatient||undefined}>
       {table==="slots"&&<><td data-time="" data-label={t.start}>{row.starts_at?when(row.starts_at):"—"}</td><td data-time="" data-label={t.end}>{row.ends_at?when(row.ends_at):"—"}</td><td data-label={t.serviceDetail}>{resourceName(resourceOf(row.resource_id),lang)}</td></>}
       {table==="appointments"&&<><td data-time="" data-label={t.time}>{slotTime(row.slot_id)}</td><td data-primary="" data-label={t.patient}>{names(row.patient_ref)}</td><td data-label={t.serviceDetail}>{slotResource(row.slot_id)}</td></>}
@@ -607,19 +705,24 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       {table==="resources"&&<><td data-primary="" data-label={t.resourceCode}>{row.resource_code}</td><td data-label={t.kind}>{kindName(row.resource_type,lang)}</td><td data-label={t.rosterRequired}>{row.roster_required?t.yes:t.no}{row.required_qualification?" · "+row.required_qualification:""}</td></>}
       <td data-label={t.status}><Badge tone={statusTone(row.status)}>{stateLabel(row.status,lang)}</Badge></td>
       <td data-action=""><button type="button" className="button-open" aria-pressed={selected?.id===row.id}
-       onClick={()=>{setSelected(row);setErrors({});if(table==="slots")pick("slotId",row.id);
-        if(table==="resources")pick("resourceId",row.id);else if(row.resource_id)pick("resourceId",row.resource_id);}}>
-       <ChevronRight aria-hidden="true"/>{t.select}</button></td>
+       onClick={()=>openRow(row)}>
+       {screen==="M02-S05"?<><ChevronRight aria-hidden="true"/>{t.select}</>:<><ArrowRight aria-hidden="true"/>{t.open}</>}</button></td>
      </tr>)}</tbody></table></div>}
    {resources.failure&&<UnreadList failure={resources.failure} reading={false}/>}
    {cursor&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={locked}
     onClick={()=>void loadMore()}><ChevronsDown aria-hidden="true"/>{t.loadMore}</button></div>}
+  </div>}
+  {/* Opened rows and new-record forms show in the DetailPanel, over the page at the top of the viewport, never below the list. */}
+  {state==="ready"&&screen!=="M02-S05"&&<DetailPanel open={panelShown} onClose={closePanel} title={panelTitle} closeLabel={t.close} wide={screen==="M02-S02"||screen==="M02-S03"}>
+   {screen==="M02-S01"&&selected&&<dl>
+    <div><dt>{t.start}</dt><dd>{selected.starts_at?when(selected.starts_at):"—"}</dd></div>
+    <div><dt>{t.end}</dt><dd>{selected.ends_at?when(selected.ends_at):"—"}</dd></div>
+    <div><dt>{t.serviceDetail}</dt><dd>{resourceName(resourceOf(selected.resource_id),lang)}</dd></div>
+    <div><dt>{t.status}</dt><dd><Badge tone={statusTone(selected.status)}>{stateLabel(selected.status,lang)}</Badge></dd></div></dl>}
    {screen==="M02-S01"&&selected&&<p><Link href={screenPath("M02-S02")}
     onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:selected.id,...(selected.resource_id?{resourceId:selected.resource_id}:{})});}}>
     <CalendarPlus aria-hidden="true"/>{t.book} — {selected.starts_at?when(selected.starts_at):""}</Link></p>}
-  </div>}
-  {state==="ready"&&<div className={styles.panel}>
-   {screen==="M02-S01"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();blockAction("block");}}>
+   {screen==="M02-S01"&&selected&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();blockAction("block");}}>
     <FormSection legend={t.blockSlot} note={selected?.block_reason?t.blockedWith+": "+reasonLabel(BLOCK_REASONS,selected.block_reason,lang):!selected?t.chooseRow:undefined}>
      <Field label={t.blockReason} lang={lang} error={errors.blockReason}><select value={form.blockReason} onChange={e=>change("blockReason")(e.target.value)}>
       <option value="">{t.chooseReason}</option>{BLOCK_REASONS.map(r=><option key={r.code} value={r.code}>{r[lang]}</option>)}</select></Field>
@@ -628,19 +731,37 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <button disabled={locked||selected?.status!=="OPEN"} type="submit"><Lock aria-hidden="true"/>{t.blockSlot}</button>
      <button className={act.secondary} type="button" disabled={locked||selected?.status!=="BLOCKED"}
       onClick={()=>blockAction("unblock")}><LockOpen aria-hidden="true"/>{t.unblockSlot}</button></div></form>}
-   {screen==="M02-S02"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();booking();}}>
-    <h2>{t.book}</h2><RequiredNote lang={lang}/>
-    <FormSection legend={t.patient}>
+   {screen==="M02-S02"&&(()=>{
+    const patientReady=uuid.test(form.proofId)&&uuid.test(form.patientRef);
+    const step=bookingStep({patientReady,resourceId:form.resourceId,slotId:form.slotId});
+    const steps=[t.stepPatient,t.stepResource,t.stepSlot,t.stepBook];
+    const chosen=slotOf(form.slotId);
+    const minutes=durationMinutes(chosen?.starts_at,chosen?.ends_at);
+    return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();booking();}}>
+    <ol className={styles.steps} aria-label={t.bookingSteps}>
+     {steps.map((label,i)=><li key={label} aria-current={step===i+1?"step":undefined} data-done={step>i+1||undefined}>
+      {step>i+1?<CircleCheck aria-hidden="true"/>:<span aria-hidden="true">{i+1}.</span>}{label}</li>)}
+    </ol>
+    <RequiredNote lang={lang}/>
+    {booked&&!form.slotId&&<p className={styles.notice} role="status">{t.bookedNote}{" "}<Link href={screenPath("M02-S03")}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></p>}
+    <FormSection legend={"1. "+t.stepPatient}>
+     {uuid.test(form.patientRef)&&<AppointmentPatientBanner patient={form.patientRef} lang={lang} fallbackName={names(form.patientRef)}/>}
      <PatientProofPicker id="bk-patient" lang={lang} purpose="BOOK" proofId={form.proofId} patientRef={form.patientRef} onChange={selectPatient}/>
      {errors.proofId&&<span className="field-error" role="alert">{errors.proofId}</span>}
     </FormSection>
-    <FormSection legend={t.slotDetail} columns={2} note={carried&&form.slotId?t.carried+": "+t.slot:undefined}>
-     <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId}
-      onChange={v=>{change("resourceId")(v);pick("slotId","");}}/>
-     <SlotSelect label={t.slot} lang={lang} resource={form.resourceId} value={form.slotId} onChange={change("slotId")} when={when} required error={errors.slotId} version={version}/>
-     {slotOf(form.slotId)?.starts_at&&slotOf(form.slotId)?.ends_at&&<p className="field-wide">{t.duration}: {Math.round((Date.parse(slotOf(form.slotId)!.ends_at!)-Date.parse(slotOf(form.slotId)!.starts_at!))/60000)} {t.minutes} · {t.zoneLabel}: {zone||t.zoneNotSet}</p>}
+    <FormSection legend={"2. "+t.stepResource} note={carried&&form.resourceId?t.carried:undefined}>
+     <ResourceSelect label={t.clinician} lang={lang} list={resources} required value={form.resourceId} error={errors.resourceId}
+      onChange={v=>{change("resourceId")(v);pick("slotId","");setAlternatives(null);setAltNote("");}}/>
     </FormSection>
-    <FormSection legend={t.extraSlots} columns={2}>
+    <FormSection legend={"3. "+t.stepSlot} note={carried&&form.slotId?t.carried+": "+t.slot:undefined}>
+     <SlotDayPicker id="bk-slot" label={t.slot} lang={lang} resource={form.resourceId} value={form.slotId} onChange={change("slotId")}
+      dayOf={dayIsoOf} dayLabel={dayWords} hhmm={hhmm} required error={errors.slotId} version={version}/>
+     {chosen?.starts_at&&chosen.ends_at&&<dl className={styles.facts}>
+      <div><dt>{t.slotDetail}</dt><dd>{span(chosen.starts_at,chosen.ends_at)}</dd></div>
+      <div><dt>{t.duration}</dt><dd>{durationText(minutes,lang)}</dd></div>
+      <div><dt>{t.zoneLabel}</dt><dd>{zone||t.zoneNotSet}</dd></div></dl>}
+    </FormSection>
+    <FormSection legend={"4. "+t.extraSlots} columns={2}>
      <ResourceSelect label={t.extraResource} lang={lang} list={resources} value={extraResource} onChange={v=>{setExtraResource(v);setExtraSlot("");}}/>
      <SlotSelect label={t.slot} lang={lang} resource={extraResource} value={extraSlot} onChange={setExtraSlot} when={when} version={version} exclude={[form.slotId,...ids(form.extraSlots)]} error={errors.extraSlots}/>
      <div className="field-wide"><button className={act.secondary} type="button" disabled={!extraSlot||ids(form.extraSlots).length>=4}
@@ -649,51 +770,83 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <button className={act.secondary} type="button" onClick={()=>change("extraSlots")(ids(form.extraSlots).filter(x=>x!==id).join(","))}><Ban aria-hidden="true"/>{t.removeSlot}</button></p>)}
     </FormSection>
     <FormActions primary={t.book} icon={<CalendarCheck aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/>
-    {booked&&<p><Link href={screenPath("M02-S03")}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></p>}</form>}
-   {screen==="M02-S03"&&!selected&&<p role="status">{t.chooseRow}</p>}
-   {screen==="M02-S03"&&selected&&<div>
-    <h2>{t.details}</h2>
-    {detail?<dl>
-      <div><dt>{t.patient}</dt><dd>{names(selected.patient_ref)}</dd></div>
-      <div><dt>{t.time}</dt><dd>{when(detail.startsAt)} – {when(detail.endsAt)}</dd></div>
-      <div><dt>{t.serviceDetail}</dt><dd>{detail.resourceCode} · {kindName(detail.resourceType,lang)}</dd></div>
-      <div><dt>{t.status}</dt><dd>{stateLabel(selected.status,lang)}</dd></div>
+    </form>;
+   })()}
+   {screen==="M02-S03"&&selected&&(()=>{
+    const allowed=appointmentActions(selected.status) as readonly string[];
+    const canClose=allowed.some(x=>takesReason(x));
+    const minutes=detail?durationMinutes(detail.startsAt,detail.endsAt):null;
+    const reminders=reminderEvents(history??[]) as HistoryEvent[];
+    const BUTTONS:Record<string,{label:string;icon:ReactNode;primary?:boolean}>={
+     confirm:{label:t.confirm,icon:<CircleCheck aria-hidden="true"/>,primary:true},
+     arrive:{label:t.arrive,icon:<UserCheck aria-hidden="true"/>,primary:true},
+     fulfil:{label:t.fulfil,icon:<CheckCheck aria-hidden="true"/>,primary:true},
+     "no-show":{label:t.noShow,icon:<UserX aria-hidden="true"/>},
+     cancel:{label:t.cancel,icon:<Ban aria-hidden="true"/>}};
+    return <div className="form-stack">
+    {selected.patient_ref&&<AppointmentPatientBanner patient={selected.patient_ref} lang={lang} fallbackName={names(selected.patient_ref)}
+     location={detail?detail.resourceCode+" · "+kindName(detail.resourceType,lang):undefined}/>}
+    <section className={styles.section} aria-labelledby="ap-summary">
+     <h3 id="ap-summary"><CalendarDays aria-hidden="true"/>{t.appointment}</h3>
+     {detail?<dl className={styles.facts}>
+      <div><dt>{t.clinician}</dt><dd>{detail.resourceCode} · {kindName(detail.resourceType,lang)}</dd></div>
+      <div><dt>{t.time}</dt><dd>{span(detail.startsAt,detail.endsAt)}</dd></div>
+      <div><dt>{t.duration}</dt><dd>{durationText(minutes,lang)}</dd></div>
+      <div><dt>{t.zoneLabel}</dt><dd>{zone||t.zoneNotSet}</dd></div>
+      <div><dt>{t.status}</dt><dd><Badge tone={statusTone(selected.status)}>{stateLabel(selected.status,lang)}</Badge></dd></div>
       {detail.closureReasonCode&&<div><dt>{t.closure}</dt><dd>{reasonLabel(CLOSURE_REASONS,detail.closureReasonCode,lang)}</dd></div>}</dl>:
-     <UnreadList failure={detailFailure} reading={!detailFailure}/>}
-    {(()=>{const href=detail?appointmentSlipPrintPath(selected.id,selected.status):"";return href?<p><a className={act.secondary} href={href}><Printer aria-hidden="true"/>{t.printSlip}</a></p>:null;})()}
-    <h2>{t.actions}</h2>
-    {["REQUESTED","CONFIRMED"].includes(selected.status)&&<details key={selected.id}><summary>{lang==="fr"?"La preuve de ce rendez-vous a expiré":"The proof of this appointment has expired"}</summary>
-     <p className={styles.muted}>{lang==="fr"?"Contrôlez de nouveau l'identité du même patient, puis marquez l'arrivée.":"Check the same patient's identity again, then mark the arrival."}</p>
-     <IdentityProofIssue id="ar-proof" lang={lang} purpose="ARRIVAL" onProof={()=>{}}/></details>}
-    {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&<div className="form-stack">
-     <Field label={t.closureReason} lang={lang} error={errors.closureReason}><select value={form.closureReason} onChange={e=>change("closureReason")(e.target.value)}>
-      <option value="">{t.noReason}</option>{CLOSURE_REASONS.map(r=><option key={r.code} value={r.code}>{r[lang]}</option>)}</select></Field></div>}
-    <div className={styles.actions}>
-     {selected.status==="REQUESTED"&&<button type="button" disabled={locked}
-      onClick={()=>action("confirm")}><CircleCheck aria-hidden="true"/>{t.confirm}</button>}
-     {selected.status==="CONFIRMED"&&<>
-      <button type="button" disabled={locked} onClick={()=>action("arrive")}><UserCheck aria-hidden="true"/>{t.arrive}</button>
-      <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("no-show")}><UserX aria-hidden="true"/>{t.noShow}</button></>}
-     {selected.status==="ARRIVED"&&<button type="button" disabled={locked}
-      onClick={()=>action("fulfil")}><CheckCheck aria-hidden="true"/>{t.fulfil}</button>}
-     {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&
-      <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("cancel")}><Ban aria-hidden="true"/>{t.cancel}</button>}
-    </div>
-    {selected.patient_ref&&["CONFIRMED","ARRIVED","FULFILLED"].includes(selected.status)&&<div className={styles.actions} aria-label={t.nextClinical}>
-     <span className={styles.muted}>{t.nextClinical}:</span>
-     <Link className={act.secondary} href={screenPath("M03-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}>{t.sendTriage}</Link>
-     <Link className={act.secondary} href={screenPath("M04-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}>{t.openEncounter}</Link>
-     <Link className={act.secondary} href={screenPath("M05-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}>{t.openChart}</Link>
-    </div>}
-    <h2>{t.historyTitle}</h2>
-    {history&&history.length?<div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th>{t.historyAction}</th><th>{t.historyVersion}</th><th>{t.historyTime}</th>
-      {history.some(h=>h.actor_id)&&<th>{t.historyActor}</th>}</tr></thead>
-     <tbody>{history.map((h,i)=><tr key={i}><td>{stateLabel(h.action,lang)}</td><td>{h.version}</td><td>{when(h.created_at)}</td>
-      {history.some(x=>x.actor_id)&&<td>{h.actor_id?(staff.find(h.actor_id)?.displayName??(lang==="fr"?"Membre du personnel":"Staff member")):"—"}</td>}</tr>)}</tbody></table></div>:
-     history?<p className={styles.muted} role="status">{t.historyEmpty}</p>:<UnreadList failure={historyFailure} reading={!historyFailure}/>}
-    <h2>{t.links}</h2>
-    {linksRead!=="ready"?<UnreadList failure={linksRead} reading={!linksRead}/>:links?<dl>
+      <UnreadList failure={detailFailure} reading={!detailFailure}/>}
+     {(()=>{const href=detail?appointmentSlipPrintPath(selected.id,selected.status):"";return href?<p><a className="button-secondary" href={href}><Printer aria-hidden="true"/>{t.printSlip}</a></p>:null;})()}
+    </section>
+    <section className={styles.section} aria-labelledby="ap-actions">
+     <h3 id="ap-actions"><ListChecks aria-hidden="true"/>{t.actions}</h3>
+     {!allowed.length&&<p className={styles.muted} role="status">{t.noActions}</p>}
+     {["REQUESTED","CONFIRMED"].includes(selected.status)&&<details key={selected.id}><summary>{lang==="fr"?"La preuve de ce rendez-vous a expiré":"The proof of this appointment has expired"}</summary>
+      <p className={styles.muted}>{lang==="fr"?"Contrôlez de nouveau l'identité du même patient, puis marquez l'arrivée.":"Check the same patient's identity again, then mark the arrival."}</p>
+      <IdentityProofIssue id="ar-proof" lang={lang} purpose="ARRIVAL" onProof={()=>{}}/></details>}
+     {canClose&&<Field label={t.closureReason} lang={lang} optional hint={t.reasonNote} error={errors.closureReason}><select value={form.closureReason} onChange={e=>change("closureReason")(e.target.value)}>
+      <option value="">{t.noReason}</option>{CLOSURE_REASONS.map(r=><option key={r.code} value={r.code}>{r[lang]}</option>)}</select></Field>}
+     {allowed.some(x=>x!=="reschedule")&&<div className={styles.actions}>
+      {allowed.filter(x=>x!=="reschedule").map(name=>{const b=BUTTONS[name];return b?<button key={name} type="button" disabled={locked}
+       className={b.primary?"button-primary":name==="cancel"?"button-danger":act.secondary} onClick={()=>action(name)}>{b.icon}{b.label}</button>:null;})}
+     </div>}
+     {allowed.includes("reschedule")&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();move(selected);}}>
+      <FormSection legend={t.rescheduleTitle} note={t.rescheduleNote}>
+       <SlotDayPicker id="ap-move" label={t.newTime} lang={lang} resource={detail?.resourceId??slotOf(selected.slot_id)?.resource_id??""} value={form.offeredSlotId}
+        onChange={change("offeredSlotId")} dayOf={dayIsoOf} dayLabel={dayWords} hhmm={hhmm} required error={errors.offeredSlotId} version={version}
+        exclude={[detail?.slotId??selected.slot_id??""]}/>
+      </FormSection>
+      <div className={styles.actions}><button className={act.secondary} type="submit" disabled={locked||!form.offeredSlotId}><CalendarClock aria-hidden="true"/>{t.rescheduleGo}</button></div>
+     </form>}
+    </section>
+    {selected.patient_ref&&["CONFIRMED","ARRIVED","FULFILLED"].includes(selected.status)&&<section className={styles.section} aria-labelledby="ap-next">
+     <h3 id="ap-next"><ArrowRight aria-hidden="true"/>{t.nextClinical}</h3>
+     <div className={styles.actions}>
+      <Link className="button-secondary" href={screenPath("M03-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><Activity aria-hidden="true"/>{t.sendTriage}</Link>
+      <Link className="button-secondary" href={screenPath("M04-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><Stethoscope aria-hidden="true"/>{t.openEncounter}</Link>
+      <Link className="button-secondary" href={screenPath("M05-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><FolderOpen aria-hidden="true"/>{t.openChart}</Link>
+     </div>
+    </section>}
+    <section className={styles.section} aria-labelledby="ap-history">
+     <h3 id="ap-history"><History aria-hidden="true"/>{t.historyTitle}</h3>
+     {history&&history.length?<div className="list-rows-wrap"><table className="list-rows">
+      <thead><tr><th>{t.historyTime}</th><th>{t.historyAction}</th>
+       {history.some(h=>h.actor_id)&&<th>{t.historyActor}</th>}<th>{t.historyVersion}</th></tr></thead>
+      <tbody>{history.map((h,i)=><tr key={i}><td data-time="" data-label={t.historyTime}>{when(h.created_at)}</td>
+       <td data-primary="" data-label={t.historyAction}>{historyLabel(h.action,lang)??stateLabel(h.action,lang)}</td>
+       {history.some(x=>x.actor_id)&&<td data-label={t.historyActor}>{h.actor_id?(staff.find(h.actor_id)?.displayName??(lang==="fr"?"Membre du personnel":"Staff member")):"—"}</td>}
+       <td data-label={t.historyVersion}>{h.version}</td></tr>)}</tbody></table></div>:
+      history?<p className={styles.muted} role="status">{t.historyEmpty}</p>:<UnreadList failure={historyFailure} reading={!historyFailure}/>}
+    </section>
+    <section className={styles.section} aria-labelledby="ap-reminders">
+     <h3 id="ap-reminders"><Bell aria-hidden="true"/>{t.remindersTitle}</h3>
+     {!history?<UnreadList failure={historyFailure} reading={!historyFailure}/>:reminders.length?<ul>
+      {reminders.map((r,i)=><li key={i}>{t.reminderAt} · {when(r.created_at)}</li>)}</ul>:<p className={styles.muted} role="status">{t.noReminders}</p>}
+     <p className={styles.muted}>{t.governance}</p>
+    </section>
+    <section className={styles.section} aria-labelledby="ap-links">
+     <h3 id="ap-links"><Link2 aria-hidden="true"/>{t.links}</h3>
+    {linksRead!=="ready"?<UnreadList failure={linksRead} reading={!linksRead}/>:links?<dl className={styles.facts}>
       <div><dt>{t.encounter}</dt><dd>{links.encounterRef?t.linked:t.none}</dd></div>
       <div><dt>{t.referral}</dt><dd>{links.referralRef?t.linked:t.none}</dd></div>
       <div><dt>{t.linkedAt}</dt><dd>{when(links.linkedAt)}</dd></div></dl>:
@@ -711,19 +864,18 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
         </FormSection>
         <FormActions primary={t.saveLinks} icon={<Link2 aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>}
      </>}
-    <p className={styles.muted}>{t.governance}</p>
+    </section>
     <div className={styles.actions}>
-     {rows.findIndex(r=>r.id===selected.id)<rows.length-1&&<button className={act.secondary} type="button" disabled={locked}
+     {shownRows.findIndex(r=>r.id===selected.id)>=0&&shownRows.findIndex(r=>r.id===selected.id)<shownRows.length-1&&<button className={act.secondary} type="button" disabled={locked}
       onClick={()=>{
-       const goNext=()=>{setDirty(false);const next=rows[rows.findIndex(r=>r.id===selected.id)+1];wanted.current=next.id;setSelected(next);};
+       const goNext=()=>{setDirty(false);const next=shownRows[shownRows.findIndex(r=>r.id===selected.id)+1];wanted.current=next.id;setSelected(next);};
        if(!dirty){goNext();return;}
        void confirmAccessible(t.leave,lang).then(ok=>{if(ok)goNext();});
       }}><ArrowRight aria-hidden="true"/>{t.nextRecord}</button>}
-     <Link href={screenPath("M02-S01")} onClick={guard}><ArrowLeft aria-hidden="true"/>{t.backCalendar}</Link></div>
-   </div>}
-   {screen==="M02-S04"&&<>
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();waitlist();}}>
-     <h2>{t.createWait}</h2><RequiredNote lang={lang}/>
+     <Link className="button-secondary" href={screenPath("M02-S01")} onClick={guard}><ArrowLeft aria-hidden="true"/>{t.backCalendar}</Link></div>
+   </div>;})()}
+   {screen==="M02-S04"&&panel==="form"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();waitlist();}}>
+     <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}>
       <PatientProofPicker id="wl-patient" lang={lang} purpose="WAITLIST" proofId={form.proofId} patientRef={form.patientRef} onChange={selectPatient}/>
       {errors.proofId&&<span className="field-error" role="alert">{errors.proofId}</span>}
@@ -735,7 +887,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <FacilityDateTimeInput label={t.prefFrom} lang={lang} value={form.prefFrom} onChange={change("prefFrom")}/>
       <FacilityDateTimeInput label={t.prefUntil} lang={lang} value={form.prefUntil} onChange={change("prefUntil")}/>
      </FormSection>
-     <FormActions primary={t.createWait} icon={<Hourglass aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+     <FormActions primary={t.createWait} icon={<Hourglass aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>}
+   {screen==="M02-S04"&&panel==="row"&&<>
     {selected?.resource_id&&<p><Link href={screenPath("M02-S05")}
      onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.resource_id)writeHandoff({resourceId:selected.resource_id});}}><CalendarSearch aria-hidden="true"/>{t.findSlots}</Link></p>}
     <h2>{t.offer}</h2>
@@ -759,6 +912,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      {selected?.status==="OFFERED"&&selected.offer_expires_at&&Date.parse(selected.offer_expires_at)<=Date.now()&&
       <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("expire")}><TimerOff aria-hidden="true"/>{t.expire}</button>}
     </div>
+   </>}
+   {feedback}
+  </DetailPanel>}
+  {state==="ready"&&(screen==="M02-S04"||screen==="M02-S05")&&<div className={styles.panel}>
+   {screen==="M02-S04"&&<>
     <h2>{t.move}</h2>
     <p>{lang==="fr"?"Les ressources associées restent réservées ensemble si elles sont toutes disponibles au nouvel horaire.":"All companion resources must be available at the new time to move the appointment."}</p>
     <div className="form-stack"><FormSection legend={t.moveSlot} columns={2}>
@@ -770,7 +928,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th><span className="visually-hidden">{t.moveHere}</span></th></tr></thead>
      <tbody>{appointments.filter(x=>["REQUESTED","CONFIRMED"].includes(x.status)).map(x=>
       <tr key={x.id}><td data-time="" data-label={t.time}>{slotTime(x.slot_id)}</td><td data-primary="" data-label={t.patient}>{names(x.patient_ref)}</td><td data-label={t.serviceDetail}>{slotResource(x.slot_id)}</td><td data-label={t.status}><Badge tone={statusTone(x.status)}>{stateLabel(x.status,lang)}</Badge></td>
-       <td data-action=""><button className={act.secondary} type="button" disabled={locked||!form.offeredSlotId} onClick={()=>move(x.id,x.version)}>
+       <td data-action=""><button className={act.secondary} type="button" disabled={locked||!form.offeredSlotId} onClick={()=>move(x)}>
         <CalendarClock aria-hidden="true"/>{t.moveHere}</button></td></tr>)}</tbody>
     </table></div>}
    </>}
@@ -831,10 +989,6 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <p role="status">{t.noSlots}</p>)}
    </>}
   </div>}
-  {altNote&&state==="ready"&&<p className={styles.notice} role="status">{altNote}</p>}
-  {alternatives&&state==="ready"&&<div className={styles.panel} data-booking-alternatives={alternatives.resourceId}><p role="status">{t.alternatives}</p>
-   <ul>{alternatives.slots.map(a=><li key={a.slotId}>{when(a.startsAt)} – {when(a.endsAt)} <button type="button" onClick={()=>{change("slotId")(a.slotId);setAlternatives(null);}}><CalendarCheck aria-hidden="true"/>{t.useSlot}</button></li>)}</ul></div>}
-  {state==="ready"&&<StaleBanner lang={lang} show={stale}/>}
-  {message&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
+  {state==="ready"&&!panelShown&&feedback}
  </section>;
 }

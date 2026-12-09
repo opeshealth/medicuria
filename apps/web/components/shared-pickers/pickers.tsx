@@ -146,7 +146,7 @@ export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:
 }
 
 /** Name and age of each patient, read one by one from the patient registry. A refused or failed read leaves the patient unnamed. */
-export type PatientIdentity={name:string|null;age:number|null};
+export type PatientIdentity={name:string|null;age:number|null;sex?:string|null};
 export function usePatientIdentities(patientIds:string[]):Record<string,PatientIdentity>{
  const [found,setFound]=useState<Record<string,PatientIdentity>>({});
  const key=[...new Set(patientIds)].sort().join(",");
@@ -159,12 +159,13 @@ export function usePatientIdentities(patientIds:string[]):Record<string,PatientI
     try{
      const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(patient),{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:controller.signal});
      if(r.status!==200)continue;
-     const v=await r.json() as {patientId?:unknown;legalName?:unknown;estimatedAgeYears?:unknown;dateOfBirth?:unknown};
+     const v=await r.json() as {patientId?:unknown;legalName?:unknown;estimatedAgeYears?:unknown;dateOfBirth?:unknown;administrativeSex?:unknown};
      if(v.patientId!==patient||controller.signal.aborted)continue;
      const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
      const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
      const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
-     setFound(p=>({...p,[patient]:{name,age}}));
+     const sex=typeof v.administrativeSex==="string"?v.administrativeSex:null;
+     setFound(p=>({...p,[patient]:{name,age,sex}}));
     }catch{/* name stays unknown */}
    }
   })();

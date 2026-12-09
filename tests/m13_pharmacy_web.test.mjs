@@ -79,7 +79,7 @@ test("the CSS module has no bare element selectors added for pharmacy and the BF
 
 test("S01 queue opens S02 with the selected order held in memory (never in the URL), and S02 links back to the queue",()=>{
  const ui=read(root+"components/pharmacy/PharmacyWorkbench.tsx");
- assert.ok(ui.includes('<Link key="o" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}>'),"client-side link carries the order hand-off");
+ assert.ok(ui.includes('<Link key="o" className="button-open" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}'),"client-side link carries the order hand-off");
  assert.ok(!/href=\{?[`"'][^`"']*M13-S02\?/.test(ui),"no order or patient identifier in the S02 URL");
  assert.ok(!ui.includes('<a key="o" href='),"no full-page reload from the queue");
  // PR #545 moved the hand-off to task-context.ts, shared with the diagnostics home: one selection, read once, never in the URL or storage.

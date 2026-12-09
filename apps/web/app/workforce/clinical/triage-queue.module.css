@@ -15,34 +15,19 @@
 .filters :is(input,select),.field :is(input,select){width:100%;font-size:var(--type-body)}
 .note{margin:0;font-weight:600}
 .note:empty{display:none}
-/* The list scrolls sideways inside its frame when it is too wide; words are never split. */
-.table{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
-.table table{width:100%;border-collapse:collapse}
-.table :is(th,td){padding:var(--space-3);text-align:start;vertical-align:top;border-bottom:1px solid var(--border);word-break:normal;overflow-wrap:normal;hyphens:manual}
-.table thead th{white-space:nowrap;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;background:var(--surface-subtle)}
-.table tbody tr:last-child>*{border-bottom:0}
-.table tbody tr:hover{background:var(--surface-hover)}
-.table tbody th{font-weight:400}
-.table td:nth-child(2){white-space:nowrap}
-.table td:last-child{min-width:12rem}
-.table tr[data-emergency]>:first-child{border-inline-start:2px solid var(--danger)}
-.table tr[data-focused="true"]{background:var(--selected-bg)}
-.open{display:inline-flex;align-items:center;min-height:var(--control-height);font-weight:600;color:var(--link)}
+/* Patients are always a list (globals.css .list-rows): one strip per patient with a small gap, stacked as labelled rows on a phone.
+   Words are never split; an emergency row carries a danger edge as well as its banner. */
+.rows tbody td{vertical-align:top;word-break:normal;overflow-wrap:normal;hyphens:manual}
+.rows tbody tr{cursor:default}
+@media (min-width:768px){.rows tbody tr[data-emergency]>td:first-child{border-inline-start:var(--space-1) solid var(--danger)}}
+@media (max-width:767px){.rows tbody tr[data-emergency]{border-inline-start:var(--space-1) solid var(--danger)}}
+.open{display:inline-flex;align-items:center;min-height:var(--control-height);font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title);color:var(--link)}
+.open:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .sub{display:block;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);white-space:nowrap}
 .hold{display:block;border:1px solid var(--danger-border);background:var(--danger-bg);color:var(--danger);font-weight:600;padding:var(--space-2) var(--space-3);margin:0 0 var(--space-2);border-radius:var(--radius-control)}
 .flags{display:flex;flex-wrap:wrap;gap:var(--space-1);margin:0 0 var(--space-2)}
 .actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .actions :is(button,a){word-break:normal;overflow-wrap:normal;hyphens:manual}
-.cards{display:none;list-style:none;padding:0;margin:0;gap:var(--card-gap)}
-.card{border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-padding);background:var(--surface)}
-.card h2{margin:0 0 var(--space-2);font-size:var(--type-card-title);line-height:var(--lh-card-title)}
-.card dl{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:var(--space-1) var(--space-3);margin:var(--space-2) 0 var(--space-3)}
-.card dt{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
-.card dd{margin:0;font-weight:600}
-.card[data-emergency]{border-color:var(--danger)}
-.card[data-focused="true"]{border-color:var(--selected-fg);background:var(--selected-bg)}
 @media (max-width:767px){
- .table{display:none}
- .cards{display:grid}
  .actions :is(button,a),.nextSteps a{min-height:var(--control-height);width:100%}
 }

@@ -1,13 +1,14 @@
 "use client";
 // Administrator editor of the hospital areas (hospital settings, Organisation section). The service checks m29:settings_manage, the
 // version, the reason and the limits again; one command id is kept per save intent and renewed only after a success or a change of input.
-import {MapPin,Plus,RefreshCw,Save,Trash2} from "lucide-react";
+import {Eye,MapPin,Pencil,Plus,RefreshCw,Save,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {call as hrCall} from "../../lib/hr/client";
 import {uuidV4} from "../../lib/uuid";
 import {KINDS,MAX_AREAS,codeFromName,firstProblem,readSettings,type Area,type AreaKind} from "../../lib/hospital-areas/areas.mjs";
 import {Badge,Field,StateMessage} from "../dashboards/kit";
+import {DetailPanel} from "../ui/DetailPanel";
 import {AREAS_PATH,SETTINGS_PATH,getJson} from "./data";
 import {TEXT,type Lang,type Text} from "./text";
 import styles from "./hospital-areas.module.css";
@@ -55,6 +56,8 @@ export function HospitalAreasEditor({locale}:{locale:Lang}){
  const [reason,setReason]=useState("");
  const [status,setStatus]=useState<{kind:"none"|"saving"|"saved"|"stale"|"refused"|"failed";problem?:string;index?:number}>({kind:"none"});
  const [dirty,setDirty]=useState(false);
+ // The area being edited opens in front of the list, not as a form at the end of it.
+ const [openIndex,setOpenIndex]=useState<number|null>(null);
  const command=useRef(uuidV4());
  const [wards,retryWards]=useOptions(readWards);
  const [points,retryPoints]=useOptions(()=>readPoints(locale));
@@ -65,7 +68,7 @@ export function HospitalAreasEditor({locale}:{locale:Lang}){
   const v=r.ok?readSettings(r.data):null;
   if(!v){setLoaded({phase:"failed",denied:!r.ok&&(r.status===401||r.status===403)});return;}
   setLoaded({phase:"ready",version:v.version,canEdit:v.canEdit,saved:new Set(v.areas.map(a=>a.code))});
-  setDraft(v.areas);setDirty(false);setStatus({kind:"none"});command.current=uuidV4();
+  setDraft(v.areas);setDirty(false);setStatus({kind:"none"});setOpenIndex(null);command.current=uuidV4();
  },[]);
  useEffect(()=>{void load();},[load]);
  const edit=(next:Area[])=>{setDraft(next);setDirty(true);command.current=uuidV4();if(status.kind!=="saving")setStatus({kind:"none"});};
@@ -76,7 +79,7 @@ export function HospitalAreasEditor({locale}:{locale:Lang}){
  const canEdit=loaded.canEdit,busy=status.kind==="saving";
  const save=async()=>{
   const problem=firstProblem(draft);
-  if(problem){setStatus({kind:"refused",problem:"problem_"+problem.field,index:problem.index});return;}
+  if(problem){setStatus({kind:"refused",problem:"problem_"+problem.field,index:problem.index});if(problem.index!==undefined&&problem.index<draft.length)setOpenIndex(problem.index);return;}
   const why=reason.trim();
   if(why.length<5||why.length>300){setStatus({kind:"refused",problem:"problem_reason"});return;}
   setStatus({kind:"saving"});
@@ -97,8 +100,21 @@ export function HospitalAreasEditor({locale}:{locale:Lang}){
   <p className={styles.note}>{t.editorNote}</p>
   {!canEdit&&<StateMessage kind="denied" lang={locale} message={t.cannotEdit}/>}
   {draft.length===0&&<StateMessage kind="empty" lang={locale} message={t.empty}/>}
-  {draft.map((a,i)=>{const fixed=loaded.saved.has(a.code);const bad=status.kind==="refused"&&status.index===i?status.problem:undefined;
-   return <fieldset key={i} className={styles.areaRow} data-inactive={!a.active||undefined} disabled={!canEdit||busy} aria-label={t.areaN+" "+(i+1)}>
+  {draft.map((a,i)=>{const bad=status.kind==="refused"&&status.index===i?status.problem:undefined;
+   const name=(locale==="fr"?a.nameFr:a.nameEn)||(locale==="fr"?a.nameEn:a.nameFr)||t.unnamed;const kind=KINDS.find(k=>k.kind===a.kind);
+   return <div key={i} className={styles.areaRow} data-inactive={!a.active||undefined}>
+    <div className={styles.blockHead}><strong>{name}</strong><Badge tone={a.active?"good":undefined}>{a.active?t.active:t.inactive}</Badge>{bad&&<Badge tone="warning">{t.refused}</Badge>}</div>
+    <p className={styles.note}>{kind?(locale==="fr"?kind.fr:kind.en):a.kind}{a.code?" · "+a.code:""} · {t.departments}: {a.departmentIds.length} · {t.points}: {a.pointIds.length} · {t.wards}: {a.wardIds.length}</p>
+    <div className={styles.rowActions}>
+     <button type="button" className="button-open" aria-haspopup="dialog" aria-label={(canEdit?t.edit:t.view)+": "+name} onClick={()=>setOpenIndex(i)}>{canEdit?<Pencil aria-hidden="true"/>:<Eye aria-hidden="true"/>}{canEdit?t.edit:t.view}</button>
+     {canEdit&&<button type="button" className="button-secondary" disabled={busy} aria-label={t.remove+": "+name} onClick={()=>edit(draft.filter((_,j)=>j!==i))}><Trash2 aria-hidden="true"/>{t.remove}</button>}
+    </div>
+   </div>;})}
+  {(()=>{const i=openIndex??-1,a=openIndex!==null?draft[openIndex]:undefined;
+   const fixed=!!a&&loaded.saved.has(a.code);const bad=status.kind==="refused"&&status.index===i?status.problem:undefined;
+   return <DetailPanel open={!!a} onClose={()=>setOpenIndex(null)} closeLabel={t.close} wide
+    title={a?(locale==="fr"?a.nameFr:a.nameEn)||(locale==="fr"?a.nameEn:a.nameFr)||t.unnamed:t.editorTitle}>
+   {a&&<fieldset className={styles.areaRow} data-inactive={!a.active||undefined} disabled={!canEdit||busy} aria-label={t.areaN+" "+(i+1)}>
     <div className={styles.fields}>
      <Field lang={locale} label={t.nameEn} required error={bad==="problem_nameEn"?t.problem_nameEn:null}>
       <input value={a.nameEn} maxLength={80} onChange={e=>patch(i,{nameEn:e.target.value,...(!fixed&&(!a.code||a.code===codeFromName(a.nameEn))?{code:codeFromName(e.target.value)}:{})})}/></Field>
@@ -116,11 +132,12 @@ export function HospitalAreasEditor({locale}:{locale:Lang}){
      <LinkGroup legend={t.wards} options={wards} selected={a.wardIds} onChange={ids=>patch(i,{wardIds:ids})} retry={retryWards} disabled={!canEdit||busy} t={t} lang={locale}/>
     </div>
     {bad==="problem_links"&&<p className={styles.status} role="alert">{t.problem_links}</p>}
-    <div className={styles.rowActions}><button type="button" className="button-secondary" onClick={()=>edit(draft.filter((_,j)=>j!==i))}><Trash2 aria-hidden="true"/>{t.remove}</button></div>
-   </fieldset>;})}
+    <div className={styles.rowActions}><button type="button" className="button-secondary" onClick={()=>{edit(draft.filter((_,j)=>j!==i));setOpenIndex(null);}}><Trash2 aria-hidden="true"/>{t.remove}</button></div>
+   </fieldset>}
+   </DetailPanel>;})()}
   {canEdit&&<>
    <div className={styles.rowActions}><button type="button" className="button-secondary" disabled={busy||draft.length>=MAX_AREAS}
-    onClick={()=>edit([...draft,{code:"",kind:"OTHER",nameEn:"",nameFr:"",active:true,wardIds:[],pointIds:[],departmentIds:[]}])}><Plus aria-hidden="true"/>{t.add}</button></div>
+    onClick={()=>{edit([...draft,{code:"",kind:"OTHER",nameEn:"",nameFr:"",active:true,wardIds:[],pointIds:[],departmentIds:[]}]);setOpenIndex(draft.length);}}><Plus aria-hidden="true"/>{t.add}</button></div>
    <Field lang={locale} label={t.reason} required hint={t.reasonHint} error={status.kind==="refused"&&status.problem==="problem_reason"?t.problem_reason:null}>
     <textarea value={reason} maxLength={300} rows={2} disabled={busy} onChange={e=>{setReason(e.target.value);command.current=uuidV4();}}/></Field>
    <div className={styles.rowActions}>

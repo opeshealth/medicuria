@@ -10,8 +10,10 @@ import {RECORD_PAGES,validRecordId,type RecordKind} from "./detail-routes.mjs";
  */
 export async function guardRecordPage(kind:RecordKind,id:string):Promise<string>{
  if(!validRecordId(id))notFound();
- const access=(await loadShellState()).statuses[RECORD_PAGES[kind].module];
- if(access==="role"||access==="off")redirect("/workforce?refused=1");
+ const page=RECORD_PAGES[kind],statuses=(await loadShellState()).statuses;
+ // A record several work areas open (a medicine) renders when any one of them is open to the person.
+ const modules=page.modules??[page.module];
+ if(modules.every(m=>statuses[m]==="role"||statuses[m]==="off"))redirect("/workforce?refused=1");
  return id.toLowerCase();
 }
 

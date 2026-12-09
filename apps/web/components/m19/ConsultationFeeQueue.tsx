@@ -5,6 +5,7 @@ import {call,newKey} from "../../lib/m19/client";
 import type {Failure} from "../../lib/m19/client";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {AmountField,FailureView,Field,Loading,Money,When,styles,useAmount,useBilling,useLoad,useOptionLabel} from "./ui";
+import {DetailPanel} from "../ui/DetailPanel";
 
 /**
  * Consultation fee before triage (owner patient-arrival flow): the cashier sees the patients who have just arrived and still owe the fee,
@@ -17,7 +18,7 @@ type List={total:number;windowHours:number|null;notConfigured:number;items:Row[]
 type Tender={code:string;kind?:string;requires_gateway?:boolean;status?:string};
 
 export function ConsultationFeeQueue(){
- const {t}=useBilling();const opt=useOptionLabel();
+ const {t,lang}=useBilling();const opt=useOptionLabel();
  const list=useLoad<List>(s=>call("GET","worklists/consultation-fees",{signal:s,query:{view:"PENDING",limit:100}}),[]);
  const tenders=useLoad<Tender[]>(s=>call("GET","config/tender-types",{signal:s}),[]);
  const [open,setOpen]=useState<string|null>(null);
@@ -61,19 +62,20 @@ export function ConsultationFeeQueue(){
   {list.data&&list.data.notConfigured>0&&<div role="alert" className={`${styles.notice} ${styles.noticeWarn}`}><AlertTriangle aria-hidden="true"/>{t("fee.notConfigured",{n:list.data.notConfigured})}</div>}
   <p role="status" aria-live="polite" className={styles.statusLine}>{done}</p>
   {list.loading&&!list.data?<Loading/>:list.failure?<FailureView failure={list.failure} onRetry={list.reload}/>:list.data&&list.data.items.length===0?<p className={styles.hint}>{t("fee.empty")}</p>:list.data&&
-   <div className={styles.tableWrap}><table className={styles.table}>
+   <div className="list-rows-wrap"><table className="list-rows">
     <caption className="visually-hidden">{t("fee.title")}</caption>
     <thead><tr><th scope="col">{t("fee.patient")}</th><th scope="col">{t("fee.arrived")}</th><th scope="col">{t("fee.state")}</th><th scope="col">{t("fee.amount")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
     <tbody>{list.data.items.map(r=><tr key={r.visitRef}>
-     <th scope="row">{name(r)}</th>
-     <td><When value={r.arrivedAt}/></td>
-     <td>{t("fee.state."+r.state)}{r.reason&&r.state!=="PAID"?<span className={styles.refSub}>{t("fee.reason",{code:r.reason})}</span>:null}</td>
-     <td>{r.amountDueMinor!=null&&r.currency?<Money minor={r.amountDueMinor} currency={r.currency}/>:"—"}</td>
-     <td>{r.collectable&&<button type="button" className={styles.btn} onClick={()=>start(r)} aria-label={t("fee.take")+" · "+name(r)}><Banknote aria-hidden="true"/>{t("fee.take")}</button>}</td>
+     <td data-label={t("fee.patient")} data-primary="">{name(r)}</td>
+     <td data-label={t("fee.arrived")}><When value={r.arrivedAt}/></td>
+     <td data-label={t("fee.state")}>{t("fee.state."+r.state)}{r.reason&&r.state!=="PAID"?<span className={styles.refSub}>{t("fee.reason",{code:r.reason})}</span>:null}</td>
+     <td data-label={t("fee.amount")}>{r.amountDueMinor!=null&&r.currency?<Money minor={r.amountDueMinor} currency={r.currency}/>:"—"}</td>
+     <td data-label={t("common.actions")} data-action="">{r.collectable&&<button type="button" className={styles.btn} onClick={()=>start(r)} aria-label={t("fee.take")+" · "+name(r)}><Banknote aria-hidden="true"/>{t("fee.take")}</button>}</td>
     </tr>)}</tbody>
    </table></div>}
-  {row&&<div className={styles.subCard} role="group" aria-label={t("fee.take")+" · "+name(row)}>
-   <h3>{t("fee.take")} · {name(row)}</h3>
+  {/* Taking the fee opens in front of the list, not below it. */}
+  <DetailPanel open={!!row} onClose={close} title={row?t("fee.take")+" · "+name(row):t("fee.take")} closeLabel={lang==="fr"?"Fermer":"Close"}>
+  {row&&<div role="group" aria-label={t("fee.take")+" · "+name(row)}>
    {row.amountDueMinor!=null&&row.currency&&<p>{t("fee.amount")}: <Money minor={row.amountDueMinor} currency={row.currency}/></p>}
    {tenders.failure?<FailureView failure={tenders.failure} onRetry={tenders.reload}/>:active.length===0&&!tenders.loading?<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("fee.noTenders")}</p>:
     <Field id="fee-tender" label={t("fee.tender")}><select className={styles.input} value={tender} onChange={e=>setTender(e.target.value)} required>
@@ -86,5 +88,6 @@ export function ConsultationFeeQueue(){
     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={close}><X aria-hidden="true"/>{t("common.cancel")}</button>
    </div>
   </div>}
+  </DetailPanel>
  </section>;
 }

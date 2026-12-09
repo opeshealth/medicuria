@@ -1,0 +1,28 @@
+/* Clinical documents of one patient. Sizes, colours and spacing only from the tokens in app/globals.css; flat, 1px borders. */
+.root,.root *{box-sizing:border-box}
+.root{display:grid;gap:var(--space-5);min-inline-size:0;color:var(--text);font-size:var(--type-body);line-height:var(--lh-body);overflow-wrap:anywhere}
+.head{display:grid;gap:var(--space-2)}
+.head h1{font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);margin:0}
+.head p{margin:0}
+.list{display:grid;gap:var(--space-4);min-inline-size:0;padding:var(--card-padding);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.h2{display:flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title)}
+.h3{margin:var(--space-4) 0 var(--space-2);font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title)}
+.h2 svg,.docTitle svg,.visit svg,.warn svg{flex:none;fill:none}
+.docTitle{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-inline-size:0}
+.docText{display:grid;min-inline-size:0}
+.docText :global(.text-helper){font-weight:normal}
+.visit{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.notices{display:grid;gap:var(--space-3);min-inline-size:0}
+.warn{display:grid;gap:var(--space-2);margin:0;padding:var(--space-3);list-style:none;border:1px solid var(--warning);border-radius:var(--radius-card);background:var(--warning-bg);color:var(--text)}
+.warn>li{display:flex;align-items:flex-start;gap:var(--space-2);min-inline-size:0}
+.doc{display:grid;gap:var(--space-2);min-inline-size:0}
+.printOnlyTitle{display:none} /* shown only in the print window, which carries no page styles */
+.facts,.sections{display:grid;gap:var(--space-2);margin:0}
+.facts>div,.sections>div{display:grid;grid-template-columns:minmax(0,12rem) minmax(0,1fr);gap:var(--space-3);padding-block:var(--space-2);border-block-end:1px solid var(--border)}
+.facts dt,.sections dt{color:var(--muted);font-weight:600}
+.facts dd,.sections dd{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;min-inline-size:0}
+.text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:767px){
+ .list{padding:var(--space-3)}
+ .facts>div,.sections>div{grid-template-columns:minmax(0,1fr);gap:var(--space-1)}
+}

@@ -15,7 +15,7 @@ import {useStaffNames} from "../notes/use-staff-names";
 import {LAB_RESULTS_CHANGED,labPrintPath} from "../../lib/lab/events";
 import {takeCriticalNotification} from "./lab-workflow";
 import {asCode,plainCode} from "./lab-text";
-import {FlagBadge,LabPatient,ListState,OrderList,Retry,StatusBadge,TaskFrame,TaskLink,rows,s,useLab,useLabList,useOrders,useOrderTask,usePatientLabel,useTestNames,when,words,type LabIcon,type OrderTask,type QueueTab,type Row} from "./lab-kit";
+import {FlagBadge,LabPatient,ListState,OrderList,Retry,StatusBadge,TaskFrame,TaskHeading,TaskLink,rows,s,useLab,useLabList,useOrders,useOrderTask,usePatientLabel,useTestNames,when,words,type LabIcon,type OrderTask,type QueueTab,type Row} from "./lab-kit";
 import {PatientLabTask} from "./LabPatientTask";
 import css from "./lab-workspace.module.css";
 
@@ -150,6 +150,7 @@ export function Critical(){
  const lastLine=last===null?t.loading:last==="failed"?t.sweepUnknown:last.at?t.lastSweep+": "+when(last.at):t.neverSwept;
  if(!list.rows)return <ListState failed={list.failed} reload={()=>void list.load()}/>;
  if(open)return <div className={css.stack}>
+  <TaskHeading>{patientName(open.patientId)+" · "+finding(open)}</TaskHeading>
   <div><button type="button" className={css.quiet} onClick={()=>setOpenId("")}><ArrowLeft aria-hidden="true"/>{t.backToList}</button></div>
   <CriticalForm key={openId} row={open} finding={finding(open)} done={()=>{setOpenId("");void list.load();}} reload={()=>void list.load()}/>
  </div>;
