@@ -55,3 +55,37 @@ test("the two staff are the portal personas that hold those permissions, on a ne
  const invite=seed.indexOf("INSERT INTO medicuria_portal.accounts"),run=seed.indexOf("sh /init/activate-demo-portal.sh");
  assert.ok(invite>0&&run>invite,"new stack: seed.sh activates right after the invitation");
 });
+
+test("acting for oneself needs only the ACTIVE account row, and the script checks that row is complete",()=>{
+ // PortalStore.decide(): no proxy grant, consent or other row is read when the subject is the account's own subject_ref.
+ const store=read("services/portal-core/src/main/java/org/medicuria/portal/PortalStore.java");
+ const decide=store.slice(store.indexOf(" String decide(Actor actor"),store.indexOf(" public List<Object> listing("));
+ assert.ok(decide.includes('if(!"ACTIVE".equals(accounts.get(0).get("status")))return "ACCOUNT_NOT_ACTIVE";'));
+ assert.ok(decide.indexOf('if(!subject.equals(accounts.get(0).get("subject_ref"))){')<decide.indexOf("proxy_grants"),"grants are read only for another person");
+ const check=script.slice(script.indexOf("complete=$($PSQL"));
+ for(const field of ["status='ACTIVE'","subject_ref='$PATIENT'","inviter_id IS NOT NULL","verified_by IS NOT NULL","identity_evidence_ref IS NOT NULL","activated_by IS NOT NULL","version>=3"])
+  assert.ok(check.includes(field),"completeness check: "+field);
+ assert.match(check,/\[ "\$complete" = 1 \] \|\| \{[^}]*exit 1; \}/);
+});
+
+test("one refused resource no longer closes the whole patient portal (live defect after activation)",async()=>{
+ // The health record is refused with consent_unverified until M32 consent is connected (the default ConsentPort says no). That 403 used to be
+ // treated as lost access, which closed every screen with "You do not have access to this information" and stayed closed on navigation.
+ const {losesScope,classify}=await import("../apps/web/lib/m18/patient-client.ts");
+ const f=(status,code)=>({ok:false,status,code});
+ for(const code of ["consent_unverified","result_not_released","scope_not_granted","scope_not_configured"]){
+  assert.equal(losesScope(f(403,code)),false,code+" refuses that screen only");
+  assert.equal(classify(f(403,code)),"forbidden",code+" is still shown as refused on that screen");
+ }
+ // Lost access still closes everything and resets the person acted for: fail closed.
+ for(const code of ["account_not_found","no_live_proxy_grant","permission_denied","grant_denied","something_new"])
+  assert.equal(losesScope(f(403,code)),true,code);
+ assert.equal(losesScope(f(401,"patient_identity_unverified")),true);
+ assert.equal(losesScope(f(404,"not_found")),true);
+ assert.equal(losesScope(f(503,"portal_unavailable")),false);
+ const portal=read("apps/web/components/m18/PatientPortal.tsx");
+ assert.ok(!portal.includes("[401,403,404].includes("),"every scope-loss decision goes through losesScope");
+ assert.equal((portal.match(/losesScope\(/g)??[]).length,4);
+ const nav=portal.slice(portal.indexOf("const navigate=useCallback"),portal.indexOf("},[guardLeave]);",portal.indexOf("const navigate=useCallback")));
+ assert.ok(nav.includes("lost.current=false;setScopeLoss(null);setScreen(next);"),"a new screen asks again instead of staying closed");
+});

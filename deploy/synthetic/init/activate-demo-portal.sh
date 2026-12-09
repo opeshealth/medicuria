@@ -76,4 +76,10 @@ SQL
 
 after=$(status)
 [ "$after" = ACTIVE ] || { echo "portal activation: demo patient account is ${after:-missing}, not ACTIVE" >&2; exit 1; }
+# Acting for oneself needs no proxy grant or other row: PortalStore.decide() allows it when the account is ACTIVE and its subject_ref is the
+# patient asked for. So the complete state is this one row; check every field the lifecycle sets, and that it points at the demo patient.
+complete=$($PSQL -tA -c "SELECT count(*) FROM medicuria_portal.accounts WHERE id='$PORTALACCT' AND cell_id='$CELL' AND facility_id='$FACILITY'
+ AND status='ACTIVE' AND subject_ref='$PATIENT' AND inviter_id IS NOT NULL AND verified_by IS NOT NULL AND identity_evidence_ref IS NOT NULL
+ AND activated_by IS NOT NULL AND version>=3")
+[ "$complete" = 1 ] || { echo "portal activation: demo patient account is ACTIVE but not for patient $PATIENT, or a lifecycle field is missing" >&2; exit 1; }
 echo "portal activation: demo patient account ${before:-new} -> ACTIVE"

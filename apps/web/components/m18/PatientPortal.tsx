@@ -6,7 +6,7 @@ import {usePortalLocale} from "./use-portal-locale";
 import {setShellLang} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {createContext,useContext,useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-client";
+import {pcall,classify,losesScope,UUID,CODE,type Failure} from "../../lib/m18/patient-client";
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
@@ -69,7 +69,7 @@ function useLoad<D>(route:string,subject:string,query:Record<string,string|undef
   const r=await pcall<D>("GET",route,{query:{...JSON.parse(qs) as Record<string,string|undefined>,subject:subject||undefined}});
   if(ticket!==generation.current)return;
   if(r.ok){shown.current=true;setData(r.data);setPhase("ready");setCode("");return;}
-  const lost=[401,403,404].includes(r.status);
+  const lost=losesScope(r);
   // A quiet refresh that fails for a passing reason leaves the last good answer on screen.
   if(keep&&!lost)return;
   shown.current=false;setData(null);setCode(r.code);setPhase(classify(r));if(lost)onScopeLoss(r.status);
@@ -165,7 +165,7 @@ function S02({c}:{c:Ctx}){
     summary:typeof payload.summary==="string"?payload.summary:typeof payload.text==="string"?payload.text:item.summary,
     details:payload,
    });
-  }else{if([401,403,404].includes(x.status))c.scopeLost(x.status);setMsg(serverMessage(x.code,lang));}
+  }else{if(losesScope(x))c.scopeLost(x.status);setMsg(serverMessage(x.code,lang));}
  };
  return <div className={styles.stack}>
   <p role="note" className={styles.note}>{t.limits}</p>
@@ -266,7 +266,7 @@ function S03({c}:{c:Ctx}){
   setSlots({phase:"loading",code:"",rows:[]});
   const r=await pcall<unknown>("GET","appointments/slots",{query:{service:f.service,
    from:at(f.from)!.toISOString(),to:at(f.to)!.toISOString(),subject:c.subject||undefined}});
-  if(!r.ok&&[401,403,404].includes(r.status))c.scopeLost(r.status);
+  if(!r.ok&&losesScope(r))c.scopeLost(r.status);
   setSlots(r.ok?{phase:"ready",code:"",rows:r.data}:{phase:classify(r),code:r.code,rows:[]});
  };
  const submit=async()=>{
@@ -656,7 +656,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
    const targetUrl=window.location.pathname+window.location.search+window.location.hash;
    const part=patientTabForHref(targetUrl)??initial;
    const next=SCREENS.includes(part as Screen)?part as Screen:"S01";
-   const commit=()=>{forms.current.clear();commandEpoch.current++;setScreen(next);acceptedURL.current=targetUrl;};
+   const commit=()=>{forms.current.clear();commandEpoch.current++;if(next!==screenRef.current){lost.current=false;setScopeLoss(null);}setScreen(next);acceptedURL.current=targetUrl;};
    if(next!==screenRef.current&&(pending.current||hasDraft())){
     if(acceptedURL.current)window.history.pushState(null,"",acceptedURL.current);
     if(!pending.current)setPendingLeave({run:()=>{window.history.pushState(null,"",targetUrl);commit();}});
@@ -671,7 +671,8 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   setMenuOpen(false);
   if(next===screenRef.current)return;
   guardLeave(()=>{
-   forms.current.clear();commandEpoch.current++;setScreen(next);
+   // A new screen asks again: a closed portal is shown only while the next answer still says so.
+   forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setScreen(next);
    const u=new URL(window.location.href);
    u.pathname=screenPath("M18-"+next);u.searchParams.delete("screen");
    window.history.pushState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
@@ -700,7 +701,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
    if(!intent.current||intent.current.sig!==sig)intent.current={sig,key:uuidV4()};
    const r=await pcall<{status?:string}>("POST",route,{body,query,key:intent.current.key});
    if(!alive.current||ticket!==commandEpoch.current)return false;
-   if(!r.ok){if([401,403,404].includes(r.status)){scopeLost(r.status);return false;}const f:Failure=r;setMessage(f.code==="thread_team_mismatch"?t.teamMismatch:serverMessage(f.code,lang));return false;}
+   if(!r.ok){if(losesScope(r)){scopeLost(r.status);return false;}const f:Failure=r;setMessage(f.code==="thread_team_mismatch"?t.teamMismatch:serverMessage(f.code,lang));return false;}
    intent.current=null;setMessage(t.ok);return true;
   }finally{pending.current=false;if(alive.current)setBusy(false);}
  },[t,lang,scopeLost]);

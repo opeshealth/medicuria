@@ -30,6 +30,15 @@ export async function pcall<T>(method:"GET"|"POST",route:string,opts?:{
 }
 export const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const CODE=/^[A-Z][A-Z0-9_]{1,63}$/;
+/** 403 codes that refuse ONE resource for a person the account may still act for: consent not confirmed (M32), a result not yet released,
+ * a proxy grant that does not cover this one scope, a scope the hospital has not configured. The screen that asked says so; the rest of the
+ * portal stays open. Any other 403 (account gone, proxy grant ended, unknown code), every 401 and every 404 still close the whole portal. */
+export const RESOURCE_REFUSALS=new Set(["consent_unverified","result_not_released","scope_not_granted","scope_not_configured"]);
+/** True when a failure means the session or the person acted for is no longer valid, so the whole portal is closed and the subject reset. */
+export function losesScope(f:Failure):boolean{
+ if(f.status===401||f.status===404)return true;
+ return f.status===403&&!RESOURCE_REFUSALS.has(f.code);
+}
 /** Failure classes the screens render distinctly. */
 export function classify(f:Failure):"signin"|"forbidden"|"unavailable"|"external"|"error"{
  if(f.status===401)return "signin";
