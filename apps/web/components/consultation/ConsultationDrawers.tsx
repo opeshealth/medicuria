@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {AlertTriangle,CheckCircle2,FilePlus2,Pill,Printer,ScanLine,ShieldAlert,Stethoscope,TestTube2,X} from "lucide-react";
+import {AlertTriangle,CheckCircle2,FilePlus2,HeartPulse,Pill,Printer,ScanLine,ShieldAlert,Stethoscope,TestTube2,X} from "lucide-react";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
 import {imaging} from "../../lib/imaging/client";
@@ -16,8 +16,9 @@ import {FormularyPicker} from "../medication/FormularyPicker";
 import {TerminologyPicker} from "../medication/TerminologyPicker";
 import {OfferedImagingPicker,type OfferedExam} from "../imaging/OfferedImagingPicker";
 import {InFrontDialog} from "../dashboards/kit";
+import ObservationCapture from "../observations/ObservationCapture";
 
-export type DrawerKind="note"|"dx"|"rx"|"lab"|"img"|"print"|null;
+export type DrawerKind="vitals"|"note"|"dx"|"rx"|"lab"|"img"|"print"|null;
 
 export type DrawerPatient={
  patientId:string;
@@ -72,12 +73,14 @@ const ROUTE_TEXT:Record<string,{en:string;fr:string}>={
 };
 
 export function ConsultationDrawers({
- kind,locale,patient,onClose,onNoteSaved,onDxSaved,onRxSaved,onLabSaved,onImgSaved
+ kind,locale,patient,onClose,onVitalsSaved,onNoteSaved,onDxSaved,onRxSaved,onLabSaved,onImgSaved
 }:{
  kind:DrawerKind;
  locale:"en"|"fr";
  patient:DrawerPatient;
  onClose:()=>void;
+ /** The bedside vitals form (M06-S01) recorded a set for this visit. */
+ onVitalsSaved?:()=>void;
  onNoteSaved:(note:{id:string;status:string;title:string;confidential:boolean})=>void;
  onDxSaved:(dx:{diagnosisId:string;code:string;display:string;certainty:string;role:string;status:string})=>void;
  onRxSaved:(rx:{orderId:string;medication:string;doseLine:string;status:string;priority:string;openStop:boolean;reviewRequired:boolean;updatedAt:string})=>void;
@@ -312,6 +315,7 @@ export function ConsultationDrawers({
  }
 
  const titles:Record<Exclude<DrawerKind,null>,{en:string;fr:string;icon:typeof FilePlus2}>={
+  vitals:{en:"Record vitals",fr:"Saisir les constantes",icon:HeartPulse},
   note:{en:"Write SOAP Consultation Note",fr:"Rédiger une note SOAP",icon:FilePlus2},
   dx:{en:"Record ICD-10 Diagnosis",fr:"Enregistrer un diagnostic CIM-10",icon:Stethoscope},
   rx:{en:"Prescribe Medication (Rx)",fr:"Prescrire un médicament",icon:Pill},
@@ -338,6 +342,9 @@ export function ConsultationDrawers({
     {feedback&&<div className={feedback.ok?"cvw-drawer-ok":"cvw-drawer-err"} role="status">
      {feedback.ok?<CheckCircle2 aria-hidden="true"/>:<AlertTriangle aria-hidden="true"/>}<span>{feedback.msg}</span>
     </div>}
+
+    {/* The same vitals form as the bedside screen, opened in front of the chart at once: the visit loads behind the fields. */}
+    {kind==="vitals"&&<ObservationCapture embedded={{patient:patient.patientId,encounter:patient.encounterId,lang:locale,onRecorded:onVitalsSaved}}/>}
 
     {kind==="note"&&<form className="cvw-form" onSubmit={submitNote}>
      <label>{fr?"Titre de la note":"Note title"}<input type="text" value={noteTitle} onChange={e=>setNoteTitle(e.target.value)} placeholder={fr?"Note de consultation clinique":"Clinical Consultation Note"} required/></label>

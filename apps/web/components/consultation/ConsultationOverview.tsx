@@ -584,7 +584,8 @@ export default function ConsultationOverview({
   const href=patientTaskHref(screen);
   return href?{key,screen,Icon,label}:null;
  }).filter((a):a is NonNullable<typeof a>=>a!==null),[]);
- const INLINE_DRAWER_KEYS:Partial<Record<string,DrawerKind>>={note:"note",dx:"dx",rx:"rx",lab:"lab",img:"img"};
+ // Record vitals opens in front of the chart (no page change); the bedside screen stays for nurses and ward links.
+ const INLINE_DRAWER_KEYS:Partial<Record<string,DrawerKind>>={vitals:"vitals",note:"note",dx:"dx",rx:"rx",lab:"lab",img:"img"};
  // What this visit already holds, per step. Prescriptions are read per patient (no visit on the row), so only a save from this chart counts.
  const stepCounts={
   vitals:done||tiles.length>0?tiles.length:null,
@@ -916,6 +917,7 @@ export default function ConsultationOverview({
    locale={locale}
    patient={drawerPatient}
    onClose={()=>setDrawer(null)}
+   onVitalsSaved={()=>afterSave("vitals","vitals")}
    onNoteSaved={note=>{setNotes(prev=>[note,...(prev??[])]);afterSave("note","notes");}}
    onDxSaved={dx=>{setDiagnoses(prev=>[dx,...prev]);setDxStatus("ready");afterSave("dx","notes");}}
    onRxSaved={rx=>{setMedOrders(prev=>[rx,...prev]);setMedStatus("ready");afterSave("rx","meds");}}
