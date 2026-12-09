@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-09T10:49:00+00:00",
-  "mainShaInspected": "d13025e75fcc77429bd8daf7545730e58b6c0262",
+  "generatedAtUtc": "2026-12-09T10:54:23+00:00",
+  "mainShaInspected": "eef4501ee575d84953d3dc1069361e6eb61f7a9c",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -713,7 +713,7 @@
     },
     {
       "id": "M24",
-      "codeSignals": 11,
+      "codeSignals": 12,
       "exampleSourcePaths": [
         "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
         "services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql",
@@ -725,6 +725,7 @@
         "services/hr-payroll-core/db/migration/V009__m24_two_person_settings.sql",
         "services/hr-payroll-core/db/migration/V010__m24_staff_ids.sql",
         "services/hr-payroll-core/db/migration/V365__m24_staff_self_profile.sql",
+        "services/hr-payroll-core/db/migration/V366__m24_self_staff_id.sql",
         "services/scheduling-core/db/migration/V015__m02_m24_staff_resource_map.sql"
       ],
       "sourceEvidence": "located",
