@@ -121,7 +121,7 @@ only and never build, commit or deploy; never `git stash`, `reset` or `checkout`
   - `medicuria-patient-1.0.0.apk`: 61,749,230 bytes, SHA-256 `64e4a8efd54e6037afa936fee1fd2c36291712b52a4c25715ae0a4b596846e39`,
     from Expo build `283f3b75-…`. Already downloadable at https://www.medicuria.com/downloads/medicuria-patient-1.0.0.apk.
   - `APP_BUILDS.patient` is filled in `D:\medicuria-website\lib\site.ts` (committed locally in that repository; pushing needs GitHub
-    signed in as opeshealth). The website build with it was running; if `out/mobile-app/index.html` mentions the APK, deploy `out/`
+    signed in as opeshealth). DEPLOYED as website release `f8a63bf` (current symlink). For the next build, deploy `out/`
     as a new folder under `/var/www/medicuria-website/releases/<sha>` and move the `current` symlink.
 - **Staff APK**: build `8fa4d422-548c-49f7-bb74-cf93b7753f3d` (opesware/medicuria-staff, preview, includes the gate-witness
   versionName fix) was queued on Expo. When it finishes: on the server, `curl -fsSL -o /var/www/medicuria-downloads/medicuria-staff-1.0.0.apk
