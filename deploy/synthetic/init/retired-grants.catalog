@@ -1,0 +1,22 @@
+# Permissions withdrawn from a persona after stacks were built with them. One per line: persona key|audience|permission.
+# refresh-personas.sh adds what the catalogues add but never took anything away, so a permission removed from personas.catalog,
+# pilot-roles.catalog or secrets.sh stayed on every existing stack (independent review 2026-12-09, RBAC follow-up, 12 grants on 7 accounts).
+# retire-grants.sh removes each line below from the issuer entitlements, the clinical roster and the operations grant files.
+# When you remove a permission from a persona in any source, add its line here in the same change. Never delete a line.
+# Removed by a211e72f (8 December 2026): theatre anaesthesia, intra-operative and recovery records belong to the anaesthetist.
+surgeon|operations|m14:anaesthesia
+surgeon|operations|m14:intraop
+surgeon|operations|m14:recovery
+# Removed by a211e72f: admission approval moved to the admission approver; identity decisions moved to the identity verifier.
+wardmanager|clinical|encounter.admission.approve
+admissionapprover|clinical|patient:attribute-code-decide
+admissionapprover|clinical|patient:attribute-read
+admissionapprover|clinical|patient:merge-decide
+# Removed by a211e72f: recording an insurer's authorisation belongs to the authorisation officer.
+billing|insurance|m20:auth_record
+insuranceclerk|insurance|m20:auth_record
+# Removed by a211e72f: the clinical feed is a service identity's permission, never a person's.
+dietician|nutrition|m26:clinical_feed
+# Removed by a211e72f: statutory report submission and reopening belong to the statistics submitter.
+orgeditor|analytics|m28:stat_reopen
+orgeditor|analytics|m28:stat_submit

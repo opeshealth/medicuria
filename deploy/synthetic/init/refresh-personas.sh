@@ -22,5 +22,7 @@ if [ -f "$OUT/issuer/mobile_clients" ]; then sed -i '/^medicuria-synthetic-staff
 # 2026-12-09: the mobile apps moved to the owner's com.medicuria.<app> IDs; an existing stack keeps its clients, so move their redirects too.
 if [ -f "$OUT/issuer/mobile_clients" ]; then sed -i 's#|org\.medicuria\.\(staff\|patient\)://oauth/callback|#|com.medicuria.\1://oauth/callback|#' "$OUT/issuer/mobile_clients"; fi
 sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog
+# Additions above never take anything away: withdraw the permissions the catalogues no longer grant (retired-grants.catalog).
+sh /init/retire-grants.sh "$OUT" /init/retired-grants.catalog
 # The portal staff who check and open the demo patient's portal account (then run init/activate-demo-portal.sh in the seed container).
 sh /init/portal-activation-env.sh "$OUT"
