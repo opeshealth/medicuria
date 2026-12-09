@@ -602,7 +602,7 @@ printf '%s' "$AUDIT_RELAY_SECRET" > "$OUT/audit-relay/client_secret"
 pw_for audit_relay_synthetic_test > "$OUT/audit-relay/db_password"
 printf '%s' "$AUDIT_READER_PW" > "$OUT/audit-relay/reader_password"
 {
-  printf '{"scopes":[{"cell":"%s","facility":"%s"}],' "$CELL" "$FACILITY"
+  printf '{"scopes":[{"cell":"%s","facility":"%s","tenant":"%s"}],' "$CELL" "$FACILITY" "$TENANT"
   printf '"relayDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/audit_relay_synthetic_test","username":"medicuria_audit_relay_runtime","passwordFile":"/run/medicuria/db_password"},'
   printf '"token":{"endpoint":"%s/token","clientId":"medicuria-synthetic-audit-relay","clientSecretFile":"/run/medicuria/client_secret","audience":"medicuria-synthetic-audit"},' "$ISSUER"
   printf '"signing":{"keyId":"synthetic-audit-relay-1","privateKeyFile":"/run/medicuria/signing.pk8"},"auditBaseUrl":"http://audit-core:8097","sources":['

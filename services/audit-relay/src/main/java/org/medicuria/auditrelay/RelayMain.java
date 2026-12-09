@@ -47,7 +47,7 @@ public final class RelayMain {
   if(path==null)throw new IllegalStateException("relay_config_not_configured");
   JsonNode cfg=JsonMapper.builder().build().readTree(Files.readString(Path.of(path),StandardCharsets.UTF_8));
   List<Evidence.Scope> scopes=new ArrayList<>();
-  if(cfg.has("scopes"))for(JsonNode s:cfg.get("scopes"))scopes.add(new Evidence.Scope(UUID.fromString(need(s,"cell")),UUID.fromString(need(s,"facility"))));
+  if(cfg.has("scopes"))for(JsonNode s:cfg.get("scopes"))scopes.add(new Evidence.Scope(UUID.fromString(need(s,"cell")),UUID.fromString(need(s,"facility")),UUID.fromString(s.has("tenant")?need(s,"tenant"):need(s,"cell"))));
   Map<String,Relay.Connections> sourceDbs=new HashMap<>();
   if(cfg.has("sources"))for(JsonNode s:cfg.get("sources")){
    if(sourceDbs.putIfAbsent(need(s,"key"),db(need(s,"jdbcUrl"),need(s,"username"),secret(s,"passwordFile")))!=null)
