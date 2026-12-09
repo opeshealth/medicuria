@@ -21,15 +21,19 @@ for (let i = 0; i < COUNT; i++) {
 }
 
 const R = "/api/registry/proxy/";
+// The registry limits each person's request rate: pause between patients and wait out a 429 instead of failing.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function paced(call) { for (let i = 0; ; i++) { const r = await call(); if (r.status !== 429 || i >= 8) return r; await sleep(5000 * (i + 1)); } }
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
 const reg = await signIn("registrar");
 let added = 0, reused = 0, failed = 0;
 for (const p of people) {
   try {
-    const hits = must(await reg.post(R + "search", {legalName: p.legalName, dateOfBirth: p.dateOfBirth}), "duplicate search").items ?? [];
+    const hits = must(await paced(() => reg.post(R + "search", {legalName: p.legalName, dateOfBirth: p.dateOfBirth})), "duplicate search").items ?? [];
     if (hits.length) { reused++; continue; }
-    must(await reg.post(R + "register", {commandId: randomUUID(), legalName: p.legalName, dateOfBirth: p.dateOfBirth, estimatedAgeYears: null, birthInformation: "KNOWN",
-      language: p.language, administrativeSex: p.administrativeSex, duplicateReviewCleared: true}), "register");
+    must(await paced(() => reg.post(R + "register", {commandId: randomUUID(), legalName: p.legalName, dateOfBirth: p.dateOfBirth, estimatedAgeYears: null, birthInformation: "KNOWN",
+      language: p.language, administrativeSex: p.administrativeSex, duplicateReviewCleared: true})), "register");
+    await sleep(1500);
     added++;
   } catch (e) { failed++; console.log(`${p.legalName}: FAILED ${e.message}`); }
 }
