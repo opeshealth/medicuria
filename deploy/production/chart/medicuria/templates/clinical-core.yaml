@@ -293,6 +293,7 @@ spec:
             {{- with $v.careScopeProvider }}
             - {name: MEDICURIA_CARE_SCOPE_PROVIDER, value: {{ . | quote }}}
             {{- end }}
+            - {name: MEDICURIA_DB_POOL_SIZE, value: {{ int $root.Values.connectionBudget.clinicalCorePoolSize | quote }}}
             {{- include "medicuria.gateEnv" (dict "root" $root "gates" (include "medicuria.clinicalGates" . | fromYamlArray)) | nindent 12 }}
           startupProbe:
             httpGet: {path: /health/live, port: http}

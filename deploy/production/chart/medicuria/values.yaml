@@ -221,6 +221,21 @@ database:
   port: 5432
   adminUser: ""
   cidrs: []
+  # Connection budget (independent review 2026-12-09 report 04 C1). maxConnections is the database's max_connections, set by the DBA; there is
+  # no default. The install refuses to render when the pools below could open more than budgetPercent of (maxConnections - reservedConnections),
+  # counting one extra pod per deployment for a rolling update.
+  maxConnections: null
+  reservedConnections: 3
+  budgetPercent: 80
+
+# Pool ceilings counted by the budget. springPoolSize is each Spring service's Hikari maximum, overridable per service as services.<name>.dbPoolSize;
+# clinical-core opens up to clinicalCorePools pools of clinicalCorePoolSize each (MEDICURIA_DB_POOL_SIZE). otherConnections covers web, workers,
+# jobs and evidence issuers.
+connectionBudget:
+  springPoolSize: 8
+  clinicalCorePools: 4
+  clinicalCorePoolSize: 16
+  otherConnections: 60
 
 oidc:
   issuer: ""
