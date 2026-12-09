@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-08T23:29:29+00:00",
-  "mainShaInspected": "97d520df1939bd4823b4abc54315655fff170907",
+  "generatedAtUtc": "2026-12-09T00:16:07+00:00",
+  "mainShaInspected": "c69098099f878dc529eb5d2de8960099749c576f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -301,7 +301,7 @@
     },
     {
       "id": "M04",
-      "codeSignals": 18,
+      "codeSignals": 20,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
         "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
@@ -312,9 +312,9 @@
         "services/clinical-core/db/migration/V454__m04_bed_service_history.sql",
         "services/clinical-core/db/migration/V480__m04_worklist_pending_adt_steps.sql",
         "services/clinical-core/db/migration/V481__m04_ward_rounds_and_bed_markers.sql",
+        "services/clinical-core/db/migration/V482__m04_ward_setup_and_round_frequency.sql",
         "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R040__m04_ward_privilege_consent_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R041__m04_encounter_outcomes_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R040__m04_ward_privilege_consent_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
