@@ -103,3 +103,12 @@ only and never build, commit or deploy; never `git stash`, `reset` or `checkout`
    was incomplete (`@expo/cli` missing). When it is complete, from each app folder:
    `EAS_NO_VCS=1 EAS_PROJECT_ROOT=D:/medicuria-apk-build npx eas-cli build -p android --profile preview --non-interactive --no-wait`.
    The only build on Expo so far is the failed patient build `55de0416-…` from 09:39. See also `HANDOVER-2026-12-09-mobile-builds.md`.
+
+### APK status (latest)
+
+- **Patient APK ready** (1.0.0, preview, issuer https://app.medicuria.com/oidc): build `283f3b75-b347-452d-95a4-bd549a7750d5`,
+  https://expo.dev/artifacts/eas/iWQ5gkHGDvduUPMZKzPiOpTcwXxrAjvhCXUHeE9qX3c.apk (built by the UI/UX audit session).
+- **Staff APK**: the first build failed in Gradle (gate-witness module had no versionName); fixed on main as `e955934bf`, and a rebuild was
+  uploading. Get its URL from a folder with the app's packages installed: `npx eas-cli build:list --platform android --limit 1`.
+  `D:\medicuria-apk-build` predates `e955934bf`: do not build the staff app from it without re-exporting.
+- Then: download both, compute size and SHA-256, fill `APP_BUILDS` in `D:\medicuria-website\lib\site.ts`, build and deploy the website.
