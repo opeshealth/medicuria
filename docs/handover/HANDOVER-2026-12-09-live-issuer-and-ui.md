@@ -66,3 +66,40 @@ Deploy: new release folder = copy previous + `git diff --name-only` delta tarbal
 
 Commit as "Claude (for opeshealthsystems)" with the Co-Authored-By trailer; one writer at a time in `D:\Medicuria` on main; agents edit
 only and never build, commit or deploy; never `git stash`, `reset` or `checkout` in the shared checkout; never delete institutional data.
+
+## Update, later on 2026-12-09
+
+- **`984021a72` (merged as `d489e9e63`)**: ward pages `/workforce/wards/<ward code>` (every bed with its state, counts, filters,
+  grid and list, assign from a free bed, cleaning and service changes), linked from the nurse home and hospital-area pages;
+  `components/beds/AdmissionStatus.tsx`; the clinical workspace layout (steps, main column, side column with allergies, vitals and
+  medicines, admitted or not, tables as labelled rows on phones, lab test names); flat, token-only consultation drawers.
+  Live web was being rebuilt to `d489e9e63` at the time of writing; check `readlink /opt/medicuria/current`. The services changed
+  since `bfce3612c` (staff ID: HR migration V010 and staff-signin) are **not** redeployed on live; the staff ID session owns that.
+- **Git in the shared checkout**: others' uncommitted files block `git rebase`; use `git merge origin/main` then push. Never stash.
+- **Line endings**: Git converts the working copy to CRLF; a few text-matching tests fail locally on CRLF files although the committed
+  files are LF (`tests/consultation_arrivals.test.mjs` on ArrivalDesk.tsx). Not a code fault.
+
+### Still to do (newest requests)
+
+1. **Patient chart, "everything"** (not started; the agent only researched). Owner wants: photo, name, Health ID, a QR code to continue
+   on the phone (link to the chart only, no personal data), an Opes Health Network link to link or unlink the Health ID and push the
+   record (URL from a new admin setting, hidden while empty), and every section: contacts and emergency contacts, allergies, problems,
+   medicines and prescriptions, injections given, vitals and vitals history, lab, imaging and pharmacy orders, visits, appointments,
+   documents, referrals, billing, care team, admitted or not (`AdmissionStatus`), plus an A4 print view with the QR code.
+   Findings: start from `components/care-chart/PatientCareChart.tsx` (`/workforce/patients/care-chart`, takes the patient from memory,
+   so add a route that takes the patient id and point Patients "Open record" at it); QR via `qrcode-generator` (already used by
+   `components/print-marks/DocumentQrCode.tsx`); no patient photo field anywhere (initials avatar); no structured next-of-kin or
+   emergency-contact fields (only generic contacts); diagnoses, vitals and notes are per visit; imaging, appointments, referrals and
+   billing have no per-patient read; no care-team read; no OHN portal URL setting and no link/unlink/push endpoints checked yet.
+2. **Clinical workspace leftovers**: a pinned Finish consultation bar on phones (`EncounterOverview.tsx`); move the patient banner
+   above the back and finish buttons; browser check at 320, 768, 1024 and 1440 px.
+3. **Discharge and beds**: the bed is freed only when the second person confirms the "discharged" outcome (AdtPanel), and it goes to
+   Free, not To clean. Needed: in `services/clinical-core/.../facility/AdtWorkflowJdbc.java`, set the bed to To clean via
+   `WardBoardJdbc` in the same transaction, with a test. Whether authorising the discharge should already free the bed is a clinical
+   decision for the owner. Reserved beds are held on the stay, so the board cannot show them.
+4. **Mobile APKs, owner wants them on the personal Expo account `opesware`** (the apps already have `"owner": "opesware"`; the other
+   account, `opeswares-team`, is the organisation). A clean export of main with the apps' packages is in `D:\medicuria-apk-build`
+   (`npm ci --ignore-scripts --workspace apps/staff-mobile --workspace apps/patient-mobile`). Builds failed to start because the install
+   was incomplete (`@expo/cli` missing). When it is complete, from each app folder:
+   `EAS_NO_VCS=1 EAS_PROJECT_ROOT=D:/medicuria-apk-build npx eas-cli build -p android --profile preview --non-interactive --no-wait`.
+   The only build on Expo so far is the failed patient build `55de0416-…` from 09:39. See also `HANDOVER-2026-12-09-mobile-builds.md`.
