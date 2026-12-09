@@ -17,19 +17,20 @@ Session: UI/UX and mobile audit, then mobile release setup. Written at the weekl
 
 ## Builds
 
-- **First attempt failed** at "Install dependencies" in 25 s: the tracked `bun.lock` made EAS install with bun.
-  - staff: `747f885f-299c-4523-9245-b6dd59fe84e1`
-  - patient: `55de0416-113d-43d6-967c-15f67a13f667`
-- **Fixed** by `.easignore` (`91c39ba79`).
-- **Second attempt** of both preview APKs was uploading when this session stopped. To check it, from `apps/staff-mobile` and `apps/patient-mobile`:
+| App | Build ID | State | APK |
+|---|---|---|---|
+| Patient 1.0.0 (preview, live) | `283f3b75-b347-452d-95a4-bd549a7750d5` | **Finished** | https://expo.dev/artifacts/eas/iWQ5gkHGDvduUPMZKzPiOpTcwXxrAjvhCXUHeE9qX3c.apk |
+| Staff 1.0.0 (preview, live) | the build after `4ff42ea3-9a46-4eef-af8f-b616573a4c86` | Was uploading when this session stopped | Fetch it with `npx eas-cli build:list --platform android --limit 1` from `apps/staff-mobile` |
 
-```
-npx eas-cli build:list --platform android --limit 2
-```
+How the failures were fixed:
+1. **Install with the wrong installer:** the tracked `bun.lock` made EAS install with bun. `.easignore` (`91c39ba79`) leaves it out of the upload.
+2. **Staff Gradle failure** (`4ff42ea3`): the gate-witness module had no `versionName`. `defaultConfig` was added in `e955934bf`.
+
+Neither APK has been installed on a phone yet.
 
 ## Next steps
 
-1. When both preview builds finish, send the APK URLs and build IDs to the live deploy session ("Platform audit and UI/UX cleanup", `local_dc7b0616-64a2-486b-8d63-304f328aa1c6`). It publishes them on medicuria.com/mobile-app with version, size, SHA-256 and date. If a build fails again, read its "Install dependencies" or "Run gradlew" log on expo.dev.
+1. When the staff build finishes, send its APK URL; the patient URL has been sent. Send the URLs and build IDs to the live deploy session ("Platform audit and UI/UX cleanup", `local_dc7b0616-64a2-486b-8d63-304f328aa1c6`). It publishes them on medicuria.com/mobile-app with version, size, SHA-256 and date. If a build fails again, read its "Install dependencies" or "Run gradlew" log on expo.dev.
 2. Install each APK on a real Android phone and run the device test script in `E:\medicabria\upgrade\mobile_audit_report_2026-12-09.md` section 7. Record the evidence in the M18, M24 and M38 acceptance matrices. All scenarios stay NOT_RUN until then.
 3. The patient app shows only a refusal until M18 Issue #71 authorisation is granted and `MEDICURIA_PORTAL_PATIENT_SESSION=token` is enabled on live.
 4. Before store upload, the owner provides:
