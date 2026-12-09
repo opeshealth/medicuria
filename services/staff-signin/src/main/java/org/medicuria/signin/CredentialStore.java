@@ -18,6 +18,25 @@ import java.util.UUID;
 public final class CredentialStore {
   public interface Connections { Connection open() throws Exception; }
 
+  /**
+   * Connections that name their cell for the database row security (db/migration V003): every connection handed out has
+   * medicuria.signin_cell set, so the session sees and writes only that cell. A deployment serves one cell.
+   */
+  public static Connections scoped(Connections raw, UUID cell) {
+    java.util.Objects.requireNonNull(cell, "cell");
+    return () -> {
+      Connection c = raw.open();
+      try (var q = c.prepareStatement("SELECT set_config('medicuria.signin_cell', ?, false)")) {
+        q.setString(1, cell.toString());
+        q.execute();
+      } catch (Exception e) {
+        c.close();
+        throw e;
+      }
+      return c;
+    };
+  }
+
   public enum Method { PASSWORD, PIN }
 
   public enum Outcome { GRANTED, MUST_SET_PASSWORD_AND_PIN, MUST_SET_PIN, REFUSED, LOCKED, PIN_NOT_ALLOWED }

@@ -53,7 +53,7 @@ class SignInHttpPgTest {
         for (Path f : files.filter(x -> x.toString().endsWith(".sql")).sorted().toList()) s.execute(Files.readString(f));
       }
     }
-    store = new CredentialStore(() -> DriverManager.getConnection(url, user, password), new SecretHasher());
+    store = new CredentialStore(CredentialStore.scoped(() -> DriverManager.getConnection(url, user, password), cell), new SecretHasher());
     store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true), admin, "pilot defaults for test");
     server = new SignInServer(store, new SignInServer.Config(cell, RETURN, REDEEM, false, 20), Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC));
     int port = server.start("127.0.0.1", 0);

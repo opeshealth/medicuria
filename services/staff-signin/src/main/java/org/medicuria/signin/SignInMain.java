@@ -18,10 +18,11 @@ public final class SignInMain {
 
   public static void main(String[] args) throws Exception {
     String url = need("MEDICURIA_SIGNIN_JDBC_URL"), user = need("MEDICURIA_SIGNIN_DB_USER"), pw = need("MEDICURIA_SIGNIN_DB_PASSWORD");
-    var store = new CredentialStore(() -> DriverManager.getConnection(url, user, pw), new SecretHasher());
+    UUID cell = UUID.fromString(need("MEDICURIA_SIGNIN_CELL"));
+    var store = new CredentialStore(CredentialStore.scoped(() -> DriverManager.getConnection(url, user, pw), cell), new SecretHasher());
     if (args.length == 3 && args[0].equals("seed-demo")) {
       // Demo stack only: seed-demo <issuer personas.txt> <handout file>. Appends one line per new account: staff ID|persona|label|one-time password.
-      var made = DemoAccounts.seed(store, UUID.fromString(need("MEDICURIA_SIGNIN_CELL")), java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[1])), "DEMO",
+      var made = DemoAccounts.seed(store, cell, java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[1])), "DEMO",
           java.util.List.of(System.getenv().getOrDefault("MEDICURIA_SIGNIN_DEMO_PASSWORD_ONLY", "itadmin").split(",")));
       var out = new StringBuilder();
       for (var m : made) out.append(m.staffId()).append('|').append(m.personaKey()).append('|').append(m.label()).append('|').append(m.oneTimePassword()).append(System.lineSeparator());
@@ -29,7 +30,7 @@ public final class SignInMain {
       System.out.println("demo sign-in accounts created: " + made.size());
       return;
     }
-    var config = new SignInServer.Config(UUID.fromString(need("MEDICURIA_SIGNIN_CELL")), need("MEDICURIA_SIGNIN_RETURN_URL"),
+    var config = new SignInServer.Config(cell, need("MEDICURIA_SIGNIN_RETURN_URL"),
         need("MEDICURIA_SIGNIN_REDEEM_SECRET"), "1".equals(System.getenv("MEDICURIA_SIGNIN_TRUST_FORWARDED")),
         Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE", "20")),
         System.getenv().getOrDefault("MEDICURIA_SIGNIN_BASE_PATH", ""));
