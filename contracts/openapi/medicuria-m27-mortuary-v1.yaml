@@ -98,6 +98,52 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Denied'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /M27/cases/{id}/evidence-options:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Custody and release]
+      operationId: listMortuaryCaseEvidenceOptions
+      summary: Current proofs a person may pick for the case's next step
+      description: |
+        Read only. Requires m27:read and at least one of m27:identify, m27:store, m27:transfer, m27:review,
+        m27:authorize or m27:handover. Lists unrevoked, currently valid proofs for this case at its current version
+        (a release authorization proof also when issued for an earlier version), leaving out proofs the caller approved.
+        Picking one changes nothing; the step re-checks it against the exact bay, receiver, witness and recipient.
+      x-medicuria-permission: m27:read
+      responses:
+        '200':
+          description: Facility-scoped proofs, at most 100 rows
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/EvidenceOptionView'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '404': {$ref: '#/components/responses/Missing'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /M27/decedents/{decedentRef}/intake-evidence:
+    parameters:
+      - name: decedentRef
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Custody and release]
+      operationId: listMortuaryIntakeEvidence
+      summary: Current intake proofs of a decedent who has no case yet
+      description: |
+        Read only, for the intake form. Requires m27:intake. Lists unrevoked, currently valid RECEIVE proofs of the
+        pseudonymous decedent reference, leaving out proofs the caller approved. Empty once a case exists.
+      x-medicuria-permission: m27:intake
+      responses:
+        '200':
+          description: Facility-scoped proofs, at most 100 rows
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/EvidenceOptionView'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /M27/cases/{id}:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -408,6 +454,19 @@ components:
       properties:
         staffId: {type: string, format: uuid}
         shiftUntil: {type: string, format: date-time}
+    EvidenceOptionView:
+      type: object
+      required: [forAction, proofKind, externalRef, authorityIssuer, validUntil]
+      properties:
+        forAction: {type: string}
+        proofKind: {type: string}
+        externalRef: {type: string}
+        authorityIssuer: {type: string}
+        validUntil: {type: string, format: date-time}
+        storageCode: {type: [string, 'null']}
+        receivingStaffId: {type: [string, 'null'], format: uuid}
+        witnessStaffId: {type: [string, 'null'], format: uuid}
+        recipientRef: {type: [string, 'null']}
     IntakeCandidateView:
       type: object
       properties:

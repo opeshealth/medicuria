@@ -39,6 +39,9 @@
   {"key": "m07.safety-command", "service": "clinical-core", "table": "safety_command_audit", "eventId": "audit_id", "actor": "actor_id", "action": "operation", "subject": "patient_id", "occurredAt": "occurred_at", "outcome": "outcome", "outcomeMap": {"OK": "SUCCESS", "REFUSED": "DENIED"}, "scopeColumns": ["tenant_id", "facility_id"], "scopeSettings": ["app.tenant_id", "app.facility_id"]}
  ],
  "excluded": {
+  "consultation_audit": "NOT FORWARDED YET, gap recorded by the independent review of 2026-12-09 (report 03 section 6): the relay login has no SELECT grant or read policy on this M03 table (runtime may only INSERT); the grant is an access decision referred to Codex",
+  "public.statistics_record_read_audit": "NOT FORWARDED YET, gap recorded by the independent review of 2026-12-09 (report 03 section 6): the relay login has no SELECT grant or read policy on this statistics record-read log (runtime may only INSERT); the grant is an access decision referred to Codex",
+  "medicuria_signin.audit": "NOT FORWARDED YET, gap recorded by the independent review of 2026-12-09 (report 03 section 6): the relay has no source connection to the staff sign-in database, whose roles and row security are being reworked (report 03 S2); the read grant is an access decision referred to Codex",
   "medicuria_audit.audit_actions": "M34's own actions; forwarding them would log an action per ingest and feed back forever",
   "medicuria_audit.ingest_attestations": "M34 proof input, not a source event",
   "medicuria_audit.stream_heads": "M34 chain state",
