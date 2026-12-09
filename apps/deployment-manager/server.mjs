@@ -9,7 +9,8 @@ import {fileURLToPath} from "node:url";
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(directory, "dist");
 const port = Number(process.env.PORT || 3000);
-const host = "0.0.0.0";
+// Loopback unless the operator names another address: the preview holds deployment controls and must not face the network by default.
+const host = process.env.SEDM_BIND_HOST || "127.0.0.1";
 const MAX_BODY_BYTES = 1048576;
 
 const requireBootstrapLogin = process.env.SEDM_REQUIRE_BOOTSTRAP_LOGIN === "true";
