@@ -91,6 +91,8 @@ h1,h2,p{overflow-wrap:anywhere}
 h1{font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);margin:0 0 var(--space-4)}
 h2{font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);margin:0 0 var(--space-3)}
 h3{font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title)}
+/* DEC-03: 44px controls on desktop, 48px on mobile and bedside. One token, so every button, input, select, tab and summary follows. */
+@media(max-width:767px){:root{--control-height:var(--control-height-bedside)}}
 @media(max-width:767px){h1{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 img,video{max-inline-size:100%;block-size:auto}
 /* L-15: every disclosure ("Examination not in the list", "New draft") is a 44px target. The element rule sets the floor; the :where() padding has
@@ -185,7 +187,7 @@ button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="tru
    Off while the header itself has focus, so using its controls never moves the page. */
 html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-padding-block-start:calc(var(--nav-top,64px) + 8px)}
 .locale-switch{border:0;display:flex;gap:4px;padding:0;margin:0 0 0 auto;min-width:max-content}
-.locale-switch button{min-width:44px;min-height:44px;background:var(--surface);color:var(--text);padding:8px}
+.locale-switch button{min-width:var(--control-height);min-height:var(--control-height);background:var(--surface);color:var(--text);padding:8px}
 .locale-switch button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
 @media(max-width:767px){.topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.topbar-context{grid-column:1/-1;grid-row:2}.locale-switch{grid-column:2;grid-row:1}.mobile-bottom span[aria-disabled="true"]{color:var(--muted)}}
 @media(max-width:359px){.main{padding:16px 12px}.topbar{padding:12px}.mobile-bottom{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -214,7 +216,7 @@ html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-paddi
 
 /* Prototype shell switcher: preview/*.html only. */
 .shell-switcher{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto;min-width:0}
-.shell-switcher a{font-size:14px;min-height:44px;display:inline-flex;align-items:center;padding:8px;border-radius:8px;color:var(--navy);text-decoration:none;overflow-wrap:anywhere}
+.shell-switcher a{font-size:14px;min-height:var(--control-height);display:inline-flex;align-items:center;padding:8px;border-radius:8px;color:var(--navy);text-decoration:none;overflow-wrap:anywhere}
 .shell-switcher a[aria-current="page"]{font-weight:700;background:var(--subtle)}
 .shell-switcher a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .breadcrumb a{color:var(--navy)}
