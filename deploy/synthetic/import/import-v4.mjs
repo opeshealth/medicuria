@@ -29,7 +29,7 @@ const b64=o=>Buffer.from(typeof o==="string"?o:JSON.stringify(o)).toString("base
 function token(actor){
  const now=Math.floor(Date.now()/1000);
  const head=b64({alg:"RS256",typ:"at+jwt",kid:ENV.KID});
- const body=b64({iss:"https://oidc-synthetic.test",aud:"medicuria-synthetic-clinical",sub:actor,tenant_id:ENV.TENANT,facility_id:ENV.FACILITY,
+ const body=b64({iss:(process.env.ISSUER??process.env.MEDICURIA_SYNTHETIC_ISSUER||"https://oidc-synthetic.test"),aud:"medicuria-synthetic-clinical",sub:actor,tenant_id:ENV.TENANT,facility_id:ENV.FACILITY,
   jti:randomUUID().replaceAll("-",""),iat:now,nbf:now,exp:now+300,auth_time:now,mfa:true,synthetic:true});
  const s=createSign("RSA-SHA256");s.update(head+"."+body);
  return head+"."+body+"."+s.sign(KEY).toString("base64url");

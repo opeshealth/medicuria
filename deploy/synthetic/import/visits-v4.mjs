@@ -15,7 +15,7 @@ const CSV=process.env.DATASET_CSV??"/ds/csv",OUT=process.env.RECEIPT??"/out/rece
 const REGISTRAR=ENV.ACTOR,DOCTOR=ENV.CLINICIAN,APPROVER=ENV.ADMITAPPROVER;
 const b64=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
 function token(actor){const now=Math.floor(Date.now()/1000);const h=b64({alg:"RS256",typ:"at+jwt",kid:ENV.KID});
- const p=b64({iss:"https://oidc-synthetic.test",aud:"medicuria-synthetic-clinical",sub:actor,tenant_id:ENV.TENANT,facility_id:ENV.FACILITY,jti:randomUUID().replaceAll("-",""),iat:now,nbf:now,exp:now+300,auth_time:now,mfa:true,synthetic:true});
+ const p=b64({iss:(process.env.ISSUER??process.env.MEDICURIA_SYNTHETIC_ISSUER||"https://oidc-synthetic.test"),aud:"medicuria-synthetic-clinical",sub:actor,tenant_id:ENV.TENANT,facility_id:ENV.FACILITY,jti:randomUUID().replaceAll("-",""),iat:now,nbf:now,exp:now+300,auth_time:now,mfa:true,synthetic:true});
  const s=createSign("RSA-SHA256");s.update(h+"."+p);return h+"."+p+"."+s.sign(KEY).toString("base64url");}
 function call(method,path,actor,body){
  const data=body===undefined?null:Buffer.from(JSON.stringify(body));

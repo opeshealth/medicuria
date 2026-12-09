@@ -59,6 +59,27 @@ final class SyntheticDeploymentRefusalTest {
   assertDoesNotThrow(()->SyntheticDeploymentConfig.requireSyntheticIssuer("https://idp.synthetic-issuer.invalid"));
   assertDoesNotThrow(()->SyntheticDeploymentConfig.requireSyntheticIssuer("https://oidc.test-cell.example"));
  }
+ @Test void acceptsOnlyItsOwnWebHostsOidcPathAsAPublicIssuer()throws Exception{
+  // Owner decision 2026-12-09: the phone apps sign in to the stack's own issuer, served at https://<web host>[:port]/oidc.
+  var cfg=SyntheticDeploymentConfig.fromEnvironment(withWebHost("app.medicuria.com","https://app.medicuria.com/oidc"));
+  assertEquals("https://app.medicuria.com/oidc",cfg.issuer());
+  assertDoesNotThrow(()->SyntheticDeploymentConfig.requireSyntheticIssuer(cfg));
+  assertDoesNotThrow(()->SyntheticDeploymentConfig.fromEnvironment(withWebHost("medicuria.hospital","https://medicuria.hospital:13443/oidc")));
+  // Any other address, or the same address without the stack naming that web host, is still refused.
+  for(String[] c:List.of(new String[]{"app.medicuria.com","https://accounts.google.com"},new String[]{"app.medicuria.com","https://app.medicuria.com"},
+    new String[]{"app.medicuria.com","https://app.medicuria.com/oidc/"},new String[]{"app.medicuria.com","https://app.medicuria.com/realms/x"},
+    new String[]{"app.medicuria.com","http://app.medicuria.com/oidc"},new String[]{"app.medicuria.com","https://evil.app.medicuria.com/oidc"},
+    new String[]{"app.medicuria.com","https://app.medicuria.com.evil.com/oidc"},new String[]{"app.medicuria.com","https://user@app.medicuria.com/oidc"},
+    new String[]{"app.medicuria.com","https://app.medicuria.com/oidc?x=1"},new String[]{"app.medicuria.com","https://app.medicuria.com:80/oidc"},
+    new String[]{"","https://app.medicuria.com/oidc"},new String[]{"app.medicuria.com/oidc","https://app.medicuria.com/oidc/oidc"},
+    new String[]{"APP.medicuria.com","https://APP.medicuria.com/oidc"},new String[]{"localhost","https://localhost/oidc"}))
+   assertEquals("issuer_not_synthetic",assertThrows(SyntheticDeploymentRefused.class,()->SyntheticDeploymentConfig.fromEnvironment(withWebHost(c[0],c[1]))).code(),c[0]+" "+c[1]);
+  assertEquals("issuer_not_synthetic",refusal(e->e.put("MEDICURIA_TEST_ISSUER","https://app.medicuria.com/oidc")),"no web host named: the reserved-name rule applies");
+  assertThrows(SyntheticDeploymentRefused.class,()->SyntheticDeploymentConfig.requireSyntheticIssuer("https://app.medicuria.com/oidc"));
+ }
+ private Map<String,String> withWebHost(String host,String issuer)throws Exception{
+  var e=good();e.put("MEDICURIA_SYNTHETIC_WEB_HOST",host);e.put("MEDICURIA_TEST_ISSUER",issuer);return e;
+ }
  @Test void refusesNonSyntheticAudienceKeyIdsAndWeakOrMalformedKeys()throws Exception{
   assertEquals("audience_not_synthetic",refusal(e->e.put("MEDICURIA_TEST_AUDIENCE","medicuria-clinical-prod")));
   assertEquals("issuer_key_id_not_synthetic",refusal(e->e.put("MEDICURIA_TEST_ISSUER_KID","prod-signing-key-2026")));

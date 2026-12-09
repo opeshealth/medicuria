@@ -26,12 +26,12 @@ public final class SyntheticDeploymentConfig {
  private static final Pattern DATA_KEY_ID=Pattern.compile("^synthetic-test-key-[A-Za-z0-9._-]{1,40}$");
  private static final Pattern JDBC=Pattern.compile("^jdbc:postgresql://([A-Za-z0-9.\\-\\[\\]:]+)(?::([0-9]{1,5}))?/([A-Za-z0-9_\\-]+)$");
 
- private final String issuer,audience,issuerKid,thumbprint,dataKeyId,jdbcUrl,dbUser,dbPassword,bindHost;
+ private final String issuer,audience,issuerKid,thumbprint,dataKeyId,jdbcUrl,dbUser,dbPassword,bindHost,webHost;
  private final BigInteger modulus;private final byte[] dataKey;private final Path rosterFile;private final int port;
 
  private SyntheticDeploymentConfig(String issuer,String audience,String issuerKid,BigInteger modulus,String thumbprint,String dataKeyId,byte[] dataKey,
-   Path rosterFile,String jdbcUrl,String dbUser,String dbPassword,String bindHost,int port){
-  this.issuer=issuer;this.audience=audience;this.issuerKid=issuerKid;this.modulus=modulus;this.thumbprint=thumbprint;this.dataKeyId=dataKeyId;this.dataKey=dataKey;
+   Path rosterFile,String jdbcUrl,String dbUser,String dbPassword,String bindHost,int port,String webHost){
+  this.issuer=issuer;this.webHost=webHost;this.audience=audience;this.issuerKid=issuerKid;this.modulus=modulus;this.thumbprint=thumbprint;this.dataKeyId=dataKeyId;this.dataKey=dataKey;
   this.rosterFile=rosterFile;this.jdbcUrl=jdbcUrl;this.dbUser=dbUser;this.dbPassword=dbPassword;this.bindHost=bindHost;this.port=port;
  }
  private static SyntheticDeploymentRefused no(String code){return new SyntheticDeploymentRefused(code);}
@@ -56,9 +56,24 @@ public final class SyntheticDeploymentConfig {
   for(String m:REAL_IDP_MARKERS)if(lower.contains(m))throw no("issuer_looks_real");
  }
 
+ private static final Pattern WEB_HOST=Pattern.compile("^(?=.{3,200}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$");
+ /** The one exception to the reserved-name rule, owner decision 2026-12-09: so that the stack's phone apps can sign in, its own synthetic issuer may
+  * be served under the stack's own web address, exactly https://<MEDICURIA_SYNTHETIC_WEB_HOST>[:port]/oidc (deploy/synthetic/e2e/tls-edge.mjs).
+  * No other public address qualifies, and every other synthetic check (switches, acknowledgement, audiences, key ids, pinned key) still applies. */
+ public static void requireSyntheticIssuer(String issuer,String webHost){
+  try{requireSyntheticIssuer(issuer);}
+  catch(SyntheticDeploymentRefused refused){
+   String host=webHost==null?null:webHost.strip();
+   if(issuer==null||host==null||!WEB_HOST.matcher(host).matches()||!issuer.matches("^https://"+Pattern.quote(host)+"(?::(?:102[4-9]|10[3-9][0-9]|1[1-9][0-9]{2}|[2-9][0-9]{3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?/oidc$"))throw refused;
+  }
+ }
+ public static void requireSyntheticIssuer(SyntheticDeploymentConfig cfg){requireSyntheticIssuer(cfg.issuer,cfg.webHost);}
+
  public static SyntheticDeploymentConfig fromEnvironment(Map<String,String> env){
   requireTestSwitches(env);
-  String issuer=need(env,"MEDICURIA_TEST_ISSUER","issuer_missing");requireSyntheticIssuer(issuer);
+  String issuer=need(env,"MEDICURIA_TEST_ISSUER","issuer_missing");String webHost=get(env,"MEDICURIA_SYNTHETIC_WEB_HOST");
+  if(webHost!=null&&webHost.isEmpty())webHost=null;
+  requireSyntheticIssuer(issuer,webHost);
   String audience=need(env,"MEDICURIA_TEST_AUDIENCE","audience_missing");
   if(!AUDIENCE.matcher(audience).matches())throw no("audience_not_synthetic");
   String kid=need(env,"MEDICURIA_TEST_ISSUER_KID","issuer_key_missing");
@@ -89,7 +104,7 @@ public final class SyntheticDeploymentConfig {
   if(host.equals("0.0.0.0")||host.equals("::")||host.equals("[::]"))throw no("bind_wildcard_refused");
   int port;try{port=Integer.parseInt(Objects.requireNonNullElse(get(env,"MEDICURIA_TEST_PORT"),"8480"));}catch(NumberFormatException e){throw no("port_invalid");}
   if(port<1024||port>65535)throw no("port_invalid");
-  return new SyntheticDeploymentConfig(issuer,audience,kid,n,thumb,keyId,key,roster,url,user,pass,host,port);
+  return new SyntheticDeploymentConfig(issuer,audience,kid,n,thumb,keyId,key,roster,url,user,pass,host,port,webHost);
  }
 
  public String issuer(){return issuer;} public String audience(){return audience;} public String issuerKid(){return issuerKid;}

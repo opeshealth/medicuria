@@ -24,7 +24,7 @@ x-spring: &spring
     db-init: { condition: service_completed_successfully }
     oidc-issuer: { condition: service_healthy }
 
-x-issuer: &issuer https://oidc-synthetic.test
+x-issuer: &issuer ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
 
 x-gated: &gated
   profiles: [needs-governed-config]
@@ -88,6 +88,8 @@ services:
     profiles: [tools]
     networks: [backend]
     entrypoint: ["sh", "/init/seed.sh"]
+    environment:
+      MEDICURIA_SYNTHETIC_ISSUER: *issuer
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: seed } }
       - ./init:/init:ro
@@ -104,6 +106,8 @@ services:
       MEDICURIA_PROFILE: test-deployment
       MEDICURIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
       MEDICURIA_TEST_ISSUER: *issuer
+      # Names the stack's web host, so clinical-core accepts the issuer at https://<web host>/oidc (SyntheticDeploymentConfig). Empty: reserved names only.
+      MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-}
       MEDICURIA_TEST_AUDIENCE: medicuria-synthetic-clinical
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: probe } }

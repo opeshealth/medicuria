@@ -29,6 +29,22 @@ test("production configuration is refused even with the flag set",()=>{
   assert.equal(demoLoginEnabled({...enabled,MEDICURIA_OPS_OIDC_ISSUER:issuer}),false,issuer);
  assert.equal(demoLoginEnabled({...enabled,MEDICURIA_OIDC_ISSUER:"https://idp.hospital.org/realms/x"}),false);
 });
+test("a synthetic issuer served under the web host's own /oidc path is accepted, and nothing else",()=>{
+ const pub={...enabled,MEDICURIA_SYNTHETIC_ISSUER:"https://app.medicuria.com/oidc",MEDICURIA_OPS_OIDC_ISSUER:"https://app.medicuria.com/oidc",MEDICURIA_OPS_WEB_ORIGIN:"https://app.medicuria.com:443"};
+ assert.equal(demoLoginEnabled(pub),true);
+ assert.equal(demoLoginEnabled({...pub,MEDICURIA_SYNTHETIC_ISSUER:"https://medicuria.hospital:13443/oidc",MEDICURIA_OPS_OIDC_ISSUER:"https://medicuria.hospital:13443/oidc",MEDICURIA_OPS_WEB_ORIGIN:"https://medicuria.hospital:13443"}),true);
+ // The named issuer must be the one in use, on the web host, at /oidc, over https.
+ for(const [named,ops,web] of [
+  ["https://app.medicuria.com/oidc","https://idp.hospital.example","https://app.medicuria.com:443"],
+  ["https://idp.hospital.example/oidc","https://idp.hospital.example/oidc","https://app.medicuria.com:443"],
+  ["https://app.medicuria.com/realms/x","https://app.medicuria.com/realms/x","https://app.medicuria.com:443"],
+  ["http://app.medicuria.com/oidc","http://app.medicuria.com/oidc","https://app.medicuria.com:443"],
+  ["https://app.medicuria.com/oidc","https://app.medicuria.com/oidc",undefined],
+  ["https://app.medicuria.com:8443/oidc","https://app.medicuria.com:8443/oidc","https://app.medicuria.com:443"],
+ ])assert.equal(demoLoginEnabled({...enabled,MEDICURIA_SYNTHETIC_ISSUER:named,MEDICURIA_OPS_OIDC_ISSUER:ops,MEDICURIA_OPS_WEB_ORIGIN:web}),false,named+" "+ops);
+ // Naming a public issuer never turns the panel on with a production issuer configured.
+ assert.equal(demoLoginEnabled({...pub,MEDICURIA_OIDC_ISSUER:"https://idp.hospital.org/realms/x"}),false);
+});
 test("only deploy/synthetic sets the flag",()=>{
  const hits=[];
  const walk=d=>{for(const n of readdirSync(new URL("../"+d,import.meta.url))){

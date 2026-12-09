@@ -19,12 +19,14 @@ services:
       MEDICURIA_SYNTHETIC_PATIENT_SCOPE: ${MEDICURIA_SYNTHETIC_PATIENT_SCOPE:-listed}
       MEDICURIA_SYNTHETIC_PILOT_ROLES: ${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}
       MEDICURIA_SYNTHETIC_CERT_DAYS: ${MEDICURIA_SYNTHETIC_CERT_DAYS:-90}
+      # Sign-in service address, written into every service's settings. Set it under the web host (https://<web host>/oidc) to let phones sign in.
+      MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
 
   # A failed automatic backup is told to the IT administrator role through M37.
   reliability-core:
     environment:
       MEDICURIA_RELIABILITY_NOTIFY_ORIGIN: https://ops-api-synthetic.test:8443
-      MEDICURIA_RELIABILITY_NOTIFY_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_RELIABILITY_NOTIFY_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_RELIABILITY_NOTIFY_CLIENT_ID: medicuria-synthetic-backup-notices
       MEDICURIA_RELIABILITY_NOTIFY_CLIENT_SECRET_FILE: /run/medicuria/notify_client_secret
       MEDICURIA_RELIABILITY_NOTIFY_AUDIENCE: medicuria-synthetic-operations
@@ -35,7 +37,7 @@ services:
     logging: *logs
     environment:
       MEDICURIA_PROGRAMMES_NOTIFY_ORIGIN: https://ops-api-synthetic.test:8443
-      MEDICURIA_PROGRAMMES_NOTIFY_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_PROGRAMMES_NOTIFY_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_PROGRAMMES_NOTIFY_CLIENT_ID: medicuria-synthetic-ohn-notices
       MEDICURIA_PROGRAMMES_NOTIFY_CLIENT_SECRET_FILE: /run/medicuria/notify_client_secret
       MEDICURIA_PROGRAMMES_NOTIFY_AUDIENCE: medicuria-synthetic-operations
@@ -50,43 +52,43 @@ services:
       MEDICURIA_M03_PAYMENT_CLEARED_STATES: PAID,INSURED,EXEMPT
       MEDICURIA_M32_PROVIDER: m32-http
       MEDICURIA_M32_BASE_URL: https://privacy-api-synthetic.test:8443
-      MEDICURIA_M32_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M32_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M32_CLIENT_ID: medicuria-synthetic-clinical-m32
       MEDICURIA_M32_CLIENT_SECRET_FILE: /run/medicuria/m32_client_secret
       MEDICURIA_M32_AUDIENCE: medicuria-synthetic-privacy
       MEDICURIA_M32_POLICY_FILE: /run/medicuria/m32_policy.txt
       # Laboratory alerts go to M37 with a token the relay asks from the issuer.
       MEDICURIA_M11_ALERTS_ORIGIN: https://ops-api-synthetic.test:8443
-      MEDICURIA_M11_ALERTS_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M11_ALERTS_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_M11_ALERTS_AUDIENCE: medicuria-synthetic-operations
-      MEDICURIA_M11_ALERTS_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M11_ALERTS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M11_ALERTS_CLIENT_ID: medicuria-synthetic-m11-alerts
       MEDICURIA_M11_ALERTS_CLIENT_SECRET_FILE: /run/medicuria/m11_alerts_client_secret
       # M06 readers and the M06 critical alert writer: one issuer client each (secrets.sh); the actor ids arrive in service.env.
       MEDICURIA_M06_CONTENT_ORIGIN: https://content-api-synthetic.test:8443
-      MEDICURIA_M06_CONTENT_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M06_CONTENT_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_M06_CONTENT_AUDIENCE: medicuria-synthetic-content
-      MEDICURIA_M06_CONTENT_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M06_CONTENT_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M06_CONTENT_CLIENT_ID: medicuria-synthetic-m06-content
       MEDICURIA_M06_CONTENT_CLIENT_SECRET_FILE: /run/medicuria/m06_content_client_secret
       MEDICURIA_M06_DEVICES_ORIGIN: https://ops-api-synthetic.test:8443
-      MEDICURIA_M06_DEVICES_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M06_DEVICES_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_M06_DEVICES_AUDIENCE: medicuria-synthetic-operations
-      MEDICURIA_M06_DEVICES_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M06_DEVICES_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M06_DEVICES_CLIENT_ID: medicuria-synthetic-m06-devices
       MEDICURIA_M06_DEVICES_CLIENT_SECRET_FILE: /run/medicuria/m06_devices_client_secret
       MEDICURIA_M06_ALERTS_ORIGIN: https://ops-api-synthetic.test:8443
-      MEDICURIA_M06_ALERTS_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M06_ALERTS_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_M06_ALERTS_AUDIENCE: medicuria-synthetic-operations
-      MEDICURIA_M06_ALERTS_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M06_ALERTS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M06_ALERTS_CLIENT_ID: medicuria-synthetic-m06-alerts
       MEDICURIA_M06_ALERTS_CLIENT_SECRET_FILE: /run/medicuria/m06_alerts_client_secret
       # M08 reads the active, reviewed M30 formulary and rule package as a service principal (the issuer client is made by init/clinical-peers.sh; the actor id
       # arrives in service.env). The governed M08 settings and the M30 package of this key come from e2e/seed-demo-clinical-config.mjs.
       MEDICURIA_M08_CONTENT_ORIGIN: https://content-api-synthetic.test:8443
-      MEDICURIA_M08_CONTENT_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M08_CONTENT_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_M08_CONTENT_AUDIENCE: medicuria-synthetic-content
-      MEDICURIA_M08_CONTENT_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M08_CONTENT_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M08_CONTENT_CLIENT_ID: medicuria-synthetic-m08-content
       MEDICURIA_M08_CONTENT_CLIENT_SECRET_FILE: /run/medicuria/m08_content_client_secret
       MEDICURIA_M08_CONTENT_PACKAGE_KEY: SYNTHETIC-M08-RULES
@@ -94,11 +96,11 @@ services:
       MEDICURIA_NOTE_SIGNING_CODES: "note.sign=SYN_NOTE_SIGN;note.sign_amendment=SYN_NOTE_SIGN;note.cosign=SYN_NOTE_COSIGN"
       # M12 links imaging requests to M02 appointments, and M10 reads the M24 published roster: both from a token directory kept fresh by clinical-peer-tokens.
       MEDICURIA_M12_SCHEDULING_ORIGIN: https://scheduling-api-synthetic.test:8443
-      MEDICURIA_M12_SCHEDULING_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M12_SCHEDULING_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_M12_SCHEDULING_AUDIENCE: medicuria-synthetic-scheduling
       MEDICURIA_M12_SCHEDULING_TOKEN_DIR: /run/medicuria-peers/m12-scheduling
       MEDICURIA_M10_ROSTER_ORIGIN: https://hr-api-synthetic.test:8443
-      MEDICURIA_M10_ROSTER_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M10_ROSTER_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_M10_ROSTER_AUDIENCE: medicuria-synthetic-hr
       MEDICURIA_M10_ROSTER_TOKEN_DIR: /run/medicuria-peers/m10-roster
       MEDICURIA_M07_ENABLED: "true"
@@ -143,7 +145,7 @@ services:
     logging: *logs
     environment:
       MEDICURIA_INSURANCE_BILLING_LEDGER_BASE_URL: https://ops-api-synthetic.test:8443
-      MEDICURIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_INSURANCE_BILLING_LEDGER_CLIENT_ID: medicuria-synthetic-m20-ledger
       MEDICURIA_INSURANCE_BILLING_LEDGER_CLIENT_SECRET_FILE: /run/medicuria/ledger_client_secret
       MEDICURIA_INSURANCE_BILLING_LEDGER_AUDIENCE: medicuria-synthetic-operations
@@ -261,6 +263,7 @@ services:
     restart: "unless-stopped"
     entrypoint: ["node", "/app/deploy/synthetic/e2e/tls-edge.mjs"]
     environment:
+      MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
       MEDICURIA_SYNTHETIC_WEB_PORT: ${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
     sysctls:
@@ -309,14 +312,14 @@ services:
       MEDICURIA_NUTRITION_RELAY_DB_CA_FILE: /run/medicuria/ca.pem
       MEDICURIA_NUTRITION_RELAY_ORIGIN: https://nutrition-api-synthetic.test:8443
       MEDICURIA_NUTRITION_RELAY_AUDIENCE: medicuria-synthetic-nutrition
-      MEDICURIA_NUTRITION_RELAY_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_NUTRITION_RELAY_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_NUTRITION_RELAY_CONSENT_ORIGIN: https://privacy-api-synthetic.test:8443
       MEDICURIA_NUTRITION_RELAY_RECIPIENT: SYNTHETIC_CARE_TEAM
-      MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_NUTRITION_RELAY_WRITER_CLIENT_ID: medicuria-synthetic-m07-writer
       MEDICURIA_NUTRITION_RELAY_WRITER_CLIENT_SECRET_FILE: /run/medicuria/writer_client_secret
       MEDICURIA_M32_BASE_URL: https://privacy-api-synthetic.test:8443
-      MEDICURIA_M32_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M32_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M32_CLIENT_ID: medicuria-synthetic-m07-m32
       MEDICURIA_M32_CLIENT_SECRET_FILE: /run/medicuria/m32_client_secret
       MEDICURIA_M32_AUDIENCE: medicuria-synthetic-privacy
@@ -362,7 +365,8 @@ services:
       MEDICURIA_M03_TRIAGE_STATIONS: "7a3e0c10-0001-4e00-8a00-000000000001|Main triage|Triage principal;7a3e0c10-0002-4e00-8a00-000000000002|Paediatric triage|Triage pédiatrique;7a3e0c10-0003-4e00-8a00-000000000003|Maternity triage|Triage maternité"
       MEDICURIA_PATIENT_SESSION_COOKIE: __Host-synq_demo_patient
       MEDICURIA_PORTAL_OIDC_AUDIENCE: medicuria-synthetic-portal
-      MEDICURIA_OPS_OIDC_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_OPS_OIDC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
+      MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_OPS_OIDC_CLIENT_ID: medicuria-synthetic-web
       MEDICURIA_OPS_OIDC_AUDIENCE: medicuria-synthetic-operations
       # One audience per service: the BFF exchanges the session token for each (RFC 8693); the session token itself is accepted by no service.
@@ -466,7 +470,8 @@ services:
       MEDICURIA_TEST_DEPLOYMENT: "true"
       MEDICURIA_PROFILE: test-deployment
       MEDICURIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
-      MEDICURIA_TEST_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_TEST_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
+      MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-}
       MEDICURIA_TEST_AUDIENCE: medicuria-synthetic-clinical
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: probe } }

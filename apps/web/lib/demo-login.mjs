@@ -231,9 +231,19 @@ export const NO_SIGN_IN=Object.freeze({
  claimsreviewer:"legacy browser-lane persona holding m20:adjudicate and m20:adjudicate_confirm",
  queuedisplay:"waiting-room display account (signs in once on the display screen from the issuer account list, then opens /queue-display)",
 });
+/** The synthetic issuer's address. A stack that phones must reach serves the same synthetic issuer under its own web host
+ * (deploy/synthetic/e2e/tls-edge.mjs); only https://<web host>/oidc is accepted then, so a different identity provider never qualifies. */
+function syntheticIssuer(env){
+ const named=env?.MEDICURIA_SYNTHETIC_ISSUER?.replace(/\/$/,"");
+ if(!named||named===SYNTHETIC_ISSUER)return SYNTHETIC_ISSUER;
+ try{
+  const issuer=new URL(named),web=new URL(env?.MEDICURIA_OPS_WEB_ORIGIN??"");
+  return issuer.protocol==="https:"&&web.protocol==="https:"&&issuer.host===web.host&&issuer.pathname==="/oidc"&&!issuer.search&&!issuer.username?named:SYNTHETIC_ISSUER;
+ }catch{return SYNTHETIC_ISSUER;}
+}
 export function demoLoginEnabled(env){
  return env?.MEDICURIA_DEMO_LOGIN==="true"&&
-  env?.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"")===SYNTHETIC_ISSUER&&
+  env?.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"")===syntheticIssuer(env)&&
   !env?.MEDICURIA_OIDC_ISSUER;
 }
 export function demoRole(id){return DEMO_ROLES.find(r=>r.id===id)??null;}

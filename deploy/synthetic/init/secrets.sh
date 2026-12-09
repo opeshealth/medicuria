@@ -11,7 +11,10 @@ if [ -d /backup-archive ]; then chown 10001:10001 /backup-archive; chmod 700 /ba
 hex() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 uuid() { cat /proc/sys/kernel/random/uuid; }
 
-ISSUER=https://oidc-synthetic.test
+# The sign-in service's address. The default is its private name; a stack that phones must reach names it under the web host, such as
+# https://app.medicuria.com/oidc, and the TLS edge serves it there. https, a host name, an optional port and path, no trailing slash.
+ISSUER=${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
+printf '%s' "$ISSUER" | grep -Eq '^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{2,5})?(/[A-Za-z0-9._~-]+)*$' || { echo 'MEDICURIA_SYNTHETIC_ISSUER is not an https address without a trailing slash' >&2; exit 1; }
 KID=synthetic-test-issuer-1
 JAVA_OPTS_COMMON="-XX:+UseSerialGC -Xss256k -Xmx128m -XX:MaxMetaspaceSize=110m -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
 
@@ -60,6 +63,8 @@ keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-
 keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"
 cp "$TMP/ca.pem" "$OUT/web/ca.pem"
+# The edge checks the issuer's certificate against this CA when it serves the issuer under the web host.
+cp "$TMP/ca.pem" "$OUT/tls-edge/ca.pem"
 
 # The M07 to M26 delivery worker accepts its database only with a verified certificate.
 openssl req -new -newkey rsa:2048 -nodes -subj /CN=postgres -keyout "$TMP/pg.key" -out "$TMP/pg.csr" 2>/dev/null

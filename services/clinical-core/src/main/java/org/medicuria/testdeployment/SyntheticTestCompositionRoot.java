@@ -85,7 +85,7 @@ public final class SyntheticTestCompositionRoot {
   // FINDING for any real composition root: the audit chain hashes command instants that PostgreSQL stores at microsecond precision, so a
   // nanosecond clock (Linux, JDK 25) breaks the chain on the next load. The server clock MUST be truncated to microseconds.
   clock=Clock.tick(clock,java.time.Duration.ofNanos(1000));
-  SyntheticDeploymentConfig.requireSyntheticIssuer(cfg.issuer());
+  SyntheticDeploymentConfig.requireSyntheticIssuer(cfg);
   verifyDatabase(ds);
   final DirectoryCache directoryCache=new DirectoryCache();
   var roster=withPatientDirectory(SyntheticRoster.load(cfg.rosterFile()),ds,directoryCache);

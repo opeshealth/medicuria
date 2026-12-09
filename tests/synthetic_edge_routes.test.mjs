@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {edgeRoutes} from "../deploy/synthetic/e2e/edge-routes.mjs";
+
+const live=edgeRoutes({webHost:"app.medicuria.com",issuer:"https://app.medicuria.com/oidc"});
+const local=edgeRoutes({webHost:"web-synthetic.test",issuer:undefined});
+
+test("the issuer is served under its own path on the web host, with the prefix removed",()=>{
+ for(const [url,path] of [["/oidc/.well-known/openid-configuration","/.well-known/openid-configuration"],["/oidc/jwks","/jwks"],
+  ["/oidc/authorize?client_id=x&state=y","/authorize?client_id=x&state=y"],["/oidc/token","/token"],["/oidc","/"],["/oidc?x=1","/?x=1"]])
+  assert.deepEqual(live("app.medicuria.com",url),{tls:true,host:"oidc-synthetic.test",port:443,path},url);
+ // Only that exact prefix: /oidcx is the web app's.
+ assert.equal(live("app.medicuria.com","/oidcx").host,"web");
+});
+test("the phone apps' three APIs are served on the web host, path unchanged",()=>{
+ assert.deepEqual(live("app.medicuria.com","/api/v1/portal/me/home"),{host:"portal-core",port:8118,path:"/api/v1/portal/me/home"});
+ assert.deepEqual(live("app.medicuria.com","/api/v1/hr/self/workday"),{host:"hr-payroll-core",port:8103,path:"/api/v1/hr/self/workday"});
+ assert.deepEqual(live("app.medicuria.com","/api/v1/offline/status?x=1"),{host:"offline-sync-core",port:8099,path:"/api/v1/offline/status?x=1"});
+ // Other /api/v1 services stay on their private names only.
+ for(const url of ["/api/v1/clinical/x","/api/v1/operations/x","/api/v1/portalx","/api/v1/hrx"])assert.equal(live("app.medicuria.com",url).host,"web",url);
+});
+test("a path that could step out of its route is refused",()=>{
+ for(const url of ["/oidc/../api/x","/oidc/./token","/oidc//token","/oidc/%2e%2e/x","/oidc/a%2Fb","/api/v1/portal/../hr/x","/api/v1/hr/..","/api/v1/offline/%5c..","/api/v1/portal/a\\..\\x"])
+  assert.equal(live("app.medicuria.com",url),null,url);
+ assert.equal(live("app.medicuria.com","http://evil.example/oidc/token"),null);
+});
+test("without a public issuer nothing changes: no /oidc route, private names as before",()=>{
+ assert.equal(local("web-synthetic.test","/oidc/token").host,"web");
+ assert.deepEqual(local("portal-api-synthetic.test","/api/v1/portal/me"),{host:"portal-core",port:8118,path:"/api/v1/portal/me"});
+ assert.equal(local("unknown.example","/"),null);
+ // An issuer on another host is never routed by the edge.
+ assert.equal(edgeRoutes({webHost:"app.medicuria.com",issuer:"https://idp.example/oidc"})("app.medicuria.com","/oidc/token").host,"web");
+ // The issuer's private name itself is not an edge route: services reach it directly.
+ assert.equal(live("oidc-synthetic.test","/token"),null);
+});

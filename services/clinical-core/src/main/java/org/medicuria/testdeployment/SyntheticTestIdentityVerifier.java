@@ -20,7 +20,7 @@ public final class SyntheticTestIdentityVerifier implements TrustedSessionAdmiss
  private final String issuer,audience;private final OidcTrustedRsaJwk key;private final OidcKeyRotationFence rotation;private final Clock clock;
 
  public SyntheticTestIdentityVerifier(SyntheticDeploymentConfig cfg,Clock clock,Instant keyValidUntil){
-  SyntheticDeploymentConfig.requireSyntheticIssuer(cfg.issuer());
+  SyntheticDeploymentConfig.requireSyntheticIssuer(cfg);
   this.issuer=cfg.issuer();this.audience=cfg.audience();this.clock=Objects.requireNonNull(clock);
   this.key=new OidcTrustedRsaJwk(cfg.issuerKid(),cfg.issuerModulus(),java.math.BigInteger.valueOf(65537),cfg.issuerThumbprint());
   this.rotation=new OidcKeyRotationFence(List.of(new OidcKeyRotationFence.KeyRecord(cfg.issuerKid(),Instant.EPOCH,Objects.requireNonNull(keyValidUntil),false)));

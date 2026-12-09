@@ -39,7 +39,7 @@ WARD_ID=$(cat /proc/sys/kernel/random/uuid)
 $CL -c "INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at) VALUES('$TENANT','$FACILITY','$WARD_ID','SYN-W1','SYNTHETIC ward','ACTIVE',now())"
 $CL -c "INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at) VALUES('$TENANT','$FACILITY',gen_random_uuid(),'$WARD_ID','SYN-B1','IN_SERVICE',now())"
 # The M07 to M26 delivery worker may serve this one facility for the life of the throw-away stack.
-$CL -c "INSERT INTO m07_nutrition_delivery.bindings VALUES('medicuria_nutrition_relay','$CELL','$TENANT','$FACILITY','$NUTRIWRITER','https://nutrition-api-synthetic.test:8443','medicuria-synthetic-nutrition','https://oidc-synthetic.test','https://privacy-api-synthetic.test:8443','SYNTHETIC_CARE_TEAM',now(),now()+interval '45 days')"
+$CL -c "INSERT INTO m07_nutrition_delivery.bindings VALUES('medicuria_nutrition_relay','$CELL','$TENANT','$FACILITY','$NUTRIWRITER','https://nutrition-api-synthetic.test:8443','medicuria-synthetic-nutrition','${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}','https://privacy-api-synthetic.test:8443','SYNTHETIC_CARE_TEAM',now(),now()+interval '45 days')"
 # The one synthetic patient the synthetic roster assigns to staff, and independently issued M32 authority evidence for it. Admin SQL because M32 has no API that issues authority
 # evidence. The directive itself is created, verified and activated by the browser journey through the real M32 API. Synthetic policy codes only.
 $CL -c "INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES('$TENANT','$PATIENT','$FACILITY','PROVISIONAL')"

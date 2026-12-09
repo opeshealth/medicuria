@@ -60,7 +60,7 @@ public final class SyntheticTestKit {
    System.out.println("MEDICURIA_TEST_ISSUER_JWK_THUMBPRINT="+m.thumbprint());
   }else if(args.length==6&&args[0].equals("mint")){
    String issuer=System.getenv("MEDICURIA_TEST_ISSUER"),aud=System.getenv("MEDICURIA_TEST_AUDIENCE");
-   SyntheticDeploymentConfig.requireSyntheticIssuer(issuer);
+   SyntheticDeploymentConfig.requireSyntheticIssuer(issuer,System.getenv("MEDICURIA_SYNTHETIC_WEB_HOST"));
    PrivateKey k=KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(Path.of(args[1]))));
    System.out.println(mint(k,args[2],issuer,aud,UUID.fromString(args[3]),UUID.fromString(args[4]),UUID.fromString(args[5]),Instant.now(),300));
   }else{System.err.println("usage: generate-key <new-private-key-file> <kid> | mint <private-key-file> <kid> <actor> <tenant> <facility>");System.exit(2);}

@@ -11,7 +11,7 @@ import https from "node:https";
 import {randomUUID} from "node:crypto";
 
 const WEB = process.env.DEMO_WEB_ORIGIN || "https://medicuria.hospital:13443";
-const HOSTS = new Set([new URL(WEB).host, "oidc-synthetic.test"]);
+const HOSTS = new Set([new URL(WEB).host, new URL(process.env.MEDICURIA_SYNTHETIC_ISSUER||"https://oidc-synthetic.test").host, "oidc-synthetic.test"]);
 const AREAS = ["outpatient","triage","inpatient","mortality","maternity","laboratory","imaging","quality","surgery","blood","finance","pharmacy","appointments","referrals","programmes","specialty"];
 
 function raw(url, {method = "GET", headers = {}, body} = {}) {

@@ -11,7 +11,8 @@ import {randomUUID} from "node:crypto";
 
 const PERSONA = "analyticsengineer";
 const WEB = process.env.DEMO_WEB_ORIGIN || "https://medicuria.hospital:13443";
-const HOSTS = new Set([new URL(WEB).host, "oidc-synthetic.test", "analytics-api-synthetic.test:8443"]);
+const ISSUER = (process.env.MEDICURIA_SYNTHETIC_ISSUER||"https://oidc-synthetic.test").replace(/\/$/, "");
+const HOSTS = new Set([new URL(WEB).host, new URL(ISSUER).host, "oidc-synthetic.test", "analytics-api-synthetic.test:8443"]);
 
 function raw(url, {method = "GET", headers = {}, body} = {}) {
   const u = new URL(url);
@@ -50,7 +51,7 @@ async function compute() {
   const form = new URLSearchParams({grant_type: "urn:ietf:params:oauth:grant-type:token-exchange", subject_token: subject,
     subject_token_type: "urn:ietf:params:oauth:token-type:access_token", requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
     audience: "medicuria-synthetic-analytics", client_id: read("client_id"), client_secret: read("client_secret")}).toString();
-  const discovery = JSON.parse((await raw("https://oidc-synthetic.test/.well-known/openid-configuration")).text);
+  const discovery = JSON.parse((await raw(ISSUER + "/.well-known/openid-configuration")).text);
   const ex = await raw(discovery.token_endpoint, {method: "POST", headers: {"content-type": "application/x-www-form-urlencoded", accept: "application/json"}, body: form});
   if (ex.status !== 200) throw new Error(`exchange: HTTP ${ex.status} ${ex.text.slice(0, 160)}`);
   const bearer = JSON.parse(ex.text).access_token;

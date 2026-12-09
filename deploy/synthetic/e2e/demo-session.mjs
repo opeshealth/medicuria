@@ -3,7 +3,7 @@
 import https from "node:https";
 import {randomUUID} from "node:crypto";
 export const WEB = process.env.DEMO_WEB_ORIGIN || "https://medicuria.hospital:13443";
-const ISSUER = "https://oidc-synthetic.test";
+const ISSUER = (process.env.MEDICURIA_SYNTHETIC_ISSUER||"https://oidc-synthetic.test").replace(/\/$/, "");
 const HOSTS = new Set([new URL(WEB).host, new URL(ISSUER).host]);
 
 function raw(url, {method = "GET", headers = {}, body} = {}) {
