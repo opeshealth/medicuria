@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // Read-only installed/synthetic screen audit. Normal OIDC UI only; no bearer injection.
 // --installed-desktop uses native trusted TLS/hosts with no certificate-ignore or resolver flags.
 // Rendered is never saved. G-S07 session lock uses a dedicated disposable browser context.
@@ -270,8 +271,8 @@ async function load(context, screen, persona, authAudit = {}) {
         const extra = { authAudit, assetSignature: crypto.createHash("sha256").update(JSON.stringify(view.scripts)).digest("hex"), assetScripts: view.scripts, documentHTTP: http, contentType, finalPath, apiResponses: responses, clientErrors, blockedMutationRequests: blockedWrites, layout: view.layout, layouts, language: {...view.language, requested: requestedLanguage, control: languageControl, preference: "existing synq_lang setting; content translation not inferred from browser locale"}, renderedContent: view.bodyLength >= 20 && !view.unintegrated && !view.rawJSON };
         if (!["rendered", "rendered-permission-denial", "patient-signin-required", "rendered-without-approved-account"].includes(status)) {
             try {
-                await page.screenshot({ path: path.join(OUT, screen.id + ".png"), fullPage: false, timeout: 8000 });
-                extra.screenshot = screen.id + ".png";
+                await page.screenshot({ path: path.join(OUT, screenEvidenceName(screen.id + ".png")), fullPage: false, timeout: 8000 });
+                extra.screenshot = screenEvidenceName(screen.id + ".png");
             }
             catch { }
         }

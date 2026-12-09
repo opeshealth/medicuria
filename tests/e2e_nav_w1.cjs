@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // SYNTHETIC-DATA ONLY navigation evidence runner for navigation worker w1 (M01, then M25). Engineering evidence, no acceptance claim.
 // Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml) from the app shell: group -> module -> screen, deep link,
 // refresh, Back/Forward, single active menu item and breadcrumb, EN/FR, mobile layout, denial and session expiry, offline, and the linked
@@ -45,7 +46,7 @@ async function run(meta, page, fn) {
   try { const d = await fn(c); if (d) c.detail = d; }
   catch (e) { c.status = e instanceof Status ? e.status : "BROKEN"; c.detail = String(e.message).slice(0, 400); }
   page?.off("response", onResp);
-  if (page) { try { const f = `${meta.screen}-${meta.case}-${meta.lang}-${meta.viewport}.png`.replace(/[^\w.-]/g, "_"); await page.screenshot({ path: path.join(OUT, f), fullPage: false }); c.screenshot = f; } catch { /* page gone */ } }
+  if (page) { try { const f = screenEvidenceName(`${meta.screen}-${meta.case}-${meta.lang}-${meta.viewport}.png`).replace(/[^\w.-]/g, "_"); await page.screenshot({ path: path.join(OUT, f), fullPage: false }); c.screenshot = f; } catch { /* page gone */ } }
   c.requests = c.requests.slice(-12);
   record(c);
 }

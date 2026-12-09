@@ -1,460 +1,460 @@
 {
- "M13_S01-desktop": {
+ "dispensing-queue-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M13_S02-desktop": {
+ "dispensing-workbench-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M13_S03-desktop": {
+ "clinical-release-review-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M11_S01-desktop": {
+ "laboratory-orders-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M11_S02-desktop": {
+ "laboratory-request-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M11_S03-desktop": {
+ "specimen-collection-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M12_S01-desktop": {
+ "imaging-requests-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M12_S02-desktop": {
+ "imaging-request-and-screening-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M10_S01-desktop": {
+ "ward-nursing-worklist-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M10_S02-desktop": {
+ "nursing-care-plan-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M05_S02-desktop": {
+ "note-editor-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M08_S01-desktop": {
+ "medication-worklist-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M08_S02-desktop": {
+ "medication-reconciliation-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M01_S01-desktop": {
+ "patient-search-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M01_S02-desktop": {
+ "new-patient-registration-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M02_S01-desktop": {
+ "appointment-calendar-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M02_S02-desktop": {
+ "appointment-booking-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M19_S01-desktop": {
+ "billing-account-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M19_S02-desktop": {
+ "charge-capture-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M20_S01-desktop": {
+ "payer-eligibility-review-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M20_S02-desktop": {
+ "payer-authorization-request-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M07_S01-desktop": {
+ "allergy-summary-desktop": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M13_S01-tablet": {
+ "dispensing-queue-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M13_S02-tablet": {
+ "dispensing-workbench-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M13_S03-tablet": {
+ "clinical-release-review-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M11_S01-tablet": {
+ "laboratory-orders-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M11_S02-tablet": {
+ "laboratory-request-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M11_S03-tablet": {
+ "specimen-collection-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M12_S01-tablet": {
+ "imaging-requests-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M12_S02-tablet": {
+ "imaging-request-and-screening-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M10_S01-tablet": {
+ "ward-nursing-worklist-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M10_S02-tablet": {
+ "nursing-care-plan-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M05_S02-tablet": {
+ "note-editor-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M08_S01-tablet": {
+ "medication-worklist-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M08_S02-tablet": {
+ "medication-reconciliation-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M01_S01-tablet": {
+ "patient-search-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M01_S02-tablet": {
+ "new-patient-registration-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M02_S01-tablet": {
+ "appointment-calendar-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M02_S02-tablet": {
+ "appointment-booking-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M19_S01-tablet": {
+ "billing-account-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M19_S02-tablet": {
+ "charge-capture-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M20_S01-tablet": {
+ "payer-eligibility-review-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M20_S02-tablet": {
+ "payer-authorization-request-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M07_S01-tablet": {
+ "allergy-summary-tablet": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M13_S01-phone": {
+ "dispensing-queue-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M13_S02-phone": {
+ "dispensing-workbench-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M13_S03-phone": {
+ "clinical-release-review-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M11_S01-phone": {
+ "laboratory-orders-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M11_S02-phone": {
+ "laboratory-request-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M11_S03-phone": {
+ "specimen-collection-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M12_S01-phone": {
+ "imaging-requests-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M12_S02-phone": {
+ "imaging-request-and-screening-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M10_S01-phone": {
+ "ward-nursing-worklist-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M10_S02-phone": {
+ "nursing-care-plan-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M05_S02-phone": {
+ "note-editor-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M08_S01-phone": {
+ "medication-worklist-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M08_S02-phone": {
+ "medication-reconciliation-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M01_S01-phone": {
+ "patient-search-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M01_S02-phone": {
+ "new-patient-registration-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M02_S01-phone": {
+ "appointment-calendar-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M02_S02-phone": {
+ "appointment-booking-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M19_S01-phone": {
+ "billing-account-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M19_S02-phone": {
+ "charge-capture-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M20_S01-phone": {
+ "payer-eligibility-review-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M20_S02-phone": {
+ "payer-authorization-request-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,
   "wide": [],
   "unlabeled": 0
  },
- "M07_S01-phone": {
+ "allergy-summary-phone": {
   "ow": 0,
   "raw": [],
   "rawN": 0,

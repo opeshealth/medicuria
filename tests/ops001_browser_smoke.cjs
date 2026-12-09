@@ -1,3 +1,4 @@
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 /**
  * SYNQ-OPS-001 responsive smoke: real compiled Next.js + Chromium only.
  * Evidence for visual and route behavior, NOT clinical E2E or WCAG certification.
@@ -87,7 +88,7 @@ let browser=null;
    }
    if((width===320&&id==="G-S01")||(width===375&&id==="G-S05")||
       (width===1440&&id==="G-S04")||(width===1920&&id==="G-S09")){
-    await page.screenshot({path:path.join(output,id+"-"+width+".png"),fullPage:true});
+    await page.screenshot({path:path.join(output,screenEvidenceName(id+"-"+width+".png")),fullPage:true});
    }
    checked++;
   }

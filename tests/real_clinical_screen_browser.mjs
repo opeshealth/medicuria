@@ -1,3 +1,4 @@
+import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import assert from "node:assert/strict";
 import {mkdirSync,readFileSync,writeFileSync} from "node:fs";
@@ -90,7 +91,7 @@ try{
     });
     if(bounds.overflow||bounds.glow||bounds.overlap||js.length)errors.push({screen,width,bounds,js});
     if(width!==768){
-     await page.screenshot({path:resolve(folder,screen+"-"+width+".png"),fullPage:true});samples.push(screen+"-"+width);
+     await page.screenshot({path:resolve(folder,screenEvidenceName(screen+"-"+width)+".png"),fullPage:true});samples.push(screenEvidenceName(screen+"-"+width));
     }
     if(screen==="G-S03"){
      await page.getByRole("button",{name:"Read from hospital server"}).click();

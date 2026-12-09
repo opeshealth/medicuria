@@ -15,8 +15,8 @@ on:
       - 'apps/web/lib/dose-administration/**'
       - 'apps/web/app/api/dose-administration/**'
       - 'apps/web/app/workforce/clinical/**'
-      - 'registers/mega600/M09.json'
-      - 'registers/acceptance/modules/M09.json'
+      - 'registers/mega600/medication-administration.json'
+      - 'registers/acceptance/modules/medication-administration.json'
       - '.github/workflows/m09-administration-ci.yml'
   push:
     branches: [main]

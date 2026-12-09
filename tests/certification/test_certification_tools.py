@@ -35,8 +35,8 @@ class Traceability(unittest.TestCase):
         orig = T.load
         def fake(p):
             d = orig(p)
-            if mutate_acc and p == "registers/acceptance/modules/M01.json": mutate_acc(d)
-            if mutate_mega and p == "registers/mega600/M01.json": mutate_mega(d)
+            if mutate_acc and p == "registers/acceptance/modules/patient-registration.json": mutate_acc(d)
+            if mutate_mega and p == "registers/mega600/patient-registration.json": mutate_mega(d)
             return d
         T.load = fake
         try: return T.build()[1]

@@ -1,3 +1,4 @@
+import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
@@ -53,7 +54,7 @@ try{
    if(findings.glowCount)summary.checklist.noButtonGlow=false;
    if(findings.overlapCount)summary.checklist.noButtonOverlap=false;
    if(tabCount!==expectedTabs)summary.checklist.specTabsEach=false;
-   await page.screenshot({path:resolve(out,id+"-"+width+".png"),fullPage:true});
+   await page.screenshot({path:resolve(out,screenEvidenceName(id+"-"+width+".png")),fullPage:true});
    if(layout==="F"&&width===1440){
     await page.locator(".syn-specific-form input:not([disabled])").first().fill("SYNTHETIC UI TEST ONLY");
     await page.getByRole("button",{name:"Review synthetic draft"}).click();

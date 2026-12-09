@@ -54,7 +54,9 @@ def repository(root):
         raise ValueError("expected 12 shared + 249 module screens")
     if len(workflows) != 14 or len({w["id"] for w in workflows}) != 14:
         raise ValueError("expected 14 unique canonical journey IDs")
-    return screens, {x["id"]: x for x in navs}, workflows
+    stems = {m["id"]: m.get("fileStem", m["id"]) for m in modules}
+    stems["SHARED"] = "SHARED"
+    return screens, {x["id"]: x for x in navs}, workflows, stems
 
 
 def source_route_candidates(route):
@@ -92,18 +94,18 @@ def make_manifest(module, rows, navs, workflows, root):
             "limits": ["Scaffold only. Neither source presence nor route reachability proves working wiring."]}
 
 
-def manifest_path(root, mid):
-    return root / "wiring guide" / "manifests" / (mid + ".json")
+def manifest_path(root, stem):
+    return root / "wiring guide" / "manifests" / (stem + ".json")
 
 
 def scaffold(args):
-    root = Path(args.repo).resolve(); screens, navs, journeys = repository(root)
+    root = Path(args.repo).resolve(); screens, navs, journeys, stems = repository(root)
     which = [args.module] if args.module else ["SHARED"] + MODULES
     if any(m not in MODULES + ["SHARED"] for m in which):
         raise ValueError("unknown module")
     rows = []
     for mid in which:
-        path = Path(args.out_dir) / f"{mid}.json" if args.out_dir else manifest_path(root, mid)
+        path = Path(args.out_dir) / f"{stems[mid]}.json" if args.out_dir else manifest_path(root, stems[mid])
         if path.exists():
             rows.append({"module": mid, "result": "PRESERVED_EXISTING"}); continue
         m = make_manifest(mid, [s for s in screens if s["module"] == mid], navs, journeys, root)
@@ -127,12 +129,12 @@ def evidence_proof(p, head):
 
 
 def audit(args):
-    root = Path(args.repo).resolve(); screens, navs, journeys = repository(root)
+    root = Path(args.repo).resolve(); screens, navs, journeys, stems = repository(root)
     ids = [args.module] if args.module else ["SHARED"] + MODULES
     if any(m not in MODULES + ["SHARED"] for m in ids): raise ValueError("unknown module selection")
     errors, warnings, records = [], [], []
     for mid in ids:
-        file = manifest_path(root, mid)
+        file = manifest_path(root, stems[mid])
         if not file.is_file(): errors.append(f"{mid}: missing manifest {file.relative_to(root)}"); continue
         m = jload(file)
         expected = [s["id"] for s in screens if s["module"] == mid]

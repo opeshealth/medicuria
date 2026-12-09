@@ -55,7 +55,7 @@ def audit():
     all_screens=[]
     for m in mods:
         mid=m["id"]
-        x=get(SPECS / (mid+".json"))
+        x=get(SPECS / (m["fileStem"]+".json"))
         reqs=x.get("requirements",[])
         ids=[q.get("id") for q in reqs]
         if len(ids)!=len(set(ids)): errs.append(f"{mid}: duplicate extracted requirement IDs")

@@ -1,3 +1,4 @@
+import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import assert from "node:assert/strict";
 import {trackedStylesheets} from "./tracked_stylesheets.mjs";
 import {createRequire} from "node:module";
@@ -39,7 +40,7 @@ try{
    if(id==="M25-S04")assert.equal(await page.getByRole("heading",{name:lang==="fr"?"Chronologie de la course":"Trip timeline",exact:true}).count(),1);
    if(id==="M25-S05")assert.equal(await page.getByRole("heading",{name:lang==="fr"?"Exceptions de course":"Trip exceptions",exact:true}).count(),1);
    if(id==="M25-S03"&&lang==="en"){await page.locator('.ops-lang button[lang="fr"]').first().click();await page.getByRole("heading",{name:"Réponse du conducteur à la répartition",exact:true}).waitFor();await page.locator('.ops-lang button[lang="en"]').first().click();await page.getByRole("heading",{name:"Driver dispatch response",exact:true}).waitFor();assertions++;}
-   if(["M25-S02","M27-S04"].includes(id)&&lang==="fr")await page.screenshot({path:path.join(artifacts,id+"-fr-"+width+".png"),fullPage:true});
+   if(["M25-S02","M27-S04"].includes(id)&&lang==="fr")await page.screenshot({path:path.join(artifacts,screenEvidenceName(id+"-fr-"+width+".png")),fullPage:true});
   }
   denied=true;await page.evaluate(()=>window.__screen("M25-S02"));await page.getByRole("heading",{name:lang==="fr"?"Votre rôle n’a pas accès":"Your role does not have access",exact:true}).waitFor();assert.equal(await page.locator('form input').count(),0);assertions++;
   await page.evaluate(()=>window.__screen("M27-S04"));await page.getByRole("heading",{name:lang==="fr"?"Accès indisponible":"Access not available",exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:"AUTHORIZE_RELEASE",exact:true}).count(),0);assertions++;

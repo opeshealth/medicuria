@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // M05 clinical notes and diagnoses - NAVIGATION browser evidence (worker w5). SYNTHETIC DATA ONLY.
 // Drives system Chrome through the deploy/synthetic e2e stack: shell group -> module -> screen clicks, deep link, refresh,
 // Back/Forward, single active item and breadcrumb, M04 -> M05 journey with persisted readback, next-task hand-off, unsaved-change
@@ -39,7 +40,7 @@ async function step(lang, id, page, fn) {
   catch (e) { record(lang, id, e instanceof Blocked ? "BLOCKED" : "FAIL", String(e.message).slice(0, 300), { network }); }
   finally {
     page?.off("response", onResp);
-    if (page && !page.isClosed()) await page.screenshot({ path: path.join(OUT, `${lang}-${id}.png`), fullPage: true }).catch(() => {});
+    if (page && !page.isClosed()) await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lang}-${id}.png`)), fullPage: true }).catch(() => {});
   }
 }
 const awaitResponse = (page, match) => { const p = page.waitForResponse(match, { timeout: 20000 }); p.catch(() => {}); return p; };
@@ -349,7 +350,7 @@ async function keyboardMobile(browser, lang) {
     const details = taskNav(page, lang);
     await details.getByRole("link", { name: M05.screens[2][lang], exact: true }).click();
     await assertActive(page, "M05-S03", lang);
-    await page.screenshot({ path: path.join(OUT, `${lang}-mobile-M05-S03.png`), fullPage: true });
+    await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lang}-mobile-M05-S03.png`)), fullPage: true });
     return "375px: 5/5 screens without horizontal scroll; skip link, drawer Escape focus return, task selection";
   } finally { await ctx.close(); }
 }

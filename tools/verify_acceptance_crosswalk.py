@@ -35,15 +35,15 @@ def check_spec_pair(extracted, tracked, prefix):
 
 def audit():
     errors=[]
-    module_ids=[m["id"] for m in read("registers/canonical-modules.json")["module_register"]]
-    if len(module_ids)!=40:
+    stems={m["id"]:m["fileStem"] for m in read("registers/canonical-modules.json")["module_register"]}
+    if len(stems)!=40:
         errors.append("canonical module inventory not 40")
-    for mid in module_ids:
-        spec=read(f"registers/acceptance/specifications/{mid}.json")
-        ledger=read(f"registers/acceptance/modules/{mid}.json")
+    for mid, stem in stems.items():
+        spec=read(f"registers/acceptance/specifications/{stem}.json")
+        ledger=read(f"registers/acceptance/modules/{stem}.json")
         errors.extend(check_spec_pair(spec["requirements"],ledger["requirements"],mid))
         cross=ledger.get("extractedSpecCrosswalk",{})
-        if cross.get("specification")!=f"registers/acceptance/specifications/{mid}.json" or cross.get("extractedItems")!=len(spec["requirements"]):
+        if cross.get("specification")!=f"registers/acceptance/specifications/{stem}.json" or cross.get("extractedItems")!=len(spec["requirements"]):
             errors.append(f"{mid}: missing or stale crosswalk summary")
         if ledger.get("engineeringAccepted") and (not ledger.get("coverageComplete") or ledger.get("missingFullSpecExtraction")):
             errors.append(f"{mid}: cannot accept before full-spec review")
@@ -56,7 +56,7 @@ def audit():
     status=read("registers/acceptance/status.json")
     if status.get("totalTrackedAcceptanceItems")!=sum(m["trackedRequirements"] for m in status["modules"])+len(p["requirements"])+12:
         errors.append("Total accounting does not reconcile with 40 modules, 72 platform items and 12 shared screens")
-    return errors,{"modules":len(module_ids),"extractedModuleItems":sum(len(read(f"registers/acceptance/specifications/{mid}.json")["requirements"]) for mid in module_ids),"platformItems":len(allitems),"trackedAll":status.get("totalTrackedAcceptanceItems"),"releaseAuthorized":False}
+    return errors,{"modules":len(stems),"extractedModuleItems":sum(len(read(f"registers/acceptance/specifications/{stem}.json")["requirements"]) for stem in stems.values()),"platformItems":len(allitems),"trackedAll":status.get("totalTrackedAcceptanceItems"),"releaseAuthorized":False}
 
 def self_test():
     src={"id":"M01-TEST","kind":"screen_fields","description":"required","source":{"path":"spec.md","line":10,"verbatim":"source"}}

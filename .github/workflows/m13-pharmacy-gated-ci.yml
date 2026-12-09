@@ -18,7 +18,7 @@ on:
       - 'apps/web/app/api/pharmacy/**'
       - 'apps/web/lib/service-token-exchange.*'
       - 'tests/service_token_exchange.test.mjs'
-      - 'registers/acceptance/modules/M13.json'
+      - 'registers/acceptance/modules/pharmacy-dispensing.json'
       - '.github/workflows/m13-pharmacy-gated-ci.yml'
   push:
     branches:

@@ -20,7 +20,7 @@ on:
       - 'apps/web/lib/medication/**'
       - 'apps/web/app/api/medication/**'
       - 'apps/web/app/workforce/clinical/**'
-      - 'registers/acceptance/modules/M08.json'
+      - 'registers/acceptance/modules/medication-prescribing.json'
       - '.github/workflows/m08-medication-ci.yml'
   push:
     branches: [main]
@@ -43,7 +43,7 @@ on:
       - 'apps/web/lib/medication/**'
       - 'apps/web/app/api/medication/**'
       - 'apps/web/app/workforce/clinical/**'
-      - 'registers/acceptance/modules/M08.json'
+      - 'registers/acceptance/modules/medication-prescribing.json'
       - '.github/workflows/m08-medication-ci.yml'
 permissions:
   contents: read
