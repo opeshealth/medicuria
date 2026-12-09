@@ -13,10 +13,7 @@
 
 /* Primary emergency intake CTA: navy primary, top right of the header. */
 
-/* Urgent tiles: 220px minimum, at most 4 across, 2 on tablet, 1 on phone. */
-.strip>ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
-.strip>ul>li{min-height:112px}
-.strip>ul *{word-break:normal;overflow-wrap:normal;hyphens:none}
+/* Urgent tiles: the kit's compact tiles and wrapping grid (kit.module.css .tiles), no local size override. */
 
 /* Status badge never squeezed. */
 .pill{display:inline-flex;white-space:nowrap}

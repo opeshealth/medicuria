@@ -40,8 +40,9 @@ test("shared shell and dashboard styles retain the v2.2 baseline",()=>{
  // Kit sizes come from the tokens; the token values are the baseline.
  assert.match(kit,/\.panel\{[^}]*padding:var\(--card-padding\)/);
  assert.equal(cssToken("card-padding"),"16px");
- assert.match(kit,/\.tileValue\{[^}]*font-size:var\(--type-page-title\)/);
- assert.match(kit,/\.tileValue\{font-size:var\(--type-page-title-mobile\)/);
+ // Tiles are compact on every dashboard: the figure uses the section-title size, with no fixed tile height.
+ assert.match(kit,/\.tileValue\{[^}]*font-size:var\(--type-section-title\)/);
+ assert.doesNotMatch(kit,/\.tile\{[^}]*min-height/);
  assert.equal(cssToken("type-page-title"),"1.75rem");assert.equal(cssToken("type-page-title-mobile"),"1.5rem");
  assert.doesNotMatch(kit,/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
  assert.match(home,/\.workspace\{[^}]*font-size:var\(--type-body\)/);assert.equal(cssToken("type-body"),"1rem");

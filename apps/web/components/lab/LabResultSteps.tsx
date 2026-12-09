@@ -160,7 +160,7 @@ export function Critical(){
   {key:"due",label:t.due,render:r=><>{when(r.dueAt)} {late(r)&&<Badge tone="urgent">{t.overdue}</Badge>}</>},
   {key:"attempts",label:t.attempts,numeric:true,render:r=>s(r.attempts)||"0"},
   {key:"escalated",label:t.escalated,render:r=>r.escalatedAt?when(r.escalatedAt):t.notEscalated},
-  {key:"action",label:t.action,render:r=><button type="button" className={css.secondary} onClick={()=>setOpenId(s(r.notificationId))}><PhoneCall aria-hidden="true"/>{t.open}</button>},
+  {key:"action",label:t.action,render:r=><button type="button" className="button-open" onClick={()=>setOpenId(s(r.notificationId))}><PhoneCall aria-hidden="true"/>{t.open}</button>},
  ];
  return <Panel title={t.critical} tone={all.length?"urgent":undefined} description={t.notify}
   action={<button type="button" className={css.secondary} disabled={busy||!all.some(late)} onClick={()=>void sweep()}><BellRing aria-hidden="true"/>{t.sweep}</button>}>

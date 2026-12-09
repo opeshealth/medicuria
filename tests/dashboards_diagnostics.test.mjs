@@ -261,7 +261,7 @@ test("styles use shared tokens only: no hex colours, shadows or gradients; UI/UX
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/diagnostics.module.css"),"utf8");
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b/);assert.doesNotMatch(css,/shadow|gradient/i);
  for(const m of css.matchAll(/font-size:\s*([\d.]+)(px|rem)/g))assert.ok(Number(m[1])*(m[2]==="rem"?16:1)>=12,"UI/UX v1.1 s6: no text under 12px, "+m[0]);
- assert.match(css,/@media\(max-width:600px\)/);assert.match(css,/repeat\(auto-fill,minmax\(min\(100%,300px\),1fr\)\)/);
+ assert.match(css,/@media\(max-width:600px\)/);assert.match(css,/repeat\(auto-fill,minmax\(min\(100%,calc\(var\(--space-9\) \* 3\)\),1fr\)\)/);
  assert.match(css,/:focus-visible\{outline:2px solid var\(--focus\)/);
  const src=readFileSync(path.join(root,"apps/web/lib/dashboards/diagnostics.mjs"),"utf8")+readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),"utf8");
  assert.doesNotMatch(src,/XAF|FCFA|Yaound|Douala|\+237|withinDays=\d|expiry_warning_days/,"no hospital value hardcoded");

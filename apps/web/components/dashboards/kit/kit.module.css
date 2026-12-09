@@ -9,7 +9,7 @@
 @media(min-width:1200px){.grid>[data-span="4"]{grid-column:span 4}.grid>[data-span="3"]{grid-column:span 3}.grid>[data-span="8"]{grid-column:span 8}}
 /* Phones: one column. Twelve tracks with their gaps need 264px before any content, which pushes a 320px page sideways. */
 @media(max-width:767px){.grid{grid-template-columns:minmax(0,1fr);gap:var(--space-4)}.grid>*{grid-column:1/-1}}
-.tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--space-4);min-width:0}
+.tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(var(--space-9) * 3)),1fr));gap:var(--card-gap);min-width:0}
 /* CSS-11: one tile per row on phones; two from 600 px (small tablets) to 767 px. */
 @media(max-width:767px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}}
 @media(max-width:599px){.tiles{grid-template-columns:minmax(0,1fr)}}
@@ -28,20 +28,22 @@
 .action svg{width:var(--icon-md);height:var(--icon-md);fill:none;margin:0;color:inherit}
 .action:focus-visible,.tile a:focus-visible,.table a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-/* Figure tile: quiet label, one large figure, optional status words. */
-.tile{position:relative;display:flex;flex-direction:column;gap:var(--space-1);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-padding);min-height:112px;min-width:0}
-.tileLabel{display:flex;gap:var(--space-2);align-items:flex-start;margin:0;font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;color:var(--muted);overflow-wrap:normal;hyphens:auto;-webkit-hyphens:auto}
-.tileLabel svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
-.tileValue{margin:0;font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:break-word}
-.tileHint{margin:0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
-.tile a{display:inline-flex;align-items:center;align-self:flex-start;gap:var(--space-2);min-height:var(--control-height);max-width:100%;margin-top:auto;padding:var(--space-2) 0;font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;color:var(--link);overflow-wrap:anywhere;border-radius:var(--radius-tag)}
-.tile a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none;color:inherit}
+/* Figure tile (one size on every dashboard): compact, no fixed height. The label with its icon takes the first row;
+   figure, status badge and link share the next row and wrap; a hint, meter or state takes a full row. */
+.tile{position:relative;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-padding-compact);min-width:0}
+.tileLabel{display:flex;flex:1 1 100%;gap:var(--space-2);align-items:flex-start;min-width:0;margin:0;font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;color:var(--muted);overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+.tileLabel svg{width:var(--icon-sm);height:var(--icon-sm);flex-shrink:0;fill:none;margin-top:calc((var(--lh-helper) - var(--icon-sm)) / 2)}
+.tileValue{margin:0;min-width:0;font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+.tileHint{flex:1 1 100%;margin:0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.tile>.meter,.tile>.state{flex:1 1 100%}
+.tile>span{align-self:center}
+.tile a{display:inline-flex;align-items:center;align-self:center;gap:var(--space-2);min-height:var(--control-height);max-width:100%;margin-inline-start:auto;padding:0;font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;color:var(--link);overflow-wrap:anywhere;border-radius:var(--radius-tag)}
+.tile a svg{width:var(--icon-sm);height:var(--icon-sm);flex-shrink:0;fill:none;color:inherit}
 .tile a:hover{text-decoration-thickness:2px}
 .tile[data-tone="urgent"]{border-color:var(--danger);background:var(--danger-bg)}
 .tile[data-tone="urgent"] .tileValue{color:var(--danger)}
 .tile[data-tone="warning"]{border-color:var(--warning);background:var(--warning-bg)}
 .tile .state{padding:0;border:0;background:none;min-height:0}
-@media(max-width:767px){.tileValue{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 
 /* Badge: a status word on a tinted background. The word carries the meaning; the colour supports it. */
 .badge{display:inline-flex;align-items:center;align-self:flex-start;gap:var(--space-1);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;border:1px solid var(--neutral-border);border-radius:var(--radius-tag);padding:0 var(--space-2);min-height:var(--badge-height);color:var(--neutral-fg);background:var(--neutral-bg);white-space:normal;overflow-wrap:anywhere;text-align:start}
@@ -52,27 +54,36 @@
 .badge[data-tone="info"]{color:var(--info);background:var(--info-bg);border-color:var(--info-border)}
 
 /* Worklist table */
-.tableWrap{overflow-x:auto;min-width:0;max-width:100%;border:1px solid var(--border);border-radius:var(--radius-card);overscroll-behavior-x:contain}
+/* Each row is its own bordered strip with a small gap to the next (rows never share a border); the header sits above them unboxed. */
+.tableWrap{overflow-x:auto;min-width:0;max-width:100%;overscroll-behavior-x:contain}
 .tableWrap:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.table{width:100%;border-collapse:collapse;font-size:var(--type-helper);line-height:var(--lh-helper)}
+.table{width:100%;border-collapse:separate;border-spacing:0 var(--space-2);margin-block:calc(var(--space-2) * -1);font-size:var(--type-helper);line-height:var(--lh-helper)}
 .table caption{position:absolute;width:1px;height:1px;overflow:clip;clip-path:inset(50%);white-space:nowrap}
-.table th,.table td{text-align:start;padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--border);overflow-wrap:normal;word-break:normal;vertical-align:middle}
+.table th,.table td{text-align:start;padding:var(--space-2) var(--space-4);overflow-wrap:normal;word-break:normal;vertical-align:middle}
 .table th{background:var(--surface-subtle);color:var(--muted);font-weight:600;white-space:normal;height:var(--table-head-height);padding-block:0}
-.table td{height:var(--table-row-height)}
+.table td{height:var(--table-row-height);background:var(--surface);border-block:1px solid var(--border)}
+.table td:first-child{border-inline-start:1px solid var(--border);border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
+.table td:last-child{border-inline-end:1px solid var(--border);border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
+.table th:first-child{border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
+.table th:last-child{border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
 .table[data-clinical] td{height:var(--table-row-clinical);font-size:var(--type-body);line-height:var(--lh-body);font-weight:500}
 .table tbody tr:hover td{background:var(--surface-hover)}
-.table tbody tr:last-child td{border-bottom:0}
-.table tr[data-tone="urgent"] td{background:var(--danger-bg)}
-.table tr[data-tone="warning"] td{background:var(--warning-bg)}
+.table tr[data-tone="urgent"] td{background:var(--danger-bg);border-color:var(--danger-border)}
+.table tr[data-tone="warning"] td{background:var(--warning-bg);border-color:var(--warning-border)}
 .table td[data-numeric],.table th[data-numeric]{text-align:end;font-variant-numeric:tabular-nums}
 :where(.table) a{color:var(--link);font-weight:600;text-underline-offset:3px}
 .table td :is(a,button){display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);white-space:nowrap}
 /* Narrow container: each row becomes a labelled block, so no column is cut off. */
 @container (max-width:520px){
- .tableWrap[data-stack]{border:0;overflow:visible}
+ .tableWrap[data-stack]{overflow:visible}
+ .tableWrap[data-stack] .table{display:block;border-spacing:0;margin-block:0}
+ .tableWrap[data-stack] .table tbody{display:grid;gap:var(--space-2)}
  .tableWrap[data-stack] .table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:clip}
- .tableWrap[data-stack] .table tr{display:block;border:1px solid var(--border);border-radius:var(--radius-card);margin-bottom:var(--space-2);background:var(--surface);padding:var(--space-1) 0}
- .tableWrap[data-stack] .table td{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:var(--space-3);border:0;height:auto;padding:var(--space-1) var(--space-3)}
+ .tableWrap[data-stack] .table tr{display:block;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);padding:var(--space-1) 0}
+ .tableWrap[data-stack] .table tr[data-tone="urgent"]{border-color:var(--danger-border);background:var(--danger-bg)}
+ .tableWrap[data-stack] .table tr[data-tone="warning"]{border-color:var(--warning-border);background:var(--warning-bg)}
+ .tableWrap[data-stack] .table td{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:var(--space-3);border:0;border-radius:0;background:none;height:auto;padding:var(--space-1) var(--space-3);overflow-wrap:anywhere}
+ .tableWrap[data-stack] .table td :is(a,button){white-space:normal}
  .tableWrap[data-stack] .table td::before{content:attr(data-label);font-weight:600;color:var(--muted)}
  .tableWrap[data-stack] .table td[data-numeric]{text-align:start}
 }

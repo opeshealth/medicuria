@@ -226,7 +226,7 @@ function MessagesDesk(s:Shared){
   {key:"team",label:t.team,render:r=>stateLabel(r.team_code,lang)},
   {key:"last",label:t.lastMessage,render:r=>when(r.last_message_at)},
   {key:"status",label:t.status,render:r=><Badge tone={r.status==="OPEN"?"info":undefined}>{stateLabel(r.status,lang)}</Badge>},
-  {key:"open",label:t.action,render:r=><button type="button" aria-pressed={open?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)+", "+r.subject_line} onClick={()=>{setBody("");setError("");intent.done();void load(r.id);}}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={open?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)+", "+r.subject_line} onClick={()=>{setBody("");setError("");intent.done();void load(r.id);}}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const send=async()=>{
   if(!open)return;
@@ -314,7 +314,7 @@ function BookingsDesk(s:Shared){
   {key:"window",label:t.window,render:r=>when(r.window_start)+" – "+when(r.window_end)},
   {key:"status",label:t.status,render:r=><Badge tone={tone(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"received",label:t.received,render:r=>when(r.created_at)},
-  {key:"open",label:t.action,render:r=><button type="button" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const after=async(ok:string|null)=>{if(ok){confirmIntent.done();declineIntent.done();setSelected(null);await list.reload(true);}};
  const confirm=async()=>{
@@ -394,7 +394,7 @@ function ReleasesDesk(s:Shared){
   {key:"resource",label:t.resource,render:r=>r.resource_ref},
   {key:"status",label:t.status,render:r=><Badge tone={tone(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"requested",label:t.requested,render:r=>when(r.created_at)},
-  {key:"open",label:t.action,render:r=><button type="button" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const after=async(ok:string|null)=>{if(ok){approveIntent.done();withdrawIntent.done();setSelected(null);await list.reload(true);}};
  const approve=async()=>{
@@ -460,7 +460,7 @@ function CorrectionsDesk(s:Shared){
   {key:"item",label:t.item,render:r=>r.target_ref},
   {key:"status",label:t.status,render:r=><Badge tone={tone(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"received",label:t.received,render:r=>when(r.created_at)},
-  {key:"open",label:t.action,render:r=><button type="button" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const ask=(accept:boolean)=>{if(!CODE.test(toCode(outcome))){setError(t.needReason);return;}setError("");setPending(accept);};
  const resolve=async()=>{
@@ -533,7 +533,7 @@ function AccountsDesk(s:Shared){
   {key:"patient",label:t.patient,render:r=><strong>{name(r.subject_ref)}</strong>},
   {key:"status",label:t.status,render:r=><Badge tone={accountTone(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"opened",label:t.opened,render:r=>when(r.created_at)},
-  {key:"open",label:t.action,render:r=><button type="button" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
+  {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.open+": "+name(r.subject_ref)} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const after=async(ok:string|null)=>{if(ok){stepIntent.done();setAsk(null);await list.reload(true);}};
  const invite=async()=>{

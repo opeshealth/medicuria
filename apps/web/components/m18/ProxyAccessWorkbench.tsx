@@ -163,7 +163,7 @@ export function ProxyAccessWorkbench(){
   {key:"relationship",label:t.relationship,render:r=>stateLabel(r.relationship_code,lang)},
   {key:"scopes",label:t.scopes,render:r=>r.scopes.map(x=>stateLabel(x,lang)).join(", ")||"—"},
   {key:"expires",label:t.expires,render:r=>showTime(r.expires_at)},
-  {key:"open",label:t.open,render:r=><button type="button" aria-pressed={selected?.id===r.id} aria-label={t.select+": "+name(r.subject_ref)} onClick={()=>{setSelected(r);setForm(f=>({...f,verifyRef:"",reason:""}));}}><Eye aria-hidden="true"/>{t.select}</button>},
+  {key:"open",label:t.open,render:r=><button type="button" className="button-open" aria-pressed={selected?.id===r.id} aria-label={t.select+": "+name(r.subject_ref)} onClick={()=>{setSelected(r);setForm(f=>({...f,verifyRef:"",reason:""}));}}><Eye aria-hidden="true"/>{t.select}</button>},
  ];
  return <div className={styles.workbench} lang={lang} data-screen-id="M18-S07">
   <div className={styles.head}>

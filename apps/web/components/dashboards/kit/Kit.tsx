@@ -24,7 +24,8 @@ export function Panel({title,description,icon:I,action,tone,span=12,headingLevel
  </section>;
 }
 
-export type ButtonVariant="primary"|"secondary"|"quiet"|"danger";
+/** "open" is the row action that opens a list item: the sidebar colour with white text (globals.css .button-open). */
+export type ButtonVariant="primary"|"secondary"|"quiet"|"danger"|"open";
 /**
  * The one button of the app (UI_RULES 4.4): primary is filled (one per view), secondary outlined, quiet text only, danger filled red.
  * Same height everywhere, one icon on the left. With href it renders a link that looks the same.
@@ -43,7 +44,7 @@ export function PanelAction({href,onClick,icon:I,children}:{href?:string;onClick
  return href?<Link className={styles.action} href={href}>{body}</Link>:<button type="button" className={styles.action} onClick={onClick}>{body}</button>;
 }
 
-/** Wrap StatTiles in TileList so they form a list with a responsive grid. */
+/** Wrap StatTiles in TileList so they form a list with one responsive, wrapping grid of compact tiles (same size on every dashboard). */
 export function TileList({children,label}:{children:ReactNode;label?:string}){
  return <ul className={styles.tiles} aria-label={label}>{children}</ul>;
 }

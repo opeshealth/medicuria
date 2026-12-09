@@ -1,11 +1,11 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {Activity,Ambulance,ArrowRight,BarChart3,BellRing,BookOpenCheck,ChevronsDownUp,ChevronsUpDown,Cpu,Download,FileSignature,Globe2,Lock,ShieldAlert,Snowflake,UserCheck,UtensilsCrossed,WifiOff} from "lucide-react";
+import {Activity,Ambulance,ArrowRight,BarChart3,BellRing,BookOpenCheck,ChevronsDownUp,ChevronsUpDown,Cpu,Download,FileSignature,FolderOpen,Globe2,Lock,ShieldAlert,Snowflake,UserCheck,UtensilsCrossed,WifiOff} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../lib/app-shell/catalog.json";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
-import {Badge,DashboardGrid,Panel,PanelAction,PriorityList,StateMessage,WorklistTable,type Column,type PriorityItem,type StateProps} from "../dashboards/kit/Kit";
+import {Badge,Button,DashboardGrid,Panel,PanelAction,PriorityList,StateMessage,WorklistTable,type Column,type PriorityItem,type StateProps} from "../dashboards/kit/Kit";
 import {TabList,TabPanel,type TabItem} from "../dashboards/kit/Controls";
 import {HomeFailed,HomeSkeleton} from "./RoleDashboard";
 import styles from "./fallback-role-widgets.module.css";
@@ -299,7 +299,7 @@ export function FallbackRoleWidgets({workArea,state,lang,refreshKey=0}:{workArea
   ...(config.mode==="transport"?[{key:"route",label:t.route,render:(r:Row)=>{const f=fieldsOf(r),from=str(f.origin??r.origin??f.pickupWard),to=str(f.destination??r.destination??f.dropoffWard);return from!=="—"?`${from} → ${to}`:"—";}}]:[]),
   {key:"status",label:t.status,render:r=>{const s=statusOf(r).toUpperCase();return <Badge tone={isUrgentRow(r)?"urgent":DONE.test(s)?"good":"info"}>{codeLabel(statusOf(r),lang)}{r.stale===true?" · "+t.stale:""}</Badge>;}},
   {key:"when",label:t.updated,render:r=>formatWhen(whenOf(r),lang)},
-  {key:"open",label:t.open,render:r=><PanelAction href={rowTargetHref(config,r)}>{t.open}<ArrowRight aria-hidden="true"/></PanelAction>},
+  {key:"open",label:t.open,render:r=><Button variant="open" icon={FolderOpen} href={rowTargetHref(config,r)}>{t.open}</Button>},
  ];
 
  // Secondary lists: each is one short list beside the main worklist, shown only when it could be read or failed (never when not permitted).

@@ -10,9 +10,12 @@
 .urgent[data-count="0"] h2{display:none}
 .urgent h2{display:flex;gap:10px;align-items:center;margin:0 0 10px;font-size:1.0625rem;line-height:1.4;font-weight:700;color:var(--danger)}
 .urgent h2 svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
-.urgent ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 12px}
-.urgent li a,.urgent li>span{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 16px;border:1px solid var(--danger);border-radius:var(--radius);background:var(--surface);color:var(--danger);font-size:.9375rem;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
-.urgent li a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
+/* Same card size and wrapping grid as the kit tiles (kit.module.css .tiles). */
+.urgent ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(var(--space-9) * 3)),1fr));gap:var(--card-gap);min-width:0}
+.urgent li{min-width:0}
+.urgent li a,.urgent li>span{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--card-padding-compact);border:1px solid var(--danger);border-radius:var(--radius-card);background:var(--surface);color:var(--danger);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;text-decoration:none;overflow-wrap:break-word;min-width:0}
+.urgent li a>span{min-width:0}
+.urgent li a svg{width:var(--icon-sm);height:var(--icon-sm);flex-shrink:0;fill:none}
 .urgent li a:hover{background:var(--surface-hover);text-decoration:underline}
 .urgent li a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .urgent .quiet{color:var(--danger)}

@@ -238,7 +238,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
        {key:"pkg",label:t.pkg,render:r=>packageName(r.package_code,lang)},
        {key:"status",label:t.status,render:r=><Badge tone={r.status==="TREATMENT_FOLLOWUP"?"info":undefined}>{statusLabel(r.status,lang)}</Badge>},
        {key:"due",label:t.nextDue,render:r=><>{r.next_followup_due??"—"}{r.followups_due>0&&<Badge tone="warning">{t.dueOnly}: {r.followups_due}</Badge>}</>},
-       {key:"open",label:t.select,render:r=><Link className={secondary} href={screenPath("M17-S03")} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(r.id);}}><FolderOpen aria-hidden="true"/>{t.select}</Link>},
+       {key:"open",label:t.select,render:r=><Link className="button-open" href={screenPath("M17-S03")} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(r.id);}}><FolderOpen aria-hidden="true"/>{t.select}</Link>},
       ]}/>
     </TabPanel>
    </Panel>

@@ -205,7 +205,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
      <td>{name(row.status)}{row.overdue?<strong> · {t.overdue}</strong>:null}</td>
      <td>{route==="coverages"?day(row.coverage_from)+(row.coverage_to?" – "+day(row.coverage_to):""):money(row.total_minor??row.estimate_minor,row.currency)}</td>
      <td>{row.created_at?showTime(String(row.created_at),{seconds:true}):"—"}</td>
-     <td><button type="button" className={actions.secondary} aria-haspopup="dialog" onClick={()=>{setSelectedId(row.id);setFindings([]);}}><FolderOpen size={18} aria-hidden="true"/>{t.open}</button></td></tr>)}</tbody>
+     <td><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>{setSelectedId(row.id);setFindings([]);}}><FolderOpen size={18} aria-hidden="true"/>{t.open}</button></td></tr>)}</tbody>
    </table></div>}
   </div>}
   {usable&&<div className={styles.panel}>

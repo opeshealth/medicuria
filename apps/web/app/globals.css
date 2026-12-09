@@ -124,6 +124,43 @@ button{min-height:var(--control-height);padding:0 var(--space-4);border-radius:v
 .button-quiet:hover:not(:disabled){background:var(--surface-hover);border-color:transparent}
 .button-danger{background:var(--danger);color:var(--on-danger);border-color:var(--danger)}
 .button-danger:hover:not(:disabled){background:var(--danger-hover);border-color:var(--danger-hover);color:var(--on-danger)}
+/* "Open" on a list row: the sidebar colour with its white text (12.6:1 light, 16:1 dark; hover 9.9:1; pressed 5.6:1). Flat, one icon.
+   Doubled class so a list's own link colour (.table a, .row a) never turns the text back to link blue. */
+:is(a,button).button-open.button-open{min-block-size:var(--control-height);max-inline-size:100%;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-2) var(--space-4);border:1px solid var(--sidebar-bg);border-radius:var(--radius-control);background:var(--sidebar-bg);color:var(--sidebar-fg);font:inherit;font-weight:600;line-height:var(--lh-helper);text-decoration:none;white-space:nowrap;cursor:pointer}
+:is(a,button).button-open.button-open:hover:not(:disabled){background:var(--nav-hover);border-color:var(--nav-hover);color:var(--sidebar-fg)}
+:is(a,button).button-open.button-open[aria-pressed="true"]{background:var(--nav-selected);border-color:var(--nav-selected-fg);color:var(--nav-selected-fg)}
+:is(a,button).button-open.button-open:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+:is(a,button).button-open.button-open svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
+button.button-open.button-open:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
+@media(forced-colors:active){:is(a,button).button-open.button-open{border-color:ButtonText}}
+/* Row lists (patients, visits, appointments): each row is its own bordered strip with a small gap to the next, never a shared
+   border. Below 768 each row becomes a labelled card (td[data-label]), so a list never scrolls sideways at 320. */
+.list-rows-wrap{min-inline-size:0;max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+table.list-rows{inline-size:100%;min-inline-size:0;border-collapse:separate;border-spacing:0 var(--space-2);margin-block:calc(var(--space-2) * -1);font-size:var(--type-body);line-height:var(--lh-body);text-align:start}
+table.list-rows th{padding:var(--space-2) var(--space-3);background:none;border:0;color:var(--muted);font-size:var(--type-label);line-height:var(--lh-helper);font-weight:600;text-align:start;vertical-align:bottom}
+table.list-rows td{padding:var(--space-2) var(--space-3);background:var(--surface);border:0;border-block:1px solid var(--border);text-align:start;vertical-align:middle;overflow-wrap:anywhere}
+table.list-rows td:first-child{border-inline-start:1px solid var(--border);border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
+table.list-rows td:last-child{border-inline-end:1px solid var(--border);border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
+table.list-rows tbody tr:hover td{background:var(--surface-hover)}
+table.list-rows tr[data-handed="true"] td{background:var(--selected-bg);border-color:var(--selected-fg)}
+table.list-rows :is(td,th)[data-time]{font-variant-numeric:tabular-nums;white-space:nowrap}
+table.list-rows td[data-primary]{font-weight:600}
+table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
+@media(max-width:767px){
+ table.list-rows,table.list-rows tbody,table.list-rows tr,table.list-rows td{display:block}
+ table.list-rows{margin-block:0}
+ table.list-rows thead{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:clip;white-space:nowrap}
+ table.list-rows tbody{display:grid;gap:var(--space-2)}
+ table.list-rows tr{border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);padding:var(--space-2) 0}
+ table.list-rows tr[data-handed="true"]{background:var(--selected-bg);border-color:var(--selected-fg)}
+ table.list-rows td,table.list-rows td:first-child,table.list-rows td:last-child{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:var(--space-3);align-items:center;border:0;border-radius:0;background:none;padding:var(--space-1) var(--space-3)}
+ table.list-rows tbody tr:hover td,table.list-rows tr[data-handed="true"] td{background:none}
+ table.list-rows td::before{content:attr(data-label);font-size:var(--type-label);font-weight:600;color:var(--muted)}
+ table.list-rows td:not([data-label]){grid-template-columns:minmax(0,1fr)}
+ table.list-rows td:not([data-label])::before{content:none}
+ table.list-rows td[data-time],table.list-rows td[data-action]{inline-size:auto;white-space:normal}
+ table.list-rows td[data-action] :is(a,button){min-block-size:var(--control-height-touch)}
+}
 button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="true"],.button-secondary[aria-disabled="true"],.button-danger[aria-disabled="true"]{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
 .button-quiet:disabled{background:none;border-color:transparent}
 .button svg,.button-primary svg,.button-secondary svg,.button-quiet svg,.button-danger svg,button svg{width:var(--icon-md);height:var(--icon-md);flex:none}

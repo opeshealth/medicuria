@@ -76,8 +76,8 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
  };
  const clear=()=>{generation.current++;setQuery("");setDob("");setRows(null);setInputError("");setTruncated(false);setBusy(false);setState(null);};
  const who=(p:FoundPatient)=>p.name??recordNumber(p.patientId);
- const onward=(p:FoundPatient,screen:string,label:string,icon:ReactNode)=>
-  <Link className={s.secondary} href={screenPath(screen)} onClick={()=>setPatientHandoff(p.patientId)} aria-label={label+": "+who(p)}>{icon}{label}</Link>;
+ const onward=(p:FoundPatient,screen:string,label:string,icon:ReactNode,className:string=s.secondary)=>
+  <Link className={className} href={screenPath(screen)} onClick={()=>setPatientHandoff(p.patientId)} aria-label={label+": "+who(p)}>{icon}{label}</Link>;
  const columns:Column<FoundPatient>[]=[
   {key:"name",label:t.name,render:p=><strong className={s.name}>{p.name??t.unknownName}</strong>},
   {key:"age",label:t.age,render:p=>p.age===null?"—":p.age+" "+t.years},
@@ -86,8 +86,8 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   {key:"record",label:t.record,render:p=><span className={s.mono}>{recordNumber(p.patientId)}</span>},
   {key:"identity",label:t.identity,render:p=><Badge tone={tone(p.identityStatus)}>{stateLabel(p.identityStatus,lang)}</Badge>},
   {key:"actions",label:t.actions,render:p=><span className={s.actions}>{onPick
-   ?<button type="button" className={s.secondary} onClick={()=>onPick(p)} aria-label={t.select+": "+who(p)}><Check size={20} aria-hidden="true"/>{t.select}</button>
-   :<>{onward(p,"M01-S03",t.open,<FolderOpen size={20} aria-hidden="true"/>)}
+   ?<button type="button" className="button-open" onClick={()=>onPick(p)} aria-label={t.select+": "+who(p)}><Check size={20} aria-hidden="true"/>{t.select}</button>
+   :<>{onward(p,"M01-S03",t.open,<FolderOpen size={20} aria-hidden="true"/>,"button-open")}
      {p.identityStatus!=="MERGED"&&onward(p,"M03-S01",t.checkIn,<UserCheck size={20} aria-hidden="true"/>)}
      {p.identityStatus!=="MERGED"&&onward(p,"M02-S02",t.book,<CalendarPlus size={20} aria-hidden="true"/>)}</>}</span>}
  ];

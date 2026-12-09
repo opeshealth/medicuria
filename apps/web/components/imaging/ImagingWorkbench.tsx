@@ -486,7 +486,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {state==="open"&&<fieldset disabled={busy} className={styles.scope}>
   {screen==="M12-S01"&&criticalResults.length>0&&<Panel title={t.criticalWaiting} description={t.resultsNote} tone="urgent"><ul className={styles.list}>{criticalResults.map(resultRow)}</ul></Panel>}
 
-  {screen==="M12-S01"&&requestTable(t.requestsList,r=><button type="button" className={secondary} onClick={()=>void open(r.requestId)}><FolderOpen {...I}/>{t.open}</button>)}
+  {screen==="M12-S01"&&requestTable(t.requestsList,r=><button type="button" className="button-open" onClick={()=>void open(r.requestId)}><FolderOpen {...I}/>{t.open}</button>)}
   {screen==="M12-S03"&&requestTable(t.scheduleList,r=><button type="button" className={secondary} disabled={!!r.cancelledAt} onClick={()=>choose(r,"book")}><CalendarPlus {...I}/>{t.schedule}</button>)}
   {screen==="M12-S04"&&requestTable(t.acquireList,r=><button type="button" className={secondary} disabled={!!r.cancelledAt} onClick={()=>choose(r,"acquire")}><CheckCheck {...I}/>{t.recordAcquisition}</button>)}
   {screen==="M12-S05"&&!settingsView&&requestTable(t.studyList,r=><button type="button" className={secondary} onClick={()=>void open(r.requestId)}><FolderOpen {...I}/>{t.openStudy}</button>)}

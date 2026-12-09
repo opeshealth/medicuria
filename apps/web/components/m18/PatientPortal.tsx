@@ -360,7 +360,7 @@ function S04({c}:{c:Ctx}){
        <span className={styles.rowTitle}>{humanize(a.serviceCode)}<Badge tone={apptTone(a.status)}>{statusWord(a.status,lang)}</Badge></span>
        {when(a)&&<span className={styles.rowMeta}>{when(a)}</span>}
       </div>
-      <button type="button" aria-pressed={sel===a.id} aria-label={t.select+": "+humanize(a.serviceCode)+(when(a)?", "+when(a):"")} onClick={()=>{if(a.id!==sel)c.guardLeave(()=>{setReason("");setReasonError("");setSel(a.id);});}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>}
+      <button type="button" className="button-open" aria-pressed={sel===a.id} aria-label={t.select+": "+humanize(a.serviceCode)+(when(a)?", "+when(a):"")} onClick={()=>{if(a.id!==sel)c.guardLeave(()=>{setReason("");setReasonError("");setSel(a.id);});}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>}
     </TabPanel>
    </>)}
   </div>

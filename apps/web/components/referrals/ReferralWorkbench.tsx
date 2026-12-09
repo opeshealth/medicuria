@@ -364,7 +364,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   {key:"deadline",label:t.deadline,render:row=><>{row.response_deadline?showTime(row.response_deadline):"—"}{overdue(row)&&<Badge tone="urgent">{t.overdue}</Badge>}</>},
   {key:"owner",label:t.owner,render:row=>stateLabel(row.owner_side,lang)},
   {key:"time",label:t.time,render:row=>showTime(row.created_at)},
-  {key:"action",label:t.action,render:row=><><button type="button" className={secondary} aria-haspopup="dialog" onClick={()=>select(row)}><FolderOpen {...I}/>{t.open}</button><RecordLink href={recordPath("referral",row.id)} label={DETAIL_TEXT[lang].openRecord}/></>}];
+  {key:"action",label:t.action,render:row=><><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>select(row)}><FolderOpen {...I}/>{t.open}</button><RecordLink href={recordPath("referral",row.id)} label={DETAIL_TEXT[lang].openRecord}/></>}];
  const stepScreen=selected?groupOf(selected.status)?.[2]??null:null;
  const section=(title:string,children:ReactNode)=><Panel title={title} headingLevel={3}>{children}</Panel>;
  return <section className={styles.root} lang={lang} data-workstation-state={state}>

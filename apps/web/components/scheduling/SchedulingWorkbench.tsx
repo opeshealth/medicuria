@@ -16,7 +16,7 @@ import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import act from "../shared-pickers/actions.module.css";
-import {FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
+import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
 import {EncounterPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -31,6 +31,14 @@ import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handof
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
+/** Badge tone for a slot, appointment or waiting-list status. The badge always shows the status word; colour only supports it. */
+function statusTone(status:string|null|undefined):"good"|"info"|"warning"|"urgent"|undefined{
+ const s=(status??"").toUpperCase();
+ if(["ARRIVED","FULFILLED","COMPLETED","OPEN"].includes(s))return "good";
+ if(["CONFIRMED","BOOKED","OFFERED"].includes(s))return "info";
+ if(["NO_SHOW","BLOCKED","CANCELLED"].includes(s))return "warning";
+ return undefined;
+}
 const SCREEN_ICONS={"M02-S01":CalendarDays,"M02-S02":CalendarPlus,"M02-S03":FileText,"M02-S04":Hourglass,"M02-S05":Boxes};
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M02-S01",en:"Appointment calendar",fr:"Calendrier des rendez-vous"},
@@ -540,11 +548,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     </div>
    </div>
    {!day?<UnreadList failure={dayFailure} reading={!dayFailure}/>:dayView==="table"?(!day.items.length?<p role="status">{t.dayEmpty}</p>:
-    <div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th>{t.openDetail}</th></tr></thead>
-     <tbody>{day.items.map(x=><tr key={x.appointmentId} data-handed={handedPatient&&x.patientRef?.toLowerCase()===handedPatient||undefined}><td>{when(x.startsAt)}</td><td>{names(x.patientRef)}</td>
-      <td>{x.resourceCode} · {kindName(x.resourceType,lang)}</td><td>{stateLabel(x.status,lang)}</td>
-      <td><Link href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:x.appointmentId});}}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></td></tr>)}</tbody></table></div>)
+    <div className="list-rows-wrap"><table className="list-rows">
+     <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th><span className="visually-hidden">{t.openDetail}</span></th></tr></thead>
+     <tbody>{day.items.map(x=><tr key={x.appointmentId} data-handed={handedPatient&&x.patientRef?.toLowerCase()===handedPatient||undefined}><td data-time="" data-label={t.time}>{when(x.startsAt)}</td><td data-primary="" data-label={t.patient}>{names(x.patientRef)}</td>
+      <td data-label={t.serviceDetail}>{x.resourceCode} · {kindName(x.resourceType,lang)}</td><td data-label={t.status}><Badge tone={statusTone(x.status)}>{stateLabel(x.status,lang)}</Badge></td>
+      <td data-action=""><Link className="button-open" href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:x.appointmentId});}}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></td></tr>)}</tbody></table></div>)
    :(()=>{
     const daySlots=slotRows.filter(s=>s.starts_at&&dayIsoOf(s.starts_at)===dayDate);
     if(!day.items.length&&!daySlots.length)return <p role="status">{t.dayEmpty}</p>;
@@ -586,22 +594,22 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    <p className={styles.muted}>{t.facilityZone}: {zone||t.zoneNotSet}. {zone&&t.facilityZoneHelp}</p>
    {statusTabs.length>2&&<TabList idPrefix="m02-status" label={t.statusTabs} tabs={statusTabs} active={activeStatus} onChange={setStatusTab}/>}
    {!rows.length?<StateMessage kind="empty" message={t.empty}/>:
-    <div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th>{t.select}</th>{table==="slots"&&<><th>{t.start}</th><th>{t.end}</th><th>{t.serviceDetail}</th></>}
+    <div className="list-rows-wrap"><table className="list-rows">
+     <thead><tr>{table==="slots"&&<><th>{t.start}</th><th>{t.end}</th><th>{t.serviceDetail}</th></>}
       {table==="appointments"&&<><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th></>}
       {table==="waitlist"&&<><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.priority}</th></>}
       {table==="resources"&&<><th>{t.resourceCode}</th><th>{t.kind}</th><th>{t.rosterRequired}</th></>}
-      <th>{t.status}</th></tr></thead>
+      <th>{t.status}</th><th><span className="visually-hidden">{t.select}</span></th></tr></thead>
      <tbody>{shownRows.map(row=><tr key={row.id} data-handed={handedPatient&&row.patient_ref?.toLowerCase()===handedPatient||undefined}>
-      <td><button type="button" className={act.secondary} aria-pressed={selected?.id===row.id}
+      {table==="slots"&&<><td data-time="" data-label={t.start}>{row.starts_at?when(row.starts_at):"—"}</td><td data-time="" data-label={t.end}>{row.ends_at?when(row.ends_at):"—"}</td><td data-label={t.serviceDetail}>{resourceName(resourceOf(row.resource_id),lang)}</td></>}
+      {table==="appointments"&&<><td data-time="" data-label={t.time}>{slotTime(row.slot_id)}</td><td data-primary="" data-label={t.patient}>{names(row.patient_ref)}</td><td data-label={t.serviceDetail}>{slotResource(row.slot_id)}</td></>}
+      {table==="waitlist"&&<><td data-primary="" data-label={t.patient}>{names(row.patient_ref)}</td><td data-label={t.serviceDetail}>{resourceName(resourceOf(row.resource_id),lang)}</td><td data-label={t.priority}>{row.priority??"—"}</td></>}
+      {table==="resources"&&<><td data-primary="" data-label={t.resourceCode}>{row.resource_code}</td><td data-label={t.kind}>{kindName(row.resource_type,lang)}</td><td data-label={t.rosterRequired}>{row.roster_required?t.yes:t.no}{row.required_qualification?" · "+row.required_qualification:""}</td></>}
+      <td data-label={t.status}><Badge tone={statusTone(row.status)}>{stateLabel(row.status,lang)}</Badge></td>
+      <td data-action=""><button type="button" className="button-open" aria-pressed={selected?.id===row.id}
        onClick={()=>{setSelected(row);setErrors({});if(table==="slots")pick("slotId",row.id);
         if(table==="resources")pick("resourceId",row.id);else if(row.resource_id)pick("resourceId",row.resource_id);}}>
        <ChevronRight aria-hidden="true"/>{t.select}</button></td>
-      {table==="slots"&&<><td>{row.starts_at?when(row.starts_at):"—"}</td><td>{row.ends_at?when(row.ends_at):"—"}</td><td>{resourceName(resourceOf(row.resource_id),lang)}</td></>}
-      {table==="appointments"&&<><td>{slotTime(row.slot_id)}</td><td>{names(row.patient_ref)}</td><td>{slotResource(row.slot_id)}</td></>}
-      {table==="waitlist"&&<><td>{names(row.patient_ref)}</td><td>{resourceName(resourceOf(row.resource_id),lang)}</td><td>{row.priority??"—"}</td></>}
-      {table==="resources"&&<><td>{row.resource_code}</td><td>{kindName(row.resource_type,lang)}</td><td>{row.roster_required?t.yes:t.no}{row.required_qualification?" · "+row.required_qualification:""}</td></>}
-      <td>{stateLabel(row.status,lang)}</td>
      </tr>)}</tbody></table></div>}
    {resources.failure&&<UnreadList failure={resources.failure} reading={false}/>}
    {cursor&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={locked}
@@ -758,11 +766,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <SlotSelect label={t.moveSlot} lang={lang} resource={moveResource} value={form.offeredSlotId} onChange={change("offeredSlotId")} when={when} version={version}/>
     </FormSection></div>
     {!appointments.some(x=>["REQUESTED","CONFIRMED"].includes(x.status))?<p role="status">{t.moveEmpty}</p>:
-     <div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th>{t.moveHere}</th></tr></thead>
+     <div className="list-rows-wrap"><table className="list-rows">
+     <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th><span className="visually-hidden">{t.moveHere}</span></th></tr></thead>
      <tbody>{appointments.filter(x=>["REQUESTED","CONFIRMED"].includes(x.status)).map(x=>
-      <tr key={x.id}><td>{slotTime(x.slot_id)}</td><td>{names(x.patient_ref)}</td><td>{slotResource(x.slot_id)}</td><td>{stateLabel(x.status,lang)}</td>
-       <td><button className={act.secondary} type="button" disabled={locked||!form.offeredSlotId} onClick={()=>move(x.id,x.version)}>
+      <tr key={x.id}><td data-time="" data-label={t.time}>{slotTime(x.slot_id)}</td><td data-primary="" data-label={t.patient}>{names(x.patient_ref)}</td><td data-label={t.serviceDetail}>{slotResource(x.slot_id)}</td><td data-label={t.status}><Badge tone={statusTone(x.status)}>{stateLabel(x.status,lang)}</Badge></td>
+       <td data-action=""><button className={act.secondary} type="button" disabled={locked||!form.offeredSlotId} onClick={()=>move(x.id,x.version)}>
         <CalendarClock aria-hidden="true"/>{t.moveHere}</button></td></tr>)}</tbody>
     </table></div>}
    </>}

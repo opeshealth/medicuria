@@ -1,12 +1,14 @@
 /* Diagnostics role homes. Medicuria v2.2 clean clinical light mode; tokens from apps/web/app/globals.css only. */
 
-.urgent{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+/* Same card size and wrapping grid as the kit tiles (kit.module.css .tiles). */
+.urgent{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(var(--space-9) * 3)),1fr));gap:var(--card-gap);min-width:0}
 .urgent li{min-width:0}
-.urgent a,.urgent li>span{display:grid;grid-template-columns:24px auto minmax(0,1fr) 20px;align-items:center;gap:12px;min-height:56px;padding:12px 16px;
- border:1px solid var(--danger);border-radius:8px;background:var(--surface);color:var(--danger);text-decoration:none;font-size:.875rem;line-height:1.43;font-weight:600}
+.urgent a,.urgent li>span{display:grid;grid-template-columns:var(--icon-sm) auto minmax(0,1fr) var(--icon-sm);align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--card-padding-compact);
+ border:1px solid var(--danger);border-radius:var(--radius-card);background:var(--surface);color:var(--danger);text-decoration:none;font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600}
+.urgent a>span{min-width:0;overflow-wrap:break-word}
 .urgent li[data-tone="warning"] a,.urgent li[data-tone="warning"]>span{border-color:var(--warning);color:var(--warning)}
-.urgent strong{font-size:1.25rem;line-height:1.4;font-variant-numeric:tabular-nums}
-.urgent svg{width:var(--icon-md);height:var(--icon-md);fill:none;flex-shrink:0}
+.urgent strong{font-size:var(--type-section-title);line-height:var(--lh-section-title);font-variant-numeric:tabular-nums}
+.urgent svg{width:var(--icon-sm);height:var(--icon-sm);fill:none;flex-shrink:0}
 .urgent a:hover{background:var(--surface-hover)}
 .urgent a:hover span{text-decoration:underline;text-underline-offset:4px}
 .urgent a:focus-visible,.open:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
