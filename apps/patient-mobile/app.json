@@ -2,7 +2,7 @@
   "expo": {
     "name": "Medicuria Patient",
     "slug": "medicuria-patient",
-    "version": "0.2.0",
+    "version": "1.0.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -10,11 +10,12 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.medicuria.patient",
-      "buildNumber": "1",
+      "bundleIdentifier": "com.medicuria.patient",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
         "CFBundleLocalizations": [
+          "en",
+          "fr",
           "en",
           "fr"
         ],
@@ -41,6 +42,24 @@
             "NSPrivacyAccessedAPITypeReasons": [
               "35F9.1"
             ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
           }
         ]
       }
@@ -48,13 +67,21 @@
     "android": {
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
-      "package": "org.medicuria.patient",
-      "versionCode": 1
+      "package": "com.medicuria.patient"
     },
     "platforms": [
       "ios",
       "android"
     ],
-    "scheme": "org.medicuria.patient"
+    "scheme": "com.medicuria.patient",
+    "owner": "opesware",
+    "extra": {
+      "eas": {
+        "projectId": "ccb840f6-801b-42cc-b1cc-13e6959044f4"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ccb840f6-801b-42cc-b1cc-13e6959044f4"
+    }
   }
 }
