@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-09T11:06:20+00:00",
-  "mainShaInspected": "51f0e5b3bb84715c47e4fa8cd6850bae0c702cc9",
+  "generatedAtUtc": "2026-12-09T17:50:39+00:00",
+  "mainShaInspected": "c30e2303787093fae333226dcc6da02bb526785b",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -520,7 +520,7 @@
         "apps/web/components/m14/M14ConfigPanel.tsx",
         "apps/web/components/m14/M14Workbench.tsx",
         "apps/web/components/m14/usePatientCards.ts",
-        "apps/web/lib/m14/m14.ts",
+        "apps/web/lib/m14/theatre-workflow.ts",
         "services/operations-core/db/migration/V080__m14_surgery_config_and_audit.sql",
         "services/operations-core/db/migration/V081__m14_theatre_cases.sql",
         "services/operations-core/db/migration/V082__m14_readiness_checklist_emergency.sql",
@@ -892,7 +892,7 @@
     },
     {
       "id": "M33",
-      "codeSignals": 18,
+      "codeSignals": 17,
       "exampleSourcePaths": [
         "apps/web/app/api/m33/grant-admin/[...segments]/route.ts",
         "apps/web/app/api/m33/screens/[...segments]/route.ts",
