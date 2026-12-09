@@ -33,7 +33,7 @@ services:
   secrets-init:
     logging: *logs
     image: medicuria-synthetic/clinical-core
-    build: { context: ../../services/clinical-core }
+    build: { context: ../../services/clinical-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     user: "0:0"
     entrypoint: ["sh", "/init/secrets.sh"]
     network_mode: none
@@ -115,7 +115,7 @@ services:
 
   oidc-issuer:
     logging: *logs
-    build: { context: ./oidc-issuer }
+    build: { context: ./oidc-issuer, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/oidc-issuer
     restart: *recovery
     networks:
@@ -134,7 +134,7 @@ services:
   clinical-core:
     logging: *logs
     image: medicuria-synthetic/clinical-core
-    build: { context: ../../services/clinical-core }
+    build: { context: ../../services/clinical-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     restart: *recovery
     networks: [backend]
     hostname: clinical-core
@@ -161,7 +161,7 @@ services:
 
   analytics-core:
     <<: *spring
-    build: { context: ../../services/analytics-core }
+    build: { context: ../../services/analytics-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/analytics-core
     environment:
       MEDICURIA_ANALYTICS_JDBC_URL: jdbc:postgresql://postgres:5432/analytics_synthetic_test
@@ -174,7 +174,7 @@ services:
 
   audit-core:
     <<: *spring
-    build: { context: ../../services/audit-core }
+    build: { context: ../../services/audit-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/audit-core
     environment:
       MEDICURIA_AUDIT_JDBC_URL: jdbc:postgresql://postgres:5432/audit_synthetic_test
@@ -186,7 +186,7 @@ services:
 
   cell-lifecycle-core:
     <<: *spring
-    build: { context: ../../services/cell-lifecycle-core }
+    build: { context: ../../services/cell-lifecycle-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/cell-lifecycle-core
     environment:
       MEDICURIA_FLEET_JDBC_URL: jdbc:postgresql://postgres:5432/fleet_synthetic_test
@@ -198,7 +198,7 @@ services:
 
   clinical-content-core:
     <<: *spring
-    build: { context: ../../services/clinical-content-core }
+    build: { context: ../../services/clinical-content-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/clinical-content-core
     environment:
       MEDICURIA_CONTENT_JDBC_URL: jdbc:postgresql://postgres:5432/content_synthetic_test
@@ -212,7 +212,7 @@ services:
   # They are never invented here: both stay behind a profile and up.sh starts them only if the operator supplies the values.
   hr-payroll-core:
     <<: [*spring, *gated]
-    build: { context: ../../services/hr-payroll-core }
+    build: { context: ../../services/hr-payroll-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/hr-payroll-core
     environment:
       MEDICURIA_HR_JDBC_URL: jdbc:postgresql://postgres:5432/hr_synthetic_test
@@ -226,7 +226,7 @@ services:
 
   nutrition-core:
     <<: [*spring, *gated]
-    build: { context: ../../services, dockerfile: nutrition-core/Dockerfile }
+    build: { context: ../../services, dockerfile: nutrition-core/Dockerfile, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/nutrition-core
     environment:
       MEDICURIA_NUTRITION_JDBC_URL: jdbc:postgresql://postgres:5432/nutrition_synthetic_test
@@ -241,7 +241,7 @@ services:
 
   integration-management-core:
     <<: *spring
-    build: { context: ../../services/integration-management-core }
+    build: { context: ../../services/integration-management-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/integration-management-core
     environment:
       MEDICURIA_INTEGRATION_MANAGEMENT_JDBC_URL: jdbc:postgresql://postgres:5432/integration_synthetic_test
@@ -253,7 +253,7 @@ services:
 
   offline-sync-core:
     <<: *spring
-    build: { context: ../../services/offline-sync-core }
+    build: { context: ../../services/offline-sync-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/offline-sync-core
     environment:
       MEDICURIA_OFFLINE_JDBC_URL: jdbc:postgresql://postgres:5432/offline_synthetic_test
@@ -265,7 +265,7 @@ services:
 
   programmes-core:
     <<: *spring
-    build: { context: ../../services/programmes-core }
+    build: { context: ../../services/programmes-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/programmes-core
     environment:
       MEDICURIA_PROGRAMMES_JDBC_URL: jdbc:postgresql://postgres:5432/programmes_synthetic_test
@@ -279,7 +279,7 @@ services:
 
   operations-core:
     <<: *spring
-    build: { context: ../../services/operations-core }
+    build: { context: ../../services/operations-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/operations-core
     environment:
       MEDICURIA_OPS_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
@@ -306,7 +306,7 @@ services:
   pharmacy-core:
     <<: *spring
     profiles: [m13-pharmacy]
-    build: { context: ../../services/pharmacy-core }
+    build: { context: ../../services/pharmacy-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/pharmacy-core
     environment:
       MEDICURIA_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
@@ -331,7 +331,7 @@ services:
 
   portal-core:
     <<: *spring
-    build: { context: ../../services/portal-core }
+    build: { context: ../../services/portal-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/portal-core
     environment:
       MEDICURIA_PORTAL_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test
@@ -343,7 +343,7 @@ services:
 
   privacy-core:
     <<: *spring
-    build: { context: ../../services/privacy-core }
+    build: { context: ../../services/privacy-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/privacy-core
     environment:
       MEDICURIA_PRIVACY_JDBC_URL: jdbc:postgresql://postgres:5432/privacy_synthetic_test
@@ -355,7 +355,7 @@ services:
 
   referrals-core:
     <<: *spring
-    build: { context: ../../services, dockerfile: referrals-core/Dockerfile }
+    build: { context: ../../services, dockerfile: referrals-core/Dockerfile, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/referrals-core
     environment:
       MEDICURIA_REFERRAL_JDBC_URL: jdbc:postgresql://postgres:5432/referrals_synthetic_test
@@ -367,7 +367,7 @@ services:
 
   reliability-core:
     <<: *spring
-    build: { context: ../../services/reliability-core }
+    build: { context: ../../services/reliability-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/reliability-core
     environment:
       MEDICURIA_RELIABILITY_JDBC_URL: jdbc:postgresql://postgres:5432/reliability_synthetic_test
@@ -390,7 +390,7 @@ services:
 
   scheduling-core:
     <<: *spring
-    build: { context: ../../services/scheduling-core }
+    build: { context: ../../services/scheduling-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/scheduling-core
     environment:
       MEDICURIA_SCHEDULING_JDBC_URL: jdbc:postgresql://postgres:5432/scheduling_synthetic_test
@@ -403,7 +403,7 @@ services:
   # Gated (Issue #71): every route answers 503 module_not_authorized unless the flag and written reference are set, so these stay dark by default.
   insurance-core:
     <<: *spring
-    build: { context: ../../services/insurance-core }
+    build: { context: ../../services/insurance-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/insurance-core
     environment:
       MEDICURIA_INSURANCE_JDBC_URL: jdbc:postgresql://postgres:5432/insurance_synthetic_test
@@ -417,7 +417,7 @@ services:
 
   specialty-core:
     <<: *spring
-    build: { context: ../../services/specialty-core }
+    build: { context: ../../services/specialty-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/specialty-core
     environment:
       MEDICURIA_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
@@ -452,7 +452,7 @@ services:
   audit-relay:
     <<: *spring
     profiles: [workers]
-    build: { context: ../../services/audit-relay }
+    build: { context: ../../services/audit-relay, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/audit-relay
     environment:
       MEDICURIA_AUDIT_RELAY_CONFIG: /run/medicuria/relay.json
@@ -463,7 +463,7 @@ services:
   analytics-feed:
     <<: *spring
     profiles: [workers]
-    build: { context: ../../services/analytics-feed }
+    build: { context: ../../services/analytics-feed, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/analytics-feed
     environment:
       MEDICURIA_ANALYTICS_FEED_CONFIG: /run/medicuria/feed.json
@@ -475,7 +475,7 @@ services:
 
   web:
     logging: *logs
-    build: { context: ../.., dockerfile: apps/web/Dockerfile }
+    build: { context: ../.., dockerfile: apps/web/Dockerfile, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/web
     restart: *recovery
     networks: [backend, edge]

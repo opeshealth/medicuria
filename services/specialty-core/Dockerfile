@@ -15,3 +15,6 @@ EXPOSE 8117
 HEALTHCHECK --interval=10s --timeout=5s --start-period=180s --retries=6 CMD ["bash","-c","exec 3<>/dev/tcp/127.0.0.1/$PROBE_PORT && printf 'GET /synthetic-liveness-probe HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 401'"]
 # Synthetic compose mounts service.env. Production supplies one JVM option per argument.
 ENTRYPOINT ["sh","-c","if [ -f /run/medicuria/service.env ]; then . /run/medicuria/service.env || exit 1; exec java $JAVA_OPTS -jar /app/app.jar; fi; exec java \"$@\" -jar /app/app.jar","medicuria-java"]
+# The commit this image was built from (docker build --build-arg MEDICURIA_REVISION=$(git rev-parse HEAD)); "unknown" is refused for acceptance.
+ARG MEDICURIA_REVISION=unknown
+LABEL org.opencontainers.image.revision=$MEDICURIA_REVISION org.opencontainers.image.source=https://github.com/opeshealth/medicuria

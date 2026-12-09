@@ -25,7 +25,7 @@ services:
 
   staff-signin:
     image: medicuria-synthetic/staff-signin
-    build: { context: ../../services/staff-signin }
+    build: { context: ../../services/staff-signin, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     restart: unless-stopped
     networks: [backend]
     hostname: staff-signin

@@ -12,3 +12,6 @@ EXPOSE 443
 COPY --chown=10001:10001 healthcheck.sh /app/healthcheck.sh
 HEALTHCHECK --interval=5s --timeout=5s --start-period=60s --retries=6 CMD ["bash","/app/healthcheck.sh"]
 ENTRYPOINT ["java","-XX:+UseSerialGC","-Xmx32m","-XX:TieredStopAtLevel=1","-cp","/app","Issuer"]
+# The commit this image was built from (docker build --build-arg MEDICURIA_REVISION=$(git rev-parse HEAD)); "unknown" is refused for acceptance.
+ARG MEDICURIA_REVISION=unknown
+LABEL org.opencontainers.image.revision=$MEDICURIA_REVISION org.opencontainers.image.source=https://github.com/opeshealth/medicuria

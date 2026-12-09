@@ -16,3 +16,6 @@ EXPOSE 8095
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=6 CMD ["bash","-c","exec 3<>/dev/tcp/127.0.0.1/8095 && printf 'GET /healthz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200'"]
 # deploy/synthetic mounts a generated service.env. Production passes every setting in the environment.
 ENTRYPOINT ["sh","-c","if [ -f /run/medicuria/service.env ]; then . /run/medicuria/service.env; fi; exec java -XX:+UseSerialGC -Xmx96m -cp '/app/app.jar:/app/lib/*' org.medicuria.signin.SignInMain \"$@\"","--"]
+# The commit this image was built from (docker build --build-arg MEDICURIA_REVISION=$(git rev-parse HEAD)); "unknown" is refused for acceptance.
+ARG MEDICURIA_REVISION=unknown
+LABEL org.opencontainers.image.revision=$MEDICURIA_REVISION org.opencontainers.image.source=https://github.com/opeshealth/medicuria

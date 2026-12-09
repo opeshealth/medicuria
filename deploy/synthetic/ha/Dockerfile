@@ -7,3 +7,6 @@ RUN apt-get update \
  && install -d -o postgres -g postgres -m 0700 /var/lib/witness
 COPY node.sh haproxy.cfg /ha/
 USER postgres
+# The commit this image was built from (docker build --build-arg MEDICURIA_REVISION=$(git rev-parse HEAD)); "unknown" is refused for acceptance.
+ARG MEDICURIA_REVISION=unknown
+LABEL org.opencontainers.image.revision=$MEDICURIA_REVISION org.opencontainers.image.source=https://github.com/opeshealth/medicuria

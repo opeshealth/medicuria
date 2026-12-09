@@ -5,3 +5,6 @@ COPY deploy/production/images/migrator/provision.sh deploy/production/images/mig
 COPY services /opt/medicuria/services
 USER 999:999
 ENTRYPOINT ["sh"]
+# The commit this image was built from (docker build --build-arg MEDICURIA_REVISION=$(git rev-parse HEAD)); "unknown" is refused for acceptance.
+ARG MEDICURIA_REVISION=unknown
+LABEL org.opencontainers.image.revision=$MEDICURIA_REVISION org.opencontainers.image.source=https://github.com/opeshealth/medicuria
