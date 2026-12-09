@@ -9,7 +9,8 @@ import java.util.UUID;
  * service secrets (never in code):
  * MEDICURIA_SIGNIN_JDBC_URL, _DB_USER, _DB_PASSWORD, _CELL (the hospital's cell id), _RETURN_URL (the issuer's https return
  * address), _REDEEM_SECRET (shared with the issuer, 32+ characters), _TRUST_FORWARDED (1 behind the hospital's reverse
- * proxy), _ATTEMPTS_PER_MINUTE (default 20), _PORT (default 8095).
+ * proxy), _ATTEMPTS_PER_MINUTE (default 20), _PORT (default 8095), _BASE_PATH (where the browser reaches the pages, for example
+ * /staff-signin behind the edge; default the root).
  * Demo stack only: {@code seed-demo <personas.txt> <handout>} gives each synthetic persona an account (see DemoAccounts).
  */
 public final class SignInMain {
@@ -30,7 +31,8 @@ public final class SignInMain {
     }
     var config = new SignInServer.Config(UUID.fromString(need("MEDICURIA_SIGNIN_CELL")), need("MEDICURIA_SIGNIN_RETURN_URL"),
         need("MEDICURIA_SIGNIN_REDEEM_SECRET"), "1".equals(System.getenv("MEDICURIA_SIGNIN_TRUST_FORWARDED")),
-        Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE", "20")));
+        Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE", "20")),
+        System.getenv().getOrDefault("MEDICURIA_SIGNIN_BASE_PATH", ""));
     int port = new SignInServer(store, config, Clock.systemUTC()).start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
     System.out.println("staff-signin listening on " + port);
   }

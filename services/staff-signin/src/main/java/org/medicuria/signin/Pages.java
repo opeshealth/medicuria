@@ -118,6 +118,24 @@ final class Pages {
     return setPage(lang, "pin.title", "pin.intro", "/signin/pin", csrf, pinLength, fields, errors);
   }
 
+  /** Change PIN: staff ID and password, then the new PIN twice. formError is one message for every refusal (it never says which part was wrong). */
+  static String changePin(String lang, String csrf, int pinLength, String typedId, Map<String, String> errors) {
+    var fields = new LinkedHashMap<String, String[]>();
+    fields.put("staff_id", new String[] {"staff_id", "staff_id.hint", "id", "username", I_ID});
+    fields.put("current", new String[] {"pin.current", null, "password", "current-password", I_KEY});
+    fields.put("new_pin", new String[] {"new_pin", "new_pin.hint", "pin", "off", I_PIN});
+    fields.put("new_pin2", new String[] {"new_pin2", null, "pin", "off", I_PIN});
+    return setPage(lang, "change.title", "change.intro", "/change-pin", csrf, pinLength, fields, errors, Map.of("staff_id", typedId));
+  }
+
+  /** A short confirmation with a check icon (not an alert). */
+  static String done(String lang, String title, String body) {
+    var b = shell(lang, title);
+    b.append("<div class=\"top\"><span class=\"brand\">").append(I_HOSPITAL).append("Medicuria</span></div>");
+    b.append("<div class=\"card\"><h1>").append(esc(title)).append("</h1><p role=\"status\">").append(I_CHECK).append(esc(body)).append("</p></div>");
+    return close(b);
+  }
+
   static String message(String lang, String title, String body) {
     var b = shell(lang, title);
     b.append("<div class=\"card\"><h1>").append(esc(title)).append("</h1><div class=\"alert\" role=\"alert\">").append(I_ALERT)
@@ -128,6 +146,11 @@ final class Pages {
   /** fields: name → {label key, hint key, kind (password|pin), autocomplete, icon}. */
   private static String setPage(String lang, String titleKey, String introKey, String action, String csrf, int pinLength,
       Map<String, String[]> fields, Map<String, String> errors) {
+    return setPage(lang, titleKey, introKey, action, csrf, pinLength, fields, errors, Map.of());
+  }
+
+  private static String setPage(String lang, String titleKey, String introKey, String action, String csrf, int pinLength,
+      Map<String, String[]> fields, Map<String, String> errors, Map<String, String> values) {
     var b = shell(lang, Text.t(lang, titleKey));
     b.append("<div class=\"top\"><span class=\"brand\">").append(I_HOSPITAL).append("Medicuria</span></div>");
     b.append("<div class=\"card\"><h1>").append(Text.t(lang, titleKey)).append("</h1><p class=\"muted\">").append(Text.t(lang, introKey)).append("</p>");
@@ -145,8 +168,10 @@ final class Pages {
       boolean pin = "pin".equals(f[2]);
       String describedBy = (f[1] != null ? name + "_hint " : "") + (err != null ? name + "_err" : "");
       b.append("<div class=\"field\"><label for=\"").append(name).append("\">").append(f[4]).append(Text.t(lang, f[0])).append(req(lang)).append("</label>");
-      b.append("<input type=\"password\" id=\"").append(name).append("\" name=\"").append(name).append("\" required autocomplete=\"").append(f[3]).append("\"");
-      if (pin) b.append(" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"").append(pinLength).append("\"");
+      boolean text = "id".equals(f[2]);
+      b.append("<input type=\"").append(text ? "text" : "password").append("\" id=\"").append(name).append("\" name=\"").append(name).append("\" required autocomplete=\"").append(f[3]).append("\"");
+      if (text) b.append(" autocapitalize=\"characters\" spellcheck=\"false\" maxlength=\"40\" value=\"").append(esc(values.getOrDefault(name, ""))).append("\"");
+      else if (pin) b.append(" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"").append(pinLength).append("\"");
       else b.append(" maxlength=\"256\"");
       if (!describedBy.isBlank()) b.append(" aria-describedby=\"").append(describedBy.strip()).append("\"");
       if (err != null) b.append(" aria-invalid=\"true\"");

@@ -32,15 +32,20 @@ import java.util.regex.Pattern;
  * database (CredentialStore), so a restart clears nothing that matters for safety.
  */
 public final class SignInServer {
-  public record Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute) {
+  /** basePath: where the pages are served for the browser, "" at the root or for example "/staff-signin" behind the edge. */
+  public record Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute, String basePath) {
+    public Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute) {
+      this(cell, returnUrl, redeemSecret, trustForwarded, attemptsPerMinute, "");
+    }
     public Config {
       if (cell == null || returnUrl == null || !returnUrl.startsWith("https://")) throw new IllegalArgumentException("returnUrl must be https");
       if (redeemSecret == null || redeemSecret.length() < 32) throw new IllegalArgumentException("redeem secret must be at least 32 characters");
       if (attemptsPerMinute < 1) throw new IllegalArgumentException("attemptsPerMinute");
+      if (basePath == null || !basePath.matches("(/[a-z0-9-]+)*")) throw new IllegalArgumentException("basePath must be empty or like /staff-signin");
     }
   }
 
-  private enum Stage { START, FIRST, PIN }
+  private enum Stage { START, FIRST, PIN, CHANGE }
 
   private static final class Flow {
     final String id, state, csrf;
@@ -93,6 +98,8 @@ public final class SignInServer {
       else if (path.equals("/signin") && method.equals("POST")) limited(x, () -> signIn(x));
       else if (path.equals("/signin/first") && method.equals("POST")) limited(x, () -> setFirst(x));
       else if (path.equals("/signin/pin") && method.equals("POST")) limited(x, () -> setPin(x));
+      else if (path.equals("/change-pin") && method.equals("GET")) changePinForm(x);
+      else if (path.equals("/change-pin") && method.equals("POST")) limited(x, () -> changePin(x));
       else if (path.equals("/internal/redeem") && method.equals("POST")) redeem(x);
       else if (path.equals("/healthz") && method.equals("GET")) send(x, 200, "text/plain; charset=utf-8", "ok");
       else send(x, 404, "text/plain; charset=utf-8", "Not found");
@@ -109,7 +116,7 @@ public final class SignInServer {
     if (!allow(address(x))) {
       Flow f = flow(x);
       String lang = f == null ? "en" : f.lang;
-      send(x, 429, "text/html; charset=utf-8", Pages.message(lang, Text.t(lang, "slow.title"), Text.t(lang, "slow.body")));
+      html(x, 429, Pages.message(lang, Text.t(lang, "slow.title"), Text.t(lang, "slow.body")));
       return;
     }
     step.run();
@@ -128,7 +135,7 @@ public final class SignInServer {
     Flow f = new Flow(token(), state, token(), lang, clock.instant().plus(FLOW_TTL));
     flows.put(f.id, f);
     x.getResponseHeaders().add("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
-    send(x, 200, "text/html; charset=utf-8", Pages.signIn(f.lang, f.state, f.csrf, "", null));
+    html(x, 200, Pages.signIn(f.lang, f.state, f.csrf, "", null));
   }
 
   private void signIn(HttpExchange x) throws Exception {
@@ -142,10 +149,10 @@ public final class SignInServer {
     switch (r.outcome()) {
       case GRANTED -> finish(x, f, r.staffId(), r.userRef());
       case MUST_SET_PASSWORD_AND_PIN -> { f.stage = Stage.FIRST; f.staffId = r.staffId(); f.userRef = r.userRef();
-        send(x, 200, "text/html; charset=utf-8", Pages.first(f.lang, f.csrf, pinLength(), Map.of())); }
+        html(x, 200, Pages.first(f.lang, f.csrf, pinLength(), Map.of())); }
       case MUST_SET_PIN -> { f.stage = Stage.PIN; f.staffId = r.staffId(); f.userRef = r.userRef();
-        send(x, 200, "text/html; charset=utf-8", Pages.newPin(f.lang, f.csrf, pinLength(), Map.of())); }
-      default -> send(x, 401, "text/html; charset=utf-8", Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused")));
+        html(x, 200, Pages.newPin(f.lang, f.csrf, pinLength(), Map.of())); }
+      default -> html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused")));
     }
   }
 
@@ -163,7 +170,7 @@ public final class SignInServer {
       if (r == CredentialStore.SetResult.NOT_EXPECTED) { forbidden(x); return; }
       errors.put(field(r), Text.t(f.lang, r.name()).replace("{n}", String.valueOf(pinLength())));
     }
-    send(x, 422, "text/html; charset=utf-8", Pages.first(f.lang, f.csrf, pinLength(), errors));
+    html(x, 422, Pages.first(f.lang, f.csrf, pinLength(), errors));
   }
 
   private void setPin(HttpExchange x) throws Exception {
@@ -179,7 +186,37 @@ public final class SignInServer {
       if (r == CredentialStore.SetResult.NOT_EXPECTED) { forbidden(x); return; }
       errors.put(field(r), Text.t(f.lang, r.name()).replace("{n}", String.valueOf(pinLength())));
     }
-    send(x, 422, "text/html; charset=utf-8", Pages.newPin(f.lang, f.csrf, pinLength(), errors));
+    html(x, 422, Pages.newPin(f.lang, f.csrf, pinLength(), errors));
+  }
+
+  /** Change PIN, reached from My profile. A flow of its own: it signs nobody in and issues no code. */
+  private void changePinForm(HttpExchange x) throws Exception {
+    String lang = lang(form(x.getRequestURI().getRawQuery()).get("lang"), x.getRequestHeaders().getFirst("Accept-Language"));
+    Flow f = new Flow(token(), "", token(), lang, clock.instant().plus(FLOW_TTL));
+    f.stage = Stage.CHANGE;
+    flows.put(f.id, f);
+    x.getResponseHeaders().add("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
+    html(x, 200, Pages.changePin(f.lang, f.csrf, pinLength(), "", Map.of()));
+  }
+
+  private void changePin(HttpExchange x) throws Exception {
+    Map<String, String> p = body(x);
+    Flow f = checked(x, p, Stage.CHANGE);
+    if (f == null) return;
+    String typed = p.getOrDefault("staff_id", ""), pin = p.getOrDefault("new_pin", "");
+    Map<String, String> errors = new HashMap<>();
+    if (!pin.equals(p.getOrDefault("new_pin2", ""))) errors.put("new_pin2", Text.t(f.lang, "pin.mismatch"));
+    int status = 422;
+    if (errors.isEmpty()) {
+      var r = store.changePin(config.cell(), typed, p.getOrDefault("current", "").toCharArray(), pin.toCharArray(), clock.instant());
+      switch (r) {
+        case OK -> { flows.remove(f.id); html(x, 200, Pages.done(f.lang, Text.t(f.lang, "change.done.title"), Text.t(f.lang, "change.done.body"))); return; }
+        case WRONG_CURRENT_SECRET -> { status = 401; errors.put("current", Text.t(f.lang, "change.refused")); }
+        case NOT_EXPECTED -> errors.put("current", Text.t(f.lang, "change.not_expected"));
+        default -> errors.put(field(r), Text.t(f.lang, r.name()).replace("{n}", String.valueOf(pinLength())));
+      }
+    }
+    html(x, status, Pages.changePin(f.lang, f.csrf, pinLength(), typed, errors));
   }
 
   private void redeem(HttpExchange x) throws Exception {
@@ -219,8 +256,13 @@ public final class SignInServer {
     return f;
   }
 
+  /** Pages post to absolute paths; they are moved under basePath here so the browser reaches this service behind the edge. */
+  private void html(HttpExchange x, int status, String page) throws IOException {
+    send(x, status, "text/html; charset=utf-8", page.replace(" action=\"/", " action=\"" + config.basePath() + "/"));
+  }
+
   private void forbidden(HttpExchange x) throws IOException {
-    send(x, 403, "text/html; charset=utf-8", Pages.message("en", "This sign-in page has expired", "Go back to Medicuria and start the sign-in again."));
+    html(x, 403, Pages.message("en", "This sign-in page has expired", "Go back to Medicuria and start the sign-in again."));
   }
 
   private Flow flow(HttpExchange x) {

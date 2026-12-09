@@ -198,6 +198,33 @@ public final class CredentialStore {
     }
   }
 
+  /**
+   * The person changes their own PIN. The password is checked exactly as at sign-in (same lockout, same answer for an unknown ID),
+   * so this page can never be used to guess passwords past the limit. Not for first sign-in or password-only accounts.
+   */
+  public SetResult changePin(UUID cell, String typedId, char[] password, char[] newPin, Instant now) throws Exception {
+    try {
+      var id = StaffId.normalise(typedId);
+      if (id.isPresent()) {
+        SetResult pinCheck = pinCheck(settings(cell), newPin, id.get());
+        if (pinCheck != SetResult.OK) return pinCheck;
+      }
+      Result checked = signIn(cell, typedId, Method.PASSWORD, password == null ? null : password.clone(), true, now);
+      if (checked.outcome() == Outcome.MUST_SET_PASSWORD_AND_PIN || checked.outcome() == Outcome.MUST_SET_PIN) return SetResult.NOT_EXPECTED;
+      if (checked.outcome() != Outcome.GRANTED) return SetResult.WRONG_CURRENT_SECRET;
+      try (var c = tx()) {
+        Row row = lockRow(c, cell, checked.staffId());
+        if (row == null || row.passwordOnly) return SetResult.NOT_EXPECTED;
+        update(c, "UPDATE medicuria_signin.credentials SET pin_hash=?,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?", hasher.hash(newPin), cell, row.staffId);
+        audit(c, cell, row.staffId, "PIN_SET", null, null, null, now);
+        c.commit();
+        return SetResult.OK;
+      }
+    } finally {
+      wipe(password); wipe(newPin);
+    }
+  }
+
   // ---- administrator actions ------------------------------------------------------------------------------------------------
 
   public void adminUnlock(UUID cell, String staffId, UUID actor, String reason) throws Exception {

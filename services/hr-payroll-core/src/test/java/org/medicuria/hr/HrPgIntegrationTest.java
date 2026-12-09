@@ -1314,6 +1314,7 @@ class HrPgIntegrationTest {
   ok(profile.decideLink(manager,k(),id(request),new ProfileService.LinkDecision(1,true,null)));
   var mine=profile.myProfile(doctor);
   assertEquals("DOC01",((Map<?,?>)mine.get("employment")).get("staffNumber"));
+  assertTrue(org.medicuria.hr.domain.StaffIds.GENERATED.matcher((String)((Map<?,?>)mine.get("employment")).get("staffId")).matches(),"the person sees their own sign-in staff ID");
   assertNotNull(((Map<?,?>)mine.get("pay")).get("contract"));
   assertEquals(false,profile.myProfile(other).get("linked"),"nobody else sees the record");
 

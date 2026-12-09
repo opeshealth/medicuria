@@ -137,6 +137,40 @@ class SignInHttpPgTest {
 
   // ---- tests -----------------------------------------------------------------------------------------------------------------
 
+  @Test void changePinPageNeedsThePasswordAndSaysTheSameForEveryRefusal() throws Exception {
+    String id = ready("402917");
+    Page form = get("/change-pin?lang=fr", null);
+    assertEquals(200, form.status());
+    assertTrue(form.body().contains("Changer mon PIN") && form.body().contains("name=\"staff_id\""));
+    assertNotNull(form.cookie());
+    assertEquals(403, post("/change-pin", null, Map.of("csrf", csrf(form), "staff_id", id, "current", "new-test-password-1", "new_pin", "583041", "new_pin2", "583041")).status(), "no flow cookie, no change");
+    Page wrong = post("/change-pin", form.cookie(), Map.of("csrf", csrf(form), "staff_id", id, "current", "guess-test-pw", "new_pin", "583041", "new_pin2", "583041"));
+    Page unknown = post("/change-pin", wrong.cookie(), Map.of("csrf", csrf(wrong), "staff_id", "PPH-999999-0", "current", "guess-test-pw", "new_pin", "583041", "new_pin2", "583041"));
+    assertEquals(401, wrong.status());
+    assertEquals(401, unknown.status());
+    assertTrue(wrong.body().contains("Impossible de changer le PIN"), "one message for a wrong password, an unknown ID or a locked account");
+    assertEquals(unknown.body().replace("PPH-999999-0", ""), wrong.body().replace(id, ""), "apart from the ID typed, the two answers are identical");
+    Page mismatch = post("/change-pin", unknown.cookie(), Map.of("csrf", csrf(unknown), "staff_id", id, "current", "new-test-password-1", "new_pin", "583041", "new_pin2", "583042"));
+    assertEquals(422, mismatch.status());
+    Page done = post("/change-pin", mismatch.cookie(), Map.of("csrf", csrf(mismatch), "staff_id", id, "current", "new-test-password-1", "new_pin", "583041", "new_pin2", "583041"));
+    assertEquals(200, done.status());
+    assertTrue(done.body().contains("PIN"));
+    assertEquals(303, signIn(begin(), id, "PIN", "583041").status(), "the new PIN signs in");
+  }
+
+  @Test void behindTheEdgeEveryFormPostsUnderTheBasePath() throws Exception {
+    var behind = new SignInServer(store, new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "/staff-signin"), Clock.systemUTC());
+    int port = behind.start("127.0.0.1", 0);
+    try {
+      var r = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/start?state=" + STATE)).GET().build(), HttpResponse.BodyHandlers.ofString());
+      assertTrue(r.body().contains("action=\"/staff-signin/signin\""), r.body());
+      var c = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/change-pin")).GET().build(), HttpResponse.BodyHandlers.ofString());
+      assertTrue(c.body().contains("action=\"/staff-signin/change-pin\""));
+      assertFalse(c.body().contains("action=\"/change-pin\""));
+    } finally { behind.stop(); }
+    assertThrows(IllegalArgumentException.class, () -> new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "https://evil.example"));
+  }
+
   @Test void startPageIsBilingualFlatAndUncached() throws Exception {
     Page en = begin();
     assertTrue(en.body().contains("Staff ID") && en.body().contains("Password") && en.body().contains("PIN"));

@@ -27,6 +27,10 @@ export MEDICURIA_SIGNIN_TRUST_FORWARDED='1'
 EOF
   printf '%s' "$REDEEM" > "$S/issuer/staff_signin_redeem_secret"
 fi
+# Where the browser reaches the pages (the path of the public address); kept in step with it on every run.
+BASE_PATH=$(printf '%s' "$PUBLIC" | sed -E 's#^https://[^/]+##')
+sed -i '/MEDICURIA_SIGNIN_BASE_PATH/d' "$S/staff-signin/service.env"
+echo "export MEDICURIA_SIGNIN_BASE_PATH='$BASE_PATH'" >> "$S/staff-signin/service.env"
 . "$S/staff-signin/service.env"
 printf '%s' "$PUBLIC" > "$S/issuer/staff_signin_url"
 printf '%s' "http://staff-signin:8095" > "$S/issuer/staff_signin_internal_url"

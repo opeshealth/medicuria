@@ -131,6 +131,27 @@ class CredentialStorePgTest {
     assertEquals(Outcome.GRANTED, restarted.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, later.plus(Duration.ofDays(2))).outcome());
   }
 
+  @Test void changingThePinNeedsThePasswordAndWrongPasswordsCountTowardLockout() throws Exception {
+    String id = ready("new-test-password-1", "402917");
+    assertEquals(CredentialStore.SetResult.PIN_TOO_EASY, store.changePin(cell, id, "new-test-password-1".toCharArray(), "111111".toCharArray(), t0));
+    assertEquals(CredentialStore.SetResult.OK, store.changePin(cell, id.toLowerCase().replace("-", ""), "new-test-password-1".toCharArray(), "583041".toCharArray(), t0));
+    assertEquals(Outcome.GRANTED, store.signIn(cell, id, Method.PIN, "583041".toCharArray(), true, t0).outcome());
+    assertEquals(Outcome.REFUSED, store.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0).outcome(), "the old PIN stops working");
+    for (int i = 0; i < 5; i++)
+      assertEquals(CredentialStore.SetResult.WRONG_CURRENT_SECRET, store.changePin(cell, id, "guess".toCharArray(), "694207".toCharArray(), t0));
+    assertEquals(Outcome.LOCKED, store.signIn(cell, id, Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0).outcome(), "guesses here lock the account like at sign-in");
+    assertEquals(CredentialStore.SetResult.WRONG_CURRENT_SECRET, store.changePin(cell, id, "new-test-password-1".toCharArray(), "694207".toCharArray(), t0), "and a locked account cannot change its PIN");
+    assertEquals(CredentialStore.SetResult.WRONG_CURRENT_SECRET, store.changePin(cell, "PPH-999999-0", "new-test-password-1".toCharArray(), "694207".toCharArray(), t0), "an unknown ID looks the same");
+  }
+
+  @Test void changePinIsNotForFirstSignInOrPasswordOnlyAccounts() throws Exception {
+    String fresh = newAccount("first-time-test-pw");
+    assertEquals(CredentialStore.SetResult.NOT_EXPECTED, store.changePin(cell, fresh, "first-time-test-pw".toCharArray(), "583041".toCharArray(), t0));
+    String adminAccount = ready("new-test-password-2", "402917");
+    store.adminSetPasswordOnly(cell, adminAccount, true, admin, "has administrator powers");
+    assertEquals(CredentialStore.SetResult.NOT_EXPECTED, store.changePin(cell, adminAccount, "new-test-password-2".toCharArray(), "583041".toCharArray(), t0));
+  }
+
   @Test void adminResetPinForcesANewPinAtNextPasswordSignIn() throws Exception {
     String id = ready("new-test-password-1", "402917");
     assertThrows(IllegalArgumentException.class, () -> store.adminResetPin(cell, id, admin, "no"));

@@ -1,5 +1,5 @@
 "use client";
-import {Plus,Save,Send,Trash2} from "lucide-react";
+import {KeyRound,Plus,Save,Send,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
 import {Panel,StateMessage} from "../dashboards/kit";
@@ -46,9 +46,12 @@ export function MyProfile(){
   {data&&!data.linked&&<LinkRequest lang={lang} request={data.linkRequest??null} onDone={reload}/>}
   {data?.linked&&data.employment&&<>
    <Panel title={t.employment} description={t.changeHr}>
-    <Facts rows={[[t.name,data.employment.givenName+" "+data.employment.familyName],[t.staffNumber,data.employment.staffNumber],[t.department,data.employment.departmentName],
+    <Facts rows={[[t.name,data.employment.givenName+" "+data.employment.familyName],[t.staffNumber,data.employment.staffId??data.employment.staffNumber],
+     ...(data.employment.staffId&&data.employment.staffNumber!==data.employment.staffId?[[t.oldNumber,data.employment.staffNumber] as [string,string]]:[]),[t.department,data.employment.departmentName],
      [t.position,data.employment.positionTitle],[t.status,label(data.employment.status,lang)],[t.hired,day(data.employment.hireDate)]]}/>
    </Panel>
+   {data.employment.staffId&&<Panel title={t.signin} description={t.signinNote}>
+    <p><a className="button-secondary" href="/staff-signin/change-pin"><KeyRound aria-hidden="true"/>{t.changePin}</a></p></Panel>}
    {/* keyed by version: a reload after saving shows what the service stored */}
    <ContactsForm key={data.profile?.version??0} lang={lang} profile={data.profile??null} onDone={done(t.saved)}/>
    <Credentials lang={lang} items={data.credentials??[]} onDone={done}/>
