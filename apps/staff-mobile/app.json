@@ -2,7 +2,7 @@
   "expo": {
     "name": "Medicuria Staff",
     "slug": "medicuria-staff",
-    "version": "0.2.0",
+    "version": "1.0.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -20,11 +20,12 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.medicuria.staff",
-      "buildNumber": "1",
+      "bundleIdentifier": "com.medicuria.staff",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
         "CFBundleLocalizations": [
+          "en",
+          "fr",
           "en",
           "fr"
         ],
@@ -52,27 +53,58 @@
             "NSPrivacyAccessedAPITypeReasons": [
               "35F9.1"
             ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1",
+              "AC6B.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
           }
         ]
       }
     },
     "android": {
       "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
         "android.permission.RECORD_AUDIO"
       ],
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
-      "package": "org.medicuria.staff",
-      "versionCode": 1
+      "package": "com.medicuria.staff",
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "platforms": [
       "ios",
       "android"
     ],
-    "scheme": "org.medicuria.staff",
+    "scheme": "com.medicuria.staff",
     "locales": {
       "en": "./locales/en.json",
       "fr": "./locales/fr.json"
+    },
+    "owner": "opesware",
+    "extra": {
+      "eas": {
+        "projectId": "97bedece-77ee-48f8-8427-2eb55152bbf8"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/97bedece-77ee-48f8-8427-2eb55152bbf8"
     }
   }
 }

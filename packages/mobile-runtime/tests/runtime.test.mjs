@@ -31,7 +31,7 @@ function harness({ sub = "user-1", devices = () => reply(200, []), register = ()
  const controller = new MobileController({
   config: readConfig(hrToken ? {...env,EXPO_PUBLIC_MEDICURIA_HR_API:"https://hr.test/api/v1/hr",EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE:"hr-aud"} : env, "staff"), http, crypto: prim, clock, uuid: () => "11111111-1111-4111-8111-111111111111",
   secure: { get: async k => secure.get(k) ?? null, set: async (k, v) => { secure.set(k, v); }, delete: async k => { secure.delete(k); } },
-  openAuth: async url => { state = new URL(url).searchParams.get("state"); return "org.medicuria.staff://oauth/callback?code=abc&state=" + (tamperState ? "other" : state); },
+  openAuth: async url => { state = new URL(url).searchParams.get("state"); return "com.medicuria.staff://oauth/callback?code=abc&state=" + (tamperState ? "other" : state); },
   createDevice: async () => ({ ok: true, device }), attachRuntime: d => attached.push(d)
  });
  return { controller, calls, attached, device, secure };

@@ -31,7 +31,7 @@ export function readConfig(env: Record<string, string | undefined>, app: "staff"
    if (u.protocol === "https:" && !u.username && !u.password && !u.search && !u.hash && u.pathname.replace(/\/$/, "") === "/api/v1/hr") hrApi = u.origin + "/api/v1/hr";
   } catch { /* Incomplete optional configuration disables attendance. */ }
  }
- return { oidc: { issuer, clientId, redirectUri: `org.medicuria.${app}://oauth/callback` }, offlineApi: offline?.api ?? null, offlineAudience: offline?.audience ?? null, portalApi, portalAudience, hrApi, hrAudience: hrApi ? env.EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE ?? null : null, deviceLabel: `Medicuria ${app} mobile`, synthetic: env.EXPO_PUBLIC_MEDICURIA_SYNTHETIC_STACK !== "false" };
+ return { oidc: { issuer, clientId, redirectUri: `com.medicuria.${app}://oauth/callback` }, offlineApi: offline?.api ?? null, offlineAudience: offline?.audience ?? null, portalApi, portalAudience, hrApi, hrAudience: hrApi ? env.EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE ?? null : null, deviceLabel: `Medicuria ${app} mobile`, synthetic: env.EXPO_PUBLIC_MEDICURIA_SYNTHETIC_STACK !== "false" };
 }
 
 export type Deps = {

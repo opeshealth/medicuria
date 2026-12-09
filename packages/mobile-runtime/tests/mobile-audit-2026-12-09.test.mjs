@@ -43,7 +43,7 @@ function harness({ env = STAFF_ENV, app = "staff", discovery = {}, secure = new 
   return reply(404, { error: "not_found" });
  };
  let authUrl = null;
- const redirect = `org.medicuria.${app}://oauth/callback`;
+ const redirect = `com.medicuria.${app}://oauth/callback`;
  const controller = new MobileController({
   config: readConfig(env, app), http, crypto: prim, clock: Date.now, uuid: () => "11111111-1111-4111-8111-111111111111",
   secure: { get: async k => secure.get(k) ?? null, set: async (k, v) => { secure.set(k, v); }, delete: async k => { secure.delete(k); } },
@@ -147,8 +147,8 @@ test("PM-03: sign-in asks for the password again; sign-out revokes every token a
  assert.equal(u.origin + u.pathname, ISSUER + "/logout");
  assert.equal(u.searchParams.get("id_token_hint"), "id-token-1");
  assert.equal(u.searchParams.get("client_id"), "staff-client");
- assert.equal(u.searchParams.get("post_logout_redirect_uri"), "org.medicuria.staff://oauth/logout");
- assert.equal(x.logouts[0].back, "org.medicuria.staff://oauth/logout");
+ assert.equal(u.searchParams.get("post_logout_redirect_uri"), "com.medicuria.staff://oauth/logout");
+ assert.equal(x.logouts[0].back, "com.medicuria.staff://oauth/logout");
 });
 
 test("PM-03: sign-out still wipes locally when the issuer advertises nothing or the logout page fails", async () => {

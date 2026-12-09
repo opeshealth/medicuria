@@ -25,7 +25,7 @@ The device must resolve those `.test` names, reach the issuer on port 443 and tr
 
 The patient app needs the issuer, its client ID and the portal pair; the offline pair is optional.
 
-Sign-in uses an ephemeral browser session and `prompt=login`. Sign-out revokes every token at the issuer's `revocation_endpoint` and opens its `end_session_endpoint` when discovery advertises them; the issuer must accept `org.medicuria.patient://oauth/logout` as a post-logout redirect.
+Sign-in uses an ephemeral browser session and `prompt=login`. Sign-out revokes every token at the issuer's `revocation_endpoint` and opens its `end_session_endpoint` when discovery advertises them; the issuer must accept `com.medicuria.patient://oauth/logout` as a post-logout redirect.
 
 Screen capture: `plugins/withSecureWindow.js` sets Android `FLAG_SECURE` once it is listed in the app config plugins. iOS screenshot blocking needs `expo-screen-capture`, which is not a dependency.
 
@@ -35,7 +35,29 @@ Screen capture: `plugins/withSecureWindow.js` sets Android `FLAG_SECURE` once it
 
 ## Not done yet
 
-- `org.medicuria.patient` is a placeholder identifier. Store builds need real Apple and Android signing identities and a registered identifier.
+- `com.medicuria.patient` is the registered identifier (owner decision, 9 December 2026). Store builds need real Apple and Android signing identities and a registered identifier.
 - Never run on a device or emulator. Bundling is verified; native behaviour is not.
 - Offline changes are shown as received and pending until the owning clinical domain confirms them. No domain publisher exists yet, so none reach confirmed.
 - M18 stays dark (`module_not_authorized`) until Issue #71 authorization, and portal-core has no patient identity resolver (`patient_identity_unverified`). The app reports both instead of showing data.
+
+## Releases, versioning and over-the-air updates
+
+Expo project: `@opesware/medicuria-patient` (ID `ccb840f6-801b-42cc-b1cc-13e6959044f4`). App identifier: `com.medicuria.patient`; sign-in redirect `com.medicuria.patient://oauth/callback`, sign-out `com.medicuria.patient://oauth/logout`.
+
+- **Version** (`expo.version` in app.json, semantic, now 1.0.0) is the version users see. Raise it whenever native code or native settings change: a new or upgraded native module, a permission, a plugin, or an app.json field outside JavaScript.
+- **Build numbers** (iOS buildNumber, Android versionCode) are kept by EAS (`appVersionSource: remote`), and every production build increases them by itself (`autoIncrement`). Do not set them in app.json.
+- **Runtime version** follows the app version (`runtimeVersion.policy: appVersion`). An over-the-air update only reaches installed builds with the same version, so JavaScript can never land on a binary missing the native code it needs.
+- **Channels:** the `preview` build profile installs on test phones (`distribution: internal`, Android APK); the `production` profile is the store build (Android app bundle). Each build listens to the channel with its own name.
+
+Commands, from this folder:
+
+| Step | Command |
+|---|---|
+| Test build | `npx eas-cli build --profile preview --platform android` |
+| Store build | `npx eas-cli build --profile production --platform all` |
+| Upload to the stores | `npx eas-cli submit --profile production --platform all` |
+| Over-the-air update to test phones | `npx eas-cli update --channel preview --message "<what changed>"` |
+| Over-the-air update to store users | `npx eas-cli update --channel production --message "<what changed>"` |
+| Undo a bad update | `npx eas-cli update:rollback` |
+
+Live server values (`EXPO_PUBLIC_MEDICURIA_*`, see Configuration) are set per EAS environment (`preview`, `production`) with `npx eas-cli env:create`, not in this repository. Set `EXPO_PUBLIC_MEDICURIA_SYNTHETIC_STACK=false` only for a real, non-synthetic issuer.
