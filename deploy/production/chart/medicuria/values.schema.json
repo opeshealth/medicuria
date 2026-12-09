@@ -146,8 +146,7 @@
     "serviceActorId",
     "facilityIds",
     "refreshSeconds",
-    "productObservationCode",
-    "maxScanAgeSeconds"
+    "productObservationCode"
    ],
    "properties": {
     "enabled": {
@@ -185,6 +184,9 @@
     }
    },
    "then": {
+    "required": [
+     "maxScanAgeSeconds"
+    ],
     "properties": {
      "serviceActorId": {
       "minLength": 36
