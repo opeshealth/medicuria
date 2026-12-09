@@ -25,6 +25,9 @@ const services = {
 
 /** The issuer's own name and port on the private network; its certificate is for this name (init/secrets.sh). */
 export const ISSUER_UPSTREAM = Object.freeze({ tls: true, host: "oidc-synthetic.test", port: 443 });
+/** Staff sign-in pages (services/staff-signin): staff ID with password or PIN. Its /internal back channel is for the issuer only. */
+export const STAFF_SIGNIN_UPSTREAM = Object.freeze({ host: "staff-signin", port: 8095 });
+const STAFF_SIGNIN_PREFIX = "/staff-signin";
 
 // Paths on the web host that go to a service instead of the web app, so the phone apps reach what they use through one public address.
 const WEB_PATHS = [
@@ -39,7 +42,7 @@ const unsafe = (url) => /\/\.{1,2}(\/|$)|\/\/|%2e|%2f|%5c|\\/i.test(url.split("?
 /** Returns pick(host, url) -> {host, port, path, tls?} or null (answered 421). host is the Host header's name, lower case, without port.
  * The issuer is served under its own path on the web host only when issuer names that host (for example https://app.medicuria.com/oidc);
  * the prefix is removed, because the issuer serves discovery, /jwks, /authorize and /token at its root. */
-export function edgeRoutes({ webHost, issuer }) {
+export function edgeRoutes({ webHost, issuer, staffSignin = false }) {
   const routes = { ...services, [webHost]: { host: "web", port: 3000 } };
   const named = new URL(issuer || "https://oidc-synthetic.test");
   const issuerPrefix = named.hostname === webHost && named.pathname.length > 1 ? named.pathname.replace(/\/$/, "") : null;
@@ -50,6 +53,11 @@ export function edgeRoutes({ webHost, issuer }) {
         if (unsafe(url)) return null;
         const rest = url.slice(issuerPrefix.length);
         return { ...ISSUER_UPSTREAM, path: rest.startsWith("/") ? rest : "/" + rest };
+      }
+      if (staffSignin && under(url, STAFF_SIGNIN_PREFIX)) {
+        const rest = url.slice(STAFF_SIGNIN_PREFIX.length) || "/";
+        if (unsafe(url) || /%/.test(rest.split("?")[0]) || /^\/internal(\/|\?|$)/i.test(rest)) return null;
+        return { ...STAFF_SIGNIN_UPSTREAM, path: rest.startsWith("/") ? rest : "/" + rest };
       }
       for (const [prefix, route] of WEB_PATHS) if (under(url, prefix)) return unsafe(url) ? null : { ...route, path: url };
     }

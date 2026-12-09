@@ -33,3 +33,13 @@ test("without a public issuer nothing changes: no /oidc route, private names as 
  // The issuer's private name itself is not an edge route: services reach it directly.
  assert.equal(live("oidc-synthetic.test","/token"),null);
 });
+test("staff sign-in pages are served under /staff-signin on the web host when switched on; the back channel never is",()=>{
+ const on=edgeRoutes({webHost:"app.medicuria.com",issuer:"https://app.medicuria.com/oidc",staffSignin:true});
+ for(const [url,path] of [["/staff-signin/start?state=abc","/start?state=abc"],["/staff-signin/signin","/signin"],["/staff-signin/signin/first","/signin/first"],["/staff-signin/signin/pin","/signin/pin"]])
+  assert.deepEqual(on("app.medicuria.com",url),{host:"staff-signin",port:8095,path},url);
+ // The redeem call is only for the issuer, over the private network.
+ for(const url of ["/staff-signin/internal/redeem","/staff-signin/internal","/staff-signin/Internal/redeem","/staff-signin/healthz/../internal/redeem","/staff-signin/%69nternal/redeem"])
+  assert.equal(on("app.medicuria.com",url),null,url);
+ // Switched off (the default): the path is the web app's, as before.
+ assert.equal(live("app.medicuria.com","/staff-signin/start").host,"web");
+});

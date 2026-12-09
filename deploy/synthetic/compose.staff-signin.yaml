@@ -1,0 +1,62 @@
+# SYNTHETIC stack add-on: staff sign-in with staff ID and password or PIN (docs/specs/SPEC-staff-id-and-pin.md, slice 5).
+# Use with the stack's other files, for example:
+#   docker compose -f compose.yaml -f compose.e2e.yaml -f compose.live.yaml -f compose.staff-signin.yaml up -d
+# What it does:
+#  - staff-signin-init: database, role, migrations and secrets (init/staff-signin-init.sh), before the issuer starts
+#  - staff-signin: the sign-in pages, reached at https://<web host>/staff-signin through the TLS edge
+#  - staff-signin-seed: gives every demo persona an account (staff ID DEMO-NNNNNN-C); new one-time passwords are appended to
+#    the secrets volume at staff-signin/demo_accounts.txt (read it with: docker compose ... run --rm staff-signin-handout)
+# The persona buttons stay unless MEDICURIA_SYNTHETIC_DEMO_PERSONAS=0.
+services:
+  staff-signin-init:
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    user: "0:0"
+    networks: [backend]
+    entrypoint: ["sh", "/init/staff-signin-init.sh"]
+    environment:
+      MEDICURIA_SYNTHETIC_DEMO_PERSONAS: ${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-1}
+      MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: ${MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL:-}
+    volumes:
+      - secrets:/secrets
+      - ./init:/init:ro
+      - ../../services:/services:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  staff-signin:
+    image: medicuria-synthetic/staff-signin
+    build: { context: ../../services/staff-signin }
+    restart: unless-stopped
+    networks: [backend]
+    hostname: staff-signin
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: staff-signin } }
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
+  staff-signin-seed:
+    image: medicuria-synthetic/staff-signin
+    networks: [backend]
+    command: ["seed-demo", "/run/medicuria/personas.txt", "/run/medicuria/demo_accounts.txt"]
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, volume: { subpath: staff-signin } }
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
+  staff-signin-handout:
+    image: medicuria-synthetic/staff-signin
+    profiles: [handout]
+    entrypoint: ["cat", "/run/medicuria/demo_accounts.txt"]
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: staff-signin } }
+
+  oidc-issuer:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
+  tls-edge:
+    environment:
+      MEDICURIA_SYNTHETIC_STAFF_SIGNIN: "1"

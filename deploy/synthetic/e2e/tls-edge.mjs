@@ -8,7 +8,7 @@ import { edgeRoutes } from "./edge-routes.mjs";
 
 const dir = "/run/medicuria/";
 const PUBLIC_PORT = /^[0-9]{2,5}$/.test(process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "") ? process.env.MEDICURIA_SYNTHETIC_WEB_PORT : "13443";
-const pick = edgeRoutes({ webHost: WEB_HOST, issuer: process.env.MEDICURIA_SYNTHETIC_ISSUER });
+const pick = edgeRoutes({ webHost: WEB_HOST, issuer: process.env.MEDICURIA_SYNTHETIC_ISSUER, staffSignin: process.env.MEDICURIA_SYNTHETIC_STAFF_SIGNIN === "1" });
 
 const listener = (port) => https.createServer(
   { pfx: fs.readFileSync(dir + "tls.p12"), passphrase: fs.readFileSync(dir + "tls.pass", "utf8").trim() },
@@ -17,6 +17,8 @@ const listener = (port) => https.createServer(
     const route = pick(hostHeader.split(":")[0].toLowerCase(), req.url || "/");
     if (!route) { res.statusCode = 421; res.end(); return; }
     const headers = { ...req.headers, "x-forwarded-proto": "https", "x-forwarded-host": hostHeader };
+    // Staff sign-in limits tries per device address: it gets the address this edge saw, never one the browser wrote.
+    if (route.host === "staff-signin") headers["x-forwarded-for"] = req.socket.remoteAddress || "";
     // The issuer speaks TLS with a certificate from this stack's CA, for its own name; it is checked, never skipped.
     if (route.tls) headers.host = route.host;
     const request = route.tls

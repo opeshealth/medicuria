@@ -133,7 +133,10 @@ test("the patient persona is portal-only and gets no staff session",()=>{
 test("issuer honours login_hint only for a known persona, on the same code path, and the page has no password field",()=>{
  const issuer=read("deploy/synthetic/oidc-issuer/Issuer.java");
  assert.match(issuer,/hinted == null \|\| q\.get\("state"\) == null\) \{ send\(x, 400/);
- assert.equal(issuer.match(/issueCode\(x,/g).length,2);
+ // Three places issue a code: login_hint, the persona form, and the return from staff sign-in (staff ID with password or PIN).
+ assert.equal(issuer.match(/issueCode\(x,/g).length,3);
+ assert.match(issuer,/if \(hint != null && !demoPersonas\) \{ send\(x, 400/,"persona sign-in can be switched off");
+ assert.match(issuer,/if \(!demoPersonas\) \{ send\(x, 400/,"the persona form too");
  // The web session token names the persona (and the chosen demo card) so the web picks the menu; service tokens keep their exact claim sets.
  const fn=name=>{const at=issuer.indexOf("private static String "+name+"(");return issuer.slice(at,issuer.indexOf("private static ",at+1));};
  assert.match(fn("session"),/\\"medicuria_persona\\":" \+ q\(p\.key\)/);

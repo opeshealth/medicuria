@@ -10,6 +10,7 @@ import java.util.UUID;
  * MEDICURIA_SIGNIN_JDBC_URL, _DB_USER, _DB_PASSWORD, _CELL (the hospital's cell id), _RETURN_URL (the issuer's https return
  * address), _REDEEM_SECRET (shared with the issuer, 32+ characters), _TRUST_FORWARDED (1 behind the hospital's reverse
  * proxy), _ATTEMPTS_PER_MINUTE (default 20), _PORT (default 8095).
+ * Demo stack only: {@code seed-demo <personas.txt> <handout>} gives each synthetic persona an account (see DemoAccounts).
  */
 public final class SignInMain {
   private SignInMain() {}
@@ -17,6 +18,16 @@ public final class SignInMain {
   public static void main(String[] args) throws Exception {
     String url = need("MEDICURIA_SIGNIN_JDBC_URL"), user = need("MEDICURIA_SIGNIN_DB_USER"), pw = need("MEDICURIA_SIGNIN_DB_PASSWORD");
     var store = new CredentialStore(() -> DriverManager.getConnection(url, user, pw), new SecretHasher());
+    if (args.length == 3 && args[0].equals("seed-demo")) {
+      // Demo stack only: seed-demo <issuer personas.txt> <handout file>. Appends one line per new account: staff ID|persona|label|one-time password.
+      var made = DemoAccounts.seed(store, UUID.fromString(need("MEDICURIA_SIGNIN_CELL")), java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[1])), "DEMO",
+          java.util.List.of(System.getenv().getOrDefault("MEDICURIA_SIGNIN_DEMO_PASSWORD_ONLY", "itadmin").split(",")));
+      var out = new StringBuilder();
+      for (var m : made) out.append(m.staffId()).append('|').append(m.personaKey()).append('|').append(m.label()).append('|').append(m.oneTimePassword()).append(System.lineSeparator());
+      java.nio.file.Files.writeString(java.nio.file.Path.of(args[2]), out, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+      System.out.println("demo sign-in accounts created: " + made.size());
+      return;
+    }
     var config = new SignInServer.Config(UUID.fromString(need("MEDICURIA_SIGNIN_CELL")), need("MEDICURIA_SIGNIN_RETURN_URL"),
         need("MEDICURIA_SIGNIN_REDEEM_SECRET"), "1".equals(System.getenv("MEDICURIA_SIGNIN_TRUST_FORWARDED")),
         Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE", "20")));

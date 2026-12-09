@@ -231,6 +231,31 @@ public final class CredentialStore {
     }
   }
 
+  public boolean hasSettings(UUID cell) throws Exception {
+    return exists("SELECT 1 FROM medicuria_signin.settings WHERE cell_id=?", cell);
+  }
+
+  public boolean hasAccountFor(UUID cell, UUID userRef) throws Exception {
+    return exists("SELECT 1 FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?", cell, userRef);
+  }
+
+  /** The highest six-digit number already used with this prefix, or 0. */
+  public int highestSequence(UUID cell, String prefix) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement(
+        "SELECT coalesce(max(substring(staff_id from '-([0-9]{6})-')::int),0) FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id LIKE ?")) {
+      q.setObject(1, cell);
+      q.setString(2, prefix + "-%");
+      try (var r = q.executeQuery()) { r.next(); return r.getInt(1); }
+    }
+  }
+
+  private boolean exists(String sql, Object... args) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement(sql)) {
+      for (int i = 0; i < args.length; i++) q.setObject(i + 1, args[i]);
+      try (var r = q.executeQuery()) { return r.next(); }
+    }
+  }
+
   // ---- helpers --------------------------------------------------------------------------------------------------------------
 
   private record Row(String staffId, UUID userRef, String passwordHash, boolean mustSetPassword, String pinHash, boolean mustSetPin,

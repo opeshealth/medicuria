@@ -49,6 +49,20 @@ public final class Issuer {
   /** A public native client: no secret, one exact redirect, and only the listed service audiences. */
   private record MobileClient(String id, String redirect, List<String> audiences) {}
   private static final Map<String, Grant> CODES = new ConcurrentHashMap<>();
+  /**
+   * Staff sign-in (spec docs/specs/SPEC-staff-id-and-pin.md, slice 5). When staff_signin_url is set, /authorize sends the person to the
+   * staff sign-in pages (staff ID with password or PIN) instead of the persona page; the pages send them back to /staff-signin-return
+   * with a one-time code, redeemed here over the back channel. The persona whose subject equals the account's user_ref signs in; its
+   * grants still come only from the persona file. Persona buttons and login_hint stay available only when demo_personas is "1".
+   */
+  private static String staffSigninUrl, staffSigninInternalUrl, staffSigninSecret;
+  private static boolean demoPersonas = true;
+  private record Pending(String challenge, String redirect, String client, String state, long expiresAt) {}
+  private static final Map<String, Pending> PENDING = new ConcurrentHashMap<>();
+  /** Outcome of a staff sign-in return: a grant for a persona, or a refusal reason (expired, code, no_access). */
+  private record Finish(Persona persona, Pending pending, String refusal) {
+    @Override public String toString() { return persona != null ? "GRANT " + persona.key + " " + pending.redirect + " " + pending.state : "REFUSED " + refusal; }
+  }
   private static String issuer, kid, clientId, clientSecret, clinicalAudience, redirectUri;
   private static Map<String, ServiceClient> serviceClients;
   private static RSAPublicKey publicKey;
@@ -186,6 +200,7 @@ public final class Issuer {
           || !"S256".equals(q.get("code_challenge_method")) || q.get("code_challenge") == null) { send(x, 400, "text/plain", "invalid synthetic authorization request"); return; }
       // login_hint names one persona of this stack, chosen on the web demo panel. It selects who signs in, never what they may do: claims still come from the persona file.
       String hint = q.get("login_hint");
+      if (hint != null && !demoPersonas) { send(x, 400, "text/plain", "persona sign-in is switched off; sign in with your staff ID"); return; }
       if (hint != null) {
         Persona hinted = personas.get(hint);
         if (hinted == null || q.get("state") == null) { send(x, 400, "text/plain", "invalid synthetic login_hint"); return; }
@@ -194,14 +209,72 @@ public final class Issuer {
         issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"), role != null && role.matches("[a-z][a-z-]{0,47}") ? role : null);
         return;
       }
+      String handoff = startStaffSignin(q);
+      if (handoff != null) {
+        x.getResponseHeaders().set("Location", handoff);
+        x.sendResponseHeaders(303, -1);
+        x.close();
+        return;
+      }
       send(x, 200, "text/html; charset=utf-8", accountPicker(q));
       return;
     }
+    if (!demoPersonas) { send(x, 400, "text/plain", "persona sign-in is switched off; sign in with your staff ID"); return; }
     if (!m.equals("POST")) { send(x, 405, "text/plain", "method"); return; }
     var f = form(new String(x.getRequestBody().readNBytes(16384), StandardCharsets.UTF_8));
     Persona p = personas.get(f.get("persona"));
     if (p == null || !knownRedirect(f.get("client_id"), f.get("redirect_uri"))) { send(x, 400, "text/plain", "invalid"); return; }
     issueCode(x, p, f.get("code_challenge"), f.get("redirect_uri"), f.get("state"), f.get("client_id"), null);
+  }
+
+  /** Remembers the validated authorization request under an opaque key and returns where to send the person, or null when staff sign-in is off. */
+  private static String startStaffSignin(Map<String, String> q) {
+    if (staffSigninUrl == null) return null;
+    long now = System.currentTimeMillis();
+    PENDING.values().removeIf(p -> p.expiresAt < now);
+    byte[] raw = new byte[32];
+    new java.security.SecureRandom().nextBytes(raw);
+    String key = B64.encodeToString(raw);
+    PENDING.put(key, new Pending(q.get("code_challenge"), q.get("redirect_uri"), q.get("client_id"), q.get("state"), now + 600_000));
+    String lang = q.getOrDefault("ui_locales", "").toLowerCase().startsWith("fr") ? "fr" : "en";
+    return staffSigninUrl + "/start?state=" + key + "&lang=" + lang;
+  }
+
+  /** Turns a sign-in return into a persona grant. redeem(code, secret) returns the sign-in service's JSON answer, or null when the code is refused. */
+  private static Finish finishStaffSignin(String code, String state, java.util.function.BiFunction<String, String, String> redeem) {
+    Pending p = state == null ? null : PENDING.remove(state);
+    if (p == null || p.expiresAt < System.currentTimeMillis()) return new Finish(null, null, "expired");
+    String answer = code == null ? null : redeem.apply(code, staffSigninSecret);
+    if (answer == null) return new Finish(null, null, "code");
+    String userRef = claim(answer, "user_ref");
+    for (Persona persona : personas.values()) if (persona.sub.equals(userRef)) return new Finish(persona, p, null);
+    return new Finish(null, null, "no_access");
+  }
+
+  /** Back channel to the sign-in service; null unless it answers 200. */
+  private static String redeemOverBackChannel(String code, String secret) {
+    try {
+      var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/redeem"))
+          .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + secret).header("Content-Type", "application/x-www-form-urlencoded")
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString("code=" + URLEncoder.encode(code, StandardCharsets.UTF_8))).build();
+      var res = java.net.http.HttpClient.newHttpClient().send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
+      return res.statusCode() == 200 ? res.body() : null;
+    } catch (Exception e) {
+      System.err.println("staff sign-in redeem failed: " + e.getClass().getSimpleName());
+      return null;
+    }
+  }
+
+  private static void staffSigninReturn(HttpExchange x) throws IOException {
+    if (!x.getRequestMethod().equals("GET") || staffSigninUrl == null) { send(x, 404, "text/plain", "not found"); return; }
+    var q = form(x.getRequestURI().getRawQuery());
+    Finish f = finishStaffSignin(q.get("code"), q.get("state"), Issuer::redeemOverBackChannel);
+    if (f.persona() != null) { issueCode(x, f.persona(), f.pending().challenge(), f.pending().redirect(), f.pending().state(), f.pending().client(), null); return; }
+    String body = switch (f.refusal()) {
+      case "no_access" -> "Your staff account has no access to Medicuria yet. Ask an access administrator. / Votre compte d’agent n’a pas encore accès à Medicuria. Demandez à un administrateur des accès.";
+      default -> "This sign-in has expired. Go back to Medicuria and sign in again. / Cette connexion a expiré. Revenez à Medicuria et connectez-vous à nouveau.";
+    };
+    send(x, f.refusal().equals("no_access") ? 403 : 400, "text/plain; charset=utf-8", body);
   }
 
   /** The single-use, PKCE-bound authorization code, returned to the registered redirect URI. */
@@ -329,6 +402,12 @@ public final class Issuer {
     publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(new BigInteger(1, Base64.getUrlDecoder().decode(read(dir + "jwk_n"))), BigInteger.valueOf(65537)));
     redirectUri = read(dir + "redirect_uri");
     personas = loadPersonas(dir + "personas.txt");
+    if (Files.exists(Path.of(dir + "staff_signin_url"))) {
+      staffSigninUrl = read(dir + "staff_signin_url");
+      staffSigninInternalUrl = read(dir + "staff_signin_internal_url");
+      staffSigninSecret = read(dir + "staff_signin_redeem_secret");
+      demoPersonas = Files.exists(Path.of(dir + "demo_personas")) && read(dir + "demo_personas").equals("1");
+    }
     Map<String, MobileClient> mc = new LinkedHashMap<>();
     if (Files.exists(Path.of(dir + "mobile_clients"))) for (String line : Files.readAllLines(Path.of(dir + "mobile_clients"), StandardCharsets.UTF_8)) {
       String[] c = line.split("\\|", -1);
@@ -361,6 +440,7 @@ public final class Issuer {
     server.createContext("/jwks", x -> json(x, 200, jwks));
     server.createContext("/healthz", x -> json(x, 200, "{\"status\":\"ok\",\"synthetic\":true}"));
     server.createContext("/authorize", Issuer::authorize);
+    server.createContext("/staff-signin-return", Issuer::staffSigninReturn);
     server.createContext("/token", Issuer::token);
     server.start();
     System.err.println("SYNTHETIC OIDC issuer listening: " + issuer + " (synthetic personas only, no real identities)");
