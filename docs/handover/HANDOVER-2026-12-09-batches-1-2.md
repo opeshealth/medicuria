@@ -124,3 +124,7 @@ Written at the weekly-limit cut-off. Repository: https://github.com/opeshealth/m
 - **Export folders to delete:**
   - after the local build: `D:\medicuria-export-93e6cdde7`, `D:\medicuria-export-bfce3612c` and `D:\medicuria-export-d489e9e63`;
   - `D:\medicuria-export` needs the owner's approval.
+- **Update, 10:37 UTC:** the local demo web now runs **d489e9e63**, the same as live.
+  - Built from `D:\medicuria-export-d489e9e63`; BUILD_ID `VGTlK2vtZH6y-MGXllX9V`, built 10:10Z.
+  - The d489e9e63 page text is present; readiness `READY: 1 of 1`; web is healthy.
+  - Local and live now run the same web code. Local has no staff-signin service yet.
