@@ -48,7 +48,7 @@ class CredentialStorePgTest {
         for (Path f : files.filter(x -> x.toString().endsWith(".sql")).sorted().toList()) s.execute(Files.readString(f));
       }
     }
-    store = new CredentialStore(this::connect, HASHER);
+    store = new CredentialStore(CredentialStore.scoped(this::connect, cell), HASHER);
     store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true), admin, "pilot defaults for test");
   }
 
@@ -122,7 +122,7 @@ class CredentialStorePgTest {
   @Test void lockoutSurvivesANewStoreAndNeedsAdminAfterTen() throws Exception {
     String id = ready("new-test-password-1", "402917");
     for (int i = 0; i < 5; i++) store.signIn(cell, id, Method.PIN, "000001".toCharArray(), true, t0);
-    var restarted = new CredentialStore(this::connect, HASHER);
+    var restarted = new CredentialStore(CredentialStore.scoped(this::connect, cell), HASHER);
     assertEquals(Outcome.LOCKED, restarted.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0.plusSeconds(60)).outcome());
     Instant later = t0.plus(Duration.ofMinutes(16));
     for (int i = 0; i < 5; i++) restarted.signIn(cell, id, Method.PASSWORD, "nope".toCharArray(), true, later);

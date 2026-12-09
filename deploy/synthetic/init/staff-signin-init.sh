@@ -40,20 +40,39 @@ touch "$S/staff-signin/demo_accounts.txt"
 chown -R 10001:10001 "$S/staff-signin"
 chmod 600 "$S/staff-signin/service.env" "$S/staff-signin/demo_accounts.txt"
 
-# Database and role, then the migrations (each file once, recorded in a small table).
+# Database, roles, migrations and grants. Safe to run again; an older stack (runtime role owned everything) is converted in place.
+#  - medicuria_signin_owner (no login) owns the database, the schema and every table.
+#  - medicuria_signin_runtime (the service's login) owns nothing: it reads and writes rows, cannot drop, alter, truncate or delete,
+#    and row security (V003) confines it to the cell the service names on each connection.
 export PGPASSWORD=$(cat "$S/db/postgres_password")
 P="psql -h postgres -U postgres -v ON_ERROR_STOP=1 -q"
-$P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_signin_runtime'" | grep -q 1 \
-  || $P -c "CREATE ROLE medicuria_signin_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '$MEDICURIA_SIGNIN_DB_PASSWORD'"
-$P -tAc "SELECT 1 FROM pg_database WHERE datname='signin_synthetic_test'" | grep -q 1 \
-  || $P -c "CREATE DATABASE signin_synthetic_test OWNER medicuria_signin_runtime"
-export PGPASSWORD="$MEDICURIA_SIGNIN_DB_PASSWORD"
-Q="psql -h postgres -U medicuria_signin_runtime -d signin_synthetic_test -v ON_ERROR_STOP=1 -q"
-$Q -c "CREATE TABLE IF NOT EXISTS signin_migrations(name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+DB=signin_synthetic_test
+$P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_signin_owner'" | grep -q 1   || $P -c "CREATE ROLE medicuria_signin_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS"
+$P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_signin_runtime'" | grep -q 1   || $P -c "CREATE ROLE medicuria_signin_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '$MEDICURIA_SIGNIN_DB_PASSWORD'"
+$P -c "ALTER ROLE medicuria_signin_runtime NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS"
+$P -tAc "SELECT 1 FROM pg_database WHERE datname='$DB'" | grep -q 1   || $P -c "CREATE DATABASE $DB OWNER medicuria_signin_owner"
+$P -c "ALTER DATABASE $DB OWNER TO medicuria_signin_owner"
+D="$P -d $DB"
+# Everything the runtime role owned on an older stack passes to the owner role (no effect when it owns nothing).
+$D -c "REASSIGN OWNED BY medicuria_signin_runtime TO medicuria_signin_owner"
+# Migrations run as the owner role, so new objects are never owned by a login.
+$D -c "SET ROLE medicuria_signin_owner" -c "CREATE TABLE IF NOT EXISTS signin_migrations(name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
 for f in /services/staff-signin/db/migration/*.sql; do
   n=$(basename "$f")
-  $Q -tAc "SELECT 1 FROM signin_migrations WHERE name='$n'" | grep -q 1 && continue
-  $Q -f "$f"
-  $Q -c "INSERT INTO signin_migrations(name) VALUES ('$n')"
+  $D -tAc "SELECT 1 FROM signin_migrations WHERE name='$n'" | grep -q 1 && continue
+  $D -c "SET ROLE medicuria_signin_owner" -f "$f"
+  $D -c "INSERT INTO signin_migrations(name) VALUES ('$n')"
 done
+$D <<'SQL'
+REVOKE ALL ON DATABASE signin_synthetic_test FROM PUBLIC;
+GRANT CONNECT ON DATABASE signin_synthetic_test TO medicuria_signin_runtime;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+REVOKE ALL ON ALL TABLES IN SCHEMA public, medicuria_signin FROM PUBLIC, medicuria_signin_runtime;
+REVOKE ALL ON SCHEMA medicuria_signin FROM PUBLIC, medicuria_signin_runtime;
+GRANT USAGE ON SCHEMA medicuria_signin TO medicuria_signin_runtime;
+GRANT SELECT, INSERT, UPDATE ON medicuria_signin.settings, medicuria_signin.credentials TO medicuria_signin_runtime;
+GRANT SELECT, INSERT ON medicuria_signin.settings_history, medicuria_signin.audit TO medicuria_signin_runtime;
+SQL
+# The backup reader (read only, created by db-init.sh) must still reach this database after the PUBLIC connect right is removed.
+$P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_backup_reader'" | grep -q 1   && $P -c "GRANT CONNECT ON DATABASE $DB TO medicuria_backup_reader"
 echo "staff sign-in ready at $PUBLIC"

@@ -33,7 +33,7 @@ class DemoAccountsPgTest {
         for (Path f : files.filter(x -> x.toString().endsWith(".sql")).sorted().toList()) s.execute(Files.readString(f));
       }
     }
-    store = new CredentialStore(() -> DriverManager.getConnection(url, user, password), new SecretHasher());
+    store = new CredentialStore(CredentialStore.scoped(() -> DriverManager.getConnection(url, user, password), cell), new SecretHasher());
   }
 
   private static final List<String> PERSONAS = List.of(
