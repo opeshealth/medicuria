@@ -293,6 +293,7 @@ spec:
             {{- with $v.careScopeProvider }}
             - {name: MEDICURIA_CARE_SCOPE_PROVIDER, value: {{ . | quote }}}
             {{- end }}
+            - {name: MEDICURIA_DB_POOL_SIZE, value: {{ int $root.Values.connectionBudget.clinicalCorePoolSize | quote }}}
             {{- if $root.Values.gatedModules.M11.enabled }}
             {{- $sweep := $root.Values.laboratoryCriticalSweep | default dict }}
             {{- $sec := $sweep.intervalSeconds }}

@@ -1,0 +1,19 @@
+{{/*
+Preflight: the pools of every enabled deployment, with one extra pod each for a rolling update, must fit in budgetPercent of the database's usable
+connections. Renders nothing; refuses to render when over. Independent review 2026-12-09 report 04 C1.
+*/}}
+{{- $root := . -}}
+{{- $db := .Values.database -}}
+{{- $b := .Values.connectionBudget -}}
+{{- if or (kindIs "invalid" $db.maxConnections) (kindIs "string" $db.maxConnections) }}{{ fail "database.maxConnections (the database's max_connections, from the DBA) is required for the connection budget" }}{{ end -}}
+{{- $sum := int $b.otherConnections -}}
+{{- range $name, $v := .Values.services }}
+{{- if $v.enabled }}
+{{- $sum = add $sum (mul (add (int $v.replicas) 1) (int (default $b.springPoolSize $v.dbPoolSize))) }}
+{{- end }}
+{{- end -}}
+{{- if .Values.clinicalCore.enabled }}
+{{- $sum = add $sum (mul (add (int .Values.clinicalCore.replicas) 1) (mul (int $b.clinicalCorePools) (int $b.clinicalCorePoolSize))) }}
+{{- end -}}
+{{- $usable := div (mul (sub (int $db.maxConnections) (int $db.reservedConnections)) (int $db.budgetPercent)) 100 -}}
+{{- if gt (int $sum) (int $usable) }}{{ fail (printf "connection budget exceeded: the pools may open %d connections but database.maxConnections %d allows %d (%d%% of max minus %d reserved). Raise max_connections with matching memory, lower the pool sizes, or put a pooler in front." (int $sum) (int $db.maxConnections) (int $usable) (int $db.budgetPercent) (int $db.reservedConnections)) }}{{ end -}}

@@ -750,7 +750,20 @@
      "items": {
       "type": "string"
      }
-    }
+    },
+    "maxConnections": {"type": ["integer", "null"], "minimum": 10},
+    "reservedConnections": {"type": "integer", "minimum": 0},
+    "budgetPercent": {"type": "integer", "minimum": 10, "maximum": 100}
+   }
+  },
+  "connectionBudget": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "springPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
+    "clinicalCorePools": {"type": "integer", "minimum": 1, "maximum": 16},
+    "clinicalCorePoolSize": {"type": "integer", "minimum": 2, "maximum": 200},
+    "otherConnections": {"type": "integer", "minimum": 0}
    }
   },
   "facilityTime": {
@@ -1272,6 +1285,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1330,6 +1344,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1388,6 +1403,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1446,6 +1462,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1504,6 +1521,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1562,6 +1580,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1620,6 +1639,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1678,6 +1698,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1748,6 +1769,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1806,6 +1828,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1864,6 +1887,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1922,6 +1946,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -1980,6 +2005,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -2038,6 +2064,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -2096,6 +2123,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -2154,6 +2182,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -2212,6 +2241,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,
@@ -2270,6 +2300,7 @@
        "type": "integer",
        "minimum": 1
       },
+      "dbPoolSize": {"type": "integer", "minimum": 1, "maximum": 200},
       "image": {
        "type": "object",
        "additionalProperties": false,

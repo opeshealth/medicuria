@@ -12,7 +12,7 @@ x-logs: &logs
 
 x-pg-node: &pg-node
   image: medicuria-synthetic/pg-ha
-  build: { context: ./ha }
+  build: { context: ./ha, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
   user: postgres
   restart: unless-stopped
   networks: [backend]
@@ -31,7 +31,7 @@ services:
   pg-witness:
     logging: *logs
     image: medicuria-synthetic/pg-ha
-    build: { context: ./ha }
+    build: { context: ./ha, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     user: postgres
     restart: unless-stopped
     networks: [backend]
@@ -63,7 +63,7 @@ services:
   postgres:
     logging: *logs
     image: medicuria-synthetic/pg-ha
-    build: { context: ./ha }
+    build: { context: ./ha, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     entrypoint: ["haproxy"]
     command: ["-f", "/ha/haproxy.cfg"]
     healthcheck:

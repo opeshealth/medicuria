@@ -13,3 +13,6 @@ USER 10001:10001
 EXPOSE 8480
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 CMD ["bash","-c","exec 3<>/dev/tcp/$MEDICURIA_TEST_BIND/8480 && printf 'GET /api/v1/clinical/synthetic/mode HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200'"]
 ENTRYPOINT ["sh","-c",". /run/medicuria/service.env && exec java $JAVA_OPTS -cp '/app/app.jar:/app/lib/*' org.medicuria.testdeployment.SyntheticTestCompositionRoot"]
+# The commit this image was built from (docker build --build-arg MEDICURIA_REVISION=$(git rev-parse HEAD)); "unknown" is refused for acceptance.
+ARG MEDICURIA_REVISION=unknown
+LABEL org.opencontainers.image.revision=$MEDICURIA_REVISION org.opencontainers.image.source=https://github.com/opeshealth/medicuria

@@ -103,6 +103,7 @@ spec:
           ports:
             - {name: http, containerPort: {{ $f.port }}}
           env:
+            - {name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE, value: {{ int (default $root.Values.connectionBudget.springPoolSize $v.dbPoolSize) | quote }}}
             - name: MEDICURIA_TRUSTSTORE_PASSWORD
               valueFrom:
                 secretKeyRef: {name: {{ include "medicuria.name" $root }}-trust, key: truststore-password}

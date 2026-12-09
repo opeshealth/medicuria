@@ -13,3 +13,6 @@ USER 10001:10001
 ENV MEDICURIA_AUDIT_RELAY_SOURCES=/app/config/sources.json
 # service.env is generated per service at stack start (throwaway secrets, never baked into the image).
 ENTRYPOINT ["sh","-c",". /run/medicuria/service.env && exec java $JAVA_OPTS -jar /app/app.jar run"]
+# The commit this image was built from (docker build --build-arg MEDICURIA_REVISION=$(git rev-parse HEAD)); "unknown" is refused for acceptance.
+ARG MEDICURIA_REVISION=unknown
+LABEL org.opencontainers.image.revision=$MEDICURIA_REVISION org.opencontainers.image.source=https://github.com/opeshealth/medicuria

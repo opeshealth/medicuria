@@ -91,6 +91,7 @@ jobs:
           python deploy/production/tests/sedm_kms_files.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_nursing_roster.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/clinical_optional_connections.py --helm "$RUNNER_TEMP/linux-amd64/helm"
+          python deploy/production/tests/connection_budget.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_imaging_connections.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_grant_sync.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_reliability_backup.py --helm "$RUNNER_TEMP/linux-amd64/helm"
