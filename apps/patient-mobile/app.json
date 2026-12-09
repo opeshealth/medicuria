@@ -2,7 +2,7 @@
   "expo": {
     "name": "Medicuria Patient",
     "slug": "medicuria-patient",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -13,7 +13,10 @@
       "bundleIdentifier": "com.medicuria.patient",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
-        "CFBundleLocalizations": ["en",  "fr"],
+        "CFBundleLocalizations": [
+          "en",
+          "fr"
+        ],
         "CFBundleAllowMixedLocalizations": true
       },
       "privacyManifests": {
@@ -62,7 +65,11 @@
     "android": {
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
-      "package": "com.medicuria.patient"
+      "package": "com.medicuria.patient",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B5FA5"
+      }
     },
     "platforms": [
       "ios",
@@ -77,6 +84,12 @@
     },
     "updates": {
       "url": "https://u.expo.dev/ccb840f6-801b-42cc-b1cc-13e6959044f4"
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B5FA5"
     }
   }
 }

@@ -91,11 +91,15 @@ test("RR-11: both apps pin Android min/target/compile SDK and the iOS deployment
   }
 });
 
-test("Owner decisions are left as they are: bundle IDs, package names, icon and splash", () => {
+test("Owner decisions hold: bundle IDs, package names, platform-mark icon and splash", () => {
   for (const [app, id] of [["apps/staff-mobile", "com.medicuria.staff"], ["apps/patient-mobile", "com.medicuria.patient"]]) {
     const e = json(app + "/app.json").expo;
     assert.equal(e.ios.bundleIdentifier, id);
     assert.equal(e.android.package, id);
-    assert.ok(!("icon" in e) && !("splash" in e), app + ": icon and splash remain owner decisions");
+    // Owner decision 2026-12-09: the icon and splash are the platform mark (white pulse on Medicuria blue #0B5FA5).
+    assert.equal(e.icon, "./assets/icon.png", app + ": icon is the platform mark");
+    assert.deepEqual(e.android.adaptiveIcon, {foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#0B5FA5"}, app);
+    assert.deepEqual(e.splash, {image: "./assets/splash-icon.png", resizeMode: "contain", backgroundColor: "#0B5FA5"}, app);
+    for (const f of ["icon.png", "adaptive-icon.png", "splash-icon.png"]) assert.ok(existsSync(app + "/assets/" + f), app + "/assets/" + f);
   }
 });

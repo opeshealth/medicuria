@@ -2,7 +2,7 @@
   "expo": {
     "name": "Medicuria Staff",
     "slug": "medicuria-staff",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -23,7 +23,10 @@
       "bundleIdentifier": "com.medicuria.staff",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
-        "CFBundleLocalizations": ["en",  "fr"],
+        "CFBundleLocalizations": [
+          "en",
+          "fr"
+        ],
         "CFBundleAllowMixedLocalizations": true
       },
       "privacyManifests": {
@@ -81,7 +84,11 @@
       "package": "com.medicuria.staff",
       "permissions": [
         "android.permission.CAMERA"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B5FA5"
+      }
     },
     "platforms": [
       "ios",
@@ -100,6 +107,12 @@
     },
     "updates": {
       "url": "https://u.expo.dev/97bedece-77ee-48f8-8427-2eb55152bbf8"
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B5FA5"
     }
   }
 }
