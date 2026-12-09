@@ -59,8 +59,13 @@ test("RR-09 / SM-08: camera text is localised in EN and FR, and both apps declar
 test("RR-10: both apps carry versionCode, buildNumber and an appVersion runtime policy", () => {
   for (const app of APPS) {
     const e = json(app + "/app.json").expo;
-    assert.ok(Number.isInteger(e.android.versionCode) && e.android.versionCode >= 1, app + ": android.versionCode");
-    assert.match(e.ios.buildNumber, /^\d+$/, app + ": ios.buildNumber");
+    // Updated 2026-12-09: the owner chose EAS remote build numbers (eas.json cli.appVersionSource "remote"), which then
+    // owns versionCode and buildNumber; local numbers are required only when the version source is not remote.
+    const remote = json(app + "/eas.json").cli?.appVersionSource === "remote";
+    if (!remote) {
+      assert.ok(Number.isInteger(e.android.versionCode) && e.android.versionCode >= 1, app + ": android.versionCode");
+      assert.match(e.ios.buildNumber, /^\d+$/, app + ": ios.buildNumber");
+    }
     assert.deepEqual(e.runtimeVersion, {policy: "appVersion"}, app + ": runtimeVersion");
   }
 });
@@ -87,7 +92,7 @@ test("RR-11: both apps pin Android min/target/compile SDK and the iOS deployment
 });
 
 test("Owner decisions are left as they are: bundle IDs, package names, icon and splash", () => {
-  for (const [app, id] of [["apps/staff-mobile", "org.medicuria.staff"], ["apps/patient-mobile", "org.medicuria.patient"]]) {
+  for (const [app, id] of [["apps/staff-mobile", "com.medicuria.staff"], ["apps/patient-mobile", "com.medicuria.patient"]]) {
     const e = json(app + "/app.json").expo;
     assert.equal(e.ios.bundleIdentifier, id);
     assert.equal(e.android.package, id);

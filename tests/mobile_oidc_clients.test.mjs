@@ -46,7 +46,7 @@ test("refresh-personas adds the HR audience to an existing staff client once",()
  try{
   mkdirSync(join(dir,"issuer"));
   const file=join(dir,"issuer","mobile_clients");
-  writeFileSync(file,"medicuria-synthetic-staff-mobile|org.medicuria.staff://oauth/callback|medicuria-synthetic-offline\nmedicuria-synthetic-patient-mobile|org.medicuria.patient://oauth/callback|medicuria-synthetic-portal,medicuria-synthetic-offline\n");
+  writeFileSync(file,"medicuria-synthetic-staff-mobile|com.medicuria.staff://oauth/callback|medicuria-synthetic-offline\nmedicuria-synthetic-patient-mobile|com.medicuria.patient://oauth/callback|medicuria-synthetic-portal,medicuria-synthetic-offline\n");
   for(let i=0;i<2;i++){const r=spawnSync("sh",["-c",line],{env:{...process.env,OUT:dir},encoding:"utf8"});assert.equal(r.status,0,r.stderr);}
   const got=clients(readFileSync(file,"utf8"));
   assert.deepEqual(got.get("medicuria-synthetic-staff-mobile").audiences,["medicuria-synthetic-offline","medicuria-synthetic-hr"]);

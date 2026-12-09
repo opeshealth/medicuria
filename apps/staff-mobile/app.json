@@ -23,12 +23,7 @@
       "bundleIdentifier": "com.medicuria.staff",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
-        "CFBundleLocalizations": [
-          "en",
-          "fr",
-          "en",
-          "fr"
-        ],
+        "CFBundleLocalizations": ["en",  "fr"],
         "CFBundleAllowMixedLocalizations": true
       },
       "privacyManifests": {

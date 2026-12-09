@@ -386,8 +386,8 @@ sed -i "/^imagingorder|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|; 
 # Staff app: offline sync, and HR for its own gate scan and workday (M24 Attendance). Patient app: portal and offline sync.
 # The production issuer registers the same two clients from deploy/production/oidc/mobile_clients.template.
 cat > "$OUT/issuer/mobile_clients" <<MOBILE
-medicuria-synthetic-staff-mobile|org.medicuria.staff://oauth/callback|medicuria-synthetic-offline,medicuria-synthetic-hr
-medicuria-synthetic-patient-mobile|org.medicuria.patient://oauth/callback|medicuria-synthetic-portal,medicuria-synthetic-offline
+medicuria-synthetic-staff-mobile|com.medicuria.staff://oauth/callback|medicuria-synthetic-offline,medicuria-synthetic-hr
+medicuria-synthetic-patient-mobile|com.medicuria.patient://oauth/callback|medicuria-synthetic-portal,medicuria-synthetic-offline
 MOBILE
 cat >> "$OUT/clinical-core/roster.txt" <<EOF2
 grant.3.actor=$TRIAGE

@@ -12,5 +12,5 @@
 #   ${OFFLINE_AUDIENCE}  services.offline-sync-core.oidcAudience
 #   ${HR_AUDIENCE}       services.hr-payroll-core.oidcAudience   (staff gate self-scan and own workday, M24 Attendance)
 #   ${PORTAL_AUDIENCE}   services.portal-core.oidcAudience
-medicuria-staff-mobile|org.medicuria.staff://oauth/callback|${OFFLINE_AUDIENCE},${HR_AUDIENCE}
-medicuria-patient-mobile|org.medicuria.patient://oauth/callback|${PORTAL_AUDIENCE},${OFFLINE_AUDIENCE}
+medicuria-staff-mobile|com.medicuria.staff://oauth/callback|${OFFLINE_AUDIENCE},${HR_AUDIENCE}
+medicuria-patient-mobile|com.medicuria.patient://oauth/callback|${PORTAL_AUDIENCE},${OFFLINE_AUDIENCE}

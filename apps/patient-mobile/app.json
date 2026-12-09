@@ -13,12 +13,7 @@
       "bundleIdentifier": "com.medicuria.patient",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
-        "CFBundleLocalizations": [
-          "en",
-          "fr",
-          "en",
-          "fr"
-        ],
+        "CFBundleLocalizations": ["en",  "fr"],
         "CFBundleAllowMixedLocalizations": true
       },
       "privacyManifests": {
