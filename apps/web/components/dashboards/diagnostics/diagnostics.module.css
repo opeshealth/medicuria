@@ -45,8 +45,8 @@
 .searchBox{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--control-border);border-radius:var(--radius-sm,6px);background:var(--surface);flex:1 1 240px;max-width:380px;min-width:0}
 .searchBox:focus-within{border-color:var(--focus);outline:2px solid var(--focus);outline-offset:1px}
 .searchBox svg{width:18px;height:18px;color:var(--muted);flex-shrink:0;fill:none}
-.searchBox input{border:0;background:transparent;font:inherit;font-size:.9375rem;color:var(--text);width:100%;min-width:0;min-height:calc(var(--control-height) - 2px);outline:none}
-.searchClear{display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-height);min-height:calc(var(--control-height) - 2px);padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
+.searchBox input{border:0;background:transparent;font:inherit;font-size:var(--type-body);color:var(--text);width:100%;min-width:0;min-height:calc(var(--control-height) - 2px);outline:none}
+.searchClear{display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-height);min-height:var(--control-height);padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
 .searchClear:hover{color:var(--navy)}
 .toolbarFilters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .toggleChip,.toggleChipActive{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:6px 12px;border-radius:6px;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -117,7 +117,8 @@
  
  
  .queue{padding:4px 12px 12px}
- .tabs button{flex:1 1 45%}
+ /* L-18: a tab is at least 12rem wide, so a long French label never shrinks into a tall narrow column; below about 440 px each tab takes the full row. */
+ .tabs button{flex:1 1 12rem}
 }
 @media(max-width:767px){.tabs button{min-height:48px}}
 @media(forced-colors:active){.queue{border-color:CanvasText}.tabs button:is([aria-selected="true"],[aria-pressed="true"]){border-bottom-color:Highlight}}

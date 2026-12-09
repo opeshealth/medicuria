@@ -1,7 +1,7 @@
 /* Sign-in page. Authority: docs/ui/UI_RULES.md. Tokens only (apps/web/app/globals.css); flat, no shadows.
    The navy panel uses the sidebar tokens, which stay navy with light text in dark mode.
    One column up to 960px wide (works from 320px); from 961px the navy panel sits beside the role list and only the role list scrolls. */
-.page{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--space-4);padding:var(--space-4);min-width:0;font-size:1rem;line-height:var(--lh-body);color:var(--text);background:var(--canvas)}
+.page{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--space-4);padding:var(--space-4);min-width:0;font-size:var(--type-body);line-height:var(--lh-body);color:var(--text);background:var(--canvas)}
 .page:not([data-demo]){grid-template-columns:minmax(0,640px);justify-content:center}
 .page svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
 .card{min-width:0;display:flex;flex-direction:column;gap:var(--space-4);padding:clamp(var(--space-4),3vw,var(--space-7));background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card)}

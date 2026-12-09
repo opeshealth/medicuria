@@ -34,19 +34,22 @@ function saveCookie(language: DisplayLanguage) {
   } catch { /* A blocked cookie still permits an in-page language change. */ }
 }
 
-/** An explicit ?lang=en|fr in the address the page was opened with is the starting language (as the server already rendered it).
- * It is read once per page load and then kept like an in-page choice, so the switch in the shell still wins afterwards. */
-let queryChecked = false;
+/** L-08: an explicit ?lang=en|fr in the address sets the language of that view (as the server already rendered it, see proxy.ts), and is kept
+ * as the preference cookie, as the sign-in page does. Each address is read once, so a later in-page EN/FR switch still wins on the same
+ * address, while a new address carrying ?lang (also after a client-side navigation) is honoured again. */
+let checkedSearch: string | null = null;
 function addressLanguage(): DisplayLanguage | null {
-  if (queryChecked) return null;
-  queryChecked = true;
-  try { return queryLanguage(new URLSearchParams(window.location.search)); } catch { return null; }
+  let search: string;
+  try { search = window.location.search; } catch { return null; }
+  if (search === checkedSearch) return null;
+  checkedSearch = search;
+  return queryLanguage(new URLSearchParams(search));
 }
 
 export function readShellLang(): DisplayLanguage | null {
-  if (inPageChoice) return inPageChoice;
   const fromAddress = addressLanguage();
   if (fromAddress) { inPageChoice = fromAddress; saveCookie(fromAddress); return fromAddress; }
+  if (inPageChoice) return inPageChoice;
   const fromCookie = cookieLanguage();
   if (fromCookie) return fromCookie;
   try { return displayLanguage(window.localStorage.getItem(LANGUAGE_PREFERENCE)); }

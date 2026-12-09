@@ -9,7 +9,7 @@ import {homePath as roleHomePath,homeArea,roleHomes,ROLE_HINT_COOKIE,roleHintVal
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,ArrowRightLeft,Banknote,BarChart3,Building2,Download,HeartPulse,LayoutDashboard,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Moon,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Sun,Truck,UserPlus,Users,Wallet,X,type LucideIcon} from "lucide-react";
+import {Activity,ArrowRightLeft,Banknote,BarChart3,Building2,Download,HeartPulse,LayoutDashboard,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Moon,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Sun,Truck,UserPlus,Users,Wallet,Wifi,WifiOff,X,type LucideIcon} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
 import styles from "./app-shell.module.css";
@@ -359,6 +359,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  </nav>;
  const showAreas=!useRoleMenu||allAreasOpen;
  const programmesLink=programmes&&<Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} title={t.programmes} aria-current={inProgrammes&&!openGroup?"page":undefined}><HeartHandshake size={20} aria-hidden="true"/><span>{t.programmes}</span></Link>;
+ // CSS-05: the connection state is told by its word and by the icon's shape (Wifi or WifiOff), never by colour alone.
+ const connectionIcon=online?<Wifi size={20} aria-hidden="true"/>:<WifiOff size={20} aria-hidden="true"/>;
  return <div className={styles.shell} lang={lang} data-rail-expanded={railExpanded||undefined} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   <a className={styles.skip} href="#app-content">{t.skip}</a>
   <header ref={headerRef} data-shell-header className={styles.top}>
@@ -367,8 +369,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    {state.signedIn&&<p className={styles.place} data-shell-place><Building2 size={24} aria-hidden="true"/><span>{hospital?<><strong>{hospital}</strong><span>{place}</span></>:<strong>{place}</strong>}</span></p>}
    {state.signedIn&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={t.searchFull} aria-label={t.searchFull} aria-haspopup="dialog"><Search size={20} aria-hidden="true"/><span className={styles.searchLong}>{t.search}</span><span className={styles.searchShort} aria-hidden="true">{t.searchShort}</span><kbd>Ctrl + K</kbd></button>}
    {state.signedIn&&(offlineHref
-    ?<Link className={styles.online} data-online={online} href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} title={t.offlineWork}><span aria-hidden="true"/><span role="status"><span className="visually-hidden">{t.connection}: </span>{online?t.online:t.offline}</span><span className="visually-hidden">. {t.offlineWork}</span></Link>
-    :<p className={styles.online} data-online={online} role="status"><span aria-hidden="true"/><span className="visually-hidden">{t.connection}: </span>{online?t.online:t.offline}</p>)}
+    ?<Link className={styles.online} data-online={online} href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} title={t.offlineWork}>{connectionIcon}<span role="status"><span className="visually-hidden">{t.connection}: </span><span className={styles.onlineWord}>{online?t.online:t.offline}</span></span><span className="visually-hidden">. {t.offlineWork}</span></Link>
+    :<p className={styles.online} data-online={online} role="status">{connectionIcon}<span className="visually-hidden">{t.connection}: </span><span className={styles.onlineWord}>{online?t.online:t.offline}</span></p>)}
    <div className={state.signedIn?styles.controls+" "+styles.tools:styles.controls}>
     <div role="group" aria-label={t.lang} className={styles.lang} data-bar-lang={state.signedIn||undefined}>
      <button type="button" aria-pressed={lang==="en"} aria-label={t.toEn} onClick={()=>change("en")}>EN</button>
@@ -389,6 +391,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
          <li><button type="button" className={styles.profileMenuAction} onClick={toggleThemePreview}>{themePreview==="dark"?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}{themePreview==="dark"?t.themeDarkOn:t.themeLightOn}</button></li>
         </ul>
         {/* Phones keep the top bar to one row: below 480 px sign-out moves here, below 360 px language too (each is hidden from the bar at that width). */}
+        {/* CSS-05: below 768 px the online chip leaves the bar; the account menu still says the connection state in words, with its icon. */}
+        <p className={styles.menuConnection} data-online={online}>{connectionIcon}<span>{t.connection}: {online?t.online:t.offline}</span></p>
         <div className={styles.menuOnlySmall}>
          <div role="group" aria-label={t.lang} className={styles.lang} data-menu-lang>
           <button type="button" aria-pressed={lang==="en"} aria-label={t.toEn} onClick={()=>change("en")}>EN</button>

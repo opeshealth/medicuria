@@ -100,13 +100,15 @@ textarea.input{min-block-size:var(--space-8)}
 .liveAlertList{font-size:var(--type-helper);color:var(--muted);margin-block-start:2px;overflow-wrap:anywhere}
 .queueRowNew{background:var(--warning-bg-v3)}
 .queueRowNew td:first-child{border-inline-start:3px solid var(--danger)}
-.newTag{display:inline-block;margin-inline-start:var(--space-1);padding:1px var(--space-1);border-radius:var(--radius-tag);font-size:.7rem;font-weight:700;background:var(--danger);color:var(--on-danger);vertical-align:middle}
+.newTag{display:inline-block;margin-inline-start:var(--space-1);padding:1px var(--space-1);border-radius:var(--radius-tag);font-size:var(--type-helper);font-weight:700;background:var(--danger);color:var(--on-danger);vertical-align:middle}
 .folioBreakdown{display:flex;flex-wrap:wrap;gap:var(--space-2);font-size:var(--type-helper);color:var(--muted)}
 .folioChip{display:inline-flex;align-items:center;gap:var(--space-1);padding:2px var(--space-2);border:1px solid var(--divider);border-radius:var(--radius-tag);background:var(--subtle);color:var(--text);font-variant-numeric:tabular-nums}
 .statusLine{display:inline-flex;align-items:center;gap:var(--space-1)}
 .rowSelected{background:var(--info-bg-v3)}
 .compactStack{display:grid;gap:var(--space-1)}
 @media (max-width:767px){.totals{inline-size:100%}}
+/* L-18: on narrow screens a queue tab is at least 12rem wide and fills its row, so a long French label wraps across the row, not into a tall column. */
+@media (max-width:600px){.queueTab{flex:1 1 12rem}}
 /* Touch: 48px targets for the queue tabs, section tabs and buttons on phones and touch screens. */
 @media (max-width:767px),(pointer:coarse){.queueTab,.tab,.btn{min-block-size:var(--control-height-bedside)}}
 /* Printing: only the document, never the controls. */

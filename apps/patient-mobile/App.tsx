@@ -83,7 +83,7 @@ const s=StyleSheet.create({
  safe:{flex:1,backgroundColor:colors.canvas},keyboard:{flex:1},scroller:{flex:1},header:{backgroundColor:colors.surface,paddingHorizontal:16,paddingVertical:12,borderBottomWidth:1,borderColor:colors.border},
  headingRow:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:8},brand:{fontSize:20,fontWeight:'800',color:colors.navy},
  context:{fontSize:14,lineHeight:22,color:colors.muted,marginTop:4},content:{padding:16,paddingBottom:32,flexGrow:1},heading:{fontSize:24,lineHeight:32,fontWeight:'600',color:colors.text},
- description:{fontSize:16,lineHeight:24,color:colors.muted,marginTop:12},card:{backgroundColor:colors.surface,padding:16,borderRadius:12,borderWidth:1,borderColor:colors.border,marginTop:24},
+ description:{fontSize:16,lineHeight:24,color:colors.muted,marginTop:12},card:{backgroundColor:colors.surface,padding:16,borderRadius:8,borderWidth:1,borderColor:colors.border,marginTop:24},
  eyebrow:{fontSize:14,lineHeight:20,color:colors.muted,fontWeight:'700'},cardTitle:{fontSize:20,lineHeight:28,fontWeight:'700',color:colors.text,marginTop:8},
  info:{backgroundColor:colors.subtle,padding:16,marginTop:16,borderRadius:8},infoText:{color:colors.text,fontSize:16,lineHeight:24},prototype:{fontSize:14,color:colors.muted,marginTop:24,lineHeight:20},
  languageRow:{flexDirection:'row',flexWrap:'wrap',gap:6},languageButton:{minWidth:48,minHeight:48,borderWidth:1,borderColor:colors.control,justifyContent:'center',alignItems:'center',borderRadius:8},

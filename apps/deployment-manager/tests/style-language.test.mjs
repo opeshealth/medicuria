@@ -7,7 +7,7 @@ const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8"
 
 test("DM-01/DM-02/DM-03: no shimmer, no gradient, no local colour values, no 36 px control", () => {
   const css = read("src/styles.css");
-  assert.ok(!/@keyframes|animation:|linear-gradient/.test(css));
+  assert.ok(!/@keyframes|animation:(?!none)|transition:(?!none)|linear-gradient/.test(css), "only the reduced-motion reset may name animation or transition");
   assert.ok(!/#[0-9A-Fa-f]{6}\b/.test(css), "colours come from the ux-core tokens written by build.cjs");
   assert.ok(!/min-height:36px/.test(css));
   const build = read("build.cjs");

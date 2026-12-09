@@ -4,15 +4,16 @@ const fs = require("node:fs");
 const {execFileSync} = require("node:child_process");
 const webpack = require("next/dist/compiled/webpack/webpack").webpack;
 const root = __dirname;
-/* One design system (audit DM-02): the page colours are the shared ux-core tokens, written as CSS variables at build time.
+/* One design system (audit DM-02): the page colours are the shared ux-core tokens, written as CSS variables at build time
+ * under the same names the web application uses (--link, --action, --on-action, --control-border, --neutral-bg ...).
  * A token that is missing stops the build rather than falling back to a local colour. */
 const TOKEN_VARIABLES = {
-  canvas: "canvas", surface: "surface", subtle: "surfaceSubtle", navy: "navy", action: "link", "button-fill": "primary",
-  "button-fill-hover": "primaryHover", "button-label": "surface", text: "textPrimary", secondary: "textSecondary",
-  border: "borderDecorative", control: "borderControl", selected: "selectedBackground", "selected-fg": "selectedForeground",
+  canvas: "canvas", surface: "surface", subtle: "surfaceSubtle", navy: "navy", link: "link", action: "primary",
+  "action-hover": "primaryHover", "on-action": "surface", text: "textPrimary", secondary: "textSecondary",
+  border: "borderDecorative", "control-border": "borderControl", selected: "selectedBackground", "selected-fg": "selectedForeground",
   "nav-selected": "navSelected", "success-bg": "successBackground", "success-fg": "successForeground",
   "warning-bg": "warningBackground", "warning-fg": "warningForeground", "danger-bg": "dangerBackground",
-  "danger-fg": "dangerForeground", neutral: "neutralBackground", focus: "focus"
+  "danger-fg": "dangerForeground", "neutral-bg": "neutralBackground", focus: "focus"
 };
 function tokenCss() {
   const source = fs.readFileSync(path.join(root, "../../packages/ux-core/src/tokens.ts"), "utf8");

@@ -84,3 +84,74 @@ test('L-01: below 480 px sign-out moves into the account menu so the bar stays o
  assert.match(shell,/@media\(max-width:359px\)\{\.tools>\[data-bar-lang\]\{display:none\}\.menuOnlySmall>\[data-menu-lang\]\{display:inline-flex\}\}/);
  assert.match(app,/data-shell-signout-menu/);assert.match(app,/className=\{styles\.lang\} data-menu-lang/);
 });
+
+// Report v2, second fix round (2026-12-09): guards for the findings closed in the shell, the dashboards, the bed board and the consultation drawer.
+test('CSS-05: the connection chip is never colour alone: an icon shape and a word (visible or in its name) at every width',()=>{
+ const shell=read('components/app-shell/app-shell.module.css'),app=read('components/app-shell/AppShell.tsx');
+ assert.doesNotMatch(shell,/\.online[^{]*\{[^}]*font-size:0/,'no font-size:0 on the connection chip');
+ assert.match(app,/online\?<Wifi size=\{20\} aria-hidden="true"\/>:<WifiOff size=\{20\} aria-hidden="true"\/>/);
+ assert.match(app,/className=\{styles\.onlineWord\}/);
+ assert.match(shell,/\.online:not\(\[data-online="false"\]\) \.onlineWord\{position:absolute;[^}]*clip-path:inset\(50%\)/,'the word stays in the accessible name');
+ assert.match(app,/className=\{styles\.menuConnection\}/);assert.match(shell,/@media\(max-width:767px\)\{\.menuConnection\{display:flex\}\}/,'phones read the state in the account menu');
+});
+test('L-14: the account label wraps instead of being cut with an ellipsis',()=>{
+ const shell=read('components/app-shell/app-shell.module.css');
+ const rule=shell.match(/\.profileName\{([^}]*)\}/)[1];
+ assert.doesNotMatch(rule,/nowrap|overflow:hidden|ellipsis|(?:^|;)width:/);assert.match(rule,/overflow-wrap:break-word/);
+});
+test('CSS-02/16: flat top bar and work-area tabs, 248px sidebar, 20px tab icons, rail labels on focus as well as hover',()=>{
+ const shell=read('components/app-shell/app-shell.module.css');
+ for(const sel of ['top','workspaceTabs'])assert.doesNotMatch(shell.match(new RegExp('\\.'+sel+'\\{([^}]*)\\}'))[1],/blur|glass|gradient|shadow|rgba/,sel);
+ assert.match(shell,/\.workspaceTabs svg\{width:var\(--icon-md\);height:var\(--icon-md\)/);assert.match(globals,/--icon-md:20px/);
+ assert.match(shell,/\.sidebar a:is\(:focus-visible,:hover\)>span/);
+});
+test('CSS-03: nurse and bed-board controls use the 48px bedside height at every width',()=>{
+ const nurse=read('components/dashboards/nurse/nurse.module.css'),beds=read('components/beds/bed-board.module.css');
+ for(const sel of ['filterBtn','viewBtn','quickChip','boardSearch'])assert.match(nurse,new RegExp('\\.'+sel+'\\{[^}]*min-height:var\\(--control-height-bedside\\)'),sel);
+ assert.match(beds,/\.bedFilters>button,\.viewBtn,\.subtleBtn,\.bedSelectBtn,\.bedsideChip,[^{]*\{min-height:var\(--control-height-bedside\)\}/);
+ assert.doesNotMatch(beds,/@media[^{]*\{\.bedFilters>button/,'not a touch-only override');
+ assert.doesNotMatch(beds,/shadow/);
+});
+test('CSS-04/14: SBAR situation not clamped; ward name wraps; MAR bed label and medicine names at least 14px',()=>{
+ const nurse=read('components/dashboards/nurse/nurse.module.css');
+ assert.doesNotMatch(nurse.match(/\.handoverSituation\{([^}]*)\}/)[1],/clamp|-webkit-box|ellipsis|max-height|overflow:hidden/);
+ assert.doesNotMatch(nurse.match(/\.censusWardName\{([^}]*)\}/)[1],/ellipsis|nowrap/);
+ for(const sel of ['marPatientMeta','marDoseMed','handoverMeta','marDoseDue'])assert.match(nurse,new RegExp('\\.'+sel+'\\{[^}]*font-size:var\\(--type-(?:helper|body)\\)'),sel);
+});
+test('CSS-01: dashboard search clear buttons are a full 44px target',()=>{
+ for(const p of ['diagnostics/diagnostics','office/office'])assert.match(read('components/dashboards/'+p+'.module.css'),/\.searchClear\{[^}]*min-height:var\(--control-height\)/,p);
+});
+test('CSS-06/07: consultation drawer: 44px close and inputs, 16px input text, 24px checkboxes, tokens only, flat',()=>{
+ const css=read('components/consultation/consultation-overview.css').replace(/\/\*[\s\S]*?\*\//g,'');
+ assert.match(css,/\.cvw-drawer-close\{[^}]*width:var\(--control-height\);height:var\(--control-height\)/);
+ assert.match(css,/select,textarea\)\{[^}]*font-size:var\(--type-body\)[^}]*min-height:var\(--control-height\)/);
+ for(const sel of ['cvw-check','cvw-check-card'])assert.match(css,new RegExp('\\.'+sel+' input\\[type="checkbox"\\]\\{width:var\\(--icon-lg\\);height:var\\(--icon-lg\\)'),sel);
+ assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b|rgba?\(|gradient|blur|shadow/i);
+ assert.match(globals,/--icon-lg:24px/);
+});
+test('CSS-09: no pulsing badges in the office dashboard or billing',()=>{
+ for(const p of ['components/dashboards/office/office.module.css','components/m19/billing.module.css'])assert.doesNotMatch(read(p),/animation|@keyframes/,p);
+});
+test('L-18: on narrow screens a dashboard or cashier tab is at least 12rem and fills its row, never a tall narrow column',()=>{
+ for(const p of ['components/dashboards/office/office.module.css','components/dashboards/diagnostics/diagnostics.module.css']){const css=read(p);assert.match(css,/\.tabs button\{flex:1 1 12rem\}/,p);assert.doesNotMatch(css,/flex:1 1 45%/,p);}
+ assert.match(read('components/m19/billing.module.css'),/@media \(max-width:600px\)\{\.queueTab\{flex:1 1 12rem\}\}/);
+});
+test('L-08: ?lang in the address sets the language of that view, read again for each new address',()=>{
+ const sync=read('lib/app-shell/lang-sync.ts'),proxy=read('proxy.ts');
+ assert.match(proxy,/"\/workforce\/:path\*"/);assert.match(proxy,/headers\.set\(LANGUAGE_HEADER, language\)/);
+ assert.match(sync,/if \(search === checkedSearch\) return null;/);
+ assert.ok(sync.indexOf('const fromAddress = addressLanguage();')<sync.indexOf('if (inPageChoice) return inPageChoice;'),'the address is read before an earlier in-page choice');
+});
+test('L-05: a page the role may not open returns to My work with the ?refused=1 notice, never silently',()=>{
+ const files=[];
+ const walkTs=d=>{for(const n of readdirSync(d)){const p=join(d,n);if(statSync(p).isDirectory())walkTs(p);else if(/\.(tsx?|mjs)$/.test(n))files.push(p);}};
+ walkTs(join(webRoot,'app','workforce'));walkTs(join(webRoot,'components','record-detail'));
+ // Two directory entry bookmarks forward to My work without any refusal (nothing was refused), so they carry no notice.
+ const entries=new Set(['app/workforce/clinical/page.tsx','app/workforce/operations/page.tsx']);
+ const bare=files.filter(p=>!entries.has(p.slice(webRoot.length).replace(/\\/g,'/'))).filter(p=>/redirect\(\s*["'`]\/workforce["'`]\s*\)/.test(readFileSync(p,'utf8'))).map(p=>p.slice(webRoot.length));
+ assert.deepEqual(bare,[]);
+ for(const p of entries)assert.doesNotMatch(read(p),/statuses|access|role/,p+' must stay a plain entry forward, not a refusal');
+ assert.match(read('components/record-detail/guard.ts'),/redirect\("\/workforce\?refused=1"\)/);
+ assert.match(read('app/workforce/page.tsx'),/refused=\{query\.refused==="1"\}/);
+ assert.match(read('components/app-shell/ModuleHome.tsx'),/\{refused&&<p className=\{styles\.refusedNotice\} role="status" data-refused-notice><ShieldCheck aria-hidden="true"\/>\{t\.refused\}<\/p>\}/);
+});

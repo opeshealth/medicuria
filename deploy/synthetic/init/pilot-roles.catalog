@@ -94,7 +94,8 @@ storekeeper|operations||m22:create,m22:reserve,m22:return,m37:inbox,m22:reorder,
 # Facilities technician: registers assets and raises work orders and requests, and returns an asset to service. Commissioning, activating and retiring stay with the asset approver.
 facilities|operations||m23:create,m23:return,m37:inbox
 # Transport desk: raises, assigns and dispatches trips and records the handover. There is no maker and checker on a trip.
-driver|operations||m25:create,m25:assign,m25:dispatch,m25:handover,m37:inbox
+# It also reads the vehicle and asset register (m23:read, as the dispatcher does) so the "Fleet & vehicles" menu entry opens; it changes no asset (L-10).
+driver|operations||m25:create,m25:assign,m25:dispatch,m25:handover,m37:inbox,m23:read
 # Mortuary attendant: receives the deceased into the mortuary (the receiving staff member must be a different person; the service refuses without issued authority evidence).
 mortuary|operations||m27:intake,m37:inbox,m31:read,m31:print
 # Transfusion nurse: also takes custody of an issued blood unit (the issuer can never receive their own issue). Ward nurses above are the second bedside checker and a receiver.

@@ -25,7 +25,8 @@
 .search kbd{flex:none;padding:2px var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-tag);background:var(--surface);color:var(--text);font:inherit;font-size:var(--type-helper);font-weight:600;white-space:nowrap}
 .searchShort{display:none}
 .online{display:inline-flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-2) var(--space-3);border:1px solid transparent;border-radius:var(--radius-control);background:var(--success-bg);color:var(--success);font-size:var(--type-small);font-weight:600;white-space:nowrap}
-.online>span:first-child{width:var(--space-2);height:var(--space-2);border-radius:50%;background:currentColor}
+.online{min-height:var(--control-height)}
+.online svg{flex:none;fill:none;color:currentColor}
 .online[data-online="false"]{background:var(--warning-bg);color:var(--warning);border-color:var(--warning)}
 .controls{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
 .tools{margin-inline-start:auto;flex-wrap:nowrap}
@@ -45,7 +46,8 @@
 .profile>summary::-webkit-details-marker{display:none}
 .profile>summary:hover,.profile[open]>summary{background:var(--surface-hover)}
 .profile>summary svg{flex:none;fill:none}
-.profileName{max-width:20ch;overflow:hidden;white-space:nowrap}
+/* L-14: a long role name wraps onto a second line instead of being cut; the account menu repeats it in full. */
+.profileName{max-width:32ch;overflow-wrap:break-word;text-align:start}
 .profileMenu{position:absolute;inset-inline-end:0;top:calc(100% + var(--space-2));z-index:var(--layer-menu);width:max-content;min-width:240px;max-width:min(320px,calc(100vw - var(--space-4)));padding:var(--space-2);background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius-card)}
 .profileWho{display:flex;flex-direction:column;margin:0;padding:var(--space-2) var(--space-3) var(--space-3);border-bottom:1px solid var(--border);font-size:var(--type-small);line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
 .profileWho strong{color:var(--navy)}
@@ -116,12 +118,14 @@
  .content{grid-column:2;grid-row:2}
  .place{padding-inline-end:var(--space-4);border-inline-end:1px solid var(--border)}
 }
-/* Below 1440 the bar keeps one row: short search hint, no shortcut key, and the connection chip shows its dot (its words stay for screen readers). */
+/* Below 1440 the bar keeps one row: short search hint, no shortcut key, and the connection chip shows its icon (Wifi or WifiOff, so the state is
+   not told by colour alone); its word stays in the accessible name. Offline always shows its word. */
 @media(min-width:768px) and (max-width:1439px){
  .searchLong,.search kbd{display:none}
  .searchShort{display:block}
  .search{flex-basis:200px}
- .online{font-size:0;gap:0;padding:var(--space-3)}
+ .online:not([data-online="false"]){gap:0;min-width:var(--control-height);padding:var(--space-2);justify-content:center}
+ .online:not([data-online="false"]) .onlineWord{position:absolute;width:1px;height:1px;overflow:clip;clip-path:inset(50%);white-space:nowrap}
  /* Offline is the state that changes what staff may do, so it always shows its words, not only a colour. */
  .online[data-online="false"]{font-size:var(--type-small);gap:var(--space-2);padding:var(--space-2) var(--space-3)}
 }
@@ -252,6 +256,11 @@
 }
 /* Top bar on one row at 320 px (L-01): below 360 px the language switch and sign-out live in the account menu. */
 .menuOnlySmall{display:none}
+.menuConnection{display:none;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-2) var(--space-3);border-top:1px solid var(--border);font-size:var(--type-small);font-weight:600;color:var(--text)}
+.menuConnection svg{color:var(--success)}
+.menuConnection[data-online="false"] svg{color:var(--warning)}
+.menuConnection>svg{flex:none;fill:none}
+@media(max-width:767px){.menuConnection{display:flex}}
 /* L-01: menu, search, language, notifications and account need 367 px; a narrow window with a classic scrollbar has about 358 px at 375,
    so the bar wrapped to two rows. Below 480 px sign-out moves into the account menu; below 360 px language does too. */
 @media(max-width:479px){.tools>[data-shell-signout]{display:none}.menuOnlySmall{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--border)}.menuOnlySmall>[data-menu-lang]{display:none}}

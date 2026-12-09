@@ -5,13 +5,13 @@ import {RECORD_PAGES,validRecordId,type RecordKind} from "./detail-routes.mjs";
 
 /**
  * Server check before a record page renders: a malformed reference is "not found" (nothing is read), and a role that cannot open
- * the owning work area, or a work area switched off, goes back to the person's own workspace, as the list screens do.
+ * the owning work area, or a work area switched off, goes back to the person's own workspace with the plain refusal notice (L-05), as the list screens do.
  * The service still decides per record; this only avoids rendering a page the session cannot use.
  */
 export async function guardRecordPage(kind:RecordKind,id:string):Promise<string>{
  if(!validRecordId(id))notFound();
  const access=(await loadShellState()).statuses[RECORD_PAGES[kind].module];
- if(access==="role"||access==="off")redirect("/workforce");
+ if(access==="role"||access==="off")redirect("/workforce?refused=1");
  return id.toLowerCase();
 }
 

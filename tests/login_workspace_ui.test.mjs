@@ -75,7 +75,8 @@ test("role picker is a labelled search, a keyboard tab list and icon buttons; th
  const icons=[...html.matchAll(/<button[^>]*data-demo-role="([^"]+)"[^>]*>\s*<svg[^>]*aria-hidden="true"/g)];
  assert.equal(icons.length,rolesIn(html).length,"each role button starts with one icon");
  assert.match(picker,/aria-expanded=\{showAdvanced\}/);
- assert.match(css,/font-size:1rem/);
+ // The page text is 16px through the type-scale token (CSS-15), not a raw size.
+ assert.match(css,/font-size:var\(--type-body\)/);assert.match(globals,/--type-body:1rem/);
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|font-size:21px|box-shadow|linear-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
 });
 test("an unreachable operations issuer leaves the login page usable in both languages",async()=>{

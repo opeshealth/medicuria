@@ -6,7 +6,7 @@
 
 .wardPick{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
 .wardPick label{font-weight:600;color:var(--navy);font-size:.9375rem}
-.wardPick select{min-height:48px;max-width:100%;font:inherit;font-size:1rem;padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text)}
+.wardPick select{min-height:var(--control-height-bedside);max-width:100%;font:inherit;font-size:1rem;padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text)}
 .wardPick select:focus-visible,.rowLink:focus-visible,.censusCard:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
 /* Needs attention now: a quiet row of figures; a semantic alert surface only when a figure is above zero. */
@@ -34,7 +34,7 @@
 .censusPct{font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--navy)}
 .censusPct[data-pressure="high"]{color:var(--warning)}
 .censusPct[data-pressure="full"]{color:var(--danger)}
-.censusWardName{font-size:.8125rem;color:var(--muted);overflow-wrap:anywhere;min-width:0}
+.censusWardName{font-size:var(--type-helper);color:var(--muted);overflow-wrap:anywhere;min-width:0}
 .censusMeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* Quick actions: real existing routes, never inferred grants. The first is the primary action. */
@@ -49,7 +49,7 @@
 .queue section,.queue section[data-tone]{border:0;padding:16px 0 0;border-radius:0}
 .queue section h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0;min-width:0}
-.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px;min-width:0;max-width:100%;overflow-wrap:break-word}
+.tabs button{min-height:var(--control-height-bedside);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px;min-width:0;max-width:100%;overflow-wrap:break-word}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
 .tabs button:is([aria-selected="true"],[aria-pressed="true"]){color:var(--link);border-bottom-color:var(--link);font-weight:700}
 .tabs button[data-late] span{color:var(--danger);font-weight:700}
@@ -64,7 +64,7 @@
 /* L-04: a patient label ("name · reference") wraps between words. Kept on one line it widened the SBAR card in the side column
    (a grid item sizes to its content) past the window edge at 1280 px. */
 .ref{font-variant-numeric:tabular-nums;font-weight:600;overflow-wrap:break-word;min-width:0}
-.rowLink{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;color:var(--link);font-weight:600;text-underline-offset:4px}
+.rowLink{display:inline-flex;align-items:center;gap:8px;min-height:var(--control-height-bedside);min-width:var(--control-height-bedside);color:var(--link);font-weight:600;text-underline-offset:4px}
 .rowLink svg{width:18px;height:18px;fill:none}
 .subhead{margin:20px 0 8px;font-size:1rem;font-weight:600;color:var(--navy)}
 .subhead:first-of-type{margin-top:0}
@@ -82,15 +82,15 @@
 .news2Badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .news2TargetRow{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
 .news2TargetLabel{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;min-width:min(100%,220px);flex:1 1 220px}
-.news2Select{min-height:44px;padding:6px 10px;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit}
+.news2Select{min-height:var(--control-height-bedside);padding:6px 10px;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit}
 .news2Allergy{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border:1px solid var(--danger);border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger);font-size:.8125rem;font-weight:600}
 .news2Grid,.news2ChecksRow{border:0;min-width:0;margin:0;padding:0}
 .news2Grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;font-size:.8125rem}
 .news2Field{display:flex;flex-direction:column;gap:4px}
-.news2Field input,.news2Field select{min-height:var(--control-height);padding:4px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
+.news2Field input,.news2Field select{min-height:var(--control-height-bedside);padding:4px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
 .news2ChecksRow{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
-.news2Check{display:inline-flex;align-items:center;gap:8px;min-height:var(--control-height);font-size:.84rem;color:var(--navy);font-weight:500;cursor:pointer}
-.news2Check input{width:18px;height:18px;flex-shrink:0}
+.news2Check{display:inline-flex;align-items:center;gap:8px;min-height:var(--control-height-bedside);font-size:.84rem;color:var(--navy);font-weight:500;cursor:pointer}
+.news2Check input{width:var(--icon-lg);height:var(--icon-lg);flex-shrink:0}
 .news2Alert{margin:0;padding:10px 12px;border-radius:var(--radius-control);border:1px solid var(--danger);background:var(--danger-bg);color:var(--danger);font-size:.84rem;font-weight:600}
 .news2Status{margin:0;font-size:.84rem;font-weight:600;color:var(--danger)}
 .news2Status[data-kind="ok"]{color:var(--success)}
@@ -101,22 +101,22 @@
 
 /* Ward board search, status filters, view toggle, visual bed cards, and quick bedside links */
 .boardToolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--border)}
-.boardSearch{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0;max-width:340px;padding:0 10px;min-height:44px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface)}
+.boardSearch{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0;max-width:340px;padding:0 10px;min-height:var(--control-height-bedside);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface)}
 .boardSearch svg{width:18px;height:18px;color:var(--muted);flex-shrink:0}
-.boardSearch input{border:0;background:transparent;font:inherit;font-size:.9375rem;color:var(--text);width:100%;min-width:0;outline:none}
+.boardSearch input{border:0;background:transparent;font:inherit;font-size:var(--type-body);color:var(--text);width:100%;min-width:0;outline:none}
 .boardFilters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.filterBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
+.filterBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-bedside);padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
 .filterBtn:hover{background:var(--surface-hover)}
 .filterBtn[data-current-shift]{border-color:var(--link)}
 .filterBtn[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .filterBtn:focus-visible,.viewBtn:focus-visible,.quickChip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .boardViewToggle{display:inline-flex;border:1px solid var(--border-strong);border-radius:var(--radius-control);overflow:hidden;background:var(--surface)}
-.viewBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:6px 12px;border:0;background:transparent;color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.viewBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-bedside);padding:6px 12px;border:0;background:transparent;color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .viewBtn+.viewBtn{border-left:1px solid var(--border-strong)}
 .viewBtn[aria-pressed="true"]{background:var(--navy);color:var(--surface)}
 
 .quickRowActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.quickChip{display:inline-flex;align-items:center;gap:5px;min-height:var(--control-height);padding:5px 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.quickChip{display:inline-flex;align-items:center;gap:5px;min-height:var(--control-height-bedside);padding:5px 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
 .quickChip svg{width:15px;height:15px;flex-shrink:0}
 .quickChip:hover{background:var(--surface-hover);border-color:var(--navy)}
 .quickChipPrimary{background:var(--navy);border-color:var(--navy);color:var(--surface)}
@@ -158,13 +158,13 @@
 .marSlotHours{display:block;font-size:.75rem;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 .marPatientCell{background:var(--surface);min-width:170px}
 .marPatientStack{display:grid;gap:6px;justify-items:start}
-.marPatientMeta{font-size:var(--type-helper);font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.marPatientMeta{font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 .marDoseCard{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);margin-bottom:6px}
 .marDoseCard:last-child{margin-bottom:0}
 .marDoseCard[data-overdue]{border-color:var(--danger);background:var(--danger-bg)}
 .marDoseTop{display:flex;align-items:center;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}
-.marDoseMed{font-weight:600;color:var(--navy);font-size:var(--type-helper);overflow-wrap:anywhere}
-.marDoseDue{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.marDoseMed{font-weight:600;color:var(--navy);font-size:var(--type-body);overflow-wrap:anywhere}
+.marDoseDue{font-size:var(--type-helper);color:var(--muted);font-variant-numeric:tabular-nums}
 .marDoseLinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 
 /* Nursing SBAR Handover Preview Cards */
@@ -172,15 +172,15 @@
 .handoverCard{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--subtle)}
 .handoverTop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
 .handoverTop>div{min-width:0}
-.handoverMeta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:2px;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.handoverMeta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:2px;font-size:var(--type-helper);color:var(--muted);font-variant-numeric:tabular-nums}
 .handoverSituation{margin:0;font-size:.84rem;color:var(--text);line-height:1.45;overflow-wrap:anywhere}
 .handoverActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .panelFooterAction{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;align-items:center}
-.expandBtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--navy);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+.expandBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-bedside);padding:8px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--navy);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
 .expandBtn:hover{background:var(--surface-hover)}
 
 @media(forced-colors:active){.note,.figures>div,.strip[data-hot],.news2Card,.bedCard,.filterBtn,.quickChip,.censusCard,.marDoseCard,.handoverCard{border-color:CanvasText}}
-@media(max-width:767px){.queue{padding:4px 16px 16px}.side section{padding:16px}.tabs button{min-height:48px}}
+@media(max-width:767px){.queue{padding:4px 16px 16px}.side section{padding:16px}}
 @media(max-width:600px){
  .wardPick{width:100%}
  .wardPick select{flex:1 1 auto;min-width:0}
@@ -189,5 +189,4 @@
  .boardSearch{max-width:none;width:100%}
 }
 
-/* Touch targets: 44px everywhere (--control-height), 48px on phones and touch screens at the bedside. */
-@media(max-width:767px),(pointer:coarse){.filterBtn,.viewBtn,.quickChip,.news2Check,.news2Field input,.news2Field select,.rowLink{min-height:48px}}
+/* CSS-03: the nursing home is a bedside screen, so its controls are the bedside height (48px) at every width, not only on phones. */

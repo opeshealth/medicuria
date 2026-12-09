@@ -93,6 +93,10 @@ h2{font-size:var(--type-section-title);line-height:var(--lh-section-title);font-
 h3{font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title)}
 @media(max-width:767px){h1{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 img,video{max-inline-size:100%;block-size:auto}
+/* L-15: every disclosure ("Examination not in the list", "New draft") is a 44px target. The element rule sets the floor; the :where() padding has
+   zero specificity, so a module that styles its own summary keeps its layout. The marker stays (display is not changed). */
+summary{min-block-size:var(--control-height);cursor:pointer}
+:where(summary){padding-block:var(--space-2);line-height:var(--lh-body)}
 
 /* ==========================================================================
    BUTTONS (UI_RULES section 4.4). One height, one icon on the left at --icon-md, gap --space-2.

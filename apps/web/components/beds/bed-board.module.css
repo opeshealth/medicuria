@@ -9,7 +9,7 @@
 .wardCardGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--space-3)}
 .wardCard{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--border-strong);border-radius:var(--radius-card);background:var(--surface);color:var(--text);text-align:start;cursor:pointer;font:inherit;transition:border-color .15s ease,background-color .15s ease}
 .wardCard:hover{background:var(--surface-hover);border-color:var(--navy)}
-.wardCard[aria-pressed="true"]{border-color:var(--navy);background:var(--selected-bg);box-shadow:inset 0 0 0 1px var(--navy)}
+.wardCard[aria-pressed="true"]{border-color:var(--navy);background:var(--selected-bg);outline:1px solid var(--navy);outline-offset:-2px}
 .wardCardTop{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
 .wardCardIdent{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
 .wardIconBox{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--border);background:var(--canvas);color:var(--navy);flex-shrink:0}
@@ -44,7 +44,7 @@
 .bedTile[data-kind="occupied"]{border-color:var(--info-fg);background:var(--info-bg-v3)}
 .bedTile[data-kind="free"]{border-color:var(--success-fg);background:var(--success-bg-v3)}
 .bedTile[data-kind="out"]{border-style:dashed;border-color:var(--neutral-border);background:var(--canvas)}
-.bedTile[data-selected="true"]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+.bedTile[data-selected="true"]{border-color:var(--navy);outline:1px solid var(--navy);outline-offset:-2px}
 
 .bedTileHead{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2)}
 .bedSelectBtn{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height-small);padding:var(--space-1) var(--space-3);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:var(--type-label);font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
@@ -101,7 +101,7 @@
 .roundsBedList{display:grid;gap:var(--space-2)}
 .roundBedBtn{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--border-strong);border-radius:var(--radius-card);background:var(--surface);color:var(--text);text-align:start;cursor:pointer;font:inherit}
 .roundBedBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
-.roundBedBtn[aria-pressed="true"]{border-color:var(--navy);background:var(--selected-bg);box-shadow:inset 0 0 0 1px var(--navy)}
+.roundBedBtn[aria-pressed="true"]{border-color:var(--navy);background:var(--selected-bg);outline:1px solid var(--navy);outline-offset:-2px}
 .roundBedBtn[data-due="overdue"]{border-color:var(--danger)}
 .roundBedTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .roundBedCode{font-weight:700;font-size:.9375rem;color:var(--navy);font-variant-numeric:tabular-nums}
@@ -153,8 +153,6 @@
 .clearanceAlert{display:grid;gap:8px;padding:12px 14px;margin:var(--space-2) 0;border:1px solid var(--danger);border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger);font-size:.875rem}
 
 @media(forced-colors:active){.kpiTile,.bedTile,.bedSelectBtn,.bedsideChip,.wardCard,.roundBedBtn,.roundForm,.clearanceBox,.clearanceAlert{border-color:CanvasText}}
-/* Bed status filters: 44px targets everywhere, 48px on phones and touch screens (ward tablets). */
-.bedFilters>button{min-height:var(--control-height)}
-@media(max-width:767px),(pointer:coarse){.bedFilters>button{min-height:var(--control-height-bedside)}}
-/* CSS-03: the bed board is used at the bedside: on touch screens every control is 48 px (the bedside rule). */
-@media(pointer:coarse){.viewBtn,.subtleBtn,.roundField input,.roundField select,.roundField textarea,.roundCheckItem,.roundEscalate,.bedsideChip{min-height:var(--control-height-bedside)}}
+/* CSS-03: the bed board is a bedside screen, so its filters and controls are the bedside height (48 px) at every width, not only on touch screens. */
+.bedFilters>button,.viewBtn,.subtleBtn,.bedSelectBtn,.bedsideChip,.metaControls select,.metaControls input,.dischargeRow input,.roundField input,.roundField select,.roundField textarea,.roundCheckItem,.roundEscalate{min-height:var(--control-height-bedside)}
+.roundCheckItem input,.roundEscalate input{width:var(--icon-lg);height:var(--icon-lg)}
