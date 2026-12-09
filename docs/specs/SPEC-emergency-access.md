@@ -1,6 +1,6 @@
 # Spec: Emergency access (break-glass) — V1
 
-Status: proposed, awaiting owner approval (10 December 2026)
+Status: approved by the owner on 10 December 2026 with the recommended choices (identity confirmed again; proposed reason categories; chart read plus the person's own existing powers; doctor and nurse may ask, access administrator and privacy officer review)
 
 ## Objective
 
