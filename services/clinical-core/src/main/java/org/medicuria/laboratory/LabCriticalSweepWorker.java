@@ -13,7 +13,8 @@ import org.medicuria.security.TrustedAccessContext;
  * identity (MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID) for the listed facilities (MEDICURIA_M11_CRITICAL_SWEEP_FACILITIES). The identity holds
  * lab:critical_sweep only; its id must be registered and approved in M33 as a service principal like any other. Each round is one audited command with
  * a fresh command id, so the last run is visible to staff (GET critical/sweep/last). The sweep only records escalation; it never closes a notification.
- * Without both settings the worker does not start, a warning is reported, and the manual button stays the way.
+ * Without both settings the worker does not start and a warning is reported; in production an enabled laboratory then refuses to start
+ * ({@link #requireForEnabledLaboratory}).
  */
 public final class LabCriticalSweepWorker {
  static final String CAPABILITY = "lab:critical_sweep";
@@ -59,6 +60,17 @@ public final class LabCriticalSweepWorker {
   }
  }
  private static boolean blank(String s) { return s == null || s.isBlank(); }
+
+ /**
+  * Production rule (independent review 2026-12-09, report 07): with the laboratory switched on, overdue critical results must be escalated on a schedule.
+  * A missing or invalid sweep configuration is therefore a startup error naming the settings, never a silent manual-only state. The interval stays the
+  * hospital's setting; nothing here supplies a default.
+  */
+ public static void requireForEnabledLaboratory(LabModuleGate gate, LabCriticalSweepWorker worker) {
+  if (gate.enabled() && worker == null)
+   throw new IllegalStateException("M11 is enabled but the scheduled critical-result sweep is not configured: set " + ACTOR + ", " + FACILITIES + " and " + SECONDS
+    + " (the approved M11 service identity, the facilities it sweeps, and the hospital's interval in seconds between " + MIN_SECONDS + " and " + MAX_SECONDS + ").");
+ }
 
  /** One round over every facility. A facility that fails (module dark, database down, identity not approved) does not stop the others. Returns the rounds that ran. */
  public int runOnce() {

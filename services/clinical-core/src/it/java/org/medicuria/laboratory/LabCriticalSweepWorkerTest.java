@@ -52,4 +52,13 @@ final class LabCriticalSweepWorkerTest {
   assertNull(LabCriticalSweepWorker.period(Map.of(LabCriticalSweepWorker.SECONDS, "5")::get));
   assertNull(LabCriticalSweepWorker.period(Map.of(LabCriticalSweepWorker.SECONDS, "3600")::get));
  }
+ /** Independent review 2026-12-09 report 07: with the laboratory switched on, a missing sweep is a startup error in production, never a silent manual-only state. */
+ @Test void anEnabledLaboratoryWithoutTheSweepRefusesToStart() {
+  var on = new LabModuleGate(Map.of(LabModuleGate.ENABLED_ENV, "true", LabModuleGate.AUTHORIZATION_REF_ENV, "AUTH-REF-0001")::get);
+  var e = assertThrows(IllegalStateException.class, () -> LabCriticalSweepWorker.requireForEnabledLaboratory(on, null));
+  assertTrue(e.getMessage().contains(LabCriticalSweepWorker.ACTOR) && e.getMessage().contains(LabCriticalSweepWorker.FACILITIES) && e.getMessage().contains(LabCriticalSweepWorker.SECONDS), e.getMessage());
+  var w = new LabCriticalSweepWorker(tenant, actor, List.of(f1), a -> null);
+  assertDoesNotThrow(() -> LabCriticalSweepWorker.requireForEnabledLaboratory(on, w));
+  assertDoesNotThrow(() -> LabCriticalSweepWorker.requireForEnabledLaboratory(gate, null), "laboratory off: nothing to escalate");
+ }
 }

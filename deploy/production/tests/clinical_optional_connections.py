@@ -270,6 +270,24 @@ class OptionalClinicalConnections(unittest.TestCase):
                 self.assertIn(message, result.stderr)
 
 
+    def test_an_enabled_laboratory_requires_the_scheduled_critical_result_sweep(self):
+        # Independent review 2026-12-09 report 07: with M11 on, overdue critical results must escalate on a schedule. The chart refuses to render
+        # without the hospital's settings, and clinical-core refuses to start without them.
+        m11 = {"gatedModules": {"M11": {"enabled": True, "authorizationRef": "RENDER-ONLY-REF"}}}
+        sweep = {"serviceActorId": "10000000-0000-4000-8000-000000000021", "facilityIds": FACILITIES, "intervalSeconds": 120}
+        _, _, env = clinical(documents({**m11, "laboratoryCriticalSweep": sweep}))
+        self.assertEqual(env["MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID"]["value"], sweep["serviceActorId"])
+        self.assertEqual(env["MEDICURIA_M11_CRITICAL_SWEEP_FACILITIES"]["value"], ",".join(FACILITIES))
+        self.assertEqual(env["MEDICURIA_M11_CRITICAL_SWEEP_SECONDS"]["value"], "120")
+        for broken in ({}, {**sweep, "serviceActorId": ""}, {**sweep, "facilityIds": []}, {**sweep, "intervalSeconds": None},
+                       {**sweep, "intervalSeconds": 29}, {**sweep, "intervalSeconds": 901}):
+            with self.subTest(sweep=broken):
+                result = render({**m11, "laboratoryCriticalSweep": broken})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("laboratoryCriticalSweep", result.stderr)
+        _, _, off = clinical(documents({}))
+        self.assertFalse(any(name.startswith("MEDICURIA_M11_CRITICAL_SWEEP_") for name in off))
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--helm", default="helm")

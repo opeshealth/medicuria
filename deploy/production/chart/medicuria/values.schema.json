@@ -138,6 +138,23 @@
     }
    }
   },
+  "laboratoryCriticalSweep": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "serviceActorId": {
+     "$ref": "#/definitions/optionalUuid"
+    },
+    "facilityIds": {
+     "$ref": "#/definitions/facilityIds"
+    },
+    "intervalSeconds": {
+     "type": ["integer", "null"],
+     "minimum": 30,
+     "maximum": 900
+    }
+   }
+  },
   "bedsideDevices": {
    "type": "object",
    "additionalProperties": false,
