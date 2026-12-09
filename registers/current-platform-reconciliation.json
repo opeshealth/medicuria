@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-09T17:50:39+00:00",
-  "mainShaInspected": "c30e2303787093fae333226dcc6da02bb526785b",
+  "generatedAtUtc": "2026-12-09T23:06:07+00:00",
+  "mainShaInspected": "0c6032abc8a590b3ba2665974896c2609a3aff0d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -225,7 +225,16 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 553,
+      "title": "fix(M39/M40): image revision labels and production connection budget",
+      "head": "b1d70e04cb234f2bf6e5ecf56dfd6b04b08c9fa4",
+      "branch": "claude/fix-image-revision-pool-budget",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",

@@ -206,3 +206,14 @@ medicuria:
           restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_clinical_nutrition_delivery_synthetic_test
           restore-user: medicuria_backup_restore
           restore-secret-ref: backup-restore-password
+        # Staff sign-in (staff IDs, password and PIN hashes, lockout state, sign-in audit). Created by init/staff-signin-init.sh, not db-init.sh;
+        # its tables live in medicuria_signin. Independent review 2026-12-09 R2: it was never backed up.
+        - name: staff-signin
+          schema: medicuria_signin
+          jdbc-url: jdbc:postgresql://postgres:5432/signin_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/staff-signin/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_signin_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password

@@ -294,6 +294,14 @@ kms:
   cidrs: []
   port: null
 
+# M11 scheduled escalation of unacknowledged critical laboratory results. Required whenever gatedModules.M11 is enabled: the chart refuses to
+# render and clinical-core refuses to start without it. serviceActorId is the approved M11 service principal (lab:critical_sweep only, registered in M33);
+# intervalSeconds (30 to 900) is set by clinical governance. There is no default.
+laboratoryCriticalSweep:
+  serviceActorId: ""
+  facilityIds: []
+  intervalSeconds: null
+
 # Issue #71 modules. All off. Enabling one needs a written authorization reference, and that authorization is outside this chart.
 gatedModules:
   M07: {enabled: false, authorizationRef: ""}

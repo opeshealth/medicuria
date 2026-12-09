@@ -1,0 +1,3 @@
+# Hash-pinned artefacts are checked out byte for byte, never converted (independent review 2026-12-09 report 10 W8).
+# Keep in step with PINNED in tests/hash_pinned_artifacts_eol_test.py.
+registers/m17-package-drafts-v1/** -text

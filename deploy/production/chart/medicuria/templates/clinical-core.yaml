@@ -294,6 +294,18 @@ spec:
             - {name: MEDICURIA_CARE_SCOPE_PROVIDER, value: {{ . | quote }}}
             {{- end }}
             - {name: MEDICURIA_DB_POOL_SIZE, value: {{ int $root.Values.connectionBudget.clinicalCorePoolSize | quote }}}
+            {{- if $root.Values.gatedModules.M11.enabled }}
+            {{- $sweep := $root.Values.laboratoryCriticalSweep | default dict }}
+            {{- $sec := $sweep.intervalSeconds }}
+            {{- if not (regexMatch "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" (default "" $sweep.serviceActorId)) }}{{ fail "laboratoryCriticalSweep.serviceActorId (the approved M11 service identity) is required when gatedModules.M11 is enabled" }}{{ end }}
+            {{- if not $sweep.facilityIds }}{{ fail "laboratoryCriticalSweep.facilityIds is required when gatedModules.M11 is enabled" }}{{ end }}
+            {{- if or (kindIs "invalid" $sec) (kindIs "string" $sec) }}{{ fail "laboratoryCriticalSweep.intervalSeconds (30 to 900, set by clinical governance) is required when gatedModules.M11 is enabled" }}{{ end }}
+            {{- if or (lt (int $sec) 30) (gt (int $sec) 900) }}{{ fail "laboratoryCriticalSweep.intervalSeconds must be 30 to 900" }}{{ end }}
+            # M11 scheduled critical-result sweep: clinical-core refuses to start with M11 on and these unset.
+            - {name: MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID, value: {{ $sweep.serviceActorId | quote }}}
+            - {name: MEDICURIA_M11_CRITICAL_SWEEP_FACILITIES, value: {{ join "," $sweep.facilityIds | quote }}}
+            - {name: MEDICURIA_M11_CRITICAL_SWEEP_SECONDS, value: {{ int $sec | quote }}}
+            {{- end }}
             {{- include "medicuria.gateEnv" (dict "root" $root "gates" (include "medicuria.clinicalGates" . | fromYamlArray)) | nindent 12 }}
           startupProbe:
             httpGet: {path: /health/live, port: http}

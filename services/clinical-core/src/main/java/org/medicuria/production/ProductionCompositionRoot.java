@@ -325,6 +325,8 @@ public final class ProductionCompositionRoot {
   var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get));
   // M11 overdue critical-result escalation runs on a schedule when MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID and _FACILITIES are set; otherwise a warning says it is manual only.
   var labSweep=org.medicuria.laboratory.LabCriticalSweepWorker.configured(env::get,cfg.tenant(),a->()->scoped.open(a),new LabModuleGate(env::get),clock,warnings);
+  // With M11 switched on the sweep is required: starting without it would leave unacknowledged critical results to a person remembering to press a button.
+  org.medicuria.laboratory.LabCriticalSweepWorker.requireForEnabledLaboratory(new LabModuleGate(env::get),labSweep);
   if(labSweep!=null)labSweep.start(org.medicuria.laboratory.LabCriticalSweepWorker.period(env::get));
 
   HttpHandler health=x->{

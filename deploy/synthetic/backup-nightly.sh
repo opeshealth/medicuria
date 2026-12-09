@@ -2,7 +2,8 @@
 # SYNTHETIC/LOCAL STACK. Nightly logical backup of every Medicuria database on the running compose project.
 # Read-only: runs pg_dump as the stack's own medicuria_backup_reader role (pg_read_all_data, created by init/db-init.sh)
 # over the container's local socket, so no password is read, passed or logged.
-# Writes medicuria-<UTCSTAMP>-<db>.dump plus medicuria-<UTCSTAMP>.sha256 into $MEDICURIA_BACKUP_DIR.
+# Writes medicuria-<UTCSTAMP>-<db>.dump, medicuria-<UTCSTAMP>-globals.sql (roles, no passwords), medicuria-<UTCSTAMP>-databases.txt
+# plus medicuria-<UTCSTAMP>.sha256 into $MEDICURIA_BACKUP_DIR.
 # Deletes only its own files (exact name pattern) older than $MEDICURIA_BACKUP_KEEP_DAYS (default 14).
 # See docs/program/handoffs/ui-v24-2026-12-05/backup-restore.md.
 set -uo pipefail
@@ -12,7 +13,7 @@ PROJECT="${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}"
 KEEP_DAYS="${MEDICURIA_BACKUP_KEEP_DAYS:-14}"
 READER="medicuria_backup_reader"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-[a-z0-9_]+\.dump$'
+DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump|globals\.sql|databases\.txt)$'
 SUM_RE='^medicuria-[0-9]{8}T[0-9]{6}Z\.sha256$'
 LOG=""
 
@@ -83,6 +84,17 @@ for db in $DBS; do
     rm -f -- "$part"; log "FAIL: pg_dump db=$db"; rc=1
   fi
 done
+# --- cluster globals and the database list: a per-database pg_dump never holds roles, memberships or role settings, and the restore
+# drill needs to know which databases the set should contain. No role passwords are exported. ---
+gfile="medicuria-$STAMP-globals.sql"
+if dc exec -T "$PRIMARY" pg_dumpall -U "$READER" --globals-only --no-role-passwords >"$OUT/$gfile.part" && [ -s "$OUT/$gfile.part" ]; then
+  mv -f -- "$OUT/$gfile.part" "$OUT/$gfile"; made+=("$gfile"); log "ok globals"
+else
+  rm -f -- "$OUT/$gfile.part"; log "FAIL: globals export"; rc=1
+fi
+lfile="medicuria-$STAMP-databases.txt"
+printf '%s\n' $DBS >"$OUT/$lfile" && made+=("$lfile") || { log "FAIL: database list"; rc=1; }
+
 if [ "${#made[@]}" -gt 0 ]; then
   (cd "$OUT" && sha256sum -- "${made[@]}") >"$MANIFEST.part" && mv -f -- "$MANIFEST.part" "$MANIFEST" \
     || { rm -f -- "$MANIFEST.part"; log "FAIL: manifest"; rc=1; }
