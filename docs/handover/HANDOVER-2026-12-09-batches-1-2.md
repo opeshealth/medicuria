@@ -75,3 +75,22 @@ Written at the weekly-limit cut-off. Repository: https://github.com/opeshealth/m
 ## Sessions
 - **Platform audit and UI/UX cleanup** (`local_dc7b0616-64a2-486b-8d63-304f328aa1c6`): deploy session; owns the issuer and the current UI agents.
 - **UI/UX audit** (`local_fd8d80d9-720d-4b79-9594-0733918b593f`): mobile and EAS builds.
+
+## Update at sign-off
+- **Local demo:** the web app was rebuilding to **bfce3612c** (the release live gets) from the clean export `D:\medicuria-export-bfce3612c`; the log is `...\scratchpad\local-bfce.txt`. Not confirmed swapped. If web still runs an older build, rerun `upgrade.sh web` from that folder with the local environment above.
+- **Clinical-core database tests** (partial run, about 69 classes finished when the session stopped; the container `medicuria-b2-pg` is still up, remove it with `docker rm -f medicuria-b2-pg`):
+  - **Passed (batch 1–2 tests):** NurseShiftAssignmentPgIntegrationTest (8/8), NurseShiftAssignmentRulesTest (5/5), LabHttpPgIntegrationTest (4/4), NursingTaskDirectionPgIntegrationTest (3/3), and the other ObservationSources tests.
+  - **Failed, to investigate:**
+    - EncounterWorklistPgIntegrationTest: 1 error, "clinical resource unavailable". This may be the V492 `assigned=me` change from batch 1.
+    - NursingHttpPgIntegrationTest: 1 error, "M24 did not start". This is a test harness problem: the M24 peer did not start locally.
+    - MedicationPgIntegrationTest: 10 errors.
+    - MedicationHttpPgIntegrationTest, ImagingHttpPgIntegrationTest, NutritionContextDeliveryPgIntegrationTest: 1 failure each.
+    - MedicationContentBindingPgIntegrationTest: 1 error.
+  - It is not yet known whether these failures are older than batches 1–2. Run the same tests on c3b8b83f0 to compare.
+- **Old export folders to delete after the build:**
+  - `D:\medicuria-export-93e6cdde7` and `D:\medicuria-export-bfce3612c`;
+  - `D:\medicuria-export` needs the owner's approval.
+- **Other handovers:**
+  - `docs/handover/HANDOVER-2026-12-09-live-issuer-and-ui.md` (deploy session);
+  - `docs/handover/HANDOVER-2026-12-09-mobile-builds.md` (mobile session).
+- **Uncommitted, unreviewed facility-images edits** by a stopped agent remain in `D:\Medicuria`, in operations-core and the BFF. Review them before committing; do not build from the working tree.
