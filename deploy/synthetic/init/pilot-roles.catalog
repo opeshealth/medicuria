@@ -149,7 +149,8 @@ analyticschecker|specialty||m17:statistics_read
 # Assigned report templates: the facility administrator creates a template version and puts it in force. Reading needs only m28:stat_read.
 # Hospital director (hospitaldirector): facility aggregates only. Never statistics:detail (the patient records behind a figure stay with the
 # statistician), never an approval, export or settings grant.
-hospitaldirector|clinical|aggregate|statistics:read
+# The director also decides the hospital order-flow switches (laboratory auto-accept, imaging without an appointment) in the settings panel: a policy choice, not a patient record.
+hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings
 hospitaldirector|operations||ops:statistics_read,m29:read,m23:read
 hospitaldirector|pharmacy||pharmacy.statistics_read
 hospitaldirector|scheduling||m02:statistics_read
