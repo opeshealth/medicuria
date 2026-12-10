@@ -39,3 +39,12 @@ app.medicuria.com and the local demo (medicuria.hospital) both run `94811d579`. 
 Move `/opt/medicuria/current` back to `releases/1c73a8089`, retag the `:pre-94811d579` images as `:latest` and recreate the five services.
 The V498 guards also accept the old behaviour, so the migration can stay. The old staff-signin image does not set the sign-in cell, so
 after V003 it would read no rows: restore `signin_synthetic_test` from the backup if staff-signin itself must go back.
+
+## Later the same day: web only, `998f3360f` then `7a2cd4ce1`
+
+- `998f3360f` (PR 578): Doctor home queue beside results, seal watermark. Web only; release folder copied from `94811d579`.
+- `7a2cd4ce1` (PRs 579, 581, 582 and the logo PR 580): compact row controls, one button colour set, queue on the list pattern,
+  critical-alert banner, one font, clean cards, new logo. Web only. Backup before: `/opt/medicuria/backups/pre-33c306a27/all.sql.gz`.
+  Release folder copied from `8b3d971a6` (itself from `998f3360f`) plus the changed files by `git archive`. No migrations.
+- Releases `33c306a27` and `8b3d971a6` were built on the server but never made current.
+- Check after the swap: `/login` 200 from outside; the new alert and font code is in the running web image. Not checked on live in a browser.
