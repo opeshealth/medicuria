@@ -1,0 +1,40 @@
+# Live deploy record — main 94811d579 (10 December 2026)
+
+app.medicuria.com and the local demo (medicuria.hospital) both run `94811d579`. The live server moved from `1c73a8089`.
+
+## What was done on the live server
+
+1. Backup first: `/opt/medicuria/backups/pre-94811d579-202612101120` (`pg_dumpall.sql.gz`, `secrets.tgz`).
+2. Release folder `/opt/medicuria/releases/94811d579` = copy of `1c73a8089` plus the 551 changed files taken with `git archive` (so line
+   endings are the repository's). No file was deleted between the two commits.
+3. Clinical database: `V498__order_flow_settings.sql`, then `R498__order_flow_settings_runtime_scope.sql`.
+4. Built `clinical-core staff-signin audit-relay pharmacy-core web` (previous images tagged `:pre-94811d579`).
+5. Moved `/opt/medicuria/current`, then with the compose files `compose.yaml compose.e2e.yaml compose.live.yaml compose.staff-signin.yaml
+   compose.identity.yaml` (the identity overlay is new on live):
+   - `run --rm --no-deps staff-signin-init` (row security V003, owner conversion in place)
+   - `run --rm --no-deps identity-init` (creates `identity_synthetic_test`)
+   - `run --rm --no-deps --entrypoint sh secrets-init /init/refresh-personas.sh` (job accounts, pilot roles)
+   - `--profile tools run --rm --no-deps --entrypoint sh seed /init/refresh-ops-grants.sh`
+   - `up -d --no-build --no-deps --force-recreate staff-signin oidc-issuer clinical-core audit-relay pharmacy-core m13-feed-relay web`
+6. Scripts and logs are on the server: `/opt/medicuria/live-build-94811d579.{sh,log}`, `/opt/medicuria/live-swap-94811d579.{sh,log}`.
+
+`upgrade.sh` takes one extra compose file only; live now needs three (`live`, `staff-signin`, `identity`), so use the scripts above as the model.
+
+## Checked from outside
+
+- Sign-in page 200 with the job cards; issuer discovery 200; readiness 6 of 6.
+- Hospital director reads the order-flow settings (version 0, both on); Doctor is refused (403); Pharmacist queue and laboratory orders answer 200.
+- Doctor, Doctor colleague, Specialist doctor, Nurse and Triage nurse jobs were put on the four live consultation points.
+
+## Not done on live
+
+- The HR seed for the job accounts (`seed-demo-roster.mjs`, `seed-demo-profiles.mjs`) was not run: live HR has no departments and the seed
+  would add a synthetic department, 62 staff and rosters. Owner's choice.
+- No order, prescription or dispense was created on live as a test.
+- The 18 services whose only change is an image label were not rebuilt.
+
+## Roll back
+
+Move `/opt/medicuria/current` back to `releases/1c73a8089`, retag the `:pre-94811d579` images as `:latest` and recreate the five services.
+The V498 guards also accept the old behaviour, so the migration can stay. The old staff-signin image does not set the sign-in cell, so
+after V003 it would read no rows: restore `signin_synthetic_test` from the backup if staff-signin itself must go back.
