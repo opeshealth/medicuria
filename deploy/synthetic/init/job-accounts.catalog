@@ -4,6 +4,8 @@
 # Two accounts per job, because a second-person step needs two different people: <key> is the job, <key>2 is a colleague in the same
 # job who is also the department head where the job has one (members after the semicolon are added by the department head tick).
 # The member accounts stay in the stack for the automated tests; they are not removed here. SYNTHETIC stack only.
+# A member may be an earlier job (listed above it): the specialist doctor holds the doctor job, the radiologist the radiographer job, so a
+# small hospital's radiologist can scan (ultrasound) and report; a report is still verified by a second person (imaging service refuses self-verify).
 jobaccessadministrator|Access administrator|identityreviewer;
 jobanaesthetist|Anaesthetist|anaesthetist;
 jobbillingandinsuranceofficer|Billing and insurance officer|billingsupervisor,billingconfigmaker,insuranceclerk,claimsadjudicator,payeradmin,claimsofficer,billing;adjudicationchecker,claimsreviewer
@@ -31,9 +33,9 @@ jobpharmacytechnician|Pharmacy technician|pharmtech;
 jobprivacyandauditofficer|Privacy and audit officer|privacyintake,privacyreviewer,directivemaker,directivechecker,directiveactivator,auditclerk,auditreviewer,privacyclerk,auditor;
 jobprocurementofficer|Procurement officer|procurement,buyer,supplierqualifier,procurementbuyer;
 jobradiographer|Radiographer|imagingtech;
-jobradiologist|Radiologist|imagingreporter,imagingverifier,imagingconfigmaker;imagingconfigchecker
+jobradiologist|Radiologist|imagingreporter,jobradiographer,imagingverifier,imagingconfigmaker;imagingconfigchecker
 jobreceptionist|Receptionist|registrar,scheduler,waitlistcoordinator,wardclerk,referralclerk;schedulingsupervisor
-jobspecialistdoctor|Specialist doctor|specialtyclinician,specialtyconfigmaker,specialtyconfig;specialtyconfigchecker
+jobspecialistdoctor|Specialist doctor|jobdoctor,specialtyclinician,specialtyconfigmaker,specialtyconfig;specialtyconfigchecker
 jobstatistician|Statistician|analyticsviewer,analyticsengineer,programmesmaker,coveragemaker,surveillancemaker,statsubmitter,reportdesigner;
 jobstorekeeper|Storekeeper|storekeeper,storesclerk;storessupervisor
 jobsurgeon|Surgeon|theatrebooker,surgeon;theatreconfigchecker,theatreemergencyapprover

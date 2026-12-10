@@ -1,0 +1,100 @@
+import React from 'react';
+import { View } from 'react-native';
+import { Stack } from 'expo-router';
+import { Watermark } from '../../src/components';
+import { useA11y } from '../../src/a11y/A11yProvider';
+import { IdleLock, StaffMenuButton, useSession } from '../../src/shell';
+import SyncBanner from '../../src/offline/SyncBanner';
+import { usePushRegistration } from '../../src/push';
+import EmergencyMonitor from '../../src/emergency/EmergencyMonitor';
+
+const TITLES: Record<string, [string, string]> = {
+  'sign-in': ['Staff sign in', 'Connexion du personnel'],
+  'doctor-queue': ['My queue', 'Ma file'],
+  'nurse-rooms': ['Room balance', 'Équilibre des salles'],
+  'antenatal': ['Antenatal (ANC)', 'Prénatal (CPN)'],
+  'consult/[id]': ['Consultation', 'Consultation'],
+  'chart/[patientId]': ['Patient chart', 'Dossier patient'],
+  admin: ['Overview', 'Vue d’ensemble'],
+  'admin-staff': ['Staff, rooms & rota', 'Personnel, salles et planning'],
+  'admin-reports': ['Reports', 'Rapports'],
+  'admin-incident': ['Incident', 'Incident'],
+  'cashier-claims': ['Claims & shift close', 'Réclamations et clôture'],
+  wards: ['Wards', 'Services'],
+  'ward-patients': ['Ward patients', 'Patients hospitalisés'],
+  'ward/[id]': ['Ward patient', 'Patient hospitalisé'],
+  handover: ['Handover', 'Transmissions'],
+  triage: ['Triage worklist', 'Liste de triage'],
+  'vitals/[id]': ['Vitals', 'Constantes'],
+  'walk-in': ['Walk-in', 'Patient sans rendez-vous'],
+  'access-card': ['Scan access card', 'Scanner une carte d’accès'],
+  lab: ['Lab board', 'Tableau du labo'],
+  'lab/[id]': ['Lab result', 'Résultat de labo'],
+  pharmacy: ['Pharmacy', 'Pharmacie'],
+  'pharmacy/[id]': ['Prescription', 'Ordonnance'],
+  cashier: ['Cashier', 'Caisse'],
+  gate: ['Gate', 'Entrée'],
+  visitors: ['Visitors', 'Visiteurs'],
+  alerts: ['Alerts', 'Alertes'],
+  'alerts/[id]': ['Alert', 'Alerte'],
+  shifts: ['Shifts', 'Gardes'],
+  'shifts/[id]': ['Shift detail', 'Détail de la garde'],
+  reports: ['My performance', 'Ma performance'],
+  certifications: ['Certifications', 'Certifications'],
+  'admin-questionnaires': ['Questionnaires', 'Questionnaires'],
+  'edit-profile': ['Edit profile', 'Modifier le profil'],
+  'pharmacy-stock': ['Stock', 'Stock'],
+  timetable: ['Duty timetable', 'Planning des gardes'],
+  about: ['About Medicuria', 'À propos de Medicuria'],
+  manual: ['User manual', "Manuel d'utilisation"],
+  profile: ['Profile', 'Profil'],
+  'two-factor': ['Two-step verification', 'Vérification en deux étapes'],
+  'admin-audit': ['Audit & compliance', 'Audit et conformité'],
+  'admin-incidents': ['Incident history', 'Historique des afflux'],
+  'admin-setup': ['Facility setup', 'Configuration'],
+  'admin-patients': ['Duplicate records', 'Dossiers en double'],
+  'staff-id-verify': ['Verify a Staff ID', 'Vérifier un ID du personnel'],
+  'gate-attendance': ['Gate attendance', 'Pointage'],
+  'offline-sync': ['Offline sync', 'Synchro hors ligne'],
+  'registration-preview': ['Patient registration', 'Enregistrement du patient'],
+};
+
+export default function StaffLayout() {
+  const { language, palette, mood } = useA11y();
+  const fr = language === 'fr';
+  const midnight = mood !== 'daylight';
+  const session = useSession();
+  // Push alerts once a staff member is signed in (asks permission with a short explanation first).
+  usePushRegistration('staff', session.hydrated && session.kind === 'staff', language);
+  return (
+    <IdleLock>
+      <Watermark />
+      <EmergencyMonitor />
+      <SyncBanner />
+      <Stack
+        screenOptions={({ route }) => {
+          const title = TITLES[route.name];
+          let resolvedTitle = title;
+          if (route.name === 'lab' && (session.role === 'radiologist' || session.role === 'sonographer')) {
+            resolvedTitle = session.role === 'radiologist' ? ['Imaging board', 'Tableau imagerie'] : ['Echography board', 'Tableau échographie'];
+          }
+          if (route.name === 'lab/[id]' && (session.role === 'radiologist' || session.role === 'sonographer')) {
+            resolvedTitle = session.role === 'radiologist' ? ['Imaging exam', 'Examen imagerie'] : ['Ultrasound exam', 'Examen échographie'];
+          }
+          return {
+            headerShown: true,
+            // Mood-aware header: midnight navy with glacier ink (the ~25 screens without
+            // their own Stack.Screen used the light default, making the header buttons invisible).
+            headerStyle: { backgroundColor: midnight ? palette.nightNavy : palette.glacier },
+            headerShadowVisible: false,
+            headerTitleStyle: { fontSize: 20 },
+            headerTintColor: midnight ? palette.glacier : palette.techBlue,
+            contentStyle: { backgroundColor: 'transparent' },
+            title: resolvedTitle ? resolvedTitle[fr ? 1 : 0] : route.name,
+            headerRight: route.name === 'sign-in' ? undefined : () => <StaffMenuButton />,
+          };
+        }}
+      />
+    </IdleLock>
+  );
+}

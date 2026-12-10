@@ -22,8 +22,12 @@ billing|operations||m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:ref
 wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve,nursing_task:create,nursing_task:assign,nursing_assignment:manage
 # Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
 clinician|content||m30:formulary_read,m30:terminology_read
-# Pharmacist: reads the approved formulary (read only) so queues show medicine names, not entry identifiers.
-pharmacist|content||m30:formulary_read
+# Pharmacist: keeps the hospital medicines list (owner decision, 11 December 2026). Adds and corrects medicines and their names, and
+# keeps the stock list. This is the maker half only: approving an entry and putting it in force stay with the medical director, and the
+# service refuses anyone approving an entry they wrote. Before this, only the medical director could add or correct a medicine.
+pharmacist|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage,m30:terminology_read,m30:terminology_import,m30:activation_read
+# Pharmacy technician: reads the approved medicines list (read only) so stock and dispensing screens show medicine names.
+pharmtech|content||m30:formulary_read
 # Radiographer and radiologist: read the day appointment list to book and match examinations (read only).
 imagingtech|scheduling||m02:read,m02:read_patient
 imagingreporter|scheduling||m02:read,m02:read_patient
@@ -272,3 +276,7 @@ coveragemaker|operations||m19:read
 coveragemaker|analytics||m28:report_read,m28:report_run
 # Health financing officer: reads the patient billing account.
 financemaker|operations||m19:read
+# Cashier: sees the insurance claim status of the bills taken at the desk (read only; claims work stays with the insurance clerk and claims officer).
+cashier|insurance||m20:read
+# IT administrator: reads the privacy register for the admin screens (read only; no case, review or fulfilment permission, no patient record).
+itadmin|privacy||m32:read

@@ -1,0 +1,219 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { AppText, Button } from '../components';
+import { useA11y } from '../a11y/A11yProvider';
+import { minTarget, space, type } from '../theme';
+import { ApiError } from '../api/client';
+import { useT } from '../i18n/g6';
+import { useAnnounce } from './LabOrderPanel';
+import { dispense, errorMessage, getPrescription, searchStock, type Batch, type FormularyItem, type Prescription } from './api';
+import { hhmm, Icon, ICONS, mmYYYY, mono, num, Pill, StepButton } from './ui';
+import { FEATURE_READY } from '../medicuria/features';
+
+const usable = (b: Batch) => !b.expired && b.quantity > 0;
+
+/** Prescription detail (design: PharmacyTablet main pane): lines with batch / expiry / stock, quantity stepper, dispense & counsel. */
+export function RxPanel({ number, onChanged }: { number: string; onChanged?: () => void }) {
+  const t = useT();
+  const { palette, haptic, textScale } = useA11y();
+  const { width } = useWindowDimensions();
+  const compact = width < 768;
+  const announce = useAnnounce();
+  const [rx, setRx] = useState<Prescription | null>(null);
+  const [batches, setBatches] = useState<Record<number, Batch[]>>({});
+  const [stockItem, setStockItem] = useState<Record<number, FormularyItem | undefined>>({});
+  const [chosen, setChosen] = useState<Record<number, number>>({});
+  const [qty, setQty] = useState<Record<number, number>>({});
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await getPrescription(number);
+      setRx(r);
+      setError(null);
+      const map: Record<number, Batch[]> = {};
+      const fi: Record<number, FormularyItem | undefined> = {};
+      const pick: Record<number, number> = {};
+      const q: Record<number, number> = {};
+      await Promise.all(r.items.map(async (it) => {
+        const term = (it.medicine ?? '').split(' ')[0];
+        const items = await searchStock(term).catch(() => [] as FormularyItem[]);
+        const f = items.find((x) => x.id === it.formulary_item_id);
+        fi[it.id] = f;
+        const bs = (f?.batches ?? []).slice().sort((a, b) => a.expiry_date.localeCompare(b.expiry_date)); // FEFO
+        map[it.id] = bs;
+        const first = bs.find(usable);
+        if (first) pick[it.id] = first.id;
+        q[it.id] = Math.max(0, it.quantity - it.quantity_dispensed);
+      }));
+      setBatches(map);
+      setStockItem(fi);
+      setChosen(pick);
+      setQty(q);
+    } catch {
+      setError(t.loadError);
+    }
+  }, [number, t.loadError]);
+
+// eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { load(); }, [load]);
+
+  async function submit() {
+    if (!rx) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const lines = rx.items
+        .map((it) => ({ prescription_item_id: it.id, quantity: qty[it.id] ?? 0, stock_batch_id: chosen[it.id] ?? null }))
+        .filter((l) => l.quantity > 0);
+      const updated = await dispense(rx.number, lines, notes);
+      setRx(updated);
+      haptic('tap');
+      announce(`${t.dispensedOk} ${rx.number}`);
+      onChanged?.();
+      await load();
+    } catch (e) {
+      const msg = e instanceof ApiError ? errorMessage(e.data) ?? e.message : String(e);
+      setError(msg);
+      announce(`${t.error}: ${msg}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!rx) return <AppText accessibilityRole={error ? 'alert' : undefined}>{error ?? '…'}</AppText>;
+  const open = rx.status === 'issued' || rx.status === 'partially_dispensed';
+  const meta = [
+    rx.prescriber ? `${t.prescribedBy} ${rx.prescriber}` : null,
+    hhmm(rx.signed_at) || null,
+    rx.payment_cleared == null ? null : rx.payment_cleared ? t.paid : t.notPaid,
+  ].filter(Boolean).join(' · ');
+
+  const lowLines = rx.items.map((it) => {
+    const f = stockItem[it.id];
+    return f && f.reorder_level != null && f.on_hand <= f.reorder_level ? t.lowAlert(it.medicine ?? f.generic_name, f.on_hand, f.reorder_level) : null;
+  }).filter((x): x is string => !!x);
+
+  return (
+    <View style={{ gap: 16 }}>
+      <View style={styles.top}>
+        <View style={{ flexShrink: 1, gap: 2 }}>
+          <AppText variant="title" accessibilityRole="header">
+            {rx.patient.name ?? '—'}{rx.ticket ? ' · ' : ''}
+            {rx.ticket ? <AppText variant="title" style={{ fontFamily: mono }}>{rx.ticket}</AppText> : null}
+          </AppText>
+          <AppText variant="secondary">{meta}</AppText>
+          <AppText variant="caption" weight="regular" style={{ fontFamily: mono }}>{rx.number}{rx.patient.medical_id ? ` · ${rx.patient.medical_id}` : ''}</AppText>
+        </View>
+        {rx.warnings.length ? (
+          <Pill label={`${t.warnings} · ${rx.warnings.length}`} fg={palette.danger} bg={palette.dangerBg} bd="#FECDCA" />
+        ) : (
+          <Pill label={t.noInteractions} fg={palette.techBlue} bg={palette.primaryBg} />
+        )}
+      </View>
+
+      {rx.warnings.length ? (
+        <View accessibilityRole="alert" style={[styles.note, { backgroundColor: palette.dangerBg, borderColor: '#FECDCA' }]}>
+          <Icon d={ICONS.warn} size={22} color={palette.danger} />
+          <View style={{ flex: 1 }}>
+            {rx.warnings.map((w, i) => (
+              <AppText key={i} variant="secondary" color={palette.danger}>{typeof w === 'string' ? w : (w as { message?: string }).message ?? JSON.stringify(w)}</AppText>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {rx.notes ? <AppText variant="secondary">{rx.notes}</AppText> : null}
+
+      {rx.items.map((it) => {
+        const bs = batches[it.id] ?? [];
+        const sel = bs.find((b) => b.id === chosen[it.id]);
+        const stock = bs.filter(usable).reduce((s, b) => s + b.quantity, 0);
+        const remaining = Math.max(0, it.quantity - it.quantity_dispensed);
+        const canEdit = open && remaining > 0;
+        const q = qty[it.id] ?? 0;
+        const sig = it.directions ?? [it.dose, it.frequency, it.duration_days ? `${it.duration_days} d` : null].filter(Boolean).join(' · ');
+        const setQ = (n: number) => setQty((s) => ({ ...s, [it.id]: Math.max(0, Math.min(remaining, n)) }));
+        return (
+          <View key={it.id} style={[styles.item, { backgroundColor: palette.white, borderColor: palette.silverMist }, compact ? { flexWrap: 'wrap' } : null]}>
+            <Icon d={ICONS.pill} size={28} color={palette.slate} />
+            <View style={{ flex: 1, minWidth: 180, gap: 4 }}>
+              <AppText weight="semibold" style={{ fontSize: 17 * textScale }}>{it.medicine ?? '—'}</AppText>
+              {sig ? <AppText variant="secondary">{sig}</AppText> : null}
+              <AppText variant="caption" weight="regular" color={palette.clinicalNavy}>
+                {sel ? (
+                  <>
+                    {t.batch} <AppText variant="caption" weight="bold" color={palette.clinicalNavy} style={{ fontFamily: mono }}>{sel.batch_no}</AppText>
+                    {` · ${t.expires.toLowerCase()} ${mmYYYY(sel.expiry_date)} · `}
+                  </>
+                ) : null}
+                {num(stock)} {t.inStock.toLowerCase()}
+              </AppText>
+              {!bs.some(usable) && canEdit ? <AppText variant="caption" weight="bold" color={palette.danger}>{t.noBatch}</AppText> : null}
+              {!canEdit ? <AppText variant="caption" weight="regular">{it.quantity_dispensed} {t.dispensedOf} {it.quantity}</AppText> : null}
+              {canEdit && bs.filter(usable).length > 1 ? (
+                <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={`${t.batch}: ${it.medicine ?? ''}`}>
+                  {bs.map((b) => {
+                    const on = chosen[it.id] === b.id;
+                    const ok = usable(b);
+                    return (
+                      <Pressable key={b.id} disabled={!ok} onPress={() => setChosen((c) => ({ ...c, [it.id]: b.id }))}
+                        accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !ok }}
+                        accessibilityLabel={`${t.batch} ${b.batch_no}, ${b.expired ? t.expired : `${t.expires} ${b.expiry_date}`}, ${b.quantity} ${t.onHand}`}
+                        style={[styles.chip, { borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white, opacity: ok ? 1 : 0.5 }]}>
+                        <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={palette.clinicalNavy} style={{ fontFamily: mono }}>{b.batch_no}</AppText>
+                        <AppText variant="caption" weight="regular">{b.expired ? t.expired : mmYYYY(b.expiry_date)} · {num(b.quantity)}</AppText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </View>
+            {canEdit ? (
+              <View style={styles.stepper} accessibilityLabel={`${t.qty}: ${it.medicine ?? ''}`}>
+                <StepButton label={`${t.fewer}: ${it.medicine ?? ''}`} glyph="−" onPress={() => setQ(q - 1)} disabled={q <= 0} />
+                <View style={{ width: 54 }} accessible accessibilityLabel={`${t.qty} ${q}`} accessibilityLiveRegion="polite">
+                  <AppText variant="headline" weight="bold" center style={{ fontSize: 22 * textScale }}>{q}</AppText>
+                </View>
+                <StepButton label={`${t.more}: ${it.medicine ?? ''}`} glyph="+" onPress={() => setQ(q + 1)} disabled={q >= remaining} />
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+
+      {lowLines.map((l) => (
+        <View key={l} style={[styles.note, { backgroundColor: palette.primaryBg, borderColor: palette.softSteel }]} accessible accessibilityRole="text" accessibilityLabel={l}>
+          <Icon d={ICONS.warn} size={22} color={palette.clinicalNavy} />
+          <AppText variant="secondary" color={palette.clinicalNavy} style={{ flex: 1 }}>{l}</AppText>
+        </View>
+      ))}
+
+      {open ? (
+        <>
+          <TextInput value={notes} onChangeText={setNotes} placeholder={t.counsel} placeholderTextColor={palette.steelGrey} accessibilityLabel={t.counsel} multiline
+            textAlignVertical="top"
+            style={[styles.textarea, { borderColor: palette.silverMist, backgroundColor: palette.white, color: palette.nightNavy, fontSize: type.secondary * textScale }]} />
+          {error ? <AppText accessibilityRole="alert" color={palette.danger}>{t.error}: {error}</AppText> : null}
+          <View style={styles.actions}>
+            {/* dispense() ends in notYet(): hidden until FEATURE_READY.pharmacyDispense is on. */}
+            {FEATURE_READY.pharmacyDispense ? <Button label={t.dispense} onPress={submit} loading={busy} disabled={busy} style={styles.big} /> : null}
+          </View>
+        </>
+      ) : error ? <AppText accessibilityRole="alert" color={palette.danger}>{t.error}: {error}</AppText> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space(3) },
+  item: { borderWidth: 1, borderRadius: 20, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 16 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  note: { borderWidth: 1, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginTop: space(1) },
+  chip: { minHeight: minTarget, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: space(3), justifyContent: 'center' },
+  textarea: { minHeight: 80, borderWidth: 1, borderRadius: 16, padding: 12 },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  big: { minHeight: 54, borderRadius: 16, paddingHorizontal: 26 },
+});

@@ -162,7 +162,7 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | SHARED | `registrar` | registration clerk | existing | see init/secrets.sh |
 | M28 | `hospitaldirector` | hospital director (facility aggregates only) | analytics | m28:read_operations, m28:read_financial, m28:read_clinical, m28:report_read, m28:report_run, m28:stat_read |
 | M28 | `statsubmitter` | statistics report submitter | analytics | m28:report_read, m28:stat_read, m28:stat_submit, m28:stat_reopen, m28:stat_template_manage |
-| M24 | `gateattendant` | gate attendance clerk | hr | m24:roster_read, m24:attendance_capture, m24:gate_record |
+| M24 | `gateattendant` | gate attendance clerk | hr | m24:roster_read, m24:attendance_capture, m24:gate_record, m24:visitor_issue, m24:visitor_read, m24:visitor_block |
 | M32 | `privacyclerk` | M32 consent clerk | existing | see init/secrets.sh |
 | M28 | `reportdesigner` | M28 report designer | existing | see init/secrets.sh |
 | M38 | `contractauthor` | M38 contract author | existing | see init/secrets.sh |
