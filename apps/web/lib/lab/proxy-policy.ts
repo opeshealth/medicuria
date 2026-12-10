@@ -20,10 +20,12 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^critical$"),
  new RegExp("^critical/open$"),
  new RegExp("^critical/sweep/last$"),
+ new RegExp("^order-flow-settings$"),
 ];
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^config/versions/"+U+"/(review|retire)$"),
+ new RegExp("^order-flow-settings$"),
  new RegExp("^orders$"),
  new RegExp("^orders/"+U+"/(accept|cancel|report|call)$"),
  new RegExp("^specimens/"+U+"/(collect|receive|reject|results)$"),

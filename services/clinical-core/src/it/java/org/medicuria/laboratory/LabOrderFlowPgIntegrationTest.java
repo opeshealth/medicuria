@@ -67,4 +67,33 @@ final class LabOrderFlowPgIntegrationTest {
   // Settings are append-only.
   try (var c = admin()) { assertThrows(java.sql.SQLException.class, () -> exec(c, "UPDATE clinical_order_flow_settings SET lab_auto_accept=true WHERE tenant_id=?", fx.tenant)); }
  }
+
+ @Test void theAdministratorChangesTheSettingsOnTheRestrictedRoleAndEveryChangeIsAVersion() throws Exception {
+  Assumptions.assumeTrue(LabFixture.enabled());
+  fx.seed();
+  UUID adminId = UUID.randomUUID();
+  var admin = new TrustedAccessContext(fx.tenant, fx.fac, adminId, Set.of(org.medicuria.orderflow.OrderFlowSettings.CHANGE), Set.of());
+  var k = fx.kernel(admin);
+  // The fixture stored version 1 (both off).
+  assertEquals(1L, k.tx(org.medicuria.orderflow.OrderFlowSettings::view).get("version"));
+  UUID cmd = UUID.randomUUID();
+  var first = k.tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, admin, cmd, 1L, true, false, "HOSPITAL_POLICY", Instant.now()));
+  assertEquals(2L, first.version()); assertFalse(first.replayed());
+  // The same command again is the same change; with other values it is refused.
+  assertTrue(k.tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, admin, cmd, 1L, true, false, "HOSPITAL_POLICY", Instant.now())).replayed());
+  assertThrows(RuntimeException.class, () -> k.tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, admin, cmd, 1L, false, false, "HOSPITAL_POLICY", Instant.now())));
+  // A change made from an older view is refused; one made "on top of what is in force" (the settings panel's form) is the next version.
+  var stale = assertThrows(org.medicuria.orderflow.OrderFlowSettings.Refused.class, () -> k.tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, admin, UUID.randomUUID(), 1L, true, true, "CORRECTION", Instant.now())));
+  assertEquals("stale_revision", stale.code());
+  assertEquals(3L, k.tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, admin, UUID.randomUUID(), null, true, true, "CORRECTION", Instant.now())).version());
+  var view = k.tx(org.medicuria.orderflow.OrderFlowSettings::view);
+  assertEquals(true, view.get("labAutoAccept")); assertEquals(true, view.get("imagingWalkIn")); assertEquals(adminId.toString(), view.get("changedBy")); assertEquals("CORRECTION", view.get("reasonCode"));
+  assertEquals(3, count("SELECT count(*) FROM clinical_order_flow_settings WHERE tenant_id=? AND facility_id=?", fx.tenant, fx.fac));
+  // Without the right, nothing is stored; a bad reason is refused.
+  var doctor = new TrustedAccessContext(fx.tenant, fx.fac, UUID.randomUUID(), Set.of("lab:order", "lab:read"), Set.of());
+  assertEquals("permission_denied", assertThrows(org.medicuria.orderflow.OrderFlowSettings.Refused.class, () -> fx.kernel(doctor).tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, doctor, UUID.randomUUID(), null, false, false, "HOSPITAL_POLICY", Instant.now()))).code());
+  assertEquals("invalid_settings", assertThrows(org.medicuria.orderflow.OrderFlowSettings.Refused.class, () -> k.tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, admin, UUID.randomUUID(), null, false, false, "because", Instant.now()))).code());
+  // The other facility of the tenant is untouched (row level security).
+  assertEquals(1, count("SELECT count(*) FROM clinical_order_flow_settings WHERE tenant_id=? AND facility_id=?", fx.tenant, fx.fac2));
+ }
 }

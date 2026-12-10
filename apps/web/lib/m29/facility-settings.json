@@ -5739,5 +5739,117 @@
   "web": {
    "read": ""
   }
+ },
+ {
+  "key": "orderFlow.labAutoAccept",
+  "module": "M11",
+  "labelEn": "Laboratory orders accepted automatically",
+  "labelFr": "Demandes d'analyses acceptées automatiquement",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/order-flow-settings",
+  "writeApi": "POST /api/v1/clinical/lab/order-flow-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:order_flow_settings",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-10: a laboratory order reaches the laboratory straight from the doctor. Off: the laboratory accepts each order by hand. Collection read-back and second-person receipt are not settings.",
+  "table": "clinical_order_flow_settings",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "The form sets both order-flow switches together: tick each one that should be on.",
+  "helpFr": "Le formulaire règle les deux options ensemble : cochez chacune de celles qui doivent être activées.",
+  "web": {
+   "read": "/api/lab/proxy/order-flow-settings",
+   "valuePath": "labAutoAccept",
+   "write": {
+    "path": "/api/lab/proxy/order-flow-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "labAutoAccept",
+      "labelEn": "Laboratory orders are accepted as soon as the doctor places them (tick = on)",
+      "labelFr": "Les demandes d'analyses sont acceptées dès que le médecin les passe (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "imagingWalkIn",
+      "labelEn": "Imaging examinations can be performed without an appointment (tick = on)",
+      "labelFr": "Les examens d'imagerie peuvent être réalisés sans rendez-vous (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "orderFlow.imagingWalkIn",
+  "module": "M12",
+  "labelEn": "Imaging without an appointment",
+  "labelFr": "Imagerie sans rendez-vous",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/order-flow-settings",
+  "writeApi": "POST /api/v1/clinical/lab/order-flow-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:order_flow_settings",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-10: an imaging request with cleared screening reaches the radiographer straight from the doctor. Off: it must be booked first. Safety screening and its independent review are not settings.",
+  "table": "clinical_order_flow_settings",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "The form sets both order-flow switches together: tick each one that should be on.",
+  "helpFr": "Le formulaire règle les deux options ensemble : cochez chacune de celles qui doivent être activées.",
+  "web": {
+   "read": "/api/lab/proxy/order-flow-settings",
+   "valuePath": "imagingWalkIn",
+   "write": {
+    "path": "/api/lab/proxy/order-flow-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "labAutoAccept",
+      "labelEn": "Laboratory orders are accepted as soon as the doctor places them (tick = on)",
+      "labelFr": "Les demandes d'analyses sont acceptées dès que le médecin les passe (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "imagingWalkIn",
+      "labelEn": "Imaging examinations can be performed without an appointment (tick = on)",
+      "labelFr": "Les examens d'imagerie peuvent être réalisés sans rendez-vous (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
  }
 ]

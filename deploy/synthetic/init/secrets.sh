@@ -347,7 +347,7 @@ facilities|SYNTHETIC facilities technician|$FACILITIES|$TENANT|$FACILITY|$CELL|m
 driver|SYNTHETIC transport driver|$DRIVER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m25:read,m25:track,m25:respond,m25:arrive,m25:complete
 dietitian|SYNTHETIC dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:order_read,m26:worklist_read,m26:order_prescribe
 mortuary|SYNTHETIC mortuary attendant|$MORTUARY|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m27:read,m27:identify,m27:store,m27:transfer
-itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:policy_manage,m40:server_health_read,m40:backup_destination_manage;medicuria-synthetic-operations=m37:inbox
+itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:policy_manage,m40:server_health_read,m40:backup_destination_manage;medicuria-synthetic-operations=m37:inbox;$CLIN=
 auditor|SYNTHETIC auditor|$AUDITOR|$TENANT|$FACILITY|$CELL|medicuria-synthetic-audit=m34:read,m34:search,m34:timeline
 patient|SYNTHETIC patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|medicuria-synthetic-portal=patient.self
 offlineoperator|SYNTHETIC M38 mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
@@ -502,6 +502,7 @@ while IFS='|' read -r who scope caps; do
 done <<EOF3
 $SCHEDULER||patient:identity-proof
 $IDENTITYADMIN||patient:identity-settings
+$ITADMIN||clinical:order_flow_settings
 $CREDREC||authority:read,authority:record
 $CREDVER||authority:read,authority:verify
 $ALLERGYREC|P|allergy:read,allergy:record,allergy:assess,allergy:correct,allergy:reconcile

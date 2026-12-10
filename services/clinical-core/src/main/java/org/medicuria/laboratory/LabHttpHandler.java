@@ -112,6 +112,23 @@ public final class LabHttpHandler implements HttpHandler {
   });
   post("/config/versions/(" + U + ")/retire", s(), s(), x -> created(res(new LabConfigService(x.k()).retire(x.a(), command(x.body()), x.id(1), x.now()))));
 
+  // ---- hospital order-flow settings (V498): read and changed by the administrator who holds clinical:order_flow_settings. They cover the
+  // laboratory and imaging hand-off; they live on this handler because the laboratory order is the first to read them.
+  get("/order-flow-settings", x -> {
+   x.k().guard(x.a(), org.medicuria.orderflow.OrderFlowSettings.CHANGE);
+   return new Out(200, x.k().tx(org.medicuria.orderflow.OrderFlowSettings::view));
+  });
+  post("/order-flow-settings", s("labAutoAccept", "imagingWalkIn", "reasonCode"), s("version"), x -> {
+   Map<String, Object> b = x.body();
+   x.k().guard(x.a(), org.medicuria.orderflow.OrderFlowSettings.CHANGE);
+   Integer seenInt = optInt(b, "version");
+   Long seen = seenInt == null ? null : Long.valueOf(seenInt);
+   try {
+    var o = x.k().tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, x.a(), command(b), seen, bool(b, "labAutoAccept"), bool(b, "imagingWalkIn"), text(b, "reasonCode"), x.now()));
+    return new Out(o.replayed() ? 200 : 201, Map.of("version", o.version(), "replayed", o.replayed()));
+   } catch (org.medicuria.orderflow.OrderFlowSettings.Refused e) { throw new LabKernel.Refused("stale_revision".equals(e.code()) ? "stale_version" : e.code()); }
+  });
+
   // ---- slice 1: orders and specimen identity
   post("/orders", s("patientId", "encounterId", "priority", "tests"), s("indication", "collectionConstraints"), x -> {
    Map<String, Object> b = x.body();
