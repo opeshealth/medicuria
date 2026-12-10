@@ -1,4 +1,5 @@
-import { api } from '../api/client';
+import { mx, seg, notYet } from '../medicuria/gateway';
+import { getSession } from '../shell/session';
 
 export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
 
@@ -40,10 +41,20 @@ let mockAlerts: StaffAlert[] = [
 ];
 let mockDuty: Duty = { on_duty: false, clocked_in_at: null };
 
-/** GET /notifications (scope notifications). */
+/** One row of operations-core GET connectors/M37/inbox. */
+type InboxRow = { itemId: string; title: string | null; severity: string | null; reference: string | null; templateRef: string | null; channel: string | null; state: string | null; localEscalatedAt: string | null; ackDeadlineAt: string | null; createdAt: string | null };
+const inbox = () => mx.get<InboxRow[]>('operations', 'operations/connectors/M37/inbox', { limit: 50 });
+const toAlert = (r: InboxRow): StaffAlert => ({
+  id: r.itemId, kind: r.templateRef, title: r.title, body: r.reference, speech: null, sound: null,
+  priority: r.severity ?? (r.state === 'ESCALATED' || r.localEscalatedAt ? 'high' : null), queue_id: null, url: null,
+  // The inbox does not return the acknowledgement time; an acknowledged item is shown as read from its creation time.
+  read_at: r.state === 'ACKNOWLEDGED' ? r.createdAt : null, created_at: r.createdAt,
+});
+
+/** Medicuria notification inbox: GET operations/connectors/M37/inbox. */
 export async function getAlerts(): Promise<StaffAlert[]> {
   if (USE_MOCKS) return mockAlerts;
-  return (await api.get<{ data: StaffAlert[] }>('notifications')).data;
+  return (await inbox()).map(toAlert);
 }
 
 /** POST /notifications/read; omit ids to mark all. */
@@ -52,7 +63,10 @@ export async function markRead(ids?: string[]): Promise<number> {
     mockAlerts = mockAlerts.map((a) => (!ids || ids.includes(a.id) ? { ...a, read_at: new Date().toISOString() } : a));
     return ids?.length ?? mockAlerts.length;
   }
-  return (await api.post<{ data: { marked: number } }>('notifications/read', ids ? { ids } : {})).data.marked;
+  // Medicuria acknowledges one item at a time: POST operations/connectors/M37/{itemId}/acknowledge.
+  const targets = ids ?? (await inbox()).filter((r) => r.state !== 'ACKNOWLEDGED').map((r) => r.itemId);
+  for (const id of targets) await mx.command<void>('operations', 'POST', `operations/connectors/M37/${seg(id)}/acknowledge`);
+  return targets.length;
 }
 
 /** GET /roster/my-shifts (scope roster:write). */
@@ -71,8 +85,46 @@ export async function getMyShifts(): Promise<{ shifts: Shift[]; recent: Shift[];
       ],
     };
   }
-  const r = await api.get<{ data: Shift[]; recent?: Shift[]; meta: Duty }>('roster/my-shifts');
-  return { shifts: r.data, recent: r.recent ?? [], duty: r.meta };
+  // Medicuria: GET hr/me/workday (today's shifts and attendance; no upcoming days or history).
+  const w = await mx.get<Workday>('hr', 'hr/me/workday');
+  const role = getSession().role ?? '';
+  const open = w.attendance.find((a) => a.startsAt && !a.endsAt) ?? null;
+  const onSite = !!w.lastGate && !w.lastGate.exitedAt;
+  const shifts: Shift[] = w.shifts.map((s) => ({
+    id: `${s.startsAt}`, role, starts_at: s.startsAt, ends_at: s.endsAt, department: null, consult_point: null, notes: null,
+  }));
+  return {
+    shifts: shifts.filter((s) => Date.parse(s.ends_at) >= Date.now()),
+    recent: shifts.filter((s) => Date.parse(s.ends_at) < Date.now()),
+    duty: { on_duty: !!open || onSite, clocked_in_at: open?.startsAt ?? (onSite ? w.lastGate!.enteredAt : null) },
+  };
+}
+
+type Workday = {
+  staffNumber: string; date: string; timeZone: string;
+  shifts: { startsAt: string; endsAt: string; status: string | null }[];
+  attendance: { startsAt: string | null; endsAt: string | null; status: string | null }[];
+  lastGate: { enteredAt: string; exitedAt: string | null } | null;
+};
+/** hr-payroll-core GET hr/me/profile. */
+type HrProfile = {
+  linked: boolean;
+  employment?: { givenName?: string | null; familyName?: string | null; staffNumber?: string | null; departmentName?: string | null; positionTitle?: string | null };
+  profile?: { preferredName?: string | null; workPhone?: string | null; personalPhone?: string | null; workEmail?: string | null; personalEmail?: string | null; addressLine?: string | null; city?: string | null; region?: string | null; country?: string | null; emergencyName?: string | null; emergencyRelationship?: string | null; emergencyPhone?: string | null; languages?: string[] | null; consultationPoints?: string[] | null; version?: number } | null;
+  credentials?: { kind?: string; title?: string | null; number?: string | null; status?: string | null }[];
+};
+const hrProfile = () => mx.get<HrProfile>('hr', 'hr/me/profile');
+function toStaffProfile(p: HrProfile): StaffProfile {
+  if (!p.linked) throw new Error('Your sign-in is not yet linked to a staff record. Ask HR to link it.');
+  const e = p.employment ?? {}, c = p.profile ?? {};
+  const full = [e.givenName, e.familyName].filter(Boolean).join(' ');
+  const licence = (p.credentials ?? []).find((x) => x.kind && /licen[cs]e|registration/i.test(x.kind));
+  return {
+    name: c.preferredName || full, email: c.workEmail ?? c.personalEmail ?? '', role: getSession().role ?? '',
+    phone: c.workPhone ?? c.personalPhone ?? null, photo: null,
+    address: [c.addressLine, c.city, c.region, c.country].filter(Boolean).join(', ') || null,
+    professional_field: e.positionTitle ?? null, specialty: e.departmentName ?? null, license_number: licence?.number ?? null,
+  };
 }
 
 export type StaffProfile = {
@@ -84,17 +136,28 @@ export type StaffProfile = {
 /** GET /me/profile (scope profile, staff). */
 export async function getStaffProfile(): Promise<StaffProfile> {
   if (USE_MOCKS) return delay({ name: 'Nurse Demo', email: 'nurse@example.test', role: 'nurse', phone: '+237670000000', photo: null });
-  return (await api.get<{ data: StaffProfile }>('me/profile')).data;
+  return toStaffProfile(await hrProfile());
 }
 
 /** PUT /me/profile (scope profile, staff). */
 export async function updateStaffProfile(r: { name: string; phone?: string; photo?: string | null; about?: string; address?: string; marital_status?: string; religion?: string; professional_field?: string; specialty?: string; license_number?: string; years_experience?: number }): Promise<StaffProfile> {
   if (USE_MOCKS) return delay({ name: r.name, email: 'nurse@example.test', role: 'nurse', phone: r.phone ?? null, photo: r.photo ?? null });
-  return (await api.put<{ data: StaffProfile }>('me/profile', r)).data;
+  // Medicuria POST hr/me/profile saves contact details only (preferred name, work phone, address line); the rest stays as HR holds it.
+  const cur = await hrProfile();
+  if (!cur.linked || !cur.profile) throw new Error('Your sign-in is not yet linked to a staff record. Ask HR to link it.');
+  const c = cur.profile;
+  await mx.command('hr', 'POST', 'hr/me/profile', {
+    expectedVersion: c.version, preferredName: r.name, workPhone: r.phone ?? c.workPhone ?? null, personalPhone: c.personalPhone ?? null,
+    workEmail: c.workEmail ?? null, personalEmail: c.personalEmail ?? null, addressLine: r.address ?? c.addressLine ?? null,
+    city: c.city ?? null, region: c.region ?? null, country: c.country ?? null, emergencyName: c.emergencyName ?? null,
+    emergencyRelationship: c.emergencyRelationship ?? null, emergencyPhone: c.emergencyPhone ?? null,
+    languages: c.languages ?? [], consultationPoints: c.consultationPoints ?? [],
+  });
+  return toStaffProfile(await hrProfile());
 }
 export async function setDuty(on: boolean): Promise<Duty> {
   if (USE_MOCKS) return (mockDuty = { on_duty: on, clocked_in_at: on ? new Date().toISOString() : null });
-  return (await api.post<{ data: Duty }>('roster/duty', { on_duty: on })).data;
+  return notYet('switching yourself on or off duty (Medicuria records attendance at the gate)');
 }
 
 /** My performance (Reports & analytics): personal KPIs + a bucketed series. */
@@ -121,22 +184,23 @@ export async function getPerformance(period: Period): Promise<Performance> {
       series: Array.from({ length: pts }, (_, i) => ({ from: new Date(now - (pts - i) * 3600000).toISOString(), value: (i * 3) % 5 })),
     });
   }
-  return (await api.get<{ data: Performance }>(`me/performance?period=${period}`)).data;
+  return notYet('personal performance figures');
 }
 
 /** GET /me (scope profile). */
 export async function getMe(): Promise<Me> {
   if (USE_MOCKS) return { name: 'Nurse Demo', email: 'nurse@example.test', role: 'nurse' };
-  return (await api.get<{ data: Me }>('me')).data;
+  const p = await getStaffProfile();
+  return { name: p.name, email: p.email, role: getSession().role ?? '' };
 }
 
 /** GET /account/security (scope profile). */
 export async function getSecurity(): Promise<Security> {
   if (USE_MOCKS) return { two_factor: { enabled: true, required: true, confirmed_at: new Date().toISOString(), recovery_codes_left: 8 } };
-  return (await api.get<{ data: Security }>('account/security')).data;
+  return notYet('two-step sign-in settings in the app (managed on the Medicuria sign-in page)');
 }
 
 export async function logout(): Promise<void> {
-  if (USE_MOCKS) return;
-  await api.post('auth/logout');
+  // Medicuria tokens expire on their own; nothing to call on the server.
+  return;
 }

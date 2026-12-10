@@ -2,7 +2,6 @@ import { Alert, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
-import { api } from '../api/client';
 import { readKey, writeKey } from '../shell/storage';
 import type { SessionKind } from '../shell/session';
 import { pushStrings } from '../i18n/push';
@@ -18,6 +17,7 @@ const ASKED_KEY = 'opes.push.asked';
 const TOKEN_KEY = 'opes.push.token';
 
 let handlerSet = false;
+const NO_SERVER_REGISTRATION: boolean = true;
 
 /** Foreground behaviour: show the banner and play the sound. Safe to call many times. */
 export function configureForegroundHandler(): void {
@@ -88,6 +88,9 @@ function projectId(): string | undefined {
  * Returns the registered Expo push token, or null when push is unavailable.
  */
 export async function registerForPush(kind: SessionKind, language: string): Promise<string | null> {
+  // Medicuria has no push-token registration endpoint yet: do nothing at startup (no permission
+  // prompt for a token that could not be delivered). Remove this line once the endpoint exists.
+  if (NO_SERVER_REGISTRATION) return null;
   try {
     if (Platform.OS === 'web' || !Device.isDevice) return null;
     if (process.env.EXPO_PUBLIC_USE_MOCKS === '1') return null;
@@ -105,21 +108,20 @@ export async function registerForPush(kind: SessionKind, language: string): Prom
       return null;
     }
 
-    await api.post('/me/push-tokens', { token, platform: Platform.OS });
-    await writeKey(TOKEN_KEY, token);
-    return token;
+    // Medicuria has no push-token registration endpoint yet, so the token is not sent anywhere and
+    // this resolves to null (push unavailable); the app keeps working on the polled alert feed.
+    void token;
+    return null;
   } catch {
     return null;
   }
 }
 
-/** Forget this device on the server (the server also drops it on POST /auth/logout). */
+/** Forget this device's push token (no server registration exists in Medicuria yet). */
 export async function unregisterPush(): Promise<void> {
   try {
-    const token = await readKey(TOKEN_KEY);
-    if (!token) return;
-    await api.delete(`/me/push-tokens/${encodeURIComponent(token)}`).catch(() => undefined);
-    await writeKey(TOKEN_KEY, null);
+    // Nothing is registered on the Medicuria side yet; only clear any token an older build stored.
+    if (await readKey(TOKEN_KEY)) await writeKey(TOKEN_KEY, null);
   } catch {
     // ignore
   }

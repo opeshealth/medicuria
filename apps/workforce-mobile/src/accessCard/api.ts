@@ -1,5 +1,4 @@
-import { API_URL, ApiError, getToken } from '../api/client';
-import { errorMessage, newIdempotencyKey } from '../g5/api';
+import { notYet } from '../medicuria/gateway';
 
 /** Response `data` of POST /access-cards/{code}/redeem (201, or 409 when a visit is already open). */
 export interface AccessCardRedemption {
@@ -27,15 +26,7 @@ export function normaliseCardCode(input: string): string | null {
   return ALPHABET[(31 - (sum % 31)) % 31] === s[7] ? s : null;
 }
 
-/** Redeem a card. Reuse `key` to retry the same scan safely (Idempotency-Key). */
-export async function redeemAccessCard(code: string, body: { holder_name?: string } = {}, key = newIdempotencyKey()): Promise<AccessCardRedemption> {
-  const token = await getToken();
-  const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json', 'Idempotency-Key': key };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API_URL}/access-cards/${encodeURIComponent(code)}/redeem`, { method: 'POST', headers, body: JSON.stringify(body) });
-  const text = await res.text();
-  const json = text ? (JSON.parse(text) as { data?: AccessCardRedemption }) : null;
-  if (res.status === 409 && json?.data) return json.data;
-  if (!res.ok || !json?.data) throw new ApiError(res.status, errorMessage(json) ?? `Request failed (${res.status})`, json);
-  return json.data;
+/** Medicuria has no access-card service yet: redeeming a card is not available. */
+export async function redeemAccessCard(_code: string, _body: { holder_name?: string } = {}, _key?: string): Promise<AccessCardRedemption> {
+  return notYet('redeeming a visit access card');
 }

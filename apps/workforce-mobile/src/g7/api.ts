@@ -1,13 +1,13 @@
-import { api, API_URL, ApiError, getToken } from '../api/client';
+import { mx, notYet, seg } from '../medicuria/gateway';
 
 export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
-const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- types (server: InvoiceResource, PaymentResource, VisitorPassResource, VisitorResource) ----------
 export type InvoiceStatus = 'unpaid' | 'part_paid' | 'paid' | 'waived' | 'deferred' | 'void';
 export type InvoiceLine = { billable_item_id: number | null; kind: string; description: string; qty: number; unit_amount: number; amount: number };
 export type Payment = { receipt_number: string; invoice_number?: string; amount: number; currency: string; display: string; method: string; reference?: string | null; voided: boolean; created_at?: string };
 export type Invoice = {
+  /** Printed invoice number (falls back to the Medicuria invoice id while still a draft). */
   number: string; status: InvoiceStatus; currency: string; total: number; outstanding: number;
   display: { total: string; outstanding: string };
   ticket?: string | null; priority?: string | null; department?: { id: string; name: string } | null;
@@ -34,145 +34,140 @@ export function errorMessage(data: unknown): string | undefined {
   return e?.error?.message ?? e?.message;
 }
 
-/** Write with an Idempotency-Key (routes under the `idempotent` middleware). Same pattern as src/staff/api.ts postIdempotent. */
-async function sendIdempotent<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
-  const token = await getToken();
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    'Idempotency-Key': `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`,
-  };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API_URL}/${path.replace(/^\/+/, '')}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
-  const text = await res.text();
-  const data = text ? (JSON.parse(text) as unknown) : null;
-  if (!res.ok) throw new ApiError(res.status, errorMessage(data) ?? `Request failed (${res.status})`, data);
-  return data as T;
-}
-function postIdempotent<T>(path: string, body?: unknown): Promise<T> {
-  return sendIdempotent<T>('POST', path, body);
-}
-const enc = encodeURIComponent;
-
 /** Amounts are integers in minor units (1/100 XAF). */
 export const money = (minor: number, currency = 'XAF') => `${Math.round(minor / 100).toLocaleString('fr-FR')} ${currency}`;
 
-// ---------- mocks ----------
-const mkInvoice = (n: string, name: string, ticket: string, lines: [string, number][]): Invoice => {
-  const total = lines.reduce((s, [, a]) => s + a, 0);
-  return {
-    number: n, status: 'unpaid', currency: 'XAF', total, outstanding: total, display: { total: money(total), outstanding: money(total) },
-    ticket, priority: 'normal', department: { id: 'd1', name: 'General OPD' }, patient: { id: 1, medical_id: 'OPC-0001', full_name: name },
-    lines: lines.map(([d, a]) => ({ billable_item_id: 1, kind: 'fee', description: d, qty: 1, unit_amount: a, amount: a })), payments: [],
-  };
+/*
+ * Medicuria M19 billing (operations service, path operations/M19/billing/*). Billing may answer
+ * 503 module_not_authorized where the hospital has not enabled it: that error is left to surface.
+ */
+const B = 'operations/M19/billing';
+type MxLine = { description?: string; quantity?: number; unitPriceMinor?: number; netMinor?: number; taxMinor?: number; chargeId?: string | null };
+type MxInvPay = { paymentId: string; tenderCode: string; amountMinor: number; status: string; receiptNumber?: string | null };
+type MxInvoice = {
+  invoiceId: string; invoiceNumber?: string | null; status: string; currency: string; totalMinor: number; paidMinor: number;
+  patientDueMinor: number; patientRef?: string; lines?: MxLine[]; payments?: MxInvPay[];
 };
-const mockInvoices: Invoice[] = [
-  { ...mkInvoice('INV-2026-00151', 'Junior Biya', 'P-008', [['Paediatric consultation', 300000], ['Malaria rapid test', 150000], ['Paracetamol syrup 120 mg/5 ml', 200000]]), department: { id: 'd2', name: 'Paediatrics' } },
-  mkInvoice('INV-2026-00152', 'Grace Nkeng', 'A-016', [['General consultation', 300000]]),
-  mkInvoice('INV-2026-00153', 'Samuel Tabi', 'A-017', [['General consultation', 300000], ['Full blood count', 450000]]),
-  { ...mkInvoice('INV-2026-00154', 'Lydia Fru', 'B-002', [['Antenatal review', 200000]]), department: { id: 'd3', name: 'Maternity' } },
-];
-const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
-const mkIn = (id: number, v: string, p: string, ward: string, min: number, overstayed = false): VisitorPass =>
-  ({ id, pass_code: `VP-${1100 + id}`, status: 'checked_in', visitor: { id, full_name: v, phone: null, blocked: false }, patient: { id, full_name: p }, ward, overstayed, checked_in_at: ago(min) });
-const mockPasses: VisitorPass[] = [
-  { id: 1, pass_code: 'VP-4821', status: 'registered', visitor: { id: 1, full_name: 'Marie Etoa', phone: '677000111', blocked: false }, patient: { id: 1, full_name: 'Paul Etoa' }, ward: 'Ward 2 · Bed 4', relationship: 'Wife', overstayed: false, expires_at: new Date(new Date().setHours(18, 0, 0, 0)).toISOString() },
-  mkIn(2, 'Jean Biya', 'Junior Biya', 'Paeds · Bed 1', 70),
-  mkIn(3, 'Sister Nkeng', 'Grace Nkeng', 'Ward 1 · Bed 7', 118, true),
-  mkIn(4, 'Alain Tabi', 'Samuel Tabi', 'Ward 3 · Bed 2', 15),
-  mkIn(5, 'Lucie Fru', 'Lydia Fru', 'Maternity · Bed 3', 5),
-];
-const mockBlocked: Visitor[] = [{ id: 9, full_name: 'Audit Blocked', phone: '0201 11 22 22', blocked: true, blocked_reason: 'aggressive behaviour', blocked_at: new Date(new Date().getFullYear(), 9, 3).toISOString() }];
+type MxPayment = {
+  paymentId: string; invoiceId: string; tenderCode: string; amountMinor: number; currency: string; status: string;
+  receiptNumber?: string | null; failureCode?: string | null; externalRef?: string | null; createdAt?: string;
+};
+type MxTender = { code: string; kind: string; status: string; requires_gateway?: boolean };
 
-function mockSettle(number: string, status: InvoiceStatus, method?: string, amount?: number): Invoice {
-  const inv = mockInvoices.find((i) => i.number === number)!;
-  const paid = amount ?? inv.outstanding;
-  if (method) inv.payments = [...(inv.payments ?? []), { receipt_number: `RC-${Date.now() % 10000}`, amount: paid, currency: 'XAF', display: money(paid), method, voided: false }];
-  inv.outstanding = status === 'unpaid' ? Math.max(0, inv.outstanding - paid) : 0;
-  inv.display.outstanding = money(inv.outstanding);
-  inv.status = status === 'unpaid' ? (inv.outstanding <= 0 ? 'paid' : 'part_paid') : status;
-  return inv;
-}
+const cur = (c: string | undefined) => (c ?? 'XAF').trim();
+/** Printed number -> invoice id, learnt from every invoice read (screens address invoices by number). */
+const idByNumber = new Map<string, string>();
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// ---------- cashier (routes/api_billing.php, scope billing:read / billing:write, role cashier|admin) ----------
-export async function listWaiting(): Promise<Invoice[]> {
-  if (USE_MOCKS) { await delay(); return mockInvoices.filter((i) => i.status === 'unpaid' || i.status === 'part_paid' || i.status === 'deferred'); }
-  return (await api.get<{ data: Invoice[] }>('/billing/invoices?per_page=100')).data ?? [];
-}
-export async function getInvoice(number: string): Promise<Invoice> {
-  if (USE_MOCKS) { await delay(); return mockInvoices.find((i) => i.number === number)!; }
-  return (await api.get<{ data: Invoice }>(`/billing/invoices/${enc(number)}`)).data;
-}
-/** POST /billing/invoices/{n}/payments {method, reference?, amount? (minor units)} → 201 PaymentResource. */
-export async function recordPayment(number: string, method: 'cash' | 'insurance', amount?: number, reference?: string): Promise<Payment> {
-  if (USE_MOCKS) { await delay(); const i = mockSettle(number, 'unpaid', method, amount); return i.payments![i.payments!.length - 1]; }
-  return (await postIdempotent<{ data: Payment }>(`/billing/invoices/${enc(number)}/payments`, { method, amount, reference })).data;
-}
-/** POST /billing/invoices/{n}/mobile-money {msisdn, provider?} → 201 {data: intent}. */
-export async function requestMobileMoney(number: string, msisdn: string, provider?: string): Promise<PaymentIntent> {
-  if (USE_MOCKS) { await delay(); return { id: 77, status: 'pending', provider: provider ?? 'mtn', invoice_number: number, display: mockInvoices.find((i) => i.number === number)!.display.outstanding, msisdn_last4: msisdn.slice(-4) }; }
-  return (await postIdempotent<{ data: PaymentIntent }>(`/billing/invoices/${enc(number)}/mobile-money`, { msisdn, provider })).data;
-}
-/** GET /billing/payment-intents/{id} (refreshes from the provider). */
-export async function getIntent(id: number | string): Promise<PaymentIntent> {
-  if (USE_MOCKS) { await delay(); return { id, status: 'succeeded', provider: 'mtn', invoice_number: '', display: '', receipt_number: 'RC-MOCK' }; }
-  return (await api.get<{ data: PaymentIntent }>(`/billing/payment-intents/${enc(String(id))}`)).data;
-}
-/** POST /billing/invoices/{n}/waive {reason} (admin only on the server: 403 for a cashier). */
-export async function waiveInvoice(number: string, reason: string): Promise<Invoice> {
-  if (USE_MOCKS) { await delay(); return mockSettle(number, 'waived'); }
-  return (await postIdempotent<{ data: Invoice }>(`/billing/invoices/${enc(number)}/waive`, { reason })).data;
-}
-/** POST /billing/invoices/{n}/defer {reason} (G7 route, routes/api_mobile_g7.php) → InvoiceResource; 409 when not unpaid. */
-export async function deferInvoice(number: string, reason: string): Promise<Invoice> {
-  if (USE_MOCKS) { await delay(); return mockSettle(number, 'deferred'); }
-  return (await postIdempotent<{ data: Invoice }>(`/billing/invoices/${enc(number)}/defer`, { reason })).data;
-}
-/** GET /billing/reports/shift (defaults to today). */
-export async function shiftReport(): Promise<ShiftReport> {
-  if (USE_MOCKS) { await delay(); return { from: '', to: '', totals: [{ currency: 'XAF', total: 18450000, count: 41, by_method: { mobile_money: 11200000, cash: 5850000, insurance: 1400000, card: 0 } }] }; }
-  return (await api.get<{ data: ShiftReport }>('/billing/reports/shift')).data;
-}
-
-// ---------- security gate (routes/api_visitors.php, scope visitors:read / visitors:write, role security|admin) ----------
-/** GET /visitors/passes/{code} → pass, or null when 404. */
-export async function findPass(code: string): Promise<VisitorPass | null> {
-  if (USE_MOCKS) { await delay(); return mockPasses.find((p) => p.pass_code.toLowerCase() === code.trim().toLowerCase()) ?? null; }
-  try {
-    return (await api.get<{ data: VisitorPass }>(`/visitors/passes/${enc(code.trim())}`)).data;
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
-    throw e;
+function invoiceStatus(i: MxInvoice): InvoiceStatus {
+  switch (i.status) {
+    case 'SETTLED': return 'paid';
+    case 'CANCELLED': return 'void';
+    default: return i.paidMinor > 0 ? 'part_paid' : 'unpaid';
   }
 }
-export async function checkIn(pass: VisitorPass): Promise<VisitorPass> {
-  if (USE_MOCKS) { await delay(); pass.status = 'checked_in'; pass.checked_in_at = new Date().toISOString(); return { ...pass }; }
-  return (await postIdempotent<{ data: VisitorPass }>(`/visitors/passes/${enc(pass.pass_code)}/check-in`)).data;
+function toPayment(p: { receiptNumber?: string | null; amountMinor: number; tenderCode: string; status: string; externalRef?: string | null; createdAt?: string }, currency: string, invoiceNumber?: string): Payment {
+  return {
+    receipt_number: p.receiptNumber ?? '', invoice_number: invoiceNumber, amount: p.amountMinor, currency, display: money(p.amountMinor, currency),
+    method: p.tenderCode, reference: p.externalRef ?? null, voided: p.status !== 'CONFIRMED', created_at: p.createdAt,
+  };
 }
-export async function checkOut(pass: VisitorPass): Promise<VisitorPass> {
-  if (USE_MOCKS) { await delay(); pass.status = 'checked_out'; pass.checked_out_at = new Date().toISOString(); return { ...pass }; }
-  return (await postIdempotent<{ data: VisitorPass }>(`/visitors/passes/${enc(pass.pass_code)}/check-out`)).data;
+function toInvoice(i: MxInvoice): Invoice {
+  const number = i.invoiceNumber || i.invoiceId;
+  idByNumber.set(number, i.invoiceId);
+  const c = cur(i.currency);
+  const outstanding = Math.max(0, i.patientDueMinor ?? 0);
+  return {
+    number, status: invoiceStatus(i), currency: c, total: i.totalMinor, outstanding,
+    display: { total: money(i.totalMinor, c), outstanding: money(outstanding, c) },
+    // Medicuria invoices carry a patient reference only (no name, ticket or department on the invoice).
+    ticket: null, priority: null, department: null,
+    lines: i.lines?.map((l) => ({ billable_item_id: null, kind: 'charge', description: l.description ?? '', qty: Number(l.quantity ?? 1), unit_amount: l.unitPriceMinor ?? 0, amount: (l.netMinor ?? 0) + (l.taxMinor ?? 0) })),
+    payments: i.payments?.map((p) => toPayment(p, c, number)),
+    waived_reason: null, deferred_reason: null,
+  };
 }
-/** GET /visitors/on-site → data + meta.headcount / meta.overstaying. */
-export async function onSite(): Promise<OnSite> {
-  if (USE_MOCKS) { await delay(); const p = mockPasses.filter((x) => x.status === 'checked_in'); return { passes: p, headcount: p.length, overstaying: p.filter((x) => x.overstayed).length }; }
-  const r = await api.get<{ data: VisitorPass[]; meta?: { headcount?: number; overstaying?: number } }>('/visitors/on-site');
-  return { passes: r.data ?? [], headcount: r.meta?.headcount ?? r.data?.length ?? 0, overstaying: r.meta?.overstaying ?? 0 };
+async function invoiceId(number: string): Promise<string> {
+  const known = idByNumber.get(number);
+  if (known) return known;
+  if (UUID_RE.test(number)) return number;
+  const rows = await mx.get<MxInvoice[]>('operations', `${B}/invoices`, { limit: 200 });
+  rows.forEach(toInvoice);
+  const id = idByNumber.get(number);
+  if (!id) throw new Error(`Invoice ${number} not found`);
+  return id;
 }
-export async function listBlocked(): Promise<Visitor[]> {
-  if (USE_MOCKS) { await delay(); return [...mockBlocked]; }
-  return (await api.get<{ data: Visitor[] }>('/visitors/blocked')).data ?? [];
+async function tenderOfKind(kind: string): Promise<MxTender> {
+  const rows = await mx.get<MxTender[]>('operations', `${B}/config/tender-types`);
+  const t = rows.find((r) => r.kind === kind && r.status === 'ACTIVE');
+  if (!t) throw new Error(`No active ${kind.toLowerCase().replace('_', ' ')} payment method is configured`);
+  return t;
 }
-/** POST /visitors/blocked {phone, full_name?, id_number?, reason} → 201 VisitorResource. */
-export async function blockVisitor(input: { phone: string; full_name?: string; id_number?: string; reason: string }): Promise<Visitor> {
-  if (USE_MOCKS) { await delay(); const v: Visitor = { id: Date.now(), full_name: input.full_name ?? null, phone: input.phone, blocked: true, blocked_reason: input.reason }; mockBlocked.unshift(v); return v; }
-  return (await postIdempotent<{ data: Visitor }>('/visitors/blocked', input)).data;
+function toIntent(p: MxPayment, invoiceNumber: string, msisdn?: string): PaymentIntent {
+  const status = p.status === 'CONFIRMED' ? 'succeeded' : p.status === 'FAILED' ? 'failed' : 'pending';
+  return {
+    id: p.paymentId, status, provider: p.tenderCode, invoice_number: invoiceNumber, display: money(p.amountMinor, cur(p.currency)),
+    msisdn_last4: msisdn?.slice(-4), failure_reason: p.failureCode ?? null, receipt_number: p.receiptNumber ?? null,
+  };
 }
-/** DELETE /visitors/blocked/{id}. */
-export async function unblockVisitor(id: number): Promise<void> {
-  if (USE_MOCKS) { await delay(); const i = mockBlocked.findIndex((v) => v.id === id); if (i >= 0) mockBlocked.splice(i, 1); return; }
-  await sendIdempotent('DELETE', `/visitors/blocked/${id}`);
+
+// ---------- cashier ----------
+/** GET invoices?status=ISSUED: issued invoices still owing a patient balance. */
+export async function listWaiting(): Promise<Invoice[]> {
+  const rows = await mx.get<MxInvoice[]>('operations', `${B}/invoices`, { status: 'ISSUED', limit: 200 });
+  return rows.map(toInvoice).filter((i) => i.outstanding > 0);
 }
+/** GET invoices/{id} (with lines and payments). */
+export async function getInvoice(number: string): Promise<Invoice> {
+  return toInvoice(await mx.get<MxInvoice>('operations', `${B}/invoices/${seg(await invoiceId(number))}`));
+}
+/** POST payments {invoiceId, tenderCode (active CASH tender), amountMinor, receivedMinor, businessKey}. Needs the cashier's open drawer. */
+export async function recordPayment(number: string, method: 'cash' | 'insurance', amount?: number, reference?: string): Promise<Payment> {
+  if (method === 'insurance') return notYet('recording an insurance settlement at the cashier desk');
+  const inv = await mx.get<MxInvoice>('operations', `${B}/invoices/${seg(await invoiceId(number))}`);
+  const amountMinor = amount ?? inv.patientDueMinor;
+  const tender = await tenderOfKind('CASH');
+  const businessKey = `mobile-${inv.invoiceId}-${Date.now().toString(36)}`;
+  const p = await mx.command<MxPayment>('operations', 'POST', `${B}/payments`, {
+    invoiceId: inv.invoiceId, tenderCode: tender.code, amountMinor, receivedMinor: amountMinor, businessKey, externalRef: reference || undefined,
+  });
+  return toPayment(p, cur(p.currency), inv.invoiceNumber || inv.invoiceId);
+}
+/** POST payments with the active gateway MOBILE_MONEY tender; the phone number goes as externalRef. Full patient balance. */
+export async function requestMobileMoney(number: string, msisdn: string, provider?: string): Promise<PaymentIntent> {
+  const inv = await mx.get<MxInvoice>('operations', `${B}/invoices/${seg(await invoiceId(number))}`);
+  const rows = await mx.get<MxTender[]>('operations', `${B}/config/tender-types`);
+  const active = rows.filter((r) => r.kind === 'MOBILE_MONEY' && r.status === 'ACTIVE');
+  const tender = (provider && active.find((r) => r.code.toLowerCase().includes(provider.toLowerCase()))) || active[0];
+  if (!tender) throw new Error('No active mobile money payment method is configured');
+  const p = await mx.command<MxPayment>('operations', 'POST', `${B}/payments`, {
+    invoiceId: inv.invoiceId, tenderCode: tender.code, amountMinor: inv.patientDueMinor, businessKey: `mobile-${inv.invoiceId}-${Date.now().toString(36)}`, externalRef: msisdn,
+  });
+  return toIntent(p, inv.invoiceNumber || inv.invoiceId, msisdn);
+}
+/** POST payments/{id}/lookup: asks the provider again while the payment is pending, else returns it as recorded. */
+export async function getIntent(id: number | string): Promise<PaymentIntent> {
+  const p = await mx.command<MxPayment>('operations', 'POST', `${B}/payments/${seg(id)}/lookup`);
+  return toIntent(p, '');
+}
+export async function waiveInvoice(_number: string, _reason: string): Promise<Invoice> {
+  return notYet('waiving an invoice (Medicuria uses discount requests on charges instead)');
+}
+export async function deferInvoice(_number: string, _reason: string): Promise<Invoice> {
+  return notYet('deferring an invoice');
+}
+export async function shiftReport(): Promise<ShiftReport> {
+  return notYet('the cashier shift totals by payment method');
+}
+
+// ---------- security gate ----------
+export async function findPass(_code: string): Promise<VisitorPass | null> { return notYet('visitor passes'); }
+export async function checkIn(_pass: VisitorPass): Promise<VisitorPass> { return notYet('visitor gate check-in'); }
+export async function checkOut(_pass: VisitorPass): Promise<VisitorPass> { return notYet('visitor gate check-out'); }
+export async function onSite(): Promise<OnSite> { return notYet('the list of visitors on site'); }
+export async function listBlocked(): Promise<Visitor[]> { return notYet('the visitor blocklist'); }
+export async function blockVisitor(_input: { phone: string; full_name?: string; id_number?: string; reason: string }): Promise<Visitor> { return notYet('the visitor blocklist'); }
+export async function unblockVisitor(_id: number): Promise<void> { return notYet('the visitor blocklist'); }
 
 // ---------- insurance claims + shift close (routes/api_billing.php; claims list = billing:read) ----------
 export type ClaimStatus = 'draft' | 'submitted' | 'partially_paid' | 'paid' | 'rejected';
@@ -181,22 +176,37 @@ export type Claim = {
   period_from: string; period_to: string; currency: string;
   total_claimed: number; total_paid: number; total_written_off: number; outstanding: number; submitted_at?: string | null;
 };
-/** GET /billing/claims?per_page= → paginated {data: Claim[]}. */
-export async function listClaims(): Promise<Claim[]> {
-  if (USE_MOCKS) {
-    await delay();
-    return [
-      { number: 'CLM-26-0091', status: 'submitted', payer: { id: 1, name: 'CNPS' }, period_from: '2026-10-01', period_to: '2026-10-15', currency: 'XAF', total_claimed: 750000, total_paid: 0, total_written_off: 0, outstanding: 750000 },
-      { number: 'CLM-26-0090', status: 'paid', payer: { id: 2, name: 'Activa Assurances' }, period_from: '2026-09-01', period_to: '2026-09-30', currency: 'XAF', total_claimed: 4200000, total_paid: 4200000, total_written_off: 0, outstanding: 0 },
-      { number: 'CLM-26-0089', status: 'draft', payer: { id: 1, name: 'CNPS' }, period_from: '2026-09-16', period_to: '2026-09-30', currency: 'XAF', total_claimed: 1850000, total_paid: 0, total_written_off: 0, outstanding: 1850000 },
-      { number: 'CLM-26-0088', status: 'rejected', payer: { id: 3, name: 'Saham' }, period_from: '2026-09-01', period_to: '2026-09-30', currency: 'XAF', total_claimed: 900000, total_paid: 0, total_written_off: 900000, outstanding: 0 },
-      { number: 'CLM-26-0087', status: 'paid', payer: { id: 1, name: 'CNPS' }, period_from: '2026-09-01', period_to: '2026-09-15', currency: 'XAF', total_claimed: 650000, total_paid: 650000, total_written_off: 0, outstanding: 0 },
-    ];
+type MxClaim = { id: string; status: string; payer_id: string; currency: string; total_minor: number; approved_minor?: number | null; service_date?: string | null; created_at: string; submitted_at?: string | null };
+function claimStatus(c: MxClaim): ClaimStatus {
+  switch (c.status) {
+    case 'SUBMITTED': case 'ADJUDICATED': case 'APPEALED': return 'submitted';
+    case 'SETTLED': return (c.approved_minor ?? 0) >= c.total_minor ? 'paid' : 'partially_paid';
+    case 'CANCELLED': return 'rejected';
+    default: return 'draft';
   }
-  return (await api.get<{ data: Claim[] }>('/billing/claims?per_page=50')).data ?? [];
 }
-/** POST /billing/shifts {counted: {cash, ...}, note?} (minor units) → 201 shift row. */
-export async function closeShift(countedCashMinor: number, note?: string): Promise<{ id: number }> {
-  if (USE_MOCKS) { await delay(); return { id: 1 }; }
-  return (await postIdempotent<{ data: { id: number } }>('/billing/shifts', { counted: { cash: countedCashMinor }, note: note || undefined })).data;
+/** Insurance service GET claims?limit=50 (M20; 503 module_not_authorized surfaces where not enabled). */
+export async function listClaims(): Promise<Claim[]> {
+  const rows = await mx.get<MxClaim[]>('insurance', 'insurance/claims', { limit: 50 });
+  return rows.map((c) => {
+    const status = claimStatus(c);
+    const paid = status === 'paid' || status === 'partially_paid' ? (c.approved_minor ?? 0) : 0;
+    const day = (c.service_date ?? c.created_at).slice(0, 10);
+    return {
+      number: c.id, status, payer: { id: null, code: null, name: null }, period_from: day, period_to: day, currency: cur(c.currency),
+      total_claimed: c.total_minor, total_paid: paid, total_written_off: status === 'rejected' ? c.total_minor : 0,
+      outstanding: status === 'rejected' || status === 'paid' ? 0 : c.total_minor - paid, submitted_at: c.submitted_at ?? null,
+    };
+  });
+}
+/**
+ * Hands over the caller's own OPEN cash drawer: POST shifts/{id}/submit {expectedVersion}. In Medicuria the cash is counted
+ * and the shift closed by a different approver, so the counted amount entered here is not sent.
+ */
+export async function closeShift(_countedCashMinor: number, _note?: string): Promise<{ id: number | string }> {
+  const rows = await mx.get<{ shiftId: string; version: number; canSubmit?: boolean }[]>('operations', `${B}/shifts`, { status: 'OPEN' });
+  const mine = rows.find((r) => r.canSubmit);
+  if (!mine) throw new Error('You have no open cash drawer to hand over');
+  const r = await mx.command<{ shiftId: string }>('operations', 'POST', `${B}/shifts/${seg(mine.shiftId)}/submit`, { expectedVersion: mine.version });
+  return { id: r.shiftId };
 }

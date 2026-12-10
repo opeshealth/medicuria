@@ -87,7 +87,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
   const meta = [
     rx.prescriber ? `${t.prescribedBy} ${rx.prescriber}` : null,
     hhmm(rx.signed_at) || null,
-    rx.payment_cleared ? t.paid : t.notPaid,
+    rx.payment_cleared == null ? null : rx.payment_cleared ? t.paid : t.notPaid,
   ].filter(Boolean).join(' · ');
 
   const lowLines = rx.items.map((it) => {

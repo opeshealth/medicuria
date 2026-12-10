@@ -1,4 +1,5 @@
-import { api, API_URL, ApiError, getToken } from '../api/client';
+import { ApiError } from '../api/client';
+import { mx, notYet, seg, idempotencyKey } from '../medicuria/gateway';
 
 export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -9,9 +10,10 @@ export type LabItemStatus = 'ordered' | 'collected' | 'in_progress' | 'resulted'
 export type LabFlag = 'L' | 'H' | 'LL' | 'HH' | 'A' | 'AA';
 
 export type LabItem = {
-  id: number;
+  /** Medicuria result id (UUID) once a result exists, else `<orderId>|<testCode>`; mocks use numbers. */
+  id: number | string;
   /** name is already localised by the server (FR when the app sends Accept-Language: fr). */
-  test: { id: number; code: string; name: string; name_fr?: string | null; loinc?: string | null; department: string; kind?: 'lab' | 'imaging' } | null;
+  test: { id: number | string; code: string; name: string; name_fr?: string | null; loinc?: string | null; department: string; kind?: 'lab' | 'imaging' } | null;
   status: LabItemStatus;
   specimen_id: string | null;
   collected_at: string | null;
@@ -55,7 +57,7 @@ export type RxItem = {
 };
 export type Prescription = {
   number: string; status: string; patient: { id: string; name: string | null; medical_id: string | null };
-  ticket: string | null; prescriber: string | null; signed_at: string | null; payment_cleared: boolean;
+  ticket: string | null; prescriber: string | null; signed_at: string | null; /** null = payment state not known (Medicuria pharmacy queue carries none). */ payment_cleared: boolean | null;
   warnings: unknown[]; items: RxItem[]; notes?: string | null;
 };
 export type Batch = { id: number; formulary_item_id: number; batch_no: string; expiry_date: string; quantity: number; expired: boolean };
@@ -69,28 +71,11 @@ export type DispenseLine = { prescription_item_id: number; quantity: number; sto
 // ---------- http ----------
 
 export function errorMessage(data: unknown): string | undefined {
-  const e = data as { error?: { message?: string }; message?: string; errors?: Record<string, string[]> } | null;
+  const e = data as { error?: { message?: string }; message?: string; detail?: string; code?: string; errors?: Record<string, string[]> } | null;
   const first = e?.errors ? Object.values(e.errors)[0]?.[0] : undefined;
-  return e?.error?.message ?? first ?? e?.message;
+  return e?.error?.message ?? first ?? e?.message ?? e?.detail ?? e?.code;
 }
 
-/** POST with an Idempotency-Key header: lab and pharmacy writes use the `idempotent` middleware. */
-async function postIdempotent<T>(path: string, body?: unknown): Promise<T> {
-  const token = await getToken();
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    'Idempotency-Key': `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`,
-  };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API_URL}/${path.replace(/^\/+/, '')}`, {
-    method: 'POST', headers, body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  const data = text ? (JSON.parse(text) as unknown) : null;
-  if (!res.ok) throw new ApiError(res.status, errorMessage(data) ?? `Request failed (${res.status})`, data);
-  return data as T;
-}
 
 // ---------- mocks (sample data taken from the LabTablet / LabResultEntry / PharmacyTablet / PharmacyStock designs) ----------
 
@@ -179,56 +164,146 @@ const mockStock: FormularyItem[] = [
 /** Batches that expire within 90 days (server view=expiry). */
 const soon = (d: string) => new Date(d).getTime() - Date.now() < 90 * 864e5;
 
-// ---------- lab ----------
+// ---------- lab (Medicuria clinical-core, /clinical/lab/*) ----------
 
+type MxOrderRow = { orderId: string; patientId: string; priority: string; indication: string | null; status: string; requestedAt: string | null; testCodes?: string[]; tests?: string[] };
+type MxSpecimen = { specimenId: string; accessionNo: string | null; status: string; collectedAt: string | null };
+type MxResult = { resultId: string; specimenId: string | null; testCode: string; analyteCode: string; valueNumeric: number | string | null; valueText: string | null; interpretation: string | null; status: string };
+type MxReport = { reportId: string; releasedAt: string | null };
+
+/** Result id → order id, filled whenever orders are read, so a per-result action can reach its order (report release). */
+const orderOfResult = new Map<string, string>();
+
+const ORDER_ITEM_STATUS: Record<string, LabItemStatus> = {
+  REQUESTED: 'ordered', ACCEPTED: 'ordered', RECOLLECT_REQUIRED: 'ordered', COLLECTED: 'collected', RECEIVED: 'collected',
+  PROCESSED: 'in_progress', VERIFIED: 'verified', CANCELLED: 'cancelled',
+};
+const FLAG: Record<string, LabFlag> = { LOW: 'L', HIGH: 'H', CRITICAL_LOW: 'LL', CRITICAL_HIGH: 'HH' };
+
+function toOrder(o: MxOrderRow, results: MxResult[], reports: MxReport[], specimens: MxSpecimen[] = []): LabOrder {
+  const released = reports.length > 0;
+  const live = results.filter((r) => r.status === 'ENTERED' || r.status === 'VERIFIED' || r.status === 'RETURNED');
+  const spec = (id: string | null) => specimens.find((s) => s.specimenId === id);
+  const items: LabItem[] = live.map((r) => {
+    orderOfResult.set(r.resultId, o.orderId);
+    const s = spec(r.specimenId);
+    const value = r.valueNumeric != null ? Number(r.valueNumeric) : r.valueText ?? '';
+    const flag = r.interpretation ? FLAG[r.interpretation] : undefined;
+    return {
+      id: r.resultId,
+      test: { id: r.testCode, code: r.testCode, name: `${r.testCode} · ${r.analyteCode}`, department: '' },
+      status: r.status === 'ENTERED' ? 'resulted' : r.status === 'RETURNED' ? 'in_progress' : released ? 'released' : 'verified',
+      specimen_id: s?.accessionNo ?? r.specimenId, collected_at: s?.collectedAt ?? null,
+      result: { [r.analyteCode]: value }, flags: flag ? { [r.analyteCode]: flag } : null,
+      is_critical: r.interpretation ? r.interpretation.startsWith('CRITICAL') : null,
+      comment: null, resulted_by: null, verified_by: null,
+    };
+  });
+  const resultedTests = new Set(live.map((r) => r.testCode));
+  const firstSpec = specimens.find((s) => s.status !== 'REJECTED');
+  for (const code of o.testCodes ?? o.tests ?? []) {
+    if (resultedTests.has(code)) continue;
+    items.push({
+      id: `${o.orderId}|${code}`, test: { id: code, code, name: code, department: '' },
+      status: ORDER_ITEM_STATUS[o.status] ?? 'ordered', specimen_id: firstSpec?.accessionNo ?? null, collected_at: firstSpec?.collectedAt ?? null,
+      result: null, flags: null, is_critical: null, comment: null, resulted_by: null, verified_by: null,
+    });
+  }
+  // Lab rows carry the patient id only (no name or medical id), and the orderer as a staff id: shown as unknown rather than guessed.
+  return {
+    number: o.orderId, status: o.status.toLowerCase(), priority: o.priority.toLowerCase(), clinical_notes: o.indication ?? null,
+    queue_id: null, ticket: null, patient: null, ordered_by: null, items, created_at: o.requestedAt,
+  };
+}
+
+const RESULTS_STATES = new Set(['COLLECTED', 'RECEIVED', 'PROCESSED', 'VERIFIED']);
+async function resultsOf(orderId: string, status: string): Promise<[MxResult[], MxReport[]]> {
+  if (!RESULTS_STATES.has(status)) return [[], []];
+  const [r, rep] = await Promise.all([
+    mx.get<{ results: MxResult[] }>('clinical', `clinical/lab/orders/${seg(orderId)}/results`),
+    status === 'VERIFIED' ? mx.get<{ reports: MxReport[] }>('clinical', `clinical/lab/orders/${seg(orderId)}/reports`) : Promise.resolve({ reports: [] as MxReport[] }),
+  ]);
+  return [r.results ?? [], rep.reports ?? []];
+}
+
+/** GET clinical/lab/orders (newest 100), with each order's results and reports. Imaging has no lab-style board in Medicuria. */
 export async function listLabOrders(kind?: 'lab' | 'imaging'): Promise<LabOrder[]> {
   if (USE_MOCKS) { await delay(); return mockOrders; }
-  const qs = kind ? `?kind=${kind}&per_page=100` : '?per_page=100';
-  const r = await api.get<{ data: LabOrder[] }>(`/lab/orders${qs}`);
-  return r.data ?? [];
+  if (kind === 'imaging') return notYet('imaging work list on the lab board');
+  const { orders } = await mx.get<{ orders: MxOrderRow[] }>('clinical', 'clinical/lab/orders');
+  return Promise.all((orders ?? []).map(async (o) => { const [r, rep] = await resultsOf(o.orderId, o.status); return toOrder(o, r, rep); }));
 }
 
+/** GET clinical/lab/orders/{orderId} (with specimens) + its results and reports. `number` is the Medicuria order id. */
 export async function getLabOrder(number: string): Promise<LabOrder> {
   if (USE_MOCKS) { await delay(); const o = mockOrders.find((x) => x.number === number); if (!o) throw new ApiError(404, 'Not found', null); return o; }
-  return (await api.get<{ data: LabOrder }>(`/lab/orders/${encodeURIComponent(number)}`)).data;
+  const o = await mx.get<MxOrderRow & { specimens?: MxSpecimen[] }>('clinical', `clinical/lab/orders/${seg(number)}`);
+  const [r, rep] = await resultsOf(o.orderId, o.status);
+  return toOrder(o, r, rep, o.specimens ?? []);
 }
 
-let testsCache: LabTest[] | null = null;
 export async function getLabTests(): Promise<LabTest[]> {
   if (USE_MOCKS) return mockTests;
-  if (!testsCache) testsCache = (await api.get<{ data: LabTest[] }>('/lab/tests')).data ?? [];
-  return testsCache;
+  return notYet('lab test catalogue with result parameters in the mobile app');
 }
 
-function mockSetItem(itemId: number, patch: Partial<LabItem>) {
+function mockSetItem(itemId: number | string, patch: Partial<LabItem>) {
   mockOrders = mockOrders.map((o) => ({ ...o, items: o.items.map((i) => (i.id === itemId ? { ...i, ...patch } : i)) }));
 }
 
-/** POST /lab/orders/{number}/collect (all items when none given). */
-export async function collectSample(number: string, items?: number[]): Promise<LabOrder> {
+/** Medicuria collects per specimen and requires verified patient identifiers, label read-back and container code, which this action does not capture. */
+export async function collectSample(number: string, items?: (number | string)[]): Promise<LabOrder> {
   if (USE_MOCKS) {
     await delay();
     mockOrders = mockOrders.map((o) => (o.number === number ? { ...o, status: 'collected', items: o.items.map((i) => (i.status === 'ordered' ? { ...i, status: 'collected' as const, collected_at: new Date().toISOString() } : i)) } : o));
     return getLabOrder(number);
   }
-  return (await postIdempotent<{ data: LabOrder }>(`/lab/orders/${encodeURIComponent(number)}/collect`, items ? { items } : {})).data;
+  void items;
+  return notYet('specimen collection with identity check and label read-back');
 }
 
-/** POST /lab/items/{id}/result {values, comment} → 201 LabItem (flags computed by the server). */
-export async function enterResult(itemId: number, values: Record<string, string | number>, comment?: string): Promise<LabItem> {
+/** Medicuria enters results per specimen and analyte (POST clinical/lab/specimens/{id}/results); the analyte catalogue is not available here. */
+export async function enterResult(itemId: number | string, values: Record<string, string | number>, comment?: string): Promise<LabItem> {
   if (USE_MOCKS) { await delay(); mockSetItem(itemId, { status: 'resulted', result: values, comment: comment ?? null, resulted_by: 1 }); return mockOrders.flatMap((o) => o.items).find((i) => i.id === itemId)!; }
-  return (await postIdempotent<{ data: LabItem }>(`/lab/items/${itemId}/result`, { values, comment: comment || null })).data;
+  return notYet('lab result entry per analyte in the mobile app');
 }
 
-/** POST /lab/items/{id}/verify. The server refuses (422/409) when the verifier entered the result. */
-export async function verifyResult(itemId: number): Promise<LabItem> {
+async function orderIdOf(resultId: string): Promise<string> {
+  const known = orderOfResult.get(resultId);
+  if (known) return known;
+  const r = await mx.get<{ orderId: string }>('clinical', `clinical/lab/results/${seg(resultId)}`);
+  orderOfResult.set(resultId, r.orderId);
+  return r.orderId;
+}
+async function reloadItem(resultId: string): Promise<LabItem> {
+  const o = await getLabOrder(await orderIdOf(resultId));
+  const it = o.items.find((i) => i.id === resultId);
+  if (!it) throw new ApiError(404, 'Result not found after the update', null);
+  return it;
+}
+const resultIdOf = (itemId: number | string): string => {
+  const id = String(itemId);
+  if (id.includes('|')) throw new ApiError(409, 'This test has no result yet', null);
+  return id;
+};
+
+/** POST clinical/lab/results/{resultId}/verifications {decision: VERIFIED}. The server refuses when the verifier entered the result (separation_of_duties). */
+export async function verifyResult(itemId: number | string): Promise<LabItem> {
   if (USE_MOCKS) { await delay(); mockSetItem(itemId, { status: 'verified', verified_by: 2 }); return mockOrders.flatMap((o) => o.items).find((i) => i.id === itemId)!; }
-  return (await postIdempotent<{ data: LabItem }>(`/lab/items/${itemId}/verify`)).data;
+  const id = resultIdOf(itemId);
+  const key = idempotencyKey();
+  await mx.command('clinical', 'POST', `clinical/lab/results/${seg(id)}/verifications`, { commandId: key, decision: 'VERIFIED' }, key);
+  return reloadItem(id);
 }
 
-export async function releaseResult(itemId: number): Promise<LabItem> {
+/** Release is per order in Medicuria: POST clinical/lab/orders/{orderId}/report (refused with results_incomplete until every result is verified). */
+export async function releaseResult(itemId: number | string): Promise<LabItem> {
   if (USE_MOCKS) { await delay(); mockSetItem(itemId, { status: 'released' }); return mockOrders.flatMap((o) => o.items).find((i) => i.id === itemId)!; }
-  return (await postIdempotent<{ data: LabItem }>(`/lab/items/${itemId}/release`)).data;
+  const id = resultIdOf(itemId);
+  const orderId = await orderIdOf(id);
+  const key = idempotencyKey();
+  await mx.command('clinical', 'POST', `clinical/lab/orders/${seg(orderId)}/report`, { commandId: key }, key);
+  return reloadItem(id);
 }
 
 /** Reference range shown for a parameter: first range without a sex/age condition, else the first one. */
@@ -256,43 +331,92 @@ export function previewFlag(p: LabParameter, raw: string): LabFlag | null {
   return null;
 }
 
-// ---------- pharmacy ----------
+// ---------- pharmacy (Medicuria pharmacy-core, /pharmacy/*) ----------
 
+type MxQueueRow = {
+  orderRef: string; patientRef: string; patientLabel: string | null; orderVersion: number; productCode: string; quantity: number | string;
+  unit: string | null; priority: string | null; status: string; dispenseCount: number; latestDispenseStatus: string | null;
+};
+type MxStockRow = {
+  batchId: string; productCode: string; batchNo: string; expiryDate: string; unit: string | null; status: string;
+  locationCode: string | null; onHand: number | string | null; reserved: number | string | null; available: number | string | null;
+};
+
+/** One Medicuria medication order (one product) is shown as a one-line prescription. Payment is not part of the pharmacy queue. */
+/** Medicuria ids are text (order ref, product code): `id`/`formulary_item_id` here are list positions only, never sent back. */
+function toRx(r: MxQueueRow, idx = 0): Prescription {
+  const qty = Number(r.quantity) || 0;
+  const done = r.latestDispenseStatus === 'HANDED_OVER' || r.latestDispenseStatus === 'RECONCILED';
+  return {
+    number: r.orderRef, status: done ? 'dispensed' : r.dispenseCount > 0 ? 'partially_dispensed' : 'issued',
+    patient: { id: r.patientRef, name: r.patientLabel ?? null, medical_id: null }, ticket: null, prescriber: null, signed_at: null,
+    payment_cleared: null, warnings: [], notes: null,
+    items: [{ id: idx + 1, formulary_item_id: 0, medicine: r.productCode, dose: null, frequency: null, duration_days: null,
+      quantity: qty, quantity_dispensed: done ? qty : 0, directions: null, status: (r.latestDispenseStatus ?? r.status).toLowerCase() }],
+  };
+}
+
+/** GET pharmacy/queue: active medication orders waiting for the pharmacy. */
 export async function listPrescriptions(): Promise<Prescription[]> {
   if (USE_MOCKS) { await delay(); return mockRx.filter((r) => r.status === 'issued' || r.status === 'partially_dispensed'); }
-  return (await api.get<{ data: Prescription[] }>('/pharmacy/prescriptions?per_page=100')).data ?? [];
+  return ((await mx.get<MxQueueRow[]>('pharmacy', 'pharmacy/queue')) ?? []).map((r, i) => toRx(r, i));
 }
 
+/** Read from GET pharmacy/queue (Medicuria has no per-order read for the queue line). */
 export async function getPrescription(number: string): Promise<Prescription> {
   if (USE_MOCKS) { await delay(); const r = mockRx.find((x) => x.number === number); if (!r) throw new ApiError(404, 'Not found', null); return r; }
-  return (await api.get<{ data: Prescription }>(`/pharmacy/prescriptions/${encodeURIComponent(number)}`)).data;
+  const row = ((await mx.get<MxQueueRow[]>('pharmacy', 'pharmacy/queue')) ?? []).find((x) => x.orderRef === number);
+  if (!row) throw new ApiError(404, 'Not found', null);
+  return toRx(row, 0);
 }
 
-/** GET /pharmacy/stock (view=all, with FEFO batches) filtered by a search term. */
+const today = () => new Date().toISOString().slice(0, 10);
+async function stockRows(): Promise<MxStockRow[]> {
+  return (await mx.get<MxStockRow[]>('pharmacy', 'pharmacy/stock')) ?? [];
+}
+/** `id`/`formulary_item_id` are list positions (Medicuria uses a batch UUID and a product code); they are display keys, not server ids. */
+const toBatch = (b: MxStockRow, id: number, itemId: number): Batch => ({
+  id, formulary_item_id: itemId, batch_no: b.batchNo, expiry_date: b.expiryDate,
+  quantity: Number(b.available ?? b.onHand ?? 0) || 0, expired: b.expiryDate < today(),
+});
+/** Batches grouped by product code. Medicuria stock has no product name, form, strength or reorder level: the code is shown as the name. */
+function toItems(rows: MxStockRow[]): FormularyItem[] {
+  const by = new Map<string, FormularyItem>();
+  for (const b of rows) {
+    let it = by.get(b.productCode);
+    if (!it) { it = { id: by.size + 1, code: b.productCode, generic_name: b.productCode, form: null, strength: null, unit: b.unit, reorder_level: null, on_hand: 0, batches: [] }; by.set(b.productCode, it); }
+    it.on_hand += Number(b.onHand ?? 0) || 0;
+    it.batches!.push(toBatch(b, rows.indexOf(b) + 1, it.id));
+  }
+  return [...by.values()];
+}
+
+/** GET pharmacy/stock (batches by expiry, up to 500) grouped per product, filtered on the client by code or batch number. */
 export async function searchStock(q: string): Promise<FormularyItem[]> {
   if (USE_MOCKS) { await delay(); return mockStock; }
-  return (await api.get<{ data: FormularyItem[] }>(`/pharmacy/stock?per_page=100&q=${encodeURIComponent(q)}`)).data ?? [];
+  const term = q.trim().toLowerCase();
+  return toItems(await stockRows()).filter((i) => !term || i.code.toLowerCase().includes(term) || (i.batches ?? []).some((b) => b.batch_no.toLowerCase().includes(term)));
 }
 
 export async function lowStock(): Promise<FormularyItem[]> {
   if (USE_MOCKS) { await delay(); return mockStock.filter((i) => i.reorder_level != null && i.on_hand <= i.reorder_level); }
-  return (await api.get<{ data: FormularyItem[] }>('/pharmacy/stock?view=low')).data ?? [];
+  return notYet('low-stock view (Medicuria stock carries no reorder level)');
 }
 
+/** Derived from GET pharmacy/stock: batches already expired or expiring within 90 days that still hold stock. */
 export async function nearExpiry(): Promise<ExpiryBatch[]> {
   if (USE_MOCKS) { await delay(); return mockStock.flatMap((i) => (i.batches ?? []).filter((b) => soon(b.expiry_date)).map((b) => ({ ...b, item: i }))); }
-  return (await api.get<{ data: ExpiryBatch[] }>('/pharmacy/stock?view=expiry')).data ?? [];
+  const items = toItems(await stockRows());
+  return items.flatMap((i) => (i.batches ?? []).filter((b) => soon(b.expiry_date) && b.quantity > 0).map((b) => ({ ...b, item: i })));
 }
 
-/** POST /pharmacy/prescriptions/{number}/dispense → 201 {data:{id, prescription, lines:[{batch_no, expiry_date, quantity}]}}. */
+/** Medicuria dispensing is reserve → release → preparation checks → handover with recipient verification; this one-call action captures none of those checks. */
 export async function dispense(number: string, lines: DispenseLine[], counselling_notes?: string): Promise<Prescription> {
   if (USE_MOCKS) {
     await delay();
     mockRx = mockRx.map((r) => (r.number === number ? { ...r, status: 'dispensed', items: r.items.map((i) => ({ ...i, quantity_dispensed: i.quantity, status: 'dispensed' })) } : r));
     return getPrescription(number);
   }
-  const r = await postIdempotent<{ data: { prescription: Prescription } }>(`/pharmacy/prescriptions/${encodeURIComponent(number)}/dispense`, {
-    lines, counselling_notes: counselling_notes || null,
-  });
-  return r.data.prescription;
+  void lines; void counselling_notes;
+  return notYet('dispensing with preparation checks and recipient verification');
 }

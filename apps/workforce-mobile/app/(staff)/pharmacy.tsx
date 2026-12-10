@@ -47,7 +47,7 @@ export default function Pharmacy() {
 
   const rowLabel = (r: Prescription) => {
     const n = r.items.length;
-    return `${r.patient.name ?? ''}, ${r.ticket ? `${t.ticket} ${r.ticket}, ` : ''}${n} ${n === 1 ? t.item : t.items}, ${r.prescriber ?? ''}, ${r.payment_cleared ? t.paid : t.notPaid}`;
+    return `${r.patient.name ?? ''}, ${r.ticket ? `${t.ticket} ${r.ticket}, ` : ''}${n} ${n === 1 ? t.item : t.items}, ${r.prescriber ?? ''}${r.payment_cleared == null ? '' : `, ${r.payment_cleared ? t.paid : t.notPaid}`}`;
   };
 
   // To-dispense rows (dark card, doctor pRow pattern).
@@ -66,8 +66,8 @@ export default function Pharmacy() {
               <T size={16} weight="semibold" color={c.text}>{r.patient.name ?? r.number}</T>
               <T size={14} color={c.sub}>{[r.ticket, `${n} ${n === 1 ? t.item : t.items}`, r.prescriber].filter(Boolean).join(' · ')}</T>
             </View>
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-              style={[styles.payDot, { backgroundColor: pay ? c.accent : c.sub, opacity: pay ? 1 : 0.45 }]} />
+            {pay == null ? null : <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+              style={[styles.payDot, { backgroundColor: pay ? c.accent : c.sub, opacity: pay ? 1 : 0.45 }]} />}
             <T size={13} weight="bold" numberOfLines={1} color={pay ? c.text : c.sub}>{pay ? t.paidUpper : t.unpaidUpper}</T>
             <Icon d={ICON.chevronRight} size={20} color={highContrast ? '#FFFFFF' : '#64748B'} strokeWidth={2} />
           </Pressable>

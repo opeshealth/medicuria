@@ -29,3 +29,36 @@ The live server (app.medicuria.com) runs the synthetic stack with demo personas 
 (`medicuria-synthetic-staff-mobile`, issuer `https://app.medicuria.com/oidc`). The app's role buttons can sign in through the issuer's persona
 page with `login_hint` (Doctor=clinician, Nurse=wardnurse, Triage nurse=triagenurse, Pharmacist, Lab technician=labtech, Cashier/billing,
 IT admin=itadmin, and the rest in deploy/synthetic/PERSONAS.md).
+
+## Screen wiring status (2026-12-10, branch claude/workforce-mobile-gateway)
+Every screen API now goes through the gateway (`src/medicuria/gateway.ts`). Where Medicuria has no matching function the call throws
+`notYet('<plain words>')` and the screen shows its normal error state; nothing returns invented or empty-looking data.
+
+Wired to Medicuria:
+- Doctor queue, rooms, transfer (REMOVE + re-queue), start consultation: clinical `triage/consultation-queue`, `triage/consultation-points` (`src/staff/api.ts`).
+- Consult visit header: queue row + `triage/consultation-queue/{entryId}/triage`; departments and rooms from consultation points (`src/g8/api.ts`).
+- Triage nurse worklist (read only): `triage/facility-queue?view=AWAITING_PRIORITY` (`src/g5/api.ts`).
+- Lab board read, verify, release: `clinical/lab/*` (`src/g6/api.ts`). Pharmacy queue and stock read: `pharmacy/queue`, `pharmacy/stock`.
+- Wards occupancy and handovers (`src/ward/api.ts`); timetable from `hr/rosters`; my shifts, profile and workday from `hr/me/*`;
+  notifications from operations `connectors/M37/inbox` (`src/g9/api.ts`); admin consultation-point list and my attendance (`src/g8/adminApi.ts`).
+
+`notYet` (no verified Medicuria contract for the phone yet):
+- Triage: saving vitals (Medicuria needs first look, call, begin assessment, one command per sign, SpO2 with room air/oxygen), red-flag
+  acknowledgement (board hidden), patient search, walk-in, visit types. TEWS preview is the device calculation only.
+- Doctor: notes, diagnoses/ICD search, lab test catalogue and ordering (governed catalogue ships empty), prescribing, finishing a
+  consultation with disposition, chart, results, presence/seat, intake correction.
+- Lab collection and result entry (need identity check, label read-back, analyte catalogue); imaging board; pharmacy dispensing
+  (reserve, release, preparation checks, handover) and low-stock (no reorder level).
+- Admin: staff accounts, passwords, departments, consultation-point create/update, wards/beds, formulary, prices, lab tests, insurers,
+  kiosks, backups, audit feed, data requests, patient merge, outbox, badges, questionnaires, settings, go-live, reports, staff ID check,
+  phone check-in/out (attendance is recorded at the gate); overview and disease figures; mass-casualty incidents.
+
+Known gaps and owner decisions:
+- Patient names: Medicuria queue, lab and ward rows carry no name. The name exists only in the audited read
+  `triage/consultation-patients/{entryId}`. Rows show queue number, age and sex (triage rows show arrival time). Whether to make that audited
+  read per row is the owner's decision; it is not done.
+- Pharmacy rows show no paid/not-paid mark: the Medicuria pharmacy queue carries no payment state (shown as unknown).
+- Timetable on-duty, late and missed figures show "—": rosters carry no attendance.
+- Pharmacy stock items are keyed by product code; list ids are display keys only.
+- Lab, pharmacy, billing and insurance may answer 503 until enabled (Issue #71 gates); the app shows the error, it does not bypass it.
+- Verified only by `npx tsc --noEmit -p .` and `npx expo export --platform android`; no run on a device against the gateway yet.

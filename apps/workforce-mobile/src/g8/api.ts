@@ -1,27 +1,10 @@
-import { api, API_URL, ApiError, getToken, currentRequestLanguage } from '../api/client';
-import { errorMessage } from '../staff/api';
+import { mx, notYet, seg } from '../medicuria/gateway';
+import { acuityOf, getRooms as staffRooms, mxFindEntry, mxPoints, rowLabel } from '../staff/api';
 import type { Acuity, PresenceState } from '../staff/types';
 
 export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 export type Id = string | number;
-
-/** POST/PUT with an Idempotency-Key header (client.ts cannot set headers). */
-async function send<T>(method: 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
-  const token = await getToken();
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    'Accept-Language': currentRequestLanguage(),
-    'Content-Type': 'application/json',
-    'Idempotency-Key': `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`,
-  };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API_URL}/${path.replace(/^\/+/, '')}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
-  const text = await res.text();
-  const data = text ? (JSON.parse(text) as unknown) : null;
-  if (!res.ok) throw new ApiError(res.status, errorMessage(data) ?? `Request failed (${res.status})`, data);
-  return data as T;
-}
 
 // ---------- consult ----------
 
@@ -81,20 +64,30 @@ let mockNote: Note = { status: 'draft', version: 1, sections: {}, diagnoses: [] 
 /** Existing GET /queue/{id} (QueueItemResource). */
 export async function getVisit(id: Id): Promise<ConsultVisit> {
   if (USE_MOCKS) { await delay(); return mockVisit; }
-  return (await api.get<{ data: ConsultVisit }>(`/queue/${id}`)).data;
+  // Queue row (no name: see staff/api rowLabel) + GET triage/consultation-queue/{entryId}/triage for the triage summary.
+  const row = await mxFindEntry(String(id));
+  const tri = await mx.get<{ arrivalReason?: string | null; narrative?: string | null; observations?: { code: string; value: string; unit?: string | null }[] }>(
+    'clinical', `triage/consultation-queue/${seg(row.entryId)}/triage`).catch(() => null);
+  const acuity = acuityOf(row.priorityCode);
+  return {
+    id: row.entryId, ticket: String(row.queueNumber ?? ''), status: row.state.toLowerCase(),
+    chief_complaint: tri?.arrivalReason ?? tri?.narrative ?? null,
+    patient: { id: row.patientId, full_name: rowLabel(row), age: row.ageYears ?? null, gender: row.administrativeSex ?? null },
+    acuity: acuity ? { colour: acuity, label: row.priorityLabelEn ?? acuity } : null,
+    vitals: tri?.observations?.length ? Object.fromEntries(tri.observations.map((o) => [o.code, o.unit ? `${o.value} ${o.unit}` : o.value])) : null,
+    pre_consult: null,
+  };
 }
 
 /** POST /queue/{id}/intake-review — nurse corrections to the patient's submitted answers. */
 export async function reviewIntake(id: Id, corrections: Record<string, unknown>, justification?: string): Promise<ConsultVisit> {
   if (USE_MOCKS) { await delay(); return mockVisit; }
-  return (await api.post<{ data: ConsultVisit }>(`/queue/${id}/intake-review`, {
-    corrections, ...(justification ? { justification } : {}),
-  })).data;
+  return notYet('correcting intake answers');
 }
 
 export async function getNote(id: Id): Promise<Note> {
   if (USE_MOCKS) { await delay(); return mockNote; }
-  return (await api.get<{ data: Note }>(`/queue/${id}/note`)).data;
+  return notYet('consultation notes in the phone app');
 }
 
 const dx = (d: Diagnosis[]) => d.map((x) => ({ code: x.code, primary: x.primary }));
@@ -102,7 +95,7 @@ const dx = (d: Diagnosis[]) => d.map((x) => ({ code: x.code, primary: x.primary 
 /** PUT /queue/{id}/note — draft: section fields + diagnoses[{code,primary}] + version. */
 export async function saveNote(id: Id, sections: Sections, diagnoses: Diagnosis[], version?: number): Promise<Note> {
   if (USE_MOCKS) { await delay(); mockNote = { status: 'draft', version: (version ?? 0) + 1, sections, diagnoses }; return mockNote; }
-  return (await send<{ data: Note }>('PUT', `/queue/${id}/note`, { ...sections, diagnoses: dx(diagnoses), version })).data;
+  return notYet('consultation notes in the phone app');
 }
 
 export async function searchIcd(q: string): Promise<IcdCode[]> {
@@ -111,18 +104,18 @@ export async function searchIcd(q: string): Promise<IcdCode[]> {
     return [{ code: 'J06.9', title: 'Acute upper respiratory infection' }, { code: 'B54', title: 'Malaria, unspecified' }]
       .filter((c) => (c.code + c.title).toLowerCase().includes(q.toLowerCase()));
   }
-  return (await api.get<{ data: IcdCode[] }>(`/icd-codes?q=${encodeURIComponent(q)}&limit=15`)).data ?? [];
+  return notYet('diagnosis code search');
 }
 
 export async function getLabTests(): Promise<LabTest[]> {
   if (USE_MOCKS) { await delay(); return [{ id: 1, code: 'FBC', name: 'Full blood count' }, { id: 2, code: 'MPS', name: 'Malaria smear' }]; }
-  return (await api.get<{ data: LabTest[] }>('/lab/tests')).data ?? [];
+  return notYet('lab test catalogue in the phone app');
 }
 
 /** POST /lab/orders {queue_id, tests[], priority, clinical_notes} → 201 {data: order}. */
 export async function orderLab(queueId: Id, tests: number[], priority: 'routine' | 'urgent', notes?: string): Promise<{ number?: string }> {
   if (USE_MOCKS) { await delay(); return { number: 'LAB-0001' }; }
-  return (await send<{ data: { number?: string } }>('POST', '/lab/orders', { queue_id: queueId, tests, priority, clinical_notes: notes || undefined })).data;
+  return notYet('lab ordering from the phone');
 }
 
 export async function searchFormulary(q: string): Promise<FormularyItem[]> {
@@ -130,7 +123,7 @@ export async function searchFormulary(q: string): Promise<FormularyItem[]> {
     await delay();
     return [{ id: 1, code: 'PCM500', generic_name: 'Paracetamol', strength: '500 mg', default_dose: 1000, default_frequency: 'TDS', default_duration_days: 3 }];
   }
-  return (await api.get<{ data: FormularyItem[] }>(`/pharmacy/formulary?q=${encodeURIComponent(q)}&per_page=15`)).data ?? [];
+  return notYet('medicine search for prescribing');
 }
 
 export type DurationUnit = 'hours' | 'days' | 'weeks' | 'months' | 'until_review';
@@ -148,9 +141,7 @@ export const RX_FREQUENCIES = ['OD', 'BD', 'TDS', 'QDS', 'Q4H', 'Q6H', 'Q8H', 'Q
  */
 export async function prescribe(queueId: Id, items: RxLine[], allergyOverride?: string, doseOverride?: string): Promise<{ number?: string }> {
   if (USE_MOCKS) { await delay(); return { number: 'RX-0001' }; }
-  return (await send<{ data: { number?: string } }>('POST', `/pharmacy/visits/${queueId}/prescriptions`, {
-    items, allergy_override_reason: allergyOverride || undefined, dose_override_reason: doseOverride || undefined,
-  })).data;
+  return notYet('prescribing from the phone');
 }
 
 /** GET /wards → bed board. Bed status: free | occupied | cleaning | out_of_service. */
@@ -162,14 +153,14 @@ export async function getWards(): Promise<Ward[]> {
       beds: [{ id: 1, label: 'M1', status: 'occupied' }, { id: 2, label: 'M2', status: 'free' }, { id: 3, label: 'M3', status: 'cleaning' }, { id: 4, label: 'M4', status: 'free' }],
     }];
   }
-  return (await api.get<{ data: Ward[] }>('/wards')).data ?? [];
+  return notYet('ward list for admission from consultation');
 }
 
 export type Disposition = { type: 'discharged' } | { type: 'admitted'; ward_id: number; reason: string };
 /** POST /queue/{id}/complete {note{sections, diagnoses}, disposition}. Admit = disposition "admitted" (raises an admission request). */
 export async function complete(queueId: Id, sections: Sections, diagnoses: Diagnosis[], disposition: Disposition): Promise<void> {
   if (USE_MOCKS) { await delay(); return; }
-  await send('POST', `/queue/${queueId}/complete`, { note: { ...sections, diagnoses: dx(diagnoses) }, disposition });
+  return notYet('finishing a consultation with note and disposition from the phone');
 }
 
 // ---------- chart ----------
@@ -193,7 +184,7 @@ export async function getChart(patientId: Id): Promise<Chart> {
       medicines: [{ prescription: 'RX-0001', drug: 'Paracetamol 500 mg', directions: '1000 mg three times a day for 3 days', days_left: 2 }],
     };
   }
-  return (await api.get<{ data: Chart }>(`/mobile/patients/${patientId}/chart`)).data;
+  return notYet('patient chart in the phone app');
 }
 
 /** Existing GET /lab/patients/{patient}/results. */
@@ -205,7 +196,7 @@ export async function getResults(patientId: Id): Promise<LabResult[]> {
       { id: 2, test: { name: 'Haemoglobin', code: 'HB' }, status: 'released', result: { hb: 12.4 }, flags: {}, released_at: '2026-10-01T10:00:00Z' },
     ];
   }
-  return (await api.get<{ data: LabResult[] }>(`/lab/patients/${patientId}/results`)).data ?? [];
+  return notYet('patient lab results in the phone app');
 }
 
 // ---------- admin ----------
@@ -241,7 +232,7 @@ export async function getOverview(): Promise<Overview> {
       departments: [{ department: 'General OPD', waiting: 6, oldest_wait_minutes: 42 }, { department: 'Eye Clinic', waiting: 3, oldest_wait_minutes: 15 }],
     };
   }
-  return (await api.get<{ data: Overview }>('/mobile/admin/overview')).data;
+  return notYet('facility overview figures');
 }
 
 export type DiseaseStats = {
@@ -261,12 +252,14 @@ export async function getDiseaseStats(): Promise<DiseaseStats> {
       returning_rate: 34.5, returning_patients: 12, total_patients: 35,
     };
   }
-  return (await api.get<{ data: DiseaseStats }>('/mobile/admin/disease-stats')).data;
+  return notYet('disease statistics');
 }
 
 export async function getDepartments(): Promise<Department[]> {
   if (USE_MOCKS) return [{ id: 'd-1', name: 'General OPD' }];
-  return (await api.get<{ data: Department[] }>('/departments')).data ?? [];
+  // Departments named on Medicuria consultation points.
+  const pts = (await mxPoints()).filter((p) => p.active && p.department);
+  return [...new Set(pts.map((p) => p.department))].map((d) => ({ id: d, name: d }));
 }
 
 /** Existing GET /triage/rooms?department_id= (counts + doctor presence). */
@@ -278,25 +271,26 @@ export async function getRooms(departmentId: string): Promise<AdminRoom[]> {
       { id: 2, name: 'Room 2', door: 'C2', waiting: 1, doctor: null, presence: null },
     ];
   }
-  return (await api.get<{ data: AdminRoom[] }>(`/triage/rooms?department_id=${encodeURIComponent(departmentId)}`)).data ?? [];
+  // Consultation points of the department with their waiting count; Medicuria has no doctor presence.
+  return (await staffRooms(departmentId)).map((r) => ({ id: r.id, name: r.name, door: r.door ?? null, waiting: r.waitingCount, doctor: r.doctor, presence: null }));
 }
 
 let mockIncident: Incident | null = null;
 export async function getActiveIncident(): Promise<Incident | null> {
   if (USE_MOCKS) return mockIncident;
-  try { return (await api.get<{ data: Incident | null }>('/incidents/active')).data ?? null; } catch { return null; }
+  return notYet('mass-casualty incidents');
 }
 
 /** GET /incidents/{id} — any incident (history view). */
 export async function getIncident(id: Id): Promise<Incident | null> {
   if (USE_MOCKS) return mockIncident;
-  try { return (await api.get<{ data: Incident }>(`/incidents/${id}`)).data ?? null; } catch { return null; }
+  return notYet('mass-casualty incidents');
 }
 
 /** POST /incidents {name, type, expected_casualties, location?} → 201. */
 export async function declareIncident(name: string, type: string, expected: number, location?: string): Promise<Incident> {
   if (USE_MOCKS) { await delay(); mockIncident = { id: 'i-1', name, type, status: 'active' }; return mockIncident; }
-  return (await send<{ data: Incident }>('POST', '/incidents', { name, type, expected_casualties: expected, location: location || undefined })).data;
+  return notYet('mass-casualty incidents');
 }
 
 /** GET /incidents/{id}/casualties (incident:read). */
@@ -308,11 +302,11 @@ export async function getCasualties(incidentId: Id): Promise<Casualty[]> {
       { id: 2, tag_number: 'MC-002', tag: 'minimal', sex: 'female', estimated_age: 12, patient: { id: 'p', full_name: 'Brigitte Ondoa' }, disposition: 'in_department' },
     ];
   }
-  return (await api.get<{ data: Casualty[] }>(`/incidents/${encodeURIComponent(String(incidentId))}/casualties`)).data ?? [];
+  return notYet('mass-casualty incidents');
 }
 
 /** POST /incidents/{id}/stand-down {debrief_notes?} (declare roles). */
 export async function standDownIncident(incidentId: Id, notes?: string): Promise<Incident> {
   if (USE_MOCKS) { await delay(); mockIncident = null; return { id: incidentId, name: '', type: '', status: 'stood_down' }; }
-  return (await send<{ data: Incident }>('POST', `/incidents/${encodeURIComponent(String(incidentId))}/stand-down`, { debrief_notes: notes || undefined })).data;
+  return notYet('mass-casualty incidents');
 }

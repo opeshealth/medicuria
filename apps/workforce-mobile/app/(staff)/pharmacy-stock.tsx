@@ -64,8 +64,12 @@ export default function PharmacyStock() {
 
   const load = useCallback(async () => {
     try {
-      const [a, b, c] = await Promise.all([searchStock(''), lowStock(), nearExpiry()]);
-      setAll(a); setLow(b); setExpiry(c); setError(null);
+      // Loaded one by one: a view Medicuria lacks (low stock) must not blank the whole screen.
+      const [a, b, c] = await Promise.allSettled([searchStock(''), lowStock(), nearExpiry()]);
+      setAll(a.status === 'fulfilled' ? a.value : []);
+      setLow(b.status === 'fulfilled' ? b.value : []);
+      setExpiry(c.status === 'fulfilled' ? c.value : []);
+      setError(a.status === 'rejected' ? t.loadError : null);
     } catch { setError(t.loadError); }
   }, [t.loadError]);
 // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -180,7 +184,7 @@ export default function PharmacyStock() {
                 <Button label={s.save} loading={busy} onPress={() => { void (async () => {
                   setBusy(true);
                   try {
-                    await updateFormularyItem(editing.id, { reorder_level: editing.reorder_level ?? 0, price: editing.price ? String(editing.price / 100) : undefined, is_active: editing.is_active ?? true });
+                    await updateFormularyItem(editing.code, { reorder_level: editing.reorder_level ?? 0, price: editing.price ? String(editing.price / 100) : undefined, is_active: editing.is_active ?? true });
                     setEditing(null); setFlash(s.saved); await load();
                   } catch (e) { setError(e instanceof ApiError ? e.message : s.medError); } finally { setBusy(false); }
                 })(); }} />

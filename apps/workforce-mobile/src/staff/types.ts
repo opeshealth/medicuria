@@ -71,7 +71,8 @@ export interface QueueEntry {
   answers: PreConsultAnswer[];
   /** QueueItem.chief_complaint / patient.id (doctor console list + chart link). */
   chief_complaint?: string | null;
-  patient_id?: number | null;
+  /** Medicuria patient ids are UUIDs. */
+  patient_id?: string | number | null;
   visit_type?: { code: string; name: string; prefix?: string | null } | null;
 }
 

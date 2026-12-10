@@ -1,5 +1,5 @@
 /** Emergency mode data: is a major incident active right now? Polled by every staff device. */
-import { api } from '../api/client';
+import { notYet } from '../medicuria/gateway';
 
 export type EmergencyIncident = {
   id: number | string;
@@ -12,6 +12,10 @@ export type EmergencyIncident = {
   declared_by?: string | null;
 };
 
+/**
+ * Medicuria has no mass-casualty status service yet. This rejects (the monitor treats a failed poll as
+ * "keep what we know") rather than claiming there is no active emergency.
+ */
 export async function getEmergencyStatus(): Promise<EmergencyIncident | null> {
-  return (await api.get<{ data: EmergencyIncident | null }>('/emergency/status')).data;
+  return notYet('emergency (mass-casualty) status');
 }

@@ -69,10 +69,10 @@ export default function TimetableScreen() {
 
   const kpis = data ? (
     <View style={[styles.kpis, { flexDirection: tablet ? 'row' : 'row', flexWrap: 'wrap' }]}>
-      <Kpi label={t.onDutyNow} value={String(data.totals.on_duty)} hint={t.ofScheduled(data.totals.scheduled_today)} tablet={tablet} />
+      <Kpi label={t.onDutyNow} value={data.totals.on_duty === null ? '—' : String(data.totals.on_duty)} hint={t.ofScheduled(data.totals.scheduled_today)} tablet={tablet} />
       <Kpi label={t.attendance} value={data.totals.attendance === null ? '—' : `${data.totals.attendance}%`} bar={data.totals.attendance ?? 0} tablet={tablet} />
-      <Kpi label={t.late} value={String(data.totals.late)} hint={data.totals.late ? t.avgLate(data.totals.late_avg_minutes) : t.noneThisWeek} dot={data.totals.late ? 'late' : undefined} tablet={tablet} />
-      <Kpi label={t.missed} value={String(data.totals.absent)} hint={data.totals.not_in_yet ? t.notInYetCount(data.totals.not_in_yet) : t.noMissed} dot={data.totals.not_in_yet ? 'not_in_yet' : undefined} tablet={tablet} />
+      <Kpi label={t.late} value={data.totals.late === null ? '—' : String(data.totals.late)} hint={data.totals.late === null ? undefined : data.totals.late ? t.avgLate(data.totals.late_avg_minutes) : t.noneThisWeek} dot={data.totals.late ? 'late' : undefined} tablet={tablet} />
+      <Kpi label={t.missed} value={data.totals.absent === null ? '—' : String(data.totals.absent)} hint={data.totals.not_in_yet === null ? undefined : data.totals.not_in_yet ? t.notInYetCount(data.totals.not_in_yet) : t.noMissed} dot={data.totals.not_in_yet ? 'not_in_yet' : undefined} tablet={tablet} />
     </View>
   ) : null;
 

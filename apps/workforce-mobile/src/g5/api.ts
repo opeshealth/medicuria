@@ -1,5 +1,5 @@
-import { api, API_URL, ApiError, getToken } from '../api/client';
-import { enqueue, isOfflinePath } from '../api/offline';
+import { ApiError } from '../api/client';
+import { mx, notYet } from '../medicuria/gateway';
 import type { Acuity, QueueItem } from '../staff/types';
 
 export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
@@ -35,18 +35,13 @@ export interface WorkItem {
 export interface RedFlag { id: string; source: 'questionnaire' | 'vitals'; level: string; cite: string; detail?: string | null }
 export interface RedFlagBoard { protocol_version: number; priority: string; flags: RedFlag[]; needs_ack: boolean; ack?: { name?: string | null; at?: string | null } | null }
 
-export async function getRedFlags(queueId: string): Promise<RedFlagBoard | null> {
-  try {
-    return (await api.get<{ data: RedFlagBoard }>(`/queue/${queueId}/red-flags`)).data ?? null;
-  } catch (e) {
-    if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
-    throw e;
-  }
+/** Medicuria has no red-flag rule book with read-back acknowledgement for the phone; the board is hidden (null) rather than shown empty. */
+export async function getRedFlags(_queueId: string): Promise<RedFlagBoard | null> {
+  return null;
 }
 
-/** Mandatory read-back acknowledgement (critical-communication practice). */
-export async function ackRedFlags(queueId: string, ruleIds: string[], readback: string): Promise<void> {
-  await api.post(`/queue/${queueId}/red-flag-ack`, { rule_ids: ruleIds, readback });
+export async function ackRedFlags(_queueId: string, _ruleIds: string[], _readback: string): Promise<void> {
+  notYet('red-flag acknowledgement with read-back');
 }
 
 export interface PatientHit { id: string; medical_id: string | null; full_name: string; phone: string | null; gender: string | null; age: number | null }
@@ -69,28 +64,6 @@ export function newIdempotencyKey(): string {
 
 
 
-/** POST with an Idempotency-Key header; a network failure on an eligible nurse write queues offline (Batch 7). */
-async function postIdempotent<T>(path: string, body: unknown, key = newIdempotencyKey()): Promise<T> {
-  const token = await getToken();
-  const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json', 'Idempotency-Key': key };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  try {
-    const res = await fetch(`${API_URL}/${path.replace(/^\/+/, '')}`, { method: 'POST', headers, body: JSON.stringify(body) });
-    const text = await res.text();
-    const data = text ? (JSON.parse(text) as unknown) : null;
-    if (!res.ok) throw new ApiError(res.status, errorMessage(data) ?? `Request failed (${res.status})`, data);
-    return data as T;
-  } catch (e) {
-    // Offline-first (Batch 7): a network failure on a nurse write is stored
-    // locally with its exact headers and replayed when the network returns.
-    if (e instanceof ApiError && e.status === 0 && isOfflinePath(path) && /network|offline|timed/i.test(e.message)) {
-      await enqueue({ cid: `POST ${path} ${key}`, method: 'POST', path: path.replace(/^\/+/, ''), body, headers, born_at: Date.now() });
-      throw new ApiError(-2, savedOfflineMessage(), e);
-    }
-    throw e;
-  }
-}
-
 let savedOfflineCache: string | null = null;
 export function savedOfflineMessage(): string {
   return savedOfflineCache ?? 'Offline — saved locally and will sync when back online.';
@@ -104,19 +77,22 @@ export function errorMessage(data: unknown): string | undefined {
   return e?.error?.message ?? e?.message;
 }
 
-type ServerItem = Omit<QueueItem, 'patient' | 'id'> & {
-  id: string | number; priority?: Priority; department?: { name?: string } | null; visit_type?: { name?: string } | null;
-  patient?: { id: string | number; full_name?: string | null; age?: number | null; gender?: string | null } | null;
-};
-
-function toWork(q: ServerItem): WorkItem {
+/** One item of GET clinical triage/facility-queue (TriageFacilityQueueHttpHandler). No name, age or sex: those need the audited patient read. */
+type MxCase = { patientId: string; caseId: string; stage: string; revision: number; arrivedAt: string; priorityCode?: string | null; consultationPoint?: string | null };
+const COLOURS: Acuity[] = ['red', 'orange', 'yellow', 'green', 'blue'];
+const hm = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+/** Work item id is `<patientId>|<caseId>`, both Medicuria UUIDs. */
+function caseToWork(c: MxCase): WorkItem {
+  const code = (c.priorityCode ?? '').toLowerCase();
+  const acuity = (COLOURS as string[]).includes(code) ? (code as Acuity) : null;
   return {
-    id: String(q.id), ticket: q.ticket, patient_name: q.patient?.full_name ?? 'Patient', age: q.patient?.age, gender: q.patient?.gender,
-    status: q.status, priority: q.priority ?? 'normal', chief_complaint: q.chief_complaint ?? null,
-    department: q.department?.name ?? null, visit_type: q.visit_type?.name ?? null, joined_at: q.timestamps?.joined_at ?? null,
-    acuity: q.acuity?.colour ?? null, acuity_label: q.acuity?.label ?? null,
+    id: `${c.patientId}|${c.caseId}`, ticket: '', patient_name: `Arrived ${hm(c.arrivedAt)}`, age: null, gender: null,
+    status: c.stage.toLowerCase(), priority: 'normal', chief_complaint: null, department: c.consultationPoint ?? null,
+    visit_type: null, joined_at: c.arrivedAt, acuity, acuity_label: acuity ? ACUITY_LABEL[acuity] : null,
   };
 }
+const facilityQueue = async (view: 'AWAITING_PRIORITY' | 'FACILITY_QUEUE') =>
+  (await mx.get<{ items?: MxCase[] }>('clinical', 'triage/facility-queue', { view })).items ?? [];
 
 // ---------- mocks ----------
 
@@ -174,14 +150,13 @@ export function tewsBreakdown(v: VitalsInput): { key: TewsPart; points: number }
 
 // ---------- endpoints ----------
 
-/** Existing GET /queue?view=worklist&status[]=awaiting_vitals (scope queue:read). */
+/** Medicuria GET triage/facility-queue?view=AWAITING_PRIORITY: arrivals still waiting for a triage priority. */
 export async function getWorklist(): Promise<WorkItem[]> {
   if (USE_MOCKS) { await delay(); return mockWork.filter((w) => w.status === 'awaiting_vitals'); }
-  const r = await api.get<{ data: ServerItem[] }>('/queue?view=worklist&status[]=awaiting_vitals&per_page=100');
-  return (r.data ?? []).map(toWork);
+  return (await facilityQueue('AWAITING_PRIORITY')).map(caseToWork);
 }
 
-/** Existing GET /queue/{id}. */
+/** Read from the Medicuria facility queue (both views); the id is `<patientId>|<caseId>`. */
 export async function getItem(id: string): Promise<WorkItem> {
   if (USE_MOCKS) {
     await delay();
@@ -189,22 +164,24 @@ export async function getItem(id: string): Promise<WorkItem> {
     if (!w) throw new ApiError(404, 'Not found', null);
     return w;
   }
-  return toWork((await api.get<{ data: ServerItem }>(`/queue/${id}`)).data);
-}
-
-/** G5 POST /triage/{id}/tews-preview: server TEWS rules, nothing saved. Device preview when offline. */
-export async function previewTews(id: string, v: VitalsInput): Promise<TewsResult> {
-  if (USE_MOCKS) return localTews(v);
-  try {
-    const r = await api.post<{ data: Omit<TewsResult, 'source'> }>(`/triage/${id}/tews-preview`, v);
-    return { ...r.data, source: 'server' };
-  } catch {
-    return localTews(v);
+  const [patientId, caseId] = id.split('|');
+  for (const view of ['AWAITING_PRIORITY', 'FACILITY_QUEUE'] as const) {
+    const hit = (await facilityQueue(view)).find((c) => c.patientId === patientId && c.caseId === caseId);
+    if (hit) return caseToWork(hit);
   }
+  throw new ApiError(404, 'This patient is no longer in the triage queue.', null);
 }
 
-/** Existing POST /queue/{id}/vitals (scope vitals:write, idempotent). Returns the item with the server acuity. */
-export async function saveVitals(id: string, v: VitalsInput, key: string, overrideReason?: string): Promise<WorkItem> {
+/** Medicuria has no server TEWS preview: the device preview is shown, marked as from the device. Medicuria sets the priority itself. */
+export async function previewTews(_id: string, v: VitalsInput): Promise<TewsResult> {
+  return localTews(v);
+}
+
+/**
+ * Medicuria records triage signs as separate observations inside a started assessment (first look, call, begin, then one
+ * command per sign; SpO2 must say room air or oxygen, which this form does not ask). Not mapped from the one-step phone form.
+ */
+export async function saveVitals(id: string, v: VitalsInput, _key: string, _overrideReason?: string): Promise<WorkItem> {
   if (USE_MOCKS) {
     await delay();
     const t = localTews(v);
@@ -213,39 +190,36 @@ export async function saveVitals(id: string, v: VitalsInput, key: string, overri
     w.status = 'awaiting_consultation'; w.acuity = t.colour; w.acuity_label = t.label;
     return w;
   }
-  return toWork((await postIdempotent<{ data: ServerItem }>(`/queue/${id}/vitals`, {
-    ...v,
-    ...(overrideReason ? { vitals_override_reason: overrideReason } : {}),
-  }, key)).data);
+  return notYet('recording triage signs from the phone (use the triage board on the web)');
 }
 
-/** G5 GET /triage/patients?q= (scope queue:write). */
+/** Medicuria patient search is an exact legal-name match and returns no names; not usable as a phone search box. */
 export async function searchPatients(q: string): Promise<PatientHit[]> {
   if (USE_MOCKS) {
     await delay();
     const s = q.toLowerCase();
     return mockPatients.filter((p) => p.full_name.toLowerCase().includes(s) || (p.phone ?? '').includes(q));
   }
-  return (await api.get<{ data: PatientHit[] }>(`/triage/patients?q=${encodeURIComponent(q)}`)).data ?? [];
+  return notYet('patient search from the phone');
 }
 
-/** Existing public GET /visit-types. */
 export async function getVisitTypes(): Promise<VisitType[]> {
   if (USE_MOCKS) return [
     { code: 'general', name: 'General consultation', prefix: 'G', requires_department: false },
     { code: 'emergency', name: 'Emergency', prefix: 'E', requires_department: false },
     { code: 'specialist', name: 'Specialist clinic', prefix: 'S', requires_department: true },
   ];
-  return (await api.get<{ data: VisitType[] }>('/visit-types')).data ?? [];
+  return notYet('visit types');
 }
 
-/** Existing public GET /departments. */
+/** Departments named on Medicuria consultation points (GET triage/consultation-points). */
 export async function getDepartments(): Promise<Department[]> {
   if (USE_MOCKS) return [{ id: 'd1', name: 'General medicine' }, { id: 'd2', name: 'Eye Clinic' }];
-  return (await api.get<{ data: Department[] }>('/departments')).data ?? [];
+  const { points } = await mx.get<{ points?: { department: string; active: boolean }[] }>('clinical', 'triage/consultation-points');
+  return [...new Set((points ?? []).filter((p) => p.active && p.department).map((p) => p.department))].map((d) => ({ id: d, name: d }));
 }
 
-/** Existing POST /queue/walk-in (scope queue:write, idempotent) → 201 {data: QueueItem}; 409 visit already in progress. */
+/** Walk-in registration is not available through the Medicuria mobile gateway yet. */
 export async function issueWalkIn(body: WalkInInput, key: string): Promise<WorkItem> {
   if (USE_MOCKS) {
     await delay();
@@ -260,5 +234,6 @@ export async function issueWalkIn(body: WalkInInput, key: string): Promise<WorkI
     mockWork.push(w);
     return w;
   }
-  return toWork((await postIdempotent<{ data: ServerItem }>('/queue/walk-in', body, key)).data);
+  void key;
+  return notYet('walk-in registration from the phone');
 }

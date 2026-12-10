@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { api, setToken } from '../api/client';
+import { setToken } from '../api/client';
 import { readKey, writeKey } from './storage';
 import { clearLockPin } from '../security/pin';
 import { unregisterPush } from '../push/register';
@@ -76,12 +76,11 @@ export function setPatientSession(name?: string | null, id?: string | number | n
 /** Staff screen-saver timeout (G9 profile setting). 0 disables it. */
 export function setLockMinutes(minutes: number) { emit({ lockMinutes: Math.max(0, Math.round(minutes)) }); }
 
-/** Revokes the token on the server (POST /auth/logout), clears it locally and forgets the role. */
+/** Clears the token locally and forgets the role. Medicuria tokens expire on their own; no server sign-out call is needed. */
 export async function signOut(): Promise<void> {
-  // Drop this device's push token while the bearer token is still valid, then revoke and forget the lock PIN.
+  // Drop this device's push token while the bearer token is still valid, then forget the lock PIN.
   if (process.env.EXPO_PUBLIC_USE_MOCKS !== '1') {
     await unregisterPush().catch(() => undefined);
-    await api.post('/auth/logout').catch(() => undefined);
   }
   await clearLockPin().catch(() => undefined);
   await setToken(null);
