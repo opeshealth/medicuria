@@ -97,7 +97,7 @@ h3{font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight
    from --control-height, so the row scope lowers that one token. On a phone the row token is the 48px touch height again.
    A cell that needs full-height controls opts out with data-roomy. */
 tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"]{--control-height:var(--control-height-row);--control-height-small:var(--control-height-row)}
-@media(min-width:768px){:is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"]) :is(button,a[class*="utton"],a[class*="rimary"],a[class*="econdary"],a[class*="btn"]){padding-block:var(--space-1)}}
+@media(min-width:768px){:is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"]) :is(button,a[class*="utton"],a[class*="rimary"],a[class*="econdary"],a[class*="btn"]){padding-block:0;min-block-size:var(--control-height-row)}}
 @media(max-width:767px){h1{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 img,video{max-inline-size:100%;block-size:auto}
 /* L-15: every disclosure ("Examination not in the list", "New draft") is a 44px target. The element rule sets the floor; the :where() padding has
