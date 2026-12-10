@@ -5,6 +5,7 @@ import {ClipboardList,LogIn,Settings2,ShieldCheck} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
+import {dashboardProfile} from "../../lib/app-shell/role-nav.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
@@ -62,7 +63,7 @@ export function ModuleHome({scope,state,workArea,refused=false}:{scope:"workforc
  const allowed=state.identityReady&&state.signedIn;
  // Which home: the signed-in person's role as the server confirmed it (state.roleProfile, from verified claims or granted permissions)
  // decides first. Only when it is unknown do the granted work areas and the job title decide.
- const profile=state.roleProfile??null;
+ const profile=dashboardProfile(state.roleProfile);
  const userRole=(state.user??"").toLowerCase();
  const hasPhysicianCaps=state.statuses.M05==="available"&&state.statuses.M08==="available";
  const isPhysicianUser=profile?PHYSICIAN_PROFILES.has(profile):hasPhysicianCaps||/\b(dr\.?|doctor|physician|surgeon|specialist|médecin|chirurgien|clinician)\b/.test(userRole);

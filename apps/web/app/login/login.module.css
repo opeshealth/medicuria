@@ -355,6 +355,10 @@
 .role:hover:enabled .roleArrow{color:#0B4AA2;transform:translateX(2px)}
 .pickerEmpty{margin:0;color:var(--muted)}
 .deptToggle{align-self:flex-start;text-align:start}
+.deptMore{display:grid;gap:var(--space-3,12px)}
+.deptMore>summary{list-style:none;cursor:pointer;width:fit-content}
+.deptMore>summary::-webkit-details-marker{display:none}
+.deptMore[open]>summary svg{transform:rotate(180deg)}
 
 @media(min-width:961px){
  .page[data-demo] .shellCard{

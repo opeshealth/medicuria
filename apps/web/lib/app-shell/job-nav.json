@@ -1,0 +1,4846 @@
+{
+ "roles": {
+  "JOB-ACCESSADMINISTRATOR": {
+   "name": "Access administrator",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Workforce accounts & access",
+     "fr": "Comptes et accès personnel",
+     "ids": [
+      "M33-S01",
+      "M33-S02",
+      "M33-S03",
+      "M33-S04",
+      "M33-S05",
+      "M33-S06",
+      "M33-S07"
+     ]
+    },
+    {
+     "en": "Preferences",
+     "fr": "Préférences",
+     "ids": [
+      "G-S06"
+     ]
+    }
+   ]
+  },
+  "JOB-ANAESTHETIST": {
+   "name": "Anaesthetist",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Theatre schedule",
+     "fr": "Programme opératoire",
+     "ids": [
+      "M14-S01"
+     ]
+    },
+    {
+     "en": "Anaesthesia",
+     "fr": "Anesthésie",
+     "ids": [
+      "M14-S03",
+      "M14-S04"
+     ]
+    },
+    {
+     "en": "Intraoperative record",
+     "fr": "Dossier peropératoire",
+     "ids": [
+      "M14-S05"
+     ]
+    },
+    {
+     "en": "Recovery and handover",
+     "fr": "Réveil et transmission",
+     "ids": [
+      "M14-S06"
+     ]
+    },
+    {
+     "en": "Medication",
+     "fr": "Médicaments",
+     "ids": [
+      "M08-S05"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-BILLINGANDINSURANCEOFFICER": {
+   "name": "Billing and insurance officer",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Accounts and invoices",
+     "fr": "Comptes et factures",
+     "ids": [
+      "M19-S01",
+      "M19-S02",
+      "M19-S03",
+      "M19-S08"
+     ]
+    },
+    {
+     "en": "Cashier & payments",
+     "fr": "Caisse et paiements",
+     "ids": [
+      "M19-S04",
+      "M19-S05",
+      "M19-S06",
+      "M19-S07"
+     ]
+    },
+    {
+     "en": "Payers and claims",
+     "fr": "Payeurs et demandes",
+     "ids": [
+      "M20-S01",
+      "M20-S02",
+      "M20-S03",
+      "M20-S04",
+      "M20-S05",
+      "M20-S06"
+     ]
+    },
+    {
+     "en": "Procurement & payroll matching",
+     "fr": "Rapprochement achats et paie",
+     "ids": [
+      "M21-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Financial analytics",
+     "fr": "Analyses financières",
+     "ids": [
+      "M28-S03",
+      "M28-S04",
+      "M28-S05"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Insurance & claims",
+     "fr": "Assurance et réclamations",
+     "ids": [
+      "M20-S07"
+     ]
+    }
+   ]
+  },
+  "JOB-BIOMEDICALANDFACILITIESTECHNICIAN": {
+   "name": "Biomedical and facilities technician",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Assets & maintenance",
+     "fr": "Équipements et maintenance",
+     "ids": [
+      "M23-S01",
+      "M23-S02",
+      "M23-S03",
+      "M23-S04",
+      "M23-S05"
+     ]
+    },
+    {
+     "en": "Medical devices",
+     "fr": "Dispositifs médicaux",
+     "ids": [
+      "M36-S01",
+      "M36-S05",
+      "M36-S02",
+      "M36-S03",
+      "M36-S04"
+     ]
+    },
+    {
+     "en": "Preferences",
+     "fr": "Préférences",
+     "ids": [
+      "G-S06"
+     ]
+    }
+   ]
+  },
+  "JOB-BLOODBANKSCIENTIST": {
+   "name": "Blood bank scientist",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Blood bank inventory & screening",
+     "fr": "Inventaire et dépistage",
+     "ids": [
+      "M15-S01",
+      "M15-S02",
+      "M15-S03"
+     ]
+    },
+    {
+     "en": "Issue & transfusion follow-up",
+     "fr": "Délivrance et suivi transfusionnel",
+     "ids": [
+      "M15-S04",
+      "M15-S05",
+      "M15-S06"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-CASHIER": {
+   "name": "Cashier",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Cashier and payments",
+     "fr": "Caisse et paiements",
+     "ids": [
+      "M19-S04",
+      "M19-S05"
+     ]
+    },
+    {
+     "en": "Accounts and invoices",
+     "fr": "Comptes et factures",
+     "ids": [
+      "M19-S01",
+      "M19-S03"
+     ]
+    },
+    {
+     "en": "Refunds",
+     "fr": "Remboursements",
+     "ids": [
+      "M19-S06"
+     ]
+    },
+    {
+     "en": "Shift close",
+     "fr": "Clôture de caisse",
+     "ids": [
+      "M19-S07"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-DIETITIAN": {
+   "name": "Dietitian",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Nutrition & kitchen",
+     "fr": "Nutrition et cuisine",
+     "ids": [
+      "M26-S01",
+      "M26-S02",
+      "M26-S03",
+      "M26-S04"
+     ]
+    },
+    {
+     "en": "Clinical safety",
+     "fr": "Sécurité clinique",
+     "ids": [
+      "M07-S01",
+      "M04-S02"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-DOCTOR": {
+   "name": "Doctor",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "Patient queue",
+     "fr": "File des patients",
+     "ids": [
+      "M03-S01",
+      "M03-S05",
+      "M04-S01"
+     ]
+    },
+    {
+     "en": "Consultations",
+     "fr": "Consultations",
+     "ids": [
+      "M04-S02",
+      "M04-S04",
+      "M05-S01",
+      "M05-S02",
+      "M05-S03",
+      "M05-S04",
+      "M05-S05",
+      "M06-S01",
+      "M06-S02",
+      "M06-S03",
+      "M06-S04",
+      "M07-S01",
+      "M07-S02",
+      "M07-S03"
+     ]
+    },
+    {
+     "en": "Results inbox",
+     "fr": "Résultats à examiner",
+     "ids": [
+      "M11-S08",
+      "M11-S09",
+      "M12-S01",
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Appointments",
+     "fr": "Rendez-vous",
+     "ids": [
+      "M02-S01",
+      "M02-S03"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Orders and prescriptions",
+     "fr": "Examens et ordonnances",
+     "ids": [
+      "M08-S01",
+      "M08-S02",
+      "M08-S03",
+      "M08-S04",
+      "M08-S05",
+      "M08-S06",
+      "M08-S07",
+      "M09-S01",
+      "M11-S02",
+      "M12-S02",
+      "M11-S01"
+     ]
+    },
+    {
+     "en": "Referrals",
+     "fr": "Orientations",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S05",
+      "M16-S03",
+      "M16-S04"
+     ]
+    },
+    {
+     "en": "Follow-ups",
+     "fr": "Suivis",
+     "ids": [
+      "M04-S06",
+      "M04-S07",
+      "M04-S03",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Clinical documents",
+     "fr": "Documents cliniques",
+     "ids": [
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "Nursing",
+     "fr": "Soins infirmiers",
+     "ids": [
+      "M10-S01"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Emergency queue",
+     "fr": "File des urgences",
+     "ids": [
+      "M03-S02"
+     ]
+    },
+    {
+     "en": "Assessment",
+     "fr": "Évaluation",
+     "ids": [
+      "M03-S03",
+      "M03-S04"
+     ]
+    },
+    {
+     "en": "Specialty episodes",
+     "fr": "Épisodes spécialisés",
+     "ids": [
+      "M17-S01",
+      "M17-S02",
+      "M17-S03",
+      "M17-S04"
+     ]
+    },
+    {
+     "en": "Specialty clinics",
+     "fr": "Consultations de spécialité",
+     "ids": [
+      "M17-P01-S01",
+      "M17-P02-S01",
+      "M17-P03-S01",
+      "M17-P04-S01",
+      "M17-P05-S01",
+      "M17-P06-S01",
+      "M17-P07-S01",
+      "M17-P08-S01"
+     ]
+    },
+    {
+     "en": "Blood bank inventory & screening",
+     "fr": "Inventaire et dépistage",
+     "ids": [
+      "M15-S01",
+      "M15-S02",
+      "M15-S03"
+     ]
+    },
+    {
+     "en": "Issue & transfusion follow-up",
+     "fr": "Délivrance et suivi transfusionnel",
+     "ids": [
+      "M15-S04",
+      "M15-S05",
+      "M15-S06"
+     ]
+    }
+   ]
+  },
+  "JOB-DOCTOR-2": {
+   "name": "Doctor, department head",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "Patient queue",
+     "fr": "File des patients",
+     "ids": [
+      "M03-S01",
+      "M03-S05",
+      "M04-S01"
+     ]
+    },
+    {
+     "en": "Consultations",
+     "fr": "Consultations",
+     "ids": [
+      "M04-S02",
+      "M04-S04",
+      "M05-S01",
+      "M05-S02",
+      "M05-S03",
+      "M05-S04",
+      "M05-S05",
+      "M06-S01",
+      "M06-S02",
+      "M06-S03",
+      "M06-S04",
+      "M07-S01",
+      "M07-S02",
+      "M07-S03"
+     ]
+    },
+    {
+     "en": "Results inbox",
+     "fr": "Résultats à examiner",
+     "ids": [
+      "M11-S08",
+      "M11-S09",
+      "M12-S01",
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Appointments",
+     "fr": "Rendez-vous",
+     "ids": [
+      "M02-S01",
+      "M02-S03"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Orders and prescriptions",
+     "fr": "Examens et ordonnances",
+     "ids": [
+      "M08-S01",
+      "M08-S02",
+      "M08-S03",
+      "M08-S04",
+      "M08-S05",
+      "M08-S06",
+      "M08-S07",
+      "M09-S01",
+      "M11-S02",
+      "M12-S02",
+      "M11-S01"
+     ]
+    },
+    {
+     "en": "Referrals",
+     "fr": "Orientations",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S05",
+      "M16-S03",
+      "M16-S04"
+     ]
+    },
+    {
+     "en": "Follow-ups",
+     "fr": "Suivis",
+     "ids": [
+      "M04-S06",
+      "M04-S07",
+      "M04-S03",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Clinical documents",
+     "fr": "Documents cliniques",
+     "ids": [
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "Nursing",
+     "fr": "Soins infirmiers",
+     "ids": [
+      "M10-S01"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Emergency queue",
+     "fr": "File des urgences",
+     "ids": [
+      "M03-S02"
+     ]
+    },
+    {
+     "en": "Assessment",
+     "fr": "Évaluation",
+     "ids": [
+      "M03-S03",
+      "M03-S04"
+     ]
+    },
+    {
+     "en": "Specialty episodes",
+     "fr": "Épisodes spécialisés",
+     "ids": [
+      "M17-S01",
+      "M17-S02",
+      "M17-S03",
+      "M17-S04"
+     ]
+    },
+    {
+     "en": "Specialty clinics",
+     "fr": "Consultations de spécialité",
+     "ids": [
+      "M17-P01-S01",
+      "M17-P02-S01",
+      "M17-P03-S01",
+      "M17-P04-S01",
+      "M17-P05-S01",
+      "M17-P06-S01",
+      "M17-P07-S01",
+      "M17-P08-S01"
+     ]
+    },
+    {
+     "en": "Blood bank inventory & screening",
+     "fr": "Inventaire et dépistage",
+     "ids": [
+      "M15-S01",
+      "M15-S02",
+      "M15-S03"
+     ]
+    },
+    {
+     "en": "Issue & transfusion follow-up",
+     "fr": "Délivrance et suivi transfusionnel",
+     "ids": [
+      "M15-S04",
+      "M15-S05",
+      "M15-S06"
+     ]
+    },
+    {
+     "en": "Mortuary register & custody",
+     "fr": "Registre mortuaire et garde",
+     "ids": [
+      "M27-S01",
+      "M27-S02",
+      "M27-S03"
+     ]
+    },
+    {
+     "en": "Release & handover",
+     "fr": "Examen et remise de corps",
+     "ids": [
+      "M27-S04",
+      "M27-S05"
+     ]
+    }
+   ]
+  },
+  "JOB-DRIVERAMBULANCECREW": {
+   "name": "Driver / ambulance crew",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "My trips",
+     "fr": "Mes trajets",
+     "ids": [
+      "M25-S01",
+      "M25-S04"
+     ]
+    },
+    {
+     "en": "Trip history",
+     "fr": "Historique des trajets",
+     "ids": [
+      "M25-S05"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Transport & dispatch",
+     "fr": "Transport et régulation",
+     "ids": [
+      "M25-S02",
+      "M25-S03"
+     ]
+    },
+    {
+     "en": "Fleet & vehicles",
+     "fr": "Véhicules et maintenance",
+     "ids": [
+      "M23-S01"
+     ]
+    }
+   ]
+  },
+  "JOB-FINANCEMANAGER": {
+   "name": "Finance manager",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Accounts and invoices",
+     "fr": "Comptes et factures",
+     "ids": [
+      "M19-S01",
+      "M19-S02",
+      "M19-S03",
+      "M19-S08"
+     ]
+    },
+    {
+     "en": "Cashier & payments",
+     "fr": "Caisse et paiements",
+     "ids": [
+      "M19-S04",
+      "M19-S05",
+      "M19-S06",
+      "M19-S07"
+     ]
+    },
+    {
+     "en": "Payers and claims",
+     "fr": "Payeurs et demandes",
+     "ids": [
+      "M20-S01",
+      "M20-S02",
+      "M20-S03",
+      "M20-S04",
+      "M20-S05",
+      "M20-S06"
+     ]
+    },
+    {
+     "en": "Procurement & payroll matching",
+     "fr": "Rapprochement achats et paie",
+     "ids": [
+      "M21-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Financial analytics",
+     "fr": "Analyses financières",
+     "ids": [
+      "M28-S03",
+      "M28-S04",
+      "M28-S05"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Settings to approve",
+     "fr": "Paramètres à approuver",
+     "ids": [
+      "M29-S04",
+      "M29-S01"
+     ]
+    },
+    {
+     "en": "Document templates",
+     "fr": "Modèles de documents",
+     "ids": [
+      "M31-S03"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    },
+    {
+     "en": "Laboratory and imaging settings",
+     "fr": "Paramètres du laboratoire et de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire"
+      },
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    },
+    {
+     "en": "Insurance & claims",
+     "fr": "Assurance et réclamations",
+     "ids": [
+      "M20-S07"
+     ]
+    },
+    {
+     "en": "Procurement & suppliers",
+     "fr": "Achats et fournisseurs",
+     "ids": [
+      "M21-S01",
+      "M21-S02",
+      "M21-S03",
+      "M21-S04",
+      "M21-S06"
+     ]
+    },
+    {
+     "en": "Stores inventory",
+     "fr": "Stocks et magasin",
+     "ids": [
+      "M22-S01",
+      "M22-S02"
+     ]
+    },
+    {
+     "en": "Assets & maintenance",
+     "fr": "Équipements et maintenance",
+     "ids": [
+      "M23-S01",
+      "M23-S02",
+      "M23-S03",
+      "M23-S04",
+      "M23-S05"
+     ]
+    },
+    {
+     "en": "Medical devices",
+     "fr": "Dispositifs médicaux",
+     "ids": [
+      "M36-S01",
+      "M36-S05"
+     ]
+    },
+    {
+     "en": "Health financing",
+     "fr": "Financement de la santé",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/health-financing/dashboard",
+       "en": "Payer and revenue dashboard",
+       "fr": "Tableau de bord des payeurs et des recettes"
+      },
+      {
+       "href": "/workforce/programmes/health-financing/claims",
+       "en": "Claim workbench",
+       "fr": "Préparation des demandes de remboursement"
+      },
+      {
+       "href": "/workforce/programmes/health-financing/receivables",
+       "en": "Payer receivables",
+       "fr": "Créances des payeurs"
+      },
+      {
+       "href": "/workforce/programmes/health-financing/remittance",
+       "en": "Remittance matching",
+       "fr": "Rapprochement des remises"
+      },
+      {
+       "href": "/workforce/programmes/health-financing/report",
+       "en": "Financing report",
+       "fr": "Rapport de financement"
+      }
+     ]
+    },
+    {
+     "en": "Programme feedback",
+     "fr": "Retours des programmes",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/inbox",
+       "en": "OHN feedback",
+       "fr": "Retours d’OHN"
+      }
+     ]
+    },
+    {
+     "en": "Stores & inventory",
+     "fr": "Stocks et magasin",
+     "ids": [
+      "M22-S03",
+      "M22-S04",
+      "M22-S05"
+     ]
+    }
+   ]
+  },
+  "JOB-GATEATTENDANT": {
+   "name": "Gate attendant",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Staff roster",
+     "fr": "Planning du personnel",
+     "ids": [
+      "M24-S03"
+     ]
+    },
+    {
+     "en": "Staff directory",
+     "fr": "Annuaire du personnel",
+     "ids": [
+      "M24-S01"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-HROFFICER": {
+   "name": "HR officer",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Staff directory & employment",
+     "fr": "Annuaire et emploi",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    },
+    {
+     "en": "Roster & attendance",
+     "fr": "Planning et présences",
+     "ids": [
+      "M24-S03",
+      "M24-S04"
+     ]
+    },
+    {
+     "en": "Payroll & leave",
+     "fr": "Paie et congés",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Access coordination",
+     "fr": "Coordination des accès",
+     "ids": [
+      "M33-S01",
+      "M33-S02"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Clinical privileges",
+     "fr": "Privilèges cliniques",
+     "ids": [
+      "M33-S04"
+     ]
+    }
+   ]
+  },
+  "JOB-HOSPITALDIRECTOR": {
+   "name": "Hospital director",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Executive analytics",
+     "fr": "Pilotage et analyses",
+     "ids": [
+      "M28-S01",
+      "M28-S02",
+      "M28-S03",
+      "M28-S04",
+      "M28-S05"
+     ]
+    },
+    {
+     "en": "Institutional exceptions",
+     "fr": "Exceptions de l'établissement",
+     "ids": [
+      "M29-S04",
+      "M24-S03",
+      "M23-S03"
+     ]
+    },
+    {
+     "en": "Preferences",
+     "fr": "Préférences",
+     "ids": [
+      "G-S06"
+     ]
+    },
+    {
+     "en": "Payroll",
+     "fr": "Paie",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Staff records",
+     "fr": "Dossiers du personnel",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Dashboard",
+     "fr": "Tableau de bord",
+     "ids": [
+      "M28-S21"
+     ]
+    },
+    {
+     "en": "Reporting areas",
+     "fr": "Domaines de rapport",
+     "ids": [
+      "M28-S22"
+     ]
+    },
+    {
+     "en": "Data requiring attention",
+     "fr": "Données à vérifier",
+     "ids": [
+      "M28-S23"
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "ids": [
+      "M28-S24",
+      "M28-S25",
+      "M28-S27"
+     ]
+    },
+    {
+     "en": "Settings to approve",
+     "fr": "Paramètres à approuver",
+     "ids": [
+      "M29-S01"
+     ]
+    },
+    {
+     "en": "Prices and payers",
+     "fr": "Tarifs et assureurs",
+     "ids": [
+      "M19-S08"
+     ]
+    },
+    {
+     "en": "Document templates",
+     "fr": "Modèles de documents",
+     "ids": [
+      "M31-S03"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    },
+    {
+     "en": "Laboratory and imaging settings",
+     "fr": "Paramètres du laboratoire et de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire"
+      },
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    },
+    {
+     "en": "Partner integrations",
+     "fr": "Intégrations partenaires",
+     "ids": [
+      "M35-S01",
+      "M35-S02",
+      "M35-S03"
+     ]
+    },
+    {
+     "en": "Message monitor",
+     "fr": "Suivi des messages",
+     "ids": [
+      "M35-S04"
+     ]
+    },
+    {
+     "en": "Code mappings and held messages",
+     "fr": "Correspondances et messages retenus",
+     "ids": [
+      "M35-S05",
+      "M35-S06"
+     ]
+    },
+    {
+     "en": "Devices",
+     "fr": "Appareils",
+     "ids": [
+      "M36-S01",
+      "M36-S02",
+      "M36-S05"
+     ]
+    },
+    {
+     "en": "Offline continuity",
+     "fr": "Continuité hors ligne",
+     "ids": [
+      "M38-S01",
+      "M38-S02",
+      "M38-S03",
+      "M38-S04",
+      "M38-S05"
+     ]
+    },
+    {
+     "en": "Notifications & routing",
+     "fr": "Notifications et routage",
+     "ids": [
+      "M37-S01",
+      "M37-S02",
+      "M37-S03",
+      "M37-S04"
+     ]
+    },
+    {
+     "en": "Exchange",
+     "fr": "Échange",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/connection",
+       "en": "OHN connection",
+       "fr": "Connexion OHN"
+      },
+      {
+       "href": "/workforce/programmes/exchange/policy",
+       "en": "Sharing policy",
+       "fr": "Politique de partage"
+      },
+      {
+       "href": "/workforce/programmes/exchange/mapping",
+       "en": "Code mappings",
+       "fr": "Correspondances de codes"
+      }
+     ]
+    },
+    {
+     "en": "Messages",
+     "fr": "Messages",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/outbox",
+       "en": "Outgoing messages",
+       "fr": "Messages sortants"
+      },
+      {
+       "href": "/workforce/programmes/exchange/inbox",
+       "en": "OHN feedback",
+       "fr": "Retours d’OHN"
+      },
+      {
+       "href": "/workforce/programmes/exchange/exceptions",
+       "en": "Exchange errors",
+       "fr": "Erreurs d’échange"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochement",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/reconciliation",
+       "en": "Reconciliation and reporting routes",
+       "fr": "Rapprochement et circuits de rapport"
+      },
+      {
+       "href": "/workforce/programmes/exchange/identity",
+       "en": "Patient identity links",
+       "fr": "Liens d’identité des patients"
+      }
+     ]
+    },
+    {
+     "en": "Hospital systems",
+     "fr": "Systèmes hospitaliers",
+     "ids": [
+      "M39-S01",
+      "M39-S02",
+      "M39-S03",
+      "M39-S04",
+      "M39-S05",
+      "M39-S06"
+     ]
+    },
+    {
+     "en": "Service health",
+     "fr": "Santé des services",
+     "ids": [
+      "M40-S01"
+     ]
+    },
+    {
+     "en": "Reliability & backups",
+     "fr": "Fiabilité et sauvegardes",
+     "ids": [
+      "M40-S02",
+      "M40-S03",
+      "M40-S04",
+      "M40-S05",
+      "M40-S06",
+      "M40-S07"
+     ]
+    }
+   ]
+  },
+  "JOB-ITADMINISTRATOR": {
+   "name": "IT administrator",
+   "groups": [
+    {
+     "en": "Overview",
+     "fr": "Vue d’ensemble",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Platform overview",
+     "fr": "Vue plateforme",
+     "ids": [
+      "M40-S01",
+      "M39-S01"
+     ]
+    },
+    {
+     "en": "Hospital systems",
+     "fr": "Systèmes hospitaliers",
+     "ids": [
+      "M39-S02",
+      "M39-S03",
+      "M39-S04",
+      "M39-S05",
+      "M39-S06"
+     ]
+    },
+    {
+     "en": "Identity and security",
+     "fr": "Identité et sécurité",
+     "ids": [
+      "M33-S01",
+      "M33-S03",
+      "M33-S05",
+      "M33-S06",
+      "M33-S07"
+     ]
+    },
+    {
+     "en": "Integration and devices",
+     "fr": "Intégration et appareils",
+     "ids": [
+      "M35-S01",
+      "M35-S04",
+      "M35-S06",
+      "M36-S01",
+      "M36-S05"
+     ]
+    },
+    {
+     "en": "Continuity",
+     "fr": "Continuité",
+     "ids": [
+      "M38-S01",
+      "M38-S02",
+      "M38-S03",
+      "M38-S04",
+      "M38-S05"
+     ]
+    },
+    {
+     "en": "Reliability and recovery",
+     "fr": "Fiabilité et reprise",
+     "ids": [
+      "M40-S02",
+      "M40-S03",
+      "M40-S04",
+      "M40-S05",
+      "M40-S06",
+      "M40-S07"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Facility setup & governance",
+     "fr": "Paramètres et gouvernance",
+     "ids": [
+      "M29-S01",
+      "M29-S02",
+      "M29-S03",
+      "M29-S04"
+     ]
+    },
+    {
+     "en": "Prices and billing",
+     "fr": "Tarifs et facturation",
+     "ids": [
+      "M19-S08",
+      "M20-S07"
+     ]
+    },
+    {
+     "en": "Staff and access",
+     "fr": "Personnel et accès",
+     "ids": [
+      "M24-S01",
+      "M24-S02",
+      "M33-S02"
+     ]
+    },
+    {
+     "en": "Wards and beds",
+     "fr": "Services et lits",
+     "ids": [
+      "M04-S04"
+     ]
+    },
+    {
+     "en": "Nursing tasks",
+     "fr": "Tâches infirmières",
+     "ids": [
+      "M10-S01"
+     ]
+    },
+    {
+     "en": "Document templates",
+     "fr": "Modèles de documents",
+     "ids": [
+      "M31-S01",
+      "M31-S02",
+      "M31-S03"
+     ]
+    },
+    {
+     "en": "Hospital catalogues",
+     "fr": "Catalogues de l'hôpital",
+     "ids": [
+      "M30-S02",
+      "M34-S01"
+     ]
+    },
+    {
+     "en": "Partner integrations",
+     "fr": "Intégrations partenaires",
+     "ids": [
+      "M35-S02",
+      "M35-S03"
+     ]
+    },
+    {
+     "en": "Code mappings and held messages",
+     "fr": "Correspondances et messages retenus",
+     "ids": [
+      "M35-S05"
+     ]
+    },
+    {
+     "en": "Devices",
+     "fr": "Appareils",
+     "ids": [
+      "M36-S02"
+     ]
+    },
+    {
+     "en": "Notifications & routing",
+     "fr": "Notifications et routage",
+     "ids": [
+      "M37-S01",
+      "M37-S02",
+      "M37-S03",
+      "M37-S04"
+     ]
+    }
+   ]
+  },
+  "JOB-KITCHENSTAFF": {
+   "name": "Kitchen staff",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Meal production",
+     "fr": "Production des repas",
+     "ids": [
+      "M26-S03"
+     ]
+    },
+    {
+     "en": "Meal delivery",
+     "fr": "Livraison des repas",
+     "ids": [
+      "M26-S04"
+     ]
+    },
+    {
+     "en": "Diet worklist",
+     "fr": "Liste des régimes",
+     "ids": [
+      "M26-S01"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-LABORATORYMANAGER": {
+   "name": "Laboratory manager",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Laboratory orders & specimens",
+     "fr": "Demandes et prélèvements",
+     "ids": [
+      "M11-S01",
+      "M11-S02",
+      "M11-S03",
+      "M11-S04"
+     ]
+    },
+    {
+     "en": "Bench worklist & results",
+     "fr": "Paillasse et résultats",
+     "ids": [
+      "M11-S05",
+      "M11-S06",
+      "M11-S08",
+      "M11-S09"
+     ]
+    },
+    {
+     "en": "Laboratory settings",
+     "fr": "Paramètres du laboratoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire"
+      }
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Settings to approve",
+     "fr": "Paramètres à approuver",
+     "ids": [
+      "M29-S04",
+      "M29-S01"
+     ]
+    },
+    {
+     "en": "Prices and payers",
+     "fr": "Tarifs et assureurs",
+     "ids": [
+      "M19-S08"
+     ]
+    },
+    {
+     "en": "Document templates",
+     "fr": "Modèles de documents",
+     "ids": [
+      "M31-S03"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    },
+    {
+     "en": "Laboratory and imaging settings",
+     "fr": "Paramètres du laboratoire et de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-LABORATORYSCIENTIST": {
+   "name": "Laboratory scientist",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Laboratory orders & specimens",
+     "fr": "Demandes et prélèvements",
+     "ids": [
+      "M11-S01",
+      "M11-S02",
+      "M11-S03",
+      "M11-S04"
+     ]
+    },
+    {
+     "en": "Bench worklist & results",
+     "fr": "Paillasse et résultats",
+     "ids": [
+      "M11-S05",
+      "M11-S06",
+      "M11-S08",
+      "M11-S09"
+     ]
+    },
+    {
+     "en": "Laboratory settings",
+     "fr": "Paramètres du laboratoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire"
+      }
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Verification and release",
+     "fr": "Validation et diffusion",
+     "ids": [
+      "M11-S07"
+     ]
+    }
+   ]
+  },
+  "JOB-MEDICALDIRECTOR": {
+   "name": "Medical director",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Terminology & formulary",
+     "fr": "Terminologie et formulaire",
+     "ids": [
+      "M30-S01",
+      "M30-S02"
+     ]
+    },
+    {
+     "en": "Clinical rules & approval",
+     "fr": "Règles cliniques et activation",
+     "ids": [
+      "M30-S03",
+      "M30-S04",
+      "M30-S05"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Exchange",
+     "fr": "Échange",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/connection",
+       "en": "OHN connection",
+       "fr": "Connexion OHN"
+      },
+      {
+       "href": "/workforce/programmes/exchange/policy",
+       "en": "Sharing policy",
+       "fr": "Politique de partage"
+      },
+      {
+       "href": "/workforce/programmes/exchange/mapping",
+       "en": "Code mappings",
+       "fr": "Correspondances de codes"
+      }
+     ]
+    },
+    {
+     "en": "Messages",
+     "fr": "Messages",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/outbox",
+       "en": "Outgoing messages",
+       "fr": "Messages sortants"
+      },
+      {
+       "href": "/workforce/programmes/exchange/inbox",
+       "en": "OHN feedback",
+       "fr": "Retours d’OHN"
+      },
+      {
+       "href": "/workforce/programmes/exchange/exceptions",
+       "en": "Exchange errors",
+       "fr": "Erreurs d’échange"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochement",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/reconciliation",
+       "en": "Reconciliation and reporting routes",
+       "fr": "Rapprochement et circuits de rapport"
+      },
+      {
+       "href": "/workforce/programmes/exchange/identity",
+       "en": "Patient identity links",
+       "fr": "Liens d’identité des patients"
+      }
+     ]
+    },
+    {
+     "en": "Coverage desk",
+     "fr": "Guichet de couverture",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/universal-health-coverage/dashboard",
+       "en": "Facility coverage dashboard",
+       "fr": "Tableau de bord de la couverture"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/beneficiary-search",
+       "en": "Health ID and coverage lookup",
+       "fr": "Recherche d’identifiant de santé et de couverture"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/eligibility",
+       "en": "Service-date coverage check",
+       "fr": "Vérification de la couverture à la date du service"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/enrolment",
+       "en": "Assisted enrolment and evidence",
+       "fr": "Adhésion assistée et pièces"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/preauthorization",
+       "en": "Pre-authorisation",
+       "fr": "Accord préalable"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/reports",
+       "en": "Coverage report",
+       "fr": "Rapport de couverture"
+      }
+     ]
+    },
+    {
+     "en": "Coverage and payer records",
+     "fr": "Couverture et payeurs",
+     "ids": [
+      "M20-S01"
+     ]
+    },
+    {
+     "en": "Patient identity",
+     "fr": "Identité patient",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Billing reference",
+     "fr": "Facturation",
+     "ids": [
+      "M19-S01"
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "ids": [
+      "M28-S04"
+     ]
+    },
+    {
+     "en": "Disease surveillance",
+     "fr": "Surveillance des maladies",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/surveillance/signals",
+       "en": "Case signals",
+       "fr": "Signaux de cas"
+      },
+      {
+       "href": "/workforce/programmes/surveillance/notification",
+       "en": "Case notification",
+       "fr": "Notification des cas"
+      },
+      {
+       "href": "/workforce/programmes/surveillance/line-list",
+       "en": "Case list and correction",
+       "fr": "Liste des cas et correction"
+      },
+      {
+       "href": "/workforce/programmes/surveillance/zero-report",
+       "en": "Routine and zero reports",
+       "fr": "Rapports courants et rapports zéro"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-MEDICALRECORDSOFFICER": {
+   "name": "Medical records officer",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Patient search",
+     "fr": "Recherche patient",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Registration",
+     "fr": "Enregistrement",
+     "ids": [
+      "M01-S02",
+      "M01-S04"
+     ]
+    },
+    {
+     "en": "Appointments",
+     "fr": "Rendez-vous",
+     "ids": [
+      "M02-S01",
+      "M02-S02",
+      "M02-S03",
+      "M02-S04"
+     ]
+    },
+    {
+     "en": "Check-in and arrivals",
+     "fr": "Accueil et arrivées",
+     "ids": [
+      "M03-S01",
+      "M04-S01"
+     ]
+    },
+    {
+     "en": "Identity review",
+     "fr": "Revue d’identité",
+     "ids": [
+      "M01-S05",
+      "M01-S06"
+     ]
+    },
+    {
+     "en": "Patient documents",
+     "fr": "Documents patient",
+     "ids": [
+      "M31-S04",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Referrals & care transitions",
+     "fr": "Références et transferts",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S03",
+      "M16-S04",
+      "M16-S05"
+     ]
+    },
+    {
+     "en": "Patient portal work",
+     "fr": "Travail du portail patient",
+     "ids": [
+      "M18-S07"
+     ]
+    },
+    {
+     "en": "Mortuary register & custody",
+     "fr": "Registre mortuaire et garde",
+     "ids": [
+      "M27-S01",
+      "M27-S02",
+      "M27-S03"
+     ]
+    },
+    {
+     "en": "Release & handover",
+     "fr": "Examen et remise de corps",
+     "ids": [
+      "M27-S04",
+      "M27-S05"
+     ]
+    },
+    {
+     "en": "Document workbench",
+     "fr": "Documents",
+     "ids": [
+      "M31-S01",
+      "M31-S05"
+     ]
+    },
+    {
+     "en": "Document templates",
+     "fr": "Modèles de documents",
+     "ids": [
+      "M31-S02",
+      "M31-S03"
+     ]
+    },
+    {
+     "en": "Privacy & consent",
+     "fr": "Confidentialité et consentement",
+     "ids": [
+      "M32-S01",
+      "M32-S02",
+      "M32-S03",
+      "M32-S04",
+      "M32-S05"
+     ]
+    },
+    {
+     "en": "Facility setup & governance",
+     "fr": "Paramètres et gouvernance",
+     "ids": [
+      "M29-S01",
+      "M29-S02",
+      "M29-S03",
+      "M29-S04"
+     ]
+    },
+    {
+     "en": "Prices and billing",
+     "fr": "Tarifs et facturation",
+     "ids": [
+      "M19-S08",
+      "M20-S07"
+     ]
+    },
+    {
+     "en": "Staff and access",
+     "fr": "Personnel et accès",
+     "ids": [
+      "M24-S01",
+      "M24-S02",
+      "M33-S01",
+      "M33-S02",
+      "M33-S03"
+     ]
+    },
+    {
+     "en": "Wards and beds",
+     "fr": "Services et lits",
+     "ids": [
+      "M04-S04"
+     ]
+    },
+    {
+     "en": "Nursing tasks",
+     "fr": "Tâches infirmières",
+     "ids": [
+      "M10-S01"
+     ]
+    },
+    {
+     "en": "Hospital catalogues",
+     "fr": "Catalogues de l'hôpital",
+     "ids": [
+      "M30-S02",
+      "M34-S01"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    },
+    {
+     "en": "Laboratory and imaging settings",
+     "fr": "Paramètres du laboratoire et de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire"
+      },
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-MORTUARYATTENDANT": {
+   "name": "Mortuary attendant",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Mortuary register & custody",
+     "fr": "Registre mortuaire et garde",
+     "ids": [
+      "M27-S01",
+      "M27-S02",
+      "M27-S03"
+     ]
+    },
+    {
+     "en": "Release & handover",
+     "fr": "Examen et remise de corps",
+     "ids": [
+      "M27-S04",
+      "M27-S05"
+     ]
+    },
+    {
+     "en": "Records",
+     "fr": "Documents",
+     "ids": [
+      "M31-S04",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-NURSE": {
+   "name": "Nurse",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "My patients",
+     "fr": "Mes patients",
+     "ids": [
+      "M04-S02",
+      "M04-S04",
+      "M10-S01",
+      "M14-S06"
+     ],
+     "links": [
+      {
+       "href": "/workforce/nurse?view=my-patients",
+       "en": "My patients",
+       "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/nurse?view=patients",
+       "en": "Patients",
+       "fr": "Patients"
+      }
+     ]
+    },
+    {
+     "en": "Care tasks",
+     "fr": "Tâches de soins",
+     "ids": [
+      "M10-S02",
+      "M10-S03",
+      "M10-S05",
+      "M11-S03"
+     ]
+    },
+    {
+     "en": "Medication administration",
+     "fr": "Administration des médicaments",
+     "ids": [
+      "M09-S01",
+      "M09-S02",
+      "M09-S03",
+      "M09-S04",
+      "M09-S05"
+     ]
+    },
+    {
+     "en": "Vitals",
+     "fr": "Constantes",
+     "ids": [
+      "M06-S01",
+      "M06-S04",
+      "M06-S05"
+     ]
+    },
+    {
+     "en": "Handover",
+     "fr": "Transmission",
+     "ids": [
+      "M10-S04",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Clinical reference",
+     "fr": "Références cliniques",
+     "ids": [
+      "M07-S01",
+      "M08-S05",
+      "M11-S08",
+      "M37-S01",
+      "M11-S09",
+      "M12-S01"
+     ]
+    },
+    {
+     "en": "Transfusion",
+     "fr": "Transfusion",
+     "ids": [
+      "M15-S05",
+      "M15-S06"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Patient queue",
+     "fr": "File des patients",
+     "ids": [
+      "M03-S01",
+      "M03-S05",
+      "M04-S01"
+     ]
+    },
+    {
+     "en": "Consultations",
+     "fr": "Consultations",
+     "ids": [
+      "M05-S01",
+      "M05-S02",
+      "M05-S03",
+      "M05-S04",
+      "M05-S05",
+      "M06-S02",
+      "M06-S03",
+      "M07-S02",
+      "M07-S03"
+     ]
+    },
+    {
+     "en": "Results inbox",
+     "fr": "Résultats à examiner",
+     "ids": [
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Appointments",
+     "fr": "Rendez-vous",
+     "ids": [
+      "M02-S01",
+      "M02-S03"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Orders and prescriptions",
+     "fr": "Examens et ordonnances",
+     "ids": [
+      "M08-S01",
+      "M08-S02",
+      "M08-S03",
+      "M08-S04",
+      "M08-S06",
+      "M08-S07",
+      "M11-S02",
+      "M12-S02",
+      "M11-S01"
+     ]
+    },
+    {
+     "en": "Referrals",
+     "fr": "Orientations",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S05"
+     ]
+    },
+    {
+     "en": "Follow-ups",
+     "fr": "Suivis",
+     "ids": [
+      "M04-S06",
+      "M04-S07",
+      "M04-S03"
+     ]
+    },
+    {
+     "en": "Clinical documents",
+     "fr": "Documents cliniques",
+     "ids": [
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "My notifications",
+     "fr": "Mes notifications",
+     "ids": [
+      "M37-S02"
+     ]
+    }
+   ]
+  },
+  "JOB-NURSE-2": {
+   "name": "Nurse, department head",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "My patients",
+     "fr": "Mes patients",
+     "ids": [
+      "M04-S02",
+      "M04-S04",
+      "M10-S01",
+      "M14-S06"
+     ],
+     "links": [
+      {
+       "href": "/workforce/nurse?view=my-patients",
+       "en": "My patients",
+       "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/nurse?view=patients",
+       "en": "Patients",
+       "fr": "Patients"
+      }
+     ]
+    },
+    {
+     "en": "Care tasks",
+     "fr": "Tâches de soins",
+     "ids": [
+      "M10-S02",
+      "M10-S03",
+      "M10-S05",
+      "M11-S03"
+     ]
+    },
+    {
+     "en": "Medication administration",
+     "fr": "Administration des médicaments",
+     "ids": [
+      "M09-S01",
+      "M09-S02",
+      "M09-S03",
+      "M09-S04",
+      "M09-S05"
+     ]
+    },
+    {
+     "en": "Vitals",
+     "fr": "Constantes",
+     "ids": [
+      "M06-S01",
+      "M06-S04",
+      "M06-S05"
+     ]
+    },
+    {
+     "en": "Handover",
+     "fr": "Transmission",
+     "ids": [
+      "M10-S04",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Clinical reference",
+     "fr": "Références cliniques",
+     "ids": [
+      "M07-S01",
+      "M08-S05",
+      "M11-S08",
+      "M37-S01",
+      "M11-S09",
+      "M12-S01"
+     ]
+    },
+    {
+     "en": "Transfusion",
+     "fr": "Transfusion",
+     "ids": [
+      "M15-S05",
+      "M15-S06"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Patient queue",
+     "fr": "File des patients",
+     "ids": [
+      "M03-S01",
+      "M03-S05",
+      "M04-S01"
+     ]
+    },
+    {
+     "en": "Consultations",
+     "fr": "Consultations",
+     "ids": [
+      "M05-S01",
+      "M05-S02",
+      "M05-S03",
+      "M05-S04",
+      "M05-S05",
+      "M06-S02",
+      "M06-S03",
+      "M07-S02",
+      "M07-S03"
+     ]
+    },
+    {
+     "en": "Results inbox",
+     "fr": "Résultats à examiner",
+     "ids": [
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Appointments",
+     "fr": "Rendez-vous",
+     "ids": [
+      "M02-S01",
+      "M02-S03"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Orders and prescriptions",
+     "fr": "Examens et ordonnances",
+     "ids": [
+      "M08-S01",
+      "M08-S02",
+      "M08-S03",
+      "M08-S04",
+      "M08-S06",
+      "M08-S07",
+      "M11-S02",
+      "M12-S02",
+      "M11-S01"
+     ]
+    },
+    {
+     "en": "Referrals",
+     "fr": "Orientations",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S05"
+     ]
+    },
+    {
+     "en": "Follow-ups",
+     "fr": "Suivis",
+     "ids": [
+      "M04-S06",
+      "M04-S07",
+      "M04-S03"
+     ]
+    },
+    {
+     "en": "Clinical documents",
+     "fr": "Documents cliniques",
+     "ids": [
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "My notifications",
+     "fr": "Mes notifications",
+     "ids": [
+      "M37-S02"
+     ]
+    },
+    {
+     "en": "Ward board",
+     "fr": "Tableau du service",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/ward-manager?view=my-patients",
+       "en": "My patients",
+       "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/ward-manager?view=patients",
+       "en": "Patients",
+       "fr": "Patients"
+      }
+     ]
+    },
+    {
+     "en": "Staff coverage",
+     "fr": "Couverture du personnel",
+     "ids": [
+      "M24-S03",
+      "M24-S04"
+     ]
+    }
+   ]
+  },
+  "JOB-PAYROLLOFFICER": {
+   "name": "Payroll officer",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Payroll",
+     "fr": "Paie",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Staff records",
+     "fr": "Dossiers du personnel",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-PHARMACIST": {
+   "name": "Pharmacist",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "Pharmacy dispensing",
+     "fr": "Dispensation en pharmacie",
+     "ids": [
+      "M13-S01",
+      "M13-S02",
+      "M13-S03",
+      "M13-S04",
+      "M13-S05"
+     ]
+    },
+    {
+     "en": "Prescription review",
+     "fr": "Revue des ordonnances",
+     "ids": [
+      "M08-S04",
+      "M08-S05",
+      "M08-S07"
+     ]
+    },
+    {
+     "en": "Medication stock",
+     "fr": "Stock de médicaments",
+     "ids": [
+      "M13-S06",
+      "M13-S07"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Patient queue",
+     "fr": "File des patients",
+     "ids": [
+      "M03-S01",
+      "M03-S05",
+      "M04-S01"
+     ]
+    },
+    {
+     "en": "Consultations",
+     "fr": "Consultations",
+     "ids": [
+      "M04-S02",
+      "M04-S04",
+      "M05-S01",
+      "M05-S02",
+      "M05-S03",
+      "M05-S04",
+      "M05-S05",
+      "M06-S01",
+      "M06-S02",
+      "M06-S03",
+      "M06-S04",
+      "M07-S01",
+      "M07-S02",
+      "M07-S03"
+     ]
+    },
+    {
+     "en": "Results inbox",
+     "fr": "Résultats à examiner",
+     "ids": [
+      "M11-S08",
+      "M11-S09",
+      "M12-S01",
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Appointments",
+     "fr": "Rendez-vous",
+     "ids": [
+      "M02-S01",
+      "M02-S03"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Orders and prescriptions",
+     "fr": "Examens et ordonnances",
+     "ids": [
+      "M08-S01",
+      "M08-S02",
+      "M08-S03",
+      "M08-S06",
+      "M09-S01",
+      "M11-S02",
+      "M12-S02",
+      "M11-S01"
+     ]
+    },
+    {
+     "en": "Referrals",
+     "fr": "Orientations",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S05"
+     ]
+    },
+    {
+     "en": "Follow-ups",
+     "fr": "Suivis",
+     "ids": [
+      "M04-S06",
+      "M04-S07",
+      "M04-S03",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Clinical documents",
+     "fr": "Documents cliniques",
+     "ids": [
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "Nursing",
+     "fr": "Soins infirmiers",
+     "ids": [
+      "M10-S01"
+     ]
+    },
+    {
+     "en": "Stores",
+     "fr": "Magasin",
+     "ids": [
+      "M22-S01",
+      "M22-S03"
+     ]
+    },
+    {
+     "en": "Purchasing",
+     "fr": "Achats",
+     "ids": [
+      "M21-S01"
+     ]
+    }
+   ]
+  },
+  "JOB-PHARMACIST-2": {
+   "name": "Pharmacist, department head",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "Pharmacy dispensing",
+     "fr": "Dispensation en pharmacie",
+     "ids": [
+      "M13-S01",
+      "M13-S02",
+      "M13-S03",
+      "M13-S04",
+      "M13-S05"
+     ]
+    },
+    {
+     "en": "Prescription review",
+     "fr": "Revue des ordonnances",
+     "ids": [
+      "M08-S04",
+      "M08-S05",
+      "M08-S07"
+     ]
+    },
+    {
+     "en": "Medication stock",
+     "fr": "Stock de médicaments",
+     "ids": [
+      "M13-S06",
+      "M13-S07"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Patient queue",
+     "fr": "File des patients",
+     "ids": [
+      "M03-S01",
+      "M03-S05",
+      "M04-S01"
+     ]
+    },
+    {
+     "en": "Consultations",
+     "fr": "Consultations",
+     "ids": [
+      "M04-S02",
+      "M04-S04",
+      "M05-S01",
+      "M05-S02",
+      "M05-S03",
+      "M05-S04",
+      "M05-S05",
+      "M06-S01",
+      "M06-S02",
+      "M06-S03",
+      "M06-S04",
+      "M07-S01",
+      "M07-S02",
+      "M07-S03"
+     ]
+    },
+    {
+     "en": "Results inbox",
+     "fr": "Résultats à examiner",
+     "ids": [
+      "M11-S08",
+      "M11-S09",
+      "M12-S01",
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Appointments",
+     "fr": "Rendez-vous",
+     "ids": [
+      "M02-S01",
+      "M02-S03"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Orders and prescriptions",
+     "fr": "Examens et ordonnances",
+     "ids": [
+      "M08-S01",
+      "M08-S02",
+      "M08-S03",
+      "M08-S06",
+      "M09-S01",
+      "M11-S02",
+      "M12-S02",
+      "M11-S01"
+     ]
+    },
+    {
+     "en": "Referrals",
+     "fr": "Orientations",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S05"
+     ]
+    },
+    {
+     "en": "Follow-ups",
+     "fr": "Suivis",
+     "ids": [
+      "M04-S06",
+      "M04-S07",
+      "M04-S03",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Clinical documents",
+     "fr": "Documents cliniques",
+     "ids": [
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "Nursing",
+     "fr": "Soins infirmiers",
+     "ids": [
+      "M10-S01"
+     ]
+    },
+    {
+     "en": "Stores",
+     "fr": "Magasin",
+     "ids": [
+      "M22-S01",
+      "M22-S03"
+     ]
+    },
+    {
+     "en": "Purchasing",
+     "fr": "Achats",
+     "ids": [
+      "M21-S01"
+     ]
+    },
+    {
+     "en": "Settings to approve",
+     "fr": "Paramètres à approuver",
+     "ids": [
+      "M29-S04",
+      "M29-S01"
+     ]
+    },
+    {
+     "en": "Prices and payers",
+     "fr": "Tarifs et assureurs",
+     "ids": [
+      "M19-S08"
+     ]
+    },
+    {
+     "en": "Document templates",
+     "fr": "Modèles de documents",
+     "ids": [
+      "M31-S03"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    },
+    {
+     "en": "Laboratory and imaging settings",
+     "fr": "Paramètres du laboratoire et de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire"
+      },
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-PHARMACYTECHNICIAN": {
+   "name": "Pharmacy technician",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Medication stock",
+     "fr": "Stock de médicaments",
+     "ids": [
+      "M13-S06",
+      "M13-S07"
+     ]
+    },
+    {
+     "en": "Dispensing queue",
+     "fr": "File de dispensation",
+     "ids": [
+      "M13-S01"
+     ]
+    },
+    {
+     "en": "Stores",
+     "fr": "Magasin",
+     "ids": [
+      "M22-S01",
+      "M22-S03"
+     ]
+    },
+    {
+     "en": "Purchasing",
+     "fr": "Achats",
+     "ids": [
+      "M21-S01"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-PRIVACYANDAUDITOFFICER": {
+   "name": "Privacy and audit officer",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Privacy & consent",
+     "fr": "Confidentialité et consentement",
+     "ids": [
+      "M32-S01",
+      "M32-S02",
+      "M32-S03",
+      "M32-S04",
+      "M32-S05"
+     ]
+    },
+    {
+     "en": "Family and carer access review",
+     "fr": "Revue des accès des proches et aidants",
+     "ids": [
+      "M18-S07"
+     ]
+    },
+    {
+     "en": "Preferences",
+     "fr": "Préférences",
+     "ids": [
+      "G-S06"
+     ]
+    },
+    {
+     "en": "Audit investigation",
+     "fr": "Investigation d’audit",
+     "ids": [
+      "M34-S01",
+      "M34-S02",
+      "M34-S03"
+     ]
+    },
+    {
+     "en": "Evidence & retention",
+     "fr": "Preuves et conservation",
+     "ids": [
+      "M34-S04",
+      "M34-S05"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-PROCUREMENTOFFICER": {
+   "name": "Procurement officer",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Procurement & suppliers",
+     "fr": "Achats et fournisseurs",
+     "ids": [
+      "M21-S01",
+      "M21-S02",
+      "M21-S03",
+      "M21-S04",
+      "M21-S05",
+      "M21-S06"
+     ]
+    },
+    {
+     "en": "Stores inventory",
+     "fr": "Stocks et magasin",
+     "ids": [
+      "M22-S01",
+      "M22-S02"
+     ]
+    },
+    {
+     "en": "Preferences",
+     "fr": "Préférences",
+     "ids": [
+      "G-S06"
+     ]
+    }
+   ]
+  },
+  "JOB-RADIOGRAPHER": {
+   "name": "Radiographer",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Requests & schedule",
+     "fr": "Demandes et planning",
+     "ids": [
+      "M12-S01",
+      "M12-S02",
+      "M12-S03"
+     ]
+    },
+    {
+     "en": "Acquisition & study access",
+     "fr": "Acquisition et accès aux études",
+     "ids": [
+      "M12-S04",
+      "M12-S05"
+     ]
+    },
+    {
+     "en": "Reporting & verification",
+     "fr": "Comptes rendus et vérification",
+     "ids": [
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Equipment",
+     "fr": "Équipements",
+     "ids": [
+      "M23-S01"
+     ]
+    },
+    {
+     "en": "Imaging settings",
+     "fr": "Paramètres de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-RADIOLOGIST": {
+   "name": "Radiologist",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Reporting worklist",
+     "fr": "Liste de lecture",
+     "ids": [
+      "M12-S01"
+     ]
+    },
+    {
+     "en": "Study viewer",
+     "fr": "Visionneuse d’examens",
+     "ids": [
+      "M12-S05"
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Comptes rendus",
+     "ids": [
+      "M12-S06",
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Clinical context",
+     "fr": "Contexte clinique",
+     "ids": [
+      "M04-S02",
+      "M05-S01"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Requests & schedule",
+     "fr": "Demandes et planning",
+     "ids": [
+      "M12-S02",
+      "M12-S03"
+     ]
+    },
+    {
+     "en": "Acquisition & study access",
+     "fr": "Acquisition et accès aux études",
+     "ids": [
+      "M12-S04"
+     ]
+    },
+    {
+     "en": "Equipment",
+     "fr": "Équipements",
+     "ids": [
+      "M23-S01"
+     ]
+    },
+    {
+     "en": "Imaging settings",
+     "fr": "Paramètres de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-RADIOLOGIST-2": {
+   "name": "Radiologist, department head",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Reporting worklist",
+     "fr": "Liste de lecture",
+     "ids": [
+      "M12-S01"
+     ]
+    },
+    {
+     "en": "Study viewer",
+     "fr": "Visionneuse d’examens",
+     "ids": [
+      "M12-S05"
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Comptes rendus",
+     "ids": [
+      "M12-S06",
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Clinical context",
+     "fr": "Contexte clinique",
+     "ids": [
+      "M04-S02",
+      "M05-S01"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Requests & schedule",
+     "fr": "Demandes et planning",
+     "ids": [
+      "M12-S02",
+      "M12-S03"
+     ]
+    },
+    {
+     "en": "Acquisition & study access",
+     "fr": "Acquisition et accès aux études",
+     "ids": [
+      "M12-S04"
+     ]
+    },
+    {
+     "en": "Equipment",
+     "fr": "Équipements",
+     "ids": [
+      "M23-S01"
+     ]
+    },
+    {
+     "en": "Imaging settings",
+     "fr": "Paramètres de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    },
+    {
+     "en": "Settings to approve",
+     "fr": "Paramètres à approuver",
+     "ids": [
+      "M29-S04",
+      "M29-S01"
+     ]
+    },
+    {
+     "en": "Prices and payers",
+     "fr": "Tarifs et assureurs",
+     "ids": [
+      "M19-S08"
+     ]
+    },
+    {
+     "en": "Document templates",
+     "fr": "Modèles de documents",
+     "ids": [
+      "M31-S03"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    },
+    {
+     "en": "Laboratory and imaging settings",
+     "fr": "Paramètres du laboratoire et de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-RECEPTIONIST": {
+   "name": "Receptionist",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Patient search",
+     "fr": "Recherche patient",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Registration",
+     "fr": "Enregistrement",
+     "ids": [
+      "M01-S02",
+      "M01-S04"
+     ]
+    },
+    {
+     "en": "Appointments",
+     "fr": "Rendez-vous",
+     "ids": [
+      "M02-S01",
+      "M02-S02",
+      "M02-S03",
+      "M02-S04"
+     ]
+    },
+    {
+     "en": "Check-in and arrivals",
+     "fr": "Accueil et arrivées",
+     "ids": [
+      "M03-S01",
+      "M04-S01"
+     ]
+    },
+    {
+     "en": "Identity review",
+     "fr": "Revue d’identité",
+     "ids": [
+      "M01-S05",
+      "M01-S06"
+     ]
+    },
+    {
+     "en": "Patient documents",
+     "fr": "Documents patient",
+     "ids": [
+      "M31-S04",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Appointments & scheduling",
+     "fr": "Rendez-vous et agenda",
+     "ids": [
+      "M02-S05"
+     ]
+    },
+    {
+     "en": "Admissions",
+     "fr": "Admissions",
+     "ids": [
+      "M04-S03"
+     ]
+    },
+    {
+     "en": "Beds and transfers",
+     "fr": "Lits et transferts",
+     "ids": [
+      "M04-S04",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Referrals & care transitions",
+     "fr": "Références et transferts",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S03",
+      "M16-S04",
+      "M16-S05"
+     ]
+    }
+   ]
+  },
+  "JOB-SPECIALISTDOCTOR": {
+   "name": "Specialist doctor",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Specialty episodes",
+     "fr": "Épisodes spécialisés",
+     "ids": [
+      "M17-S01",
+      "M17-S02",
+      "M17-S03",
+      "M17-S04"
+     ]
+    },
+    {
+     "en": "Specialty clinics",
+     "fr": "Consultations de spécialité",
+     "ids": [
+      "M17-P01-S01",
+      "M17-P02-S01",
+      "M17-P03-S01",
+      "M17-P04-S01",
+      "M17-P05-S01",
+      "M17-P06-S01",
+      "M17-P07-S01",
+      "M17-P08-S01"
+     ]
+    },
+    {
+     "en": "Consultations",
+     "fr": "Consultations",
+     "ids": [
+      "M04-S01",
+      "M04-S02",
+      "M04-S04",
+      "M05-S01",
+      "M05-S02",
+      "M05-S03",
+      "M05-S04",
+      "M05-S05"
+     ]
+    },
+    {
+     "en": "Investigations",
+     "fr": "Examens",
+     "ids": [
+      "M11-S02",
+      "M11-S08",
+      "M11-S09",
+      "M12-S02",
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Prescriptions",
+     "fr": "Ordonnances",
+     "ids": [
+      "M08-S01",
+      "M08-S02",
+      "M08-S03",
+      "M08-S04",
+      "M08-S05",
+      "M08-S06",
+      "M08-S07"
+     ]
+    },
+    {
+     "en": "Referrals",
+     "fr": "Orientations",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S03",
+      "M16-S04",
+      "M16-S05"
+     ]
+    },
+    {
+     "en": "Appointments and follow-ups",
+     "fr": "Rendez-vous et suivis",
+     "ids": [
+      "M02-S01",
+      "M02-S03"
+     ]
+    },
+    {
+     "en": "Clinical records",
+     "fr": "Dossiers cliniques",
+     "ids": [
+      "M01-S03",
+      "M06-S04",
+      "M07-S01",
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-SPECIALISTDOCTOR-2": {
+   "name": "Specialist doctor, department head",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Specialty episodes",
+     "fr": "Épisodes spécialisés",
+     "ids": [
+      "M17-S01",
+      "M17-S02",
+      "M17-S03",
+      "M17-S04"
+     ]
+    },
+    {
+     "en": "Specialty clinics",
+     "fr": "Consultations de spécialité",
+     "ids": [
+      "M17-P01-S01",
+      "M17-P02-S01",
+      "M17-P03-S01",
+      "M17-P04-S01",
+      "M17-P05-S01",
+      "M17-P06-S01",
+      "M17-P07-S01",
+      "M17-P08-S01"
+     ]
+    },
+    {
+     "en": "Consultations",
+     "fr": "Consultations",
+     "ids": [
+      "M04-S01",
+      "M04-S02",
+      "M04-S04",
+      "M05-S01",
+      "M05-S02",
+      "M05-S03",
+      "M05-S04",
+      "M05-S05"
+     ]
+    },
+    {
+     "en": "Investigations",
+     "fr": "Examens",
+     "ids": [
+      "M11-S02",
+      "M11-S08",
+      "M11-S09",
+      "M12-S02",
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Prescriptions",
+     "fr": "Ordonnances",
+     "ids": [
+      "M08-S01",
+      "M08-S02",
+      "M08-S03",
+      "M08-S04",
+      "M08-S05",
+      "M08-S06",
+      "M08-S07"
+     ]
+    },
+    {
+     "en": "Referrals",
+     "fr": "Orientations",
+     "ids": [
+      "M16-S01",
+      "M16-S02",
+      "M16-S03",
+      "M16-S04",
+      "M16-S05"
+     ]
+    },
+    {
+     "en": "Appointments and follow-ups",
+     "fr": "Rendez-vous et suivis",
+     "ids": [
+      "M02-S01",
+      "M02-S03"
+     ]
+    },
+    {
+     "en": "Clinical records",
+     "fr": "Dossiers cliniques",
+     "ids": [
+      "M01-S03",
+      "M06-S04",
+      "M07-S01",
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Settings to approve",
+     "fr": "Paramètres à approuver",
+     "ids": [
+      "M29-S04",
+      "M29-S01"
+     ]
+    },
+    {
+     "en": "Prices and payers",
+     "fr": "Tarifs et assureurs",
+     "ids": [
+      "M19-S08"
+     ]
+    },
+    {
+     "en": "Document templates",
+     "fr": "Modèles de documents",
+     "ids": [
+      "M31-S03"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    },
+    {
+     "en": "Laboratory and imaging settings",
+     "fr": "Paramètres du laboratoire et de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire"
+      },
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-STATISTICIAN": {
+   "name": "Statistician",
+   "groups": [
+    {
+     "en": "Dashboard",
+     "fr": "Tableau de bord",
+     "ids": [
+      "M28-S21"
+     ]
+    },
+    {
+     "en": "Reporting areas",
+     "fr": "Domaines de rapport",
+     "ids": [
+      "M28-S22"
+     ]
+    },
+    {
+     "en": "Data requiring attention",
+     "fr": "Données à vérifier",
+     "ids": [
+      "M28-S23"
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "ids": [
+      "M28-S24",
+      "M28-S25",
+      "M28-S27"
+     ]
+    },
+    {
+     "en": "Indicators and exports",
+     "fr": "Indicateurs et exports",
+     "ids": [
+      "M28-S01",
+      "M28-S02",
+      "M28-S03",
+      "M28-S04",
+      "M28-S05"
+     ]
+    },
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Exchange",
+     "fr": "Échange",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/connection",
+       "en": "OHN connection",
+       "fr": "Connexion OHN"
+      },
+      {
+       "href": "/workforce/programmes/exchange/policy",
+       "en": "Sharing policy",
+       "fr": "Politique de partage"
+      },
+      {
+       "href": "/workforce/programmes/exchange/mapping",
+       "en": "Code mappings",
+       "fr": "Correspondances de codes"
+      }
+     ]
+    },
+    {
+     "en": "Messages",
+     "fr": "Messages",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/outbox",
+       "en": "Outgoing messages",
+       "fr": "Messages sortants"
+      },
+      {
+       "href": "/workforce/programmes/exchange/inbox",
+       "en": "OHN feedback",
+       "fr": "Retours d’OHN"
+      },
+      {
+       "href": "/workforce/programmes/exchange/exceptions",
+       "en": "Exchange errors",
+       "fr": "Erreurs d’échange"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochement",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/reconciliation",
+       "en": "Reconciliation and reporting routes",
+       "fr": "Rapprochement et circuits de rapport"
+      },
+      {
+       "href": "/workforce/programmes/exchange/identity",
+       "en": "Patient identity links",
+       "fr": "Liens d’identité des patients"
+      }
+     ]
+    },
+    {
+     "en": "Coverage desk",
+     "fr": "Guichet de couverture",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/universal-health-coverage/dashboard",
+       "en": "Facility coverage dashboard",
+       "fr": "Tableau de bord de la couverture"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/beneficiary-search",
+       "en": "Health ID and coverage lookup",
+       "fr": "Recherche d’identifiant de santé et de couverture"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/eligibility",
+       "en": "Service-date coverage check",
+       "fr": "Vérification de la couverture à la date du service"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/enrolment",
+       "en": "Assisted enrolment and evidence",
+       "fr": "Adhésion assistée et pièces"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/preauthorization",
+       "en": "Pre-authorisation",
+       "fr": "Accord préalable"
+      },
+      {
+       "href": "/workforce/programmes/universal-health-coverage/reports",
+       "en": "Coverage report",
+       "fr": "Rapport de couverture"
+      }
+     ]
+    },
+    {
+     "en": "Coverage and payer records",
+     "fr": "Couverture et payeurs",
+     "ids": [
+      "M20-S01"
+     ]
+    },
+    {
+     "en": "Patient identity",
+     "fr": "Identité patient",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Billing reference",
+     "fr": "Facturation",
+     "ids": [
+      "M19-S01"
+     ]
+    },
+    {
+     "en": "Disease surveillance",
+     "fr": "Surveillance des maladies",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/surveillance/signals",
+       "en": "Case signals",
+       "fr": "Signaux de cas"
+      },
+      {
+       "href": "/workforce/programmes/surveillance/notification",
+       "en": "Case notification",
+       "fr": "Notification des cas"
+      },
+      {
+       "href": "/workforce/programmes/surveillance/line-list",
+       "en": "Case list and correction",
+       "fr": "Liste des cas et correction"
+      },
+      {
+       "href": "/workforce/programmes/surveillance/zero-report",
+       "en": "Routine and zero reports",
+       "fr": "Rapports courants et rapports zéro"
+      }
+     ]
+    },
+    {
+     "en": "Institutional exceptions",
+     "fr": "Exceptions de l'établissement",
+     "ids": [
+      "M29-S04",
+      "M24-S03",
+      "M23-S03"
+     ]
+    }
+   ]
+  },
+  "JOB-STOREKEEPER": {
+   "name": "Storekeeper",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Stores & inventory",
+     "fr": "Stocks et magasin",
+     "ids": [
+      "M22-S01",
+      "M22-S02",
+      "M22-S03",
+      "M22-S04",
+      "M22-S05"
+     ]
+    },
+    {
+     "en": "Purchasing links",
+     "fr": "Liens achats",
+     "ids": [
+      "M21-S05"
+     ]
+    },
+    {
+     "en": "Preferences",
+     "fr": "Préférences",
+     "ids": [
+      "G-S06"
+     ]
+    }
+   ]
+  },
+  "JOB-SURGEON": {
+   "name": "Surgeon",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "Theatre schedule",
+     "fr": "Planning du bloc",
+     "ids": [
+      "M14-S01",
+      "M14-S02"
+     ]
+    },
+    {
+     "en": "Preoperative review",
+     "fr": "Revue préopératoire",
+     "ids": [
+      "M14-S03"
+     ]
+    },
+    {
+     "en": "Operative record",
+     "fr": "Dossier peropératoire",
+     "ids": [
+      "M14-S05"
+     ]
+    },
+    {
+     "en": "Recovery and transfer",
+     "fr": "Réveil et transfert",
+     "ids": [
+      "M14-S06",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Clinical chart",
+     "fr": "Dossier clinique",
+     "ids": [
+      "M05-S01",
+      "M05-S02",
+      "M05-S04",
+      "M04-S02",
+      "M04-S04"
+     ]
+    },
+    {
+     "en": "Documents",
+     "fr": "Documents",
+     "ids": [
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    }
+   ]
+  },
+  "JOB-SURGEON-2": {
+   "name": "Surgeon, department head",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "Theatre schedule",
+     "fr": "Planning du bloc",
+     "ids": [
+      "M14-S01",
+      "M14-S02"
+     ]
+    },
+    {
+     "en": "Preoperative review",
+     "fr": "Revue préopératoire",
+     "ids": [
+      "M14-S03"
+     ]
+    },
+    {
+     "en": "Operative record",
+     "fr": "Dossier peropératoire",
+     "ids": [
+      "M14-S05"
+     ]
+    },
+    {
+     "en": "Recovery and transfer",
+     "fr": "Réveil et transfert",
+     "ids": [
+      "M14-S06",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Clinical chart",
+     "fr": "Dossier clinique",
+     "ids": [
+      "M05-S01",
+      "M05-S02",
+      "M05-S04",
+      "M04-S02",
+      "M04-S04"
+     ]
+    },
+    {
+     "en": "Documents",
+     "fr": "Documents",
+     "ids": [
+      "M31-S04",
+      "M31-S05",
+      "M31-S06"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Settings to approve",
+     "fr": "Paramètres à approuver",
+     "ids": [
+      "M29-S04",
+      "M29-S01"
+     ]
+    },
+    {
+     "en": "Prices and payers",
+     "fr": "Tarifs et assureurs",
+     "ids": [
+      "M19-S08"
+     ]
+    },
+    {
+     "en": "Document templates",
+     "fr": "Modèles de documents",
+     "ids": [
+      "M31-S03"
+     ]
+    },
+    {
+     "en": "Laboratory and imaging settings",
+     "fr": "Paramètres du laboratoire et de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire"
+      },
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-THEATRENURSE": {
+   "name": "Theatre nurse",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Theatre schedule",
+     "fr": "Programme opératoire",
+     "ids": [
+      "M14-S01"
+     ]
+    },
+    {
+     "en": "Checklist and readiness",
+     "fr": "Check-list et préparation",
+     "ids": [
+      "M14-S03"
+     ]
+    },
+    {
+     "en": "Intraoperative record",
+     "fr": "Dossier peropératoire",
+     "ids": [
+      "M14-S05"
+     ]
+    },
+    {
+     "en": "Recovery and handover",
+     "fr": "Réveil et transmission",
+     "ids": [
+      "M14-S06"
+     ]
+    },
+    {
+     "en": "Care tasks",
+     "fr": "Soins",
+     "ids": [
+      "M10-S03"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Theatre configuration",
+     "fr": "Configuration du bloc opératoire",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-TRANSPORTOFFICER": {
+   "name": "Transport officer",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Transport & dispatch",
+     "fr": "Transport et régulation",
+     "ids": [
+      "M25-S01",
+      "M25-S02",
+      "M25-S03",
+      "M25-S04",
+      "M25-S05"
+     ]
+    },
+    {
+     "en": "Fleet & vehicles",
+     "fr": "Véhicules et maintenance",
+     "ids": [
+      "M23-S01"
+     ]
+    },
+    {
+     "en": "Preferences",
+     "fr": "Préférences",
+     "ids": [
+      "G-S06"
+     ]
+    }
+   ]
+  },
+  "JOB-TRIAGENURSE": {
+   "name": "Triage nurse",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "Triage queue & arrivals",
+     "fr": "File de triage et arrivées",
+     "ids": [
+      "M03-S01",
+      "M03-S02"
+     ]
+    },
+    {
+     "en": "Triage assessment & handover",
+     "fr": "Évaluation de triage et transfert",
+     "ids": [
+      "M03-S03",
+      "M03-S04",
+      "M03-S05",
+      "M06-S01"
+     ]
+    },
+    {
+     "en": "Patient identity",
+     "fr": "Identité patient",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    }
+   ]
+  },
+  "JOB-WARDMANAGER": {
+   "name": "Ward manager",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ],
+     "links": [
+      {
+       "href": "/workforce/hospital-areas",
+       "en": "Hospital areas",
+       "fr": "Services de l'hôpital"
+      }
+     ]
+    },
+    {
+     "en": "Ward board",
+     "fr": "Tableau du service",
+     "ids": [
+      "M04-S03",
+      "M04-S04",
+      "M04-S05",
+      "M10-S01"
+     ],
+     "links": [
+      {
+       "href": "/workforce/ward-manager?view=my-patients",
+       "en": "My patients",
+       "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/ward-manager?view=patients",
+       "en": "Patients",
+       "fr": "Patients"
+      }
+     ]
+    },
+    {
+     "en": "Task coverage",
+     "fr": "Couverture des soins",
+     "ids": [
+      "M10-S02",
+      "M10-S03",
+      "M10-S05"
+     ]
+    },
+    {
+     "en": "Shift handover",
+     "fr": "Transmission",
+     "ids": [
+      "M10-S04"
+     ]
+    },
+    {
+     "en": "Staff coverage",
+     "fr": "Couverture du personnel",
+     "ids": [
+      "M24-S03",
+      "M24-S04"
+     ]
+    },
+    {
+     "en": "My workday, preferences and help",
+     "fr": "Ma journée, préférences et aide",
+     "ids": [
+      "G-S06",
+      "G-S11"
+     ]
+    },
+    {
+     "en": "Admissions",
+     "fr": "Admissions",
+     "ids": [
+      "M04-S01"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    },
+    {
+     "en": "Record merges to decide",
+     "fr": "Fusions de dossiers à décider",
+     "ids": [
+      "M01-S05",
+      "M01-S06"
+     ]
+    },
+    {
+     "en": "My patients",
+     "fr": "Mes patients",
+     "ids": [
+      "M04-S02",
+      "M14-S06"
+     ],
+     "links": [
+      {
+       "href": "/workforce/nurse?view=my-patients",
+       "en": "My patients",
+       "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/nurse?view=patients",
+       "en": "Patients",
+       "fr": "Patients"
+      }
+     ]
+    },
+    {
+     "en": "Care tasks",
+     "fr": "Tâches de soins",
+     "ids": [
+      "M11-S03"
+     ]
+    },
+    {
+     "en": "Medication administration",
+     "fr": "Administration des médicaments",
+     "ids": [
+      "M09-S01",
+      "M09-S02",
+      "M09-S03",
+      "M09-S04",
+      "M09-S05"
+     ]
+    },
+    {
+     "en": "Vitals",
+     "fr": "Constantes",
+     "ids": [
+      "M06-S01",
+      "M06-S04",
+      "M06-S05"
+     ]
+    },
+    {
+     "en": "Clinical reference",
+     "fr": "Références cliniques",
+     "ids": [
+      "M07-S01",
+      "M08-S05",
+      "M11-S08",
+      "M37-S01",
+      "M11-S09",
+      "M12-S01"
+     ]
+    },
+    {
+     "en": "Transfusion",
+     "fr": "Transfusion",
+     "ids": [
+      "M15-S05",
+      "M15-S06"
+     ]
+    }
+   ]
+  }
+ },
+ "personas": {
+  "jobaccessadministrator": "JOB-ACCESSADMINISTRATOR",
+  "jobaccessadministrator2": "JOB-ACCESSADMINISTRATOR",
+  "jobanaesthetist": "JOB-ANAESTHETIST",
+  "jobanaesthetist2": "JOB-ANAESTHETIST",
+  "jobbillingandinsuranceofficer": "JOB-BILLINGANDINSURANCEOFFICER",
+  "jobbillingandinsuranceofficer2": "JOB-BILLINGANDINSURANCEOFFICER",
+  "jobbiomedicalandfacilitiestechnician": "JOB-BIOMEDICALANDFACILITIESTECHNICIAN",
+  "jobbiomedicalandfacilitiestechnician2": "JOB-BIOMEDICALANDFACILITIESTECHNICIAN",
+  "jobbloodbankscientist": "JOB-BLOODBANKSCIENTIST",
+  "jobbloodbankscientist2": "JOB-BLOODBANKSCIENTIST",
+  "jobcashier": "JOB-CASHIER",
+  "jobcashier2": "JOB-CASHIER",
+  "jobdietitian": "JOB-DIETITIAN",
+  "jobdietitian2": "JOB-DIETITIAN",
+  "jobdoctor": "JOB-DOCTOR",
+  "jobdoctor2": "JOB-DOCTOR-2",
+  "jobdriverambulancecrew": "JOB-DRIVERAMBULANCECREW",
+  "jobdriverambulancecrew2": "JOB-DRIVERAMBULANCECREW",
+  "jobfinancemanager": "JOB-FINANCEMANAGER",
+  "jobfinancemanager2": "JOB-FINANCEMANAGER",
+  "jobgateattendant": "JOB-GATEATTENDANT",
+  "jobgateattendant2": "JOB-GATEATTENDANT",
+  "jobhrofficer": "JOB-HROFFICER",
+  "jobhrofficer2": "JOB-HROFFICER",
+  "jobhospitaldirector": "JOB-HOSPITALDIRECTOR",
+  "jobhospitaldirector2": "JOB-HOSPITALDIRECTOR",
+  "jobitadministrator": "JOB-ITADMINISTRATOR",
+  "jobitadministrator2": "JOB-ITADMINISTRATOR",
+  "jobkitchenstaff": "JOB-KITCHENSTAFF",
+  "jobkitchenstaff2": "JOB-KITCHENSTAFF",
+  "joblaboratorymanager": "JOB-LABORATORYMANAGER",
+  "joblaboratorymanager2": "JOB-LABORATORYMANAGER",
+  "joblaboratoryscientist": "JOB-LABORATORYSCIENTIST",
+  "joblaboratoryscientist2": "JOB-LABORATORYSCIENTIST",
+  "jobmedicaldirector": "JOB-MEDICALDIRECTOR",
+  "jobmedicaldirector2": "JOB-MEDICALDIRECTOR",
+  "jobmedicalrecordsofficer": "JOB-MEDICALRECORDSOFFICER",
+  "jobmedicalrecordsofficer2": "JOB-MEDICALRECORDSOFFICER",
+  "jobmortuaryattendant": "JOB-MORTUARYATTENDANT",
+  "jobmortuaryattendant2": "JOB-MORTUARYATTENDANT",
+  "jobnurse": "JOB-NURSE",
+  "jobnurse2": "JOB-NURSE-2",
+  "jobpayrollofficer": "JOB-PAYROLLOFFICER",
+  "jobpayrollofficer2": "JOB-PAYROLLOFFICER",
+  "jobpharmacist": "JOB-PHARMACIST",
+  "jobpharmacist2": "JOB-PHARMACIST-2",
+  "jobpharmacytechnician": "JOB-PHARMACYTECHNICIAN",
+  "jobpharmacytechnician2": "JOB-PHARMACYTECHNICIAN",
+  "jobprivacyandauditofficer": "JOB-PRIVACYANDAUDITOFFICER",
+  "jobprivacyandauditofficer2": "JOB-PRIVACYANDAUDITOFFICER",
+  "jobprocurementofficer": "JOB-PROCUREMENTOFFICER",
+  "jobprocurementofficer2": "JOB-PROCUREMENTOFFICER",
+  "jobradiographer": "JOB-RADIOGRAPHER",
+  "jobradiographer2": "JOB-RADIOGRAPHER",
+  "jobradiologist": "JOB-RADIOLOGIST",
+  "jobradiologist2": "JOB-RADIOLOGIST-2",
+  "jobreceptionist": "JOB-RECEPTIONIST",
+  "jobreceptionist2": "JOB-RECEPTIONIST",
+  "jobspecialistdoctor": "JOB-SPECIALISTDOCTOR",
+  "jobspecialistdoctor2": "JOB-SPECIALISTDOCTOR-2",
+  "jobstatistician": "JOB-STATISTICIAN",
+  "jobstatistician2": "JOB-STATISTICIAN",
+  "jobstorekeeper": "JOB-STOREKEEPER",
+  "jobstorekeeper2": "JOB-STOREKEEPER",
+  "jobsurgeon": "JOB-SURGEON",
+  "jobsurgeon2": "JOB-SURGEON-2",
+  "jobtheatrenurse": "JOB-THEATRENURSE",
+  "jobtheatrenurse2": "JOB-THEATRENURSE",
+  "jobtransportofficer": "JOB-TRANSPORTOFFICER",
+  "jobtransportofficer2": "JOB-TRANSPORTOFFICER",
+  "jobtriagenurse": "JOB-TRIAGENURSE",
+  "jobtriagenurse2": "JOB-TRIAGENURSE",
+  "jobwardmanager": "JOB-WARDMANAGER",
+  "jobwardmanager2": "JOB-WARDMANAGER"
+ },
+ "homes": {
+  "JOB-ACCESSADMINISTRATOR": "M33",
+  "JOB-ANAESTHETIST": "M14",
+  "JOB-BILLINGANDINSURANCEOFFICER": "M19",
+  "JOB-BIOMEDICALANDFACILITIESTECHNICIAN": "M23",
+  "JOB-BLOODBANKSCIENTIST": "M15",
+  "JOB-CASHIER": "M19",
+  "JOB-DIETITIAN": "M26",
+  "JOB-DOCTOR": "M05",
+  "JOB-DOCTOR-2": "M05",
+  "JOB-DRIVERAMBULANCECREW": "M25",
+  "JOB-FINANCEMANAGER": "M19",
+  "JOB-GATEATTENDANT": "M24",
+  "JOB-HROFFICER": "M24",
+  "JOB-HOSPITALDIRECTOR": "management",
+  "JOB-ITADMINISTRATOR": "M40",
+  "JOB-KITCHENSTAFF": "M26",
+  "JOB-LABORATORYMANAGER": "M11",
+  "JOB-LABORATORYSCIENTIST": "M11",
+  "JOB-MEDICALDIRECTOR": "M30",
+  "JOB-MEDICALRECORDSOFFICER": "M01",
+  "JOB-MORTUARYATTENDANT": "M27",
+  "JOB-NURSE": "M10",
+  "JOB-NURSE-2": "M10",
+  "JOB-PAYROLLOFFICER": "M24",
+  "JOB-PHARMACIST": "M13",
+  "JOB-PHARMACIST-2": "M13",
+  "JOB-PHARMACYTECHNICIAN": "M13",
+  "JOB-PRIVACYANDAUDITOFFICER": "M32",
+  "JOB-PROCUREMENTOFFICER": "M21",
+  "JOB-RADIOGRAPHER": "M12",
+  "JOB-RADIOLOGIST": "M12",
+  "JOB-RADIOLOGIST-2": "M12",
+  "JOB-RECEPTIONIST": "M01",
+  "JOB-SPECIALISTDOCTOR": "M17",
+  "JOB-SPECIALISTDOCTOR-2": "M17",
+  "JOB-STATISTICIAN": "M28",
+  "JOB-STOREKEEPER": "M22",
+  "JOB-SURGEON": "M14",
+  "JOB-SURGEON-2": "M14",
+  "JOB-THEATRENURSE": "M14",
+  "JOB-TRANSPORTOFFICER": "M25",
+  "JOB-TRIAGENURSE": "M03",
+  "JOB-WARDMANAGER": "M04"
+ },
+ "like": {
+  "JOB-ACCESSADMINISTRATOR": "R43",
+  "JOB-ANAESTHETIST": "R21",
+  "JOB-BILLINGANDINSURANCEOFFICER": "R26",
+  "JOB-BIOMEDICALANDFACILITIESTECHNICIAN": "R30",
+  "JOB-BLOODBANKSCIENTIST": "R23",
+  "JOB-CASHIER": "R25",
+  "JOB-DIETITIAN": "R34",
+  "JOB-DOCTOR": "R01",
+  "JOB-DOCTOR-2": "R01",
+  "JOB-DRIVERAMBULANCECREW": "R49",
+  "JOB-FINANCEMANAGER": "R26",
+  "JOB-GATEATTENDANT": "R50",
+  "JOB-HROFFICER": "R31",
+  "JOB-HOSPITALDIRECTOR": "R38",
+  "JOB-ITADMINISTRATOR": "R47",
+  "JOB-KITCHENSTAFF": "R35",
+  "JOB-LABORATORYMANAGER": "R15",
+  "JOB-LABORATORYSCIENTIST": "R15",
+  "JOB-MEDICALDIRECTOR": "R40",
+  "JOB-MEDICALRECORDSOFFICER": "R08",
+  "JOB-MORTUARYATTENDANT": "R36",
+  "JOB-NURSE": "R06",
+  "JOB-NURSE-2": "R06",
+  "JOB-PAYROLLOFFICER": "R32",
+  "JOB-PHARMACIST": "R11",
+  "JOB-PHARMACIST-2": "R11",
+  "JOB-PHARMACYTECHNICIAN": "R12",
+  "JOB-PRIVACYANDAUDITOFFICER": "R41",
+  "JOB-PROCUREMENTOFFICER": "R28",
+  "JOB-RADIOGRAPHER": "R18",
+  "JOB-RADIOLOGIST": "R19",
+  "JOB-RADIOLOGIST-2": "R19",
+  "JOB-RECEPTIONIST": "R08",
+  "JOB-SPECIALISTDOCTOR": "R02",
+  "JOB-SPECIALISTDOCTOR-2": "R02",
+  "JOB-STATISTICIAN": "R38S",
+  "JOB-STOREKEEPER": "R29",
+  "JOB-SURGEON": "R20",
+  "JOB-SURGEON-2": "R20",
+  "JOB-THEATRENURSE": "R22",
+  "JOB-TRANSPORTOFFICER": "R33",
+  "JOB-TRIAGENURSE": "R05",
+  "JOB-WARDMANAGER": "R07"
+ }
+}

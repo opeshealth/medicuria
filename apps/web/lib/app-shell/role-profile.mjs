@@ -9,7 +9,7 @@
  *  3. medicuria_persona claim: the synthetic issuer's persona key, mapped by role-nav "personas".
  *  4. The permissions the services granted this session, matched against role-nav "rules" (first rule whose conditions all hold).
  */
-import roleNav from "./role-nav.json" with {type:"json"};
+import roleNav from "./role-nav.mjs";
 
 const PROFILES=roleNav.roles;
 const isProfile=value=>typeof value==="string"&&Object.hasOwn(PROFILES,value);

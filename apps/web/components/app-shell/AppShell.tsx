@@ -4,7 +4,7 @@ import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
-import roleNav from "../../lib/app-shell/role-nav.json";
+import roleNav from "../../lib/app-shell/role-nav.mjs";
 import {homePath as roleHomePath,homeArea,roleHomes,ROLE_HINT_COOKIE,roleHintValue} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
