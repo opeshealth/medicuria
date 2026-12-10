@@ -354,7 +354,7 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
         {key:"arrival",label:t.arrival,render:r=><time dateTime={r.arrivedAt}>{clockOnly(r.arrivedAt)}</time>},
         {key:"wait",label:t.wait,numeric:true,render:r=><WaitCell arrivedAt={r.arrivedAt} now={now} lang={lang}/>},
         {key:"stage",label:t.stage,render:r=>t["stage_"+r.stage]??r.stage},
-        {key:"status",label:t.status,render:r=><span className={styles.pill}><StatusPill r={r} t={t}/></span>},
+        {key:"status",label:t.status,render:r=><span className={styles.pillWrap}><StatusPill r={r} t={t}/></span>},
         {key:"go",label:fr?"Orientation":"Handoff",render:r=>renderRowActions(r)},
        ]}/>
      {hasRows(loaded.queue)&&loaded.queue!.more&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
