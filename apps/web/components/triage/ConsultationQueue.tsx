@@ -5,7 +5,7 @@ import {clinicalWorkspaceSessionBoundary,CLINICAL_WORKSPACE_ROUTE,handoffQueueWo
 import {QueueTriageRecord} from "./QueueTriageRecord";
 import {DetailPanel} from "../ui/DetailPanel";
 import {queueRowFacts} from "../../lib/consultation/patient-summary.mjs";
-import {Check,CircleAlert,ClipboardList,Clock,CreditCard,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,UserX,X} from "lucide-react";
+import {Check,CircleAlert,ClipboardList,CreditCard,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,UserX,X} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -129,15 +129,15 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
    <ol className={q.list}>{filtered.map(e=>{const minutes=Math.max(0,Math.floor((now-Date.parse(e.queuedAt))/60000));
     return <li key={e.entryId} className={q.item} data-emergency={e.emergency||undefined}>
      <div className={q.who}>
-      <Link href={CLINICAL_WORKSPACE_ROUTE} className={q.patientLink} prefetch={false} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><strong>{patientLabel(who[e.patientId],lang)}</strong></Link>
-      {(()=>{const meta=[queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn,t[e.source],showTime(e.queuedAt)].filter(Boolean).join(" · ");return <span className={q.meta} title={meta}>{meta}</span>;})()}</div>
-      <span className={q.chips}>
+      <span className={q.lead}>
+       <Link href={CLINICAL_WORKSPACE_ROUTE} className={q.patientLink} prefetch={false} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><strong>{patientLabel(who[e.patientId],lang)}</strong></Link>
        {e.emergency&&<span className={q.chip} data-tone="danger"><Siren aria-hidden="true"/>{t.emergency}</span>}
-       <span className={q.chip} data-tone={e.emergency?"danger":"neutral"}>{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??(e.priorityCode?t.ranked:t.unranked)}</span>
-       <span className={q.chip} data-tone={e.state==="IN_CONSULTATION"?"success":e.state==="CALLED"?"info":"neutral"}>{t[e.state]}</span>
-       <span className={q.chip} data-tone="wait"><Clock aria-hidden="true"/>{minutes} {t.waiting}</span>
+       {(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr)&&<span className={q.chip} data-tone={e.emergency?"danger":"neutral"}>{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??t.ranked}</span>}
        {e.paymentState&&!CLEARED.includes(e.paymentState)&&<span className={q.chip} data-tone="warning"><CreditCard aria-hidden="true"/>{t.unpaid}</span>}
       </span>
+      {(()=>{const meta=[t[e.state],minutes+" "+t.waiting,!(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr)&&t.unranked,queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn,t[e.source],showTime(e.queuedAt)].filter(Boolean).join(" · ");
+       return <span className={q.meta} title={meta} data-state={e.state}>{meta}</span>;})()}
+     </div>
      {removing===e.entryId?<form className={q.remove} noValidate onSubmit={ev=>{ev.preventDefault();if(reason.trim())void act(e,"REMOVE",reason.trim());}}>
        <label className={styles.field}>{t.reason}<input value={reason} maxLength={200} onChange={ev=>setReason(ev.target.value)} autoComplete="off"/></label>
        <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!reason.trim()}><Check aria-hidden="true"/>{t.confirm}</button>
