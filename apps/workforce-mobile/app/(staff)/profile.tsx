@@ -8,7 +8,7 @@ import { TextSize, useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
 import { API_URL } from '../../src/api/client';
 import { getMe, getSecurity, getStaffProfile, Me, Security } from '../../src/g9/api';
-import { checkInWork, checkOutWork, getMyAttendance, type AttendanceToday } from '../../src/g8/adminApi';
+import { getMyAttendance, type AttendanceToday } from '../../src/g8/adminApi';
 import { setLockMinutes as shellSetLockMinutes, signOut as shellSignOut } from '../../src/shell';
 import { getLockMinutes, LOCK_CHOICES, setLockMinutes } from '../../src/g9/prefs';
 import { getLockPin } from '../../src/security/pin';
@@ -45,12 +45,9 @@ export default function StaffProfile() {
     getMyAttendance().then(setAttendance).catch(() => setAttendance(null));
   }, []);
 
-  async function toggleClock() {
-    try {
-      const next = attendance?.checked_in ? await checkOutWork() : await checkInWork();
-      setAttendance(next);
-      announce(next.checked_in && !next.checked_out_at ? t.clockInOut.on : t.clockInOut.off);
-    } catch { /* offline clock: retried next tap */ }
+  /** Medicuria records attendance at the gate: the row opens the gate attendance scan (poster or badge), which writes through HR. */
+  function toggleClock() {
+    router.push('/(staff)/gate-attendance' as never);
   }
 
   function announce(msg: string) { AccessibilityInfo.announceForAccessibility(`${t.saved}: ${msg}`); }

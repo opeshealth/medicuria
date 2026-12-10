@@ -2,13 +2,15 @@
  * Medicuria staff sign-in: authorization code + PKCE in the system browser (Medicuria's own sign-in page: staff ID with password or PIN),
  * then RFC 8693 exchange of the session for a token whose only audience is the mobile gateway. Uses the shared packages/mobile-runtime OIDC code.
  * The app keeps only the gateway token; it never sees a password or holds a clinical service token.
+ * When the M38 offline service is configured, the same session is also exchanged for the offline audience (the offline service accepts
+ * nothing else). A persona without offline entitlement simply gets no offline token; sign-in still succeeds.
  */
 import { authorizeUrl, createPkce, discover, exchangeFor, parseCallback, readClaims, redeemCode, type HttpLike } from '../../../../packages/mobile-runtime/src/oidc.ts';
-import { configError, MEDICURIA, REDIRECT_URI } from './config';
+import { configError, MEDICURIA, OFFLINE, REDIRECT_URI } from './config';
 
 export type Browser = (url: string, redirect: string) => Promise<{ type: string; url?: string }>;
 export type SignInDeps = { http: HttpLike; browser: Browser; randomBytes(n: number): Uint8Array; sha256(d: Uint8Array): Promise<ArrayBuffer | Uint8Array>; now(): number };
-export type SignedIn = { token: string; sub: string; expiresAt: number };
+export type SignedIn = { token: string; sub: string; expiresAt: number; offlineToken: string | null };
 export class SignInError extends Error { constructor(public code: string) { super(code); this.name = 'SignInError'; } }
 
 export async function medicuriaSignIn(deps: SignInDeps, loginHint?: string, c = MEDICURIA): Promise<SignedIn> {
@@ -30,5 +32,12 @@ export async function medicuriaSignIn(deps: SignInDeps, loginHint?: string, c = 
   if (!gateway.ok) throw new SignInError(gateway.code === 'invalid_target' ? 'no_mobile_access' : gateway.code);
   const claims = readClaims(gateway.value, c.issuer, c.gatewayAudience, deps.now());
   if (!claims.ok) throw new SignInError(claims.code);
-  return { token: gateway.value, sub: claims.value.sub, expiresAt: claims.value.exp };
+  let offlineToken: string | null = null;
+  if (OFFLINE) {
+    const off = await exchangeFor(deps.http, found.value, oidc, session.value, OFFLINE.audience);
+    const offClaims = off.ok ? readClaims(off.value, c.issuer, OFFLINE.audience, deps.now()) : null;
+    // Same person only: an offline token for another subject is never kept.
+    if (off.ok && offClaims?.ok && offClaims.value.sub === claims.value.sub) offlineToken = off.value;
+  }
+  return { token: gateway.value, sub: claims.value.sub, expiresAt: claims.value.exp, offlineToken };
 }

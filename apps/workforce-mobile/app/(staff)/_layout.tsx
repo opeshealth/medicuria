@@ -54,6 +54,9 @@ const TITLES: Record<string, [string, string]> = {
   'admin-setup': ['Facility setup', 'Configuration'],
   'admin-patients': ['Duplicate records', 'Dossiers en double'],
   'staff-id-verify': ['Verify a Staff ID', 'Vérifier un ID du personnel'],
+  'gate-attendance': ['Gate attendance', 'Pointage'],
+  'offline-sync': ['Offline sync', 'Synchro hors ligne'],
+  'registration-preview': ['Patient registration', 'Enregistrement du patient'],
 };
 
 export default function StaffLayout() {

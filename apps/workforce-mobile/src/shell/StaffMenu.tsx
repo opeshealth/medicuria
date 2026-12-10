@@ -15,14 +15,14 @@ import { setLocked } from './IdleLock';
  * then Shift and notifications beside it (both one tap away from any console).
  */
 /** Sidebar icon per menu key (DrawerMenu design: iconed rows, grouped). */
-const COMMON_COUNT = 5; // reports, alerts, shifts, about, profile
+const COMMON_COUNT = 8; // verify-id, alerts, shifts, attendance, offline, registration, about, profile
 const MENU_ICONS: Record<string, IconName> = {
   queue: 'stethoscope', antenatal: 'heart', wards: 'bed', 'ward-patients': 'users',
   triage: 'pulse', 'walk-in': 'plus', rooms: 'grid', lab: 'flask', imaging: 'scan', echo: 'scan',
   pharmacy: 'pill', 'pharmacy-stock': 'drop', cashier: 'cash', 'cashier-claims': 'card',
   gate: 'door', visitors: 'users', admin: 'dashboard', 'admin-staff': 'users',
   'admin-questionnaires': 'list', 'admin-reports': 'book', timetable: 'clock',
-  reports: 'star', 'verify-id': 'profile', alerts: 'bell', shifts: 'calendar', about: 'info', profile: 'profile',
+  reports: 'star', 'verify-id': 'profile', attendance: 'checkIn', 'badge-scan': 'scan', offline: 'refresh', registration: 'edit', alerts: 'bell', shifts: 'calendar', about: 'info', profile: 'profile',
 };
 
 export function StaffMenuButton() {

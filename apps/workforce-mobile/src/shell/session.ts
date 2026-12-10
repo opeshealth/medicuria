@@ -3,6 +3,8 @@ import { setToken } from '../api/client';
 import { readKey, writeKey } from './storage';
 import { clearLockPin } from '../security/pin';
 import { unregisterPush } from '../push/register';
+import { offline } from '../offline/runtime';
+import { clearAllGateScans } from '../attendance/gateScanStore';
 
 /** Staff roles the app supports (server: MobileTokens::STAFF_SCOPES). */
 export type StaffRole = 'doctor' | 'nurse' | 'ward_nurse' | 'lab' | 'radiologist' | 'sonographer' | 'pediatrician' | 'obstetrician' | 'pharmacist' | 'cashier' | 'security' | 'admin';
@@ -76,8 +78,15 @@ export function setPatientSession(name?: string | null, id?: string | number | n
 /** Staff screen-saver timeout (G9 profile setting). 0 disables it. */
 export function setLockMinutes(minutes: number) { emit({ lockMinutes: Math.max(0, Math.round(minutes)) }); }
 
-/** Clears the token locally and forgets the role. Medicuria tokens expire on their own; no server sign-out call is needed. */
-export async function signOut(): Promise<void> {
+/** Clears the token locally and forgets the role. Medicuria tokens expire on their own; no server sign-out call is needed.
+ *  `expired` (a 401 from the gateway): the offline queue is locked and its token dropped from memory, but an unconfirmed gate scan
+ *  is kept so the same person can sign in again and retry it with the same key (SM-04). A real sign-out clears both. */
+export async function signOut(opts?: { expired?: boolean }): Promise<void> {
+  if (opts?.expired) await offline.expire().catch(() => undefined);
+  else {
+    await offline.signOut().catch(() => undefined);
+    await clearAllGateScans().catch(() => undefined);
+  }
   // Drop this device's push token while the bearer token is still valid, then forget the lock PIN.
   if (process.env.EXPO_PUBLIC_USE_MOCKS !== '1') {
     await unregisterPush().catch(() => undefined);

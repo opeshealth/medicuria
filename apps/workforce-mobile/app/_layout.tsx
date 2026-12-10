@@ -14,7 +14,7 @@ initMonitoring();
 // Expired/revoked token: drop the session and send the user back to the right sign-in screen.
 onUnauthorized(async () => {
   const kind = getSession().kind;
-  await signOut().catch(() => undefined);
+  await signOut({ expired: true }).catch(() => undefined);
   try {
     router.replace((kind === 'staff' ? '/(staff)/sign-in' : '/') as never);
   } catch { /* navigator not mounted yet */ }

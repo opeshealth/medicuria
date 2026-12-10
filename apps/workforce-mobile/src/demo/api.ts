@@ -4,6 +4,7 @@ import { MEDICURIA } from '../medicuria/config';
 import { DEMO_ACCOUNTS, DEMO_LABELS } from '../medicuria/demoAccounts';
 import { medicuriaSignIn } from '../medicuria/signIn';
 import { nativeSignInDeps } from '../medicuria/native';
+import { setOfflineToken } from '../offline/runtime';
 
 /*
  * Demo mode on a Medicuria demo server (EXPO_PUBLIC_MEDICURIA_DEMO=1): one button per app role signs in through Medicuria's own sign-in,
@@ -23,6 +24,7 @@ export async function demoStaffSignIn(role: string): Promise<StaffRole> {
   if (!account) throw new Error('demo_unavailable');
   const s = await medicuriaSignIn(nativeSignInDeps, account);
   await setToken(s.token);
+  await setOfflineToken(s.offlineToken);
   setStaffSession(staffRole, DEMO_LABELS[staffRole], s.sub);
   return staffRole;
 }

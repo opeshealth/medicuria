@@ -5,6 +5,8 @@
  *   EXPO_PUBLIC_MEDICURIA_GATEWAY_AUDIENCE   the mobile gateway audience the app exchanges its session for
  *   EXPO_PUBLIC_MEDICURIA_GATEWAY_URL        e.g. https://app.medicuria.com/api/mobile/v1
  *   EXPO_PUBLIC_MEDICURIA_DEMO=1             show the demo account buttons (demo servers only)
+ *   EXPO_PUBLIC_MEDICURIA_OFFLINE_API        e.g. https://app.medicuria.com/api/v1/offline (M38 offline sync; optional)
+ *   EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE   the offline service audience the session is also exchanged for (optional)
  */
 export const REDIRECT_URI = 'com.medicuria.app://oauth/callback';
 const env = (k: string) => (process.env[k] ?? '').trim();
@@ -15,6 +17,15 @@ export const MEDICURIA = Object.freeze({
   gatewayUrl: env('EXPO_PUBLIC_MEDICURIA_GATEWAY_URL').replace(/\/+$/, ''),
   demo: env('EXPO_PUBLIC_MEDICURIA_DEMO') === '1',
 });
+/** M38 offline service. Both values set and https, or offline sync stays off (the panel says so). Static access so Expo inlines them. */
+export const OFFLINE = Object.freeze(((): { api: string; audience: string } | null => {
+  const apiUrl = (process.env.EXPO_PUBLIC_MEDICURIA_OFFLINE_API ?? '').trim().replace(/\/+$/, '');
+  const audience = (process.env.EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE ?? '').trim();
+  try {
+    const u = new URL(apiUrl);
+    return u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash && audience ? { api: apiUrl, audience } : null;
+  } catch { return null; }
+})());
 /** Null when sign-in can start; otherwise what is missing. */
 export function configError(c = MEDICURIA): string | null {
   if (!/^https:\/\//.test(c.issuer)) return 'EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER must be an https address.';
