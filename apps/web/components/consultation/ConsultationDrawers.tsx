@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {AlertTriangle,CheckCircle2,FilePlus2,HeartPulse,Pill,Printer,ScanLine,ShieldAlert,Stethoscope,TestTube2,X} from "lucide-react";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
+import {notSentText,sendToPharmacy} from "../../lib/medication/send-to-pharmacy.mjs";
 import {imaging} from "../../lib/imaging/client";
 import {protocolQuestions,SCREEN_OUTCOMES} from "../../lib/imaging/screening";
 import {intentIds,uuidV4} from "../../lib/uuid";
@@ -110,7 +111,7 @@ export function ConsultationDrawers({
 
  // Prescription state: same fields and coded terminology as the prescribing workbench (M08).
  const [rx,setRx]=useState({entry:"",version:"",priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,
-  duration:"",durationSystem:"",durationUnit:"",indication:"",notes:""});
+  duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:""});
  const setRxField=<K extends keyof typeof rx>(k:K)=>(v:(typeof rx)[K])=>setRx(x=>({...x,[k]:v}));
  // Owner's live sig preview, composed only from what the prescriber entered (no default dose, route or frequency).
  const sigPreview=useMemo(()=>{
@@ -239,27 +240,31 @@ export function ConsultationDrawers({
   if(busy)return;
   setTried(true);
   const dose=quantity(rx.dose,rx.unitSystem,rx.unitCode),duration=quantity(rx.duration,rx.durationSystem,rx.durationUnit);
-  if(!rx.entry||!/^[1-9][0-9]*$/.test(rx.version)||!dose||duration===null||![rx.routeSystem,rx.routeCode,rx.freqSystem,rx.freqCode].every(x=>x.trim())||!rx.indication.trim()){
+  // The pharmacy dispenses a quantity: without one the order never reaches its queue. The unit is the dose unit unless another is chosen.
+  const dispense=quantity(rx.qty,rx.qtySystem||rx.unitSystem,rx.qtyUnit||rx.unitCode);
+  if(!dispense||!rx.qty.trim()||!rx.entry||!/^[1-9][0-9]*$/.test(rx.version)||!dose||duration===null||![rx.routeSystem,rx.routeCode,rx.freqSystem,rx.freqCode].every(x=>x.trim())||!rx.indication.trim()){
    setFeedback({ok:false,msg:fr?"Complétez les champs obligatoires de la prescription.":"Complete the required prescription fields."});return;
   }
   setBusy(true);setFeedback(null);
   const order={patientId:patient.patientId.toLowerCase(),encounterId:patient.encounterId.toLowerCase(),formularyEntryId:rx.entry,formularyVersion:Number(rx.version),priority:rx.priority,
    dose,route:{system:rx.routeSystem.trim(),code:rx.routeCode.trim()},frequency:{system:rx.freqSystem.trim(),code:rx.freqCode.trim()},asNeeded:rx.asNeeded,
-   ...(duration?{duration}:{}),indicationText:(rx.indication.trim()+(rx.notes.trim()?" — "+rx.notes.trim():"")).slice(0,390)};
+   ...(duration?{duration}:{}),dispenseQuantity:dispense,indicationText:(rx.indication.trim()+(rx.notes.trim()?" — "+rx.notes.trim():"")).slice(0,390)};
   const intent="rx "+JSON.stringify(order),commandId=intents.current.id(intent);
   try{
    const r=await medicationCall<unknown>("POST","draft",{commandId,...order});
    intents.current.settle(intent,r.status);
    const o=fromResult(r,b=>{const id=idFrom("orderId")(b);return id?{orderId:id,status:typeof b.status==="string"?b.status:""}:null;});
    if(o.kind!=="saved"){show(o);return;}
+   // One action: the saved draft is authorised straight away, so the pharmacy sees it. The service still decides (allergy, dose rules, interactions).
+   const sent=await sendToPharmacy(medicationCall,o.value.orderId,intents.current.id("rxsend "+o.value.orderId));
    // The medicine's name and the review flag are the service's: read back, never composed here.
    const d=await medicationCall<Record<string,unknown>>("GET","detail/"+o.value.orderId);
    const text=(k:string)=>d.ok&&typeof d.data?.[k]==="string"?d.data[k] as string:"";
-   onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${order.route.code} · ${order.frequency.code}`,status:o.value.status,priority:rx.priority,
+   onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${order.route.code} · ${order.frequency.code}`,status:text("status")||(sent.sent?"AUTHORIZED":o.value.status),priority:rx.priority,
     openStop:false,reviewRequired:d.ok&&d.data?.reviewRequired===true,updatedAt:new Date().toISOString()});
    announceQueueChanged(); // this tab and other open billing tabs
    setTried(false);
-   setFeedback({ok:true,msg:fr?"Prescription enregistrée par le service des médicaments.":"Prescription order recorded by the medication service."});
+   setFeedback(sent.sent?{ok:true,msg:fr?"Prescription envoyée à la pharmacie.":"Prescription sent to the pharmacy."}:{ok:false,msg:notSentText(sent.reason,fr)});
   }finally{setBusy(false);}
  }
 
@@ -405,13 +410,18 @@ export function ConsultationDrawers({
       <label className="cvw-check"><input type="checkbox" checked={rx.asNeeded} onChange={e=>setRxField("asNeeded")(e.target.checked)}/>{fr?"Si besoin":"As needed"}</label>
      </div>
      <TerminologyPicker id="cvw-rx-d" lang={locale} systemLabel={fr?"Système d’unité de durée":"Duration unit system"} codeLabel={fr?"Unité de durée":"Duration unit"} system={rx.durationSystem} code={rx.durationUnit} onChange={(sys,c)=>setRx(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
+     <div className="cvw-form-row">
+      <label>{fr?"Quantité à délivrer":"Quantity to dispense"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.qty.trim())||undefined} value={rx.qty} maxLength={12} onChange={e=>setRxField("qty")(e.target.value)}/></label>
+     </div>
+     <TerminologyPicker id="cvw-rx-n" lang={locale} systemLabel={fr?"Système d’unité à délivrer":"Dispensing unit system"} codeLabel={fr?"Unité à délivrer (sinon l’unité de dose)":"Dispensing unit (the dose unit if left empty)"} system={rx.qtySystem} code={rx.qtyUnit} onChange={(sys,c)=>setRx(x=>({...x,qtySystem:sys,qtyUnit:c}))}/>
      <div className="cvw-sig-box" aria-live="polite"><strong>{fr?"Posologie lisible (Sig)":"Live Patient Sig Preview"}:</strong> {sigPreview||(fr?"Complétez dose, unité, voie et fréquence pour voir la posologie.":"Complete dose, unit, route and frequency to see the instructions.")}</div>
      <label>{fr?"Indication":"Indication"} <span aria-hidden="true">*</span><input type="text" required aria-required="true" aria-invalid={tried&&!rx.indication.trim()||undefined} value={rx.indication} maxLength={390} onChange={e=>setRxField("indication")(e.target.value)}/></label>
      <label>{fr?"Instructions pharmacien / patient":"Counseling / pharmacist notes"}<input type="text" value={rx.notes} maxLength={200} onChange={e=>setRxField("notes")(e.target.value)} placeholder={fr?"Ex: Prendre au milieu des repas…":"e.g. Take with meals, complete full course…"}/></label>
      <div className="cvw-drawer-foot">
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
-      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}><Pill size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Sending…"):(fr?"Enregistrer la prescription":"Record prescription")}</button>
+      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}><Pill size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Sending…"):(fr?"Prescrire et envoyer à la pharmacie":"Prescribe and send to pharmacy")}</button>
      </div>
+     <p className="cvw-tile-meta">{fr?"À l’envoi, le système vérifie les allergies, les règles de dose et les interactions de la liste de l’hôpital. Si l’hôpital n’a pas de liste d’interactions, l’envoi confirme que vous les avez vérifiées vous-même.":"On sending, the system checks allergies, dose rules and the hospital’s interaction list. If the hospital has no interaction list, sending confirms you checked interactions yourself."}</p>
     </form>}
 
     {kind==="lab"&&<form className="cvw-form" onSubmit={submitLab}>

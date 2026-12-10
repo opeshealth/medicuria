@@ -1,0 +1,43 @@
+/**
+ * "Prescribe" as one action: after the draft is saved, authorise it straight away so the pharmacy sees it (owner, 2026-12-10:
+ * a doctor prescribes and the pharmacy receives it; extra approval steps are hospital settings, not fixed gates).
+ * Nothing is skipped: the medication service still runs its own allergy, dose-rule and interaction checks inside "authorize"
+ * and refuses when one fails. This only removes the second screen and the extra clicks.
+ *
+ * Returns {sent:true} when the order is AUTHORIZED, else {sent:false,reason} with the order left as the draft it was:
+ *  not_permitted          the signed-in person may prescribe but not authorise (the hospital kept the two apart)
+ *  interaction_blocked    an interaction on the hospital's approved list stops the prescription
+ *  interaction_override   an interaction needs a reason chosen from the hospital's list (done on the order's own page)
+ *  any service code       review_required, independent_check_required (high-alert medicine), rule_rejected, ...
+ * `call(method,route,body)` is the medication client; `commandId` identifies this send, so a retry is the same command.
+ */
+export const INTERACTION_ACK="SCREENING_NOT_CONFIGURED";
+export async function sendToPharmacy(call,orderId,commandId){
+ const detail=await call("GET","detail/"+orderId);
+ if(!detail.ok)return {sent:false,reason:detail.error||"unavailable"};
+ if(detail.data?.status==="AUTHORIZED")return {sent:true};
+ const version=detail.data?.version,revision=detail.data?.currentRevision;
+ if(!Number.isInteger(version)||!Number.isInteger(revision))return {sent:false,reason:"unavailable"};
+ const screen=await call("GET","interactionScreen/"+orderId);
+ if(!screen.ok)return {sent:false,reason:screen.status===403?"not_permitted":screen.error||"unavailable"};
+ if(screen.data?.blocked)return {sent:false,reason:"interaction_blocked"};
+ if(screen.data?.overrideRequired)return {sent:false,reason:"interaction_override"};
+ // With no approved interaction list the service asks the prescriber to say so. The form tells the prescriber this before sending.
+ const body={commandId,ifVersion:version,basisRevision:revision,...(screen.data?.acknowledgementRequired?{interactionAcknowledgement:INTERACTION_ACK}:{})};
+ const done=await call("POST","authorize/"+orderId,body);
+ if(done.ok)return {sent:true};
+ return {sent:false,reason:done.status===403?"not_permitted":done.error||"unavailable"};
+}
+/** What to tell the prescriber when the order stayed a draft. */
+export function notSentText(reason,fr){
+ const text={
+  not_permitted:["Saved as a draft. Your account can prescribe but not authorise; someone who can authorise must send it to the pharmacy.","Enregistrée comme brouillon. Votre compte peut prescrire mais pas autoriser ; une personne habilitée doit l’envoyer à la pharmacie."],
+  interaction_blocked:["Saved as a draft, not sent: an interaction on the hospital's list stops this prescription.","Enregistrée comme brouillon, non envoyée : une interaction de la liste de l’hôpital arrête cette prescription."],
+  interaction_override:["Saved as a draft, not sent: an interaction needs a reason. Open Orders and prescriptions to choose it.","Enregistrée comme brouillon, non envoyée : une interaction exige un motif. Ouvrez Ordonnances et prescriptions pour le choisir."],
+  independent_check_required:["Saved as a draft, not sent: this is a high-alert medicine and a second person must check it first.","Enregistrée comme brouillon, non envoyée : médicament à haut risque, une deuxième personne doit d’abord le vérifier."],
+  review_required:["Saved as a draft, not sent: a safety rule needs a reason. Open Orders and prescriptions to give it.","Enregistrée comme brouillon, non envoyée : une règle de sécurité exige un motif. Ouvrez Ordonnances et prescriptions pour le donner."],
+  rule_rejected:["Saved as a draft, not sent: a safety rule refuses this prescription. Change it or cancel it.","Enregistrée comme brouillon, non envoyée : une règle de sécurité refuse cette prescription. Modifiez-la ou annulez-la."],
+  safety_inputs_incomplete:["Saved as a draft, not sent: the patient's safety information (allergies, weight) is incomplete.","Enregistrée comme brouillon, non envoyée : les informations de sécurité du patient (allergies, poids) sont incomplètes."],
+ }[reason]??["Saved as a draft, but it could not be sent to the pharmacy just now. Open Orders and prescriptions to send it.","Enregistrée comme brouillon, mais l’envoi à la pharmacie a échoué. Ouvrez Ordonnances et prescriptions pour l’envoyer."];
+ return text[fr?1:0];
+}
