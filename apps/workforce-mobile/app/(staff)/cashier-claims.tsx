@@ -1,0 +1,114 @@
+/** CashierClaims design: insurance claims list + navy shift report panel with method split and shift close. */
+import React, { useCallback, useState } from 'react';
+import { useWindowDimensions, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { AppText } from '../../src/components';
+import { radius, space } from '../../src/theme';
+import { Claim, closeShift, listClaims, listWaiting, money, shiftReport, ShiftReport } from '../../src/g7/api';
+import { useAnnounce } from '../../src/g7/ui';
+import { amount, KBar, KButton, KField, KI, KIcon, KMessage, KPanel, KPill, KScreen, Tone, useKit , usePoll } from '../../src/g7/kit';
+import { useT } from '../../src/i18n/g7';
+
+const claimTone: Record<string, Tone> = { draft: 'neutral', submitted: 'primary', partially_paid: 'warning', paid: 'success', rejected: 'danger' };
+const dmy = (d: string) => { const x = new Date(d); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
+
+export default function CashierClaims() {
+  const t = useT();
+  const c = t.k7;
+  const router = useRouter();
+  const k = useKit(false);
+  const announce = useAnnounce();
+  const { width } = useWindowDimensions();
+  const tablet = width >= 768;
+
+  const [claims, setClaims] = useState<Claim[] | null>(null);
+  const [report, setReport] = useState<ShiftReport | null>(null);
+  const [deferred, setDeferred] = useState(0);
+  const [counted, setCounted] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [cl, r, w] = await Promise.all([listClaims(), shiftReport().catch(() => null), listWaiting().catch(() => [])]);
+      setClaims(cl); setReport(r); setDeferred(w.filter((i) => i.status === 'deferred').length);
+    } catch (e) { setMsg({ text: e instanceof Error ? e.message : t.error, error: true }); }
+  }, [t.error]);
+  usePoll(load);
+
+  const close = async () => {
+    const n = Number(counted.replace(/[\s  ]/g, ''));
+    if (!counted.trim() || !Number.isFinite(n) || n < 0) { const m = t.badAmount; setMsg({ text: m, error: true }); announce(m); return; }
+    setBusy(true);
+    try { await closeShift(Math.round(n * 100)); setCounted(''); setMsg({ text: c.shiftClosed }); announce(c.shiftClosed); load(); }
+    catch (e) { const m = e instanceof Error ? e.message : t.error; setMsg({ text: m, error: true }); announce(m); }
+    finally { setBusy(false); }
+  };
+
+  const tot = report?.totals[0];
+  const methodLabel = (m: string) => (m === 'cash' ? t.cash : m === 'mobile_money' ? t.mobileMoney : m === 'insurance' ? t.insurance : m === 'card' ? c.card : m);
+  const splitColor: Record<string, string> = { mobile_money: k.p.iceCyan, cash: k.p.signalBlue, insurance: k.p.softSteel, card: k.p.softSteel };
+  const split = tot ? Object.entries(tot.by_method).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]) : [];
+  const navy = !k.hc;
+  const fg = navy ? k.p.glacier : '#000000';
+
+  const claimsPane = (
+    <KPanel k={k} style={{ flex: tablet ? 1.6 : undefined }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space(2), flexWrap: 'wrap' }}>
+        <AppText variant="title" accessibilityRole="header" style={{ fontSize: 22 }}>{c.claimsTitle}</AppText>
+        <KButton k={k} kind="ghost" icon={KI.back} label={t.cashierTitle} height={48} onPress={() => router.back()} />
+      </View>
+      {claims?.length === 0 && <AppText color={k.muted}>{c.noClaims}</AppText>}
+      {claims?.map((cl) => {
+        const st = c.claimStatus[cl.status] ?? cl.status;
+        return (
+          <View key={cl.number} accessible accessibilityLabel={`${cl.payer?.name ?? ''}, ${cl.number}, ${c.period} ${dmy(cl.period_from)} – ${dmy(cl.period_to)}, ${money(cl.total_claimed, cl.currency)}, ${st}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space(3.5), paddingHorizontal: space(3.5), paddingVertical: space(3), borderWidth: k.hc ? 2 : 1, borderColor: k.border, borderRadius: radius.lg, flexWrap: tablet ? 'nowrap' : 'wrap' }}>
+            <KIcon d={KI.shield} size={24} color={k.hc ? '#000000' : k.p.slate} />
+            <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
+              <AppText weight="semibold" style={{ fontSize: 15 }}>{cl.payer?.name ?? cl.payer?.code ?? '—'}</AppText>
+              <AppText variant="caption" weight="regular" color={k.muted}>{cl.number} · {dmy(cl.period_from)} – {dmy(cl.period_to)}</AppText>
+            </View>
+            <AppText weight="bold" style={{ fontSize: 15 }}>{amount(cl.total_claimed)}</AppText>
+            <KPill k={k} tone={claimTone[cl.status] ?? 'neutral'} label={st} width={108} />
+          </View>
+        );
+      })}
+    </KPanel>
+  );
+
+  const reportPane = (
+    <View accessibilityLabel={c.shiftReportTitle} style={{ flex: tablet ? 1 : undefined, backgroundColor: navy ? k.p.clinicalNavy : '#FFFFFF', borderWidth: navy ? 0 : 2, borderColor: '#000000', borderRadius: radius.hero, padding: space(5.5), gap: space(3.5) }}>
+      <AppText variant="caption" accessibilityRole="header" color={navy ? k.p.iceCyan : fg}>
+        {c.shiftReportTitle} · {c.today}{report?.from ? ` · ${new Date(report.from).toLocaleDateString()}` : ''}
+      </AppText>
+      <AppText accessibilityLabel={money(tot?.total ?? 0, tot?.currency ?? 'XAF')} variant="display" color={fg} style={{ fontSize: 40, letterSpacing: -0.8 }}>
+        {amount(tot?.total ?? 0)} <AppText variant="headline" weight="bold" color={navy ? k.p.iceCyan : fg} style={{ fontSize: 18 }}>{tot?.currency ?? 'XAF'}</AppText>
+      </AppText>
+      {split.map(([m, v]) => (
+        <View key={m} style={{ gap: space(1.5) }} accessible accessibilityLabel={`${methodLabel(m)}: ${money(v, tot!.currency)}`}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <AppText variant="secondary" color={navy ? k.p.silverMist : fg}>{methodLabel(m)}</AppText>
+            <AppText variant="secondary" weight="bold" color={fg}>{amount(v)} · {Math.round((100 * v) / Math.max(1, tot!.total))}%</AppText>
+          </View>
+          <KBar k={{ ...k, dark: true }} pct={(100 * v) / Math.max(1, tot!.total)} color={splitColor[m] ?? k.p.signalBlue} height={8} />
+        </View>
+      ))}
+      <AppText variant="caption" weight="regular" color={navy ? k.p.softSteel : fg}>{tot?.count ?? 0} {c.paymentsLower} · {deferred} {c.deferredLower}</AppText>
+      <View style={{ marginTop: 'auto', gap: space(3) }}>
+        <KField k={{ ...k, dark: navy }} label={c.countedCash} keyboardType="number-pad" value={counted} onChangeText={setCounted} />
+        <KButton k={k} kind="light" label={c.closeShift} onPress={close} loading={busy} disabled={busy} />
+      </View>
+    </View>
+  );
+
+  return (
+    <KScreen dark={false} label={c.claimsTitle}>
+      {msg && <KMessage k={k} text={msg.text} error={msg.error} />}
+      <View style={{ flexDirection: tablet ? 'row' : 'column', gap: space(4.5), alignItems: 'stretch' }}>
+        {claimsPane}
+        {reportPane}
+      </View>
+    </KScreen>
+  );
+}
