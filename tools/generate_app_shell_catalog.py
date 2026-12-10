@@ -6,6 +6,7 @@ canonical screen is really served from live here; no permission is derived
 from this file and servers keep enforcing every gate.
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -377,7 +378,17 @@ def main():
         catalog["groups"].append(group)
     catalog["extraHomes"] = {"programmes": "/workforce/programmes-team", "management": "/workforce/management"}
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    # The committed catalogue now carries hand-written plain-language names and legacy
+    # addresses that this generator does not know. Writing would roll them back, so the
+    # default is to report the difference only.
+    text = json.dumps(catalog, ensure_ascii=False, indent=1) + "\n"
+    if "--overwrite-hand-edited-catalogue" not in sys.argv:
+        same = OUT.read_text(encoding="utf-8") == text
+        print("catalogue matches the generator" if same else
+              "catalogue differs from the generator (hand-edited names are kept); nothing written. "
+              "tests/test_canonical_screen_paths.py checks the catalogue against the screen register.")
+        return
+    OUT.write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

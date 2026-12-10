@@ -28,11 +28,11 @@ jobs:
           node-version: '24'
       - name: Navigation and existing shell security tests
         run: node --test tests/navigation_contract_p03.test.mjs tests/app_shell_web.test.mjs
-      - name: Check generated catalog is deterministic
+      - name: Catalogue matches the screen register
         run: |
-          cp apps/web/lib/app-shell/catalog.json /tmp/navigation-catalog-before.json
+          python3 tests/test_canonical_screen_paths.py
           python3 tools/generate_app_shell_catalog.py
-          cmp /tmp/navigation-catalog-before.json apps/web/lib/app-shell/catalog.json
+          git diff --exit-code -- apps/web/lib/app-shell/catalog.json
       - name: Install pinned Node workspace
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build shared UX library
