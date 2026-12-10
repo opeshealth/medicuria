@@ -14,7 +14,9 @@ const POINTS = [
   ["PAEDIATRIC_CONSULT", "Paediatric consultation", "Consultation de pédiatrie", "Paediatrics"],
 ];
 // point code -> personas assigned as DOCTOR / NURSE
-const STAFF = {GENERAL_CONSULT_1: [["clinician", "DOCTOR"], ["triagenurse", "NURSE"]], GENERAL_CONSULT_2: [["prescriber", "DOCTOR"]], EMERGENCY_CONSULT: [["clinician", "DOCTOR"], ["triagenurse", "NURSE"]], PAEDIATRIC_CONSULT: [["prescriber", "DOCTOR"]]};
+// The job accounts (init/job-accounts.catalog) work at the same points as the accounts they are built from.
+const STAFF = {GENERAL_CONSULT_1: [["clinician", "DOCTOR"], ["triagenurse", "NURSE"], ["jobdoctor", "DOCTOR"], ["jobtriagenurse", "NURSE"], ["jobnurse", "NURSE"]], GENERAL_CONSULT_2: [["prescriber", "DOCTOR"], ["jobdoctor2", "DOCTOR"], ["jobnurse2", "NURSE"]],
+  EMERGENCY_CONSULT: [["clinician", "DOCTOR"], ["triagenurse", "NURSE"], ["jobdoctor", "DOCTOR"], ["jobtriagenurse", "NURSE"]], PAEDIATRIC_CONSULT: [["prescriber", "DOCTOR"], ["jobspecialistdoctor", "DOCTOR"]]};
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
 async function step(name, fn) { try { console.log(`${name}: ${await fn()}`); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); } }
