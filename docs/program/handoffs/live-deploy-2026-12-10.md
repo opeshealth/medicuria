@@ -26,10 +26,11 @@ app.medicuria.com and the local demo (medicuria.hospital) both run `94811d579`. 
 - Hospital director reads the order-flow settings (version 0, both on); Doctor is refused (403); Pharmacist queue and laboratory orders answer 200.
 - Doctor, Doctor colleague, Specialist doctor, Nurse and Triage nurse jobs were put on the four live consultation points.
 
-## Not done on live
+## Not done on live (and one item done later)
 
-- The HR seed for the job accounts (`seed-demo-roster.mjs`, `seed-demo-profiles.mjs`) was not run: live HR has no departments and the seed
-  would add a synthetic department, 62 staff and rosters. Owner's choice.
+- (Done later the same day, owner said yes.) HR seed for the job accounts: backup `/opt/medicuria/backups/pre-hr-seed-202612101138`, then
+  `seed-demo-roster.mjs` twice (42 staff SYNK-001..042 linked; 546 day shifts on 9-23 December, 24 December published) and
+  `seed-demo-profiles.mjs` (17 clinical profiles, 75 credentials verified). 0 failed steps.
 - No order, prescription or dispense was created on live as a test.
 - The 18 services whose only change is an image label were not rebuilt.
 
