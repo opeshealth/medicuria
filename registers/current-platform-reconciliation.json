@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-10T23:39:53+00:00",
-  "mainShaInspected": "23429407fd209d62ecaf4f824e840d8b5e9a5d8d",
+  "generatedAtUtc": "2026-12-10T23:40:48+00:00",
+  "mainShaInspected": "72f4891c2e1e876dd90aae80598ad7789545cbb9",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -231,14 +231,6 @@
       "title": "fix(gap-register): pilot blockers, batch 1",
       "head": "5f328bdf95c087f4d5c0792c1a346eea6954a4f2",
       "branch": "claude/gap-register-a",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 592,
-      "title": "Medicines: pharmacist keeps the list, names and selling unit show in the pharmacy",
-      "head": "c1867f095b3ed2a7d84a32ff5f7ecd17f2935c74",
-      "branch": "claude/medicines-access",
       "base": "main",
       "draft": false
     }
