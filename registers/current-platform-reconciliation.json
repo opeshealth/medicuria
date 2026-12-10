@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-10T23:56:29+00:00",
-  "mainShaInspected": "fa653b865c1311f0d6c1fe1b2ea90a6b7606efa0",
+  "generatedAtUtc": "2026-12-10T23:59:51+00:00",
+  "mainShaInspected": "97996e6ec5dbed25bbf47fa0582d105d128e3379",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -226,14 +226,6 @@
     }
   },
   "openPullRequests": [
-    {
-      "number": 590,
-      "title": "fix(gap-register): pilot blockers, batch 1",
-      "head": "5f328bdf95c087f4d5c0792c1a346eea6954a4f2",
-      "branch": "claude/gap-register-a",
-      "base": "main",
-      "draft": false
-    },
     {
       "number": 594,
       "title": "Staff app batch 2: doctor consultation wired to Medicuria",
@@ -1037,7 +1029,7 @@
     },
     {
       "id": "M39",
-      "codeSignals": 69,
+      "codeSignals": 70,
       "exampleSourcePaths": [
         "apps/web/components/fleet/Configuration.tsx",
         "apps/web/components/fleet/Fleet.tsx",
