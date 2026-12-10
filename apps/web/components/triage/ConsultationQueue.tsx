@@ -130,14 +130,14 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
     return <li key={e.entryId} className={q.item} data-emergency={e.emergency||undefined}>
      <div className={q.who}>
       <Link href={CLINICAL_WORKSPACE_ROUTE} className={q.patientLink} prefetch={false} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><strong>{patientLabel(who[e.patientId],lang)}</strong></Link>
-      <span className={styles.hint}>{[queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn,t[e.source],showTime(e.queuedAt)].filter(Boolean).join(" · ")}</span>
+      {(()=>{const meta=[queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn,t[e.source],showTime(e.queuedAt)].filter(Boolean).join(" · ");return <span className={q.meta} title={meta}>{meta}</span>;})()}</div>
       <span className={q.chips}>
        {e.emergency&&<span className={q.chip} data-tone="danger"><Siren aria-hidden="true"/>{t.emergency}</span>}
        <span className={q.chip} data-tone={e.emergency?"danger":"neutral"}>{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??(e.priorityCode?t.ranked:t.unranked)}</span>
        <span className={q.chip} data-tone={e.state==="IN_CONSULTATION"?"success":e.state==="CALLED"?"info":"neutral"}>{t[e.state]}</span>
        <span className={q.chip} data-tone="wait"><Clock aria-hidden="true"/>{minutes} {t.waiting}</span>
        {e.paymentState&&!CLEARED.includes(e.paymentState)&&<span className={q.chip} data-tone="warning"><CreditCard aria-hidden="true"/>{t.unpaid}</span>}
-      </span></div>
+      </span>
      {removing===e.entryId?<form className={q.remove} noValidate onSubmit={ev=>{ev.preventDefault();if(reason.trim())void act(e,"REMOVE",reason.trim());}}>
        <label className={styles.field}>{t.reason}<input value={reason} maxLength={200} onChange={ev=>setReason(ev.target.value)} autoComplete="off"/></label>
        <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!reason.trim()}><Check aria-hidden="true"/>{t.confirm}</button>
@@ -146,11 +146,11 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
        {e.state==="WAITING"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"CALL")}><PhoneCall aria-hidden="true"/>{e.calledAt?t.recall:t.call}</button>}
        {e.state==="CALLED"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/>{t.start}</button>}
        {e.state==="IN_CONSULTATION"&&<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={styles.primary} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><Stethoscope aria-hidden="true"/>{t.resume}</Link>}
-       {e.state==="IN_CONSULTATION"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"COMPLETE")}><Check aria-hidden="true"/>{t.complete}</button>}
-       {e.state==="WAITING"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/>{t.start}</button>}
-       {e.state==="CALLED"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"NO_ANSWER")}><PhoneMissed aria-hidden="true"/>{t.noAnswer}</button>}
-       <button type="button" className={styles.secondary} aria-haspopup="dialog" aria-label={t.view+": "+patientLabel(who[e.patientId],lang)} onClick={()=>setViewing(e.entryId)}><ClipboardList aria-hidden="true"/>{t.view}</button>
-       <button type="button" className={styles.secondary} disabled={busy} onClick={()=>{setRemoving(e.entryId);setReason("");}}><UserX aria-hidden="true"/>{t.remove}</button>
+       {e.state==="IN_CONSULTATION"&&<button type="button" className={q.iconBtn} aria-label={t.complete} title={t.complete} disabled={busy} onClick={()=>void act(e,"COMPLETE")}><Check aria-hidden="true"/></button>}
+       {e.state==="WAITING"&&<button type="button" className={q.iconBtn} aria-label={t.start} title={t.start} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/></button>}
+       {e.state==="CALLED"&&<button type="button" className={q.iconBtn} aria-label={t.noAnswer} title={t.noAnswer} disabled={busy} onClick={()=>void act(e,"NO_ANSWER")}><PhoneMissed aria-hidden="true"/></button>}
+       <button type="button" className={q.iconBtn} aria-haspopup="dialog" aria-label={t.view+": "+patientLabel(who[e.patientId],lang)} title={t.view} onClick={()=>setViewing(e.entryId)}><ClipboardList aria-hidden="true"/></button>
+       <button type="button" className={q.iconBtn} aria-label={t.remove} title={t.remove} disabled={busy} onClick={()=>{setRemoving(e.entryId);setReason("");}}><UserX aria-hidden="true"/></button>
       </div>}
     </li>;})}</ol>
   </>}

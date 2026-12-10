@@ -13,7 +13,7 @@ import {Activity,ArrowRightLeft,Banknote,BarChart3,Building2,Download,HeartPulse
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
 import styles from "./app-shell.module.css";
-import {Logo} from "../brand/Brand";
+import {Logo,Seal} from "../brand/Brand";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {SidebarRoutes} from "./ShellControls";
 import {CurrentStaff} from "./CurrentStaff";
@@ -64,7 +64,7 @@ type MenuScreen={route:string;module:string;en:string;fr:string};
 export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"|"platform";state:ShellState;roleHint?:string|null;children:ReactNode}){
  const pathname=usePathname()||"/";
  const router=useRouter();
- const hospital=useFacilityProfile().values.hospitalName;
+ const facility=useFacilityProfile().values,hospital=facility.hospitalName;
  const [lang,change]=useShellLanguage();
  const t=T[lang];
  const [open,setOpen]=useState(false);
@@ -455,6 +455,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    </aside>
    {/* One page frame for the role home and every other page: breadcrumb, top-level horizontal workflow tabs, then page content. */}
    <div className={styles.content}>
+    {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
+    {state.signedIn&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
     <nav className={styles.crumbs} aria-label={t.crumb}>
      <ol>{trail.map((crumb,i)=><li key={i}>{crumb.href?<Link href={crumb.href} onClick={event=>navigateIntent(event,crumb.href!)}>{crumb.label}</Link>:<span aria-current={crumb.current?"page":undefined}>{crumb.label}</span>}</li>)}</ol>
     </nav>

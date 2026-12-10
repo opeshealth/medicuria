@@ -284,7 +284,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"waiting",label:t.waiting,numeric:true,render:c=>waited(t,c.arrivedAt,now)},
    ]}/>,
  };
- // One card holds the patient lists as tabs; results and notes to sign stay beside it.
+ // One card holds the patient lists as tabs; notes to sign stay beside it. Results sit beside the consultation queue above.
  const SIDE:PanelId[]=["results","notes"];
  const counts:Record<PanelId,[Loaded,number]>={patients:[patientsPhase,patients.length],needs:[needsPhase,needs.length],clinic:[ph("clinic"),clinic.length],results:[combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]),results.length],
   notes:[ph("notes"),(d.notes??[]).length],orders:[combined([ph("medication"),ph("reassessment")]),orders.length],referrals:[ph("referrals"),referrals.length],theatre:[ph("theatre"),theatre.length],triage:[ph("triage"),triage.length]};
@@ -303,7 +303,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
    <div data-doctor-urgent>{urgentDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}<TileList label={t.urgent}>{urgent.map(u=><StatTile key={u.id} label={t[u.id]} value={u.count} icon={URGENT_ICON[u.id]} tone="urgent" badge={t.act} href={routes.get(u.target)} linkLabel={t.open}/>)}</TileList></div>
   </Panel>:<div data-doctor-urgent>{anyLoading?<HomeSkeleton lang={lang} rows={1}/>:urgentDown?<HomeFailed lang={lang} onRetry={data.refresh}/>:<StateMessage kind="empty" message={t.urgentNone}/>}</div>}
 
-  <ConsultationQueue lang={lang}/>
+  {/* The consultation queue on the left, results to review on the right; one column on a narrow screen or when the queue is not shown. */}
+  <div className={styles.pair} data-doctor-pair><ConsultationQueue lang={lang}/>{panels.results}</div>
 
   <div className={styles.board} data-lead={lead??"patients"}>
    <div className={styles.queue} data-doctor-queue>
@@ -327,7 +328,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     </div>}
     {tabs.length>1?tabIds.map(p=><TabPanel key={p} idPrefix="doctor" tabKey={p} active={p===tab}>{panels[p]}</TabPanel>):tab?panels[tab]:null}
    </div>
-   <div className={styles.side}>{SIDE.map(p=>panels[p])}</div>
+   <div className={styles.side}>{SIDE.filter(p=>p!=="results").map(p=>panels[p])}</div>
   </div>
 
   {data.namesConnected&&<p className={styles.note}>{t.mrn}</p>}

@@ -1,25 +1,34 @@
-/* Doctor consultation queue: each patient is its own flat bordered row with a small gap to the next; wraps from 320px to desktop. */
-.list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2);min-width:0}
-.item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);min-width:0}
-.item[data-emergency]{border-color:var(--danger-border);background:var(--danger-bg)}
-.who{display:grid;gap:var(--space-1);min-width:0;flex:1 1 240px;overflow-wrap:anywhere}
-.remove{display:grid;gap:var(--space-2);flex:1 1 240px;min-width:0}
+/* Doctor consultation queue: a list, one patient per line with a divider between lines (no cards). Name, facts, status chips and
+   actions share the line where there is room and wrap below it on a narrow screen (320px up). Flat; tokens only. */
+.list{list-style:none;margin:0;padding:0;display:grid;min-width:0;border-top:1px solid var(--divider)}
+.item{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);padding:var(--space-1) var(--space-2);border-bottom:1px solid var(--divider);min-width:0}
+.item[data-emergency]{background:var(--danger-bg);border-inline-start:3px solid var(--danger-border)}
+.who{display:flex;align-items:center;gap:var(--space-2);min-width:0;flex:1 1 220px}
+.meta{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--type-helper)}
+.remove{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-2);flex:1 1 240px;min-width:0;padding:var(--space-1) 0}
+.iconBtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--control-height);height:var(--control-height);padding:0;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--action);cursor:pointer}
+.iconBtn svg{width:var(--icon-md);height:var(--icon-md)}
+.iconBtn:hover:not(:disabled){background:var(--surface-subtle)}
+.iconBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.iconBtn:disabled{background:var(--disabled-bg);color:var(--disabled-text);border-color:var(--divider);cursor:not-allowed}
 
 /* Status chips: wait time, state, priority label (as named by the hospital), payment flag. Flat, no shadow. */
-.chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1)}
 .chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--icon-lg);padding:0 var(--space-2);border:1px solid var(--divider);border-radius:var(--radius-tag);background:var(--surface-subtle);color:var(--text);font-size:var(--type-label);font-weight:650}
 .chip svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
 .chip[data-tone="danger"]{background:var(--danger-bg-v3);border-color:var(--danger-border);color:var(--danger-fg)}
 .chip[data-tone="warning"]{background:var(--warning-bg-v3);border-color:var(--warning-border);color:var(--warning-fg)}
 .chip[data-tone="success"]{background:var(--success-bg-v3);border-color:var(--success-border);color:var(--success-fg)}
 .chip[data-tone="info"]{background:var(--info-bg);color:var(--info)}
-.patientLink{width:fit-content;display:inline-flex;align-items:center;min-height:var(--control-height);font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:700;color:var(--link);text-underline-offset:.16em}
+.patientLink{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;min-height:var(--control-height);font-size:var(--type-body);font-weight:700;color:var(--link);text-underline-offset:.16em}
 .patientLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .filter,.rowActions,.options{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
 .filter{font-size:var(--type-label);font-weight:600;color:var(--text)}
 .filter select,.more summary{min-height:var(--control-height);padding:var(--space-2) var(--space-3);background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit}
 .more summary{align-content:center;cursor:pointer}
 .options{padding-top:var(--space-2)}
-.rowActions{align-items:flex-start}
+.rowActions{flex-wrap:nowrap;gap:var(--space-1);margin-inline-start:auto}
+.rowActions>a,.rowActions>button:not(.iconBtn){padding-inline:var(--space-3);white-space:nowrap}
 .rowActions a{text-decoration:none}
-@media(max-width:600px){.rowActions{width:100%}}
+@media(max-width:767px){.iconBtn{width:var(--control-height-touch);height:var(--control-height-touch)}.who{flex-basis:100%}}
+@media(forced-colors:active){.iconBtn{border-color:ButtonText}}
