@@ -9,6 +9,7 @@ const item = (key: string, href: string, en: string, fr: string, requires?: read
 // Shared items with the permissions their screen's API calls need.
 const QUEUE = item('queue', '/(staff)/doctor-queue', 'My queue', 'Ma file', [P.triageRead]);
 const ANTENATAL = item('antenatal', '/(staff)/antenatal', 'Antenatal (ANC)', 'Prénatal (CPN)', [P.triageRead], ['doctor', 'obstetrician']);
+const MY_RESULTS = item('my-results', '/(staff)/my-results', 'My results', 'Mes résultats', [P.labRead, P.imagingRead]);
 const WARDS = item('wards', '/(staff)/wards', 'Wards', 'Services', [P.bedRead]);
 const WARD_PATIENTS = item('ward-patients', '/(staff)/ward-patients', 'Ward patients', 'Patients hospitalisés', [P.bedRead]);
 const CASHIER = item('cashier', '/(staff)/cashier', 'Cashier', 'Caisse', [P.billingRead, P.billingCashier]);
@@ -18,7 +19,7 @@ const BADGE = item('badge-scan', '/(staff)/gate-attendance?mode=badge', 'Scan st
 
 const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   doctor: [
-    QUEUE, ANTENATAL, WARDS, WARD_PATIENTS,
+    QUEUE, MY_RESULTS, ANTENATAL, WARDS, WARD_PATIENTS,
   ],
   nurse: [
     item('triage', '/(staff)/triage', 'Triage worklist', 'Liste de triage', [P.triageQueue]),
@@ -35,8 +36,8 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   lab: [item('lab', '/(staff)/lab', 'Lab board', 'Tableau du labo', [P.labRead])],
   radiologist: [item('imaging', '/(staff)/lab', 'Imaging board', 'Tableau imagerie', [P.imagingRead])],
   sonographer: [item('echo', '/(staff)/lab', 'Echography board', 'Tableau échographie', [P.imagingRead])],
-  pediatrician: [QUEUE, WARDS, WARD_PATIENTS],
-  obstetrician: [QUEUE, ANTENATAL, WARDS, WARD_PATIENTS],
+  pediatrician: [QUEUE, MY_RESULTS, WARDS, WARD_PATIENTS],
+  obstetrician: [QUEUE, MY_RESULTS, ANTENATAL, WARDS, WARD_PATIENTS],
   pharmacist: [item('pharmacy', '/(staff)/pharmacy', 'Pharmacy', 'Pharmacie', [P.pharmacyRead])],
   cashier: [CASHIER, item('cashier-claims', '/(staff)/cashier-claims', 'Claims & shift report', 'Réclamations et rapport', [P.claimsRead])],
   security: [
