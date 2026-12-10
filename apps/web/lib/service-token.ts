@@ -12,7 +12,7 @@ const exchange=createServiceTokenExchanger();
  */
 const DISCOVERY_TTL_MS=300_000;
 let discoveryCache:{issuer:string;until:number;value:Promise<{token_endpoint:string}>}|null=null;
-function tokenEndpointFor(config:ReturnType<typeof opsConfig>):Promise<{token_endpoint:string}>{
+export function tokenEndpointFor(config:ReturnType<typeof opsConfig>):Promise<{token_endpoint:string}>{
  const now=Date.now();
  if(discoveryCache&&discoveryCache.issuer===config.issuer&&discoveryCache.until>now)return discoveryCache.value;
  const value=opsDiscovery(config);

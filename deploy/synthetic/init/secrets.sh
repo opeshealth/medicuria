@@ -765,5 +765,7 @@ sh /init/staff-self-profile.sh "$OUT"
 if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog; fi
 # The hospital jobs as accounts, on the same stacks that carry the pilot roles (the every-screen stacks stay as they were).
 if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/job-accounts.sh "$OUT" /init/job-accounts.catalog; fi
+# The staff phone app reaches the services through the web mobile gateway (init/mobile-gateway.sh).
+sh /init/mobile-gateway.sh "$OUT" "$ISSUER"
 touch "$OUT/.done"
 echo "throwaway secrets generated"

@@ -1,0 +1,135 @@
+/** GateVisitors design: night console, "Inside now" / "Blocked" tabs, visitor rows, "Scan a pass" bar. */
+import React, { useCallback, useState } from 'react';
+import { View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { AppText } from '../../src/components';
+import { radius, space } from '../../src/theme';
+import { blockVisitor, checkOut, listBlocked, onSite, OnSite, unblockVisitor, Visitor } from '../../src/g7/api';
+import { useAnnounce } from '../../src/g7/ui';
+import { elapsed, KAvatar, KButton, KField, KI, KIcon, KMessage, KPill, KScreen, KTabs, toneColors, useKit , usePoll } from '../../src/g7/kit';
+import { useT } from '../../src/i18n/g7';
+
+type Tab = 'inside' | 'blocked';
+
+export default function Visitors() {
+  const t = useT();
+  const c = t.k7;
+  const router = useRouter();
+  const k = useKit(true);
+  const announce = useAnnounce();
+
+  const [tab, setTab] = useState<Tab>('inside');
+  const [site, setSite] = useState<OnSite | null>(null);
+  const [blocked, setBlocked] = useState<Visitor[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [idNo, setIdNo] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [s, b] = await Promise.all([onSite(), listBlocked()]);
+      setSite(s);
+      setBlocked(b);
+    } catch (e) { setMsg({ text: e instanceof Error ? e.message : t.error, error: true }); }
+  }, [t.error]);
+  usePoll(load);
+
+  const say = (text: string, error = false) => { setMsg({ text, error }); announce(text); };
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true);
+    try { say(await fn()); await load(); } catch (e) { say(e instanceof Error ? e.message : t.error, true); } finally { setBusy(false); }
+  };
+
+  const add = () => run(async () => {
+    if (!phone.trim()) throw new Error(t.needPhone);
+    if (!reason.trim()) throw new Error(t.needReason);
+    await blockVisitor({ phone: phone.trim(), full_name: name.trim() || undefined, id_number: idNo.trim() || undefined, reason: reason.trim() });
+    setName(''); setPhone(''); setIdNo(''); setReason(''); setAdding(false);
+    return t.blockedDone;
+  });
+
+  const row = { backgroundColor: k.panel, borderRadius: radius.lg, paddingHorizontal: space(3.5), paddingVertical: space(3), flexDirection: 'row' as const, gap: space(3), alignItems: 'center' as const, borderWidth: k.hc ? 2 : 0, borderColor: '#000000' };
+  const danger = toneColors(k, 'danger');
+
+  const insideList = (
+    <View style={{ gap: space(2) }}>
+      {site && site.overstaying > 0 && <KPill k={k} tone="warning" label={`${site.overstaying} ${t.overstaying}`} />}
+      {site?.passes.length === 0 && <AppText color={k.muted}>{t.noneInside}</AppText>}
+      {site?.passes.map((p) => {
+        const who = p.visitor?.full_name ?? p.pass_code;
+        const time = elapsed(p.checked_in_at);
+        return (
+          <View key={p.id} style={[row, { flexWrap: 'wrap' }]}>
+            <KAvatar k={k} name={who} />
+            <View style={{ flex: 1, minWidth: 150, gap: 2 }} accessible accessibilityLabel={`${who}, ${t.visiting} ${p.patient?.full_name ?? p.host_name ?? '-'}, ${p.ward ?? ''}, ${c.timeInside} ${time}${p.overstayed ? `, ${t.overstay}` : ''}`}>
+              <AppText weight="semibold" color={k.text}>{who}</AppText>
+              <AppText variant="caption" weight="regular" color={k.muted}>{[`${t.visiting} ${p.patient?.full_name ?? p.host_name ?? '-'}`, p.ward].filter(Boolean).join(' · ')}</AppText>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <AppText variant="caption" weight="semibold" color={k.muted}>{time}</AppText>
+              {p.overstayed && <KPill k={k} tone="warning" label={t.overstay} />}
+            </View>
+            <KButton k={k} kind="ghost" label={t.recordExit} height={48} a11yLabel={`${t.recordExit}: ${who}`} disabled={busy}
+              onPress={() => run(async () => { await checkOut(p); return t.exited; })} />
+          </View>
+        );
+      })}
+    </View>
+  );
+
+  const blockedList = (
+    <View style={{ gap: space(2) }}>
+      {blocked?.length === 0 && <AppText color={k.muted}>{t.noneBlocked}</AppText>}
+      {blocked?.map((v) => {
+        const who = v.full_name ?? v.phone ?? '?';
+        const since = v.blocked_at ? new Date(v.blocked_at).toLocaleDateString([], { day: 'numeric', month: 'short' }) : null;
+        return (
+          <View key={v.id} style={[row, { borderWidth: k.hc ? 2 : 1, borderColor: k.hc ? '#000000' : danger.fg, flexWrap: 'wrap' }]}>
+            <KIcon ban color={k.hc ? '#000000' : k.p.glacier} />
+            <View style={{ flex: 1, minWidth: 150, gap: 2 }} accessible accessibilityLabel={`${t.blockedList}: ${who}, ${[v.phone, v.blocked_reason].filter(Boolean).join(', ')}`}>
+              <AppText weight="semibold" color={k.text}>{who}</AppText>
+              <AppText variant="caption" weight="regular" color={k.muted}>{[v.phone, v.id_number, v.blocked_reason, since && `${c.sinceDay} ${since}`].filter(Boolean).join(' · ')}</AppText>
+            </View>
+            <KButton k={k} kind="ghost" label={t.unblock} height={48} a11yLabel={`${t.unblock}: ${who}`} disabled={busy}
+              onPress={() => run(async () => { await unblockVisitor(v.id); return t.unblocked; })} />
+          </View>
+        );
+      })}
+      {adding ? (
+        <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: '#000000' }}>
+          <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.addBlocked}</AppText>
+          <KField k={k} label={t.fullName} value={name} onChangeText={setName} />
+          <KField k={k} label={t.phoneNumber} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <KField k={k} label={t.idNumber} value={idNo} onChangeText={setIdNo} />
+          <KField k={k} label={t.reason} value={reason} onChangeText={setReason} />
+          <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
+            <KButton k={k} kind="ghost" label={c.cancel} onPress={() => setAdding(false)} disabled={busy} style={{ flex: 1 }} />
+            <KButton k={k} kind="alarm" label={t.addBlocked} onPress={add} loading={busy} disabled={busy} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : (
+        <KButton k={k} kind="dashed" label={t.addBlocked} height={50} onPress={() => setAdding(true)} />
+      )}
+    </View>
+  );
+
+  return (
+    <KScreen dark label={t.visitorsTitle} maxWidth={720}>
+      <View>
+        <AppText variant="secondary" weight="semibold" color={k.accent}>{c.mainGate}{site ? ` · ${site.headcount} ${c.insideNow}` : ''}</AppText>
+        <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: 28, marginTop: space(1) }}>{t.visitorsTitle}</AppText>
+      </View>
+      <KTabs k={k} value={tab} onChange={setTab} tabs={[
+        { key: 'inside', label: `${c.tabInside}${site ? ` (${site.headcount})` : ''}` },
+        { key: 'blocked', label: `${c.tabBlocked}${blocked ? ` (${blocked.length})` : ''}` },
+      ]} />
+      {msg && <KMessage k={k} text={msg.text} error={msg.error} />}
+      {tab === 'inside' ? insideList : blockedList}
+      <KButton k={k} label={c.scanPass} icon={KI.qr} height={56} style={{ marginTop: 'auto' }} onPress={() => router.push('/(staff)/gate' as never)} />
+    </KScreen>
+  );
+}
