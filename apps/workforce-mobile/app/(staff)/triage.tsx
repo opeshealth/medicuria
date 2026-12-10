@@ -11,6 +11,8 @@ import { getWorklist, type WorkItem } from '../../src/g5/api';
 import { VitalsForm } from '../../src/g5/VitalsForm';
 import { ICON as G5_ICON } from '../../src/g5/icons';
 import { getMyShifts, setDuty, type Duty } from '../../src/g9/api';
+import { FEATURE_READY } from '../../src/medicuria/features';
+import { P, useCan } from '../../src/medicuria/permissions';
 import { useT as useG9T } from '../../src/i18n/g9';
 import { useT } from '../../src/i18n/g5';
 import { useT as useT8 } from '../../src/i18n/g8';
@@ -41,6 +43,7 @@ export default function TriageWorklist() {
   const [selected, setSelected] = useState<string | null>(null);
   const [visit, setVisit] = useState<ConsultVisit | null>(null);
   const [duty, setDutyState] = useState<Duty | null>(null);
+  const canWards = useCan(P.bedRead);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -112,12 +115,15 @@ export default function TriageWorklist() {
           style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: onDuty ? c.accent : c.sub, opacity: onDuty ? 1 : 0.4 }} />
         <T size={14} weight="semibold" color={c.text}>{onDuty ? t9.onDuty : t9.offDuty}</T>
       </View>
+      {/* Hidden: setDuty ends in notYet() (attendance is recorded at the gate). */}
+      {FEATURE_READY.dutyToggle ? (
       <Pressable onPress={toggleDuty} disabled={busy || !duty} accessibilityRole="button"
         accessibilityLabel={onDuty ? t9.clockOut : t9.clockIn}
         accessibilityState={{ disabled: busy || !duty, busy }}
         style={[styles.pillBtn, { borderColor: c.border, backgroundColor: onDuty ? 'transparent' : c.primary, opacity: busy ? 0.6 : 1 }]}>
         <T size={14} weight="semibold" color={onDuty ? c.text : c.onPrimary}>{onDuty ? t9.clockOut : t9.clockIn}</T>
       </Pressable>
+      ) : null}
       <Pressable onPress={() => router.push('/(staff)/walk-in')} accessibilityRole="button" accessibilityLabel={t.walkIn}
         style={[styles.pillBtn, { borderColor: c.border }]}>
         <Icon d={G5_ICON.plus} size={18} color={c.text} />
@@ -136,7 +142,7 @@ export default function TriageWorklist() {
       { label: rail.triage, icon: ICON.pulse, on: true, go: () => undefined },
       { label: rail.walkIn, icon: G5_ICON.plus, on: false, go: () => router.push('/(staff)/walk-in') },
       { label: rail.rooms, icon: G5_ICON.services, on: false, go: () => router.push('/(staff)/nurse-rooms') },
-      { label: rail.wards, icon: ICON.bed, on: false, go: () => router.push('/(staff)/wards' as never) },
+      ...(canWards ? [{ label: rail.wards, icon: ICON.bed, on: false, go: () => router.push('/(staff)/wards' as never) }] : []),
       { label: rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
       { label: rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
     ];

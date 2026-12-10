@@ -272,3 +272,7 @@ coveragemaker|operations||m19:read
 coveragemaker|analytics||m28:report_read,m28:report_run
 # Health financing officer: reads the patient billing account.
 financemaker|operations||m19:read
+# Cashier: sees the insurance claim status of the bills taken at the desk (read only; claims work stays with the insurance clerk and claims officer).
+cashier|insurance||m20:read
+# IT administrator: reads the privacy register for the admin screens (read only; no case, review or fulfilment permission, no patient record).
+itadmin|privacy||m32:read

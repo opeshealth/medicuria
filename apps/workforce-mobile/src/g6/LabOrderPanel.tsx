@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { AppText, Button } from '../components';
 import type { BadgeTone } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space, type } from '../theme';
-import { API_URL, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
+import { FEATURE_READY } from '../medicuria/features';
+import { P, useCan } from '../medicuria/permissions';
 import { useT, type G6Strings } from '../i18n/g6';
 import {
   collectSample, enterResult, errorMessage, getLabOrder, getLabTests, previewFlag, rangeOf, releaseResult, verifyResult,
@@ -135,6 +137,8 @@ function ItemSection({ order, item, test, busy, act, compact }: {
   order: LabOrder; item: LabItem; test: LabTest | undefined; busy: string | null; compact: boolean;
   act: (key: string, fn: () => Promise<unknown>, okMsg: string) => Promise<void>;
 }) {
+  const canVerify = useCan(P.labVerify);
+  const canRelease = useCan(P.labRelease);
   const t = useT();
   const { palette, textScale } = useA11y();
   const [values, setValues] = useState<Record<string, string>>({});
@@ -181,19 +185,20 @@ function ItemSection({ order, item, test, busy, act, compact }: {
         </View>
       ) : null}
       {editable || item.status === 'resulted' ? info : null}
-      {item.status === 'ordered' ? (
+      {/* Collect and result entry end in notYet(): hidden until FEATURE_READY turns them on. */}
+      {item.status === 'ordered' && FEATURE_READY.labCollect ? (
         <Button label={t.collect} loading={busy === 'collect'} disabled={!!busy} accessibilityLabel={`${t.collect}: ${name}`}
           onPress={() => act('collect', () => collectSample(order.number, [item.id]), `${t.collected} ${order.patient?.full_name ?? order.number}`)} />
       ) : null}
-      {editable ? (
+      {editable && FEATURE_READY.labResultEntry ? (
         <Button label={t.submitVerify} loading={busy === `s${item.id}`} disabled={!!busy || !params.length} accessibilityLabel={`${t.submitVerify}: ${name}`}
           onPress={submit} style={styles.big} />
       ) : null}
-      {item.status === 'resulted' ? (
+      {item.status === 'resulted' && canVerify ? (
         <Button label={t.verify} loading={busy === `v${item.id}`} disabled={!!busy} accessibilityLabel={`${t.verify}: ${name}`}
           onPress={() => act(`v${item.id}`, () => verifyResult(item.id), `${t.verified} ${name}`)} style={styles.big} />
       ) : null}
-      {item.status === 'verified' ? (
+      {item.status === 'verified' && canRelease ? (
         <Button label={t.release} loading={busy === `r${item.id}`} disabled={!!busy} accessibilityLabel={`${t.release}: ${name}`}
           onPress={() => act(`r${item.id}`, () => releaseResult(item.id), `${t.released} ${name}`)} style={styles.big} />
       ) : null}
@@ -296,9 +301,7 @@ export function LabOrderPanel({ number, onChanged }: { number: string; onChanged
           <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: (order.payment_status === 'paid') ? '#dcfce7' : '#fee2e2' }}>
             <AppText variant="caption" weight="bold" color={(order.payment_status === 'paid') ? '#15803d' : '#b91c1c'}>{order.payment_status === 'paid' ? 'Paid' : 'Unpaid'}</AppText>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Print result" onPress={() => Linking.openURL(API_URL.replace(/\/api\/v1$/, '') + '/api/v1/lab/orders/' + encodeURIComponent(order.number) + '/print').catch(() => undefined)} style={{ paddingHorizontal: space(3), paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: palette.silverMist, backgroundColor: palette.white }}>
-            <AppText variant="caption" weight="bold" color={palette.techBlue}>Print result</AppText>
-          </Pressable>
+          {/* Print removed: it opened the old OPES /api/v1/lab/orders/{n}/print path, which Medicuria does not serve. */}
         </View>
         {error ? <AppText accessibilityRole="alert" color={palette.danger}>{t.error}: {error}</AppText> : null}
         {order.items.map((item) => (

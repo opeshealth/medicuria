@@ -15,6 +15,8 @@ import { amount, KButton, KField, KI, KIcon, KMessage, KPanel, KPill, KScreen, S
 import { ICON, StaffTabBar, type Tab } from '../../src/g8/console';
 import { useT } from '../../src/i18n/g7';
 
+import { FEATURE_READY } from '../../src/medicuria/features';
+
 type Method = 'mobile_money' | 'cash' | 'insurance';
 const statusTone: Record<string, Tone> = { unpaid: 'warning', part_paid: 'warning', paid: 'success', waived: 'neutral', deferred: 'primary', void: 'neutral' };
 
@@ -187,7 +189,8 @@ export default function Cashier() {
   const methods: { key: Method; label: string; icon: string }[] = [
     { key: 'mobile_money', label: t.mobileMoney, icon: KI.phone },
     { key: 'cash', label: t.cash, icon: KI.cash },
-    { key: 'insurance', label: t.insurance, icon: KI.shield },
+    // Insurance settlement ends in notYet(): offered only once FEATURE_READY.cashierInsurance is on.
+    ...(FEATURE_READY.cashierInsurance ? [{ key: 'insurance' as Method, label: t.insurance, icon: KI.shield }] : []),
   ];
   const cashLabel = `${c.recordCash} ${amountIn.trim() ? money(Number(amountIn) * 100) : inv?.display.outstanding ?? ''} ${c.inCash}`;
 
@@ -281,8 +284,9 @@ export default function Cashier() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2.5), marginTop: 'auto' }}>
             {(inv.status === 'unpaid' || inv.status === 'part_paid') && !pending && (
               <>
-                <KButton k={k} kind="ghost" label={c.waive} onPress={() => setPending('waive')} disabled={busy} hint={t.waiveAdmin} />
-                <KButton k={k} kind="ghost" label={c.deferEmergency} onPress={() => setPending('defer')} disabled={busy} />
+                {/* Waive and defer end in notYet(): hidden until FEATURE_READY turns them on. */}
+                {FEATURE_READY.cashierWaive ? <KButton k={k} kind="ghost" label={c.waive} onPress={() => setPending('waive')} disabled={busy} hint={t.waiveAdmin} /> : null}
+                {FEATURE_READY.cashierDefer ? <KButton k={k} kind="ghost" label={c.deferEmergency} onPress={() => setPending('defer')} disabled={busy} /> : null}
               </>
             )}
             <View style={{ flexGrow: 1 }} />

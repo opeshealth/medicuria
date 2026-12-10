@@ -12,6 +12,7 @@ import { useSession } from '../../src/shell';
 import { useT } from '../../src/i18n/g5';
 import { getDepartments, type Department } from '../../src/g5/api';
 import { getOverview, type Overview } from '../../src/g8/api';
+import { FEATURE_READY } from '../../src/medicuria/features';
 import { Icon as PathIcon } from '../../src/g5/icons';
 import { deptIconPath } from '../../src/icons/departments';
 import { Choices } from '../../src/g5/ui';
@@ -41,6 +42,8 @@ export default function NurseRooms() {
 
   useEffect(() => { getDepartments().then(setDepts).catch(() => undefined); }, []);
   useEffect(() => {
+    // getOverview ends in notYet(): no polling and no overview card until FEATURE_READY.roomOverview is on.
+    if (!FEATURE_READY.roomOverview) return;
     let live = true;
     const loadOv = () => getOverview().then((o) => { if (live) setOv(o); }).catch(() => undefined);
     loadOv();
@@ -211,7 +214,8 @@ export default function NurseRooms() {
         {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
         {!departmentId ? <AppText>{t.noDept}</AppText> : null}
 
-        {/* Summary header card */}
+        {/* Summary header card (facility overview figures: hidden until wired) */}
+        {FEATURE_READY.roomOverview ? (
         <View accessible accessibilityLabel={`${t.totalWaiting}: ${totalWaitingAll}. ${t.busiestDepartment}: ${busiestDept?.department ?? '—'}. ${t.avgWaitTime}: ${avgWait} ${t.min}.`}
           style={[styles.summaryCard, { borderColor: line, backgroundColor: palette.white }]}>
           <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 16 * textScale }}>{t.roomBalanceSummary}</AppText>
@@ -230,6 +234,7 @@ export default function NurseRooms() {
             </View>
           </View>
         </View>
+        ) : null}
 
         {/* Busiest room highlight card */}
         {busiestRoom ? (

@@ -9,7 +9,7 @@ export const DEMO_ACCOUNTS: Readonly<Record<StaffRole, string>> = Object.freeze(
   ward_nurse: 'jobnurse',
   lab: 'joblaboratoryscientist',
   radiologist: 'jobradiologist',
-  sonographer: 'jobradiographer',
+  sonographer: 'jobradiologist',
   pediatrician: 'jobspecialistdoctor',
   obstetrician: 'jobspecialistdoctor',
   pharmacist: 'jobpharmacist',
@@ -18,6 +18,6 @@ export const DEMO_ACCOUNTS: Readonly<Record<StaffRole, string>> = Object.freeze(
   admin: 'jobitadministrator',
 });
 export const DEMO_LABELS: Readonly<Record<StaffRole, string>> = Object.freeze({
-  doctor: 'Doctor', nurse: 'Triage nurse', ward_nurse: 'Ward nurse', lab: 'Laboratory', radiologist: 'Radiologist', sonographer: 'Radiographer',
+  doctor: 'Doctor', nurse: 'Triage nurse', ward_nurse: 'Ward nurse', lab: 'Laboratory', radiologist: 'Radiologist', sonographer: 'Sonographer (radiologist)',
   pediatrician: 'Paediatrician', obstetrician: 'Obstetrician', pharmacist: 'Pharmacist', cashier: 'Cashier', security: 'Gate attendant', admin: 'IT administrator',
 });
