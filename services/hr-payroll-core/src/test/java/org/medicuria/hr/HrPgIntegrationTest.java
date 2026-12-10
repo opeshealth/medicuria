@@ -1345,4 +1345,54 @@ class HrPgIntegrationTest {
   Actor elsewhere=new Actor(doctor.id(),cell,UUID.randomUUID(),Set.of(Perm.SELF_PROFILE));
   assertEquals(false,profile.myProfile(elsewhere).get("linked"));
  }
+
+ // ---------------------------------------------------------------- V502: visitor gate passes
+ @Test void visitorPassIsScopedBlockableAndChecksInOnce(){
+  VisitorService visitors=new VisitorService(db);
+  Actor desk=a(k(),Perm.VISITOR_ISSUE,Perm.VISITOR_READ),gate=a(k(),Perm.GATE_RECORD),guardHead=a(k(),Perm.VISITOR_BLOCK,Perm.VISITOR_READ);
+  Instant until=clock.now.plusSeconds(8*3600);
+  assertEquals("permission_denied",code(()->visitors.issuePass(gate,k(),new VisitorService.IssueRequest("Synthetic Visitor",null,null,"Ward 1",null,until))));
+  assertEquals("invalid_visitor",code(()->visitors.issuePass(desk,k(),new VisitorService.IssueRequest("Synthetic Visitor",null,null,null,null,clock.now.plusSeconds(25*3600)))));
+  UUID issueKey=k();
+  var req=new VisitorService.IssueRequest("Synthetic Visitor","+237 600 000 010",null,"Ward 1",null,until);
+  var pass=body(ok(visitors.issuePass(desk,issueKey,req)));
+  assertEquals(pass.get("code"),body(visitors.issuePass(desk,issueKey,req)).get("code"),"replay returns the same pass");
+  String code=(String)pass.get("code");
+  assertEquals("VALID",visitors.findPass(gate,code.toLowerCase()).get("gateStatus"));
+  // another cell or facility sees nothing and cannot check in
+  for(var outsider:List.of(new Actor(gate.id(),k(),facility,gate.grants()),new Actor(gate.id(),cell,k(),gate.grants()))){
+   assertEquals("not_found",code(()->visitors.findPass(outsider,code)));
+   assertThrows(RuntimeException.class,()->visitors.checkIn(outsider,k(),code),"refused: not found, or by the cell write fence");
+   assertEquals(List.of(),visitors.onSite(outsider).get("items"));
+  }
+  // a blocklisted phone stops check-in
+  var block=body(ok(visitors.block(guardHead,k(),new VisitorService.BlockRequest(null,"600000010","synthetic incident"))));
+  assertEquals("BLOCKED",visitors.findPass(gate,code).get("gateStatus"));
+  assertEquals("invalid_transition",code(()->visitors.checkIn(gate,k(),code)));
+  assertEquals("visitor_blocked",code(()->visitors.issuePass(desk,k(),new VisitorService.IssueRequest("Other Name","+237600000010",null,null,null,until))));
+  assertEquals("permission_denied",code(()->visitors.unblock(gate,k(),id(block))));
+  ok(visitors.unblock(guardHead,k(),id(block)));
+  assertEquals(List.of(),visitors.listBlocked(gate).get("items"));
+  // check in once, out once
+  UUID in=k();
+  assertEquals("CHECKED_IN",body(ok(visitors.checkIn(gate,in,code))).get("gateStatus"));
+  assertEquals(200,visitors.checkIn(gate,in,code).status(),"retry after a lost reply");
+  assertEquals("invalid_transition",code(()->visitors.checkIn(gate,k(),code)));
+  assertEquals(1,((List<?>)visitors.onSite(desk).get("items")).size());
+  assertEquals("invalid_transition",code(()->visitors.revokePass(desk,k(),id(pass),new VisitorService.RevokeRequest("left"))));
+  assertEquals("CHECKED_OUT",body(ok(visitors.checkOut(gate,k(),code))).get("gateStatus"));
+  assertEquals("invalid_transition",code(()->visitors.checkOut(gate,k(),code)));
+  assertEquals(gate.id(),admin.queryForObject("SELECT checked_in_by FROM medicuria_hr.visitor_passes WHERE code=?",UUID.class,code));
+  // expiry and revocation
+  var later=body(ok(visitors.issuePass(desk,k(),new VisitorService.IssueRequest("Second Visitor",null,"SYN-PAT-1",null,null,clock.now.plusSeconds(3600)))));
+  clock.now=clock.now.plusSeconds(3601);
+  assertEquals("EXPIRED",visitors.findPass(gate,(String)later.get("code")).get("gateStatus"));
+  assertEquals("invalid_transition",code(()->visitors.checkIn(gate,k(),(String)later.get("code"))));
+  var third=body(ok(visitors.issuePass(desk,k(),new VisitorService.IssueRequest("Third Visitor",null,null,null,null,clock.now.plusSeconds(3600)))));
+  ok(visitors.revokePass(desk,k(),id(third),new VisitorService.RevokeRequest("synthetic")));
+  assertEquals("REVOKED",visitors.findPass(gate,(String)third.get("code")).get("gateStatus"));
+  // audit carries no name or phone; rows are never deleted
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type IN ('VISITORPASS','VISITORBLOCK') AND (details::text LIKE '%Visitor%' OR details::text LIKE '%600%')",Integer.class));
+  assertThrows(Exception.class,()->new JdbcTemplate(runtimeDs).update("DELETE FROM medicuria_hr.visitor_passes"));
+ }
 }
