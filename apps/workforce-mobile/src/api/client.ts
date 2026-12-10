@@ -77,12 +77,13 @@ async function handleUnauthorized(): Promise<void> {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
   const cleanPath = path.replace(/^\/+/, '');
   if (API_CONFIG_ERROR) throw new ApiError(0, API_CONFIG_ERROR);
   const token = await getToken();
   const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': currentRequestLanguage() };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (extra) Object.assign(headers, extra);
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
@@ -142,5 +143,9 @@ export const api = {
   },
   delete<T>(path: string): Promise<T> {
     return request<T>('DELETE', path);
+  },
+  /** Any method with extra headers (Idempotency-Key, If-Match) for Medicuria commands. */
+  send<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
+    return request<T>(method, path, body, headers);
   },
 };
