@@ -1,5 +1,6 @@
 // M38 native adapters and the sign-in controller for the Expo app. Root.tsx is the only caller; the runtime exists only after a verified sign-in and an ACTIVE server-side device.
 // Without identity, session, enrolled device id or a working AES-GCM provider the runtime fails closed (see MobileOfflineDevice).
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ExpoCrypto from 'expo-crypto';
@@ -22,7 +23,7 @@ export async function createNativeOfflineDevice(identity: MobileIdentitySeam): P
   const device = new MobileOfflineDevice({
     identity,
     kv: createKeyValueBackend(AsyncStorage),
-    secure: createSecureStorage(SecureStore),
+    secure: createSecureStorage(SecureStore, 'synq.m38', Platform.OS),
     fetch: (url, init) => fetch(url, init as RequestInit) as never,
     timers: { set: (fn: () => void, ms: number) => setTimeout(fn, ms), clear: (h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>) } as never,
     subtle: (globalThis as { crypto: Crypto }).crypto.subtle
@@ -55,7 +56,7 @@ export const newUuid = () => ExpoCrypto.randomUUID();
 export function createController(app: 'staff' | 'patient', attachRuntime: (d: MobileOfflineDevice | null) => void): MobileController {
   return new MobileController({
     config: readConfig(env, app), http: ((url, init) => fetch(url, init)) as HttpLike, crypto: primitives,
-    secure: createSecureStorage(SecureStore, 'synq.mobile'), uuid: newUuid, clock: Date.now,
+    secure: createSecureStorage(SecureStore, 'synq.mobile', Platform.OS), uuid: newUuid, clock: Date.now,
     openAuth: async (url, redirectUri) => { const r = await WebBrowser.openAuthSessionAsync(url, redirectUri, EPHEMERAL); return r.type === 'success' ? r.url : null; },
     openLogout: async (url, redirectUri) => { await WebBrowser.openAuthSessionAsync(url, redirectUri, EPHEMERAL); },
     createDevice: createNativeOfflineDevice, attachRuntime

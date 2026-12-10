@@ -43,6 +43,14 @@ test("secure storage adapter: device-only class enforced, key charset, size cap,
  const noClass = new FakeSecureStore(); delete noClass.WHEN_UNLOCKED_THIS_DEVICE_ONLY;
  assert.throws(() => createSecureStorage(noClass), /secure_storage_no_device_only_class/);
  assert.throws(() => createSecureStorage(null), /secure_storage_unavailable/);
+ // Android has no keychain classes: expo-secure-store keeps values under an Android Keystore key that never leaves the device.
+ // The adapter must start there, and must not pass an iOS-only option.
+ assert.throws(() => createSecureStorage(noClass, "synq.m38", "ios"), /secure_storage_no_device_only_class/);
+ const android = createSecureStorage(noClass, "synq.m38", "android");
+ await android.set("k", "v");
+ assert.equal(await android.get("k"), "v");
+ assert.equal("keychainAccessible" in noClass.calls.at(-1), false);
+ assert.throws(() => createSecureStorage(noClass, "synq.m38", "windows"), /secure_storage_no_device_only_class/);
 });
 
 test("kv adapter: contract, oversize refused before writing, missing methods refused", async () => {

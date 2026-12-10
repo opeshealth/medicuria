@@ -82,6 +82,7 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.medicuria.staff",
+      "allowBackup": false,
       "permissions": [
         "android.permission.CAMERA"
       ],
