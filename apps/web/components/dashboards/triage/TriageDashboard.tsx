@@ -12,7 +12,7 @@ import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
  PANEL_ROWS,QUEUE_ROWS,REFRESH_MS,SCREENS,SOURCES,SOURCE_KEYS,TRIAGE_TEXT,afterRefresh,caseRoute,durationText,edBoard,failedReads,hasRows,isStale,mayRead,
  parseAcuityLabels,queueLabel,queueRowTone,quickActions,readPhase,readinessKey,screenRoute,stageCounts,urgentFigures,urgentView,waitMinutes,
- type AcuityLabel,type EdRow,type Phase,type QueueRow,type Read,type RefreshState,type SourceKey,
+ type AcuityLabel,type Phase,type QueueRow,type Read,type RefreshState,type SourceKey,
 } from "../../../lib/dashboards/triage.mjs";
 import styles from "./triage.module.css";
 import {ArrivalDesk} from "../../consultation/ArrivalDesk";
@@ -327,19 +327,6 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
      {ed&&ed.total>0&&<p className={styles.edFact}><Clock aria-hidden="true"/><span>{t.edLongest}: <strong>{ed.longestWaitMinutes===null?t.edNobodyWaiting:durationText(ed.longestWaitMinutes,lang)}</strong></span></p>}
      {ed&&ed.unnamed&&labels!==undefined&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.edCodes}</p>}
      {ed?.more&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
-    </div>
-    <div className={styles.edNext}>
-     <h3>{t.edNext}</h3>
-     <WorklistTable<EdRow> clinical caption={t.edNextCaption} rows={ed?.next??[]} rowKey={r=>r.caseId} rowTone={queueRowTone}
-      state={ed?(ed.next.length?undefined:{kind:"empty",message:t.empty}):edState}
-      columns={[
-       {key:"pos",label:t.patient,render:r=><span className={styles.cellStack}><strong>{patientDisplay(r.patientId)}</strong><span className={styles.ref}>{queueLabel(queue.findIndex(q=>q.caseId===r.caseId),lang)}</span></span>},
-       {key:"priority",label:t.edPriorityCol,render:r=><span className={styles.pill}><Badge tone={r.priorityName?"info":"warning"}>{r.priorityName??t.edUnranked}</Badge></span>},
-       {key:"wait",label:t.wait,numeric:true,render:r=><WaitCell arrivedAt={r.arrivedAt} now={now} lang={lang}/>},
-       {key:"stage",label:t.stage,render:r=>t["stage_"+r.stage]??r.stage},
-       {key:"point",label:t.edPoint,render:r=>r.consultationPoint??t.edNoPoint},
-       {key:"go",label:fr?"Orientation":"Handoff",render:r=>renderRowActions(r)},
-      ]}/>
     </div>
    </div>
   </Panel>}

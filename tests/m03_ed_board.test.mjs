@@ -88,7 +88,7 @@ test("EN and FR text exist for every board key",()=>{
 
 test("the panel is read only, built with the kit, uses no beds read and no colour of its own",()=>{
  const tsx=readFileSync(new URL("../apps/web/components/dashboards/triage/TriageDashboard.tsx",import.meta.url),"utf8");
- assert.match(tsx,/data-triage-edboard/);assert.match(tsx,/<DistributionBar /);assert.match(tsx,/WorklistTable<EdRow>/);
+ assert.match(tsx,/data-triage-edboard/);assert.match(tsx,/<DistributionBar /);assert.doesNotMatch(tsx,/WorklistTable<EdRow>/,"the board summarises; patients are listed once, in the triage queue below (owner, 10 December 2026)");
  assert.match(tsx,/loaded\.queue\?\.phase!=="denied"&&<Panel id="triage-ed-board"/,"hidden for a role that cannot read the queue");
  assert.doesNotMatch(tsx+readFileSync(new URL("../apps/web/lib/dashboards/triage.mjs",import.meta.url),"utf8"),/\/api\/beds|census/,"no bed read: the census does not identify an emergency ward");
  const css=readFileSync(new URL("../apps/web/components/dashboards/triage/triage.module.css",import.meta.url),"utf8").replace(/\/\*[\s\S]*?\*\//g,"");

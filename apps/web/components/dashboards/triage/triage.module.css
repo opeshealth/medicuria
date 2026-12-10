@@ -17,6 +17,7 @@
 
 /* Status badge never squeezed. */
 .pill{display:inline-flex;white-space:nowrap}
+.pill>*{white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .pillInner{display:inline-flex;align-items:center;gap:6px}
 .pillInner svg{width:15px;height:15px;flex-shrink:0;fill:none}
 
@@ -42,9 +43,9 @@
 
 /* Worklist 8/12, side panels 4/12 on wide screens; stacked below. */
 .board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
-@media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(320px,1fr)}}
+/* The queue takes the full width so no column wraps; the two short lists sit side by side under it. */
 .main{min-width:0}
-.side{display:grid;gap:var(--space-5);align-content:start;min-width:0}
+.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--space-5);align-items:start;min-width:0}
 .side section{padding:var(--card-padding)}
 
 .note{display:flex;gap:12px;align-items:flex-start;margin:16px 0 0;padding:12px 16px;border-radius:6px;background:var(--subtle);color:var(--muted);font-size:.875rem;line-height:1.43}
@@ -64,13 +65,11 @@
 
 /* Emergency department board: priority bar and longest wait beside the next patients; stacked below 1200px. */
 .ed{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
-@media(min-width:1200px){.ed{grid-template-columns:minmax(260px,1fr) minmax(0,2fr)}}
+
 .edSummary{display:grid;gap:var(--space-4);min-width:0}
 .edFact{display:flex;gap:12px;align-items:flex-start;margin:0;font-size:.9375rem;line-height:1.43}
 .edFact svg{width:20px;height:20px;flex-shrink:0;fill:none;margin-top:2px}
 .edFact strong{font-variant-numeric:tabular-nums;color:var(--navy)}
-.edNext{display:grid;gap:var(--space-2);min-width:0}
-.edNext>h3{margin:0;font-size:.875rem;line-height:1.43;font-weight:600;color:var(--muted)}
 
 /* Quick ED navigation bar: flat bordered clinical controls, 44px height. */
 
