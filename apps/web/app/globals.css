@@ -82,11 +82,16 @@
    BASE ELEMENTS. Flat: 1px borders and spacing, no shadows or gradients.
    ========================================================================== */
 *,*::before,*::after{box-sizing:border-box}
-html{font-family:Inter,system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:var(--lh-body)}
+/* One font for the whole interface (owner, 2026-12-10): every screen inherits it; codes and numbers use tabular figures, not another font. */
+:root{--font-ui:Inter,system-ui,-apple-system,Arial,sans-serif}
+html{font-family:var(--font-ui);font-size:16px;line-height:var(--lh-body)}
 body{margin:0;background:var(--canvas);color:var(--text)}
 a{color:var(--link);text-underline-offset:3px}
 button,input,select,textarea{font:inherit}
 :focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* Clean cards (owner, 2026-12-10): a card, panel, heading or row that only receives focus from the page (tabindex -1) never draws an
+   edge when clicked or opened. Links, buttons, fields and keyboard widgets (anything with a role) keep the focus ring. */
+:where(main,section,article,aside,header,div,form,ul,ol,li,table,tr,p,h1,h2,h3,h4)[tabindex="-1"]:not([role]):is(:focus,:focus-visible){outline:none;box-shadow:none}
 h1,h2,p{overflow-wrap:anywhere}
 h1{font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);margin:0 0 var(--space-4)}
 h2{font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);margin:0 0 var(--space-3)}

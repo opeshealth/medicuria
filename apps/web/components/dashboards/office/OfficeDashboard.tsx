@@ -19,7 +19,7 @@ import {call} from "../../../lib/m19/client";
 import {printDocumentSrc} from "../../../lib/m19/stored-print.mjs";
 import type {PrintedDoc} from "../../m19/PrintPreview";
 import dynamic from "next/dynamic";
-import {Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
+import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
 /** The embedded billing workbench is large and only the finance home shows it: load it on demand, in the browser, after the home has painted. */
 const BillingWorkbench=dynamic(()=>import("../../m19/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
@@ -171,8 +171,8 @@ function UrgentStrip({board,loaded,ctx,statuses,refresh}:{board:Board;loaded:Loa
  if(!shown.length)return null;
  return <section className={styles.urgent} aria-labelledby="office-urgent" data-office-urgent data-count={hits.length}>
   <h2 id="office-urgent"><AlertTriangle aria-hidden="true"/>{t.urgent}</h2>
-  {hits.length>0?<ul>{hits.map(({u,c})=>{const href=route(u.target);const text=(c.n===1&&!c.more&&u.one?u.one:u.text)[ctx.lang].replace("{n}",(c.more?t.more+" ":"")+c.n);
-   return <li key={u.id} data-urgent={u.id}>{href?<Link href={href} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,href)}><span>{text}</span><ArrowRight aria-hidden="true"/></Link>:<span>{text}</span>}</li>;})}</ul>
+  {hits.length>0?<CriticalAlerts label={t.urgent}>{hits.map(({u,c})=>{const href=route(u.target);const text=(c.n===1&&!c.more&&u.one?u.one:u.text)[ctx.lang].replace("{n}",(c.more?t.more+" ":"")+c.n);
+   return <CriticalAlert key={u.id} id={u.id} title={text} href={href} actionLabel={t.open} onNavigate={href?(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,href):undefined}/>;})}</CriticalAlerts>
    :pending?<HomeSkeleton lang={ctx.lang} rows={1}/>
    :failed>0?null
    :<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.nothingUrgent}</p>}

@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState,type MouseEvent,type ReactNode} from "react";
 import Link from "next/link";
 import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText,Info,ListOrdered,Lock,MessagesSquare,PauseCircle,RotateCcw,Search,ShieldAlert,Siren,Stethoscope,Ticket,TriangleAlert,WifiOff} from "lucide-react";
-import {Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
+import {CriticalAlert,CriticalAlerts,Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
@@ -260,12 +260,12 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  const strip=<section className={styles.strip} aria-labelledby="triage-urgent" data-triage-urgent data-hot={view.hot||undefined}>
   <h2 id="triage-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
   {view.allLocked?<p className={styles.note} role="status"><Lock aria-hidden="true"/>{t.deniedAll}</p>
-   :attention.length?<TileList label={t.urgent}>{attention.map(f=>{
+   :attention.length?<><CriticalAlerts label={t.urgent}>{attention.filter(f=>f.count!==undefined).map(f=><CriticalAlert key={f.key} id={f.key} title={(f.more?t.more:"")+f.count+" "+(s=>s.charAt(0).toLocaleLowerCase()+s.slice(1))(t["u_"+f.key])} detail={t.attention} href={screenRoute(f.screen)} actionLabel={t.open}/>)}</CriticalAlerts>{attention.some(f=>f.count===undefined)&&<TileList label={t.urgent}>{attention.map(f=>{
      const label=t["u_"+f.key],href=screenRoute(f.screen);
      return f.count===undefined
       ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={{...stateOf(f.phase,t),action:<HomeRetry lang={lang} onRetry={home.reload}/>}}/>
-      :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone="urgent" badge={t.attention} href={href} linkLabel={t.open}/>;
-    })}</TileList>
+      :null;
+    })}</TileList>}</>
    :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<HomeSkeleton lang={lang} rows={1}/>
    :<StateMessage kind="empty" message={t.clear}/>}
  </section>;

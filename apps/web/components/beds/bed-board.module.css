@@ -13,7 +13,7 @@
 .wardCardTop{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
 .wardCardIdent{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
 .wardIconBox{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--border);background:var(--canvas);color:var(--navy);flex-shrink:0}
-.wardNumber{font-family:var(--font-mono,ui-monospace,monospace);font-size:.75rem;color:var(--muted);font-weight:700}
+.wardNumber{font-family:inherit;font-variant-numeric:tabular-nums;font-size:.75rem;color:var(--muted);font-weight:700}
 .wardOccPct{font-size:.875rem;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
 .wardOccPct[data-pressure="high"]{color:var(--warning)}
 .wardOccPct[data-pressure="full"]{color:var(--danger)}

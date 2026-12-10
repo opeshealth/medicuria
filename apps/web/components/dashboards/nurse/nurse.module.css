@@ -30,7 +30,7 @@
 .censusWardIdent{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .censusIconBox{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--canvas,var(--subtle));color:var(--navy);flex-shrink:0}
 .censusWardCode{font-weight:700;font-size:.9375rem;color:var(--navy)}
-.censusWardNum{font-family:var(--font-mono,ui-monospace,monospace);font-size:.75rem;color:var(--muted);font-weight:700}
+.censusWardNum{font-family:inherit;font-variant-numeric:tabular-nums;font-size:.75rem;color:var(--muted);font-weight:700}
 .censusPct{font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--navy)}
 .censusPct[data-pressure="high"]{color:var(--warning)}
 .censusPct[data-pressure="full"]{color:var(--danger)}

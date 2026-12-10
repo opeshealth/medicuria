@@ -56,7 +56,7 @@ textarea.input{min-height:120px;resize:vertical}
 .kv dt{font-weight:600;color:var(--muted)}.kv dd{margin:0}.kv dd .btn{margin:0 var(--space-2) var(--space-2) 0}
 .timeline{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .timeline li{border-left:2px solid var(--border);padding:2px 0 2px 12px}
-.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+.mono{font-family:inherit;font-variant-numeric:tabular-nums;font-size:14px}
 @media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:720px){.formGrid{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}
  .actions .btn,.actions>span{flex:1 1 100%}.actions>span>.btn{width:100%}}

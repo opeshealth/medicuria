@@ -15,7 +15,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
-import {Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import styles from "./diagnostics.module.css";
 import {HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
@@ -263,12 +263,8 @@ function UrgentStrip({role,reads,t,now}:{role:DiagnosticsRole;reads:Reads;t:T;no
  if(!items.length&&!down)return <div data-span={12} data-calm className={styles.calm}>{loading?<HomeSkeleton lang={retry.lang} rows={1}/>:<StateMessage kind="empty" message={t.noUrgent}/>}</div>;
  return <div className={styles.banner} data-span={12} data-alert={items.length>0||undefined}><Panel id="diag-urgent" title={t.urgentTitle} icon={Siren} tone={items.length?"urgent":undefined}>
   {down>0&&<HomeFailed lang={retry.lang} onRetry={retry.refresh}/>}
-  {items.length>0?<ul className={styles.urgent} data-urgent-strip>{items.map(item=>{const target=href(item.target);
-   return <li key={item.id} data-tone={item.tone} data-urgent={item.id}>
-    {target?<Link href={target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,target)}>
-     <AlertTriangle aria-hidden="true"/><strong>{item.capped?fill(t.atLeast,{n:item.count}):item.count}</strong><span>{(t.urgent as Record<string,string>)[item.id]}</span><ArrowRight aria-hidden="true"/>
-    </Link>:<span>{item.count} {(t.urgent as Record<string,string>)[item.id]}</span>}
-   </li>;})}</ul>
+  {items.length>0?<div data-urgent-strip><CriticalAlerts label={t.urgentTitle}>{items.map(item=>{const target=href(item.target);
+   return <CriticalAlert key={item.id} id={item.id} title={(item.capped?fill(t.atLeast,{n:item.count}):item.count)+" "+(t.urgent as Record<string,string>)[item.id]} href={target} actionLabel={t.open} onNavigate={target?(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,target):undefined}/>;})}</CriticalAlerts></div>
    :loading?<HomeSkeleton lang={retry.lang} rows={1}/>:down===0?<StateMessage kind="empty" message={t.noUrgent}/>:null}
  </Panel></div>;
 }

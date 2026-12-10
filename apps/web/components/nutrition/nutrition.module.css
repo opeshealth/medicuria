@@ -80,7 +80,7 @@ textarea.input{min-height:120px;resize:vertical}
 .pagerActions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--space-4)}
 .link{color:var(--link);text-decoration:underline;font-weight:600;min-height:var(--control-height);display:inline-flex;align-items:center;gap:var(--space-2)}
-.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--type-label)}
+.mono{font-family:inherit;font-variant-numeric:tabular-nums;font-size:var(--type-label)}
 @media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:720px){.formGrid{grid-template-columns:minmax(0,1fr)}.tableWrap{display:none}.cards{display:grid}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:var(--space-2)}
  .actions .btn{flex:1 1 100%}}

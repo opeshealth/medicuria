@@ -1,7 +1,7 @@
 "use client";
 import {useId,type ReactNode,type ComponentType,type MouseEventHandler} from "react";
 import Link from "next/link";
-import {ArrowRight,CircleAlert,CircleCheck,CloudOff,LoaderCircle,Lock,LogIn,RefreshCw} from "lucide-react";
+import {ArrowRight,ChevronRight,TriangleAlert,CircleAlert,CircleCheck,CloudOff,LoaderCircle,Lock,LogIn,RefreshCw} from "lucide-react";
 import styles from "./kit.module.css";
 
 type Icon=ComponentType<{"aria-hidden"?:boolean|"true";size?:number}>;
@@ -67,6 +67,20 @@ export function StatTile({label,value,hint,icon:I,tone,badge,href,linkLabel,stat
   {badge&&<span className={styles.badge} data-tone={tone}>{badge}</span>}
   {hint&&<p className={styles.tileHint}>{hint}</p>}
   {href&&linkLabel&&<Link href={href}>{linkLabel}<ArrowRight aria-hidden="true"/></Link>}
+ </li>;
+}
+
+/** The list that holds critical alerts: one banner per alert, each on its own line. */
+export function CriticalAlerts({label,children}:{label:string;children:ReactNode}){
+ return <ul className={styles.criticalList} aria-label={label} data-critical-alerts>{children}</ul>;
+}
+/** The one critical alert of the platform (owner, 2026-12-10): a pale red banner with the warning sign and the bold red headline,
+ * a divider, the plain detail, and one outlined red action on the right. The words carry the meaning; the colour supports them. */
+export function CriticalAlert({title,detail,href,actionLabel,onNavigate,id}:{title:ReactNode;detail?:ReactNode;href?:string;actionLabel?:string;onNavigate?:MouseEventHandler<HTMLAnchorElement>;id?:string}){
+ return <li className={styles.critical} data-critical-alert={id??""}>
+  <strong className={styles.criticalTitle}><TriangleAlert aria-hidden="true"/><span>{title}</span></strong>
+  {detail&&<span className={styles.criticalDetail}>{detail}</span>}
+  {href&&actionLabel&&<Link className={styles.criticalAction} href={href} onClick={onNavigate}>{actionLabel}<ChevronRight aria-hidden="true"/></Link>}
  </li>;
 }
 
