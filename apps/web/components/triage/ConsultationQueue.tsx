@@ -130,11 +130,11 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
    {filtered.length>0&&<div className="list-rows-wrap"><table className={"list-rows "+q.table}>
     <thead><tr><th scope="col">{t.colPatient}</th><th scope="col">{t.colWait}</th><th scope="col">{t.colPriority}</th><th scope="col">{t.colAction}</th></tr></thead>
     <tbody>{filtered.map(e=>{const minutes=Math.max(0,Math.floor((now-Date.parse(e.queuedAt))/60000)),ranked=Boolean(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr);
-     const facts=[queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn].filter(Boolean).join(" · ");
+     const facts=queueRowFacts(e,lang),point=lang==="fr"?e.pointNameFr:e.pointNameEn;
      return <tr key={e.entryId} className={e.emergency?q.emergencyRow:undefined} data-emergency={e.emergency||undefined} data-state={e.state}>
       <td data-label={t.colPatient} data-primary="">
        <Link href={CLINICAL_WORKSPACE_ROUTE} className={q.patientLink} prefetch={false} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><strong>{patientLabel(who[e.patientId],lang)}</strong></Link>
-       {facts&&<span className={q.sub}>{facts}</span>}
+       {facts&&<span className={q.sub} title={point||undefined}>{facts}</span>}
       </td>
       <td data-label={t.colWait} data-time="">
        <span className={q.wait}><Clock aria-hidden="true"/>{minutes>=60?Math.floor(minutes/60)+" h "+(minutes%60)+" min":minutes+" min"}</span>
