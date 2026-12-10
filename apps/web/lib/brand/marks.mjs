@@ -1,8 +1,9 @@
 /**
  * Medicuria brand artwork: the leaf mark (an M drawn as a heartbeat wave), the logo and the seal.
- * Every drawing is an SVG string with a transparent background. The seal takes the hospital name and the city from the M29 hospital
+ * Every drawing is an SVG string with a transparent background. The logo name is set in Inter, the platform typeface (outlines in wordmark.mjs). The seal takes the hospital name and the city from the M29 hospital
  * profile; without them it is the default Medicuria seal. Nothing here states that a record was verified or certified.
  */
+import {NAME_PATH,DESCRIPTOR_PATH} from "./wordmark.mjs";
 export const BRAND=Object.freeze({navy:"#0A2540",blue:"#0B5FA5",teal:"#12A594",mist:"#F3F7F9",white:"#FFFFFF"});
 export const SERIF="Georgia,'Times New Roman',Times,serif";
 export const SANS="'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
@@ -23,10 +24,11 @@ export function markSvg({fill=BRAND.blue,wave=BRAND.white,px,title="Medicuria"}=
 /** The mark with the name beside it. descriptor adds "Integrated Hospital Information System" under the name. */
 export function logoSvg({fill=BRAND.blue,wave=BRAND.white,ink=BRAND.navy,descriptor=false,height}={}){
  const h=height?` height="${height}" width="${Math.round(height*272/64)}"`:"";
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 64"${h} role="img" aria-label="Medicuria">`+
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 64"${h} role="img" aria-label="${descriptor?"Medicuria, Integrated Hospital Information System":"Medicuria"}">`+
   `<path d="${LEAF}" fill="${xml(fill)}"/><path d="${WAVE}" fill="none" stroke="${xml(wave)}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`+
-  `<text x="78" y="${descriptor?38:45}" font-family="${SERIF}" font-size="${descriptor?36:40}" letter-spacing=".3" fill="${xml(ink)}">medicuria</text>`+
-  (descriptor?`<text x="79" y="56" font-family="${SANS}" font-size="9.6" letter-spacing=".5" fill="${xml(ink)}" fill-opacity=".72">Integrated Hospital Information System</text>`:"")+
+  // The name and descriptor are Inter outlines (the platform typeface), so the logo looks the same in an image, a PNG and a print.
+  `<path transform="translate(78 ${descriptor?38:45}) scale(${descriptor?36:40})" d="${NAME_PATH}" fill="${xml(ink)}"/>`+
+  (descriptor?`<path transform="translate(79 56) scale(9.6)" d="${DESCRIPTOR_PATH}" fill="${xml(ink)}" fill-opacity=".72"/>`:"")+
   `</svg>`;
 }
 

@@ -9,7 +9,9 @@ const noBackground=svg=>{
 };
 test("mark, logo and seal are transparent SVG drawings",()=>{
  for(const svg of [markSvg(),logoSvg(),logoSvg({descriptor:true}),sealSvg(),sealSvg({hospitalName:"Synthetic Hospital",city:"Douala-CM"})])noBackground(svg);
- assert.match(logoSvg({descriptor:true}),/Integrated Hospital Information System/);
+ assert.match(logoSvg({descriptor:true}),/aria-label="Medicuria, Integrated Hospital Information System"/);
+ // The name is set in Inter, the platform typeface, as outlines (an SVG image cannot load the page's web font); the M mark is unchanged.
+ for(const logo of [logoSvg(),logoSvg({descriptor:true})]){assert.doesNotMatch(logo,/<text|Georgia|serif/);assert.match(logo,/M12 32h8\.5l5-13 6\.5 26 6\.5-26 5 13H52/);}
 });
 test("the default seal is the Medicuria seal with IHIS and no invented place",()=>{
  const seal=sealSvg({color:BRAND.blue});

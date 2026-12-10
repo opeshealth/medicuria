@@ -11,7 +11,7 @@ The default Medicuria logo and seal. Every file has a transparent background.
 | `example-hospital-seal.svg/.png` | How a hospital's seal looks: its name around the top and its city under IHIS |
 
 Colours: ink navy `#0A2540`, clinical blue `#0B5FA5`, care teal `#12A594` (accent only), mist `#F3F7F9`.
-Type: Georgia (serif) for the name and seal lettering, a plain sans for small text. The SVG files name these fonts and fall back to the reader's own serif and sans.
+Type: the name and the "Integrated Hospital Information System" line are set in Inter, the platform's own typeface (SemiBold for the name, Medium for the line), stored as outlines so every copy looks the same without the font installed. Regenerate them with `python tools/generate_brand_wordmark.py` (needs fonttools and brotli). The M mark is drawn, not typed. The seal lettering still names Georgia.
 
 ## Where the artwork comes from
 
