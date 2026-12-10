@@ -1,6 +1,7 @@
 /* Doctor consultation queue: the platform list pattern (globals.css .list-rows). One separate strip per patient with labelled
    columns; each action shows its word. Below 768px every row is a labelled card. Flat; tokens only. */
 .table td{vertical-align:middle;overflow-wrap:normal}
+@media(min-width:768px){.table td[data-primary]{min-inline-size:11rem}.table td[data-primary] .sub{max-inline-size:22rem}}
 @media(min-width:768px){.table .rowActions{flex-wrap:nowrap}.table td[data-action]{inline-size:auto}}
 table.table tr.emergencyRow td{background:var(--danger-bg);border-color:var(--danger-border)}
 .sub{display:block;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400}
