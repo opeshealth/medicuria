@@ -38,5 +38,6 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/break_glass_postgres.test.mjs
+      - run: node --test tests/break_glass_care_scope_postgres.test.mjs
         env:
           MEDICURIA_POSTGRES_INTEGRATION: '1'
