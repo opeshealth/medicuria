@@ -1,4 +1,5 @@
 "use client";
+import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {useEffect,useState} from "react";
 import {Field} from "../dashboards/kit";
 /** Approved formulary entries from M30, read through the content proxy under the reader's own sign-in. A role or session that may not read the
@@ -30,7 +31,7 @@ export function FormularyPicker({id,lang,entry,version,onChange,required}:{id:st
    <Field label={t.pick} lang={lang} required={required} wide hint={state.kind==="loading"?t.loading:!state.rows.length?t.empty:state.total>state.rows.length?t.more:undefined}>
     <select id={id} value={entry} onChange={e=>{const row=state.rows.find(r=>r.id===e.target.value);onChange(row?row.id:"",row?String(row.versionNo):"");}}>
      <option value="">{t.none}</option>{entry&&!listed&&<option value={entry}>{t.kept}</option>}
-     {state.rows.map(r=><option key={r.id} value={r.id}>{(r.productDisplayEn??r.productCode)+" · "+r.formulation+" · "+r.route+" · v"+r.versionNo}</option>)}
+     {state.rows.map(r=><option key={r.id} value={r.id}>{(r.productDisplayEn??r.productCode)+" · "+sellingUnitLabel(r.formulation,lang)+" · "+r.route+" · v"+r.versionNo}</option>)}
     </select></Field></>}
   {state.kind==="fail"&&<><p role="status" className="form-note field-wide">{t.fail}</p>
    <Field label={t.ref} lang={lang} required={required}><input id={id} value={entry} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value,version)}/></Field>

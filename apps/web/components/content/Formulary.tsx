@@ -1,4 +1,5 @@
 "use client";
+import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {Check,Pencil,Save,Send,Undo2,X} from "lucide-react";
 import {TabList,TabPanel} from "../dashboards/kit";
 import {useRef,useState} from "react";
@@ -73,7 +74,7 @@ function Inner(){
      <ul className={styles.list}>{list.data.items.map(x=><li key={x.id}>
       <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setFailure(null);setRejecting(false);}}>
        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"formulary",x.status)}</Badge> <strong>{x.entryKey}</strong> v{x.versionNo}</span>
-       <span>{[x.productDisplayEn??x.productCode,x.formulation,humanize(x.route)].join(" · ")}</span>
+       <span>{[x.productDisplayEn??x.productCode,sellingUnitLabel(x.formulation,lang),humanize(x.route)].join(" · ")}</span>
       </button></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
    </div>
