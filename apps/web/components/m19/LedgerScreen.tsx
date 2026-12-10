@@ -15,6 +15,7 @@ type SubView = "statements" | "trial" | "journals" | "coa";
 
 const L = {
   en: {
+    removeLine: "Remove line",
     subStatements: "Financial Statements",
     subTrial: "Trial Balance (6-Col)",
     subJournals: "Journals & OD Entry",
@@ -83,6 +84,7 @@ const L = {
     noRows: "No records match the current filter.",
   },
   fr: {
+    removeLine: "Retirer la ligne",
     subStatements: "États financiers",
     subTrial: "Balance Générale (6 col.)",
     subJournals: "Journaux & Saisie OD",
@@ -725,7 +727,7 @@ export function LedgerScreen() {
                             <button
                               type="button"
                               className={`${styles.btn} ${styles.btnSecondary}`}
-                              aria-label="Remove line"
+                              aria-label={tx.removeLine}
                               onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
                             >
                               <Trash2 aria-hidden="true" />

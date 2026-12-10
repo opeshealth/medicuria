@@ -46,9 +46,10 @@ public final class EvidenceIssuanceService {
   try{return Instant.parse(Objects.requireNonNull(value));}
   catch(RuntimeException e){throw new WorkflowViolation("invalid_evidence_request");}
  }
- private ItemState item(String module,UUID id){
-  var rows=issuer.jdbc().query("SELECT status,version,created_by FROM medicuria_operations.items WHERE module_id=? AND id=?",
-   (rs,i)->new ItemState(rs.getString("status"),rs.getLong("version"),rs.getObject("created_by",UUID.class)),module,id);
+ // Every statement names the caller's cell and facility as well as relying on row-level security: a policy fault must not widen what is read or changed.
+ private ItemState item(OperationWorkflow.Actor actor,String module,UUID id){
+  var rows=issuer.jdbc().query("SELECT status,version,created_by FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND module_id=? AND id=?",
+   (rs,i)->new ItemState(rs.getString("status"),rs.getLong("version"),rs.getObject("created_by",UUID.class)),actor.cell(),actor.facility(),module,id);
   if(rows.size()!=1)throw new WorkflowViolation("not_found");
   return rows.getFirst();
  }
@@ -68,8 +69,9 @@ public final class EvidenceIssuanceService {
    "VALUES(?,?,?,?,?,?,?,?::jsonb)",event,actor.cell(),actor.facility(),item,module,action,version,
    json.writeValueAsString(Map.of("itemId",item.toString(),"module",module,"requestId",request.toString(),"state",to)));
  }
- private Map<String,Object> byId(UUID id){
-  return issuer.jdbc().queryForMap("SELECT "+COLUMNS+" FROM medicuria_operations.evidence_issuance_requests WHERE request_id=?",id);
+ private Map<String,Object> byId(OperationWorkflow.Actor actor,UUID id){
+  return issuer.jdbc().queryForMap("SELECT "+COLUMNS+" FROM medicuria_operations.evidence_issuance_requests WHERE cell_id=? AND facility_id=? AND request_id=?",
+   actor.cell(),actor.facility(),id);
  }
 
  public Map<String,Object> request(OperationWorkflow.Actor actor,String module,UUID itemId,EvidenceRequest req){
@@ -86,7 +88,7 @@ public final class EvidenceIssuanceService {
   String hash=sha(module+"|"+itemId+"|"+req.forAction()+"|"+req.expectedVersion()+"|"+req.evidenceKind()+"|"+
    req.externalRef()+"|"+req.issuerRef()+"|"+req.digestSha256()+"|"+from+"|"+until);
   return issuer.scoped(actor,()->{
-   ItemState item=item(module,itemId);
+   ItemState item=item(actor,module,itemId);
    if(actor.actor().equals(item.createdBy()))throw new WorkflowViolation("evidence_self_issue_denied");
    if(item.version()!=req.expectedVersion())throw new WorkflowViolation("stale_version");
    requireLegal(module,item,req.forAction(),req.evidenceKind());
@@ -101,10 +103,10 @@ public final class EvidenceIssuanceService {
      "WHERE cell_id=? AND facility_id=? AND requested_by=? AND request_command=?",actor.cell(),actor.facility(),actor.actor(),req.commandId());
     if(prior.isEmpty())throw new WorkflowViolation("evidence_request_already_pending");
     if(!hash.equals(prior.getFirst().get("request_hash")))throw new WorkflowViolation("idempotency_collision");
-    return byId((UUID)prior.getFirst().get("request_id"));
+    return byId(actor,(UUID)prior.getFirst().get("request_id"));
    }
    audit(actor,itemId,module,"EVIDENCE_REQUESTED",null,"PENDING",item.version(),req.commandId(),id);
-   return byId(id);
+   return byId(actor,id);
   });
  }
 
@@ -113,9 +115,9 @@ public final class EvidenceIssuanceService {
   if(!actor.permissions().contains(permission(module,"request"))&&!actor.permissions().contains(permission(module,"issue")))
    throw new WorkflowViolation("capability_denied");
   return issuer.scoped(actor,()->{
-   item(module,itemId);
+   item(actor,module,itemId);
    return issuer.jdbc().queryForList("SELECT "+COLUMNS+" FROM medicuria_operations.evidence_issuance_requests "+
-    "WHERE module_id=? AND item_id=? ORDER BY requested_at DESC,request_id LIMIT 50",module,itemId);
+    "WHERE cell_id=? AND facility_id=? AND module_id=? AND item_id=? ORDER BY requested_at DESC,request_id LIMIT 50",actor.cell(),actor.facility(),module,itemId);
   });
  }
 
@@ -129,7 +131,7 @@ public final class EvidenceIssuanceService {
   if(reason!=null&&(reason.length()>500||reason.chars().anyMatch(c->c<32)))throw new WorkflowViolation("invalid_evidence_request");
   return issuer.scoped(actor,()->{
    var rows=issuer.jdbc().queryForList("SELECT * FROM medicuria_operations.evidence_issuance_requests "+
-    "WHERE request_id=? AND item_id=? AND module_id=? FOR UPDATE",requestId,itemId,module);
+    "WHERE cell_id=? AND facility_id=? AND request_id=? AND item_id=? AND module_id=? FOR UPDATE",actor.cell(),actor.facility(),requestId,itemId,module);
    if(rows.size()!=1)throw new WorkflowViolation("not_found");
    Map<String,Object> row=rows.getFirst();
    UUID requester=(UUID)row.get("requested_by");
@@ -137,18 +139,18 @@ public final class EvidenceIssuanceService {
    if(!"PENDING".equals(row.get("state"))){
     boolean sameDecision=d.commandId().equals(row.get("decision_command"))&&actor.actor().equals(row.get("decided_by"))
      &&("ISSUE".equals(d.decision())?"ISSUED":"REJECTED").equals(row.get("state"));
-    if(sameDecision)return byId(requestId);
+    if(sameDecision)return byId(actor,requestId);
     throw new WorkflowViolation("evidence_request_already_decided");
    }
-   ItemState item=item(module,itemId);
+   ItemState item=item(actor,module,itemId);
    if(actor.actor().equals(item.createdBy())||requester.equals(item.createdBy()))
     throw new WorkflowViolation("evidence_self_issue_denied");
    long expected=((Number)row.get("expected_version")).longValue();
    if("REJECT".equals(d.decision())){
     issuer.jdbc().update("UPDATE medicuria_operations.evidence_issuance_requests SET state='REJECTED',decided_by=?,decision_command=?,"+
-     "decided_at=clock_timestamp(),decision_reason=? WHERE request_id=?",actor.actor(),d.commandId(),reason,requestId);
+     "decided_at=clock_timestamp(),decision_reason=? WHERE cell_id=? AND facility_id=? AND request_id=?",actor.actor(),d.commandId(),reason,actor.cell(),actor.facility(),requestId);
     audit(actor,itemId,module,"EVIDENCE_REJECTED","PENDING","REJECTED",item.version(),d.commandId(),requestId);
-    return byId(requestId);
+    return byId(actor,requestId);
    }
    if(item.version()!=expected)throw new WorkflowViolation("evidence_item_version_changed");
    requireLegal(module,item,(String)row.get("for_action"),(String)row.get("evidence_kind"));
@@ -159,9 +161,9 @@ public final class EvidenceIssuanceService {
     evidence,actor.cell(),actor.facility(),itemId,row.get("for_action"),expected,row.get("evidence_kind"),row.get("external_ref"),
     row.get("issuer_ref"),actor.actor(),row.get("valid_from"),row.get("valid_until"),String.valueOf(row.get("digest_sha256")));
    issuer.jdbc().update("UPDATE medicuria_operations.evidence_issuance_requests SET state='ISSUED',decided_by=?,decision_command=?,"+
-    "decided_at=clock_timestamp(),decision_reason=?,evidence_id=? WHERE request_id=?",actor.actor(),d.commandId(),reason,evidence,requestId);
+    "decided_at=clock_timestamp(),decision_reason=?,evidence_id=? WHERE cell_id=? AND facility_id=? AND request_id=?",actor.actor(),d.commandId(),reason,evidence,actor.cell(),actor.facility(),requestId);
    audit(actor,itemId,module,"EVIDENCE_ISSUED","PENDING","ISSUED",item.version(),d.commandId(),requestId);
-   return byId(requestId);
+   return byId(actor,requestId);
   });
  }
 }

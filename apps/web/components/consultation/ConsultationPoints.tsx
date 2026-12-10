@@ -11,6 +11,7 @@ import {CheckField,Field,FormActions,FormError,FormSection,InFrontDialog,InFront
 import actions from "../shared-pickers/actions.module.css";
 import styles from "./consultation.module.css";
 import {PointDoor} from "./PointDoor";
+import {PRINT_FRAME_SANDBOX} from "./print-document";
 
 type Lang="en"|"fr";
 const TEXT={
@@ -196,7 +197,7 @@ function QrBlock({point:p,lang,origin,onRotate}:{point:Point;lang:Lang;origin:st
  /** The poster is printed from its own frame, so nothing else on the screen reaches the paper. */
  async function print(){
   frame.current?.remove();setFailed(false);
-  const f=document.createElement("iframe");frame.current=f;f.title=t.print;f.style.cssText="position:fixed;width:1px;height:1px;border:0;inset:0;opacity:0;pointer-events:none";
+  const f=document.createElement("iframe");frame.current=f;f.title=t.print;f.style.cssText="position:fixed;width:1px;height:1px;border:0;inset:0;opacity:0;pointer-events:none";f.setAttribute("sandbox",PRINT_FRAME_SANDBOX);
   document.body.appendChild(f);
   const doc=f.contentDocument,win=f.contentWindow;if(!doc||!win||!image){setFailed(true);return;}
   doc.documentElement.lang=lang;doc.title=p.code;

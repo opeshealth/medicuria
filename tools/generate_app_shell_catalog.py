@@ -329,8 +329,10 @@ def french(screen_id, ops_fr):
 def main():
     screens = load("registers/canonical-screens.json")["screen_register"]
     homes = {m["id"]: "/workforce/" + m["homeSlug"] for m in load("registers/canonical-modules.json")["module_register"]}
-    if len(screens) != 261 or len({s["slug"] for s in screens}) != 261 or len(homes) != 40:
-        raise ValueError("canonical route inventory mismatch")
+    register = load("registers/canonical-screens.json")
+    total = register["total_screens"]
+    if len(screens) != total or len({s["id"] for s in screens}) != total or len({s["slug"] for s in screens}) != total or len(homes) != 40:
+        raise ValueError("canonical route inventory mismatch: total_screens, ids and slugs of registers/canonical-screens.json must agree, with 40 module homes")
     ops_fr = {s["id"]: s["nameFr"] for m in load("apps/web/lib/operations-screen-catalog.json")["modules"] for s in m["screens"]}
     ops_fr.update({s["id"]: s["nameFr"] for s in load("apps/web/lib/mortuary-screen-catalog.json")["screens"]})
 

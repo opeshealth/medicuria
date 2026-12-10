@@ -1,0 +1,55 @@
+# Tables that deliberately have ENABLE but not FORCE row level security. Read by force-rls-check.sh (db-init.sh).
+# Format: <service directory> <schema>.<table>. One entry per line. Nothing else is tolerated: an unlisted table fails the init.
+#
+# Only tables whose own migration states the reason belong here. Today that is the M39 cell write fence:
+#   services/clinical-core/db/migration/V145__m39_cell_write_fence.sql, line 33:
+#     "ENABLE without FORCE: the owner-run functions below must read these rows. They hold no patient or staff data and
+#      every other role is denied by default."
+#   and the generated fence of every other service (tools/m39_cell_write_fence/fence.sql.tmpl):
+#     "As in V145: no policy and no grant, so only the migration owner reaches these rows. They hold no patient or staff data."
+# cell-lifecycle-core is absent on purpose: its own fence tables are forced.
+#
+# NOT listed, pending an owner decision (gap register C36): <service>_fence.m39_cell_fence_receipts of every service. They follow
+# the same ENABLE-only, no-grant pattern (tools/m39_cell_write_fence/delivery.sql.tmpl) but no migration states that it is
+# intentional. Add them here with the written reason, or force them in a new migration.
+#
+# To add a table: quote the migration or document that records the decision, as above. Never add a table that holds patient,
+# staff or financial rows.
+analytics-core medicuria_analytics_fence.m39_cell_route_fence
+analytics-core medicuria_analytics_fence.m39_cell_write_mode
+analytics-feed medicuria_analytics_feed_fence.m39_cell_route_fence
+analytics-feed medicuria_analytics_feed_fence.m39_cell_write_mode
+audit-core medicuria_audit_fence.m39_cell_route_fence
+audit-core medicuria_audit_fence.m39_cell_write_mode
+audit-relay medicuria_audit_relay_fence.m39_cell_route_fence
+audit-relay medicuria_audit_relay_fence.m39_cell_write_mode
+clinical-content-core medicuria_content_fence.m39_cell_route_fence
+clinical-content-core medicuria_content_fence.m39_cell_write_mode
+clinical-core public.m39_cell_route_fence
+clinical-core public.m39_cell_write_mode
+hr-payroll-core medicuria_hr_fence.m39_cell_route_fence
+hr-payroll-core medicuria_hr_fence.m39_cell_write_mode
+insurance-core medicuria_insurance_fence.m39_cell_route_fence
+insurance-core medicuria_insurance_fence.m39_cell_write_mode
+integration-management-core medicuria_integration_fence.m39_cell_route_fence
+integration-management-core medicuria_integration_fence.m39_cell_write_mode
+nutrition-core medicuria_nutrition_fence.m39_cell_route_fence
+nutrition-core medicuria_nutrition_fence.m39_cell_write_mode
+offline-sync-core medicuria_offline_fence.m39_cell_route_fence
+offline-sync-core medicuria_offline_fence.m39_cell_write_mode
+operations-core medicuria_operations_fence.m39_cell_route_fence
+operations-core medicuria_operations_fence.m39_cell_write_mode
+pharmacy-core medicuria_pharmacy_fence.m39_cell_route_fence
+pharmacy-core medicuria_pharmacy_fence.m39_cell_write_mode
+portal-core medicuria_portal_fence.m39_cell_route_fence
+portal-core medicuria_portal_fence.m39_cell_write_mode
+privacy-core medicuria_privacy_fence.m39_cell_route_fence
+privacy-core medicuria_privacy_fence.m39_cell_write_mode
+programmes-core medicuria_programmes_fence.m39_cell_route_fence
+programmes-core medicuria_programmes_fence.m39_cell_write_mode
+referrals-core medicuria_referral_fence.m39_cell_route_fence
+referrals-core medicuria_referral_fence.m39_cell_write_mode
+scheduling-core medicuria_schedule_fence.m39_cell_route_fence
+scheduling-core medicuria_schedule_fence.m39_cell_write_mode
+specialty-core medicuria_specialty_fence.m39_cell_route_fence
+specialty-core medicuria_specialty_fence.m39_cell_write_mode

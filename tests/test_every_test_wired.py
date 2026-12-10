@@ -10,7 +10,6 @@ NOT_TESTS = {
 # not a pass: fix the cause, wire the file into a workflow and delete the entry. Never add a file here to hide
 # a failure that a workflow could catch.
 NOT_RUN_IN_CI = {
-    "backup_scripts.test.mjs": "FAILS on main 2026-12-10: expects the restore drill script to contain docker rm -f of $CID; the script and the test have drifted. The owner of the backup scripts must reconcile them, then wire the file.",
     "clean_public_page_routes.browser.mjs": "needs Chrome, playwright-core and a running web app (MEDICURIA_UI_BASE_URL, default 127.0.0.1:3218); no workflow starts that stack.",
     "consultation_chart_result_visibility.browser.mjs": "needs Chrome, playwright-core and installed web dependencies (bundles the real chart with the Next webpack and typescript).",
     "in_front_dialog.browser.mjs": "needs Chrome, playwright-core and installed web dependencies (bundles the real dialog with the Next webpack and typescript).",

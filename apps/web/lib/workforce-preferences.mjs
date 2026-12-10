@@ -16,6 +16,11 @@ export function sanitizePreferences(raw){
 }
 /** Preferences applied for this page only, when the browser will not keep them. The dark theme is preview-only, so it is never switched on here. */
 export function sessionOnlyPreferences(p){return {...p,theme:"light"};}
+/** The dark theme is preview-only pending independent review. Only a build that sets NEXT_PUBLIC_MEDICURIA_DARK_THEME_PREVIEW to exactly "true" offers it. */
+export function darkThemePreviewEnabled(flag){return flag==="true";}
+export const DARK_THEME_PREVIEW=darkThemePreviewEnabled(process.env.NEXT_PUBLIC_MEDICURIA_DARK_THEME_PREVIEW);
+/** The theme put on the page. A stored "dark" choice is shown as light outside the preview; the stored value is left as it is. */
+export function appliedTheme(theme,preview=DARK_THEME_PREVIEW){return preview===true&&theme==="dark"?"dark":"light";}
 export function encodePreferences(raw){
  return JSON.stringify(sanitizePreferences(raw));
 }

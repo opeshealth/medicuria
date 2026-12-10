@@ -2,6 +2,8 @@ server:
   port: ${MEDICURIA_INSURANCE_PORT:8120}
   error:
     include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
 spring:
   application:
     name: medicuria-insurance-core

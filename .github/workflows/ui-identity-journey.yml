@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install workspaces
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Compile UX core validation and privacy primitives
         run: npm run build --workspace packages/ux-core
       - name: Verify canonical 261-screen contract

@@ -58,9 +58,11 @@ while read -r db role pw; do
   # The restricted posture is asserted, not assumed.
   bad=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_roles WHERE rolname='$role' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit)")
   owned=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE r.rolname='$role'")
-  norls=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname LIKE 'medicuria%' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")
+  # FORCE row security on every table of the medicuria* schemas and of public, except force-rls-allowlist.txt. Unlisted tables are
+  # named on stderr and fail the init (MEDICURIA_FORCE_RLS_ENFORCE=report only prints them); a failed check fails it too.
+  norls=$(sh "$(dirname "$0")/force-rls-check.sh" "$svc" "$db") || { norls="${norls:-force_rls_check=failed}"; ok=no; rc=1; }
   if [ "$bad" != 0 ] || [ "$owned" != 0 ]; then echo "FAIL $svc: runtime role not restricted (bad=$bad owned=$owned)"; ok=no; rc=1; fi
-  echo "$svc: migrations_applied=$count ok=$ok tables_without_force_rls=$norls"
+  echo "$svc: migrations_applied=$count ok=$ok $norls"
 done < /run/medicuria/role_passwords
 
 # SYNTHETIC M40 backup logins (secrets.sh). The reader reads every service database and owns nothing; the restore login owns only the empty

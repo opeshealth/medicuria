@@ -26,7 +26,7 @@ jobs:
       - name: All 261 canonical route and shared-component checks
         run: node --test tests/ui_catalog_coverage.test.mjs
       - name: Install web workspace dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build internal UX-core
         run: npm run build --workspace packages/ux-core
       - name: Strict web TypeScript

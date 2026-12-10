@@ -68,6 +68,10 @@ services:
     user: postgres
     networks: [backend]
     entrypoint: ["sh", "/init/db-init.sh"]
+    environment:
+      # Tables without FORCE row security outside init/force-rls-allowlist.txt: "report" prints them, "strict" fails the init.
+      # The script itself defaults to strict; this stack reports until the owner has decided the tables it lists (gap register C36).
+      MEDICURIA_FORCE_RLS_ENFORCE: ${MEDICURIA_FORCE_RLS_ENFORCE:-report}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: db } }
       - ./init:/init:ro

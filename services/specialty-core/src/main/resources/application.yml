@@ -2,6 +2,8 @@ server:
   port: ${MEDICURIA_SPECIALTY_PORT:8117}
   error:
     include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
 spring:
   application:
     name: medicuria-specialty-core

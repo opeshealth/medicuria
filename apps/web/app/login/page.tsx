@@ -1,5 +1,5 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import type {Metadata} from "next";
+import {bilingualTitle} from "../../lib/app-shell/page-title";
 import Link from "next/link";
 import {SIGN_IN_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
@@ -12,7 +12,7 @@ import {BRAND} from "../../lib/brand/marks.mjs";
 import {LoginRolePicker} from "./LoginRolePicker";
 
 export const dynamic="force-dynamic";
-export const metadata:Metadata={title:"Sign in · Medicuria",robots:{index:false,follow:false}};
+export const generateMetadata=bilingualTitle("Sign in · Medicuria","Connexion · Medicuria",{robots:{index:false,follow:false}});
 
 const TEXT={
  en:{

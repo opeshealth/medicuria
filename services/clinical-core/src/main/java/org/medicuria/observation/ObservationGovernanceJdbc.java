@@ -304,22 +304,27 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
  /** Released quarantines awaiting re-entry, oldest first (same cursor convention as listOpen). Never returns the sealed payload. */
  public QuarantinePage listReleased(TrustedAccessContext a,UUID afterId,int limit){
   need(a,"observation:quarantine_read");
-  return page(a,"RELEASED' AND reentered_at IS NULL",afterId,limit);
+  return page(a,"RELEASED",true,afterId,limit);
  }
  /** Open quarantines, oldest first, cursor-paged by the id of the last row of the previous page. Never returns the sealed payload. */
  public QuarantinePage listOpen(TrustedAccessContext a,UUID afterId,int limit){
   need(a,"observation:quarantine_read");
-  return page(a,"QUARANTINED'",afterId,limit);
+  return page(a,"QUARANTINED",false,afterId,limit);
  }
- private QuarantinePage page(TrustedAccessContext a,String statusClause,UUID afterId,int limit){
+ /** The page statement. No value is ever written into the text: the status is a bound parameter and the only variable parts are these fixed fragments. */
+ static String pageSql(boolean awaitingReentry,boolean after){
+  return "SELECT quarantine_id,patient_id,encounter_id,operation,observation_code,unit,reason_code,status,quarantined_at FROM observation_quarantine WHERE status=?"
+    +(awaitingReentry?" AND reentered_at IS NULL":"")
+    +(after?" AND (quarantined_at,quarantine_id) > (SELECT quarantined_at,quarantine_id FROM observation_quarantine WHERE quarantine_id=?)":"")
+    +" ORDER BY quarantined_at,quarantine_id LIMIT ?";
+ }
+ private QuarantinePage page(TrustedAccessContext a,String status,boolean awaitingReentry,UUID afterId,int limit){
   if(limit<1||limit>100)throw new Refused("invalid_page");
   return tx(c->{
-   String sql="SELECT quarantine_id,patient_id,encounter_id,operation,observation_code,unit,reason_code,status,quarantined_at FROM observation_quarantine WHERE status='"+statusClause
-    +(afterId==null?"":" AND (quarantined_at,quarantine_id) > (SELECT quarantined_at,quarantine_id FROM observation_quarantine WHERE quarantine_id=?)")
-    +" ORDER BY quarantined_at,quarantine_id LIMIT ?";
+   String sql=pageSql(awaitingReentry,afterId!=null);
    List<QuarantineRow> rows=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement(sql)){
-    s.setQueryTimeout(5);int i=1;if(afterId!=null)s.setObject(i++,afterId);s.setInt(i,limit+1);
+    s.setQueryTimeout(5);int i=1;s.setString(i++,status);if(afterId!=null)s.setObject(i++,afterId);s.setInt(i,limit+1);
     try(ResultSet r=s.executeQuery()){while(r.next())rows.add(new QuarantineRow(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getString(5),r.getString(6),r.getString(7),r.getString(8),r.getTimestamp(9).toInstant()));}
    }
    boolean more=rows.size()>limit;

@@ -20,7 +20,7 @@ None of these exist in this repository, and none may be invented. The chart refu
 | Value | Meaning |
 | --- | --- |
 | `database.host`, `database.port`, `database.adminUser`, `database.cidrs` | Server, admin login for provisioning, egress ranges |
-| Identity database | Applied by a DBA from `services/identity/db`; there is no ordered manifest and the files are marked for DBA review |
+| Identity database | Applied by a DBA from `services/identity/db`, in the order of `MANIFEST.sha256` in that folder, with `deploy/production/commissioning/identity_db_apply.sh` (it refuses a missing file or a changed checksum). No job applies it and the files stay marked for DBA review |
 | `clinicalCore.roster.jdbcUrl`, `clinicalCore.roster.username` | Identity-database login that can `SET ROLE medicuria_identity_grant_feed_reader`, with `sslmode=verify-full` |
 | `grantSync.feed.database`, `grantSync.feed.username`, `grantSync.operations.username` | Two separate logins of the M33 grant sync worker, plus one DBA script. Required while `grantSync.enabled` and operations-core are on (default). `intervalSeconds` (15) and `maxAgeSeconds` (120) have safe defaults. `deactivateRowsNotInFeed` is off. [Details](M33_GRANT_SYNC.md) |
 | `identityProof.*` | Optional local identity proofs for M02 booking: key id and public keys. Without it, M01 refuses to issue a proof |

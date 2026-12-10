@@ -10,6 +10,7 @@ type VerifyResult = Record<string, any>;
 
 const L = {
   en: {
+    languageLabel: "Language",
     title: "Official Document & QR Code Authenticity Verification",
     subtitle: "Scan a printed Medicuria QR code (camera or image upload) or enter the Document Number and Verification Code to verify authenticity.",
     docLabel: "Document Number",
@@ -41,6 +42,7 @@ const L = {
     signInLink: "Staff sign in",
   },
   fr: {
+    languageLabel: "Langue",
     title: "Vérification d'authenticité des documents officiels & QR",
     subtitle: "Scannez le QR code du document imprimé (caméra ou image) ou saisissez le numéro de document et le code de vérification.",
     docLabel: "Numéro de document",
@@ -324,7 +326,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
           {publicMode && (
             <div className={styles.row}>
               <select
-                aria-label="Language"
+                aria-label={tx.languageLabel}
                 className={styles.input}
                 value={publicLang}
                 onChange={(e) => setPublicLang(e.target.value === "en" ? "en" : "fr")}

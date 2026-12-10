@@ -87,6 +87,18 @@ public class AuditPlatform{
   ResponseEntity<Map<String,String>> malformed(Exception e){
    return ResponseEntity.badRequest().header("Cache-Control","no-store").body(Map.of("error","malformed_request"));
   }
+  /**
+   * Last resort for anything no handler above names: this service's error shape, no class name, message or stack trace in the answer (the trace stays in the server log).
+   * Framework, servlet, I/O and security exceptions are passed on untouched so their own status (404, 405, 415, 401, 403 ...) is unchanged.
+   */
+  @ExceptionHandler(Exception.class)
+  ResponseEntity<Map<String,String>> unexpected(Exception e)throws Exception{
+   if(e instanceof org.springframework.web.ErrorResponse||e instanceof org.springframework.beans.TypeMismatchException||e instanceof org.springframework.validation.BindException
+      ||e instanceof jakarta.servlet.ServletException||e instanceof java.io.IOException||e.getClass().getName().startsWith("org.springframework.security.")
+      ||org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(e.getClass(),org.springframework.web.bind.annotation.ResponseStatus.class))throw e;
+   System.getLogger(Errors.class.getName()).log(System.Logger.Level.ERROR,"unhandled_exception",e);
+   return ResponseEntity.status(500).header("Cache-Control","no-store").body(Map.of("error","internal_error"));
+  }
   @ExceptionHandler(DataAccessException.class)
   ResponseEntity<Map<String,String>> unavailable(DataAccessException e){
    boolean conflict=e instanceof DataIntegrityViolationException;

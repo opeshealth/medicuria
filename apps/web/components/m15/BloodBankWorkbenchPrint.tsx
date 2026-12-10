@@ -9,6 +9,7 @@ import catalog from "../../app/ui/printables/catalog-blo.json";
 import {slipHtml,SLIP_TEMPLATE,type SlipKind,type SlipLang,type SlipSection} from "../../lib/m15/print-slip";
 import type {LabResult,TxEvent,Unit} from "../../lib/m15/client";
 import {showTime} from "../../lib/facility-profile";
+import {PRINT_FRAME_SANDBOX} from "../consultation/print-document";
 
 const L={
  en:{identity:"Identity",testing:"Testing",approval:"Approval",stock:"Unit",issue:"Issue",closure:"Handover",reaction:"Reaction",response:"Response",review:"Review",
@@ -68,6 +69,7 @@ export function useBloodSlip(lang:SlipLang){
   const frame=document.createElement("iframe");
   frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;
   Object.assign(frame.style,{position:"fixed",width:"0",height:"0",border:"0",right:"0",bottom:"0"});
+  frame.setAttribute("sandbox",PRINT_FRAME_SANDBOX);
   frame.srcdoc=html;
   frame.onload=()=>{const w=frame.contentWindow;if(!w)return;w.addEventListener("afterprint",()=>frame.remove(),{once:true});w.focus();w.print();setTimeout(()=>frame.remove(),60000);};
   document.body.appendChild(frame);

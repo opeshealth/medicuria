@@ -41,7 +41,7 @@ jobs:
       - name: Verify 261-screen operational capability gap ledger without false acceptance
         run: node --test tests/operational_gap_registry.test.mjs
       - name: Install JavaScript workspaces
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Compile shared UX-core contracts
         run: npm run build --workspace packages/ux-core
       - name: Validate strict Next/React TypeScript

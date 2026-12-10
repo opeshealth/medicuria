@@ -13,13 +13,16 @@ export function documentHtml(inner:string,title:string,lang:"en"|"fr"):string{
  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${safeTitle}</title><style>${PRINT_CSS}</style></head><body>${inner}</body></html>`;
 }
 
+/** Every print frame the app builds: the page may call print() on it and open the print dialog; scripts never run inside it. */
+export const PRINT_FRAME_SANDBOX="allow-same-origin allow-modals";
+
 export function printElement(el:HTMLElement,title:string,lang:"en"|"fr"):void{
  const copy=el.cloneNode(true) as HTMLElement;
  copy.querySelectorAll("script").forEach(n=>n.remove());
  const frame=document.createElement("iframe");
  frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;
  Object.assign(frame.style,{position:"fixed",width:"0",height:"0",border:"0",right:"0",bottom:"0"});
- frame.setAttribute("sandbox","allow-modals allow-same-origin");
+ frame.setAttribute("sandbox",PRINT_FRAME_SANDBOX);
  frame.srcdoc=documentHtml(copy.outerHTML,title,lang);
  frame.onload=()=>{const w=frame.contentWindow;if(!w)return;w.addEventListener("afterprint",()=>frame.remove(),{once:true});w.focus();w.print();setTimeout(()=>frame.remove(),60000);};
  document.body.appendChild(frame);

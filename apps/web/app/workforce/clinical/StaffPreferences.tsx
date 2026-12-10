@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useContext,useEffect,useState} from "react";
-import {defaultPreferences,decodePreferences,encodePreferences,formatTime,PREFERENCE_KEY,sessionOnlyPreferences} from "../../../lib/workforce-preferences.mjs";
+import {appliedTheme,DARK_THEME_PREVIEW,defaultPreferences,decodePreferences,encodePreferences,formatTime,PREFERENCE_KEY,sessionOnlyPreferences} from "../../../lib/workforce-preferences.mjs";
 import type {UiPreferences} from "../../../lib/workforce-preferences.mjs";
 import {InitialShellLanguage,readShellLang,setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import {screenLabel} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -12,7 +12,7 @@ function applyNonclinicalPreferences(p:UiPreferences){
  document.documentElement.dataset.medicuriaDensity=p.density;
  document.documentElement.dataset.medicuriaContrast=p.contrast;
  document.documentElement.dataset.medicuriaMotion=p.motion;
- document.documentElement.dataset.medicuriaTheme=p.theme;
+ document.documentElement.dataset.medicuriaTheme=appliedTheme(p.theme);
 }
 const copy={
  en:{intro:"These preferences are saved in this browser.",display:"Display",language:"Language",time:"Time display",density:"Layout density",contrast:"Contrast",motion:"Animation and motion",theme:"Colour theme",themeLight:"Light",themeDark:"Dark",comfortable:"Comfortable",compact:"Compact",standard:"Standard",high:"Higher contrast",system:"Follow device preference",reduced:"Reduce motion",save:"Save preferences",reset:"Reset to defaults",saved:"Preferences saved.",error:"This browser did not keep the preferences. They apply until you close the page.",sample:"Time display preview",hours24:"24-hour",hours12:"12-hour"},
@@ -67,7 +67,7 @@ export default function StaffPreferences(){
     <Field label={t.density} lang={p.language}><select value={p.density} onChange={e=>update("density",e.target.value as UiPreferences["density"])}><option value="comfortable">{t.comfortable}</option><option value="compact">{t.compact}</option></select></Field>
     <Field label={t.contrast} lang={p.language}><select value={p.contrast} onChange={e=>update("contrast",e.target.value as UiPreferences["contrast"])}><option value="standard">{t.standard}</option><option value="high">{t.high}</option></select></Field>
     <Field label={t.motion} lang={p.language}><select value={p.motion} onChange={e=>update("motion",e.target.value as UiPreferences["motion"])}><option value="system">{t.system}</option><option value="reduced">{t.reduced}</option></select></Field>
-    <Field label={t.theme} lang={p.language}><select value={p.theme} onChange={e=>update("theme",e.target.value as UiPreferences["theme"])}><option value="light">{t.themeLight}</option><option value="dark">{t.themeDark}</option></select></Field>
+    <Field label={t.theme} lang={p.language}><select value={appliedTheme(p.theme)} onChange={e=>update("theme",e.target.value as UiPreferences["theme"])}><option value="light">{t.themeLight}</option>{DARK_THEME_PREVIEW&&<option value="dark">{t.themeDark}</option>}</select></Field>
     <div className="syn-settings-note form-note"><span>{t.sample}</span><p>{mounted?formatTime("2026-11-05T14:15:00.000Z",p.language,p.timeFormat):"—"}</p></div>
     <p role="status" aria-live="polite" className="syn-settings-status">{message}</p>
     <FormActions primary={t.save} icon={<Save aria-hidden="true"/>} secondary={<Button icon={RotateCcw} onClick={reset}>{t.reset}</Button>}/>

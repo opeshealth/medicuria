@@ -1,5 +1,6 @@
 "use client";
 import {useMemo,useState} from "react";
+import {PROTOTYPE_CATALOG_LINKS} from "../../../lib/app-shell/prototype-catalog.mjs";
 import Link from "next/link";
 import {printablePath} from "../../../lib/app-shell/public-page-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -123,9 +124,9 @@ export default function PrintLibraryClient({templates}:Props){
   <DocumentsEntryPoint lang={lang==="fr"?"fr":"en"}/>
   <div className="syn-library-links">
    <Link href="/hospital-documents"><Library className="icon-md" aria-hidden="true"/>{c.reconciled}</Link>
-   <Link href="/ui/catalog"><Monitor className="icon-md" aria-hidden="true"/>{c.catalog}</Link>
-   <Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>{c.workflows}</Link>
-   <Link href="/ui/catalog/components"><Blocks className="icon-md" aria-hidden="true"/>{c.components}</Link>
+   {PROTOTYPE_CATALOG_LINKS&&<Link href="/ui/catalog"><Monitor className="icon-md" aria-hidden="true"/>{c.catalog}</Link>}
+   {PROTOTYPE_CATALOG_LINKS&&<Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>{c.workflows}</Link>}
+   {PROTOTYPE_CATALOG_LINKS&&<Link href="/ui/catalog/components"><Blocks className="icon-md" aria-hidden="true"/>{c.components}</Link>}
   </div>
   <section className="syn-library-alert" role="status">
    <ShieldAlert size={20} aria-hidden="true"/>

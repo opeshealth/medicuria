@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.63.0",
   "packageManager": "npm@10.9.2",
+  "engines": {
+    "node": ">=22"
+  },
   "workspaces": [
     "apps/deployment-manager",
     "apps/web",
