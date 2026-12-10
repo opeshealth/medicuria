@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Medicuria",
-    "slug": "opes-triage",
+    "slug": "medicuria-workforce",
     "scheme": [
       "medicuria",
       "com.medicuria.app"
@@ -73,17 +73,24 @@
     "experiments": {
       "typedRoutes": false
     },
-    "owner": "opeswares-team",
+    "owner": "opesware",
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "extra": {
+      "allowHttp": false,
+      "sentryDsn": {},
       "eas": {
-        "projectId": "a851a898-de07-4612-b80d-32c1307bc848"
+        "projectId": "74ffc469-f854-40db-9045-23e5f2c2709c"
+      },
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
       }
     },
     "updates": {
-      "url": "https://u.expo.dev/a851a898-de07-4612-b80d-32c1307bc848",
+      "url": "https://u.expo.dev/74ffc469-f854-40db-9045-23e5f2c2709c",
       "fallbackToCacheTimeout": 0
     }
   }

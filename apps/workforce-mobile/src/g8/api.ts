@@ -68,11 +68,13 @@ export async function getVisit(id: Id): Promise<ConsultVisit> {
   const row = await mxFindEntry(String(id));
   const tri = await mx.get<{ arrivalReason?: string | null; narrative?: string | null; observations?: { code: string; value: string; unit?: string | null }[] }>(
     'clinical', `triage/consultation-queue/${seg(row.entryId)}/triage`).catch(() => null);
+  // Opening the patient makes the one audited name read, as the web platform does (lists show number, age and sex only).
+  const who = await mx.get<{ demographics?: { legalName?: string | null } }>('clinical', `triage/consultation-patients/${seg(row.entryId)}`).catch(() => null);
   const acuity = acuityOf(row.priorityCode);
   return {
     id: row.entryId, ticket: String(row.queueNumber ?? ''), status: row.state.toLowerCase(),
     chief_complaint: tri?.arrivalReason ?? tri?.narrative ?? null,
-    patient: { id: row.patientId, full_name: rowLabel(row), age: row.ageYears ?? null, gender: row.administrativeSex ?? null },
+    patient: { id: row.patientId, full_name: who?.demographics?.legalName || rowLabel(row), age: row.ageYears ?? null, gender: row.administrativeSex ?? null },
     acuity: acuity ? { colour: acuity, label: row.priorityLabelEn ?? acuity } : null,
     vitals: tri?.observations?.length ? Object.fromEntries(tri.observations.map((o) => [o.code, o.unit ? `${o.value} ${o.unit}` : o.value])) : null,
     pre_consult: null,
