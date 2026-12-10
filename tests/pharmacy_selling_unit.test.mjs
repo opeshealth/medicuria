@@ -46,6 +46,12 @@ test("every pack note on the hospital list is either understood or left as writt
   assert.deepEqual([...unknown].sort(), ["", "B/6 + 1TUBE", "S/12", "T/20"]);
 });
 
+test("the pharmacy reads the whole medicines list, not only its first page", () => {
+  const src = readFileSync(new URL("../apps/web/components/pharmacy/PharmacyWorkbench.tsx", import.meta.url), "utf8");
+  assert.ok(src.includes('formulary?status=APPROVED&size=100&page="+page'));
+  assert.ok(!src.includes('formulary?status=APPROVED&size=100"'));
+});
+
 test("the prescriber, the pharmacist and the medicine page all show it", () => {
   for (const f of ["components/medication/FormularyPicker.tsx", "components/pharmacy/PharmacyWorkbench.tsx", "components/record-detail/MedicineDetail.tsx", "components/content/Formulary.tsx"])
     assert.match(readFileSync(new URL("../apps/web/" + f, import.meta.url), "utf8"), /sellingUnitLabel|withSellingUnit/, f);
