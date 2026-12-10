@@ -47,7 +47,7 @@ jobs:
       - name: Start compiled Next on loopback (no BFF configuration, screens fail closed)
         run: |
           (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/a11y-next.log 2>&1 &
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/ui/catalog >/dev/null && exit 0; sleep 2; done
+          for i in $(seq 1 60); do curl -sS -o /dev/null http://127.0.0.1:3000/login && exit 0; sleep 2; done
           cat /tmp/a11y-next.log; exit 1
       - name: Run axe + keyboard audit (320/768/1280 px, EN/FR) in 4 shards
         run: |

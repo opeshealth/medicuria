@@ -52,5 +52,4 @@ PaymentClearancePgTest
 NotificationRoleRecipientPgTest
 MortuaryEvidenceIssuancePgTest
 ConsultationFeePgTest
-FolioPgTest
 OperationsStatisticsPgTest

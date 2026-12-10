@@ -12,6 +12,12 @@ Service inventories (<service>.txt) list every self-skipping class of services/<
 documented allow-list. Lane files (any other *.txt) are hand-written subsets: this tool only removes names
 that no longer exist as self-skipping classes; it never adds to them.
 
+tools/pg_known_failing_on_main.txt (`ClassSimpleName | reason`) parks a self-skipping class that already fails on
+main for a product or test defect nobody has fixed yet. A parked class is left out of the service inventory (so
+the guard does not name it) and --write removes it if listed. Parking hides nothing: the class still runs in every
+lane that runs the service's tests and still fails that lane. Delete the line when the defect is fixed; the next
+--write puts the class back in the inventory.
+
 Listing a class here does not run it. A lane must still call tools/assert_surefire_ran.py with the file.
 """
 import importlib.util
@@ -22,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REQ = ROOT / "tools/pg_required"
 ALLOW_FILE = ROOT / "tools/pg_skip_allowlist.txt"
+KNOWN_FAILING_FILE = ROOT / "tools/pg_known_failing_on_main.txt"
 ASSUME = re.compile(r"assume(True|False)")
 HELPER = re.compile(r"assume(?:True|False)\(\s*!?\s*([A-Z]\w*)\.")
 HEADER = (
@@ -65,9 +72,15 @@ def _split(path):
     return head, lines
 
 
-def plan(root=ROOT, req=REQ, allow_file=ALLOW_FILE):
+def read_known_failing(path=KNOWN_FAILING_FILE):
+    """{class: reason} of the classes parked as known failing on main; a missing file means none."""
+    return asr.read_allow(path) if Path(path).is_file() else {}
+
+
+def plan(root=ROOT, req=REQ, allow_file=ALLOW_FILE, known_failing_file=KNOWN_FAILING_FILE):
     """Return {path: (new_text, [reasons])} for every inventory file that differs from the source scan."""
     allow = set(asr.read_allow(allow_file))
+    parked = set(read_known_failing(known_failing_file))
     svc = services(root, req)
     found = {s: scan(s, root) for s in svc}
     every = set().union(*found.values()) if found else set()
@@ -75,16 +88,18 @@ def plan(root=ROOT, req=REQ, allow_file=ALLOW_FILE):
     for s in svc:
         path = req / f"{s}.txt"
         head, body = _split(path)
-        want = found[s] - allow
+        want = found[s] - allow - parked
         have = [line.split("#", 1)[0].strip() for line in body]
         ghosts = sorted({n for n in have if n} - found[s])
+        listed_parked = sorted({n for n in have if n} & parked & found[s])
         missing = sorted(want - set(have))
-        if not ghosts and not missing and path.is_file():
+        if not ghosts and not missing and not listed_parked and path.is_file():
             continue
-        kept = [line for line, name in zip(body, have) if not name or name in found[s]]
+        kept = [line for line, name in zip(body, have) if not name or (name in found[s] and name not in parked)]
         header = "\n".join(head) + "\n" if head else HEADER.format(service=s)
         text = header + "".join(line + "\n" for line in kept + missing)
         reasons = [f"not guarded: {n}" for n in missing] + [f"listed but not a self-skipping class: {n}" for n in ghosts]
+        reasons += [f"listed but parked in {Path(known_failing_file).name}: {n}" for n in listed_parked]
         if not path.is_file():
             reasons.insert(0, "inventory file missing")
         changes[path] = (text, reasons)

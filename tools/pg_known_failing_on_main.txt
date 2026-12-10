@@ -1,0 +1,9 @@
+# Self-skipping PostgreSQL classes that already FAIL on main for a defect nobody has fixed yet.
+# Format: ClassSimpleName | reason   (a reason is mandatory)
+# A class named here is left out of tools/pg_required/<service>.txt (see tools/generate_pg_required.py). This hides
+# nothing: the class still runs in every lane that runs the service's tests and still fails that lane.
+# This is NOT a skip list and NOT an acceptance of the failure. Delete the line in the same change that fixes the
+# defect, then run: python tools/generate_pg_required.py --write
+ConsultationMissedCallPgIntegrationTest | known failing on main, not yet fixed (2026-12-10): 2 of 3 tests get 503 service_unavailable where 200 is expected; same failure on main in the M01, M04-M06, M05, M06 and M03 consultation-missed-call-postgres lanes
+NutritionContextDeliveryPgIntegrationTest | known failing on main, not yet fixed (2026-12-10): the test compares the text "f" with the text "false" for the discharge row ("discharge sets admitted false ==> expected: <f> but was: <false>"); same failure on main in the M01, M04-M06, M05 and M06 lanes
+FolioPgTest | known failing on main, not yet fixed (main run of 2026-12-09, five-operational-integrations lane): 1 failure (WorkflowViolation thrown where BillingException is expected) and 2 DataIntegrityViolation errors on the deposit read

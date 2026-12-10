@@ -104,10 +104,13 @@ class PgCellFenceLeaseIntegrationTest {
   jdbc.execute("GRANT SELECT,INSERT ON public.m39_cell_proof_replay TO m39_ingress_probe");
   var tx=new TransactionTemplate(new DataSourceTransactionManager(datasource));
   try{
-   assertEquals(0,tx.execute(st->{jdbc.execute("SET LOCAL ROLE m39_ingress_probe");
-    return jdbc.queryForObject("SELECT count(*) FROM public.m39_cell_route_fence",Integer.class);}),"the placement row exists but row security hides it");
-   assertEquals(0,tx.execute(st->{jdbc.execute("SET LOCAL ROLE m39_ingress_probe");
-    return jdbc.update("UPDATE public.m39_cell_route_fence SET state='FENCED' WHERE route_key=?",ROUTE);}));
+   // Typed locals: a bare lambda result leaves assertEquals(int,Integer) and assertEquals(long,Long) both applicable.
+   Integer visible=tx.execute(st->{jdbc.execute("SET LOCAL ROLE m39_ingress_probe");
+    return jdbc.queryForObject("SELECT count(*) FROM public.m39_cell_route_fence",Integer.class);});
+   assertEquals(0,visible,"the placement row exists but row security hides it");
+   Integer updated=tx.execute(st->{jdbc.execute("SET LOCAL ROLE m39_ingress_probe");
+    return jdbc.update("UPDATE public.m39_cell_route_fence SET state='FENCED' WHERE route_key=?",ROUTE);});
+   assertEquals(0,updated);
    assertThrows(org.springframework.dao.DataAccessException.class,()->tx.execute(st->{jdbc.execute("SET LOCAL ROLE m39_ingress_probe");
     return jdbc.update("INSERT INTO public.m39_cell_proof_replay(cell_id,nonce,expires_at) VALUES(?,?,now())",CELL,"B".repeat(22));}));
    assertEquals("ACTIVE",jdbc.queryForObject("SELECT state FROM public.m39_cell_route_fence WHERE route_key=?",String.class,ROUTE));
