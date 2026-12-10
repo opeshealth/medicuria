@@ -1,0 +1,80 @@
+// The hospital jobs as demo accounts (docs/specs/SPEC-job-roles.md): the catalogue covers every existing account once, and the script
+// gives a job exactly what its members hold together.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const init = "deploy/synthetic/init";
+const rows = readFileSync(`${init}/job-accounts.catalog`, "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => {
+  const [key, label, members] = l.split("|"); const [own, head] = members.split(";");
+  return { key, label, own: own.split(",").filter(Boolean), head: head.split(",").filter(Boolean) };
+});
+const catalogKeys = readFileSync(`${init}/personas.catalog`, "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split("|")[1]);
+// Not staff jobs: a patient, a wall display and the test-only account (SPEC-job-roles, "Accounts that are not jobs").
+const NOT_A_JOB = ["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied"];
+
+test("37 jobs, each with a unique key and at least one member", () => {
+  assert.equal(rows.length, 37);
+  assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
+  for (const r of rows) { assert.match(r.key, /^job[a-z]+$/); assert.ok(r.own.length > 0, r.key); assert.ok(r.label.length > 2); }
+});
+
+test("nothing is left out: every existing account is a member of exactly one job, or is named as not a job", () => {
+  const seen = new Map();
+  for (const r of rows) for (const m of [...r.own, ...r.head]) { assert.ok(!seen.has(m), `${m} is in ${seen.get(m)} and ${r.key}`); seen.set(m, r.key); }
+  const missing = catalogKeys.filter((k) => !seen.has(k) && !NOT_A_JOB.includes(k));
+  assert.deepEqual(missing, []);
+  for (const k of NOT_A_JOB) assert.ok(!seen.has(k), k);
+});
+
+test("a job account holds what its members hold together, is a new person, and a second run changes nothing", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jobacc-"));
+  for (const d of ["issuer", "clinical-core", "seed"]) mkdirSync(join(dir, d));
+  const T = "11111111-1111-4111-8111-111111111111", F = "22222222-2222-4222-8222-222222222222", C = "33333333-3333-4333-8333-333333333333";
+  const P = "aaaaaaaa-0000-4000-8000-00000000000";
+  const persona = (k, n, ents) => `${k}|SYNTHETIC ${k}|${P}${n}|${T}|${F}|${C}|${ents}`;
+  writeFileSync(join(dir, "issuer/personas.txt"), [
+    persona("clinician", 1, "medicuria-synthetic-clinical=;medicuria-synthetic-hr=staff:self_profile"),
+    persona("maker", 2, "medicuria-synthetic-operations=m22:create,m22:count;medicuria-synthetic-hr=staff:self_profile"),
+    persona("checker", 3, "medicuria-synthetic-operations=m22:approve,m22:count"),
+    persona("other", 4, "medicuria-synthetic-operations=m19:refund_approve"),
+  ].join("\n") + "\n");
+  const grant = (n, actor, caps, patients) => [`grant.${n}.actor=${actor}`, `grant.${n}.tenant=${T}`, `grant.${n}.facility=${F}`, `grant.${n}.capabilities=${caps}`,
+    `grant.${n}.patients=${patients}`, `grant.${n}.facilityActive=true`, `grant.${n}.shiftActive=true`, `grant.${n}.revoked=false`].join("\n");
+  const patient = "bbbbbbbb-0000-4000-8000-000000000001";
+  writeFileSync(join(dir, "clinical-core/roster.txt"), ["schema=medicuria.synthetic-roster.v1", "synthetic=true", "patientScope=listed",
+    grant(1, `${P}1`, "encounter:read,medication:prescribe", patient), grant(2, `${P}3`, "lab:verify", "")].join("\n") + "\n");
+  writeFileSync(join(dir, "seed/ops_grants.txt"), "");
+  writeFileSync(join(dir, "cat"), "jobstore|Storekeeper|maker;checker\njobdoc|Doctor|clinician;\n");
+  const run = () => execFileSync("sh", [`${init}/job-accounts.sh`, dir, join(dir, "cat")], { encoding: "utf8" });
+  run();
+  const personas = () => Object.fromEntries(readFileSync(join(dir, "issuer/personas.txt"), "utf8").trim().split("\n").map((l) => { const f = l.split("|"); return [f[0], f]; }));
+  let p = personas();
+  assert.equal(Object.keys(p).length, 8);
+  assert.equal(p.jobstore[6], "medicuria-synthetic-operations=m22:create,m22:count;medicuria-synthetic-hr=staff:self_profile");
+  assert.equal(p.jobstore2[1], "SYNTHETIC Storekeeper, department head");
+  // The head holds both halves and the checker's clinical capability; the other account's refund approval never leaks in.
+  assert.equal(p.jobstore2[6], "medicuria-synthetic-operations=m22:create,m22:count,m22:approve;medicuria-synthetic-hr=staff:self_profile;medicuria-synthetic-clinical=");
+  assert.equal(p.jobdoc2[1], "SYNTHETIC Doctor, colleague");
+  const subs = Object.values(p).map((f) => f[2]);
+  assert.equal(new Set(subs).size, subs.length, "every account is a different person");
+  for (const f of Object.values(p)) { assert.equal(f.length, 7); assert.match(f[2], /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/); }
+  const roster = readFileSync(join(dir, "clinical-core/roster.txt"), "utf8");
+  const lines = roster.split(/\r?\n/);
+  const field = (n, name) => lines.find((l) => l.startsWith(`grant.${n}.${name}=`)).split("=")[1];
+  const grantOf = (sub) => { const n = lines.find((l) => l.endsWith(`.actor=${sub}`))?.split(".")[1]; return n && { caps: field(n, "capabilities"), patients: field(n, "patients") }; };
+  assert.deepEqual(grantOf(p.jobdoc[2]), { caps: "encounter:read,medication:prescribe", patients: patient });
+  assert.deepEqual(grantOf(p.jobstore2[2]), { caps: "lab:verify", patients: "" });
+  assert.equal(grantOf(p.jobstore[2]), undefined, "no clinical grant where no member has one");
+  const ops = readFileSync(join(dir, "seed/ops_grants.txt"), "utf8").trim().split("\n").sort();
+  assert.deepEqual(ops, [`${p.jobstore[2]}|m22:create,m22:count`, `${p.jobstore2[2]}|m22:create,m22:count,m22:approve`].sort());
+  const before = [readFileSync(join(dir, "issuer/personas.txt"), "utf8"), roster, readFileSync(join(dir, "seed/ops_grants.txt"), "utf8")];
+  run();
+  assert.deepEqual([readFileSync(join(dir, "issuer/personas.txt"), "utf8"), readFileSync(join(dir, "clinical-core/roster.txt"), "utf8"), readFileSync(join(dir, "seed/ops_grants.txt"), "utf8")], before);
+  // A member that does not exist stops the run.
+  writeFileSync(join(dir, "cat"), "jobx|X|nobody;\n");
+  assert.throws(run, /unknown member nobody/);
+});
