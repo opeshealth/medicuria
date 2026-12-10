@@ -1,5 +1,9 @@
 /* Doctor / clinician home. Layout of the lists only: the frame comes from the shared role home (app-shell/RoleDashboard),
    panels, tables, tabs, tiles and states from ../kit. Tokens only; flat. */
+/* Consultation queue and results side by side from tablet landscape up. */
+.pair{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
+.pair>*{min-width:0}
+@media(min-width:1024px){.pair:has(>[data-consultation-queue]){grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
 .board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
 @media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
 /* One card holds the patient lists as tabs: the lists inside it carry no border of their own, and the selected tab already names the list. */

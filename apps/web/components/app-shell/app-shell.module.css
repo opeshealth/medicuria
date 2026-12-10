@@ -97,6 +97,11 @@
 .workspaceTabs a:hover{color:var(--navy);background:var(--surface-hover);border-color:var(--border)}
 .workspaceTabs a[aria-current="page"]{color:var(--on-action);background:var(--navy);border-color:var(--navy);font-weight:700}
 .workspaceTabs a svg{width:var(--icon-sm);height:var(--icon-sm);flex:none;fill:none;stroke-width:2;color:inherit}
+/* Seal watermark of the workspace: a zero-height sticky anchor keeps it centred in the visible workspace while the page scrolls. */
+.watermark{position:sticky;top:0;height:0;pointer-events:none;user-select:none}
+.watermark img{position:absolute;top:calc(50vh - min(28vmin,240px));left:50%;transform:translateX(-50%);width:min(56vmin,480px);height:auto;max-width:80%;opacity:.06}
+@media(forced-colors:active){.watermark{display:none}}
+@media print{.watermark{display:none}}
 .main{position:relative;padding:var(--space-2) var(--frame-inset) var(--space-5)}
 .main:focus{outline:none}
 /* One heading scale and one small-text size for every screen inside the frame. Two classes of specificity, so a screen's single-class heading rule follows the scale. */

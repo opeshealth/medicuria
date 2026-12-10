@@ -224,10 +224,11 @@ test("doctor styles use tokens only: no hex colours, shadows, gradients or text 
 });
 
 
-test("doctor home reading order: page actions, needs attention, the main list, then secondary lists; each list once",()=>{
+// Owner, 2026-12-10: the consultation queue sits to the left of the results to review (two columns), above the patient lists.
+test("doctor home reading order: page actions, needs attention, queue with results beside it, the main list, then notes; each list once",()=>{
  for(const lang of ["en","fr"]){
   const html=render(lang);
-  const order=['<h1 id="my-work"','data-home-actions','data-doctor-urgent','data-doctor-panel="patients"','data-doctor-panel="results"','data-doctor-panel="notes"'].map(marker=>html.indexOf(marker));
+  const order=['<h1 id="my-work"','data-home-actions','data-doctor-urgent','data-doctor-pair','data-doctor-panel="results"','data-doctor-panel="patients"','data-doctor-panel="notes"'].map(marker=>html.indexOf(marker));
   assert.ok(order.every(i=>i>=0),String(order));assert.ok(order.every((i,n)=>n===0||i>order[n-1]),String(order));
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   // No second block of figures repeating the lists (UI rules 2.2).
