@@ -1,0 +1,70 @@
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { Stack, router } from 'expo-router';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { A11yProvider, useA11y } from '../src/a11y/A11yProvider';
+import { hydrateSession, getSession, signOut } from '../src/shell';
+import { API_CONFIG_ERROR, onUnauthorized } from '../src/api/client';
+import { initMonitoring, wrapRoot, ErrorBoundary, ConfigErrorScreen, OfflineBanner, UpdateBanners, UpdateRequiredScreen, useServerVersion, isBelowMinimum } from '../src/release';
+import { colors } from '../src/theme';
+
+initMonitoring();
+
+// Expired/revoked token: drop the session and send the user back to the right sign-in screen.
+onUnauthorized(async () => {
+  const kind = getSession().kind;
+  await signOut().catch(() => undefined);
+  try {
+    router.replace((kind === 'staff' ? '/(staff)/sign-in' : '/') as never);
+  } catch { /* navigator not mounted yet */ }
+});
+
+function Banner() {
+  const { language } = useA11y();
+  return (
+    <SafeAreaView edges={['top']} style={{ backgroundColor: 'transparent' }} pointerEvents="none">
+      <OfflineBanner language={language} />
+    </SafeAreaView>
+  );
+}
+
+/** Server-driven minimum version gate plus OTA / new-version cards. */
+function VersionGate({ children }: { children: React.ReactNode }) {
+  const { language } = useA11y();
+  const server = useServerVersion();
+  if (server && isBelowMinimum(server)) return <UpdateRequiredScreen language={language} info={server} />;
+  return (
+    <>
+      {children}
+      <UpdateBanners language={language} server={server} />
+    </>
+  );
+}
+
+function RootLayout() {
+  const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { hydrateSession().finally(() => setHydrated(true)); }, []);
+  if (API_CONFIG_ERROR) return <ConfigErrorScreen detail={API_CONFIG_ERROR} />;
+  if ((!loaded && !error) || !hydrated) return <View style={{ flex: 1, backgroundColor: colors.clinicalNavy }} />;
+  return (
+    <ErrorBoundary>
+      <A11yProvider>
+        <SafeAreaProvider>
+          <VersionGate>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="lock" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
+            <Stack.Screen name="kiosk" options={{ gestureEnabled: false }} />
+          </Stack>
+          </VersionGate>
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }} pointerEvents="box-none">
+            <Banner />
+          </View>
+        </SafeAreaProvider>
+      </A11yProvider>
+    </ErrorBoundary>
+  );
+}
+
+export default wrapRoot(RootLayout);
