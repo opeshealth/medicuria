@@ -31,7 +31,6 @@ test("outlined buttons have a navy label everywhere, never the action colour", (
   assert.deepEqual(off.map(r => r.f.split(/[\/]/).pop() + " " + r.sel), []);
 });
 test("button rules use the shared colour tokens: no raw colours, no stray border or danger tokens", () => {
-  // The sign-in page keeps its one inverse button (white on the navy panel).
-  const off = rules.filter(isButton).filter(r => !r.f.endsWith("login.module.css")).filter(r => /(background|color|border(-color)?):[^;]*#[0-9a-fA-F]{3,8}\b/.test(r.body) || /var\(--danger-fg\)/.test(r.body) || /border(-color)?:[^;]*var\(--border\)/.test(r.body) || (/background:var\(--danger\)/.test(r.body) && /color:var\(--on-action\)/.test(r.body)));
+  const off = rules.filter(isButton).filter(r => /(background|color|border(-color)?):[^;]*#[0-9a-fA-F]{3,8}\b/.test(r.body) || /var\(--danger-fg\)/.test(r.body) || /border(-color)?:[^;]*var\(--border\)/.test(r.body) || (/background:var\(--danger\)/.test(r.body) && /color:var\(--on-action\)/.test(r.body)));
   assert.deepEqual(off.map(r => r.f.split(/[\/]/).pop() + " " + r.sel), []);
 });

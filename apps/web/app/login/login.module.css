@@ -146,29 +146,30 @@
  align-items:center;
  justify-content:center;
  gap:var(--space-2);
- min-height:46px;
+ min-height:var(--control-height);
  padding:var(--space-2) var(--space-4);
- border-radius:8px;
+ border-radius:var(--radius-control);
  font:inherit;
- font-weight:700;
+ font-weight:600;
  line-height:var(--lh-helper);
  text-decoration:none;
  white-space:nowrap;
  cursor:pointer;
- transition:background-color 150ms ease,border-color 150ms ease,transform 150ms ease;
 }
+/* On the navy panel the main button is the platform outlined button (surface fill, navy label); the second one is the panel's own
+   quiet button in the sidebar colours. Same heights, radius and weight as every other button. */
 .primary{
- background:#FFFFFF;
- border:1px solid #FFFFFF;
- color:#073656;
+ background:var(--surface);
+ border:1px solid var(--surface);
+ color:var(--navy);
 }
-.primary:hover{background:#E8F3FC;border-color:#E8F3FC}
+.primary:hover{background:var(--surface-hover);border-color:var(--surface-hover)}
 .heroSecondary{
- background:rgba(255,255,255,.10);
- border:1px solid rgba(255,255,255,.42);
- color:#FFFFFF;
+ background:transparent;
+ border:1px solid var(--sidebar-muted);
+ color:var(--sidebar-fg);
 }
-.heroSecondary:hover{background:rgba(255,255,255,.20);border-color:#FFFFFF}
+.heroSecondary:hover{background:var(--nav-hover);border-color:var(--sidebar-fg)}
 
 .error{
  margin:var(--space-2) 0 0;
