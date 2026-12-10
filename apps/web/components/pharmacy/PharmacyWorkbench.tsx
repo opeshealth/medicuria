@@ -1,4 +1,5 @@
 "use client";
+import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -216,9 +217,16 @@ function ensurePharmacySessionReset(){
 function readMedicines(){
  ensurePharmacySessionReset();
  if(!medicineRead)medicineRead=(async()=>{try{
-  const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
-  const v=r.ok?await r.json() as {items?:{id:string;productCode?:string;productDisplayEn?:string;formulation?:string}[]}:null;
-  if(!v||!Array.isArray(v.items)){medicineRead=null;return null;}
+  // The list is read page by page: a hospital list is longer than one page, and a medicine past the first page must still show its name.
+  type Page={items?:{id:string;productCode?:string;productDisplayEn?:string;formulation?:string}[];total?:number};
+  const v:{items:NonNullable<Page["items"]>}={items:[]};
+  for(let page=0;page<50;page++){
+   const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+   const p=r.ok?await r.json() as Page:null;
+   if(!p||!Array.isArray(p.items)){medicineRead=null;return null;}
+   v.items.push(...p.items);
+   if(p.items.length<100||(typeof p.total==="number"&&v.items.length>=p.total))break;
+  }
   return Object.fromEntries(v.items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode?[[e.productCode.toLowerCase(),n]]:[])];}));
  }catch{medicineRead=null;return null;}})();
  return medicineRead;
@@ -226,7 +234,7 @@ function readMedicines(){
 function useMedicineNames(t:T):((code:unknown)=>string)&{ids:string[]}{
  const [names,setNames]=useState<Record<string,string>|null>(null);
  useEffect(()=>{let live=true;void readMedicines().then(n=>{if(live)setNames(n??{});});const onReset=()=>{if(live)setNames(null);};window.addEventListener("medicuria:session-reset",onReset);return()=>{live=false;window.removeEventListener("medicuria:session-reset",onReset);};},[]);
- return Object.assign((code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n)return n;return uuid.test(k)?(names===null?"…":t.nameUnavailable):k;},{ids:Object.keys(names??{}).filter(k=>uuid.test(k)).map(k=>k.toUpperCase())});
+ return Object.assign((code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),langOfT(t));}return uuid.test(k)?(names===null?"…":t.nameUnavailable):k;},{ids:Object.keys(names??{}).filter(k=>uuid.test(k)).map(k=>k.toUpperCase())});
 }
 function useDispenseOptions(t:T,get:Props["get"]){
  const [rows,load]=useList(get,"dispenses");

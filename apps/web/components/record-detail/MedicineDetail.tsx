@@ -6,6 +6,7 @@
  * and never hides the rest. Institutional drug reference and stock data is never deleted, so this page offers no delete action:
  * changes to the entry stay in the formulary editor under its two-person approval.
  */
+import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {useCallback,useMemo} from "react";
 import {BookOpen,Layers,Package,ShieldAlert,Tags,UserCheck} from "lucide-react";
 import {Badge,Panel,StateMessage,type Tone} from "../dashboards/kit";
@@ -85,7 +86,7 @@ export function MedicineDetail({entryId}:{entryId:string}){
   {e&&<>
    <Facts title={x.medicine} icon={BookOpen} facts={[
     {label:x.name,value:name},
-    {label:x.form,value:s(e.formulation)},
+    {label:x.form,value:sellingUnitLabel(s(e.formulation),lang)},
     {label:x.route,value:words(e.route)},
     {label:x.status,value:<Badge tone={STATUS_TONE[s(e.status)]}>{statusWord(e.status)}</Badge>},
     {label:x.code,value:code},
