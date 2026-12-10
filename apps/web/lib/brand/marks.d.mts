@@ -1,5 +1,6 @@
 export declare const BRAND:Readonly<{navy:string;blue:string;teal:string;mist:string;white:string}>;
 export declare const SERIF:string;
+export declare const SEAL_FONT:string;
 export declare const SANS:string;
 export declare function xml(value:unknown):string;
 export declare function markSvg(options?:{fill?:string;wave?:string;px?:number;title?:string}):string;
