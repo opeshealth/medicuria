@@ -3,10 +3,11 @@
 //   2. the doctor orders a laboratory test             -> the laboratory sees the order with its specimen ready to collect (no Accept click)
 //   3. the doctor requests an imaging examination      -> the radiographer sees it on the acquisition list (no appointment needed)
 // Nothing is bypassed: a refusal is printed with its code and that flow is reported as NOT reached. No database writes. Every value is invented.
-// Run: PATIENT_ID=<care-scope patient> node deploy/synthetic/e2e/prove-order-flows.mjs   (DOCTOR=jobdoctor by default; FLOWS=rx,lab,img)
+// Run: PATIENT_ID=<care-scope patient> node deploy/synthetic/e2e/prove-order-flows.mjs   (DOCTOR=jobdoctor by default; FLOWS=rx,dispense,lab,img)
 import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
-import {sendToPharmacy} from "../../../apps/web/lib/medication/send-to-pharmacy.mjs";
+import {sendToPharmacy, INTERACTION_ACK} from "../../../apps/web/lib/medication/send-to-pharmacy.mjs";
+import {dispenseInOne} from "../../../apps/web/lib/pharmacy/dispense-in-one.mjs";
 
 const UNITS = "urn:synthetic-demo:units", ROUTES = "urn:synthetic-demo:routes", FREQ = "urn:synthetic-demo:frequencies";
 const rowsOf = d => Array.isArray(d) ? d : (d?.items ?? d?.rows ?? d?.orders ?? d?.specimens ?? []);
@@ -43,6 +44,28 @@ if (flows.has("rx")) {
         const pharmacist = await signIn(process.env.PHARMACIST || "jobpharmacist");
         const seen = await until(async () => rowsOf((await pharmacist.get("/api/pharmacy/proxy/queue")).data).find(q => String(q.orderRef ?? q.order_ref).toLowerCase() === String(orderId).toLowerCase()));
         report("prescription -> pharmacy", !!seen, seen ? `order ${orderId} is in the pharmacist's queue` : `order ${orderId} was authorised but did not appear in the pharmacy queue within 60 s`);
+        // 1b. The pharmacist dispenses it in one action: the same helper the Dispense form on the pharmacy queue calls.
+        if (seen && flows.has("dispense")) {
+          const rx = "/api/pharmacy/proxy/";
+          const codes = async kind => { const row = rowsOf((await pharmacist.get(rx + "config/" + kind)).data).find(r => r.status === "ACTIVE" && r.configKey === "DEFAULT"); const body = typeof row?.body === "string" ? JSON.parse(row.body) : row?.body; return (body?.codes ?? []).map(String); };
+          const place = rowsOf((await pharmacist.get(rx + "stock")).data).find(r => r.productCode === seen.productCode && Number(r.available ?? 0) >= Number(seen.quantity));
+          let refusal = "";
+          // The pharmacist's interaction review, as the Dispense form records it (with no approved interaction list: the "nothing was checked" acknowledgement).
+          const review = async () => {
+            const scr = (await pharmacist.get(med + "interactionScreen/" + orderId)).data;
+            if (!scr || scr.blocked) { refusal = "interaction screening " + (scr ? "blocks this prescription" : "unreadable"); return false; }
+            if (scr.status === "CLEAR" || scr.pharmacyReview) return true;
+            const r = await pharmacist.post(med + "interactionReview/" + orderId, {commandId: randomUUID(), ifVersion: scr.orderVersion, ...(scr.acknowledgementRequired ? {acknowledgement: INTERACTION_ACK} : {}),
+              ...(scr.overrideRequired ? {overrideReasonCode: scr.overrideReasonCodes?.[0]} : {})});
+            if (!r.ok) refusal = `HTTP ${r.status} ${JSON.stringify(r.data ?? "").slice(0, 160)}`;
+            return r.ok;
+          };
+          const io = {review, get: async route => { const r = await pharmacist.get(rx + route); return r.ok ? r.data : null; },
+            post: async (route, body) => { const r = await pharmacist.post(rx + route, body); if (!r.ok) refusal = `HTTP ${r.status} ${JSON.stringify(r.data ?? "").slice(0, 160)}`; return r.ok; }};
+          const out = !place ? {done: false, stoppedAt: "dispenses", reason: "no stock of " + seen.productCode} : await dispenseInOne(io, {orderRef: String(orderId).toLowerCase(), productCode: seen.productCode, quantity: String(seen.quantity), unit: seen.unit,
+            locationCode: place.locationCode, checks: await codes("PREPARATION_CHECKS"), recipientRef: "SYNTHETIC patient in person", recipientCheckCode: (await codes("RECIPIENT_CHECKS"))[0], instructionsAcknowledged: true, witnessId: "", occurredAt: new Date().toISOString()});
+          report("pharmacist dispenses in one action", out.done, out.done ? `dispense ${out.dispenseId} is handed over` : `stopped at ${out.stoppedAt}: ${out.reason} ${refusal}`);
+        }
       }
     }
   }
