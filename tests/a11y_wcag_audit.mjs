@@ -7,8 +7,10 @@
 // Env: A11Y_BASE (default http://127.0.0.1:3000), A11Y_OUT (default ./a11y-evidence),
 //      A11Y_CHROME (explicit browser path), A11Y_ROUTES (comma list of substrings; a trailing $ means exact path), A11Y_WIDTHS (default 320,768,1280), A11Y_SHARD ("i/n" to split routes across processes),
 //      A11Y_STRICT=1 (exit 1 when violations remain; default is report-only / non-gating),
-//      A11Y_REQUIRE_BROWSER=1 (fail instead of skip when no Chrome/Chromium is found).
-// The script SKIPS (exit 0, clear message) when no Chromium-family browser is available so CI does not break.
+//      A11Y_REQUIRE_BROWSER=1 (fail instead of skip when no Chrome/Chromium is found; implied when CI or GITHUB_ACTIONS is set),
+//      A11Y_ALLOW_SKIP=1 (explicit opt-out: skip with exit 0 even in CI).
+// In CI a missing browser or missing audit dependency is a FAILURE (exit 1): an audit that did not run is not a pass.
+// On a developer machine (no CI variable) the script still skips with exit 0 and a clear message.
 // Automated checks cannot prove WCAG conformance: see docs/certification/WCAG_AUDIT_2026-11-08.md.
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
@@ -31,8 +33,11 @@ function findChrome(){
  return c.find(p=>existsSync(p));
 }
 function skip(msg){
+ const inCi=process.env.GITHUB_ACTIONS==="true"||(!!process.env.CI&&process.env.CI!=="false"&&process.env.CI!=="0");
+ const mustRun=(inCi||process.env.A11Y_REQUIRE_BROWSER==="1")&&process.env.A11Y_ALLOW_SKIP!=="1";
+ if(mustRun){console.error("A11Y-AUDIT FAILED (did not run): "+msg);process.exit(1);}
  console.log("A11Y-AUDIT SKIPPED: "+msg);
- process.exit(process.env.A11Y_REQUIRE_BROWSER==="1"?1:0);
+ process.exit(0);
 }
 const req=createRequire(resolve(here,"a11y","package.json"));
 let chromium,axeSource;

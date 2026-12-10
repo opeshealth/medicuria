@@ -14,7 +14,8 @@
     "M19-S04",
     "M19-S05",
     "M19-S06",
-    "M19-S07"
+    "M19-S07",
+    "M19-S08"
   ],
   "requirements": [
     {
@@ -236,6 +237,34 @@
       "screenId": "M19-S07"
     },
     {
+      "id": "M19-S08-FIELDS",
+      "kind": "screen_fields",
+      "description": "Prices and billing setup: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M19-S08",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M19-S08-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Prices and billing setup: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M19-S08",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M19-FLOW-W07",
       "kind": "cross_module_journey",
       "description": "Patient payment | normal: M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | exceptions: Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06",
@@ -418,7 +447,7 @@
       "uxGate": "UX10"
     }
   ],
-  "requirementsCount": 31,
+  "requirementsCount": 33,
   "sourceAttribution": {
     "classification": "unknown_insufficient_evidence",
     "confidence": "low",
@@ -429,5 +458,8 @@
   "humanWholeSpecReview": "pending",
   "gapAudit": "pending",
   "releaseAcceptance": "not_accepted",
-  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff.",
+  "screensPendingExtraction": [
+    "M19-S08"
+  ]
 }

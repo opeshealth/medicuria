@@ -381,6 +381,34 @@
       "screenId": "M40-S06"
     },
     {
+      "id": "M40-S07-FIELDS",
+      "type": "screen_fields",
+      "description": "Backup rules and status: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M40-S07-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M40-S07",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M40-S07-ACTION",
+      "type": "screen_primary_action",
+      "description": "Backup rules and status: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M40-S07-ACTION",
+      "sourceDerived": true,
+      "screenId": "M40-S07",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M40-FLOW-W14",
       "type": "cross_module_journey",
       "description": "Platform recovery | normal: M40-S01/S02 → M40-S03/S04 → M40-S05 | exceptions: External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening",
@@ -543,10 +571,11 @@
   "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/reliability-and-recovery.json",
-    "extractedItems": 28,
+    "extractedItems": 30,
     "sourceMappedItems": 28,
     "wholeSpecReview": "pending",
-    "runtimeVerification": "pending"
+    "runtimeVerification": "pending",
+    "pendingExtractionItems": 2
   },
   "implementationProgress": [
     "2026-11-08 cross-workspace React type isolation: browser CI exposed web @types/react 19.3.0 and mobile-root @types/react 19.1.0 loaded together by strict TS. Web tsconfig now directs React/JSX type resolution to its own declarations while preserving Expo dependencies. Not verified until current-head CI passes; no functional/clinical acceptance.",

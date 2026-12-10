@@ -49,6 +49,17 @@ export function createGrantAdminService({pool}){
  }
  const iso=v=>v instanceof Date?v.toISOString():v;
  return Object.freeze({
+  /**
+   * May this person read the facility's requests, grants, role profiles and audit trail?
+   * True only with an active, unexpired authority to request, approve or revoke access: the
+   * same admin_authorities row the write functions check through assert_authority.
+   */
+  canRead:identity=>tx(identity,async c=>{
+   const r=await c.query(`SELECT true AS ok FROM medicuria_identity.admin_authorities a
+    WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.admin_id=$3 AND a.active AND a.valid_until>clock_timestamp()
+     AND (a.can_request OR a.can_approve OR a.can_revoke) LIMIT 1`,[identity.cell,identity.facility,identity.adminId]);
+   return r.rows.length===1&&r.rows[0].ok===true;
+  }),
   listRequests:(identity,{status}={})=>tx(identity,async c=>{
    const r=await c.query(`SELECT request_id,actor_id,permissions,shift_from,shift_until,valid_until,requested_by,status,decided_by,decided_at,created_at
     FROM medicuria_identity.grant_requests WHERE facility_id=$1 AND ($2::text IS NULL OR status=$2) ORDER BY created_at DESC,request_id LIMIT 200`,

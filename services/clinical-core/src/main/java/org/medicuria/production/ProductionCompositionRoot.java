@@ -329,12 +329,17 @@ public final class ProductionCompositionRoot {
   org.medicuria.laboratory.LabCriticalSweepWorker.requireForEnabledLaboratory(new LabModuleGate(env::get),labSweep);
   if(labSweep!=null)labSweep.start(org.medicuria.laboratory.LabCriticalSweepWorker.period(env::get));
 
+  // The outbox worker is required once its connection is configured. MEDICURIA_OUTBOX_REQUIRED=true also makes an installation without that connection not ready.
+  boolean outboxRequired=cfg.outboxDb()!=null||"true".equals(env.get("MEDICURIA_OUTBOX_REQUIRED"));
   HttpHandler health=x->{
    String path=x.getRequestURI().getRawPath();
    if(!"GET".equals(x.getRequestMethod())){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"));return;}
    if(path.equals("/health/live")){ClinicalResponse.send(x,200,"{\"process\":\"alive\"}");return;}
    boolean ready=verifier.ready()&&ping(clinical)&&ping(rosterDb);
-   ClinicalResponse.send(x,ready?200:503,ready?"{\"status\":\"ready\",\"bedProjection\":"+projection.readinessJson()+"}":ClinicalResponse.problem(503,"not_ready"));
+   if(!ready){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"not_ready"));return;}
+   // A required outbox worker that is absent, not started or stalled is a failed component: events, critical alerts and the bed projection are not moving.
+   if(!projection.ready(outboxRequired)){ClinicalResponse.send(x,503,"{\"status\":503,\"code\":\"outbox_not_running\",\"bedProjection\":"+projection.readinessJson()+"}");return;}
+   ClinicalResponse.send(x,200,"{\"status\":\"ready\",\"bedProjection\":"+projection.readinessJson()+"}");
   };
 
   List<ProductionRouter.Route> routes=List.of(

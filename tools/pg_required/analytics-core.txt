@@ -2,3 +2,5 @@
 # Full inventory of self-skipping PostgreSQL classes of services/analytics-core (checked by tests/test_pg_skip_inventory.py)
 AnalyticsPgIntegrationTest
 ProgrammeIndicatorPgIntegrationTest
+StatReportPgIntegrationTest
+StatSubmissionPgIntegrationTest

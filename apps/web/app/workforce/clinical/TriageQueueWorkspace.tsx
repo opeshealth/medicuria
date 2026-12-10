@@ -249,7 +249,11 @@ export default function TriageQueueWorkspace(){
   return <div className={q.actions} role="group" aria-label={t.actions}>
    {list.map(a=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} className="button-secondary" onClick={a.run}><Icon aria-hidden="true"/>{a.label}</button>;})}
    <Link className="button-quiet" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>
+   <Link className="button-quiet" href={`${screenPath("M03-S04")}?${caseQs(r)}`} onClick={handoff(r.patientId)}><RotateCcw aria-hidden="true"/>{t.toReassess}</Link>
    <Link className="button-quiet" href={`${screenPath("M03-S05")}?${caseQs(r)}`} onClick={handoff(r.patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
+   {/* Chart and bed board were reachable only after a mouse click on the row; each row now carries them as links. */}
+   <Link className="button-quiet" href={screenPath("M05-S01")} onClick={handoff(r.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link>
+   <Link className="button-quiet" href={screenPath("M04-S04")} onClick={handoff(r.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link>
   </div>;
  }
  function banners(r:Row){

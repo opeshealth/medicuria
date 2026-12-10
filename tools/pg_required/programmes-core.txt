@@ -3,3 +3,4 @@
 ExchangePgIntegrationTest
 IndicatorsPgIntegrationTest
 UhcAdaptersPgTest
+ProgrammeStatisticsPgIntegrationTest

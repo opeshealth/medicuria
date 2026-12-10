@@ -57,6 +57,8 @@ class PgCellFenceLeaseIntegrationTest {
   jdbc=new JdbcTemplate(datasource);
   try(Connection c=datasource.getConnection(); Statement statement=c.createStatement()){
    statement.execute(Files.readString(Path.of("db","cell-ingress","V001__m39_cell_epoch_fence.sql")));
+   // Twice: the row-security script must be safe to apply again.
+   for(int i=0;i<2;i++)statement.execute(Files.readString(Path.of("db","cell-ingress","V002__m39_cell_ingress_row_security.sql")));
   }
  }
 
@@ -88,6 +90,30 @@ class PgCellFenceLeaseIntegrationTest {
   assertEquals("cell_proof_replay",code(()->execute(p,binding,()->"never")));
   assertEquals(1,jdbc.queryForObject(
    "SELECT count(*) FROM m39_cell_proof_replay WHERE cell_id=?",Integer.class,CELL));
+ }
+ @Test void bothFenceTablesForceRowSecurityAndOnlyTheOwnerHasAPolicy(){
+  assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM pg_class WHERE oid IN ('public.m39_cell_route_fence'::regclass,'public.m39_cell_proof_replay'::regclass) AND relrowsecurity AND relforcerowsecurity",Integer.class));
+  assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM pg_policies p JOIN pg_tables t ON t.schemaname=p.schemaname AND t.tablename=p.tablename "+
+   "WHERE p.schemaname='public' AND p.tablename='m39_cell_route_fence' AND p.policyname='m39_cell_route_fence_owner' AND p.cmd='ALL' AND p.roles=ARRAY[t.tableowner]::name[]",Integer.class));
+  assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename IN ('m39_cell_route_fence','m39_cell_proof_replay')",Integer.class),"no other policy on either table");
+  assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM information_schema.role_table_grants WHERE table_schema='public' AND table_name IN ('m39_cell_route_fence','m39_cell_proof_replay') AND grantee='PUBLIC'",Integer.class));
+ }
+ @Test void aLoginWithTableGrantsButNoPolicySeesNoPlacementAndCannotRecordANonce(){
+  jdbc.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='m39_ingress_probe') THEN CREATE ROLE m39_ingress_probe NOLOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; END IF; END $$");
+  jdbc.execute("GRANT SELECT,UPDATE ON public.m39_cell_route_fence TO m39_ingress_probe");
+  jdbc.execute("GRANT SELECT,INSERT ON public.m39_cell_proof_replay TO m39_ingress_probe");
+  var tx=new TransactionTemplate(new DataSourceTransactionManager(datasource));
+  try{
+   assertEquals(0,tx.execute(st->{jdbc.execute("SET LOCAL ROLE m39_ingress_probe");
+    return jdbc.queryForObject("SELECT count(*) FROM public.m39_cell_route_fence",Integer.class);}),"the placement row exists but row security hides it");
+   assertEquals(0,tx.execute(st->{jdbc.execute("SET LOCAL ROLE m39_ingress_probe");
+    return jdbc.update("UPDATE public.m39_cell_route_fence SET state='FENCED' WHERE route_key=?",ROUTE);}));
+   assertThrows(org.springframework.dao.DataAccessException.class,()->tx.execute(st->{jdbc.execute("SET LOCAL ROLE m39_ingress_probe");
+    return jdbc.update("INSERT INTO public.m39_cell_proof_replay(cell_id,nonce,expires_at) VALUES(?,?,now())",CELL,"B".repeat(22));}));
+   assertEquals("ACTIVE",jdbc.queryForObject("SELECT state FROM public.m39_cell_route_fence WHERE route_key=?",String.class,ROUTE));
+  }finally{
+   jdbc.execute("REVOKE ALL ON public.m39_cell_route_fence, public.m39_cell_proof_replay FROM m39_ingress_probe");
+  }
  }
  @Test void missingPlacementRowFailsBeforeCommandOrNonceInsert(){
   jdbc.update("DELETE FROM m39_cell_route_fence WHERE route_key=?",ROUTE);

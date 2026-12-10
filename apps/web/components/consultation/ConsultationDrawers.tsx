@@ -337,7 +337,7 @@ export function ConsultationDrawers({
   <aside className="cvw-drawer" aria-label={fr?titles[kind].fr:titles[kind].en} data-clinical-drawer={kind}>
    <header className="cvw-drawer-head">
     <div>
-     <h3><HeaderIcon size={20} aria-hidden="true"/>{fr?titles[kind].fr:titles[kind].en}</h3>
+     <h2><HeaderIcon size={20} aria-hidden="true"/>{fr?titles[kind].fr:titles[kind].en}</h2>
      <p className="cvw-drawer-sub">{patient.name} · {patient.wardBed} {patient.allergies.length>0?`· ${fr?"Allergies":"Allergies"}: ${patient.allergies.join(", ")}`:""}</p>
     </div>
     <button type="button" className="cvw-drawer-close" onClick={()=>requestClose("close")} aria-label={fr?"Fermer":"Close"}><X size={20}/></button>
@@ -368,8 +368,8 @@ export function ConsultationDrawers({
      <label>{fr?"Rechercher un diagnostic CIM-10":"Search ICD-10 clinical diagnoses"}
       <input type="search" value={dxSearch} onChange={e=>setDxSearch(e.target.value)} placeholder={fr?"Ex: Paludisme, I10, Diabète, Pneumonie…":"e.g. Malaria, I10, Diabetes, Pneumonia…"}/>
      </label>
-     <div className="cvw-preset-list" role="listbox" aria-label="ICD-10 presets">
-      {filteredDx.map(item=><button key={item.code} type="button" className={dxCode===item.code?"cvw-preset cvw-preset-active":"cvw-preset"} onClick={()=>{setDxCode(item.code);setDxDisplay(fr?item.fr:item.en);}}>
+     <div className="cvw-preset-list" role="group" aria-label={fr?"Diagnostics CIM-10 proposés":"Suggested ICD-10 diagnoses"}>
+      {filteredDx.map(item=><button key={item.code} type="button" aria-pressed={dxCode===item.code} className={dxCode===item.code?"cvw-preset cvw-preset-active":"cvw-preset"} onClick={()=>{setDxCode(item.code);setDxDisplay(fr?item.fr:item.en);}}>
        <code>{item.code}</code><span>{fr?item.fr:item.en}</span>
       </button>)}
      </div>
@@ -511,9 +511,9 @@ export function ConsultationDrawers({
         <span>{new Date().toLocaleDateString(fr?"fr-FR":"en-GB",{day:"numeric",month:"long",year:"numeric"})}</span>
        </div>
       </header>
-      <h4 className="cvw-doc-title">
+      <h3 className="cvw-doc-title">
        {docKind==="summary"?(fr?"COMPTE RENDU DE CONSULTATION":"CLINICAL CONSULTATION SUMMARY"):(fr?"ORDONNANCE MÉDICALE":"MEDICAL PRESCRIPTION")}
-      </h4>
+      </h3>
       <dl className="cvw-doc-meta">
        <div><dt>{fr?"Patient":"Patient"}</dt><dd>{patient.name}</dd></div>
        <div><dt>{fr?"Référence":"MRN / Ref"}</dt><dd>{recordNumber(patient.patientId)}</dd></div>

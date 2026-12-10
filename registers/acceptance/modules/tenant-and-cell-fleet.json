@@ -358,6 +358,34 @@
       "screenId": "M39-S05"
     },
     {
+      "id": "M39-S06-FIELDS",
+      "type": "screen_fields",
+      "description": "System settings: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M39-S06-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M39-S06",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M39-S06-ACTION",
+      "type": "screen_primary_action",
+      "description": "System settings: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M39-S06-ACTION",
+      "sourceDerived": true,
+      "screenId": "M39-S06",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M39-UX01",
       "type": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
@@ -482,9 +510,10 @@
   "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/tenant-and-cell-fleet.json",
-    "extractedItems": 23,
+    "extractedItems": 25,
     "sourceMappedItems": 23,
     "wholeSpecReview": "pending",
-    "runtimeVerification": "pending"
+    "runtimeVerification": "pending",
+    "pendingExtractionItems": 2
   }
 }

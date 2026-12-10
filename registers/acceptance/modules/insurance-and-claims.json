@@ -81,6 +81,15 @@
       "screenId": "M20-S06"
     },
     {
+      "id": "M20-S07",
+      "type": "screen",
+      "description": "Insurance payers and plans: inputs [payers, plans, coverage rules, status]; primary action [Add a payer]. Added after the baseline specification; not yet extracted from an authority document or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M20-S07"
+    },
+    {
       "id": "M20-GATE-FUNCTIONAL",
       "type": "gate",
       "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling",
@@ -405,6 +414,34 @@
       "screenId": "M20-S06"
     },
     {
+      "id": "M20-S07-FIELDS",
+      "type": "screen_fields",
+      "description": "Insurance payers and plans: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M20-S07-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M20-S07",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M20-S07-ACTION",
+      "type": "screen_primary_action",
+      "description": "Insurance payers and plans: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M20-S07-ACTION",
+      "sourceDerived": true,
+      "screenId": "M20-S07",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M20-FLOW-W07",
       "type": "cross_module_journey",
       "description": "Patient payment | normal: M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | exceptions: Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06",
@@ -541,10 +578,11 @@
   "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed. Update 2026-12-03 (claude/gaps-forms): M20-S01 payer settings; rule changes need a suspended payer and another person to reactivate (InsurancePgIntegrationTest). Every requirement remains unverified.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/insurance-and-claims.json",
-    "extractedItems": 26,
+    "extractedItems": 28,
     "sourceMappedItems": 26,
     "wholeSpecReview": "pending",
-    "runtimeVerification": "pending"
+    "runtimeVerification": "pending",
+    "pendingExtractionItems": 2
   },
   "implementationProgress": [
     "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #287, #316 integrated. Dark by default: /api/v1/insurance and /api/insurance/proxy answer 503 module_not_authorized unless MEDICURIA_M20_ENABLED=true and MEDICURIA_M20_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified.",

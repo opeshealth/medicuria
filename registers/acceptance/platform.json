@@ -7,8 +7,8 @@
     "registers/canonical-screens.json"
   ],
   "moduleCount": 40,
-  "canonicalScreenCount": 261,
-  "moduleScreenCount": 249,
+  "canonicalScreenCount": 272,
+  "moduleScreenCount": 260,
   "sharedScreenCount": 12,
   "coverageCompleteness": "not_verified",
   "hospitalProductionRelease": "DENIED",

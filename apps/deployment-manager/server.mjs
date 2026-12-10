@@ -1,5 +1,6 @@
-import {createHash, randomBytes} from "node:crypto";
+import {createHash, randomBytes, timingSafeEqual} from "node:crypto";
 import {execFileSync} from "node:child_process";
+import {mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {readFile} from "node:fs/promises";
 import {createServer} from "node:http";
 import os from "node:os";
@@ -13,10 +14,56 @@ const port = Number(process.env.PORT || 3000);
 const host = process.env.SEDM_BIND_HOST || "127.0.0.1";
 const MAX_BODY_BYTES = 1048576;
 
-const requireBootstrapLogin = process.env.SEDM_REQUIRE_BOOTSTRAP_LOGIN === "true";
-const configuredBootstrapToken = process.env.SEDM_BOOTSTRAP_TOKEN || "";
-const csrfToken = randomBytes(24).toString("hex");
-let sessionActive = !requireBootstrapLogin;
+const loopbackBind = host === "localhost" || host === "::1" || /^127\./.test(host);
+
+// Same posture as the Go server: no session exists until a bootstrap credential is exchanged, an unknown credential
+// is refused, and the session lives in an HttpOnly cookie for fifteen minutes. SEDM_REQUIRE_BOOTSTRAP_LOGIN is no
+// longer read: the exchange is always required.
+const SESSION_SECONDS = 900;
+const MAX_FAILED_EXCHANGES = 5;
+const MIN_BOOTSTRAP_LENGTH = 16;
+const configuredBootstrapToken = (process.env.SEDM_BOOTSTRAP_TOKEN || "").trim();
+if (configuredBootstrapToken && configuredBootstrapToken.length < MIN_BOOTSTRAP_LENGTH) {
+  console.error(`SEDM_BOOTSTRAP_TOKEN must be at least ${MIN_BOOTSTRAP_LENGTH} characters; leave it empty to have one issued into a private file.`);
+  process.exit(1);
+}
+let bootstrapFile = "";
+const bootstrapToken = configuredBootstrapToken || issueBootstrapToken();
+let failedExchanges = 0;
+let session = null; // {id, csrfToken, expiresAt}
+
+/** Writes a fresh credential to an owner-only file and returns it; the value itself is never printed. */
+function issueBootstrapToken() {
+  const token = randomBytes(32).toString("hex");
+  const folder = mkdtempSync(path.join(os.tmpdir(), "sedm-preview-"));
+  bootstrapFile = path.join(folder, "bootstrap.token");
+  writeFileSync(bootstrapFile, token, {mode: 0o600, flag: "wx"});
+  const remove = () => { try { rmSync(folder, {recursive: true, force: true}); } catch { /* already gone */ } };
+  process.on("exit", remove);
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(0));
+  return token;
+}
+
+/** Compares two secrets without leaking where they differ or how long they are. */
+function constantEqual(a, b) {
+  const left = createHash("sha256").update(String(a)).digest();
+  const right = createHash("sha256").update(String(b)).digest();
+  return timingSafeEqual(left, right);
+}
+
+function currentSession(request) {
+  if (!session) return null;
+  if (Date.now() >= session.expiresAt) { session = null; return null; }
+  const presented = /(?:^|;\s*)sedm_session=([0-9a-f]{64})(?:;|$)/.exec(request.headers.cookie || "");
+  return presented && constantEqual(presented[1], session.id) ? session : null;
+}
+
+/** Secure is left off only for a plain-http loopback listener, where the browser would never send the cookie back. */
+function sessionCookie(request, id) {
+  const tls = Boolean(request.socket.encrypted) || String(request.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase() === "https";
+  const secure = tls || !loopbackBind;
+  return `sedm_session=${id}; Path=/api/; Max-Age=${SESSION_SECONDS}; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`;
+}
 
 const ISSUE_71_MODULES = [
   "M07", "M08", "M09", "M10", "M11", "M12", "M13",
@@ -297,24 +344,33 @@ const server = createServer(async (request, response) => {
     if (url.pathname === "/api/session" && request.method === "POST") {
       const payload = await readJsonBody(request);
       const token = typeof payload.token === "string" ? payload.token.trim() : "";
-      if (!token || (configuredBootstrapToken && token !== configuredBootstrapToken)) {
+      // Always compare, so a locked or empty exchange takes as long as a wrong one.
+      const matches = constantEqual(token, bootstrapToken);
+      if (failedExchanges > MAX_FAILED_EXCHANGES || !token || !matches) {
+        failedExchanges += 1;
         return sendJson(response, 401, {error: "identity_denied"});
       }
-      sessionActive = true;
-      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      failedExchanges = 0;
+      session = {
+        id: randomBytes(32).toString("hex"),
+        csrfToken: randomBytes(24).toString("hex"),
+        expiresAt: Date.now() + SESSION_SECONDS * 1000
+      };
       return sendJson(
         response,
         200,
-        {csrfToken, expiresAt},
-        {"Set-Cookie": "sedm_session=active; Path=/; HttpOnly; SameSite=Lax"}
+        {csrfToken: session.csrfToken, expiresAt: new Date(session.expiresAt).toISOString()},
+        {"Set-Cookie": sessionCookie(request, session.id)}
       );
     }
 
     if (url.pathname.startsWith("/api/")) {
-      if (!sessionActive) {
+      const active = currentSession(request);
+      if (!active) {
         return sendJson(response, 401, {error: "session_expired"});
       }
-      if ((request.method === "POST" || request.method === "PUT") && request.headers["x-csrf-token"] !== csrfToken) {
+      const csrfToken = active.csrfToken;
+      if (!["GET", "HEAD"].includes(request.method || "") && !constantEqual(request.headers["x-csrf-token"] || "", csrfToken)) {
         return sendJson(response, 403, {error: "csrf_denied"});
       }
 
@@ -512,5 +568,9 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Medicuria Enterprise Deployment Manager listening on http://${host}:${port}`);
+  console.log(`Medicuria Enterprise Deployment Manager listening on http://${host}:${server.address().port}`);
+  console.error(bootstrapFile
+    ? `Preview administration needs the bootstrap credential file ${bootstrapFile}
+(owner-only; removed when the server stops)`
+    : "Preview administration needs the bootstrap credential from SEDM_BOOTSTRAP_TOKEN.");
 });
