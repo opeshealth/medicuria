@@ -60,12 +60,36 @@ public final class WorkforceGrantRoster implements TrustedSessionAdmission.Privi
   }catch(SQLException|RuntimeException e){return Optional.empty();}
  }
 
+ /**
+  * Patients opened for this person by an active emergency (break-glass) grant: docs/specs/SPEC-emergency-access.md and
+  * services/identity/db/break_glass_care_scope_v1.sql. The database decides (one patient per grant, 30 minutes, not revoked) and records the
+  * activity; this only widens the patient set, never the permissions. Any failure, including a database without that function, opens nothing.
+  */
+ private Set<UUID> emergencyPatients(UUID facility,UUID actor){
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try{
+    scope(c);
+    try(PreparedStatement p=c.prepareStatement("SELECT set_config('medicuria.facility',?,true)")){p.setString(1,facility.toString());p.executeQuery().close();}
+    Set<UUID> out=new HashSet<>();
+    try(PreparedStatement p=c.prepareStatement("SELECT x FROM medicuria_identity.break_glass_admit_patients(?,?,?,NULL) x")){
+     p.setObject(1,cell);p.setObject(2,facility);p.setObject(3,actor);
+     try(ResultSet r=p.executeQuery()){while(r.next())out.add(r.getObject(1,UUID.class));}
+    }
+    c.commit();
+    return out;
+   }catch(SQLException|RuntimeException e){try{c.rollback();}catch(SQLException ignored){}return Set.of();}
+  }catch(SQLException|RuntimeException e){return Set.of();}
+ }
+
  @Override public Optional<TrustedSessionAdmission.Privileges> forVerifiedIdentity(TrustedSessionAdmission.VerifiedIdentity id){
   Instant now=clock.instant();
   var grant=load(id.tenant(),id.facility(),id.actor());
   if(grant.isEmpty()||!grant.get().current(now))return Optional.empty();
   Set<UUID> patients;
   try{patients=care.permittedPatients(id,now);}catch(RuntimeException e){patients=Set.of();}
+  Set<UUID> emergency=emergencyPatients(id.facility(),id.actor());
+  if(!emergency.isEmpty()){Set<UUID> all=new HashSet<>(patients==null?Set.of():patients);all.addAll(emergency);patients=all;}
   return Optional.of(new TrustedSessionAdmission.Privileges(grant.get().permissions(),patients==null?Set.of():patients,true,grant.get().onShift(now)));
  }
  @Override public boolean current(TrustedSessionAdmission.VerifiedIdentity id,Instant now){
