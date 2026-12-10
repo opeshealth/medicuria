@@ -28,7 +28,7 @@
 .actionPanel h3{margin:0 0 8px}
 .primary,.primaryLink{display:inline-flex;align-items:center;justify-content:center;min-height:48px;max-width:100%;background:var(--button-fill);color:var(--button-label);border:1px solid var(--button-fill);border-radius:8px;font-weight:700;padding:10px 16px;text-decoration:none;cursor:pointer}
 .primary:disabled{cursor:not-allowed;background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
-.quiet{min-height:44px;border:1px solid var(--control-border);color:var(--navy);background:#fff;border-radius:8px;padding:8px 13px;cursor:pointer}
+.quiet{min-height:44px;border:1px solid var(--control-border);color:var(--navy);background:var(--surface);border-radius:8px;padding:8px 13px;cursor:pointer}
 .notice{border:1px solid var(--warning);border-radius:8px;background:var(--warning-bg);color:var(--warning);padding:14px;overflow-wrap:anywhere}
 .legal{border-left:3px solid var(--info);background:var(--info-bg);padding:12px;font-size:1rem}
 .tableWrap{max-width:100%;overflow:auto}

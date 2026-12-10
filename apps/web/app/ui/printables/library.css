@@ -42,7 +42,7 @@
 .syn-library-item-bottom code{font-size:12px;font-weight:700;color:#475569}
 .syn-library-item-bottom a{display:flex;align-items:center;gap:6px;color:#174ea6;font-size:14px;font-weight:700;text-decoration:underline;min-height:44px}
 .syn-library-pagination{display:flex;justify-content:center;align-items:center;gap:18px;flex-wrap:wrap;padding:24px 0}
-.syn-library-pagination button,.syn-library-empty button{display:flex;justify-content:center;align-items:center;gap:5px;min-height:44px;padding:10px 16px;border:1px solid var(--control-border);background:#fff;border-radius:8px;color:#073656;font:inherit;cursor:pointer}
+.syn-library-pagination button,.syn-library-empty button{display:flex;justify-content:center;align-items:center;gap:5px;min-height:44px;padding:10px 16px;border:1px solid var(--control-border);background:var(--surface);border-radius:8px;color:var(--navy);font:inherit;cursor:pointer}
 .syn-library-pagination button:disabled{background:var(--action-disabled);color:#475569;cursor:not-allowed;border-color:var(--border-strong)}
 .syn-library-empty{background:#fff;border:1px solid var(--border);border-radius:var(--radius-card);padding:30px}
 .syn-library-empty h2{font-size:22px;color:#073656}

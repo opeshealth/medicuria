@@ -13,7 +13,7 @@
 .syn-specific input,.syn-specific select,.syn-specific textarea{border:1px solid var(--control-border);background:#fff;color:#172b4d;border-radius:8px;min-height:46px;padding:11px 12px;max-width:100%;width:100%}
 .syn-specific textarea{resize:vertical;min-height:112px}
 .syn-specific input:disabled,.syn-specific textarea:disabled{background:var(--action-disabled);color:#475569;border-color:var(--border-strong)}
-.syn-specific button,.syn-specific .syn-specific-secondary,.syn-specific .syn-specific-primary{border:1px solid var(--control-border);border-radius:8px;min-height:44px;padding:10px 14px;background:#fff;color:#073656;line-height:1.4;text-align:center;white-space:normal;max-width:100%;cursor:pointer}
+.syn-specific button,.syn-specific .syn-specific-secondary,.syn-specific .syn-specific-primary{border:1px solid var(--control-border);border-radius:8px;min-height:44px;padding:10px 14px;background:var(--surface);color:var(--navy);line-height:1.4;text-align:center;white-space:normal;max-width:100%;cursor:pointer}
 .syn-specific button:disabled{background:var(--action-disabled);color:#475569;border-color:var(--border-strong);cursor:not-allowed}
 .syn-specific button:not(:disabled):hover{background:var(--selected-bg)}
 .syn-specific button.syn-specific-primary{background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill);font-weight:650}
@@ -26,7 +26,7 @@
 .syn-specific-help ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;padding-left:22px}
 .syn-specific-help li{font-size:14px}
 .syn-specific-tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--border);margin-bottom:20px}
-.syn-specific-tabs button{border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;background:#fff!important;color:#475569!important;min-height:48px}
+.syn-specific-tabs button{border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;background:var(--surface)!important;color:var(--neutral-fg)!important;min-height:48px}
 .syn-specific-tabs button[aria-selected=true]{border-bottom-color:#1664d4!important;color:#174ea6!important;font-weight:700}
 .syn-specific-tabpanel{margin:4px 0 24px;min-height:110px}
 .syn-specific-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}

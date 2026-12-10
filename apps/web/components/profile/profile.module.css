@@ -7,5 +7,5 @@
 .item{border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
 .head{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
 .actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.secondary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--action);font-weight:var(--weight-label);cursor:pointer}
+.secondary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-weight:var(--weight-label);cursor:pointer}
 .secondary:disabled{background:var(--surface);opacity:.6;cursor:not-allowed}

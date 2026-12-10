@@ -71,7 +71,7 @@
 .opsActions{display:flex;flex-wrap:wrap;gap:10px}
 .opsAction{display:flex;flex-direction:column;gap:4px;max-width:220px}
 .opsAction small{font-size:var(--type-meta);color:var(--muted)}
-.opsAction button{background:#fff;color:var(--navy);border:1px solid var(--control-border);font-weight:650}
+.opsAction button{background:var(--surface);color:var(--navy);border:1px solid var(--control-border);font-weight:650}
 .opsStock{border-top:1px solid var(--border);margin-top:28px;padding-top:8px}
 .opsTableWrap{overflow-x:auto;max-width:100%}
 .opsTable{width:100%;border-collapse:collapse;font-size:var(--type-helper)}
@@ -128,12 +128,12 @@
 .opsKpiCard span{font-size:var(--type-helper);color:var(--muted);font-weight:650}
 .opsKpiCard strong{font-size:var(--type-kpi-dense);line-height:var(--lh-kpi-dense);color:var(--navy);font-variant-numeric:tabular-nums}
 .opsFilterChips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
-.opsFilterChips button{border:1px solid var(--control-border);background:#fff;color:var(--text);border-radius:8px;padding:6px 12px;font-size:var(--type-helper);font-weight:600;min-height:44px}
+.opsFilterChips button{border:1px solid var(--control-border);background:var(--surface);color:var(--text);border-radius:8px;padding:6px 12px;font-size:var(--type-helper);font-weight:600;min-height:44px}
 .opsFilterChips button[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-fg);font-weight:700}
 .opsSplitPreview{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start}
 @media(max-width:1100px){.opsSplitPreview{grid-template-columns:minmax(0,1fr)}}
 .opsOrderBtns{display:inline-flex;gap:6px;margin-inline-start:8px;vertical-align:middle}
-.opsOrderBtns button{min-height:var(--control-height);min-width:var(--control-height);padding:4px 8px;border:1px solid var(--control-border);border-radius:6px;background:#fff;color:var(--navy);display:inline-flex;align-items:center;justify-content:center}
+.opsOrderBtns button{min-height:var(--control-height);min-width:var(--control-height);padding:4px 8px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface);color:var(--navy);display:inline-flex;align-items:center;justify-content:center}
 .opsOrderBtns button>svg{margin-inline-end:0}
 /* Owner's 36 px order buttons on desktop; 44 px touch targets on touch screens (merged from main). */
 @media (pointer:coarse){.opsOrderBtns button{min-height:var(--control-height);min-width:var(--control-height)}}

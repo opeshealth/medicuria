@@ -6,7 +6,7 @@
 .syn-doc-toolbar-title{font-size:14px;color:var(--doc-muted)}
 .syn-doc-toolbar fieldset{display:flex;align-items:center;gap:8px;border:0;margin:0;padding:0}
 .syn-doc-toolbar fieldset legend{font-size:12px;font-weight:700;color:var(--doc-muted);margin-bottom:4px}
-.syn-doc-toolbar button{min-height:44px;min-width:72px;max-width:100%;padding:10px 14px;border:1px solid #70829a;border-radius:8px;color:var(--doc-navy);background:#fff;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+.syn-doc-toolbar button{min-height:44px;min-width:72px;max-width:100%;padding:10px 14px;border:1px solid var(--control-border);border-radius:8px;color:var(--doc-navy);background:var(--surface);font:inherit;font-size:14px;font-weight:650;cursor:pointer}
 .syn-doc-toolbar button[aria-pressed=true]{border-color:#174ea6;color:#174ea6;background:#eaf2ff}
 .syn-doc-toolbar button.syn-doc-print-button{border-color:var(--button-fill);background:var(--button-fill);color:var(--button-label)}
 .syn-doc-toolbar button.syn-doc-print-button:hover{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}

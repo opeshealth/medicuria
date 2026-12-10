@@ -72,7 +72,7 @@
  --type-small:var(--type-helper);--lh-small:var(--lh-helper);--type-label:var(--type-helper);--type-subheading:var(--type-helper);--type-meta:var(--type-helper);--lh-meta:var(--lh-helper);
  --type-kpi:var(--type-page-title);--lh-kpi:var(--lh-page-title);--type-kpi-dense:var(--type-page-title-mobile);--lh-kpi-dense:var(--lh-page-title-mobile);
  --radius:var(--radius-card);--radius-dialog:var(--radius-card);--radius-sm:var(--radius-control);--radius-status:var(--radius-tag);
- --tab-height:var(--control-height);--table-head-height:var(--control-height);--control-height-small:var(--control-height);--control-height-touch:var(--control-height-bedside);
+ --tab-height:var(--control-height);--table-head-height:var(--control-height);--control-height-small:var(--control-height);--control-height-row:32px;--control-height-touch:var(--control-height-bedside);
  --icon-xs:var(--icon-sm);--icon-table:var(--icon-md)}
 
 /* Prototype shell. Used only by preview/*.html and the tests/test_*.py that load them, plus .entry (error pages), .breadcrumb and
@@ -92,7 +92,12 @@ h1{font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight
 h2{font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);margin:0 0 var(--space-3)}
 h3{font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title)}
 /* DEC-03: 44px controls on desktop, 48px on mobile and bedside. One token, so every button, input, select, tab and summary follows. */
-@media(max-width:767px){:root{--control-height:var(--control-height-bedside)}}
+@media(max-width:767px){:root{--control-height:var(--control-height-bedside);--control-height-row:var(--control-height-bedside)}}
+/* Actions inside a table row or a row-action group are compact on desktop (owner, 2026-12-10): every control there reads its height
+   from --control-height, so the row scope lowers that one token. On a phone the row token is the 48px touch height again.
+   A cell that needs full-height controls opts out with data-roomy. */
+tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"]{--control-height:var(--control-height-row);--control-height-small:var(--control-height-row)}
+@media(min-width:768px){:is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"]) :is(button,a[class*="utton"],a[class*="rimary"],a[class*="econdary"],a[class*="btn"]){padding-block:var(--space-1)}}
 @media(max-width:767px){h1{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 img,video{max-inline-size:100%;block-size:auto}
 /* L-15: every disclosure ("Examination not in the list", "New draft") is a 44px target. The element rule sets the floor; the :where() padding has

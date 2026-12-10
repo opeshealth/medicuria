@@ -29,9 +29,9 @@ textarea.input{min-height:120px;resize:vertical}
 .formGrid .wide{grid-column:1/-1}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:44px;padding:8px 16px;border-radius:8px;font:inherit;font-weight:650;cursor:pointer;
  border:1px solid var(--button-fill);background:var(--button-fill);color:var(--button-label)}
-.btnSecondary{background:var(--surface);color:var(--navy);border-color:var(--border)}
+.btnSecondary{background:var(--surface);color:var(--navy);border-color:var(--control-border)}
 .btnSecondary:hover{background:var(--hover)}.btnSecondary:active{background:var(--pressed)}
-.btnDanger{background:var(--danger-fg);border-color:var(--danger-fg);color:#fff}
+.btnDanger{background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
 .btnDanger:hover{background:var(--danger-hover)}
 .btn:disabled{cursor:not-allowed;background:var(--neutral-bg);color:var(--neutral-fg);border-color:var(--border)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
