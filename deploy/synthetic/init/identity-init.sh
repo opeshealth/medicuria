@@ -1,0 +1,76 @@
+#!/bin/sh
+# SYNTHETIC stack only: gives the demo an identity database, so the access administration screens (M33), job roles and
+# emergency access work (docs/specs/SPEC-job-roles.md, docs/specs/SPEC-emergency-access.md).
+# Run by compose.identity.yaml. Safe to run again: passwords already written are kept and every SQL file is re-appliable.
+#  - creates identity_synthetic_test, a no-login owner role, the restricted runtime roles and three logins
+#  - applies services/identity/db in the order of deploy/production/M33_AUTHORITY_COMMISSIONING.md
+#  - names the demo's access administrator, reviewer and the staff who may ask for emergency access (synthetic people only)
+#  - writes the two connection settings the web app reads into web/service.env
+set -eu
+S=/secrets
+H=${MEDICURIA_IDENTITY_DB_HOST:-postgres}
+DB=identity_synthetic_test
+hex() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+mkdir -p "$S/identity"
+for n in admin screens roster; do [ -s "$S/identity/$n.pw" ] || hex > "$S/identity/$n.pw"; done
+chmod 600 "$S"/identity/*.pw
+row() { grep -v '^#' "$S/issuer/personas.txt" | awk -F'|' -v k="$1" '$1==k{print;exit}'; }
+sub() { row "$1" | cut -d'|' -f3; }
+FIRST=$(grep -v '^#' "$S/issuer/personas.txt" | head -1)
+FAC=$(printf '%s' "$FIRST" | cut -d'|' -f5); CELL=$(printf '%s' "$FIRST" | cut -d'|' -f6)
+
+export PGPASSWORD=$(cat "$S/db/postgres_password")
+P="psql -h $H -U postgres -v ON_ERROR_STOP=1 -q"
+role() { $P -tAc "SELECT 1 FROM pg_roles WHERE rolname='$1'" | grep -q 1 || $P -c "CREATE ROLE $1 $2"; }
+role medicuria_identity_owner "NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+for r in medicuria_identity_admin_runtime medicuria_identity_m33_screens_runtime medicuria_identity_break_glass_runtime medicuria_identity_grant_feed_reader; do
+  role "$r" "NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+done
+login() { role "$1" "LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"; $P -c "ALTER ROLE $1 PASSWORD '$(cat "$S/identity/$2.pw")'"; }
+login medicuria_identity_web_admin admin
+login medicuria_identity_web_screens screens
+login medicuria_identity_roster roster
+$P -c "GRANT medicuria_identity_admin_runtime TO medicuria_identity_web_admin WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+$P -c "GRANT medicuria_identity_m33_screens_runtime, medicuria_identity_break_glass_runtime TO medicuria_identity_web_screens WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+$P -c "GRANT medicuria_identity_grant_feed_reader TO medicuria_identity_roster WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+$P -tAc "SELECT 1 FROM pg_database WHERE datname='$DB'" | grep -q 1 || $P -c "CREATE DATABASE $DB OWNER medicuria_identity_owner"
+D="$P -d $DB"
+$D -c "CREATE SCHEMA IF NOT EXISTS medicuria_identity AUTHORIZATION medicuria_identity_owner"
+# The staff session table creates its own runtime role, so it is applied by the superuser (as the repository's tests do).
+# It is the one file here that cannot be applied twice, so it is applied only when its table is absent.
+$D -tAc "SELECT to_regclass('medicuria_identity.staff_sessions') IS NOT NULL" | grep -q t || $D -f /services/identity/db/staff_sessions_v1.sql
+for f in workforce_grant_admin_v1 workforce_grant_revocation_reason_v1 workforce_grant_feed_reader_v1 hospital_role_profiles_v1 \
+         hospital_role_profiles_v2 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1; do
+  $D -c "SET ROLE medicuria_identity_owner" -f "/services/identity/db/$f.sql"
+done
+$D <<SQL
+REVOKE ALL ON DATABASE $DB FROM PUBLIC;
+GRANT CONNECT ON DATABASE $DB TO medicuria_identity_web_admin, medicuria_identity_web_screens, medicuria_identity_roster;
+SQL
+$P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_backup_reader'" | grep -q 1 && $P -c "GRANT CONNECT ON DATABASE $DB TO medicuria_backup_reader"
+
+# Who may do what on the demo. Synthetic people only; a hospital names its own through the commissioning procedure.
+# Emergency access: doctors and nurses may ask; the access reviewer and the privacy reviewer review.
+ADMIN=$(sub itadmin); REVIEWER=$(sub identityreviewer); PRIVACY=$(sub privacyreviewer)
+V="now()+interval '1 year'"
+{
+  echo "SET ROLE medicuria_identity_owner; SELECT set_config('medicuria.cell','$CELL',false);"
+  [ -n "$ADMIN" ] && echo "INSERT INTO medicuria_identity.admin_authorities VALUES('$CELL','$FAC','$ADMIN',true,false,false,true,$V) ON CONFLICT DO NOTHING;
+   INSERT INTO medicuria_identity.m33_authorities VALUES('$CELL','$FAC','$ADMIN',true,false,true,false,true,true,$V) ON CONFLICT DO NOTHING;"
+  [ -n "$REVIEWER" ] && echo "INSERT INTO medicuria_identity.admin_authorities VALUES('$CELL','$FAC','$REVIEWER',false,true,true,true,$V) ON CONFLICT DO NOTHING;
+   INSERT INTO medicuria_identity.m33_authorities VALUES('$CELL','$FAC','$REVIEWER',false,true,false,true,false,true,$V) ON CONFLICT DO NOTHING;
+   INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$REVIEWER',false,true,true,$V) ON CONFLICT DO NOTHING;"
+  [ -n "$PRIVACY" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$PRIVACY',false,true,true,$V) ON CONFLICT DO NOTHING;"
+  for k in clinician prescriber surgeon specialtyclinician wardnurse triagenurse marnurse theatrenurse; do
+    a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$a',true,false,true,$V) ON CONFLICT DO NOTHING;"
+  done
+  echo "INSERT INTO medicuria_identity.bg_eligible_permissions VALUES('$CELL','clinical:emergency-patient-access') ON CONFLICT DO NOTHING;"
+} | $D >/dev/null
+
+# The web app reads these two addresses (apps/web/app/api/m33). TLS is verified against the stack's own authority (NODE_EXTRA_CA_CERTS).
+if [ -f "$S/web/service.env" ]; then
+  sed -i '/MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL/d;/MEDICURIA_IDENTITY_ADMIN_DATABASE_URL/d' "$S/web/service.env"
+  echo "export MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL='postgresql://medicuria_identity_web_screens:$(cat "$S/identity/screens.pw")@$H:5432/$DB'" >> "$S/web/service.env"
+  echo "export MEDICURIA_IDENTITY_ADMIN_DATABASE_URL='postgresql://medicuria_identity_web_admin:$(cat "$S/identity/admin.pw")@$H:5432/$DB'" >> "$S/web/service.env"
+fi
+echo "identity database ready: $DB (cell $CELL)"
