@@ -34,6 +34,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   security: [
     item('gate', '/(staff)/gate', 'Gate', 'Entrée'),
     item('visitors', '/(staff)/visitors', 'Visitors', 'Visiteurs'),
+    item('badge-scan', '/(staff)/gate-attendance?mode=badge', 'Scan staff badges', 'Scanner les badges'),
   ],
   admin: [
     item('admin', '/(staff)/admin', 'Overview', 'Vue d’ensemble'),
@@ -46,6 +47,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     item('cashier', '/(staff)/cashier', 'Cashier', 'Caisse'),
     item('gate', '/(staff)/gate', 'Gate', 'Entrée'),
     item('visitors', '/(staff)/visitors', 'Visitors', 'Visiteurs'),
+    item('badge-scan', '/(staff)/gate-attendance?mode=badge', 'Scan staff badges', 'Scanner les badges'),
   ],
 };
 
@@ -54,6 +56,9 @@ const COMMON: MenuItem[] = [
   item('verify-id', '/(staff)/staff-id-verify', 'Verify a Staff ID', 'Vérifier un ID du personnel'),
   item('alerts', '/(staff)/alerts', 'Alerts', 'Alertes'),
   item('shifts', '/(staff)/shifts', 'Shifts', 'Gardes'),
+  item('attendance', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),
+  item('offline', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
+  item('registration', '/(staff)/registration-preview', 'Patient registration', 'Enregistrement du patient'),
   item('about', '/(staff)/about', 'About Medicuria', 'À propos de Medicuria'),
   item('profile', '/(staff)/profile', 'Profile', 'Profil'),
 ];

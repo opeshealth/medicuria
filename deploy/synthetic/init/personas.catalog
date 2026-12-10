@@ -160,7 +160,7 @@ M40|reliabilityapprover|SYNTHETIC M40 reliability approver|reliability|m40:healt
 SHARED|registrar|SYNTHETIC registration clerk|existing|
 M28|hospitaldirector|SYNTHETIC hospital director (facility aggregates only)|analytics|m28:read_operations,m28:read_financial,m28:read_clinical,m28:report_read,m28:report_run,m28:stat_read
 M28|statsubmitter|SYNTHETIC statistics report submitter|analytics|m28:report_read,m28:stat_read,m28:stat_submit,m28:stat_reopen,m28:stat_template_manage
-M24|gateattendant|SYNTHETIC gate attendance clerk|hr|m24:roster_read,m24:attendance_capture,m24:gate_record
+M24|gateattendant|SYNTHETIC gate attendance clerk|hr|m24:roster_read,m24:attendance_capture,m24:gate_record,m24:visitor_issue,m24:visitor_read,m24:visitor_block
 # Personas defined in init/secrets.sh (its heredoc and roster). secrets.sh is authoritative for their grants; listed here so this file names every persona of the stack.
 M32|privacyclerk|SYNTHETIC M32 consent clerk|existing|
 M28|reportdesigner|SYNTHETIC M28 report designer|existing|

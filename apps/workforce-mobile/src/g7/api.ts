@@ -19,10 +19,10 @@ export type PaymentIntent = { id: number | string; status: string; provider: str
 export type ShiftTotals = { currency: string; total: number; by_method: Record<string, number>; count: number };
 export type ShiftReport = { from: string; to: string; totals: ShiftTotals[] };
 
-export type Visitor = { id: number; full_name: string | null; phone: string | null; id_number?: string | null; blocked: boolean; blocked_reason?: string | null; blocked_at?: string | null };
+export type Visitor = { id: number | string; full_name: string | null; phone: string | null; id_number?: string | null; blocked: boolean; blocked_reason?: string | null; blocked_at?: string | null };
 export type PassStatus = 'registered' | 'checked_in' | 'checked_out' | 'denied' | 'expired';
 export type VisitorPass = {
-  id: number; pass_code: string; status: PassStatus; visitor?: Visitor | null; patient?: { id: number; full_name: string } | null;
+  id: number | string; pass_code: string; status: PassStatus; visitor?: Visitor | null; patient?: { id: number; full_name: string } | null;
   host_name?: string | null; ward?: string | null; relationship?: string | null; denial_reason?: string | null;
   overstayed: boolean; expires_at?: string | null; checked_in_at?: string | null; checked_out_at?: string | null;
 };
@@ -161,13 +161,64 @@ export async function shiftReport(): Promise<ShiftReport> {
 }
 
 // ---------- security gate ----------
-export async function findPass(_code: string): Promise<VisitorPass | null> { return notYet('visitor passes'); }
-export async function checkIn(_pass: VisitorPass): Promise<VisitorPass> { return notYet('visitor gate check-in'); }
-export async function checkOut(_pass: VisitorPass): Promise<VisitorPass> { return notYet('visitor gate check-out'); }
-export async function onSite(): Promise<OnSite> { return notYet('the list of visitors on site'); }
-export async function listBlocked(): Promise<Visitor[]> { return notYet('the visitor blocklist'); }
-export async function blockVisitor(_input: { phone: string; full_name?: string; id_number?: string; reason: string }): Promise<Visitor> { return notYet('the visitor blocklist'); }
-export async function unblockVisitor(_id: number): Promise<void> { return notYet('the visitor blocklist'); }
+/** HR visitor pass as the service returns it (services/hr-payroll-core VisitorService). */
+type MxPass = {
+  id: string; code: string; visitorName: string; phone: string | null; patientRef: string | null; wardLabel: string | null;
+  validFrom: string; validUntil: string; status: string; gateStatus?: string; checkedInAt: string | null; checkedOutAt: string | null; revokeReason?: string | null;
+};
+type MxBlock = { id: string; name: string | null; phone: string | null; reason: string; status: string; blockedAt: string };
+const DENIED: Record<string, string> = { BLOCKED: 'blocked', REVOKED: 'revoked', NOT_YET_VALID: 'not yet valid' };
+function toPass(p: MxPass): VisitorPass {
+  const g = p.gateStatus ?? p.status;
+  const status: PassStatus = g === 'VALID' ? 'registered' : g === 'CHECKED_IN' ? 'checked_in' : g === 'CHECKED_OUT' ? 'checked_out' : g === 'EXPIRED' ? 'expired' : 'denied';
+  return {
+    id: p.id, pass_code: p.code, status,
+    visitor: { id: p.id, full_name: p.visitorName, phone: p.phone, blocked: g === 'BLOCKED' },
+    patient: null, host_name: p.patientRef, ward: p.wardLabel, relationship: null,
+    denial_reason: DENIED[g] ?? null,
+    overstayed: g === 'CHECKED_IN' && Date.parse(p.validUntil) < Date.now(),
+    expires_at: p.validUntil, checked_in_at: p.checkedInAt, checked_out_at: p.checkedOutAt,
+  };
+}
+const toVisitor = (b: MxBlock): Visitor => ({ id: b.id, full_name: b.name, phone: b.phone, blocked: b.status === 'ACTIVE', blocked_reason: b.reason, blocked_at: b.blockedAt });
+const V = 'hr/visitors';
+
+// ---------- gate ----------
+/** GET hr/visitors/passes/{code}; null when no pass has that code in this hospital. */
+export async function findPass(code: string): Promise<VisitorPass | null> {
+  try {
+    return toPass(await mx.get<MxPass>('hr', `${V}/passes/${seg(code.trim())}`));
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return null;
+    throw e;
+  }
+}
+/** POST hr/visitors/passes/{code}/check-in; refused (409) when blocked, expired, revoked or already inside. */
+export async function checkIn(pass: VisitorPass): Promise<VisitorPass> {
+  return toPass(await mx.command<MxPass>('hr', 'POST', `${V}/passes/${seg(pass.pass_code)}/check-in`));
+}
+/** POST hr/visitors/passes/{code}/check-out. */
+export async function checkOut(pass: VisitorPass): Promise<VisitorPass> {
+  return toPass(await mx.command<MxPass>('hr', 'POST', `${V}/passes/${seg(pass.pass_code)}/check-out`));
+}
+/** GET hr/visitors/on-site. */
+export async function onSite(): Promise<OnSite> {
+  const r = await mx.get<{ items: MxPass[] }>('hr', `${V}/on-site`);
+  const passes = r.items.map((p) => toPass({ ...p, gateStatus: 'CHECKED_IN' }));
+  return { passes, headcount: passes.length, overstaying: passes.filter((p) => p.overstayed).length };
+}
+/** GET hr/visitors/blocked (active entries). */
+export async function listBlocked(): Promise<Visitor[]> {
+  return (await mx.get<{ items: MxBlock[] }>('hr', `${V}/blocked`)).items.map(toVisitor);
+}
+/** POST hr/visitors/blocked {name, phone, reason}. The service keeps no ID-document number, so id_number is not sent. */
+export async function blockVisitor(input: { phone: string; full_name?: string; id_number?: string; reason: string }): Promise<Visitor> {
+  return toVisitor(await mx.command<MxBlock>('hr', 'POST', `${V}/blocked`, { name: input.full_name || null, phone: input.phone || null, reason: input.reason }));
+}
+/** POST hr/visitors/blocked/{id}/remove. */
+export async function unblockVisitor(id: number | string): Promise<void> {
+  await mx.command<MxBlock>('hr', 'POST', `${V}/blocked/${seg(id)}/remove`);
+}
 
 // ---------- insurance claims + shift close (routes/api_billing.php; claims list = billing:read) ----------
 export type ClaimStatus = 'draft' | 'submitted' | 'partially_paid' | 'paid' | 'rejected';

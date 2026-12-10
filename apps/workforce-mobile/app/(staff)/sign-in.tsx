@@ -7,6 +7,7 @@ import { minTarget, space, type } from '../../src/theme';
 import { setToken } from '../../src/api/client';
 import { medicuriaSignIn, SignInError } from '../../src/medicuria/signIn';
 import { nativeSignInDeps } from '../../src/medicuria/native';
+import { setOfflineToken } from '../../src/offline/runtime';
 import { DEMO_LABELS } from '../../src/medicuria/demoAccounts';
 import { setStaffSession, staffHome, type StaffRole } from '../../src/shell';
 import { useT as useG9 } from '../../src/i18n/g9';
@@ -23,7 +24,7 @@ export default function StaffSignIn() {
   const fr = language === 'fr';
   const [staffId, setStaffId] = useState('');
   const [step, setStep] = useState<'signin' | 'role'>('signin');
-  const [pending, setPending] = useState<{ token: string; sub: string } | null>(null);
+  const [pending, setPending] = useState<{ token: string; sub: string; offlineToken: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const demo = useDemo();
@@ -59,7 +60,7 @@ export default function StaffSignIn() {
     setError(null);
     try {
       const s = await medicuriaSignIn(nativeSignInDeps, staffId.trim() || undefined);
-      setPending({ token: s.token, sub: s.sub });
+      setPending({ token: s.token, sub: s.sub, offlineToken: s.offlineToken });
       setStep('role');
       AccessibilityInfo.announceForAccessibility(fr ? 'Choisissez votre poste' : 'Choose your desk');
     } catch (e) {
@@ -79,6 +80,7 @@ export default function StaffSignIn() {
   async function chooseDesk(role: StaffRole) {
     if (!pending) return;
     await setToken(pending.token);
+    await setOfflineToken(pending.offlineToken);
     setStaffSession(role, DEMO_LABELS[role], pending.sub);
     router.replace({ pathname: '/lock', params: { setup: '1', next: staffHome(role) } } as never);
   }
