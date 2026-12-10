@@ -37,7 +37,8 @@ final class LaboratoryAreaPgTest {
   try(Connection c=admin()){
    exec(c,"INSERT INTO hospital_cells(cell_id,cell_status) VALUES(?,'ACTIVE')",cell);
    exec(c,"INSERT INTO hospital_tenants(tenant_id,cell_id,tenant_status) VALUES(?,?,'ACTIVE')",tenant,cell);
-   exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,fac,"ST1-"+fac);
+   exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,fac,"ST1-"+fac); // this suite walks the laboratory's own Accept step (order-flow settings, V498, off)
+   exec(c,"INSERT INTO clinical_order_flow_settings(tenant_id,facility_id,version,command_id,lab_auto_accept,imaging_walk_in,reason_code,changed_by,changed_at) VALUES(?,?,1,gen_random_uuid(),false,false,'TEST_MANUAL_PATH',gen_random_uuid(),now())",tenant,fac);
    for(UUID v:List.of(verifier,verifier2))
     exec(c,"INSERT INTO professional_authority_grants(tenant_id,facility_id,grant_id,command_id,practitioner_id,privilege_code,evidence_ref,valid_from,granted_by,granted_at) VALUES(?,?,?,?,?,'LAB_RESULT_VERIFIER','SYNTHETIC-EVIDENCE-0001',now() - interval '1 day',?,now())",
      tenant,fac,UUID.randomUUID(),UUID.randomUUID(),v,UUID.randomUUID());
@@ -224,7 +225,7 @@ final class LaboratoryAreaPgTest {
   test("SYN-T1");
   order(patient(),"SYN-T1");
   UUID other=UUID.randomUUID();
-  try(Connection c=admin()){exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,other,"ST2-"+other);}
+  try(Connection c=admin()){exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,other,"ST2-"+other);exec(c,"INSERT INTO clinical_order_flow_settings(tenant_id,facility_id,version,command_id,lab_auto_accept,imaging_walk_in,reason_code,changed_by,changed_at) VALUES(?,?,1,gen_random_uuid(),false,false,'TEST_MANUAL_PATH',gen_random_uuid(),now())",tenant,other);}
   LocalDate today=LocalDate.now(ZoneOffset.UTC);
   try(Connection c=runtime()){
    c.setAutoCommit(false);ScopedDbTransaction.bind(c,new TrustedAccessContext(tenant,other,UUID.randomUUID(),Set.of("statistics:read"),Set.of()));
