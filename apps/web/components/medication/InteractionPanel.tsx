@@ -34,7 +34,8 @@ const T={
  selectOne:{en:"Choose…",fr:"Choisir…"},
 } as const;
 
-export function InteractionPanel({orderId,orderVersion,lang,mode,onChoice,onReviewed,onScreen}:{orderId:string;orderVersion:number;lang:Lang;mode:"prescribe"|"pharmacy";onChoice:(c:InteractionChoice)=>void;onReviewed?:()=>void;onScreen?:(s:InteractionScreen|null)=>void}){
+/** `embedded`: the surrounding form records the review itself (the one-action Dispense form), so the panel shows no button of its own. */
+export function InteractionPanel({orderId,orderVersion,lang,mode,onChoice,onReviewed,onScreen,embedded}:{orderId:string;orderVersion:number;lang:Lang;mode:"prescribe"|"pharmacy";onChoice:(c:InteractionChoice)=>void;onReviewed?:()=>void;onScreen?:(s:InteractionScreen|null)=>void;embedded?:boolean}){
  const t=(k:keyof typeof dict.en)=>dict[lang][k];
  const [screen,setScreen]=useState<InteractionScreen|null>(null);
  const [state,setState]=useState<"loading"|"ok"|"failed">("loading");
@@ -104,7 +105,7 @@ export function InteractionPanel({orderId,orderVersion,lang,mode,onChoice,onRevi
     {screen.pharmacyReview
      ?<p role="status">{t("ixReviewed")} · {T.reviewedOn[lang]} <time dateTime={screen.pharmacyReview.reviewedAt}>{showTime(screen.pharmacyReview.reviewedAt)}</time>{screen.pharmacyReview.overrideReasonCode?" · "+stateLabel(screen.pharmacyReview.overrideReasonCode,lang):""}</p>
      :<p>{t("ixNoReview")}</p>}
-    <div><button className="button" type="button" disabled={busy||screen.orderStatus!=="AUTHORIZED"} onClick={()=>void review()}><ClipboardCheck aria-hidden="true"/>{t("ixReview")}</button></div>
+    {!embedded&&<div><button className="button" type="button" disabled={busy||screen.orderStatus!=="AUTHORIZED"} onClick={()=>void review()}><ClipboardCheck aria-hidden="true"/>{t("ixReview")}</button></div>}
    </>}
   </>}
   {err&&<p role="alert">{err}</p>}

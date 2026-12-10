@@ -17,10 +17,13 @@ import styles from "./pharmacy.module.css";
 import {stashOrder,takeOrder,stashDispense,takeDispense,clearPharmacySelection} from "./task-context";
 import {PharmacySettings} from "./PharmacySettings";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
+import {dispenseInOne} from "../../lib/pharmacy/dispense-in-one.mjs";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {Badge,FacilityDateTimeInput,InFrontDialog,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,useConfirmDialog,useInFrontAwareConfirm} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
-import {InteractionPanel} from "../medication/InteractionPanel";
+import {InteractionPanel,type InteractionChoice,type InteractionScreen} from "../medication/InteractionPanel";
+import {medicationCall} from "../../lib/medication/client";
+import {uuidV4 as newCommandId} from "../../lib/uuid";
 import {DetailPanel} from "../ui/DetailPanel";
 import {RecordLink} from "../record-detail/RecordDetail";
 import {recordPath} from "../record-detail/detail-routes.mjs";
@@ -81,7 +84,7 @@ const dict={
   invalid:"Vérifiez les valeurs saisies.",denied:"Action refusée : ",ok:"Enregistré."},
 };
 type T=(typeof dict)["en"];
-type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void};
+type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void;notice?:string};
 const s=(v:unknown)=>v==null?"":String(v);
 const qty=/^[0-9]{1,14}([.][0-9]{1,4})?$/;
 // The queue's "not set up" state opens the release screen on its settings tab: one read, in memory only.
@@ -283,7 +286,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   }finally{pending.current=false;setBusy(false);}
  };
  const num=screen.slice(4);
- const p:Props={t,get,post,busy,setNotice};
+ const p:Props={t,get,post,busy,setNotice,notice};
  return <section className={styles.root} lang={lang} data-testid={"pharmacy-"+screen}>
   <div className={styles.head}><div><h1>{t.names[screen]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
@@ -326,8 +329,88 @@ const urgency=(r:Row)=>{const i=URGENCY.indexOf(s(r.priority).toLowerCase());ret
 const waitingSince=(r:Row)=>{const at=Date.parse(s(r.receivedAt)||s(r.authorizedAt)||s(r.createdAt));return Number.isNaN(at)?Number.MAX_SAFE_INTEGER:at;};
 /** Most urgent first, then longest waiting. */
 const byUrgency=(rows:Row[])=>rows.map((r,i)=>({r,i})).sort((a,b)=>urgency(a.r)-urgency(b.r)||waitingSince(a.r)-waitingSince(b.r)||a.i-b.i).map(x=>x.r);
-function Queue({t,get,busy}:Props){
+/** Words of the one-action Dispense form. */
+const ONE={
+ en:{action:"Dispense",title:"Dispense this prescription",lead:"One form: stock is reserved, the release is requested from the medication service, your checks are recorded and the medicine is handed over. If the service refuses a step, the dispense stops there and you can continue it from this queue.",
+  location:"Take stock from",noStock:"No stock of this medicine is available. Open the record to propose a substitution.",checks:"Preparation checks: tick each one you have done",done:"Dispensed and handed over.",
+  stopped:"Stopped at",reviewFirst:"Answer the drug interaction check above before dispensing.",steps:{dispenses:"reserving stock","interaction-review":"the drug interaction review",read:"reading the dispense","release-request":"requesting the release",preparation:"recording the preparation checks","release-consumption":"the release decision",handover:"the handover"},
+  reasons:{blocked:"An interaction on the hospital's list stops this prescription. It cannot be dispensed.",refused:"The pharmacy service refused this step.",unavailable:"The dispense could not be read. Refresh the queue and try again.",witness_required:"This medicine needs a witness. Choose the witness and dispense again.",stop_requested:"The prescriber asked to stop this dispense. Open Dispensing exceptions.",DENIED:"The medication service denied the release. Open Dispensing exceptions.",CONSUME_PENDING:"The release decision is not known yet. Open Dispensing exceptions."}},
+ fr:{action:"Dispenser",title:"Dispenser cette prescription",lead:"Un seul formulaire : le stock est réservé, la libération est demandée au service des médicaments, vos contrôles sont enregistrés et le médicament est remis. Si le service refuse une étape, la dispensation s'arrête là et vous pouvez la reprendre depuis cette file.",
+  location:"Prendre le stock de",noStock:"Aucun stock de ce médicament n'est disponible. Ouvrez le dossier pour proposer une substitution.",checks:"Contrôles de préparation : cochez chacun de ceux que vous avez faits",done:"Dispensé et remis.",
+  stopped:"Arrêt à l'étape",reviewFirst:"Répondez au contrôle des interactions ci-dessus avant de dispenser.",steps:{dispenses:"réservation du stock","interaction-review":"revue des interactions médicamenteuses",read:"lecture de la dispensation","release-request":"demande de libération",preparation:"enregistrement des contrôles de préparation","release-consumption":"décision de libération",handover:"remise"},
+  reasons:{blocked:"Une interaction de la liste de l'hôpital arrête cette prescription. Elle ne peut pas être dispensée.",refused:"Le service de pharmacie a refusé cette étape.",unavailable:"La dispensation n'a pas pu être lue. Actualisez la file et réessayez.",witness_required:"Ce médicament exige un témoin. Choisissez le témoin et dispensez à nouveau.",stop_requested:"Le prescripteur a demandé l'arrêt de cette dispensation. Ouvrez les exceptions de dispensation.",DENIED:"Le service des médicaments a refusé la libération. Ouvrez les exceptions de dispensation.",CONSUME_PENDING:"La décision de libération n'est pas encore connue. Ouvrez les exceptions de dispensation."}},
+} as const;
+/** One form for the whole dispense. It runs the pharmacy service's own steps in order (lib/pharmacy/dispense-in-one.mjs) and stops where the service refuses. */
+function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onDone}:Props&{row:Row;patient:string;medicine:string;onClose:()=>void;onDone:()=>void}){
+ const lang=langOfT(t),w=ONE[lang];
+ const [stock]=useList(get,"stock");
+ const prep=useCodes(get,"PREPARATION_CHECKS","DEFAULT"),recipientChecks=useCodes(get,"RECIPIENT_CHECKS","DEFAULT");
+ const product=s(row.productCode),started=uuid.test(s(row.latestDispenseId))&&["RESERVED","RELEASE_REQUESTED","PREPARED","AUTHORIZED"].includes(s(row.latestDispenseStatus));
+ const places=stock?unique(stock.filter(r=>s(r.productCode)===product&&Number(s(r.available)||"0")>0).map(r=>s(r.locationCode))):null;
+ const [f,setF]=useState({location:"",recipient:patient,check:"",witness:""});
+ const [picked,setPicked]=useState<string[]>([]),[ack,setAck]=useState(false),[errors,setErrors]=useState<Err>({}),[stoppedAt,setStoppedAt]=useState("");
+ const [dispenseId,setDispenseId]=useState(started?s(row.latestDispenseId):"");
+ // The interaction screening of this prescription and what the pharmacist decided about it; recorded with the dispense, before the release is requested.
+ const [choice,setChoice]=useState<InteractionChoice>({ready:false}),[screening,setScreening]=useState<InteractionScreen|null>(null),[reviewError,setReviewError]=useState("");
+ const reviewCommand=useRef("");
+ const needsReview=!["RELEASE_REQUESTED","PREPARED","AUTHORIZED"].includes(s(row.latestDispenseStatus));
+ const review=async()=>{
+  if(!screening||screening.status==="CLEAR"||screening.pharmacyReview)return true;
+  const r=await medicationCall<unknown>("POST","interactionReview/"+s(row.orderRef).toLowerCase(),{commandId:reviewCommand.current||(reviewCommand.current=newCommandId()),ifVersion:screening.orderVersion,
+   ...(choice.acknowledgement?{acknowledgement:choice.acknowledgement}:{}),...(choice.overrideReasonCode?{overrideReasonCode:choice.overrideReasonCode}:{})});
+  if(r.ok)return true;
+  if(r.status!==0&&r.status!==503)reviewCommand.current="";
+  setReviewError(refusalText(r.error,lang));return false;
+ };
+ const set=(k:keyof typeof f)=>(v:string)=>{setErrors(x=>({...x,[k]:""}));setF(x=>({...x,[k]:v}));};
+ // A single place with stock is chosen for the pharmacist; several are a choice.
+ const location=f.location||(places?.length===1?places[0]:"");
+ const prepared=["PREPARED","AUTHORIZED"].includes(s(row.latestDispenseStatus))&&dispenseId!=="";
+ const submit=async()=>{
+  const found:Err={};
+  if(!dispenseId&&!location)found.location=t.fieldRequired;
+  if(!prepared&&prep&&prep.some(c=>!picked.includes(c)))found.checks=t.fieldRequired;
+  if(!f.recipient.trim())found.recipient=t.fieldRequired;
+  if(!f.check)found.check=t.fieldRequired;
+  if(!ack)found.ack=t.fieldRequired;
+  if(needsReview&&(!screening||screening.blocked||(!screening.pharmacyReview&&!choice.ready)))found.review=screening?.blocked?w.reasons.blocked:w.reviewFirst;
+  setErrors(found);setStoppedAt("");setReviewError("");
+  if(Object.keys(found).length)return;
+  const r=await dispenseInOne({get,post,...(needsReview?{review}:{})},{dispenseId,orderRef:s(row.orderRef).toLowerCase(),productCode:product,quantity:s(row.quantity),unit:s(row.unit),locationCode:location,checks:picked,
+   recipientRef:f.recipient.trim(),recipientCheckCode:f.check,instructionsAcknowledged:ack,witnessId:f.witness,occurredAt:new Date().toISOString()});
+  if(r.dispenseId)setDispenseId(r.dispenseId);
+  if(r.done){onDone();return;}
+  if(r.reason==="witness_required")setErrors({witness:t.witnessNeeded});
+  setStoppedAt(w.stopped+" "+(w.steps[r.stoppedAt as keyof typeof w.steps]??r.stoppedAt)+". "+(w.reasons[r.reason as keyof typeof w.reasons]??label(t,r.reason)));
+ };
+ return <InFrontDialog open onClose={onClose} lang={lang} busy={busy} size="wide" icon={HandHelping} title={w.title} description={patient+" · "+medicine+" · "+s(row.quantity)+" "+s(row.unit)}
+  dirty={picked.length>0||ack||f.check!==""}>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
+   <p>{w.lead}</p>
+   <RequiredNote lang={lang}/>
+   {!dispenseId&&(places&&!places.length?<StateMessage kind="unavailable" message={w.noStock}/>
+    :<Pick t={t} id="pd-loc" label={w.location} required error={errors.location} value={location} onChange={set("location")} options={places?.map(c=>({value:c,label:c}))??null}/>)}
+   {!prepared&&<FormSection legend={w.checks} columns={2}>
+    {!prep?<UnreadList/>:!prep.length?<p role="status">{t.noChecks}</p>:prep.map(c=><CheckField key={c} id={"pd-k-"+c} lang={lang} label={codeText(t,c)} checked={picked.includes(c)} onChange={on=>{setErrors(x=>({...x,checks:""}));setPicked(x=>on?[...x,c]:x.filter(v=>v!==c));}}/>)}
+    {errors.checks&&<p role="alert">{REFUSALS.preparation_checks_incomplete[lang==="fr"?1:0]}</p>}
+   </FormSection>}
+   {needsReview&&<div className={styles.panel}><InteractionPanel embedded orderId={s(row.orderRef).toLowerCase()} orderVersion={Number(row.orderVersion)||0} lang={lang} mode="pharmacy" onChoice={setChoice} onScreen={setScreening}/>
+    {errors.review&&<p role="alert">{errors.review}</p>}</div>}
+   <FormSection legend={t.names["M13-S04"]} columns={2}>
+    <Input t={t} id="pd-r" label={t.recipient} required error={errors.recipient} value={f.recipient} onChange={set("recipient")}/>
+    <Pick t={t} id="pd-c" label={t.recipientCheck} required error={errors.check} value={f.check} onChange={set("check")} options={recipientChecks?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={recipientChecks&&!recipientChecks.length?t.noChecks:undefined}/>
+    <StaffPicker id="pd-w" label={t.witness} lang={lang} error={errors.witness} value={f.witness} onChange={set("witness")}/>
+   </FormSection>
+   <CheckField id="pd-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>
+   <div aria-live="polite">{stoppedAt&&<p role="alert">{stoppedAt}{reviewError?" "+reviewError:notice?" "+notice:""}</p>}</div>
+   <FormActions primary={w.action} icon={<HandHelping {...I}/>} primaryClassName={styles.primaryAction} disabled={busy||(!dispenseId&&places?.length===0)}
+    secondary={<button type="button" className={actions.secondary} disabled={busy} onClick={onClose}><X {...I}/>{lang==="fr"?"Fermer":"Close"}</button>}/>
+  </form>
+ </InFrontDialog>;
+}
+function Queue({t,get,post,busy,setNotice,notice}:Props){
  const lang=langOfT(t);
+ const [dispensing,setDispensing]=useState<Row|null>(null);
  const reads=useContext(ListReadContext);
  const [rows,setRows]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
  const [query,setQuery]=useState(""),[tab,setTab]=useState<Stage>("verify");
@@ -347,10 +430,12 @@ function Queue({t,get,busy}:Props){
   const stage=stageOf(r),dispense=s(r.latestDispenseId);
   // Every row opens its prescription record on the dispensing workbench; a later stage also offers its own next step.
   const who=orderName(r,patientName);
+  // One action for the whole dispense; the step screens stay for exceptions, substitutions and a dispense someone wants to walk by hand.
+  const one=stage!=="exception"&&s(r.latestDispenseStatus)!=="HANDED_OVER"?<button key="d" type="button" className={styles.primaryAction} disabled={busy} onClick={()=>setDispensing(r)} aria-label={ONE[lang].action+": "+who}><HandHelping {...I}/>{ONE[lang].action}</button>:null;
   const record=<Link key="r" className="button-open" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)} aria-label={t.openRecord+": "+who}><FileText {...I}/>{t.openRecord}</Link>;
   const step=(href:string,icon:ReactNode,text:string)=><div key="o" className={styles.actions}><Link className="button-open" href={href} onClick={()=>stashDispense(dispense)} aria-label={text+": "+who}>{icon}{text}</Link>{record}</div>;
+  if(one)return <div key="o" className={styles.actions}>{one}{record}</div>;
   if(uuid.test(dispense)&&stage==="check")return step(screenPath("M13-S03"),<ShieldCheck {...I}/>,t.stageAction.check);
-  if(uuid.test(dispense)&&stage==="handover")return step(screenPath("M13-S04"),<HandHelping {...I}/>,t.stageAction.handover);
   if(uuid.test(dispense)&&stage==="exception")return step(screenPath("M13-S05"),<TriangleAlert {...I}/>,t.stageAction.exception);
   return <Link key="o" className="button-open" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)} aria-label={t.stageAction[stage]+": "+who}><ArrowRight {...I}/>{t.stageAction[stage]}</Link>;
  };
@@ -367,6 +452,8 @@ function Queue({t,get,busy}:Props){
     :<Table action head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,t.nextStep]} empty={t.empty} rows={visible.map(r=>[orderName(r,patientName),med(r.productCode),s(r.quantity)+" "+s(r.unit),
      <Badge key="p" tone={urgency(r)<2?"urgent":urgency(r)===2?"warning":undefined}>{stateLabel(r.priority,lang)}</Badge>,r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.newOrder,next(r)])}/>}
   </TabPanel>
+  {dispensing&&<DispenseDialog key={s(dispensing.orderRef)} t={t} get={get} post={post} busy={busy} setNotice={setNotice} notice={notice} row={dispensing} patient={orderName(dispensing,patientName)} medicine={med(dispensing.productCode)}
+   onClose={()=>{setDispensing(null);void load();}} onDone={()=>{setDispensing(null);setNotice(ONE[lang].done);void load();}}/>}
  </>;
 }
 /** The name on the pharmacy order; orders fed before names were sent carry the reference, resolved as before. */
