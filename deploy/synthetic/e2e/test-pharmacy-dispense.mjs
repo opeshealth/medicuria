@@ -37,7 +37,7 @@ async function main() {
     if (!patientId || !encounterId) throw new Error("set PATIENT_ID and ENCOUNTER_ID (see the header of this file), or DISPENSE_ID to resume");
 
     // 1. The doctor chooses an approved medicine and prescribes it.
-    const entries = rowsOf(need(await doctor.get("/api/content/proxy/formulary?status=APPROVED&size=100&q=SYNTH"), "doctor reads the approved formulary"));
+    const entries = rowsOf(need(await doctor.get("/api/content/proxy/formulary?status=APPROVED&size=100&q=PARACETAMOL"), "doctor reads the approved formulary"));
     const entry = entries.find(e => /PARACETAMOL/i.test(JSON.stringify(e))) ?? entries[0];
     if (!entry) throw new Error("no approved formulary entry: run deploy/synthetic/e2e/seed-demo-clinical-config.mjs first");
     product = entry.id.toUpperCase();
