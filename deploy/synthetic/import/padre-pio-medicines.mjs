@@ -4,7 +4,7 @@
 // the list has no quantities, so the pharmacy receives stock in the ordinary way.
 // With --withdraw-others every other approved formulary entry (the demo medicines) is withdrawn and its pharmacy control and price mapping
 // retired. Nothing is deleted: history stays readable.
-// Re-runnable: what is already in force is skipped. Run: node deploy/synthetic/import/padre-pio-medicines.mjs [--withdraw-others] [--limit N]
+// Re-runnable: what is already in force is skipped. Run: node deploy/synthetic/import/padre-pio-medicines.mjs [--withdraw-others | --withdraw-only] [--limit N]
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {signIn} from "../e2e/demo-session.mjs";
@@ -12,7 +12,8 @@ import {signIn} from "../e2e/demo-session.mjs";
 const list = JSON.parse(readFileSync(new URL("./padre-pio-medicines-2025-2026.json", import.meta.url), "utf8"));
 const limitAt = process.argv.indexOf("--limit");
 const items = limitAt > 0 ? list.items.slice(0, Number(process.argv[limitAt + 1])) : list.items;
-const withdrawOthers = process.argv.includes("--withdraw-others");
+const withdrawOnly = process.argv.includes("--withdraw-only");   // a long load can outlive its sign-in sessions: this runs the last part alone
+const withdrawOthers = withdrawOnly || process.argv.includes("--withdraw-others");
 const persona = (name, fallback) => process.env["PPH_" + name] || fallback;
 const SOURCE = "St. Padre Pio Hospital pharmacy price list 2025-2026";
 const SYSTEM_URI = "urn:medicuria:padre-pio:pharmacy-pricelist";
@@ -41,6 +42,11 @@ async function formulary() {
   // The names go up in parts of 150: the content proxy refuses a request over 32 KB. Each part is its own small code system,
   // so every name stays in the one published version of its part.
   const versionOf = new Map();
+  if (withdrawOnly) {
+    const existing = new Map((await pages(author, "/api/content/proxy/formulary")).filter(x => x.status === "APPROVED").map(x => [x.entryKey, x]));
+    for (const [key, e] of existing) if (key.startsWith("PPH-")) entryIds.set(key, e.id.toUpperCase());
+    return {author, existing};
+  }
   for (let part = 0; part * 150 < list.items.length; part++) {
     const slice = list.items.slice(part * 150, part * 150 + 150), uri = `${SYSTEM_URI}:part-${part + 1}`;
     await step(`hospital medicine names, part ${part + 1}`, async () => {
@@ -85,7 +91,7 @@ async function formulary() {
 async function pharmacy() {
   const maker = await signIn(persona("PHARMACY_MAKER", "pharmtech")), checker = await signIn(persona("PHARMACY_CHECKER", "pharmacychecker")), base = "/api/pharmacy/proxy/";
   const controls = must(await maker.get(base + "config/PRODUCT_CONTROL"), "controls");
-  for (const d of items) {
+  for (const d of withdrawOnly ? [] : items) {
     const code = entryIds.get(d.code);
     if (!code) continue;
     await step(`pharmacy control ${d.code}`, async () => {
@@ -112,6 +118,7 @@ async function billing() {
     must(await checker.post(`${BILL}${kind}/${encodeURIComponent(k)}/approve`, {}), "approve");
     return "approved";
   }
+  if (withdrawOnly) return {checker, rows};
   await step("ledger account " + REVENUE, () => ensure("ledger-accounts", {code: REVENUE, name: "Pharmacy sales", accountType: "REVENUE", normalSide: "CREDIT"}, r => r.code === REVENUE, r => r.code), false);
   const from = new Date(Date.now() - 3600_000).toISOString();
   for (const d of items) {
