@@ -26,7 +26,7 @@ const encounterId = visit.encounterId;
 
 if (flows.has("rx")) {
   const med = "/api/medication/proxy/";
-  const entries = rowsOf((await doctor.get("/api/content/proxy/formulary?status=APPROVED&size=100&q=SYNTH")).data);
+  const entries = rowsOf((await doctor.get("/api/content/proxy/formulary?status=APPROVED&size=100&q=PARACETAMOL")).data);
   const entry = entries.find(e => /PARACETAMOL/i.test(JSON.stringify(e))) ?? entries[0];
   if (!entry) report("prescription -> pharmacy", false, "no approved formulary entry");
   else {

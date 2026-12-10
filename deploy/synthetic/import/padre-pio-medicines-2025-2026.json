@@ -1,0 +1,4166 @@
+{
+ "source": "St. Padre Pio Hospital pharmacy price list 2025-2026 (Medication_Pricelist_2025_2026_Verified.xlsx, received 10 December 2026)",
+ "currency": "XAF",
+ "items": [
+  {
+   "code": "PPH-0002",
+   "name": "ACICLOVIR 400MG TABS",
+   "priceXaf": 400,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0003",
+   "name": "ACFOL 5MG TABS",
+   "priceXaf": 1500,
+   "pack": "B/25",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0004",
+   "name": "AKEROL 5MG CP",
+   "priceXaf": 3600,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0005",
+   "name": "ACLAV (AMOX + CLAV) 1G/125MG SACHTS (B/12)",
+   "priceXaf": 4350,
+   "pack": "B/12",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0006",
+   "name": "ACLAV (AMOX + CLAV) 1G/125MG SACHTS (B/16)",
+   "priceXaf": 6500,
+   "pack": "B/16",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0007",
+   "name": "ACTAPULGITE 3G SACHTS",
+   "priceXaf": 3800,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0008",
+   "name": "ADIONE 10/10MG TABS",
+   "priceXaf": 2150,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0009",
+   "name": "AFSC KIT 1G/1G/150MG TABS",
+   "priceXaf": 3500,
+   "pack": "B/4",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0010",
+   "name": "ALBENDAZOLE 400MG SYRUP 200MG/5ML (B/1)",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0011",
+   "name": "ALBENDAZOLE 400MG TABS",
+   "priceXaf": 500,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0012",
+   "name": "ALDOMET (METHYLDOPA) 250MG TABS",
+   "priceXaf": 100,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0013",
+   "name": "AMARYL M (GLIMEPIRIDE + METFORMIN) 2/500MG TABS",
+   "priceXaf": 6700,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0014",
+   "name": "AMITRIPTYLINE 25MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0015",
+   "name": "AMLOPERINE 10/10MG TABS",
+   "priceXaf": 11200,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0016",
+   "name": "AMOXICILLIN 500MG TABS",
+   "priceXaf": 50,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0017",
+   "name": "AMOXICLAV DENK 500/62.5MG TABS",
+   "priceXaf": 4150,
+   "pack": "B/16",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0018",
+   "name": "ANTALGEX T",
+   "priceXaf": 1850,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0019",
+   "name": "ANTIPAL TABS",
+   "priceXaf": 2250,
+   "pack": "B/4",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0020",
+   "name": "ARTEFAN (ARTEMETHER + LUMEFANTRINE) 80/480MG TABS",
+   "priceXaf": 2850,
+   "pack": "B/6",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0021",
+   "name": "ASPIRIN 81MG TABS ASA",
+   "priceXaf": 50,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0022",
+   "name": "AZICURE TABS 500MG",
+   "priceXaf": 4200,
+   "pack": "B/3",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0023",
+   "name": "AZITHROMYCIN 500MG TABS",
+   "priceXaf": 1950,
+   "pack": "B/3",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0024",
+   "name": "BICALUTAMIDE TABS 50MG",
+   "priceXaf": 39450,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0025",
+   "name": "CALCI D DENK EFF 1G TABS",
+   "priceXaf": 5250,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0026",
+   "name": "CALCIUM + VITAMIN D3 EFF/TABS BIOFAR",
+   "priceXaf": 3100,
+   "pack": "TIN/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0027",
+   "name": "CALCIUM 300MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "1",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0028",
+   "name": "CALGEN TABS (CA + VIT D3)",
+   "priceXaf": 2900,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0029",
+   "name": "CAPTOPRIL 25MG DENK",
+   "priceXaf": 1900,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0030",
+   "name": "CAPTOPRIL 25MG TABS",
+   "priceXaf": 100,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0031",
+   "name": "CARDOX 1MG TABS",
+   "priceXaf": 5650,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0032",
+   "name": "CARTILAMINE PLUS",
+   "priceXaf": 4600,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0033",
+   "name": "CASODEX 50MG TABS",
+   "priceXaf": 48350,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0034",
+   "name": "CELEBID (CELECOXIB) 100MG TABS",
+   "priceXaf": 4300,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0035",
+   "name": "CELEBID (CELECOXIB) 200MG TABS",
+   "priceXaf": 7250,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0036",
+   "name": "CELESTENE TABS 2MG",
+   "priceXaf": 2750,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0037",
+   "name": "CHLORPHENIRAMINE 4MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0038",
+   "name": "CIPOTAX TABS",
+   "priceXaf": 200,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0039",
+   "name": "CIPROFLOXACIN 500MG TABS",
+   "priceXaf": 100,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0040",
+   "name": "CLARITHROMYCIN VIR 500MG TABS",
+   "priceXaf": 4350,
+   "pack": "B/14",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0041",
+   "name": "CLAVICIN XR 1G CP",
+   "priceXaf": 3850,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0042",
+   "name": "CLOMIDE (CLOMIFENE) 50MG TABS",
+   "priceXaf": 6650,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0043",
+   "name": "CLOXACILLIN 500MG TABS",
+   "priceXaf": 100,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0044",
+   "name": "COARINATE FDC ADULT CP",
+   "priceXaf": 3300,
+   "pack": "B/3",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0045",
+   "name": "COARINATE FDC ENF CP",
+   "priceXaf": 2450,
+   "pack": "B/3",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0046",
+   "name": "COFANTRINE DISPERSIBLE 20/120MG",
+   "priceXaf": 900,
+   "pack": "B/6",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0047",
+   "name": "COMBIART (ARTEMETHER + LUMEFANTRINE) 80/480MG TABS",
+   "priceXaf": 2250,
+   "pack": "B/6",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0048",
+   "name": "CO-ORIXO 200MG TABS",
+   "priceXaf": 4550,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0049",
+   "name": "COTRIMOXAZOLE 480MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0050",
+   "name": "CYCLO 3 FORT TABS",
+   "priceXaf": 3500,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0051",
+   "name": "CYTOTEC (MISOPROSTOL) 200µG TABS",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0052",
+   "name": "DAFRAZOL (OMEPRAZOLE) 20MG CAPS",
+   "priceXaf": 2600,
+   "pack": "B/14",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0053",
+   "name": "DESLORATADINE 5MG TABS",
+   "priceXaf": 2550,
+   "pack": "B/15",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0054",
+   "name": "DEXAMETHAZONE 0.5 MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0055",
+   "name": "DIAFORMINE 1000MG TABS",
+   "priceXaf": 2900,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0056",
+   "name": "DIAFORMINE 500MG TABS",
+   "priceXaf": 750,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0057",
+   "name": "DIAZEPAM 10MG TABS",
+   "priceXaf": 50,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0058",
+   "name": "DICLOFENAC 50MG TABS",
+   "priceXaf": 50,
+   "pack": "TABS/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0059",
+   "name": "DISLEP (LEVOSULPIRIDE) 25MG TABS",
+   "priceXaf": 5200,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0060",
+   "name": "DISTEM TABS",
+   "priceXaf": 3700,
+   "pack": "B/50",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0061",
+   "name": "DOLIPRANE (PARACETAMOL) 1000MG EFF/TABS",
+   "priceXaf": 1250,
+   "pack": "B/8",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0062",
+   "name": "DOLIPRANE (PARACETAMOL) 100MG SACHTS",
+   "priceXaf": 1150,
+   "pack": "B/12",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0063",
+   "name": "DOLIPRANE (PARACETAMOL) 500MG EFF/TABS",
+   "priceXaf": 1450,
+   "pack": "B/16",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0064",
+   "name": "DOLOWIN PLUS CP (B/10)",
+   "priceXaf": 2000,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0065",
+   "name": "DOLOWIN PLUS CP (B/30)",
+   "priceXaf": 4650,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0066",
+   "name": "DONTOMYCIN 3 MI TABS",
+   "priceXaf": 3500,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0067",
+   "name": "DOXAZOCIN 4MG TABS",
+   "priceXaf": 3000,
+   "pack": "B/28",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0068",
+   "name": "DOXYCYCLINE 100MG TABS",
+   "priceXaf": 100,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0069",
+   "name": "DUPHASTON (DYDROGESTERONE) 10MG TABS",
+   "priceXaf": 2550,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0070",
+   "name": "EFFERALGAN 1G EFF TABS",
+   "priceXaf": 1250,
+   "pack": "B/8",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "2",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0071",
+   "name": "EL-COXIB 90MG TABS",
+   "priceXaf": 4300,
+   "pack": "B/7",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0072",
+   "name": "EL-FLOXA 500MG GEL",
+   "priceXaf": 3800,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0073",
+   "name": "EL-METMOX TABS",
+   "priceXaf": 5800,
+   "pack": "B/40",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0074",
+   "name": "EL-PODOX CP",
+   "priceXaf": 5350,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0075",
+   "name": "ERGOMETRINE 0.5MG TABS (LERIN .125MG)",
+   "priceXaf": 3250,
+   "pack": "TAB/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0076",
+   "name": "ERYTHROMYCIN 500MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0077",
+   "name": "EXXIB 200MG CAPS",
+   "priceXaf": 2350,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0078",
+   "name": "FANSIDAR 525MG TABS",
+   "priceXaf": 500,
+   "pack": "B/3",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0079",
+   "name": "FEDATE CAPS",
+   "priceXaf": 2100,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0080",
+   "name": "FERCEFOL TABS (FEFOL)",
+   "priceXaf": 1600,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0081",
+   "name": "FIXIM (CEFIXIME) 200MG TABS",
+   "priceXaf": 5350,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0082",
+   "name": "FLAXOR TABS",
+   "priceXaf": 3400,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0083",
+   "name": "FLEMING (AMOX + CLAV) 1G/125MG TABS",
+   "priceXaf": 5200,
+   "pack": "B/16",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0084",
+   "name": "FLUCONAZOLE 200MG TABS",
+   "priceXaf": 1000,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0085",
+   "name": "FOLIC ACID 5MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0086",
+   "name": "FUCLO (FUCLOXACILLIN) 500MG TABS",
+   "priceXaf": 3500,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0087",
+   "name": "FUROSEMIDE 40MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0088",
+   "name": "GAGNERVE P TABS",
+   "priceXaf": 9600,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0089",
+   "name": "GAMALATE TABS",
+   "priceXaf": 3550,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0090",
+   "name": "GENCLAV SACHTS 1000/125MG",
+   "priceXaf": 5700,
+   "pack": "B/16",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0091",
+   "name": "GENCLAV SACHTS 500/125MG",
+   "priceXaf": 4000,
+   "pack": "B/16",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0092",
+   "name": "GLIBENCLAMIDE 5MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0093",
+   "name": "GRAMOCEF (CEFUXIME) 200MG TABS",
+   "priceXaf": 2850,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0094",
+   "name": "GRISEOFULVIN 500MG TABS",
+   "priceXaf": 100,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0095",
+   "name": "HAEM UP CAPS",
+   "priceXaf": 2750,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0096",
+   "name": "HELMINTOX (PYRANTEL) 250MG TABS",
+   "priceXaf": 1500,
+   "pack": "B/3",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0097",
+   "name": "HEMAFER TABS 100MG",
+   "priceXaf": 4850,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0098",
+   "name": "HYDROCHLOROTHIAZIDE 25MG TABS HCTZ",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0099",
+   "name": "HYDROCHLOROTHIAZIDE 50MG TABS HCTZ",
+   "priceXaf": 100,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0100",
+   "name": "HYOSCINE BUTYLBROMIDE / BUSCOPAN 20MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0101",
+   "name": "IMMU C",
+   "priceXaf": 2000,
+   "pack": "",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0102",
+   "name": "IBUPROFEN 400MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0103",
+   "name": "IBERTIN 1G/125MG SACHTS",
+   "priceXaf": 6600,
+   "pack": "B/16",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0104",
+   "name": "KLIPAL CODEINE (PARACETAMOL + CODEINE) 600/50MG TABS",
+   "priceXaf": 1950,
+   "pack": "B/12",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0105",
+   "name": "LARITEM (ARTEMETHER + LUMEFANTRINE) 20/120MG TABS / CARTEF/ COMBIART",
+   "priceXaf": 1650,
+   "pack": "B/24",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0106",
+   "name": "LEVOFLOXACIN 500MG TABS",
+   "priceXaf": 200,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0107",
+   "name": "LOPERAMIDE 2MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0108",
+   "name": "LUTENYL (NOMEGESTROL) 5MG TABS",
+   "priceXaf": 3500,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0109",
+   "name": "MALACUR TABS 40/320MG",
+   "priceXaf": 3150,
+   "pack": "B/12",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0110",
+   "name": "MEBENDAZOLE 100MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0111",
+   "name": "MELEX 1MG TABS",
+   "priceXaf": 5550,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0112",
+   "name": "METFORMIN 1G TABS",
+   "priceXaf": 100,
+   "pack": "TABS/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0113",
+   "name": "METFORMIN 500MG TABS",
+   "priceXaf": 50,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0114",
+   "name": "METRONIDAZOLE 250MG TABS",
+   "priceXaf": 30,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0115",
+   "name": "METRONIDAZOLE 500MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "3",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0116",
+   "name": "MIOREL (THIOCOLCHISIDE) 4MG CAPS",
+   "priceXaf": 2600,
+   "pack": "B/12",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0117",
+   "name": "MULTIVITAMIN TABS",
+   "priceXaf": 50,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0118",
+   "name": "MYNOCINE 100MG CAPS",
+   "priceXaf": 6800,
+   "pack": "B/15",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0119",
+   "name": "NATICAL D",
+   "priceXaf": 3700,
+   "pack": "",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0120",
+   "name": "NEUROBION (VIT B1,B6 & B12) TABS",
+   "priceXaf": 2850,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0121",
+   "name": "NEUROGIL 75MG TABS",
+   "priceXaf": 7350,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0122",
+   "name": "NEUTROCOLD TABS",
+   "priceXaf": 5350,
+   "pack": "B/100",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0123",
+   "name": "NIFEDIPINE 20MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0124",
+   "name": "NOSPA (DORTAVERINE) 40MG TABS",
+   "priceXaf": 1450,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0125",
+   "name": "NUCLEO CMP FORT TABS",
+   "priceXaf": 5250,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0126",
+   "name": "NYSTATINE 500,000 IU TABS",
+   "priceXaf": 100,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0127",
+   "name": "OMIX L.P 0.4MG TABS",
+   "priceXaf": 6000,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0128",
+   "name": "OFLOCET 200MG TABS",
+   "priceXaf": 5600,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0129",
+   "name": "OFLOXACIN 200MG TABS",
+   "priceXaf": 1600,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0130",
+   "name": "OFLOXACIN 200MG TABS TM",
+   "priceXaf": 3350,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0131",
+   "name": "OMEPRAZOLE 20MG TABS",
+   "priceXaf": 100,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0132",
+   "name": "ORNILOX (ORNIDAZOLE + OFLOXACIN) 500/200MG TABS",
+   "priceXaf": 4650,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0133",
+   "name": "OXICLAR 500MG CAPS",
+   "priceXaf": 2800,
+   "pack": "B/24",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0134",
+   "name": "PANTOTAB 40MG TABS",
+   "priceXaf": 5650,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0135",
+   "name": "PARACETAMOL 500MG AFRICURE TABS",
+   "priceXaf": 300,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0136",
+   "name": "PARACETAMOL 500MG PCM TABS",
+   "priceXaf": 10,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0137",
+   "name": "PERISPASM 80MG TABS (B/10)",
+   "priceXaf": 1350,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0138",
+   "name": "PERISPASM 80MG TABS (B/30)",
+   "priceXaf": 2950,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0139",
+   "name": "PHENOBARBITAL 100MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0140",
+   "name": "POTASIUM CHLORIDE 600MG TABS KCL",
+   "priceXaf": 150,
+   "pack": "TABS/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0141",
+   "name": "PREDNISOLONE 5MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0142",
+   "name": "PREGASAFE 75MG TABS",
+   "priceXaf": 8250,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0143",
+   "name": "PRIMALAN (MEQUITAZINE )10MG TABS",
+   "priceXaf": 4000,
+   "pack": "B/14",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0144",
+   "name": "PRIMALAN (MEQUITAZINE )5MG TABS",
+   "priceXaf": 2500,
+   "pack": "B/14",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0145",
+   "name": "PRIMOLUT NOR 10MG TABS",
+   "priceXaf": 1750,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0146",
+   "name": "PROCOMIL 5MG TABS",
+   "priceXaf": 4000,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0147",
+   "name": "PROFENID (KETOPROFEN) 100MG TABS",
+   "priceXaf": 3200,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0148",
+   "name": "PROPOFAN TABS",
+   "priceXaf": 2250,
+   "pack": "B/15",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0149",
+   "name": "PROSTALEN 10MG TABS",
+   "priceXaf": 7450,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0150",
+   "name": "QUININE 300MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0151",
+   "name": "RABELOC 20MG TABS",
+   "priceXaf": 3100,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0152",
+   "name": "RALDOL TABS",
+   "priceXaf": 950,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0153",
+   "name": "RENERVE PLUS GELULES",
+   "priceXaf": 8500,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0154",
+   "name": "RICHFER PLUS GELULES",
+   "priceXaf": 2300,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0155",
+   "name": "ROCEPHINE 1G INJ",
+   "priceXaf": 7300,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0156",
+   "name": "SALBUTAMOL 4MG TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0157",
+   "name": "SMECTA SACH 30G",
+   "priceXaf": 190,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0158",
+   "name": "SPASFON TABS",
+   "priceXaf": 2050,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0159",
+   "name": "SPASMO APOTEL (PARACETAMOL + HYOSCINE) 500/10MG TABS",
+   "priceXaf": 3800,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0160",
+   "name": "STAGYL 1G TABS",
+   "priceXaf": 1400,
+   "pack": "B/2",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0161",
+   "name": "TANGO 2MG TABS",
+   "priceXaf": 3700,
+   "pack": "B/4",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "4",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0162",
+   "name": "TANGANIL (ACETYL-LEUCINE) 500MG TABS",
+   "priceXaf": 3500,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0163",
+   "name": "TARDYFERON 80MG TABS",
+   "priceXaf": 2400,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0164",
+   "name": "TARDYFERON B9 TABS",
+   "priceXaf": 2550,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0165",
+   "name": "TAXIM O (CEFUXIME) 200MG TABS",
+   "priceXaf": 5550,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0166",
+   "name": "TINIDAZOLE 500MG TABS",
+   "priceXaf": 500,
+   "pack": "PKT/4",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0167",
+   "name": "TRAMADOL DENK EFF TABS 50MG",
+   "priceXaf": 2600,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0168",
+   "name": "TRANEXAMIC ACID 500MG TABS (EXACYL)",
+   "priceXaf": 4600,
+   "pack": "B/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0169",
+   "name": "ULTRA LEVURE 250MG SACHTS",
+   "priceXaf": 3200,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0170",
+   "name": "VITA C 1000 EFF TABS",
+   "priceXaf": 900,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0171",
+   "name": "VITAMAX DOUBLE SHOT ENERGY COFFEE",
+   "priceXaf": 11850,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0172",
+   "name": "VITAMAX DOUBLE SHOT ENERGY TEA",
+   "priceXaf": 11850,
+   "pack": "B/10",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0173",
+   "name": "VITAMIN B COMPLEX TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0174",
+   "name": "VITAMIN C TABS",
+   "priceXaf": 50,
+   "pack": "TAB/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0175",
+   "name": "VITAMIN C TABS EFF",
+   "priceXaf": 1200,
+   "pack": "T/20",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0176",
+   "name": "ZERODOL P (ACECLOFENAC + PARACETAMOL) 100/500MG TABS",
+   "priceXaf": 4550,
+   "pack": "B/30",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0177",
+   "name": "ZINC SULPHATE 20MG TABS",
+   "priceXaf": 50,
+   "pack": "B/1",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0178",
+   "name": "ZOCIN 500MG CAPS",
+   "priceXaf": 4500,
+   "pack": "B/3",
+   "category": "TABLETS, CAPSULES, SACHETS",
+   "sourcePage": "5",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0179",
+   "name": "ANOMEX SUPPO",
+   "priceXaf": 4600,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0180",
+   "name": "CANDID V6 COMBI (CLOTRIMAZOLE) 1% OVULES",
+   "priceXaf": 3550,
+   "pack": "B/6 + 1TUBE",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0181",
+   "name": "COLPOSEPTINE OVULES",
+   "priceXaf": 3250,
+   "pack": "B/18",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0182",
+   "name": "CRISTAL SUPPO ADULT",
+   "priceXaf": 1550,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0183",
+   "name": "CRISTAL SUPPO CHILDREN",
+   "priceXaf": 1450,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0184",
+   "name": "DOLIPRANE 100MG SUPPO",
+   "priceXaf": 1050,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0185",
+   "name": "DOLIPRANE 200MG SUPPO",
+   "priceXaf": 1050,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0186",
+   "name": "FEMIGESTON OVULES",
+   "priceXaf": 4750,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0187",
+   "name": "GYNANFORT OVULES",
+   "priceXaf": 2450,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0188",
+   "name": "GYNOMAX OVULES",
+   "priceXaf": 2600,
+   "pack": "B/6",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0189",
+   "name": "GYNOSPAN SUPPO",
+   "priceXaf": 1800,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0190",
+   "name": "KETOPROFEN SUPPO 100MG",
+   "priceXaf": 1450,
+   "pack": "B/12",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0191",
+   "name": "MIPROGEN 200MG OVULES",
+   "priceXaf": 5100,
+   "pack": "B/30",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0192",
+   "name": "NIFLURIL 400MG SUPPO",
+   "priceXaf": 1500,
+   "pack": "B/8",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0193",
+   "name": "NYSTATINE VAGINAL OVULES 100,000 I.U.",
+   "priceXaf": 1500,
+   "pack": "B/1",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0194",
+   "name": "PEVAGINE (EOCONAZOLE) 150MG OVULES",
+   "priceXaf": 3100,
+   "pack": "B/3",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0195",
+   "name": "POLYGYNAX OVULES (B/6)",
+   "priceXaf": 2500,
+   "pack": "B/6",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0196",
+   "name": "POLYGYNAX OVULES (B/12)",
+   "priceXaf": 4700,
+   "pack": "B/12",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0197",
+   "name": "POLYGYNAX VIRGO OVULES",
+   "priceXaf": 2300,
+   "pack": "B/6",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0198",
+   "name": "PROFENID (KETOPROFEN) 100MG SUPPO",
+   "priceXaf": 2300,
+   "pack": "B/12",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0199",
+   "name": "SPASFON 80MG SUPPO",
+   "priceXaf": 2150,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0200",
+   "name": "SPASMO APOTEL (PARACETAMOL + HYOSCINE) 800/10MG SUPPO",
+   "priceXaf": 3000,
+   "pack": "B/5",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0201",
+   "name": "VAGIMILT OVULES",
+   "priceXaf": 2850,
+   "pack": "B/7",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "VAGINAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0202",
+   "name": "VOGALENE (METOPIMAZINE) 5MG SUPPO",
+   "priceXaf": 900,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0203",
+   "name": "VOLTARENE (DICLOFENAC) 100MG SUPPO",
+   "priceXaf": 2800,
+   "pack": "B/10",
+   "category": "OVULES & SUPPOSITORIES",
+   "sourcePage": "5",
+   "route": "RECTAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0204",
+   "name": "AMIKACINE 500MG INJ",
+   "priceXaf": 2500,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0205",
+   "name": "AMPICILLIN 1G INJ",
+   "priceXaf": 500,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0206",
+   "name": "BENZATHINE BENZYL PENICILLIN 2.4 MU INJ",
+   "priceXaf": 2000,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0207",
+   "name": "BENZYL PENICILLIN 5 MU INJ",
+   "priceXaf": 500,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0208",
+   "name": "CEFOTAXIME 1G INJ",
+   "priceXaf": 2000,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0209",
+   "name": "CEFTAZIDINE 1G INJ",
+   "priceXaf": 9000,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0210",
+   "name": "CEFTRIAXONE 1G INJ",
+   "priceXaf": 1000,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0211",
+   "name": "CETAFOR 1G INJ",
+   "priceXaf": 3000,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0212",
+   "name": "CLAVICIN 1G INJ",
+   "priceXaf": 2050,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0213",
+   "name": "CURAM INJECTION 1G",
+   "priceXaf": 1550,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0214",
+   "name": "DAFRAZOL (OMEPRAZOLE) 40MG INJ",
+   "priceXaf": 4000,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0215",
+   "name": "FUCLO INJ 500MG",
+   "priceXaf": 1400,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0216",
+   "name": "G-CEFTRIA IM/IV INJ",
+   "priceXaf": 1750,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0217",
+   "name": "GENCLAV SACHTS 1G INJ",
+   "priceXaf": 2350,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0218",
+   "name": "GENTAMYCIN 80MG/2ML INJ",
+   "priceXaf": 500,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0219",
+   "name": "LINCOCINE (LINCOMYCINE) 600MG INJ",
+   "priceXaf": 1650,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0220",
+   "name": "MESPORIN 1G IV INJ",
+   "priceXaf": 4850,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0221",
+   "name": "OFLOMAC 200ML INJ",
+   "priceXaf": 4150,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0222",
+   "name": "OXAPEN 1G INJ",
+   "priceXaf": 1400,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0223",
+   "name": "STERITAX INJ 1G",
+   "priceXaf": 2100,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0224",
+   "name": "ARTEMETHER/ PALUTHER 80MG/1ML INJ",
+   "priceXaf": 1000,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0225",
+   "name": "ARTESUNATE 30MG/2ML INJ",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0226",
+   "name": "ARTESUNATE 120MG/2ML INJ",
+   "priceXaf": 1500,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0227",
+   "name": "ARTESUNATE 60MG/2ML INJ",
+   "priceXaf": 1200,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0228",
+   "name": "QUININE 600MG/2ML INJ",
+   "priceXaf": 600,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0229",
+   "name": "ACUPAN (NEFOPAM) 20MG/2ML INJ",
+   "priceXaf": 600,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0230",
+   "name": "ANALGIN (METAMIZOLE) 2500MG/5ML INJ",
+   "priceXaf": 650,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0231",
+   "name": "ANALGIN (METAMIZOLE) 500MG/5ML INJ",
+   "priceXaf": 500,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0232",
+   "name": "DICLOFENAC 75MG INJ",
+   "priceXaf": 500,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0233",
+   "name": "DOLIMEX 100ML",
+   "priceXaf": 2010,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0234",
+   "name": "KETESSE 50MG/2ML INJ",
+   "priceXaf": 750,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0235",
+   "name": "PARACETAMOL 1G/100ML PCM INF",
+   "priceXaf": 1000,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0236",
+   "name": "PARACETAMOL 300MG/2ML INJ (PAREX)",
+   "priceXaf": 500,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0237",
+   "name": "PARACONICA PERF I.V. 1000MG",
+   "priceXaf": 1800,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0238",
+   "name": "TRAMADOL 100MG/2ML INJ",
+   "priceXaf": 800,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0239",
+   "name": "DISLEP (LEVOSULPIRIDE) 25MG INJ",
+   "priceXaf": 850,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0240",
+   "name": "METOCLOPROMIDE 5MG INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0241",
+   "name": "PHENERGAN (PROMETHAZINE) 2.5% INJ 2ML",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0242",
+   "name": "VOGALENE (METOPIMAZINE) 10MG INJ",
+   "priceXaf": 300,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0243",
+   "name": "DIAZEPAM 10MG/ 2ML INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0244",
+   "name": "PHENOBARBITAL 100MG INJ",
+   "priceXaf": 1000,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0245",
+   "name": "DEXAMETHAZONE 4 MG INJ",
+   "priceXaf": 500,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "6",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0246",
+   "name": "DIPROSTENE (BETAMETHAZONE) 5MG INJ",
+   "priceXaf": 3900,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0247",
+   "name": "HOLLEYCORT INJ 40MG",
+   "priceXaf": 1400,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0248",
+   "name": "HYDROCORTISONE 100MG INJ",
+   "priceXaf": 500,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0249",
+   "name": "FUROSEMIDE 20MG INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0250",
+   "name": "CAFFIENE CITRATE 25MG",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0251",
+   "name": "CELESTENE 4MG INJ",
+   "priceXaf": 1050,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0252",
+   "name": "NICARDIPINE / LOXEN 10MG INJ",
+   "priceXaf": 8000,
+   "pack": "B/5",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0253",
+   "name": "ENDOPROST 125MCG INJ",
+   "priceXaf": 2450,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0254",
+   "name": "ERGOMETRINE 0.5MG INJ",
+   "priceXaf": 600,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0255",
+   "name": "OXYTOCIN 10 IU INJ",
+   "priceXaf": 1000,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0256",
+   "name": "PRIMIGYN 0.5MG INJ",
+   "priceXaf": 6900,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0257",
+   "name": "PROGESTERONE 500MG INJ",
+   "priceXaf": 6700,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0258",
+   "name": "SYNERGON (PROGESTERONE + ESTRONE) 10MG INJ",
+   "priceXaf": 2150,
+   "pack": "B/3",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0259",
+   "name": "CIMETIDINE 200MG INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0260",
+   "name": "OMEPRAZOLE 40MG INJ",
+   "priceXaf": 2000,
+   "pack": "VIAL/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0261",
+   "name": "RABELOC 20MG INJ",
+   "priceXaf": 3950,
+   "pack": "B/10",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0262",
+   "name": "SOLCER INJ 40MG",
+   "priceXaf": 3250,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0263",
+   "name": "HYOSCINE BUTYLBROMIDE / BUSCOPAN 10MG INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0264",
+   "name": "NOSPA (DORTAVERINE) 40MG INJ",
+   "priceXaf": 250,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0265",
+   "name": "SPASFON 80MG INJ",
+   "priceXaf": 2800,
+   "pack": "B/6",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0266",
+   "name": "SPASMO APOTEL INJ (B/1)",
+   "priceXaf": 1825,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0267",
+   "name": "SPASMO APOTEL INJ (B/3)",
+   "priceXaf": 5470,
+   "pack": "B/3",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0268",
+   "name": "CALCIUM GLUCONATE 10% INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0269",
+   "name": "MAGNESIUM SULPHATE INJ",
+   "priceXaf": 1000,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0270",
+   "name": "POTASIUM CHLORIDE 1G INJ KCL",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0271",
+   "name": "SODIUM CHLORIDE 10% INJ NACL",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0272",
+   "name": "VITAMIN B COMPLEX INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0273",
+   "name": "VITAMIN C INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0274",
+   "name": "VITAMIN K1 INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0275",
+   "name": "HAEM UP INJ",
+   "priceXaf": 6850,
+   "pack": "B/5",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0276",
+   "name": "TRANEXAMIC ACID 500MG INJ (EXACYL)",
+   "priceXaf": 3500,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0277",
+   "name": "AMINOPHYLINE 250MG INJ",
+   "priceXaf": 4500,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0278",
+   "name": "SALBUTAMOL 0.5MG INJ",
+   "priceXaf": 500,
+   "pack": "AMP/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0279",
+   "name": "ACTRAPID INSULIN 100 IU",
+   "priceXaf": 6500,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "SUBCUTANEOUS",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0280",
+   "name": "MIXTARD INSULIN 100 IU",
+   "priceXaf": 6500,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "SUBCUTANEOUS",
+   "highAlert": true
+  },
+  {
+   "code": "PPH-0281",
+   "name": "TETANUS ANTITOXIN",
+   "priceXaf": 1300,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0282",
+   "name": "STERILE WATER 10ML",
+   "priceXaf": 100,
+   "pack": "B/1",
+   "category": "INJECTIONS",
+   "sourcePage": "7",
+   "route": "PARENTERAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0283",
+   "name": "ACTIMAG 0.4MG SYR",
+   "priceXaf": 4000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "7",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0284",
+   "name": "AERIUS SYRUP 60ML",
+   "priceXaf": 3700,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "7",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0286",
+   "name": "ALMAX FORTE (ALMAGATE) ORAL SACHTS",
+   "priceXaf": 4500,
+   "pack": "B/30",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0287",
+   "name": "ALUPHO 10.4G SACHTS",
+   "priceXaf": 4050,
+   "pack": "B/20",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0288",
+   "name": "AMIFER 200ML SYR",
+   "priceXaf": 3750,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0289",
+   "name": "AMINOPEP FORTE SP 200ML",
+   "priceXaf": 4650,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0290",
+   "name": "AMPICILLIN + CLOXA 250MG SUSP (AMPICLOX)",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0291",
+   "name": "ANGINOVAG 10ML AEROSOL",
+   "priceXaf": 2350,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0292",
+   "name": "APDYL H HERBAL COUGH SYRUP",
+   "priceXaf": 1800,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0293",
+   "name": "ARTEFAN 20/120MG SUSP",
+   "priceXaf": 1150,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0294",
+   "name": "ARTIM SYP",
+   "priceXaf": 2650,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0295",
+   "name": "ARTOME SYR 180/1080MG SUSP",
+   "priceXaf": 2650,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0296",
+   "name": "AUGMENTIN ENF 100/12.5MG SUSP 60ML",
+   "priceXaf": 4400,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0297",
+   "name": "AUGMENTIN NOU 100/12.5MG SUSP 30ML",
+   "priceXaf": 2350,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0298",
+   "name": "AZICURE SYR",
+   "priceXaf": 4050,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0299",
+   "name": "BILAXTEN 2.5MG 120ML",
+   "priceXaf": 5100,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0300",
+   "name": "BIODROXIL (CEFADROXIL) 250MG SUSP",
+   "priceXaf": 4500,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0301",
+   "name": "CELESTENE (BETAMETHAZONE) SUSP",
+   "priceXaf": 2750,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0302",
+   "name": "CLAMOXYL (AMOXICILLIN) 250MG SYR",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0303",
+   "name": "CLAVAM ENF SYR",
+   "priceXaf": 3250,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0304",
+   "name": "CLAVAM NOU SYR",
+   "priceXaf": 2700,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0305",
+   "name": "COAMOX ACINO 156.25MG SUSP",
+   "priceXaf": 3400,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0306",
+   "name": "COAMOX ACINO 457MG SUSP",
+   "priceXaf": 3350,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0307",
+   "name": "COARTESIANE SUSP FL/60ML",
+   "priceXaf": 3200,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0308",
+   "name": "COLINIL SYR PED 15ML",
+   "priceXaf": 1800,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0309",
+   "name": "COTRIMOXAZOLE 240MG SUSP",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0310",
+   "name": "CROSSCAL 200ML SYR",
+   "priceXaf": 3850,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0311",
+   "name": "DESOMEDINE 10ML EYEDROP",
+   "priceXaf": 1600,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "OPHTHALMIC",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0312",
+   "name": "DUPHALAC (LACTULOSE) 66.5% SYRUP 200ML / SACHTS B/20",
+   "priceXaf": 3100,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0313",
+   "name": "EFFERALGAN BUV PEDIAT 90ML SOL",
+   "priceXaf": 1500,
+   "pack": "BTLE/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0314",
+   "name": "ELUDRIL MOUTH WASH",
+   "priceXaf": 1550,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "OROMUCOSAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0315",
+   "name": "ERYTHROMYCIN 125MG SUSP",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0316",
+   "name": "FERCEFOL 150ML BTLE",
+   "priceXaf": 2000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0317",
+   "name": "FIXIM (CEFIXIME) 200MG SUSP",
+   "priceXaf": 5500,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0318",
+   "name": "GAMALATE B6 100ML SYR",
+   "priceXaf": 3650,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0319",
+   "name": "GENFORT (PARACETAMOL + IBUPROFEN 162.5/100MG 100MG)",
+   "priceXaf": 1300,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0320",
+   "name": "GENTAMICIN EYE DROP TM",
+   "priceXaf": 580,
+   "pack": "B/10",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "OPHTHALMIC",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0321",
+   "name": "GENTAMYCIN EYE/EAR DROPS 10ML",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "OPHTHALMIC",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0322",
+   "name": "GRAMOCEF (CEFUXIME) 100MG SUSP",
+   "priceXaf": 4400,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0323",
+   "name": "HAEM UP 200ml SYR",
+   "priceXaf": 3400,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0324",
+   "name": "HEMAFER 50MG/5ML 125ML BTLE",
+   "priceXaf": 3650,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0325",
+   "name": "HEXASPRAY SYR",
+   "priceXaf": 2850,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "OROMUCOSAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0326",
+   "name": "HPV HYDROSOL POLYVITAMIN SYR 30ML",
+   "priceXaf": 1300,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0327",
+   "name": "IBUPROFEN-GH SYR",
+   "priceXaf": 1750,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0328",
+   "name": "JOSACIN (JOSAMYCIN) 125MG SUSP",
+   "priceXaf": 3550,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0329",
+   "name": "JOSACIN (JOSAMYCIN) 500MG SUSP",
+   "priceXaf": 11550,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0330",
+   "name": "KOLICURE(Simethicone) 15ML Dops",
+   "priceXaf": 1450,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0331",
+   "name": "LEVOPTHA 0.05% EYE DROPS",
+   "priceXaf": 4650,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "8",
+   "route": "OPHTHALMIC",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0332",
+   "name": "LINCOCINE (LINCOMYCINE) 250MG/5ML SUSP",
+   "priceXaf": 2850,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0333",
+   "name": "LITACOLD SUSP 100ML",
+   "priceXaf": 1350,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0334",
+   "name": "MAALOX ORAL SACHTS",
+   "priceXaf": 3200,
+   "pack": "B/20",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0335",
+   "name": "MAXIMAG DRINKABLE 10ML",
+   "priceXaf": 4900,
+   "pack": "B/30",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0336",
+   "name": "MEBENDAZOLE 100MG SUSP (WORMIN)",
+   "priceXaf": 900,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0337",
+   "name": "METRONIDAZOLE 125MG SUSP",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0338",
+   "name": "NUGEL SUSP 200ML",
+   "priceXaf": 3200,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0339",
+   "name": "NYSTATINE 100,000 IU SYR",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0340",
+   "name": "ODYFEBRAL (PARACETAMOL + IBUPROFEN 125/100MG) SYR IBUPARA",
+   "priceXaf": 1400,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0341",
+   "name": "OFLOCET AUR 1.5MG/0.5ML DROPS",
+   "priceXaf": 4700,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "OTIC",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0342",
+   "name": "OROKEN (CEFIXIME) 100MG SUSP",
+   "priceXaf": 8150,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0343",
+   "name": "OROKEN (CEFIXIME) 40MG SUSP",
+   "priceXaf": 4050,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0344",
+   "name": "ORS + ZINC SACHTS",
+   "priceXaf": 1200,
+   "pack": "B/2",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0345",
+   "name": "OTIPAX (PHENAZONE + LIDOCAINE) EAR DROPS 10ML",
+   "priceXaf": 1800,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "OTIC",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0346",
+   "name": "OTRIVIN 0.05% NASAL DROPS",
+   "priceXaf": 1350,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "NASAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0347",
+   "name": "OTRIVIN 0.1% NASAL DROPS",
+   "priceXaf": 1600,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "NASAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0348",
+   "name": "PARACETAMOL + IBUPROFEN 162.5/100MG 100MG IBUPARA",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0349",
+   "name": "PARACETAMOL 125MG PCM SYR",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0350",
+   "name": "PRIMALAN (MEQUITAZINE) 0.05MG SYRUP",
+   "priceXaf": 1800,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0351",
+   "name": "PROFENID (KETOPROFEN) 1MG SYR",
+   "priceXaf": 2700,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0352",
+   "name": "RANFERON 12 SYR",
+   "priceXaf": 3400,
+   "pack": "B/30",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0353",
+   "name": "REVITALOSE ORAL SOLUTION",
+   "priceXaf": 4600,
+   "pack": "B/10",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0354",
+   "name": "RICHFER PLUS SYR 200ML",
+   "priceXaf": 3250,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0355",
+   "name": "SALINE NOSE DROPS 0.9% 5ML",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "NASAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0356",
+   "name": "SEKISAN (CLOPERASTINE) 3.54MG /120ml SYR",
+   "priceXaf": 2650,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0357",
+   "name": "SEKROL 15MG/5ML SYR",
+   "priceXaf": 2150,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0358",
+   "name": "SEKROL 30MG/5ML SYR ADULT",
+   "priceXaf": 2700,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0359",
+   "name": "STIMOL (CITRULLIN) 1G/10ML ORAL SOLUTION",
+   "priceXaf": 4750,
+   "pack": "B/18",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0360",
+   "name": "TAXIM O FORTE (CEFUXIME) 100MG/5ML",
+   "priceXaf": 4700,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0361",
+   "name": "THIOBACTIN (THIAMPHENICOL) 250MG SUSP",
+   "priceXaf": 3800,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0362",
+   "name": "TOT HEMA ORAL SOLUTION",
+   "priceXaf": 4400,
+   "pack": "B/20",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0363",
+   "name": "TRIBUTINE 0.787% SUSP 250ML",
+   "priceXaf": 2750,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0364",
+   "name": "TRIBUTINE 150MG ORAL SACHTS",
+   "priceXaf": 3400,
+   "pack": "B/20",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0365",
+   "name": "TRIMETABOL 150ML SYR",
+   "priceXaf": 3150,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0366",
+   "name": "TROFOCARD MAX GRAN",
+   "priceXaf": 4900,
+   "pack": "S/12",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0367",
+   "name": "VISCERALGIN SYR 10MG/5ML",
+   "priceXaf": 2150,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0368",
+   "name": "VITAFER SYR 200ML",
+   "priceXaf": 4200,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0369",
+   "name": "VITAMIN C SYRUP",
+   "priceXaf": 1300,
+   "pack": "BTLE/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0370",
+   "name": "VITAMIN C SYRUP 200ML",
+   "priceXaf": 1600,
+   "pack": "BTLE/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0371",
+   "name": "VOGALENE 0.4% SYRUP 30ML",
+   "priceXaf": 1600,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0372",
+   "name": "VOGALENE SYR 150ML",
+   "priceXaf": 2650,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0373",
+   "name": "ZOCIN SYRUP (AZITHROMYCIN)",
+   "priceXaf": 3200,
+   "pack": "B/1",
+   "category": "SYRUPS AND SUSPENSIONS",
+   "sourcePage": "9",
+   "route": "ORAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0374",
+   "name": "ASCABIOL 125ML SOLUTION",
+   "priceXaf": 3650,
+   "pack": "BTLE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "9",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0375",
+   "name": "BANEOCIN CREAM 20G",
+   "priceXaf": 1500,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "9",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0376",
+   "name": "CALAMINE LOTION",
+   "priceXaf": 1500,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0377",
+   "name": "CICASTOP",
+   "priceXaf": 3950,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0378",
+   "name": "CLOTRIMAZOLE 1% CREAM 30G",
+   "priceXaf": 1000,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0379",
+   "name": "CYTEAL SOLUTION 250ML",
+   "priceXaf": 3050,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0380",
+   "name": "CYTEAL SOLUTION 500ML",
+   "priceXaf": 5650,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0381",
+   "name": "DARKIN 500ML",
+   "priceXaf": 2900,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0382",
+   "name": "DERMOFIX CREAM 20G",
+   "priceXaf": 2600,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0383",
+   "name": "DIPROSONE 0.05% T/30G",
+   "priceXaf": 2650,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0384",
+   "name": "DYNAPAR (DICLOFENAC)1% GEL 30G CREAM",
+   "priceXaf": 1200,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0385",
+   "name": "EOSINE 2% SOLUTION 100ML",
+   "priceXaf": 1150,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0386",
+   "name": "FUCIDINE CREAM 2%",
+   "priceXaf": 2050,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0387",
+   "name": "FUCIDINE OINTMENT 2%",
+   "priceXaf": 1950,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0388",
+   "name": "KY JELLY (KOIL) 50G",
+   "priceXaf": 1300,
+   "pack": "BTLE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0389",
+   "name": "LOCATOP CREAM",
+   "priceXaf": 2150,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0390",
+   "name": "MYCOLISE SAVON",
+   "priceXaf": 550,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0391",
+   "name": "MYCOSTER CREAM 1% CREAM 30G",
+   "priceXaf": 3400,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0392",
+   "name": "NEOZIP CREAM TUBES",
+   "priceXaf": 1700,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0393",
+   "name": "NOXMARIA WOUND CARE",
+   "priceXaf": 4600,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0394",
+   "name": "OXYPLASTINE (ZINC OXIDE) 46% OINT",
+   "priceXaf": 2550,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0395",
+   "name": "PARAFFIN OIL 200ML",
+   "priceXaf": 1500,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0396",
+   "name": "PEVAGINE (EOCONAZOLE) 1% CREAM 30G",
+   "priceXaf": 2300,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0397",
+   "name": "PHYTORAL CREAM 2%",
+   "priceXaf": 1850,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0398",
+   "name": "POSITON CREAM 30G",
+   "priceXaf": 2650,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0399",
+   "name": "POSITON OINT 30G",
+   "priceXaf": 2650,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0400",
+   "name": "PURE VASELINE OINT LARGE",
+   "priceXaf": 2000,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0401",
+   "name": "PURE VASELINE OINT MEDIUM",
+   "priceXaf": 1000,
+   "pack": "B/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0402",
+   "name": "SHAMPOO PHYTORAL 2%",
+   "priceXaf": 4350,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0403",
+   "name": "SILVER NITRATE CRAYON",
+   "priceXaf": 3150,
+   "pack": "CRAYON/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0404",
+   "name": "TEGUMA 1% CREAM 15G",
+   "priceXaf": 2600,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0405",
+   "name": "TOPICREAM AC SOIN MATIF 40ML",
+   "priceXaf": 7950,
+   "pack": "BTLE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0406",
+   "name": "TOPICREAM SOIN ACTIF",
+   "priceXaf": 8050,
+   "pack": "BTLE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0407",
+   "name": "VEGEBOM SAVON PURIFIANT 100G",
+   "priceXaf": 1850,
+   "pack": "BTLE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0408",
+   "name": "VOLTAREN EMULGEL 1%",
+   "priceXaf": 1900,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0409",
+   "name": "VOVGEL GEL",
+   "priceXaf": 1450,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0410",
+   "name": "ZENAVAN GEL 40G",
+   "priceXaf": 2900,
+   "pack": "TUBE/1",
+   "category": "CREAMS & LOTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0411",
+   "name": "BETADINE BLUE 10% SOLUTION 125ML",
+   "priceXaf": 1400,
+   "pack": "B/1",
+   "category": "ANTISEPTICS & DISINFECTANTS SOLUTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0412",
+   "name": "BETADINE RED 4% SOLUTION 125ML",
+   "priceXaf": 1400,
+   "pack": "B/1",
+   "category": "ANTISEPTICS & DISINFECTANTS SOLUTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0413",
+   "name": "DERMOBACTER SOLUTION 300ML",
+   "priceXaf": 2200,
+   "pack": "B/1",
+   "category": "ANTISEPTICS & DISINFECTANTS SOLUTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0414",
+   "name": "DERMOSOL 100ML SOLUTION",
+   "priceXaf": 850,
+   "pack": "B/1",
+   "category": "ANTISEPTICS & DISINFECTANTS SOLUTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0415",
+   "name": "DERMOSOL 300ML SOLUTION",
+   "priceXaf": 1950,
+   "pack": "B/1",
+   "category": "ANTISEPTICS & DISINFECTANTS SOLUTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0416",
+   "name": "DEXERYL CREAM",
+   "priceXaf": 3550,
+   "pack": "B/1",
+   "category": "ANTISEPTICS & DISINFECTANTS SOLUTIONS",
+   "sourcePage": "10",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0417",
+   "name": "HYDROGEN PEROXIDE 120ML 3% H2O2",
+   "priceXaf": 1250,
+   "pack": "B/1",
+   "category": "ANTISEPTICS & DISINFECTANTS SOLUTIONS",
+   "sourcePage": "11",
+   "route": "TOPICAL",
+   "highAlert": false
+  },
+  {
+   "code": "PPH-0418",
+   "name": "POVIDONE YELLOW 10% SOLUTION 125ML BETADINE",
+   "priceXaf": 1750,
+   "pack": "B/1",
+   "category": "ANTISEPTICS & DISINFECTANTS SOLUTIONS",
+   "sourcePage": "11",
+   "route": "TOPICAL",
+   "highAlert": false
+  }
+ ]
+}
