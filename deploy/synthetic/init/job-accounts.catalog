@@ -1,0 +1,43 @@
+# The hospital jobs of docs/specs/SPEC-job-roles.md as demo accounts: key|label|members.
+# A job account holds exactly what its member accounts hold together (every service, the clinical roster and patient scope);
+# init/job-accounts.sh works that out from the generated secrets, so a permission added to a member reaches the job on the next refresh.
+# Two accounts per job, because a second-person step needs two different people: <key> is the job, <key>2 is a colleague in the same
+# job who is also the department head where the job has one (members after the semicolon are added by the department head tick).
+# The member accounts stay in the stack for the automated tests; they are not removed here. SYNTHETIC stack only.
+jobaccessadministrator|Access administrator|identityreviewer;
+jobanaesthetist|Anaesthetist|anaesthetist;
+jobbillingandinsuranceofficer|Billing and insurance officer|billingsupervisor,billingconfigmaker,insuranceclerk,claimsadjudicator,payeradmin,claimsofficer,billing;adjudicationchecker,claimsreviewer
+jobbiomedicalandfacilitiestechnician|Biomedical and facilities technician|biomedtech,iomtenrolment,devicetech,facilities,assetofficer;assetmanager,iomtreviewer,deviceapprover
+jobbloodbankscientist|Blood bank scientist|bloodtech,bloodbanktech;bloodscreenreviewer,bloodbankreview
+jobcashier|Cashier|cashier;
+jobdietitian|Dietitian|dietician,dietitian,dietplanner;nutritionapprover,dietchecker
+jobdoctor|Doctor|clinician,allergychecker,prescriber,labordering,imagingorder,transfusionphysician,receivingclinician;medauthorizer,referralauthorizer,mortuaryauthorizer
+jobdriverambulancecrew|Driver / ambulance crew|transportcrew,driver;
+jobfinancemanager|Finance manager|billingconfigchecker,payeractivator,procurementapprover,maintenanceapprover,financemaker,billingapprover,storesapprover,assetapprover;financechecker
+jobgateattendant|Gate attendant|gateattendant;
+jobhrofficer|HR officer|credentialrecorder,hrofficer,rosterplanner,hrrulesmaker;credentialverifier,hrapprover,rosterreviewer,hrruleschecker,hrmanager
+jobhospitaldirector|Hospital director|payrollapprover,analyticschecker,orgreviewer,docapprover,integrationapprover,notificationapprover,routeactivator,programmesowner,fleetapprover,reliabilityapprover,hospitaldirector;
+jobitadministrator|IT administrator|orgeditor,integrationengineer,integrationoperator,notificationcomposer,routeproposer,offlineclerk,offlinesupervisor,offlinechecker,fleetoperator,reliabilityoperator,contractauthor,itadmin,offlineoperator,deviceverifier;
+jobkitchenstaff|Kitchen staff|kitchenstaff,deliveryporter,kitchen;
+joblaboratorymanager|Laboratory manager|labconfigmaker,labconfigchecker;
+joblaboratoryscientist|Laboratory scientist|labtech,labverifier,labtechbench,labreceiver;
+jobmedicaldirector|Medical director|contentauthor,contentclinicalreviewer,contentpolicyreviewer,programmeschecker,coveragechecker,surveillancechecker;
+jobmedicalrecordsofficer|Medical records officer|identityadmin,referralevidencerequester,referralevidenceissuer,portalsupport,portalverifier,portalactivator,mortuaryevidencerequester,mortuaryevidenceissuer,docauthor,privacyevidencerequester,privacyevidenceissuer,evidencerequester,evidenceissuer;portaladmin
+jobmortuaryattendant|Mortuary attendant|mortuaryattendant,mortuaryhandover,custodyreceiver,mortalityreference,mortuary,mortuaryintake,mortuarycustody;mortuaryreviewer
+jobnurse|Nurse|allergyrecorder,marnurse,marwitness,nurseplanner,wardnurse,transfusionnurse,notificationrecipient;nursechecker
+jobpayrollofficer|Payroll officer|payrollofficer;
+jobpharmacist|Pharmacist|medconfigmaker,pharmacist,pharmacychecker;medconfigchecker
+jobpharmacytechnician|Pharmacy technician|pharmtech;
+jobprivacyandauditofficer|Privacy and audit officer|privacyintake,privacyreviewer,directivemaker,directivechecker,directiveactivator,auditclerk,auditreviewer,privacyclerk,auditor;
+jobprocurementofficer|Procurement officer|procurement,buyer,supplierqualifier,procurementbuyer;
+jobradiographer|Radiographer|imagingtech;
+jobradiologist|Radiologist|imagingreporter,imagingverifier,imagingconfigmaker;imagingconfigchecker
+jobreceptionist|Receptionist|registrar,scheduler,waitlistcoordinator,wardclerk,referralclerk;schedulingsupervisor
+jobspecialistdoctor|Specialist doctor|specialtyclinician,specialtyconfigmaker,specialtyconfig;specialtyconfigchecker
+jobstatistician|Statistician|analyticsviewer,analyticsengineer,programmesmaker,coveragemaker,surveillancemaker,statsubmitter,reportdesigner;
+jobstorekeeper|Storekeeper|storekeeper,storesclerk;storessupervisor
+jobsurgeon|Surgeon|theatrebooker,surgeon;theatreconfigchecker,theatreemergencyapprover
+jobtheatrenurse|Theatre nurse|theatrenurse,theatreconfigmaker,surgeryconfig;
+jobtransportofficer|Transport officer|dispatcher;transportsupervisor
+jobtriagenurse|Triage nurse|triagenurse;
+jobwardmanager|Ward manager|wardmanager,admissionapprover,wardreceiver;

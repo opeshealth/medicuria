@@ -763,5 +763,7 @@ sh /init/staff-self-profile.sh "$OUT"
 # Pilot roles (init/pilot-roles.catalog): the everyday jobs behind the login cards get what one person does in a small hospital. Off by default,
 # so the narrow test personas the browser lanes rely on stay as they are.
 if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog; fi
+# The hospital jobs as accounts, on the same stacks that carry the pilot roles (the every-screen stacks stay as they were).
+if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/job-accounts.sh "$OUT" /init/job-accounts.catalog; fi
 touch "$OUT/.done"
 echo "throwaway secrets generated"

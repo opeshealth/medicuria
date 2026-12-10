@@ -24,5 +24,7 @@ if [ -f "$OUT/issuer/mobile_clients" ]; then sed -i 's#|org\.medicuria\.\(staff\
 sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog
 # Additions above never take anything away: withdraw the permissions the catalogues no longer grant (retired-grants.catalog).
 sh /init/retire-grants.sh "$OUT" /init/retired-grants.catalog
+# The hospital jobs as accounts (docs/specs/SPEC-job-roles.md): each is rebuilt from its member accounts as they now are.
+sh /init/job-accounts.sh "$OUT" /init/job-accounts.catalog
 # The portal staff who check and open the demo patient's portal account (then run init/activate-demo-portal.sh in the seed container).
 sh /init/portal-activation-env.sh "$OUT"
