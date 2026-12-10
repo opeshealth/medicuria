@@ -7,6 +7,8 @@
  */
 export const SYNTHETIC_ISSUER="https://oidc-synthetic.test";
 const role=(id,persona,home,menu,en,fr,portal=false)=>Object.freeze({id,persona,home,menu,portal,en,fr});
+// The hospital jobs (docs/specs/SPEC-job-roles.md): one sign-in per job and a second person for approvals; built by tools/build_job_menus.mjs.
+import jobCards from "./job-cards.json" with {type:"json"};
 // Staff land on the role home (G-S04); the area orders that role's own work first.
 import {homePath as home} from "./app-shell/workforce-routes.mjs";
 export const DEMO_ROLES=Object.freeze([
@@ -217,6 +219,10 @@ export const DEMO_ROLES=Object.freeze([
  role("programmes-exchange-checker","programmeschecker",home("programmes"),"R55","OHN exchange approver","Approbateur de l’échange OHN"),
  role("programmes-feedback-owner","programmesowner",home("programmes"),"R55","OHN feedback owner","Responsable des retours d’OHN"),
 ]);
+/** One sign-in per hospital job, and a second person of the same job for approvals. Their accounts come from deploy/synthetic/init/job-accounts.catalog. */
+export const JOB_ROLES=Object.freeze(jobCards.map(card=>Object.freeze({id:card.id,persona:card.persona,home:home(card.area),menu:card.menu,portal:false,en:card.en,fr:card.fr,job:true,second:card.second,like:card.like})));
+/** Everything the sign-in page offers: the jobs first, then the single-step accounts they replace (kept for testing one step at a time). */
+export const SIGN_IN_ROLES=Object.freeze([...JOB_ROLES,...DEMO_ROLES]);
 /**
  * Personas with no sign-in, and why. Refusal test accounts prove a denial and would only confuse a demo; the legacy
  * configuration personas hold both halves of a maker-checker pair and are kept only for the browser test lanes.
@@ -246,4 +252,4 @@ export function demoLoginEnabled(env){
   env?.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"")===syntheticIssuer(env)&&
   !env?.MEDICURIA_OIDC_ISSUER;
 }
-export function demoRole(id){return DEMO_ROLES.find(r=>r.id===id)??null;}
+export function demoRole(id){return SIGN_IN_ROLES.find(r=>r.id===id)??null;}

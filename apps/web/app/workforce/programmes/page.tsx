@@ -1,6 +1,6 @@
 import {redirect} from "next/navigation";
 import {loadShellState} from "../../../lib/app-shell/load-shell-state";
-import roleNav from "../../../lib/app-shell/role-nav.json";
+import roleNav from "../../../lib/app-shell/role-nav.mjs";
 
 type Group={links?:{href:string}[]};
 const MENUS=roleNav.roles as unknown as Record<string,{groups:Group[]}>;

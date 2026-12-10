@@ -1,7 +1,7 @@
 "use client";
 import {useId,useMemo,useState} from "react";
 import {
- Activity,Ambulance,Archive,ArrowRight,BadgeCheck,Banknote,BarChart3,BedDouble,Boxes,BriefcaseBusiness,Building2,CalendarDays,CheckCheck,ChevronDown,ChevronUp,ClipboardCheck,Droplet,Eye,FileCheck,FileScan,FileSearch,FileSignature,FlaskConical,Globe,HandCoins,HeartHandshake,HeartPulse,History,Landmark,Microscope,Pill,Scale,ScanLine,ScrollText,Search,Settings,ShieldCheck,ShieldPlus,ShoppingCart,Stamp,Stethoscope,Syringe,UserCheck,UserCog,UserRound,Users,Utensils,Wallet,Wrench,X,Zap,type LucideIcon
+ Activity,Ambulance,Archive,ArrowRight,BadgeCheck,Banknote,BarChart3,BedDouble,Boxes,BriefcaseBusiness,Building2,CalendarDays,CheckCheck,ChevronDown,ClipboardCheck,Droplet,Eye,FileCheck,FileScan,FileSearch,FileSignature,FlaskConical,Globe,HandCoins,HeartHandshake,HeartPulse,History,Landmark,Microscope,Pill,Scale,ScanLine,ScrollText,Search,Settings,ShieldCheck,ShieldPlus,ShoppingCart,Stamp,Stethoscope,Syringe,UserCheck,UserCog,UserRound,Users,Utensils,Wallet,Wrench,X,Zap,type LucideIcon
 } from "lucide-react";
 import styles from "./login.module.css";
 
@@ -10,6 +10,10 @@ export type DemoRoleEntry = {
  readonly en: string;
  readonly fr: string;
  readonly portal?: boolean;
+ /** A hospital job (one sign-in per job); `second` is the second person of the same job, `like` the member card it takes its icon and tab from. */
+ readonly job?: boolean;
+ readonly second?: boolean;
+ readonly like?: string;
 };
 
 type DeptId = "clinical" | "diagnostics" | "operations" | "governance" | "portal";
@@ -414,25 +418,26 @@ const TAB_ICONS: Record<TabKey, LucideIcon> = {
 const DEPT_ORDER: readonly DeptId[] = ["clinical", "diagnostics", "operations", "governance", "portal"];
 
 const QUICK_ROLES = [
- "doctor",
- "nurse",
- "triage-nurse",
- "receptionist",
- "surgeon",
- "pharmacist",
- "lab-technician",
- "cashier",
- "hospital-director",
- "statistician",
- "statistics-approver",
- "statistics-submitter",
+ "job-doctor",
+ "job-nurse",
+ "job-triagenurse",
+ "job-receptionist",
+ "job-surgeon",
+ "job-pharmacist",
+ "job-laboratoryscientist",
+ "job-cashier",
+ "job-hospitaldirector",
+ "job-statistician",
  "patient",
 ];
 
-/** Second-person roles (approve, verify, witness, issue). Kept out of the lists until asked for, so the everyday roles are easy to find. */
-const CHECKER_ROLE_RE = /(?:checker|verifier|approver|requester|issuer|reviewer|activator|witness|authorizer)$/i;
 const TABS: readonly TabKey[] = ["quick", ...DEPT_ORDER, "all"];
-const deptOf = (role: DemoRoleEntry): DeptId => ROLE_DEPT[role.id] ?? "operations";
+const deptOf = (role: DemoRoleEntry): DeptId => ROLE_DEPT[role.like ?? role.id] ?? "operations";
+/**
+ * Kept out of the lists until asked for: the second person of a job (needed only for an approval) and the single-step accounts the
+ * jobs replace (kept for testing one step at a time). The patient portal is always shown.
+ */
+const isExtra = (role: DemoRoleEntry): boolean => role.job ? Boolean(role.second) : !role.portal;
 
 export function LoginRolePicker({
  roles,
@@ -448,7 +453,6 @@ export function LoginRolePicker({
  const fr = locale === "fr";
  const [query, setQuery] = useState("");
  const [dept, setDept] = useState<TabKey>("quick");
- const [showAdvanced, setShowAdvanced] = useState(false);
  const uid = useId();
  const searchId = `${uid}-search`;
  const panelId = `${uid}-panel`;
@@ -467,13 +471,17 @@ export function LoginRolePicker({
   () => (dept === "quick" || dept === "all" ? roles : roles.filter((r) => deptOf(r) === dept)),
   [roles, dept],
  );
- const advancedCount = useMemo(() => inTab.filter((r) => CHECKER_ROLE_RE.test(r.id)).length, [inTab]);
+ /** What the fold-out holds: on Quick access every other account, elsewhere the second persons and test accounts of the tab. */
+ const extras = useMemo(
+  () => (dept === "quick" ? roles.filter((r) => !quickList.includes(r)) : inTab.filter(isExtra)),
+  [roles, dept, quickList, inTab],
+ );
 
  const shown = useMemo(() => {
   if (q) return roles.filter((r) => r.en.toLowerCase().includes(q) || r.fr.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
   if (dept === "quick") return quickList;
-  return showAdvanced ? inTab : inTab.filter((r) => !CHECKER_ROLE_RE.test(r.id));
- }, [roles, q, dept, quickList, inTab, showAdvanced]);
+  return inTab.filter((r) => !isExtra(r));
+ }, [roles, q, dept, quickList, inTab]);
 
  const grouped = useMemo(
   () => DEPT_ORDER.map((d) => ({ id: d, label: DEPT_LABELS[d][locale], items: shown.filter((r) => deptOf(r) === d) })).filter((g) => g.items.length > 0),
@@ -481,7 +489,7 @@ export function LoginRolePicker({
  );
 
  const renderRoleButton = (role: DemoRoleEntry) => {
-  const Icon = ICONS[role.id] ?? UserRound;
+  const Icon = ICONS[role.like ?? role.id] ?? UserRound;
   return (
    <li key={role.id}>
     <form method="post" action="/api/operations/auth/demo-start">
@@ -588,19 +596,16 @@ export function LoginRolePicker({
      ))
     )}
 
-    {!hasQuery && dept !== "quick" && advancedCount > 0 && (
-     <button
-      type="button"
-      className={`button-secondary ${styles.deptToggle}`}
-      aria-expanded={showAdvanced}
-      aria-controls={panelId}
-      onClick={() => setShowAdvanced((v) => !v)}
-     >
-      {showAdvanced ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
-      {showAdvanced
-       ? (fr ? `Masquer les rôles d’approbation et de vérification (${advancedCount})` : `Hide approver and checker roles (${advancedCount})`)
-       : (fr ? `Afficher les rôles d’approbation et de vérification (${advancedCount})` : `Show approver and checker roles (${advancedCount})`)}
-     </button>
+    {!hasQuery && extras.length > 0 && (
+     <details className={styles.deptMore} key={dept}>
+      <summary className={`button-secondary ${styles.deptToggle}`}>
+       <ChevronDown aria-hidden="true" />
+       {dept === "quick"
+        ? (fr ? `Tous les autres comptes (${extras.length})` : `All other accounts (${extras.length})`)
+        : (fr ? `Deuxièmes personnes et comptes de test (${extras.length})` : `Second persons and test accounts (${extras.length})`)}
+      </summary>
+      <ul className={styles.roles}>{extras.map(renderRoleButton)}</ul>
+     </details>
     )}
    </div>
   </div>

@@ -1,0 +1,742 @@
+[
+ {
+  "id": "job-accessadministrator",
+  "persona": "jobaccessadministrator",
+  "area": "M33",
+  "menu": "JOB-ACCESSADMINISTRATOR",
+  "en": "Access administrator",
+  "fr": "Administrateur des accès",
+  "like": "access-approver",
+  "second": false
+ },
+ {
+  "id": "job-accessadministrator-2",
+  "persona": "jobaccessadministrator2",
+  "area": "M33",
+  "menu": "JOB-ACCESSADMINISTRATOR",
+  "en": "Access administrator, colleague",
+  "fr": "Administrateur des accès, collègue",
+  "like": "access-approver",
+  "second": true
+ },
+ {
+  "id": "job-anaesthetist",
+  "persona": "jobanaesthetist",
+  "area": "M14",
+  "menu": "JOB-ANAESTHETIST",
+  "en": "Anaesthetist",
+  "fr": "Anesthésiste",
+  "like": "anaesthetist",
+  "second": false
+ },
+ {
+  "id": "job-anaesthetist-2",
+  "persona": "jobanaesthetist2",
+  "area": "M14",
+  "menu": "JOB-ANAESTHETIST",
+  "en": "Anaesthetist, colleague",
+  "fr": "Anesthésiste, collègue",
+  "like": "anaesthetist",
+  "second": true
+ },
+ {
+  "id": "job-billingandinsuranceofficer",
+  "persona": "jobbillingandinsuranceofficer",
+  "area": "M19",
+  "menu": "JOB-BILLINGANDINSURANCEOFFICER",
+  "en": "Billing and insurance officer",
+  "fr": "Agent de facturation et d’assurance",
+  "like": "accountant",
+  "second": false
+ },
+ {
+  "id": "job-billingandinsuranceofficer-2",
+  "persona": "jobbillingandinsuranceofficer2",
+  "area": "M19",
+  "menu": "JOB-BILLINGANDINSURANCEOFFICER",
+  "en": "Billing and insurance officer, department head",
+  "fr": "Agent de facturation et d’assurance, chef de service",
+  "like": "accountant",
+  "second": true
+ },
+ {
+  "id": "job-biomedicalandfacilitiestechnician",
+  "persona": "jobbiomedicalandfacilitiestechnician",
+  "area": "M23",
+  "menu": "JOB-BIOMEDICALANDFACILITIESTECHNICIAN",
+  "en": "Biomedical and facilities technician",
+  "fr": "Technicien biomédical et des installations",
+  "like": "facilities",
+  "second": false
+ },
+ {
+  "id": "job-biomedicalandfacilitiestechnician-2",
+  "persona": "jobbiomedicalandfacilitiestechnician2",
+  "area": "M23",
+  "menu": "JOB-BIOMEDICALANDFACILITIESTECHNICIAN",
+  "en": "Biomedical and facilities technician, department head",
+  "fr": "Technicien biomédical et des installations, chef de service",
+  "like": "facilities",
+  "second": true
+ },
+ {
+  "id": "job-bloodbankscientist",
+  "persona": "jobbloodbankscientist",
+  "area": "M15",
+  "menu": "JOB-BLOODBANKSCIENTIST",
+  "en": "Blood bank scientist",
+  "fr": "Technicien de la banque de sang",
+  "like": "blood-bank-technician",
+  "second": false
+ },
+ {
+  "id": "job-bloodbankscientist-2",
+  "persona": "jobbloodbankscientist2",
+  "area": "M15",
+  "menu": "JOB-BLOODBANKSCIENTIST",
+  "en": "Blood bank scientist, department head",
+  "fr": "Technicien de la banque de sang, chef de service",
+  "like": "blood-bank-technician",
+  "second": true
+ },
+ {
+  "id": "job-cashier",
+  "persona": "jobcashier",
+  "area": "M19",
+  "menu": "JOB-CASHIER",
+  "en": "Cashier",
+  "fr": "Caissier ou caissière",
+  "like": "cashier",
+  "second": false
+ },
+ {
+  "id": "job-cashier-2",
+  "persona": "jobcashier2",
+  "area": "M19",
+  "menu": "JOB-CASHIER",
+  "en": "Cashier, colleague",
+  "fr": "Caissier ou caissière, collègue",
+  "like": "cashier",
+  "second": true
+ },
+ {
+  "id": "job-dietitian",
+  "persona": "jobdietitian",
+  "area": "M26",
+  "menu": "JOB-DIETITIAN",
+  "en": "Dietitian",
+  "fr": "Diététicien ou diététicienne",
+  "like": "dietitian",
+  "second": false
+ },
+ {
+  "id": "job-dietitian-2",
+  "persona": "jobdietitian2",
+  "area": "M26",
+  "menu": "JOB-DIETITIAN",
+  "en": "Dietitian, department head",
+  "fr": "Diététicien ou diététicienne, chef de service",
+  "like": "dietitian",
+  "second": true
+ },
+ {
+  "id": "job-doctor",
+  "persona": "jobdoctor",
+  "area": "M05",
+  "menu": "JOB-DOCTOR",
+  "en": "Doctor",
+  "fr": "Médecin",
+  "like": "doctor",
+  "second": false
+ },
+ {
+  "id": "job-doctor-2",
+  "persona": "jobdoctor2",
+  "area": "M05",
+  "menu": "JOB-DOCTOR-2",
+  "en": "Doctor, department head",
+  "fr": "Médecin, chef de service",
+  "like": "doctor",
+  "second": true
+ },
+ {
+  "id": "job-driverambulancecrew",
+  "persona": "jobdriverambulancecrew",
+  "area": "M25",
+  "menu": "JOB-DRIVERAMBULANCECREW",
+  "en": "Driver / ambulance crew",
+  "fr": "Chauffeur ou ambulancier",
+  "like": "driver",
+  "second": false
+ },
+ {
+  "id": "job-driverambulancecrew-2",
+  "persona": "jobdriverambulancecrew2",
+  "area": "M25",
+  "menu": "JOB-DRIVERAMBULANCECREW",
+  "en": "Driver / ambulance crew, colleague",
+  "fr": "Chauffeur ou ambulancier, collègue",
+  "like": "driver",
+  "second": true
+ },
+ {
+  "id": "job-financemanager",
+  "persona": "jobfinancemanager",
+  "area": "M19",
+  "menu": "JOB-FINANCEMANAGER",
+  "en": "Finance manager",
+  "fr": "Responsable financier",
+  "like": "billing-approver",
+  "second": false
+ },
+ {
+  "id": "job-financemanager-2",
+  "persona": "jobfinancemanager2",
+  "area": "M19",
+  "menu": "JOB-FINANCEMANAGER",
+  "en": "Finance manager, department head",
+  "fr": "Responsable financier, chef de service",
+  "like": "billing-approver",
+  "second": true
+ },
+ {
+  "id": "job-gateattendant",
+  "persona": "jobgateattendant",
+  "area": "M24",
+  "menu": "JOB-GATEATTENDANT",
+  "en": "Gate attendant",
+  "fr": "Agent de portail",
+  "like": "gate-attendant",
+  "second": false
+ },
+ {
+  "id": "job-gateattendant-2",
+  "persona": "jobgateattendant2",
+  "area": "M24",
+  "menu": "JOB-GATEATTENDANT",
+  "en": "Gate attendant, colleague",
+  "fr": "Agent de portail, collègue",
+  "like": "gate-attendant",
+  "second": true
+ },
+ {
+  "id": "job-hrofficer",
+  "persona": "jobhrofficer",
+  "area": "M24",
+  "menu": "JOB-HROFFICER",
+  "en": "HR officer",
+  "fr": "Agent des ressources humaines",
+  "like": "hr-officer",
+  "second": false
+ },
+ {
+  "id": "job-hrofficer-2",
+  "persona": "jobhrofficer2",
+  "area": "M24",
+  "menu": "JOB-HROFFICER",
+  "en": "HR officer, department head",
+  "fr": "Agent des ressources humaines, chef de service",
+  "like": "hr-officer",
+  "second": true
+ },
+ {
+  "id": "job-hospitaldirector",
+  "persona": "jobhospitaldirector",
+  "area": "management",
+  "menu": "JOB-HOSPITALDIRECTOR",
+  "en": "Hospital director",
+  "fr": "Directeur de l’hôpital",
+  "like": "hospital-director",
+  "second": false
+ },
+ {
+  "id": "job-hospitaldirector-2",
+  "persona": "jobhospitaldirector2",
+  "area": "management",
+  "menu": "JOB-HOSPITALDIRECTOR",
+  "en": "Hospital director, colleague",
+  "fr": "Directeur de l’hôpital, collègue",
+  "like": "hospital-director",
+  "second": true
+ },
+ {
+  "id": "job-itadministrator",
+  "persona": "jobitadministrator",
+  "area": "M40",
+  "menu": "JOB-ITADMINISTRATOR",
+  "en": "IT administrator",
+  "fr": "Administrateur informatique",
+  "like": "it-admin",
+  "second": false
+ },
+ {
+  "id": "job-itadministrator-2",
+  "persona": "jobitadministrator2",
+  "area": "M40",
+  "menu": "JOB-ITADMINISTRATOR",
+  "en": "IT administrator, colleague",
+  "fr": "Administrateur informatique, collègue",
+  "like": "it-admin",
+  "second": true
+ },
+ {
+  "id": "job-kitchenstaff",
+  "persona": "jobkitchenstaff",
+  "area": "M26",
+  "menu": "JOB-KITCHENSTAFF",
+  "en": "Kitchen staff",
+  "fr": "Personnel de cuisine",
+  "like": "kitchen-staff",
+  "second": false
+ },
+ {
+  "id": "job-kitchenstaff-2",
+  "persona": "jobkitchenstaff2",
+  "area": "M26",
+  "menu": "JOB-KITCHENSTAFF",
+  "en": "Kitchen staff, colleague",
+  "fr": "Personnel de cuisine, collègue",
+  "like": "kitchen-staff",
+  "second": true
+ },
+ {
+  "id": "job-laboratorymanager",
+  "persona": "joblaboratorymanager",
+  "area": "M11",
+  "menu": "JOB-LABORATORYMANAGER",
+  "en": "Laboratory manager",
+  "fr": "Responsable du laboratoire",
+  "like": "lab-config-maker",
+  "second": false
+ },
+ {
+  "id": "job-laboratorymanager-2",
+  "persona": "joblaboratorymanager2",
+  "area": "M11",
+  "menu": "JOB-LABORATORYMANAGER",
+  "en": "Laboratory manager, colleague",
+  "fr": "Responsable du laboratoire, collègue",
+  "like": "lab-config-maker",
+  "second": true
+ },
+ {
+  "id": "job-laboratoryscientist",
+  "persona": "joblaboratoryscientist",
+  "area": "M11",
+  "menu": "JOB-LABORATORYSCIENTIST",
+  "en": "Laboratory scientist",
+  "fr": "Technicien de laboratoire",
+  "like": "lab-technician",
+  "second": false
+ },
+ {
+  "id": "job-laboratoryscientist-2",
+  "persona": "joblaboratoryscientist2",
+  "area": "M11",
+  "menu": "JOB-LABORATORYSCIENTIST",
+  "en": "Laboratory scientist, colleague",
+  "fr": "Technicien de laboratoire, collègue",
+  "like": "lab-technician",
+  "second": true
+ },
+ {
+  "id": "job-medicaldirector",
+  "persona": "jobmedicaldirector",
+  "area": "M30",
+  "menu": "JOB-MEDICALDIRECTOR",
+  "en": "Medical director",
+  "fr": "Directeur médical",
+  "like": "content-author",
+  "second": false
+ },
+ {
+  "id": "job-medicaldirector-2",
+  "persona": "jobmedicaldirector2",
+  "area": "M30",
+  "menu": "JOB-MEDICALDIRECTOR",
+  "en": "Medical director, colleague",
+  "fr": "Directeur médical, collègue",
+  "like": "content-author",
+  "second": true
+ },
+ {
+  "id": "job-medicalrecordsofficer",
+  "persona": "jobmedicalrecordsofficer",
+  "area": "M01",
+  "menu": "JOB-MEDICALRECORDSOFFICER",
+  "en": "Medical records officer",
+  "fr": "Agent des dossiers médicaux",
+  "like": "identity-verifier",
+  "second": false
+ },
+ {
+  "id": "job-medicalrecordsofficer-2",
+  "persona": "jobmedicalrecordsofficer2",
+  "area": "M01",
+  "menu": "JOB-MEDICALRECORDSOFFICER",
+  "en": "Medical records officer, department head",
+  "fr": "Agent des dossiers médicaux, chef de service",
+  "like": "identity-verifier",
+  "second": true
+ },
+ {
+  "id": "job-mortuaryattendant",
+  "persona": "jobmortuaryattendant",
+  "area": "M27",
+  "menu": "JOB-MORTUARYATTENDANT",
+  "en": "Mortuary attendant",
+  "fr": "Agent de la morgue",
+  "like": "mortuary",
+  "second": false
+ },
+ {
+  "id": "job-mortuaryattendant-2",
+  "persona": "jobmortuaryattendant2",
+  "area": "M27",
+  "menu": "JOB-MORTUARYATTENDANT",
+  "en": "Mortuary attendant, department head",
+  "fr": "Agent de la morgue, chef de service",
+  "like": "mortuary",
+  "second": true
+ },
+ {
+  "id": "job-nurse",
+  "persona": "jobnurse",
+  "area": "M10",
+  "menu": "JOB-NURSE",
+  "en": "Nurse",
+  "fr": "Infirmier ou infirmière",
+  "like": "nurse",
+  "second": false
+ },
+ {
+  "id": "job-nurse-2",
+  "persona": "jobnurse2",
+  "area": "M10",
+  "menu": "JOB-NURSE-2",
+  "en": "Nurse, department head",
+  "fr": "Infirmier ou infirmière, chef de service",
+  "like": "nurse",
+  "second": true
+ },
+ {
+  "id": "job-payrollofficer",
+  "persona": "jobpayrollofficer",
+  "area": "M24",
+  "menu": "JOB-PAYROLLOFFICER",
+  "en": "Payroll officer",
+  "fr": "Agent de la paie",
+  "like": "payroll-officer",
+  "second": false
+ },
+ {
+  "id": "job-payrollofficer-2",
+  "persona": "jobpayrollofficer2",
+  "area": "M24",
+  "menu": "JOB-PAYROLLOFFICER",
+  "en": "Payroll officer, colleague",
+  "fr": "Agent de la paie, collègue",
+  "like": "payroll-officer",
+  "second": true
+ },
+ {
+  "id": "job-pharmacist",
+  "persona": "jobpharmacist",
+  "area": "M13",
+  "menu": "JOB-PHARMACIST",
+  "en": "Pharmacist",
+  "fr": "Pharmacien ou pharmacienne",
+  "like": "pharmacist",
+  "second": false
+ },
+ {
+  "id": "job-pharmacist-2",
+  "persona": "jobpharmacist2",
+  "area": "M13",
+  "menu": "JOB-PHARMACIST-2",
+  "en": "Pharmacist, department head",
+  "fr": "Pharmacien ou pharmacienne, chef de service",
+  "like": "pharmacist",
+  "second": true
+ },
+ {
+  "id": "job-pharmacytechnician",
+  "persona": "jobpharmacytechnician",
+  "area": "M13",
+  "menu": "JOB-PHARMACYTECHNICIAN",
+  "en": "Pharmacy technician",
+  "fr": "Préparateur en pharmacie",
+  "like": "pharmacy-technician",
+  "second": false
+ },
+ {
+  "id": "job-pharmacytechnician-2",
+  "persona": "jobpharmacytechnician2",
+  "area": "M13",
+  "menu": "JOB-PHARMACYTECHNICIAN",
+  "en": "Pharmacy technician, colleague",
+  "fr": "Préparateur en pharmacie, collègue",
+  "like": "pharmacy-technician",
+  "second": true
+ },
+ {
+  "id": "job-privacyandauditofficer",
+  "persona": "jobprivacyandauditofficer",
+  "area": "M32",
+  "menu": "JOB-PRIVACYANDAUDITOFFICER",
+  "en": "Privacy and audit officer",
+  "fr": "Responsable de la confidentialité et de l’audit",
+  "like": "privacy-intake",
+  "second": false
+ },
+ {
+  "id": "job-privacyandauditofficer-2",
+  "persona": "jobprivacyandauditofficer2",
+  "area": "M32",
+  "menu": "JOB-PRIVACYANDAUDITOFFICER",
+  "en": "Privacy and audit officer, colleague",
+  "fr": "Responsable de la confidentialité et de l’audit, collègue",
+  "like": "privacy-intake",
+  "second": true
+ },
+ {
+  "id": "job-procurementofficer",
+  "persona": "jobprocurementofficer",
+  "area": "M21",
+  "menu": "JOB-PROCUREMENTOFFICER",
+  "en": "Procurement officer",
+  "fr": "Agent des achats",
+  "like": "procurement",
+  "second": false
+ },
+ {
+  "id": "job-procurementofficer-2",
+  "persona": "jobprocurementofficer2",
+  "area": "M21",
+  "menu": "JOB-PROCUREMENTOFFICER",
+  "en": "Procurement officer, colleague",
+  "fr": "Agent des achats, collègue",
+  "like": "procurement",
+  "second": true
+ },
+ {
+  "id": "job-radiographer",
+  "persona": "jobradiographer",
+  "area": "M12",
+  "menu": "JOB-RADIOGRAPHER",
+  "en": "Radiographer",
+  "fr": "Manipulateur en radiologie",
+  "like": "radiographer",
+  "second": false
+ },
+ {
+  "id": "job-radiographer-2",
+  "persona": "jobradiographer2",
+  "area": "M12",
+  "menu": "JOB-RADIOGRAPHER",
+  "en": "Radiographer, colleague",
+  "fr": "Manipulateur en radiologie, collègue",
+  "like": "radiographer",
+  "second": true
+ },
+ {
+  "id": "job-radiologist",
+  "persona": "jobradiologist",
+  "area": "M12",
+  "menu": "JOB-RADIOLOGIST",
+  "en": "Radiologist",
+  "fr": "Radiologue",
+  "like": "radiologist",
+  "second": false
+ },
+ {
+  "id": "job-radiologist-2",
+  "persona": "jobradiologist2",
+  "area": "M12",
+  "menu": "JOB-RADIOLOGIST-2",
+  "en": "Radiologist, department head",
+  "fr": "Radiologue, chef de service",
+  "like": "radiologist",
+  "second": true
+ },
+ {
+  "id": "job-receptionist",
+  "persona": "jobreceptionist",
+  "area": "M01",
+  "menu": "JOB-RECEPTIONIST",
+  "en": "Receptionist",
+  "fr": "Réceptionniste",
+  "like": "receptionist",
+  "second": false
+ },
+ {
+  "id": "job-receptionist-2",
+  "persona": "jobreceptionist2",
+  "area": "M01",
+  "menu": "JOB-RECEPTIONIST",
+  "en": "Receptionist, department head",
+  "fr": "Réceptionniste, chef de service",
+  "like": "receptionist",
+  "second": true
+ },
+ {
+  "id": "job-specialistdoctor",
+  "persona": "jobspecialistdoctor",
+  "area": "M17",
+  "menu": "JOB-SPECIALISTDOCTOR",
+  "en": "Specialist doctor",
+  "fr": "Médecin spécialiste",
+  "like": "specialty-clinician",
+  "second": false
+ },
+ {
+  "id": "job-specialistdoctor-2",
+  "persona": "jobspecialistdoctor2",
+  "area": "M17",
+  "menu": "JOB-SPECIALISTDOCTOR-2",
+  "en": "Specialist doctor, department head",
+  "fr": "Médecin spécialiste, chef de service",
+  "like": "specialty-clinician",
+  "second": true
+ },
+ {
+  "id": "job-statistician",
+  "persona": "jobstatistician",
+  "area": "M28",
+  "menu": "JOB-STATISTICIAN",
+  "en": "Statistician",
+  "fr": "Statisticien ou statisticienne",
+  "like": "statistician",
+  "second": false
+ },
+ {
+  "id": "job-statistician-2",
+  "persona": "jobstatistician2",
+  "area": "M28",
+  "menu": "JOB-STATISTICIAN",
+  "en": "Statistician, colleague",
+  "fr": "Statisticien ou statisticienne, collègue",
+  "like": "statistician",
+  "second": true
+ },
+ {
+  "id": "job-storekeeper",
+  "persona": "jobstorekeeper",
+  "area": "M22",
+  "menu": "JOB-STOREKEEPER",
+  "en": "Storekeeper",
+  "fr": "Magasinier",
+  "like": "stores",
+  "second": false
+ },
+ {
+  "id": "job-storekeeper-2",
+  "persona": "jobstorekeeper2",
+  "area": "M22",
+  "menu": "JOB-STOREKEEPER",
+  "en": "Storekeeper, department head",
+  "fr": "Magasinier, chef de service",
+  "like": "stores",
+  "second": true
+ },
+ {
+  "id": "job-surgeon",
+  "persona": "jobsurgeon",
+  "area": "M14",
+  "menu": "JOB-SURGEON",
+  "en": "Surgeon",
+  "fr": "Chirurgien",
+  "like": "surgeon",
+  "second": false
+ },
+ {
+  "id": "job-surgeon-2",
+  "persona": "jobsurgeon2",
+  "area": "M14",
+  "menu": "JOB-SURGEON-2",
+  "en": "Surgeon, department head",
+  "fr": "Chirurgien, chef de service",
+  "like": "surgeon",
+  "second": true
+ },
+ {
+  "id": "job-theatrenurse",
+  "persona": "jobtheatrenurse",
+  "area": "M14",
+  "menu": "JOB-THEATRENURSE",
+  "en": "Theatre nurse",
+  "fr": "Infirmier ou infirmière de bloc opératoire",
+  "like": "theatre-nurse",
+  "second": false
+ },
+ {
+  "id": "job-theatrenurse-2",
+  "persona": "jobtheatrenurse2",
+  "area": "M14",
+  "menu": "JOB-THEATRENURSE",
+  "en": "Theatre nurse, colleague",
+  "fr": "Infirmier ou infirmière de bloc opératoire, collègue",
+  "like": "theatre-nurse",
+  "second": true
+ },
+ {
+  "id": "job-transportofficer",
+  "persona": "jobtransportofficer",
+  "area": "M25",
+  "menu": "JOB-TRANSPORTOFFICER",
+  "en": "Transport officer",
+  "fr": "Responsable du transport",
+  "like": "dispatcher",
+  "second": false
+ },
+ {
+  "id": "job-transportofficer-2",
+  "persona": "jobtransportofficer2",
+  "area": "M25",
+  "menu": "JOB-TRANSPORTOFFICER",
+  "en": "Transport officer, department head",
+  "fr": "Responsable du transport, chef de service",
+  "like": "dispatcher",
+  "second": true
+ },
+ {
+  "id": "job-triagenurse",
+  "persona": "jobtriagenurse",
+  "area": "M03",
+  "menu": "JOB-TRIAGENURSE",
+  "en": "Triage nurse",
+  "fr": "Infirmier ou infirmière de triage",
+  "like": "triage-nurse",
+  "second": false
+ },
+ {
+  "id": "job-triagenurse-2",
+  "persona": "jobtriagenurse2",
+  "area": "M03",
+  "menu": "JOB-TRIAGENURSE",
+  "en": "Triage nurse, colleague",
+  "fr": "Infirmier ou infirmière de triage, collègue",
+  "like": "triage-nurse",
+  "second": true
+ },
+ {
+  "id": "job-wardmanager",
+  "persona": "jobwardmanager",
+  "area": "M04",
+  "menu": "JOB-WARDMANAGER",
+  "en": "Ward manager",
+  "fr": "Responsable de service",
+  "like": "ward-manager",
+  "second": false
+ },
+ {
+  "id": "job-wardmanager-2",
+  "persona": "jobwardmanager2",
+  "area": "M04",
+  "menu": "JOB-WARDMANAGER",
+  "en": "Ward manager, colleague",
+  "fr": "Responsable de service, collègue",
+  "like": "ward-manager",
+  "second": true
+ }
+]
