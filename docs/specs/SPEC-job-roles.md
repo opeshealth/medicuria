@@ -1,11 +1,11 @@
 # Spec: Job roles, assignment and merged dashboards — V1
 
-Status: proposed (awaiting owner approval)
+Status: approved by the owner, 10 December 2026
 Decisions recorded from the owner on 10 December 2026.
 
 ## Objective
 
-Replace the 191 single-step accounts with 38 job roles. A person's **job** decides what they can do. Their **assignment**
+Replace the 191 single-step accounts with 39 job roles. A person's **job** decides what they can do. Their **assignment**
 (facility, department, ward, shift, care team) decides where and to whom. Each job has one home dashboard. Nobody sees a menu
 item, page, panel, count or record they are not allowed to see.
 
@@ -15,16 +15,18 @@ above the existing per-person grants (`medicuria_identity.workforce_grants`).
 ## Owner decisions
 
 1. Job plus assignment is the rule. The tick-box matrix is used only to define a job and to give a named person a dated exception.
-2. The 38 jobs below.
+2. The 39 jobs below.
+6. The clinical lead is two jobs: Medical director and Chief nursing officer.
+7. A ward manager never approves an admission they requested; emergency admission has its own route.
 3. Dashboards merge with the accounts: one home per job.
 4. A dashboard never shows what its viewer has no permission for.
 5. The Hospital director approves a statistics report before it leaves the hospital.
 
-## The 38 jobs
+## The 39 jobs
 
 | Group | Jobs |
 |---|---|
-| Clinical (12) | Doctor; Specialist doctor; Surgeon; Anaesthetist; Nurse; Triage nurse; Theatre nurse; Midwife; Ward manager; Dietitian; Mortuary attendant; Clinical lead |
+| Clinical (13) | Doctor; Specialist doctor; Surgeon; Anaesthetist; Nurse; Triage nurse; Theatre nurse; Midwife; Ward manager; Dietitian; Mortuary attendant; Medical director; Chief nursing officer |
 | Diagnostics and pharmacy (7) | Laboratory scientist; Laboratory manager; Radiographer; Radiologist; Pharmacy technician; Pharmacist; Blood bank scientist |
 | Front desk and money (6) | Receptionist; Cashier; Billing and insurance officer; Finance manager; Medical records officer; Statistician |
 | Support (9) | Procurement officer; Storekeeper; Biomedical and facilities technician; Transport officer; Driver / ambulance crew; Kitchen staff; HR officer; Payroll officer; Gate attendant |
@@ -51,7 +53,7 @@ The patient portal account is not a staff job. Queue displays are devices, not p
 
 ## Dashboards
 
-- One home per job (38). A person with two jobs gets one home holding both sets of work.
+- One home per job (39). A person with two jobs gets one home holding both sets of work.
 - Homes are composed from panels. Each panel declares the permission it needs. A panel whose permission the viewer lacks
   is not rendered and its data is not requested.
 - Merged, not stacked: where two old homes listed the same things, the merged home has one list.
@@ -175,9 +177,9 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 | M28 | `analyticschecker` | M28 analytics checker | Hospital director |
 | M29 | `orgeditor` | M29 hierarchy editor | IT administrator |
 | M29 | `orgreviewer` | M29 hierarchy reviewer | Hospital director |
-| M30 | `contentauthor` | M30 content author | Clinical lead |
-| M30 | `contentclinicalreviewer` | M30 clinical reviewer | Clinical lead |
-| M30 | `contentpolicyreviewer` | M30 policy reviewer | Clinical lead |
+| M30 | `contentauthor` | M30 content author | Medical director |
+| M30 | `contentclinicalreviewer` | M30 clinical reviewer | Medical director |
+| M30 | `contentpolicyreviewer` | M30 policy reviewer | Medical director |
 | M31 | `docauthor` | M31 template author | Medical records officer |
 | M31 | `docapprover` | M31 template approver | Hospital director |
 | M32 | `privacyintake` | M32 privacy intake officer | Privacy and audit officer |
@@ -203,14 +205,14 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 | M38 | `offlineclerk` | M38 offline clerk | IT administrator |
 | M38 | `offlinesupervisor` | M38 transfer supervisor | IT administrator |
 | PROGRAMMES | `programmesmaker` | programmes exchange maker | Statistician |
-| PROGRAMMES | `programmeschecker` | programmes exchange checker | Clinical lead |
+| PROGRAMMES | `programmeschecker` | programmes exchange checker | Medical director |
 | PROGRAMMES | `programmesowner` | programmes feedback owner | Hospital director |
 | PROGRAMMES | `coveragemaker` | coverage desk officer | Statistician |
-| PROGRAMMES | `coveragechecker` | coverage reviewer | Clinical lead |
+| PROGRAMMES | `coveragechecker` | coverage reviewer | Medical director |
 | PROGRAMMES | `financemaker` | hospital finance officer | Finance manager |
 | PROGRAMMES | `financechecker` | hospital finance approver | Finance manager + department head |
 | PROGRAMMES | `surveillancemaker` | disease surveillance officer | Statistician |
-| PROGRAMMES | `surveillancechecker` | disease surveillance reviewer | Clinical lead |
+| PROGRAMMES | `surveillancechecker` | disease surveillance reviewer | Medical director |
 | M38 | `offlinechecker` | M38 contract and transfer checker | IT administrator |
 | M39 | `fleetoperator` | M39 fleet operator | IT administrator |
 | M39 | `fleetapprover` | M39 fleet approver | Hospital director |
@@ -263,7 +265,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 - `tests/job_roles_postgres.test.mjs`: database tests.
 - `apps/web/components/access/`: job matrix, assignment form, exception list (M33 screens).
 - `apps/web/lib/dashboards/panels.mjs`: panel registry with required permissions; `tests/dashboard_panels.test.mjs`.
-- `deploy/synthetic/init/job-roles.catalog`: the 38 jobs for the demo, generated from the mapping above.
+- `deploy/synthetic/init/job-roles.catalog`: the 39 jobs for the demo, generated from the mapping above.
 
 ## Commands
 
@@ -273,7 +275,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 
 ## Success criteria
 
-1. The sign-in page of the demo offers 38 jobs, not 191 accounts.
+1. The sign-in page of the demo offers 39 jobs, not 191 accounts.
 2. For each of the 191 old accounts, the new job holds every permission the old account held, except where this spec says the power moved to the department head tick. Checked by a generated test.
 3. No job holds both halves of a maker-checker pair without the tick, and with the tick the same person still cannot approve their own item. One test per pair.
 4. For every job, every menu entry opens a page that loads, and every page not in the menu refuses with the standard "not available" state. Zero exceptions.
@@ -293,7 +295,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 
 1. Identity database on the demo (also needed for emergency access).
 2. Jobs and assignments in the database, with tests.
-3. Demo accounts regenerated as 38 jobs; the 191 stay available to the automated tests only.
+3. Demo accounts regenerated as 39 jobs; the 191 stay available to the automated tests only.
 4. Admin screens.
 5. Merged homes, one job group at a time, each checked in the browser.
 
@@ -305,5 +307,4 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 
 ## Open questions
 
-1. Should the Clinical lead be one job, or two (medical director, chief nursing officer)?
-2. May a Ward manager approve an admission they requested themselves in an emergency, or never?
+None. In the mapping, accounts shown as Medical director cover clinical content and programme approvals; nursing content approvals go to the Chief nursing officer when jobs are defined.

@@ -1,6 +1,6 @@
 # Spec: Advanced audit log — V1
 
-Status: proposed (awaiting owner approval)
+Status: approved by the owner, 10 December 2026
 Requested by the owner on 10 December 2026: "I need an advanced audit log in the system."
 
 ## Objective
@@ -133,8 +133,8 @@ Each item is opened, explained and closed by the officer with a note; closing it
 - Sending records to an outside security monitoring product.
 - Patient self-service access reports in the portal (the officer prints them in V1).
 
-## Open questions
+## Decisions (owner, 10 December 2026)
 
-1. Retention period: is 10 years acceptable until the hospital's legal adviser confirms?
-2. Should the Hospital director see all records, or only summaries and the "Needs review" list?
-3. Who reviews an alert about the Privacy and audit officer's own activity: the Hospital director?
+1. Retention is 10 years until the hospital's legal adviser confirms.
+2. The Hospital director sees summaries and the "Needs review" list, not every record.
+3. The Hospital director reviews alerts about the Privacy and audit officer's own activity.
