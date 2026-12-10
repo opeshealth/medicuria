@@ -43,7 +43,7 @@ public final class Issuer {
    * A service that exchanges the token of the person it is serving for a token of one other service (RFC 8693), the production design of M13 asking M08. It names the
    * only audience its subject token may carry and the only audience it may ask for. The claims of the new token still come from the persona file.
    */
-  private record ExchangeClient(String id, String secret, String subjectAudience, String targetAudience) {}
+  private record ExchangeClient(String id, String secret, String subjectAudience, List<String> targetAudiences) {}
   /** role: the demo sign-in card the visitor chose (presentation only: it picks the menu, never a permission), or null. */
   private record Grant(Persona p, String challenge, String redirect, String client, String role) {}
   /** A public native client: no secret, one exact redirect, and only the listed service audiences. */
@@ -334,7 +334,7 @@ public final class Issuer {
       Persona who = servicePersona(f.get("subject_token"), service.subjectAudience);
       if (who == null) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
       String target = f.get("audience");
-      if (!service.targetAudience.equals(target) || !who.entitlements.containsKey(target)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+      if (target == null || !service.targetAudiences.contains(target) || !who.entitlements.containsKey(target)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
       json(x, 200, "{\"access_token\":" + q(mint(who, target)) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
       return;
     }
@@ -414,11 +414,11 @@ public final class Issuer {
       if (c.length == 3) mc.put(c[0], new MobileClient(c[0], c[1], List.of(c[2].split(","))));
     }
     mobileClients = Map.copyOf(mc);
-    // Optional: id|secret|subject audience|target audience. Absent on a stack that never exchanged service to service.
+    // Optional: id|secret|subject audience|target audiences (comma-separated). Absent on a stack that never exchanged service to service.
     Map<String, ExchangeClient> ex = new LinkedHashMap<>();
     if (Files.exists(Path.of(dir + "exchange_clients"))) for (String line : Files.readAllLines(Path.of(dir + "exchange_clients"), StandardCharsets.UTF_8)) {
       String[] c = line.split("\\|", -1);
-      if (c.length == 4 && !c[0].isBlank()) ex.put(c[0], new ExchangeClient(c[0], c[1], c[2], c[3]));
+      if (c.length == 4 && !c[0].isBlank()) ex.put(c[0], new ExchangeClient(c[0], c[1], c[2], List.of(c[3].split(","))));
     }
     exchangeClients = Map.copyOf(ex);
     key = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(Path.of(dir + "signing.pk8"))));
