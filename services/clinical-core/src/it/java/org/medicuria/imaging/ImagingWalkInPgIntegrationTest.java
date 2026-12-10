@@ -1,0 +1,61 @@
+package org.medicuria.imaging;
+
+import java.util.*;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.medicuria.security.TrustedAccessContext;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.medicuria.imaging.ImagingPgSupport.*;
+
+/** Order-flow setting (V498): a cleared imaging request reaches the radiographer and is performed without an appointment unless the hospital turned that off. Synthetic data only. */
+final class ImagingWalkInPgIntegrationTest {
+ private final ImagingPgSupport s=new ImagingPgSupport();
+ private TrustedAccessContext rq(){return s.who(s.requester,REQUESTER);}
+ private TrustedAccessContext rg(){return s.who(s.radiographer,RADIOGRAPHER);}
+ private UUID create(UUID patient,String screening){return s.svc(rq()).createRequest(rq(),UUID.randomUUID(),request(patient,"CT",screening),s.now).id();}
+ private void setting(long version,boolean walkIn)throws Exception{
+  try(var c=admin()){s.exec(c,"INSERT INTO clinical_order_flow_settings(tenant_id,facility_id,version,command_id,lab_auto_accept,imaging_walk_in,reason_code,changed_by,changed_at) VALUES(?,?,?,gen_random_uuid(),true,?,'HOSPITAL_CHOICE',gen_random_uuid(),now())",s.tenant,s.fac,version,walkIn);}
+ }
+ private boolean listed(UUID req){return s.svc(rg()).list(rg(),"acquisition").stream().anyMatch(r->req.toString().equals(String.valueOf(r.get("requestId"))));}
+
+ @Test void aClearedRequestReachesTheRadiographerAndIsPerformedWithoutAnAppointment()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));
+  s.fixtures();s.activate("SCREENING_PROTOCOL","CT");
+  UUID p=s.patient();
+  // The fixture starts with walk-in off: the request is not on the acquisition list and cannot be performed unbooked.
+  UUID booked=create(p,"CLEARED");
+  assertFalse(listed(booked));
+  refused("illegal_state",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),booked,acquisition("CT","1.2.3.1",s.now),1,s.now));
+
+  // The hospital allows walk-in (the product default when no setting was ever saved).
+  setting(2,true);
+  UUID req=create(p,"CLEARED");
+  assertTrue(listed(req));assertTrue(listed(booked));
+  UUID cmd=UUID.randomUUID();
+  assertFalse(s.svc(rg()).acquire(rg(),cmd,req,acquisition("CT","1.2.3.2",s.now),1,s.now).replayed());
+  assertTrue(s.svc(rg()).acquire(rg(),cmd,req,acquisition("CT","1.2.3.2",s.now),1,s.now).replayed());
+  assertEquals("ACQUIRED",s.str("SELECT lifecycle_state FROM imaging_requests WHERE request_id=?",req));
+  assertEquals(1L,s.count("SELECT count(*) FROM imaging_acquisitions WHERE request_id=?",req));
+  assertEquals(0L,s.count("SELECT count(*) FROM imaging_bookings WHERE request_id=?",req));
+  assertEquals("WALK_IN",s.str("SELECT detail->>'appointmentCheck' FROM imaging_events WHERE request_id=? AND event_type='ACQUIRED'",req));
+  assertFalse(listed(req));
+
+  // Screening is not a setting: a request referred for review is neither listed nor performed until an independent reviewer approves it.
+  UUID pending=create(p,"REFERRED_TO_REVIEWER");
+  assertFalse(listed(pending));
+  refused("screening_pending",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),pending,acquisition("CT","1.2.3.3",s.now),1,s.now));
+  // The database holds the same line whatever the application does.
+  try(var c=admin()){
+   assertThrows(java.sql.SQLException.class,()->s.exec(c,"UPDATE imaging_requests SET lifecycle_state='ACQUIRED',version=version+1 WHERE request_id=?",pending));
+   // No acquisition record: still refused for a cleared request.
+   assertThrows(java.sql.SQLException.class,()->s.exec(c,"UPDATE imaging_requests SET lifecycle_state='ACQUIRED',version=version+1 WHERE request_id=?",booked));
+  }
+  // The requester holds no acquisition right.
+  assertThrows(RuntimeException.class,()->s.svc(rq()).acquire(rq(),UUID.randomUUID(),booked,acquisition("CT","1.2.3.4",s.now),1,s.now));
+
+  // Off again: the unbooked request leaves the list and is refused.
+  setting(3,false);
+  assertFalse(listed(booked));
+  refused("illegal_state",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),booked,acquisition("CT","1.2.3.5",s.now),1,s.now));
+ }
+}

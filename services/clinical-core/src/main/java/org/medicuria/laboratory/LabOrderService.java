@@ -75,6 +75,9 @@ public final class LabOrderService {
     exec(c, "INSERT INTO lab_order_items (tenant_id,facility_id,item_id,order_id,test_code,test_config_id) VALUES (?,?,?,?,?,?)", a.tenantId(), a.facilityId(), UUID.randomUUID(), id, e.getKey(), e.getValue());
    k.outbox(c, a, "lab_order", id, 1, "lab.order.requested", command, Map.of("orderId", id.toString(), "patientId", o.patientId().toString()));
    k.audit(c, a, ref, command, "lab.order.request", "lab_order", id, id, d);
+   // Order-flow setting (V498, on unless the hospital turned it off): the order is accepted as it is placed, so its specimens are ready
+   // to collect without a separate Accept click in the laboratory. Collection, label read-back and second-person receipt are unchanged.
+   if (org.medicuria.orderflow.OrderFlowSettings.current(c).labAutoAccept()) acceptRequested(c, a, command, id, 1, o.patientId(), now);
    return new Result(id, false);
   });
  }
@@ -100,19 +103,24 @@ public final class LabOrderService {
    if (!"REQUESTED".equals(o[0])) throw new Refused("order_state");
    expectVersion(expectedVersion, o[1]);
    k.checkPatient(c, a, (UUID) o[2]);
-   List<String> types = query(c, "SELECT DISTINCT cv.specimen_type_code FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id WHERE i.order_id = ? ORDER BY 1", r -> r.getString(1), orderId);
-   if (types.isEmpty()) throw new Refused("order_state");
-   for (String type : types) {
-    UUID sid = UUID.randomUUID();
-    exec(c, "INSERT INTO lab_specimens (tenant_id,facility_id,specimen_id,order_id,patient_id,accession_no,specimen_type_code,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,'AWAITING_COLLECTION',?,?)",
-     a.tenantId(), a.facilityId(), sid, orderId, o[2], newAccession(c), type, a.actorId(), now);
-    k.outbox(c, a, "lab_specimen", sid, 1, "lab.specimen.created", command, Map.of("specimenId", sid.toString(), "orderId", orderId.toString()));
-   }
-   if (exec(c, "UPDATE lab_orders SET status='ACCEPTED', version=version+1, accepted_by=?, accepted_at=? WHERE order_id=? AND status='REQUESTED'", a.actorId(), now, orderId) != 1) throw new Refused("order_state");
-   k.outbox(c, a, "lab_order", orderId, ((Integer) o[1]) + 1, "lab.order.accepted", command, Map.of("orderId", orderId.toString()));
+   acceptRequested(c, a, command, orderId, (Integer) o[1], (UUID) o[2], now);
    k.audit(c, a, ref, command, "lab.order.accept", "lab_order", orderId, orderId, d);
    return new Result(orderId, false);
   });
+ }
+
+ /** REQUESTED -> ACCEPTED with one specimen per distinct specimen type; shared by the laboratory's Accept and by acceptance on ordering. */
+ private void acceptRequested(Connection c, TrustedAccessContext a, UUID command, UUID orderId, int version, UUID patient, Instant now) throws SQLException {
+  List<String> types = query(c, "SELECT DISTINCT cv.specimen_type_code FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id WHERE i.order_id = ? ORDER BY 1", r -> r.getString(1), orderId);
+  if (types.isEmpty()) throw new Refused("order_state");
+  for (String type : types) {
+   UUID sid = UUID.randomUUID();
+   exec(c, "INSERT INTO lab_specimens (tenant_id,facility_id,specimen_id,order_id,patient_id,accession_no,specimen_type_code,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,'AWAITING_COLLECTION',?,?)",
+    a.tenantId(), a.facilityId(), sid, orderId, patient, newAccession(c), type, a.actorId(), now);
+   k.outbox(c, a, "lab_specimen", sid, 1, "lab.specimen.created", command, Map.of("specimenId", sid.toString(), "orderId", orderId.toString()));
+  }
+  if (exec(c, "UPDATE lab_orders SET status='ACCEPTED', version=version+1, accepted_by=?, accepted_at=? WHERE order_id=? AND status='REQUESTED'", a.actorId(), now, orderId) != 1) throw new Refused("order_state");
+  k.outbox(c, a, "lab_order", orderId, (version) + 1, "lab.order.accepted", command, Map.of("orderId", orderId.toString()));
  }
 
  public Result cancel(TrustedAccessContext a, UUID command, UUID orderId, String reasonCode, Instant now) { return cancel(a, command, orderId, reasonCode, null, now); }

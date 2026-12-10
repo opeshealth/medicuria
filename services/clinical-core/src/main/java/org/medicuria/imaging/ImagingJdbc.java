@@ -377,20 +377,23 @@ public final class ImagingJdbc {
    Req r=lockRequest(c,requestId);
    if(seen(c,a,command,"ACQUIRED",requestId)!=null)return new Result(requestId,true);
    liveRequest(r);versionMatches(r,expectedVersion);
-   if(!"SCHEDULED".equals(r.lifecycle()))throw new ImagingRefusal("illegal_state");
+   // Walk-in (order-flow setting, V498; on unless the hospital turned it off): a request whose screening is cleared is performed without an appointment.
+   boolean walkIn="REQUESTED".equals(r.lifecycle())&&Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening())&&org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn();
+   if(!walkIn&&"REQUESTED".equals(r.lifecycle())&&!Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening()))throw new ImagingRefusal(r.screening().equals("REVIEW_DECLINED")?"screening_declined":"screening_pending");
+   if(!walkIn&&!"SCHEDULED".equals(r.lifecycle()))throw new ImagingRefusal("illegal_state");
    checkPatient(c,r.patientId());
    // A request that needs contrast must say whether it was given: an unanswered contrast question is refused, not stored as "no".
    var contrastRequired=one(c,"SELECT contrast_required FROM imaging_requests WHERE request_id=?",requestId);
    if(contrastRequired!=null&&Boolean.TRUE.equals(contrastRequired.get("contrastRequired"))&&in.contrastGiven()==null)throw new ImagingRefusal("contrast_answer_required");
    String study=in.studyInstanceUid()==null?studyUidFor(requestId):in.studyInstanceUid(),modality=in.modalityCode()==null?r.modality():in.modalityCode();
-   String appointmentCheck=recheckAppointment(c,a,requestId,r.patientId());
+   String appointmentCheck=walkIn?"WALK_IN":recheckAppointment(c,a,requestId,r.patientId());
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO imaging_acquisitions (tenant_id,facility_id,acquisition_id,command_id,request_id,performed_by,outcome,modality_code,study_instance_uid,number_of_series,number_of_instances,identity_confirmed,performed_at,recorded_at,authorization_ref,"
     +"contrast_given,contrast_agent,contrast_volume_ml,ctdi_vol_mgy,dlp_mgy_cm,dap_gy_cm2,fluoro_seconds) VALUES (?,?,?,?,?,?,?,?,?,?,?,true,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,requestId,a.actorId(),in.outcome(),modality,study,in.seriesCount(),in.instanceCount(),in.performedAt(),now,ref,
     in.contrastGiven(),in.contrastAgent()==null?null:in.contrastAgent().strip(),in.contrastVolumeMl(),in.ctdiVolMgy(),in.dlpMgyCm(),in.dapGyCm2(),in.fluoroSeconds());
    int v=touch(c,a,requestId,r,"ACQUIRED",now);
-   want(c,a,requestId,"ABSENT",now);
+   if(!walkIn)want(c,a,requestId,"ABSENT",now); // a walk-in was never on the scanner worklist
    event(c,a,ref,requestId,command,"ACQUIRED",now,m("acquisitionId",id.toString(),"outcome",in.outcome(),"studyInstanceUid",study,"appointmentCheck",appointmentCheck));
    outbox(c,a,ref,requestId,v,"imaging.acquired",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"studyInstanceUid",study,"outcome",in.outcome()));
    return new Result(id,false);
@@ -720,7 +723,9 @@ public final class ImagingJdbc {
    case "screening"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE screening_state='PENDING_REVIEW' AND cancelled_at IS NULL ORDER BY created_at,request_id LIMIT 200");
    case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
    // Each examination carries the study reference sent on the scanner worklist, so the acquisition form shows it instead of asking for it.
-   case "acquisition"->withStudyUid(rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='SCHEDULED' ORDER BY created_at,request_id LIMIT 200"));
+   // With walk-in allowed (V498) the radiographer also sees requests that are cleared and not yet booked.
+   case "acquisition"->withStudyUid(rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
+    org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn()));
    default->rows(c,"SELECT v.version_id,v.request_id,r.accession_number,r.patient_id,r.procedure_display,v.version_no,v.kind,v.author_id,v.submitted_at,v.critical_finding,v.row_version FROM imaging_report_versions v JOIN imaging_requests r ON r.tenant_id=v.tenant_id AND r.facility_id=v.facility_id AND r.request_id=v.request_id WHERE v.status='SUBMITTED' ORDER BY v.submitted_at,v.version_id LIMIT 200");
   });
  }

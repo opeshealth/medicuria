@@ -32,6 +32,8 @@ final class LabFixture {
    exec(c, "INSERT INTO hospital_tenants(tenant_id,cell_id,tenant_status) VALUES(?,?,'ACTIVE')", tenant, cell);
    exec(c, "INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')", tenant, cell, fac, "LB1-" + fac);
    exec(c, "INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')", tenant, cell, fac2, "LB2-" + fac2);
+   // These suites exercise the laboratory's own Accept step: order-flow settings (V498) off. LabOrderFlowPgIntegrationTest covers the default.
+   for (UUID f : List.of(fac, fac2)) exec(c, "INSERT INTO clinical_order_flow_settings(tenant_id,facility_id,version,command_id,lab_auto_accept,imaging_walk_in,reason_code,changed_by,changed_at) VALUES(?,?,1,gen_random_uuid(),false,false,'TEST_MANUAL_PATH',gen_random_uuid(),now())", tenant, f);
   }
  }
  static void exec(Connection c, String sql, Object... a) throws SQLException {

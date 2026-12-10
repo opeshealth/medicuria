@@ -44,9 +44,10 @@ async function laboratory() {
 }
 
 // ---- M12 imaging
+const canon = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
 const imagingItems = [
-  ["SCREENING_PROTOCOL", "screening-protocols", "DX", {title: "SYNTHETIC X-ray screening", question1: "SYNTHETIC: Could the patient be pregnant?", source: SOURCE}],
-  ["SCREENING_PROTOCOL", "screening-protocols", "US", {title: "SYNTHETIC Ultrasound screening", question1: "SYNTHETIC: Preparation instructions followed?", source: SOURCE}],
+  ["SCREENING_PROTOCOL", "screening-protocols", "DX", {title: "SYNTHETIC X-ray screening", source: SOURCE, questions: [{code: "PREGNANCY", en: "SYNTHETIC: Could the patient be pregnant?", fr: "SYNTHÉTIQUE : la patiente pourrait-elle être enceinte ?"}]}],
+  ["SCREENING_PROTOCOL", "screening-protocols", "US", {title: "SYNTHETIC Ultrasound screening", source: SOURCE, questions: [{code: "PREPARATION", en: "SYNTHETIC: Preparation instructions followed?", fr: "SYNTHÉTIQUE : consignes de préparation suivies ?"}]}],
   ["REPORT_TEMPLATE", "report-templates", "DX", {title: "SYNTHETIC X-ray report", sections: "Findings, Impression, Comparison", source: SOURCE}],
   ["REPORT_TEMPLATE", "report-templates", "US", {title: "SYNTHETIC Ultrasound report", sections: "Findings, Impression, Comparison", source: SOURCE}],
   ["CRITICAL_FINDING_DEFINITION", "critical-finding-definitions", "SYNTHETIC-PNEUMOTHORAX", {title: "SYNTHETIC Pneumothorax", source: SOURCE}],
@@ -56,7 +57,8 @@ async function imaging() {
   for (const [kind, route, key, content] of imagingItems) {
     await step(`imaging ${kind} ${key}`, async () => {
       const same = must(await maker.get("/api/imaging/proxy/config/" + route), "list").items.filter(x => x.configKey === key);
-      if (same.some(x => x.status === "ACTIVE")) return "already in force";
+      // A changed content is a new version (the questions of a screening protocol were once stored as loose keys, which made the title a question).
+      if (same.some(x => x.status === "ACTIVE" && canon(x.content) === canon(content))) return "already in force";
       let id = same.find(x => x.status === "DRAFT")?.configId;
       if (!id) id = must(await maker.post("/api/imaging/proxy/config", {commandId: randomUUID(), kind, key, content}), "draft").configId;
       must(await checker.post(`/api/imaging/proxy/config/${id}/approve`, {}), "approve");

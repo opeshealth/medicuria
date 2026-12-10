@@ -46,7 +46,8 @@ for (const [target, tests, priority, values] of PLAN) {
   const made = await step("REQUESTED", doctor, "orders", {patientId: v.patient, encounterId: v.encounter, priority, tests, indication: "SYNTHETIC demo request"});
   const id = made?.id;
   const read = async () => (await tech.get(lab + "orders/" + id)).data;
-  if (id && at >= 1) await step("ACCEPTED", tech, `orders/${id}/accept`, {});
+  // With the order-flow setting on (the default) the order is already accepted when it is placed.
+  if (id && at >= 1 && (await read())?.status === "REQUESTED") await step("ACCEPTED", tech, `orders/${id}/accept`, {});
   let specimens = id && at >= 2 ? (await read()).specimens ?? [] : [];
   if (at >= 2) for (const s of specimens) await step("COLLECTED", tech, `specimens/${s.specimenId}/collect`, {identifiersVerified: ["NAME", "BIRTH_DATE"], labelReadback: s.accessionNo, containerCode: "SYNTH-TUBE", collectedAt: new Date().toISOString()});
   if (at >= 3) for (const s of specimens) await step("RECEIVED", tech, `specimens/${s.specimenId}/receive`, {labelReadback: s.accessionNo, conditionAcceptable: true});
