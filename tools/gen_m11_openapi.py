@@ -58,6 +58,8 @@ META = {
     ("GET", "/critical/open"): ("listOpenCriticalNotifications", "Open and escalated critical-result notifications", "lab:read", []),
     ("POST", "/critical/{id}/attempts"): ("recordCriticalAttempt", "Append a manual communication attempt", "lab:critical_ack", ["lab.critical.attempted"]),
     ("POST", "/critical/{id}/acknowledge"): ("acknowledgeCriticalResult", "Clinical acknowledgement with read-back (recipient, or any holder once escalated)", "lab:critical_ack", ["lab.critical.acknowledged"]),
+    ("GET", "/order-flow-settings"): ("getOrderFlowSettings", "Hospital order-flow settings in force: laboratory auto-accept and imaging walk-in (V498)", "clinical:order_flow_settings", []),
+    ("POST", "/order-flow-settings"): ("changeOrderFlowSettings", "Store a new version of the order-flow settings; applies to the next order", "clinical:order_flow_settings", []),
     ("GET", "/critical/sweep/last"): ("getLastCriticalSweep", "When the critical-result escalation sweep last ran in this facility (read-only)", "lab:read", []),
     ("POST", "/critical/sweep"): ("sweepCriticalEscalations", "Record the escalation (outbox event) of notifications whose configured timer has elapsed; they stay OPEN and unacknowledged (no timer = never)", "lab:critical_sweep", ["lab.critical.escalated"]),
     ("POST", "/orders/{id}/report"): ("releaseLabReport", "Release the first report of a fully verified order (FHIR DiagnosticReport shape); M31 lineage by reference", "lab:release", ["lab.report.released"]),

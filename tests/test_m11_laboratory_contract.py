@@ -37,7 +37,7 @@ class Parity(unittest.TestCase):
         got = {(m.upper(), p.replace("/api/v1/clinical/lab", "")) for p, m, _ in ops()}
         want = {(m, gen.final_template(p)) for m, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 46)
+        self.assertEqual(len(got), 48)
 
     def test_every_request_member_is_a_closed_json_member_read_by_the_handler(self):
         for path, method, op in ops():
@@ -72,10 +72,13 @@ class Parity(unittest.TestCase):
 
     def test_capabilities_in_the_contract_are_exactly_the_ones_the_services_demand(self):
         used = set(re.findall(r'guard\(a, "(lab:[a-z_]+)"\)', ALL_JAVA))
+        # The hospital order-flow settings (V498) are served by this handler under their own, non-laboratory capability.
+        if "guard(x.a(), org.medicuria.orderflow.OrderFlowSettings.CHANGE)" in ALL_JAVA:
+            used.add("clinical:order_flow_settings")
         declared = {op["x-required-capability"] for _, _, op in ops()}
         self.assertEqual(used, declared)
         for _, _, op in ops():
-            self.assertRegex(op["x-required-capability"], r"^lab:[a-z_]+$")
+            self.assertRegex(op["x-required-capability"], r"^(lab:[a-z_]+|clinical:order_flow_settings)$")
 
     def test_declared_outbox_events_are_emitted_by_the_services_and_allowed_by_the_runtime_policy(self):
         # R483 adds the patient-call event (lab.patient.called) in its own outbox policy beside the R093 list.
