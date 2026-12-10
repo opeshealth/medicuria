@@ -10,6 +10,7 @@ import { AppText, Button, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { space } from '../../../src/theme';
 import { Duty, getMyShifts, setDuty, Shift } from '../../../src/g9/api';
+import { FEATURE_READY } from '../../../src/medicuria/features';
 import { keepsDay, ShiftFilterBar, type ShiftFilter } from '../../../src/g9/shiftFilter';
 import { useT } from '../../../src/i18n/g9';
 import { useT as useTT } from '../../../src/i18n/timetable';
@@ -179,7 +180,8 @@ export default function ShiftDetail() {
           <Card title={t.duty}>
             <AppText weight="semibold">{duty.on_duty ? t.onDuty : tt.notOnDuty}</AppText>
             {duty.clocked_in_at && duty.on_duty ? <AppText variant="secondary" color={palette.slate}>{t.clockedAt(hm(duty.clocked_in_at))}</AppText> : null}
-            <Pressable
+            {/* Clock in/out hidden: setDuty ends in notYet() (attendance is recorded at the gate). */}
+            {FEATURE_READY.dutyToggle ? <Pressable
               accessibilityRole="button"
               accessibilityLabel={duty.on_duty ? t.clockOut : t.clockIn}
               accessibilityState={{ disabled: busy, busy }}
@@ -188,7 +190,7 @@ export default function ShiftDetail() {
               style={({ pressed }) => [styles.clock, { backgroundColor: highContrast ? '#000000' : pressed ? palette.imperial : palette.techBlue, borderWidth: highContrast ? 2 : 0, borderColor: '#FFFFFF', opacity: busy ? 0.7 : 1 }]}
             >
               {busy ? <ActivityIndicator color="#FFFFFF" /> : <AppText weight="bold" color="#FFFFFF">{duty.on_duty ? t.clockOut : t.clockIn}</AppText>}
-            </Pressable>
+            </Pressable> : null}
           </Card>
         ) : null}
 

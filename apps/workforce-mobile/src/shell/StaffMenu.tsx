@@ -6,7 +6,8 @@ import { AppText, Button, Icon, type IconName } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
 import { useT } from '../i18n/g1';
-import { staffMenu } from './routes';
+import { roleItems, staffMenu } from './routes';
+import { usePermissions } from '../medicuria/permissions';
 import { signOut, useSession } from './session';
 import { setLocked } from './IdleLock';
 
@@ -15,7 +16,6 @@ import { setLocked } from './IdleLock';
  * then Shift and notifications beside it (both one tap away from any console).
  */
 /** Sidebar icon per menu key (DrawerMenu design: iconed rows, grouped). */
-const COMMON_COUNT = 8; // verify-id, alerts, shifts, attendance, offline, registration, about, profile
 const MENU_ICONS: Record<string, IconName> = {
   queue: 'stethoscope', antenatal: 'heart', wards: 'bed', 'ward-patients': 'users',
   triage: 'pulse', 'walk-in': 'plus', rooms: 'grid', lab: 'flask', imaging: 'scan', echo: 'scan',
@@ -33,7 +33,10 @@ export function StaffMenuButton() {
   const { palette, language, haptic, speak, highContrast, mood } = useA11y();
   const { width } = useWindowDimensions();
   const t = useT();
-  const items = staffMenu(role);
+  const permissions = usePermissions();
+  const items = staffMenu(role, permissions);
+  // Role group = the role items the person may open; everything after them is the general group.
+  const roleCount = roleItems(role, permissions).length;
 
   // White on the midnight-blue header, blue on the daylight-white header.
   const shiftLabel = language === 'fr' ? 'Garde' : 'Shift';
@@ -89,7 +92,7 @@ export function StaffMenuButton() {
             <ScrollView contentContainerStyle={{ padding: space(4), gap: space(2) }}>
               <AppText variant="title">{t.menuTitle}</AppText>
               {name ? <AppText variant="secondary">{name}</AppText> : null}
-              {[{ title: t.menuRole, list: items.slice(0, Math.max(0, items.length - COMMON_COUNT)) }, { title: t.menuGeneral, list: items.slice(Math.max(0, items.length - COMMON_COUNT)) }].map((group) => group.list.length ? (
+              {[{ title: t.menuRole, list: items.slice(0, roleCount) }, { title: t.menuGeneral, list: items.slice(roleCount) }].map((group) => group.list.length ? (
                 <View key={group.title} style={{ gap: space(1.5) }}>
                   <AppText variant="caption" weight="bold" style={{ letterSpacing: 1, textTransform: 'uppercase', marginTop: space(1) }}>{group.title}</AppText>
                   {group.list.map((it) => {

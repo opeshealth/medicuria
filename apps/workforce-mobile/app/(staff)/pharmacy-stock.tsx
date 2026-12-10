@@ -7,6 +7,7 @@ import { minTarget, space } from '../../src/theme';
 import { useT } from '../../src/i18n/g6';
 import { lowStock, nearExpiry, searchStock, type ExpiryBatch, type FormularyItem } from '../../src/g6/api';
 import { createFormularyItem, updateFormularyItem } from '../../src/g8/adminApi';
+import { FEATURE_READY } from '../../src/medicuria/features';
 import { useSession } from '../../src/shell';
 import { ApiError } from '../../src/api/client';
 import { mmYYYY, mono, num, Pill, Seal } from '../../src/g6/ui';
@@ -51,7 +52,8 @@ export default function PharmacyStock() {
   const { palette, textScale, language } = useA11y();
   const s = ES[language === 'fr' ? 'fr' : 'en'];
   const session = useSession();
-  const canManage = session.role === 'pharmacist' || session.role === 'admin';
+  // Add/Edit medicine end in notYet() (g8 adminApi formulary editing): hidden until FEATURE_READY.formularyEdit is on.
+  const canManage = FEATURE_READY.formularyEdit && (session.role === 'pharmacist' || session.role === 'admin');
   const [all, setAll] = useState<FormularyItem[]>([]);
   const [low, setLow] = useState<FormularyItem[]>([]);
   const [expiry, setExpiry] = useState<ExpiryBatch[]>([]);

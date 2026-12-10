@@ -5,6 +5,7 @@ import { AppText, Icon, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { Duty, getMyShifts, setDuty, Shift } from '../../src/g9/api';
+import { FEATURE_READY } from '../../src/medicuria/features';
 import { keepsDay, keepsShift, ShiftFilterBar, type ShiftFilter } from '../../src/g9/shiftFilter';
 import { useT } from '../../src/i18n/g9';
 import { useT as useTT } from '../../src/i18n/timetable';
@@ -137,7 +138,8 @@ export default function Shifts() {
           <AppText variant="secondary" weight="semibold" color={hc ? '#FFFFFF' : palette.iceCyan} accessibilityLiveRegion="polite">{pillText}</AppText>
         </View>
       </View>
-      {duty ? (
+      {/* Clock in/out hidden: setDuty ends in notYet() (attendance is recorded at the gate). */}
+      {duty && FEATURE_READY.dutyToggle ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={duty.on_duty ? t.clockOut : t.clockIn}

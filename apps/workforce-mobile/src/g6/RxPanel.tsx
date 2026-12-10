@@ -8,6 +8,7 @@ import { useT } from '../i18n/g6';
 import { useAnnounce } from './LabOrderPanel';
 import { dispense, errorMessage, getPrescription, searchStock, type Batch, type FormularyItem, type Prescription } from './api';
 import { hhmm, Icon, ICONS, mmYYYY, mono, num, Pill, StepButton } from './ui';
+import { FEATURE_READY } from '../medicuria/features';
 
 const usable = (b: Batch) => !b.expired && b.quantity > 0;
 
@@ -196,7 +197,8 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
             style={[styles.textarea, { borderColor: palette.silverMist, backgroundColor: palette.white, color: palette.nightNavy, fontSize: type.secondary * textScale }]} />
           {error ? <AppText accessibilityRole="alert" color={palette.danger}>{t.error}: {error}</AppText> : null}
           <View style={styles.actions}>
-            <Button label={t.dispense} onPress={submit} loading={busy} disabled={busy} style={styles.big} />
+            {/* dispense() ends in notYet(): hidden until FEATURE_READY.pharmacyDispense is on. */}
+            {FEATURE_READY.pharmacyDispense ? <Button label={t.dispense} onPress={submit} loading={busy} disabled={busy} style={styles.big} /> : null}
           </View>
         </>
       ) : error ? <AppText accessibilityRole="alert" color={palette.danger}>{t.error}: {error}</AppText> : null}

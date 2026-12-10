@@ -13,7 +13,8 @@ import { Button, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { useT, type G8Strings } from '../../src/i18n/g8';
 import { ICON, Icon, T, useConsole } from '../../src/g8/console';
-import { getWards, type Ward } from '../../src/g8/api';
+import { getWardBoard, type BoardWard as Ward } from '../../src/ward/board';
+import { FEATURE_READY } from '../../src/medicuria/features';
 import { addBed, createWard, deleteBed, setBedStatus } from '../../src/g8/adminApi';
 import { useSession } from '../../src/shell';
 import { ApiError } from '../../src/api/client';
@@ -57,14 +58,15 @@ export default function Wards() {
   const [wardForm, setWardForm] = useState(false);
   const [wardName, setWardName] = useState('');
   const [wardBeds, setWardBeds] = useState('4');
-  const [bedFormWard, setBedFormWard] = useState<{ id: number; name: string } | null>(null);
+  const [bedFormWard, setBedFormWard] = useState<{ id: string; name: string } | null>(null);
   const [bedLabel, setBedLabel] = useState('');
 
-  const isAdmin = session.role === 'admin';
-  const canHousekeep = ['nurse', 'ward_nurse', 'doctor', 'pediatrician', 'obstetrician', 'admin'].includes(session.role ?? '');
+  // Ward/bed set-up and bed status changes end in notYet() (g8 adminApi): hidden until FEATURE_READY turns them on.
+  const isAdmin = session.role === 'admin' && FEATURE_READY.wardSetup;
+  const canHousekeep = FEATURE_READY.bedHousekeeping && ['nurse', 'ward_nurse', 'doctor', 'pediatrician', 'obstetrician', 'admin'].includes(session.role ?? '');
 
   const load = useCallback(async () => {
-    try { setWards(await getWards()); setError(null); } catch { setError(t.loadError); }
+    try { setWards(await getWardBoard()); setError(null); } catch { setError(t.loadError); }
   }, [t.loadError]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -150,9 +152,9 @@ export default function Wards() {
                       const order: Array<'free' | 'cleaning' | 'out_of_service'> = ['free', 'cleaning', 'out_of_service'];
                       const idx = order.indexOf(b.status as 'free' | 'cleaning' | 'out_of_service');
                       const next = order[(idx + 1) % order.length];
-                      void run(async () => { await setBedStatus(b.id, next); return `${t.dr.bedCard} ${b.label}: ${stateWord(next, t)}`; });
+                      void run(async () => { await setBedStatus(Number(b.id), next); /* adminApi still takes legacy numeric ids: change when bedHousekeeping is wired */ return `${t.dr.bedCard} ${b.label}: ${stateWord(next, t)}`; });
                     }}
-                    onLongPress={isAdmin ? () => { void run(async () => { const r = await deleteBed(b.id); return r.note ?? `${t.dr.bedCard} ${b.label}: ${t.bedRemoved}`; }); } : undefined}
+                    onLongPress={isAdmin ? () => { void run(async () => { const r = await deleteBed(Number(b.id)); return r.note ?? `${t.dr.bedCard} ${b.label}: ${t.bedRemoved}`; }); } : undefined}
                     style={[styles.bed, { flexBasis: tablet ? '18%' : '46%', flexGrow: 1, maxWidth: cell > 0 ? undefined : '100%', backgroundColor: c.panel, borderColor: tn.border, borderStyle: b.status === 'out_of_service' ? 'dashed' : 'solid' }]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <T size={13} weight="bold" color={c.muted}>{t.dr.bedCard} {b.label}</T>
@@ -191,7 +193,7 @@ export default function Wards() {
         <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: 60, paddingHorizontal: 20, gap: space(3) }}>
           <T size={26} weight="bold" accessibilityRole="header" color={c.text}>{t.addBed} · {bedFormWard?.name}</T>
           <DarkField k={c} label={t.bedLabel} value={bedLabel} onChange={setBedLabel} />
-          <Button label={t.save} disabled={busy || !bedLabel.trim()} loading={busy} onPress={() => { void run(async () => { const ward = bedFormWard!; await addBed(ward.id, bedLabel.trim()); setBedFormWard(null); return `${t.dr.bedCard} ${bedLabel.trim()}: ${t.saved}`; }); }} />
+          <Button label={t.save} disabled={busy || !bedLabel.trim()} loading={busy} onPress={() => { void run(async () => { const ward = bedFormWard!; await addBed(Number(ward.id), bedLabel.trim()); setBedFormWard(null); return `${t.dr.bedCard} ${bedLabel.trim()}: ${t.saved}`; }); }} />
           <Button variant="secondary" label={t.cancel} onPress={() => setBedFormWard(null)} />
         </View>
       </Modal>

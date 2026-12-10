@@ -14,6 +14,7 @@ import { useT } from '../../src/i18n/g6';
 import { listLabOrders, releaseResult, verifyResult, errorMessage, type LabItem, type LabOrder } from '../../src/g6/api';
 import { ApiError } from '../../src/api/client';
 import { useAnnounce } from '../../src/g6/LabOrderPanel';
+import { P, usePermissions } from '../../src/medicuria/permissions';
 import { hhmm, Pill } from '../../src/g6/ui';
 import { ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole, useStatusText, type Tab } from '../../src/g8/console';
 
@@ -44,6 +45,9 @@ export default function LabBoard() {
   const { role } = useSession();
   // Imaging roles (radiologist / sonographer) get imaging wording for the same board.
   const imaging = role === 'radiologist' || role === 'sonographer';
+  // Verify & release needs both lab grants; imaging roles do not hold them, so the bar is hidden for them.
+  const perms = usePermissions();
+  const canVerifyRelease = perms.includes(P.labVerify) && perms.includes(P.labRelease);
   const L = {
     colOrdered: imaging ? t.img.colOrdered : t.colOrdered,
     colSample: imaging ? t.img.colSample : t.colSample,
@@ -143,7 +147,7 @@ export default function LabBoard() {
     } finally { setBusy(false); }
   }
 
-  const bar = pending ? (
+  const bar = pending && canVerifyRelease ? (
     <View style={[styles.bar, { backgroundColor: c.raised, borderColor: highContrast ? '#FFFFFF' : palette.signalBlue }]}>
       <Pressable onPress={() => open(pending.order.number)} accessibilityRole="button"
         accessibilityLabel={`${L.verifyBarHint}: ${pending.item.test?.name ?? ''}, ${pending.order.patient?.full_name ?? ''}`}
