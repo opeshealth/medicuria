@@ -60,16 +60,17 @@
 /* Each row is its own bordered strip with a small gap to the next (rows never share a border); the header sits above them unboxed. */
 .tableWrap{overflow-x:auto;min-width:0;max-width:100%;overscroll-behavior-x:contain}
 .tableWrap:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.table{width:100%;border-collapse:separate;border-spacing:0 var(--space-2);margin-block:calc(var(--space-2) * -1);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.table{width:100%;border-collapse:separate;border-spacing:0 var(--space-2);margin-block:calc(var(--space-2) * -1);font-size:var(--type-body);line-height:var(--lh-body)}
 .table caption{position:absolute;width:1px;height:1px;overflow:clip;clip-path:inset(50%);white-space:nowrap}
-.table th,.table td{text-align:start;padding:var(--space-2) var(--space-4);overflow-wrap:normal;word-break:normal;vertical-align:middle}
-.table th{background:var(--surface-subtle);color:var(--muted);font-weight:600;white-space:normal;height:var(--table-head-height);padding-block:0}
-.table td{height:var(--table-row-height);background:var(--surface);border-block:1px solid var(--border)}
+/* Same look as the platform list pattern (globals.css table.list-rows): one design for every list (owner, 2026-12-10). */
+.table th,.table td{text-align:start;padding:var(--space-2) var(--space-3);overflow-wrap:normal;word-break:normal;vertical-align:middle}
+.table th{background:none;color:var(--muted);font-size:var(--type-label);line-height:var(--lh-helper);font-weight:600;white-space:normal;vertical-align:bottom}
+.table td{background:var(--surface);border-block:1px solid var(--border)}
 .table td:first-child{border-inline-start:1px solid var(--border);border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
 .table td:last-child{border-inline-end:1px solid var(--border);border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
 .table th:first-child{border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
 .table th:last-child{border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
-.table[data-clinical] td{height:var(--table-row-clinical);font-size:var(--type-body);line-height:var(--lh-body);font-weight:500}
+.table td:first-child{font-weight:600}
 .table tbody tr:hover td{background:var(--surface-hover)}
 .table tr[data-tone="urgent"] td{background:var(--danger-bg);border-color:var(--danger-border)}
 .table tr[data-tone="warning"] td{background:var(--warning-bg);border-color:var(--warning-border)}
