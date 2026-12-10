@@ -317,18 +317,30 @@ SPECIALTY_FR = {
 SPECIALTY_KIND_FR = {"S01": "évaluation", "S02": "dossier de traitement", "S03": "suivi"}
 
 
-def french(screen_id, ops_fr):
+def french(screen_id, ops_fr, register_fr=None):
     if screen_id in ops_fr:
         return ops_fr[screen_id]
     if screen_id.startswith("M17-P"):
         _, package, kind = screen_id.split("-")
         return f"{SPECIALTY_FR[package]} : {SPECIALTY_KIND_FR[kind]}"
-    return SCREEN_FR[screen_id]
+    if screen_id in SCREEN_FR:
+        return SCREEN_FR[screen_id]
+    if register_fr:
+        return register_fr
+    raise KeyError(f"no French name for {screen_id}")
 
 
 def main():
     screens = load("registers/canonical-screens.json")["screen_register"]
-    homes = {m["id"]: "/workforce/" + m["homeSlug"] for m in load("registers/canonical-modules.json")["module_register"]}
+    # Role homes left registers/canonical-modules.json when it was reduced to id, name and
+    # fileStem. The committed catalogue is now their only record, so they are carried over from
+    # it; a module with no recorded home stops the run instead of getting an invented one.
+    module_ids = [m["id"] for m in load("registers/canonical-modules.json")["module_register"]]
+    recorded = {m["id"]: m["home"] for g in load("apps/web/lib/app-shell/catalog.json")["groups"] for m in g["modules"]}
+    missing_homes = [mid for mid in module_ids if mid not in recorded]
+    if missing_homes:
+        raise ValueError("no role home recorded for: " + ", ".join(missing_homes))
+    homes = {mid: recorded[mid] for mid in module_ids}
     register = load("registers/canonical-screens.json")
     total = register["total_screens"]
     if len(screens) != total or len({s["id"] for s in screens}) != total or len({s["slug"] for s in screens}) != total or len(homes) != 40:
@@ -341,7 +353,7 @@ def main():
         old = f"/workforce/clinical/{sid}"
         portal = sid in {f"M18-S0{i}" for i in [1, 2, 3, 4, 5, 6, 8, 9]}
         canonical = ("/portal/" if portal else "/workforce/") + screen["slug"]
-        entry = {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr), "route": canonical}
+        entry = {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr, screen.get("fr")), "route": canonical}
         if sid in ROUTES and ROUTES[sid] != old:
             entry["legacyRoute"] = ROUTES[sid]
         return entry
