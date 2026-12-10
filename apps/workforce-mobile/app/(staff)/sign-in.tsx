@@ -1,28 +1,29 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Image, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Button, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, type } from '../../src/theme';
-import { signIn, TwoFactorRequired } from '../../src/staff/api';
-import { ApiError } from '../../src/api/client';
-import { setStaffSession, staffHome, asStaffRole, signOut } from '../../src/shell';
+import { setToken } from '../../src/api/client';
+import { medicuriaSignIn, SignInError } from '../../src/medicuria/signIn';
+import { nativeSignInDeps } from '../../src/medicuria/native';
+import { DEMO_LABELS } from '../../src/medicuria/demoAccounts';
+import { setStaffSession, staffHome, type StaffRole } from '../../src/shell';
 import { useT as useG9 } from '../../src/i18n/g9';
 import { useDemo } from '../../src/demo/useDemo';
-import { demoPatientSignIn, demoStaffSignIn } from '../../src/demo/api';
+import { demoStaffSignIn } from '../../src/demo/api';
 import { DemoRoleButtons } from '../../src/demo/DemoRoleButtons';
 
-/** StaffSignIn design: navy console, hero line on the left (tablet), Glacier card with seal, 6-box two-step code. */
+/** StaffSignIn design: navy console, hero line on the left (tablet), Glacier card with seal, Medicuria sign-in page in the system browser, then the desk choice. */
 export default function StaffSignIn() {
   const router = useRouter();
-  const { palette, textScale, highContrast } = useA11y();
+  const { palette, textScale, highContrast, language } = useA11y();
   const g = useG9();
   const tablet = useWindowDimensions().width >= 768;
-  const codeRef = useRef<React.ElementRef<typeof TextInput>>(null);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const [step, setStep] = useState<'password' | 'code'>('password');
+  const fr = language === 'fr';
+  const [staffId, setStaffId] = useState('');
+  const [step, setStep] = useState<'signin' | 'role'>('signin');
+  const [pending, setPending] = useState<{ token: string; sub: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const demo = useDemo();
@@ -35,11 +36,6 @@ export default function StaffSignIn() {
     setDemoBusy(role);
     setDemoError(null);
     try {
-      if (role === 'patient') {
-        await demoPatientSignIn();
-        router.replace('/' as never);
-        return;
-      }
       const staffRole = await demoStaffSignIn(role);
       router.replace({ pathname: '/lock', params: { setup: '1', next: staffHome(staffRole) } } as never);
     } catch {
@@ -51,45 +47,42 @@ export default function StaffSignIn() {
   }
 
   /** Server roles (every staff console) plus the patient account, so one tap can sign in as each app user. */
-  const demoChoices = demo.enabled
-    ? [...demo.roles.filter((r) => r.role !== 'patient'), { role: 'patient', label: g.demoRoles.patient ?? 'Patient' }]
-    : [];
+  const demoChoices = demo.enabled ? demo.roles : [];
 
   const input = [styles.input, { paddingHorizontal: space(4), fontSize: type.body * textScale, borderColor: highContrast ? palette.slate : palette.silverMist, color: palette.nightNavy, backgroundColor: palette.white }];
-  const ready = !busy && !!email && !!password && (step !== 'code' || code.length === 6);
+  const ready = !busy;
 
+  /** Opens Medicuria's own sign-in page (staff ID with password or PIN, and any second step) in the system browser. */
   async function submit() {
     if (!ready) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await signIn(email.trim(), password, step === 'code' ? code.trim() : undefined);
-      const role = asStaffRole(res.role);
-      if (!role) {
-        await signOut();
-        throw new ApiError(403, g.roleWeb);
-      }
-      setStaffSession(role, res.name, res.id);
-      // Choose the app-lock PIN straight away (entered twice), then go to the role's home.
-      router.replace({ pathname: '/lock', params: { setup: '1', next: staffHome(role) } } as never);
+      const s = await medicuriaSignIn(nativeSignInDeps, staffId.trim() || undefined);
+      setPending({ token: s.token, sub: s.sub });
+      setStep('role');
+      AccessibilityInfo.announceForAccessibility(fr ? 'Choisissez votre poste' : 'Choose your desk');
     } catch (e) {
-      if (e instanceof TwoFactorRequired) {
-        setStep('code');
-        AccessibilityInfo.announceForAccessibility(g.codePrompt);
-      } else {
-        // Server messages are already user-facing (wrong code, expired step, role must use the web, set up 2-step first).
-        const server = e instanceof ApiError ? ((e.data as { error?: { code?: string; message?: string } } | undefined)?.error ?? (e.status === 403 && !e.data ? { message: e.message } : undefined)) : undefined;
-        if (server?.code === 'challenge_expired') { setStep('password'); setCode(''); }
-        const msg = server?.message ?? (step === 'code' ? g.codeInvalid : g.signInFailed);
-        setError(msg);
-        AccessibilityInfo.announceForAccessibility(msg);
-      }
+      const code = e instanceof SignInError ? e.code : 'failed';
+      const msg = code === 'cancelled' ? null
+        : code === 'no_mobile_access' ? (fr ? "Ce compte n'a pas accès à l'application mobile." : 'This account has no access to the mobile app.')
+        : code === 'not_configured' ? (fr ? "L'application n'est pas configurée pour Medicuria." : 'This app is not set up for Medicuria.')
+        : g.signInFailed;
+      setError(msg);
+      if (msg) AccessibilityInfo.announceForAccessibility(msg);
     } finally {
       setBusy(false);
     }
   }
 
-  const digits = Array.from({ length: 6 }, (_, i) => code[i] ?? '');
+  /** The desk only chooses the menu and home screen; every service still checks the person's own permissions. */
+  async function chooseDesk(role: StaffRole) {
+    if (!pending) return;
+    await setToken(pending.token);
+    setStaffSession(role, DEMO_LABELS[role], pending.sub);
+    router.replace({ pathname: '/lock', params: { setup: '1', next: staffHome(role) } } as never);
+  }
+
   const field = (label: string, id: string, el: React.ReactNode) => (
     <View style={{ gap: space(1.5) }}>
       <AppText variant="secondary" weight="semibold" color={palette.slate} nativeID={id}>{label}</AppText>
@@ -100,70 +93,48 @@ export default function StaffSignIn() {
   const card = (
     <View style={[styles.card, { backgroundColor: highContrast ? palette.white : palette.glacier, width: tablet ? 440 : '100%' }]}>
       <Image source={require('../../assets/medicuria-seal.png')} style={{ width: 84, height: 84, alignSelf: 'center' }} resizeMode="contain" accessible accessibilityLabel="Medicuria" />
-      <AppText variant="title" accessibilityRole="header">{step === 'code' ? g.twoStepTitle : g.staffSignIn}</AppText>
+      <AppText variant="title" accessibilityRole="header">{step === 'role' ? (fr ? 'Votre poste' : 'Your desk') : g.staffSignIn}</AppText>
 
-      {step === 'password' ? (
+      {step === 'signin' ? (
         <>
-          {field(g.email, 'lbl-email', (
-            <TextInput style={input} value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="username"
-              textContentType="username" accessibilityLabel={g.email} accessibilityLabelledBy="lbl-email" />
+          {field(fr ? 'ID du personnel (facultatif)' : 'Staff ID (optional)', 'lbl-staffid', (
+            <TextInput style={input} value={staffId} onChangeText={setStaffId} autoCapitalize="characters" autoComplete="username"
+              textContentType="username" accessibilityLabel={fr ? 'ID du personnel' : 'Staff ID'} accessibilityLabelledBy="lbl-staffid" onSubmitEditing={submit} />
           ))}
-          {field(g.password, 'lbl-password', (
-            <TextInput style={input} value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password"
-              accessibilityLabel={g.password} accessibilityLabelledBy="lbl-password" onSubmitEditing={submit} />
-          ))}
+          <AppText color={palette.slate} style={{ fontSize: 15 * textScale }}>
+            {fr ? 'Votre mot de passe ou code PIN se saisit sur la page de connexion sécurisée de Medicuria.' : "You enter your password or PIN on Medicuria's secure sign-in page."}
+          </AppText>
         </>
       ) : (
-        <>
-          <AppText color={palette.slate} style={{ fontSize: 15 * textScale }}>
-            {g.signedInAs} <AppText weight="bold" color={palette.clinicalNavy} style={{ fontSize: 15 * textScale }}>{email.trim()}</AppText>. {g.codeTail}
-          </AppText>
-          <Pressable accessible={false} onPress={() => codeRef.current?.focus()} style={styles.digits}>
-            {digits.map((d, i) => (
-              <View key={i} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-                style={[styles.digit, { borderColor: i === Math.min(code.length, 5) ? palette.techBlue : palette.silverMist, backgroundColor: palette.white }]}>
-                <AppText variant="title" color={palette.clinicalNavy}>{d}</AppText>
-              </View>
-            ))}
-            <TextInput
-              ref={codeRef}
-              autoFocus
-              value={code}
-              onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              maxLength={6}
-              caretHidden
-              accessibilityLabel={`${g.codeGroup}. ${code.split('').join(' ')}`}
-              style={styles.hiddenInput}
-            />
-          </Pressable>
-        </>
+        <View style={{ gap: space(2) }}>
+          {(Object.keys(DEMO_LABELS) as StaffRole[]).map((r) => (
+            <Button key={r} label={DEMO_LABELS[r]} variant="secondary" onPress={() => void chooseDesk(r)} />
+          ))}
+        </View>
       )}
 
       {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
 
-      <Pressable
+      {step === 'signin' ? <Pressable
         accessibilityRole="button"
-        accessibilityLabel={step === 'code' ? g.verifyOpen : g.signIn}
+        accessibilityLabel={g.signIn}
         accessibilityState={{ disabled: !ready, busy }}
         disabled={!ready}
         onPress={submit}
         style={({ pressed }) => [styles.cta, { backgroundColor: pressed ? palette.imperial : highContrast ? '#000000' : palette.clinicalNavy, opacity: ready || busy ? 1 : 0.5 }]}
       >
         {busy ? <ActivityIndicator color={palette.white} /> : (
-          <AppText weight="semibold" color={palette.white} style={{ fontSize: 17 * textScale }}>{step === 'code' ? g.verifyOpen : g.signIn}</AppText>
+          <AppText weight="semibold" color={palette.white} style={{ fontSize: 17 * textScale }}>{g.signIn}</AppText>
         )}
-      </Pressable>
-      {step === 'password' && demoChoices.length > 0 ? (
+      </Pressable> : null}
+      {step === 'signin' && demoChoices.length > 0 ? (
         <View style={{ borderTopWidth: 1, borderTopColor: palette.silverMist, paddingTop: space(4) }}>
           <DemoRoleButtons title={g.demoTitle} body={g.demoBody} roles={demoChoices} names={g.demoRoles} a11yLabel={g.demoAs}
             busy={demoBusy} error={demoError} onPick={tryDemo} />
         </View>
       ) : null}
-      {step === 'code' ? (
-        <Button label={g.back} variant="secondary" accessibilityLabel={g.backA11y} onPress={() => { setStep('password'); setCode(''); setError(null); }} />
+      {step === 'role' ? (
+        <Button label={g.back} variant="secondary" accessibilityLabel={g.backA11y} onPress={() => { setStep('signin'); setPending(null); setError(null); }} />
       ) : null}
     </View>
   );
@@ -190,8 +161,5 @@ const styles = StyleSheet.create({
   input: { minHeight: 56, borderWidth: 2, borderRadius: 14 },
   card: { borderRadius: 28, padding: 32, gap: 16 },
   split: { flexDirection: 'row', alignItems: 'center', gap: 40, paddingHorizontal: 36 },
-  digits: { flexDirection: 'row', gap: 8 },
-  digit: { flex: 1, height: 58, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  hiddenInput: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.02, color: 'transparent', minHeight: minTarget },
   cta: { height: 56, minHeight: minTarget, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

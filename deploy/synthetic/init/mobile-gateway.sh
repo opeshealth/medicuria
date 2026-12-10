@@ -11,6 +11,11 @@ set -eu
 OUT=$1; ISSUER=$2
 GW=medicuria-synthetic-mobile-gateway
 TARGETS=medicuria-synthetic-clinical,medicuria-synthetic-operations,medicuria-synthetic-pharmacy,medicuria-synthetic-insurance,medicuria-synthetic-hr,medicuria-synthetic-content,medicuria-synthetic-analytics,medicuria-synthetic-audit,medicuria-synthetic-privacy,medicuria-synthetic-reliability,medicuria-synthetic-scheduling,medicuria-synthetic-nutrition,medicuria-synthetic-programmes,medicuria-synthetic-referrals,medicuria-synthetic-specialty
+# The workforce app (apps/workforce-mobile, com.medicuria.app) has its own public client: offline sync, HR self-service and the gateway only.
+if [ -f "$OUT/issuer/mobile_clients" ] && ! grep -q '^medicuria-synthetic-workforce-mobile|' "$OUT/issuer/mobile_clients"; then
+  printf 'medicuria-synthetic-workforce-mobile|com.medicuria.app://oauth/callback|medicuria-synthetic-offline,medicuria-synthetic-hr,%s
+' "$GW" >> "$OUT/issuer/mobile_clients"
+fi
 [ -f "$OUT/issuer/mobile_clients" ] && sed -i "/^medicuria-synthetic-staff-mobile|/{/$GW/!s/\$/,$GW/}" "$OUT/issuer/mobile_clients"
 PERSONAS="$OUT/issuer/personas.txt"
 TMP="$PERSONAS.gw.tmp"

@@ -4,18 +4,6 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "lan": {
-      "distribution": "internal",
-      "channel": "lan",
-      "android": {
-        "buildType": "apk"
-      },
-      "env": {
-        "EXPO_PUBLIC_API_URL": "http://10.37.93.187:8099/api/v1",
-        "APP_ALLOW_HTTP": "1",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
-      }
-    },
     "preview": {
       "distribution": "internal",
       "channel": "preview",
@@ -23,7 +11,11 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://triage.opesware.com/api/v1",
+        "EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER": "https://app.medicuria.com/oidc",
+        "EXPO_PUBLIC_MEDICURIA_CLIENT_ID": "medicuria-synthetic-workforce-mobile",
+        "EXPO_PUBLIC_MEDICURIA_GATEWAY_AUDIENCE": "medicuria-synthetic-mobile-gateway",
+        "EXPO_PUBLIC_MEDICURIA_GATEWAY_URL": "https://app.medicuria.com/api/mobile/v1",
+        "EXPO_PUBLIC_MEDICURIA_DEMO": "1",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       },
       "autoIncrement": true
@@ -35,7 +27,6 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://triage.opesware.com/api/v1",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
@@ -46,7 +37,11 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://triage.opesware.com/api/v1",
+        "EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER": "https://app.medicuria.com/oidc",
+        "EXPO_PUBLIC_MEDICURIA_CLIENT_ID": "medicuria-synthetic-workforce-mobile",
+        "EXPO_PUBLIC_MEDICURIA_GATEWAY_AUDIENCE": "medicuria-synthetic-mobile-gateway",
+        "EXPO_PUBLIC_MEDICURIA_GATEWAY_URL": "https://app.medicuria.com/api/mobile/v1",
+        "EXPO_PUBLIC_MEDICURIA_DEMO": "1",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       },
       "autoIncrement": true

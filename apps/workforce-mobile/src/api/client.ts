@@ -1,26 +1,20 @@
 import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { reportNetwork } from '../release/network';
 import { releaseStrings, deviceLanguage } from '../i18n/release';
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://triage.test/api/v1').replace(/\/+$/, '');
-export const TOKEN_KEY = 'opes.token';
+import { configError, MEDICURIA } from '../medicuria/config';
+// Every call goes through the Medicuria mobile gateway (/api/mobile/v1/<service>/...).
+export const API_URL = MEDICURIA.gatewayUrl;
+export const TOKEN_KEY = 'medicuria.gateway.token';
 export const REQUEST_TIMEOUT_MS = 20_000;
 
-const allowHttp = (Constants.expoConfig?.extra as { allowHttp?: boolean } | undefined)?.allowHttp === true;
 
 /**
  * Null when the API URL is acceptable; otherwise a reason. Release builds require
- * EXPO_PUBLIC_API_URL to be set and https unless extra.allowHttp is true.
+ * the Medicuria settings in src/medicuria/config.ts (https only).
  */
-export const API_CONFIG_ERROR: string | null = (() => {
-  if (__DEV__) return null;
-  if (!process.env.EXPO_PUBLIC_API_URL) return 'EXPO_PUBLIC_API_URL is not set.';
-  if (/^http:\/\//i.test(API_URL) && !allowHttp) return 'Plain http:// API URL in a release build.';
-  if (!/^https?:\/\//i.test(API_URL)) return 'API URL is not a valid http(s) address.';
-  return null;
-})();
+export const API_CONFIG_ERROR: string | null = configError();
 
 export class ApiError extends Error {
   status: number;

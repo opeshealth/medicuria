@@ -2,7 +2,10 @@
   "expo": {
     "name": "Medicuria",
     "slug": "opes-triage",
-    "scheme": "medicuria",
+    "scheme": [
+      "medicuria",
+      "com.medicuria.app"
+    ],
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/app-icon.png",

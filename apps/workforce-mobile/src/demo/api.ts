@@ -1,43 +1,33 @@
-import { api, setToken } from '../api/client';
-import { asStaffRole, setPatientSession, setStaffSession, type StaffRole } from '../shell';
+import { setToken } from '../api/client';
+import { setStaffSession, type StaffRole } from '../shell';
+import { MEDICURIA } from '../medicuria/config';
+import { DEMO_ACCOUNTS, DEMO_LABELS } from '../medicuria/demoAccounts';
+import { medicuriaSignIn } from '../medicuria/signIn';
+import { nativeSignInDeps } from '../medicuria/native';
 
 /*
- * Demo mode (server docs/demo-mode.md). Nothing is shown unless the server says enabled.
- *   GET  /demo           -> { enabled, roles: [{ role, label }] }
- *   POST /demo/login     { role }  -> staff token payload (same as /staff/auth/login)
- *   POST /demo/patient            -> patient token payload (same as /patient/auth/verify)
+ * Demo mode on a Medicuria demo server (EXPO_PUBLIC_MEDICURIA_DEMO=1): one button per app role signs in through Medicuria's own sign-in,
+ * as that role's demo job account. Patients use the patient app, so there is no patient button here.
  */
-const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
-
 export type DemoInfo = { enabled: boolean; roles: { role: string; label: string }[] };
 
-type StaffTokenResponse = { access_token?: string; user?: { role?: string; id?: string | number; name?: string | null } };
-type PatientTokenResponse = { access_token?: string; patient?: { full_name?: string | null } };
-
 export async function getDemo(): Promise<DemoInfo> {
-  if (USE_MOCKS) return { enabled: false, roles: [] };
-  try {
-    const r = await api.get<DemoInfo>('/demo');
-    return { enabled: r?.enabled === true, roles: Array.isArray(r?.roles) ? r.roles : [] };
-  } catch {
-    return { enabled: false, roles: [] };   // older server or offline: no demo
-  }
+  if (!MEDICURIA.demo) return { enabled: false, roles: [] };
+  return { enabled: true, roles: (Object.keys(DEMO_ACCOUNTS) as StaffRole[]).map((role) => ({ role, label: DEMO_LABELS[role] })) };
 }
 
-/** Signs in as the server's demo account for the role and stores the session; returns the role. */
+/** Signs in as the demo job account for the role and stores the session; returns the role. */
 export async function demoStaffSignIn(role: string): Promise<StaffRole> {
-  const r = await api.post<StaffTokenResponse>('/demo/login', { role, device_name: 'Medicuria app (demo)' });
-  const staffRole = asStaffRole(r.user?.role);
-  if (!r.access_token || !staffRole) throw new Error('demo_unavailable');
-  await setToken(r.access_token);
-  setStaffSession(staffRole, r.user?.name ?? null, r.user?.id ?? null);
+  const staffRole = role as StaffRole;
+  const account = DEMO_ACCOUNTS[staffRole];
+  if (!account) throw new Error('demo_unavailable');
+  const s = await medicuriaSignIn(nativeSignInDeps, account);
+  await setToken(s.token);
+  setStaffSession(staffRole, DEMO_LABELS[staffRole], s.sub);
   return staffRole;
 }
 
-/** Signs in as a demo patient who has a ticket in the queue. */
+/** Patient sign-in moved to the patient app. */
 export async function demoPatientSignIn(): Promise<void> {
-  const r = await api.post<PatientTokenResponse>('/demo/patient', { device_name: 'Medicuria app (demo)' });
-  if (!r.access_token) throw new Error('demo_unavailable');
-  await setToken(r.access_token);
-  setPatientSession(r.patient?.full_name ?? null);
+  throw new Error('patient_app_only');
 }
