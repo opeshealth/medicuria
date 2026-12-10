@@ -1,13 +1,13 @@
 /* Doctor consultation queue: a list, one patient per line with a divider between lines (no cards). The name and its flags (emergency, priority, unpaid)
-   are on top, the state, wait and other facts are one line of small text below, the actions are on the right and wrap below on a narrow screen (320px up). Flat; tokens only. */
+   come first, then the state, wait and other facts as small text (on the same line from 1024px, below it on smaller screens); the actions are on the right and wrap below on a narrow screen (320px up). Flat; tokens only. */
 .list{list-style:none;margin:0;padding:0;display:grid;min-width:0;border-top:1px solid var(--divider)}
-.item{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);padding:var(--space-1) var(--space-2);border-bottom:1px solid var(--divider);min-width:0}
+.item{--control-height:var(--control-height-row);display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);padding:var(--space-1) var(--space-2);border-bottom:1px solid var(--divider);min-width:0}
 .item[data-emergency]{background:var(--danger-bg);border-inline-start:3px solid var(--danger-border)}
 .who{display:grid;align-content:center;min-width:0;flex:1 1 220px;min-height:var(--control-height)}
 .lead{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--space-2);min-width:0}
 .meta{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--type-helper)}
 .remove{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-2);flex:1 1 240px;min-width:0;padding:var(--space-1) 0}
-.iconBtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--control-height);height:var(--control-height);padding:0;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--action);cursor:pointer}
+.iconBtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--control-height);height:var(--control-height);padding:0;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);cursor:pointer}
 .iconBtn svg{width:var(--icon-md);height:var(--icon-md)}
 .iconBtn:hover:not(:disabled){background:var(--surface-subtle)}
 .iconBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -29,7 +29,9 @@
 .more summary{align-content:center;cursor:pointer}
 .options{padding-top:var(--space-2)}
 .rowActions{flex-wrap:nowrap;gap:var(--space-1);margin-inline-start:auto}
-.rowActions>a,.rowActions>button:not(.iconBtn){padding-inline:var(--space-3);white-space:nowrap}
+.rowActions>a,.rowActions>button:not(.iconBtn){padding:0 var(--space-3);min-height:var(--control-height);white-space:nowrap}
 .rowActions a{text-decoration:none}
-@media(max-width:767px){.iconBtn{width:var(--control-height-touch);height:var(--control-height-touch)}.who{flex-basis:100%}}
+@media(max-width:767px){.who{flex-basis:100%}}
+/* One line per patient where there is room: name and flags, then the facts. */
+@media(min-width:1024px){.who{display:flex;align-items:center;gap:var(--space-2)}.lead{flex:0 1 auto;flex-wrap:nowrap}.lead>.chip{flex:none}.patientLink strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{flex:1 1 8ch}}
 @media(forced-colors:active){.iconBtn{border-color:ButtonText}}

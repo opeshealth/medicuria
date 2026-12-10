@@ -4,7 +4,7 @@
 .syn-ui-preview button,.syn-ui-preview input,.syn-ui-preview select,.syn-ui-preview textarea{font:inherit;line-height:1.45}
 .syn-ui-preview button,.syn-ui-preview select,.syn-ui-preview input{min-height:44px}
 .syn-ui-preview textarea{min-height:120px;resize:vertical}
-.syn-ui-preview button{border:1px solid var(--control-border);border-radius:8px;padding:9px 16px;white-space:normal;overflow-wrap:anywhere;background:#fff;color:var(--syn-navy);text-align:center}
+.syn-ui-preview button{border:1px solid var(--control-border);border-radius:8px;padding:9px 16px;white-space:normal;overflow-wrap:anywhere;background:var(--surface);color:var(--syn-navy);text-align:center}
 .syn-ui-preview button:not([disabled]){cursor:pointer}
 .syn-ui-preview button:not([disabled]):hover{background:var(--subtle)}
 .syn-ui-preview button:focus-visible,.syn-ui-preview input:focus-visible,.syn-ui-preview select:focus-visible,.syn-ui-preview textarea:focus-visible,.syn-ui-preview a:focus-visible{outline:2px solid #1664d4;outline-offset:2px}
@@ -17,7 +17,7 @@
 .syn-ui-preview a{color:#174ea6;text-decoration:underline;text-underline-offset:3px}
 .syn-preview-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
 .syn-real-tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--border);margin-bottom:20px}
-.syn-real-tabs button{border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;padding:10px 16px!important;min-height:48px!important;background:white!important;color:#475569!important;font-size:14px!important}
+.syn-real-tabs button{border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;padding:10px 16px!important;min-height:48px!important;background:white!important;color:var(--neutral-fg)!important;font-size:14px!important}
 .syn-real-tabs button[aria-selected=true]{color:#174ea6!important;border-bottom-color:#174ea6!important;font-weight:700}
 .syn-tabpanel{min-height:120px;outline-offset:6px}
 .syn-section-title{margin-bottom:16px}.syn-section-title p{color:#475569;font-size:14px}
