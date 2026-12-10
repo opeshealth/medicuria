@@ -13,7 +13,8 @@
     "M40-S03",
     "M40-S04",
     "M40-S05",
-    "M40-S06"
+    "M40-S06",
+    "M40-S07"
   ],
   "requirements": [
     {
@@ -209,6 +210,34 @@
       "screenId": "M40-S06"
     },
     {
+      "id": "M40-S07-FIELDS",
+      "kind": "screen_fields",
+      "description": "Backup rules and status: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S07",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M40-S07-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Backup rules and status: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S07",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M40-FLOW-W14",
       "kind": "cross_module_journey",
       "description": "Platform recovery | normal: M40-S01/S02 → M40-S03/S04 → M40-S05 | exceptions: External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening",
@@ -378,7 +407,7 @@
       "uxGate": "UX10"
     }
   ],
-  "requirementsCount": 28,
+  "requirementsCount": 30,
   "sourceAttribution": {
     "classification": "implemented_requiring_integration",
     "confidence": "medium",
@@ -402,5 +431,8 @@
   "humanWholeSpecReview": "pending",
   "gapAudit": "pending",
   "releaseAcceptance": "not_accepted",
-  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff.",
+  "screensPendingExtraction": [
+    "M40-S07"
+  ]
 }

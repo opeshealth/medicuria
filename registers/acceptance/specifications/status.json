@@ -4,10 +4,10 @@
   "sourceCodeRevalidated": false,
   "fullSpecHumanAcceptedModules": 0,
   "productionAcceptedModules": 0,
-  "totalModuleRequirements": 1090,
+  "totalModuleRequirements": 1112,
   "platformRequirements": 72,
-  "totalModuleScreens": 249,
-  "totalCanonicalScreens": 261,
+  "totalModuleScreens": 260,
+  "totalCanonicalScreens": 272,
   "modules": {
     "M01": {
       "requirements": 29,
@@ -118,14 +118,14 @@
       "wholeSpecReview": "pending"
     },
     "M19": {
-      "requirements": 31,
-      "screens": 7,
+      "requirements": 33,
+      "screens": 8,
       "verified": 0,
       "wholeSpecReview": "pending"
     },
     "M20": {
-      "requirements": 26,
-      "screens": 6,
+      "requirements": 28,
+      "screens": 7,
       "verified": 0,
       "wholeSpecReview": "pending"
     },
@@ -172,8 +172,8 @@
       "wholeSpecReview": "pending"
     },
     "M28": {
-      "requirements": 23,
-      "screens": 5,
+      "requirements": 37,
+      "screens": 12,
       "verified": 0,
       "wholeSpecReview": "pending"
     },
@@ -238,14 +238,14 @@
       "wholeSpecReview": "pending"
     },
     "M39": {
-      "requirements": 23,
-      "screens": 5,
+      "requirements": 25,
+      "screens": 6,
       "verified": 0,
       "wholeSpecReview": "pending"
     },
     "M40": {
-      "requirements": 28,
-      "screens": 6,
+      "requirements": 30,
+      "screens": 7,
       "verified": 0,
       "wholeSpecReview": "pending"
     }
@@ -256,6 +256,20 @@
     "Resolve Issue #71 gated module-source attribution",
     "Map source candidates to exact requirement implementation with actual code review",
     "Execute Java25/PostgreSQL18.6/Next/Expo and safety tests on current main",
-    "Record independently reviewed evidence and release decisions"
+    "Record independently reviewed evidence and release decisions",
+    "Extract and review the screens listed in screensPendingExtraction (added to the canonical register after the baseline specification)"
+  ],
+  "screensPendingExtraction": [
+    "M19-S08",
+    "M20-S07",
+    "M28-S21",
+    "M28-S22",
+    "M28-S23",
+    "M28-S24",
+    "M28-S25",
+    "M28-S26",
+    "M28-S27",
+    "M39-S06",
+    "M40-S07"
   ]
 }

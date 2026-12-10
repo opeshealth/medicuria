@@ -65,6 +65,10 @@ export async function handleGrantAdmin({method,segments,search,body,idempotencyK
   if(!service)throw new GrantAdminError("grant_admin_not_configured",503);
   const route=segments.join("/");
   if(method==="GET"){
+   // Reads list every person's access in the facility: a signed-in member of staff is not enough.
+   // Denied unless the service positively confirms a grant-administration authority.
+   if(typeof service.canRead!=="function"||await service.canRead(identity)!==true)
+    throw new GrantAdminError("authority_denied",403);
    if(route==="requests"){
     const status=search?.get?.("status")||undefined;
     if(status!==undefined&&!["PENDING","APPROVED","REJECTED"].includes(status))throw bad();

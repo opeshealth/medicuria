@@ -101,7 +101,10 @@ test("a profile is only a proposal: the request still needs a second person, and
  assert.equal((await call(maker,"POST",["requests",key,"decision"],{decision:"approve"})).status,403);
  assert.equal((await call(checker,"POST",["requests",key,"decision"],{decision:"approve"})).status,200);
  assert.equal(effective(),"t");
- assert.deepEqual((await call(maker,"GET",["profiles"],undefined,undefined,other)).body.items,[]);
+ // No authority in the other cell: the read is refused over HTTP, and row security still shows that cell nothing underneath.
+ const elsewhere=await call(maker,"GET",["profiles"],undefined,undefined,other);
+ assert.equal(elsewhere.status,403);assert.equal(elsewhere.body.error,"authority_denied");
+ assert.deepEqual(await createGrantAdminService({pool}).listProfiles({adminId:maker,cell:other,facility:fac}),[]);
  assert.equal((await call(null,"GET",["profiles"])).status,401);
  const c=await pool.connect();
  try{await c.query("SET ROLE medicuria_identity_admin_runtime");

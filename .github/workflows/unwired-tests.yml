@@ -74,6 +74,91 @@ jobs:
             tests/m19_stored_print.test.mjs \
             tests/m33_grant_sync_clinical_lane.test.mjs \
             tests/m06_synthetic_alert_clients.test.mjs
+      - name: Node contract tests wired 2026-12-10 (source and static checks, each run locally first)
+        run: |
+          node --test \
+            tests/a11y_queue_search_drawer_semantics.test.mjs \
+            tests/brand_marks.test.mjs \
+            tests/button_consistency.test.mjs \
+            tests/clean_public_page_routes.test.mjs \
+            tests/client_intent_keys.test.mjs \
+            tests/clinical_documents.test.mjs \
+            tests/clinical_handoff_regressions.test.mjs \
+            tests/consultation_arrivals.test.mjs \
+            tests/consultation_check_in.test.mjs \
+            tests/consultation_encounter_triage_bff.test.mjs \
+            tests/consultation_lab_test_names.test.mjs \
+            tests/consultation_patient_summary.test.mjs \
+            tests/consultation_progress.test.mjs \
+            tests/control_height_mobile.test.mjs \
+            tests/dashboard_visuals.test.mjs \
+            tests/detail_pages.test.mjs \
+            tests/dispense_in_one.test.mjs \
+            tests/doctor_single_patient_workflow.test.mjs \
+            tests/document_field_library_fr.test.mjs \
+            tests/fix_agent_f_libs.test.mjs \
+            tests/hidden_ui_reachability.test.mjs \
+            tests/hospital_areas.test.mjs \
+            tests/in_front_dialog_contract.test.mjs \
+            tests/job_accounts.test.mjs \
+            tests/job_menus.test.mjs \
+            tests/kit_accessibility.test.mjs \
+            tests/m01_patient_search_web.test.mjs \
+            tests/m02_appointment_detail.test.mjs \
+            tests/m02_appointment_status_tabs.test.mjs \
+            tests/m03_ed_board.test.mjs \
+            tests/m03_triage_assessment_web.test.mjs \
+            tests/m04_ward_page.test.mjs \
+            tests/m05_attachments_web.test.mjs \
+            tests/m05_note_start_visit.test.mjs \
+            tests/m10_task_direction.test.mjs \
+            tests/m11_lab_settings.test.mjs \
+            tests/m13_pharmacy_prints.test.mjs \
+            tests/m14_intent_and_config.test.mjs \
+            tests/m17_clinical_panel.test.mjs \
+            tests/m18_patient_sign_out.test.mjs \
+            tests/m18_staff_desk.test.mjs \
+            tests/m28_statistician_sheet.test.mjs \
+            tests/m31_intent_keys.test.mjs \
+            tests/m33_grant_admin_read_authority.test.mjs \
+            tests/m33_statistics_role_profiles.test.mjs \
+            tests/medicine_prescription_detail.test.mjs \
+            tests/mobile_audit_w9_w10.test.mjs \
+            tests/mobile_dm_ui_rules.test.mjs \
+            tests/mobile_oidc_clients.test.mjs \
+            tests/mobile_release_config.test.mjs \
+            tests/no_coded_addresses.test.mjs \
+            tests/not_found_help_link.test.mjs \
+            tests/nurse_ward_patient_selection.test.mjs \
+            tests/padre_pio_medicines.test.mjs \
+            tests/patient_care_chart.test.mjs \
+            tests/patient_context_handover.test.mjs \
+            tests/preferences_session_only_theme.test.mjs \
+            tests/print_source_links.test.mjs \
+            tests/queue_calls.test.mjs \
+            tests/r05_triage_officer_patterns.test.mjs \
+            tests/request_cache.test.mjs \
+            tests/role_menu_grants.test.mjs \
+            tests/saves_are_real.test.mjs \
+            tests/screen_server_route_parity.test.mjs \
+            tests/send_to_pharmacy.test.mjs \
+            tests/server_code_fallbacks.test.mjs \
+            tests/settings_cash_denominations.test.mjs \
+            tests/settings_editor_value_types.test.mjs \
+            tests/settings_view_address.test.mjs \
+            tests/staff_signin_profile.test.mjs \
+            tests/statistics_data_layer.test.mjs \
+            tests/statistics_paper_registers.test.mjs \
+            tests/statistics_patient_records.test.mjs \
+            tests/statistics_report_forms.test.mjs \
+            tests/statistics_screens.test.mjs \
+            tests/synthetic_edge_routes.test.mjs \
+            tests/synthetic_personas_single_source.test.mjs \
+            tests/synthetic_portal_activation.test.mjs \
+            tests/triage_acuity_policy_bff.test.mjs \
+            tests/triage_dashboard.test.mjs \
+            tests/triage_stations.test.mjs \
+            tests/ui_audit_v2_css_guards.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py
@@ -137,7 +222,12 @@ jobs:
             test_v410_idempotency_sql.py \
             test_v410_schema_alignment.py \
             test_v560_triage_contract.py \
-            test_v630_outbox.py ; do
+            test_v630_outbox.py \
+            hash_pinned_artifacts_eol_test.py \
+            image_revision_label_test.py \
+            synthetic_issuer_staff_signin_test.py \
+            test_canonical_screen_paths.py \
+            test_acceptance_validators.py ; do
             echo "::group::$f"; python3 "tests/$f"; echo "::endgroup::"
           done
   browser:

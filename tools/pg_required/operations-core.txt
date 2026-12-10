@@ -51,3 +51,5 @@ FacilityProfilePgTest
 PaymentClearancePgTest
 NotificationRoleRecipientPgTest
 MortuaryEvidenceIssuancePgTest
+ConsultationFeePgTest
+OperationsStatisticsPgTest

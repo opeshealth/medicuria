@@ -9,7 +9,7 @@ const server = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "se
 
 function listeningLine(env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [server], {env: {...process.env, PORT: "0", SEDM_BIND_HOST: "", ...env}, stdio: ["ignore", "pipe", "pipe"]});
+    const child = spawn(process.execPath, [server], {env: {...process.env, PORT: "0", SEDM_BIND_HOST: "", SEDM_BOOTSTRAP_TOKEN: "synthetic-bind-test-credential", ...env}, stdio: ["ignore", "pipe", "pipe"]});
     let out = "";
     const timer = setTimeout(() => { child.kill(); reject(new Error("no listening line: " + out)); }, 15000);
     const read = chunk => {

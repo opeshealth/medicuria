@@ -11,7 +11,6 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
@@ -68,13 +67,14 @@ public final class SignInServer {
   private final SecureRandom random = new SecureRandom();
   private final Map<String, Flow> flows = new ConcurrentHashMap<>();
   private final Map<String, Code> codes = new ConcurrentHashMap<>();
-  private final Map<String, ArrayDeque<Instant>> attempts = new ConcurrentHashMap<>();
+  private final AddressLimiter attempts;
   private HttpServer http;
 
   public SignInServer(CredentialStore store, Config config, Clock clock) {
     this.store = store;
     this.config = config;
     this.clock = clock;
+    this.attempts = new AddressLimiter(config.attemptsPerMinute(), AddressLimiter.DEFAULT_CAPACITY);
   }
 
   /** Starts listening; returns the port (useful when 0 was asked for). */
@@ -278,16 +278,7 @@ public final class SignInServer {
     return null;
   }
 
-  private boolean allow(String address) {
-    Instant now = clock.instant(), since = now.minusSeconds(60);
-    var q = attempts.computeIfAbsent(address, k -> new ArrayDeque<>());
-    synchronized (q) {
-      while (!q.isEmpty() && q.peekFirst().isBefore(since)) q.pollFirst();
-      if (q.size() >= config.attemptsPerMinute()) return false;
-      q.addLast(now);
-      return true;
-    }
-  }
+  private boolean allow(String address) { return attempts.allow(address, clock.instant()); }
 
   private String address(HttpExchange x) {
     if (config.trustForwarded()) {
@@ -301,7 +292,6 @@ public final class SignInServer {
     Instant now = clock.instant();
     flows.values().removeIf(f -> now.isAfter(f.expires));
     codes.values().removeIf(c -> now.isAfter(c.expires()));
-    if (attempts.size() > 10_000) attempts.clear();
   }
 
   private int pinLength() throws Exception { return store.settings(config.cell()).pinLength(); }

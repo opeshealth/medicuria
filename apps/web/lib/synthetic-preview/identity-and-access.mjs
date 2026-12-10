@@ -172,6 +172,9 @@ function getM33State() {
 export function syntheticGrantAdminService() {
   const st = getM33State();
   return {
+    // Preview only (never on a live system): this in-memory service has no authority table,
+    // and already lets the preview user do every write below.
+    async canRead() { return true; },
     async listRequests(_id, {status} = {}) {
       return status ? st.requests.filter((r) => r.status === status) : st.requests;
     },

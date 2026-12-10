@@ -91,6 +91,15 @@
       "screenId": "M19-S07"
     },
     {
+      "id": "M19-S08",
+      "type": "screen",
+      "description": "Prices and billing setup: inputs [currencies, charge codes, tariff prices, tax rates, payment types, print templates]; primary action [Propose a change]. Added after the baseline specification; not yet extracted from an authority document or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M19-S08"
+    },
+    {
       "id": "M19-GATE-FUNCTIONAL",
       "type": "gate",
       "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling",
@@ -470,6 +479,34 @@
       "screenId": "M19-S07"
     },
     {
+      "id": "M19-S08-FIELDS",
+      "type": "screen_fields",
+      "description": "Prices and billing setup: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M19-S08-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M19-S08",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M19-S08-ACTION",
+      "type": "screen_primary_action",
+      "description": "Prices and billing setup: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M19-S08-ACTION",
+      "sourceDerived": true,
+      "screenId": "M19-S08",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M19-FLOW-W07",
       "type": "cross_module_journey",
       "description": "Patient payment | normal: M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | exceptions: Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06",
@@ -643,10 +680,11 @@
   "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed. Update 2026-12-03 (owner decisions 1 and 11): local payment clearance (V168) and P11 as the only receipt register (V169); a receipt without an approved template prints as not official. Author-run tests only. Issue #71 stays open. Every requirement remains unverified.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/billing-and-cashier.json",
-    "extractedItems": 31,
+    "extractedItems": 33,
     "sourceMappedItems": 31,
     "wholeSpecReview": "pending",
-    "runtimeVerification": "pending"
+    "runtimeVerification": "pending",
+    "pendingExtractionItems": 2
   },
   "implementationProgress": [
     "2026-12-03 print marks, author-run, local. Scope: P10 and P11. Every page of a sample or preview print now starts with a repeated black-on-white bilingual invalid mark and the document identity, and ends with page x / y. French wording drafted for labels, signer roles and safety text is in docs/certification/FRENCH_REVIEW_QUEUE.json and still needs native and clinical review. Command: node tests/print_page_marks.mjs with Chrome 158 and pdftotext on a local bundle of the real components (not the Next production server). Result on this change: 59 PDFs, 203 pages, 0 pages without a mark, 18 of 18 French structured templates without retained English labels. The same test on the parent commit failed: 42 of 114 structured pages had no marker in their extracted text, 18 lacked page x / y and 18 of 18 French templates kept English text. The M19-S05 cashier print and controlled P11 generation still follow different issuance rules; that difference was confirmed in source and left unchanged for an owner decision. Issued documents, printers and paper stock were not tested. Statuses stay unverified.",

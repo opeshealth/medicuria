@@ -3,3 +3,5 @@ FeedRelayHttpPgIntegrationTest
 PharmacyHttpPgIntegrationTest
 PharmacyPgIntegrationTest
 ReleaseAuthorityRealM08PgIntegrationTest
+StatisticsHttpPgIntegrationTest
+StatisticsPgIntegrationTest

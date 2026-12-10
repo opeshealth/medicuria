@@ -12,7 +12,8 @@
     "M39-S02",
     "M39-S03",
     "M39-S04",
-    "M39-S05"
+    "M39-S05",
+    "M39-S06"
   ],
   "requirements": [
     {
@@ -182,6 +183,34 @@
       "screenId": "M39-S05"
     },
     {
+      "id": "M39-S06-FIELDS",
+      "kind": "screen_fields",
+      "description": "System settings: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M39-S06",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M39-S06-ACTION",
+      "kind": "screen_primary_action",
+      "description": "System settings: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M39-S06",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M39-UX01",
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
@@ -312,7 +341,7 @@
       "uxGate": "UX10"
     }
   ],
-  "requirementsCount": 23,
+  "requirementsCount": 25,
   "sourceAttribution": {
     "classification": "implemented_requiring_integration",
     "confidence": "medium",
@@ -336,5 +365,8 @@
   "humanWholeSpecReview": "pending",
   "gapAudit": "pending",
   "releaseAcceptance": "not_accepted",
-  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff.",
+  "screensPendingExtraction": [
+    "M39-S06"
+  ]
 }

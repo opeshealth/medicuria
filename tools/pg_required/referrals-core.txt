@@ -6,3 +6,4 @@ ReferralEvidenceIssuancePgTest
 ReferralJwtHttpIntegrationTest
 ReferralLifecycleExtensionsIntegrationTest
 ReferralPgIntegrationTest
+ReferralStatisticsPgIntegrationTest

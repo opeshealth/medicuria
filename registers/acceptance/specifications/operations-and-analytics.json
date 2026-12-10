@@ -12,7 +12,14 @@
     "M28-S02",
     "M28-S03",
     "M28-S04",
-    "M28-S05"
+    "M28-S05",
+    "M28-S21",
+    "M28-S22",
+    "M28-S23",
+    "M28-S24",
+    "M28-S25",
+    "M28-S26",
+    "M28-S27"
   ],
   "requirements": [
     {
@@ -182,6 +189,202 @@
       "screenId": "M28-S05"
     },
     {
+      "id": "M28-S21-FIELDS",
+      "kind": "screen_fields",
+      "description": "Statistician dashboard: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S21",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S21-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Statistician dashboard: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S21",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S22-FIELDS",
+      "kind": "screen_fields",
+      "description": "Reporting areas: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S22",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S22-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Reporting areas: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S22",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S23-FIELDS",
+      "kind": "screen_fields",
+      "description": "Data requiring attention: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S23",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S23-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Data requiring attention: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S23",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S24-FIELDS",
+      "kind": "screen_fields",
+      "description": "Prepare and submit reports: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S24",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S24-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Prepare and submit reports: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S24",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S25-FIELDS",
+      "kind": "screen_fields",
+      "description": "Report archive: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S25",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S25-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Report archive: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S25",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S26-FIELDS",
+      "kind": "screen_fields",
+      "description": "Patient records behind a figure: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S26",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S26-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Patient records behind a figure: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S26",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S27-FIELDS",
+      "kind": "screen_fields",
+      "description": "Report forms: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S27",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M28-S27-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Report forms: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S27",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M28-UX01",
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
@@ -312,7 +515,7 @@
       "uxGate": "UX10"
     }
   ],
-  "requirementsCount": 23,
+  "requirementsCount": 37,
   "sourceAttribution": {
     "classification": "implemented_requiring_integration",
     "confidence": "medium",
@@ -336,5 +539,14 @@
   "humanWholeSpecReview": "pending",
   "gapAudit": "pending",
   "releaseAcceptance": "not_accepted",
-  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff.",
+  "screensPendingExtraction": [
+    "M28-S21",
+    "M28-S22",
+    "M28-S23",
+    "M28-S24",
+    "M28-S25",
+    "M28-S26",
+    "M28-S27"
+  ]
 }

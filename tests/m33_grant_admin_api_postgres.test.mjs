@@ -150,8 +150,14 @@ test("revoke needs reason and authority; reason persisted; grants and audit list
  const audit=(await call(id(revoker),"GET",["audit"])).body.items;
  assert.deepEqual(audit.map(a=>a.kind).filter(k=>k!=="GRANT_REQUESTED").sort(),["GRANT_APPROVED","GRANT_REJECTED","GRANT_REVOKED"]);
  for(let i=0;i<audit.length-1;i++)assert.equal(audit[i].prev_hash,audit[i+1].entry_hash,"hash chain links");
- assert.equal((await call(id(revoker,fac2),"GET",["grants"])).body.items.length,0,"other facility sees nothing");
- assert.equal((await call(id(revoker,fac2),"GET",["audit"])).body.items.length,0);
+ // The revoker holds no authority in the second facility: reads are refused there, not answered with an empty list.
+ for(const route of ["grants","audit","requests"]){
+  const denied=await call(id(revoker,fac2),"GET",[route]);
+  assert.equal(denied.status,403);assert.equal(denied.body.error,"authority_denied");
+ }
+ // The checker does hold an authority in the second facility and still sees nothing of the first one.
+ assert.equal((await call(id(checker,fac2),"GET",["grants"])).body.items.length,0,"other facility sees nothing");
+ assert.equal((await call(id(checker,fac2),"GET",["audit"])).body.items.length,0);
 });
 
 test("service fails closed: no pool, bad identity, DB unavailable maps to 503",async()=>{

@@ -172,7 +172,7 @@
     {
       "id": "M19",
       "verifiedRequirements": 0,
-      "trackedRequirements": 50,
+      "trackedRequirements": 53,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -181,7 +181,7 @@
     {
       "id": "M20",
       "verifiedRequirements": 0,
-      "trackedRequirements": 44,
+      "trackedRequirements": 47,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -253,7 +253,7 @@
     {
       "id": "M28",
       "verifiedRequirements": 0,
-      "trackedRequirements": 47,
+      "trackedRequirements": 61,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -352,7 +352,7 @@
     {
       "id": "M39",
       "verifiedRequirements": 0,
-      "trackedRequirements": 41,
+      "trackedRequirements": 43,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -361,7 +361,7 @@
     {
       "id": "M40",
       "verifiedRequirements": 0,
-      "trackedRequirements": 47,
+      "trackedRequirements": 49,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -381,6 +381,6 @@
     "verifiedPercent": 0.0,
     "accepted": false
   },
-  "totalTrackedAcceptanceItems": 1912,
+  "totalTrackedAcceptanceItems": 1936,
   "evidenceScope": "source-traceability-only, not exact deployed runtime evidence"
 }

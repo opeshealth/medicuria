@@ -1,4 +1,4 @@
-name: WCAG 2.2 AA automated audit (non-gating)
+name: WCAG 2.2 AA automated audit (must run; findings report-only)
 on:
   workflow_dispatch:
   push:
@@ -23,8 +23,9 @@ jobs:
   axe-keyboard:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # Report-only: automated checks cannot prove WCAG conformance, and legacy findings must not block unrelated PRs.
-    continue-on-error: true
+    # The lane itself is honest: a build that breaks, a missing browser or a shard that crashes FAILS the job.
+    # Findings stay report-only (A11Y_STRICT is not set): automated checks cannot prove WCAG conformance,
+    # and legacy findings must not block unrelated PRs.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -40,16 +41,23 @@ jobs:
         run: |
           npm ci --prefix tests/a11y --no-audit --no-fund
           npx --prefix tests/a11y playwright-core install --with-deps chromium
+          chrome="$(cd tests/a11y && node -e 'process.stdout.write(require("playwright-core").chromium.executablePath())')"
+          test -x "$chrome"
+          echo "A11Y_CHROME=$chrome" >> "$GITHUB_ENV"
       - name: Start compiled Next on loopback (no BFF configuration, screens fail closed)
         run: |
           (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/a11y-next.log 2>&1 &
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/ui/catalog >/dev/null && exit 0; sleep 2; done
+          for i in $(seq 1 60); do curl -sS -o /dev/null http://127.0.0.1:3000/login && exit 0; sleep 2; done
           cat /tmp/a11y-next.log; exit 1
       - name: Run axe + keyboard audit (320/768/1280 px, EN/FR) in 4 shards
         run: |
-          for i in 0 1 2 3; do A11Y_SHARD=$i/4 A11Y_OUT=/tmp/a11y-evidence node tests/a11y_wcag_audit.mjs > /tmp/a11y-shard-$i.log 2>&1 & done
-          wait
-          cat /tmp/a11y-shard-*.log | grep -E "A11Y-AUDIT|^  "
+          pids=""
+          for i in 0 1 2 3; do A11Y_REQUIRE_BROWSER=1 A11Y_SHARD=$i/4 A11Y_OUT=/tmp/a11y-evidence node tests/a11y_wcag_audit.mjs > /tmp/a11y-shard-$i.log 2>&1 & pids="$pids $!"; done
+          failed=0
+          for pid in $pids; do wait "$pid" || failed=1; done
+          cat /tmp/a11y-shard-*.log | grep -E "A11Y-AUDIT|^  " || true
+          if grep -l "A11Y-AUDIT SKIPPED" /tmp/a11y-shard-*.log; then echo "::error::a shard skipped the audit"; failed=1; fi
+          if [ "$failed" -ne 0 ]; then echo "::error::the accessibility audit did not run to completion"; cat /tmp/a11y-shard-*.log | tail -n 60; exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
