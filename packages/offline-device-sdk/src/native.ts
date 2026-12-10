@@ -22,10 +22,14 @@ export interface ExpoSecureStoreLike {
 export const SECURE_VALUE_MAX_BYTES = 2048;
 const SECURE_KEY = /^[A-Za-z0-9._-]{1,128}$/;
 
-export function createSecureStorage(mod: ExpoSecureStoreLike | null | undefined, service = "synq.m38"): SecureStorage {
+/** `platform` is the React Native Platform.OS of the app. On iOS the item must carry the "this device only" keychain class. Android has no keychain
+ * classes: expo-secure-store keeps every value under an Android Keystore key that cannot leave the device, and its backup rules leave the store out. */
+export function createSecureStorage(mod: ExpoSecureStoreLike | null | undefined, service = "synq.m38", platform = "ios"): SecureStorage {
  if (!mod || typeof mod.getItemAsync !== "function" || typeof mod.setItemAsync !== "function" || typeof mod.deleteItemAsync !== "function") throw new Error("secure_storage_unavailable");
- if (typeof mod.WHEN_UNLOCKED_THIS_DEVICE_ONLY !== "number") throw new Error("secure_storage_no_device_only_class");     // never fall back to a backup-able class
- const opts = { keychainService: service, keychainAccessible: mod.WHEN_UNLOCKED_THIS_DEVICE_ONLY, requireAuthentication: false };
+ const android = platform === "android";
+ if (!android && typeof mod.WHEN_UNLOCKED_THIS_DEVICE_ONLY !== "number") throw new Error("secure_storage_no_device_only_class");     // never fall back to a backup-able class
+ const opts: Record<string, unknown> = android ? { keychainService: service, requireAuthentication: false }
+  : { keychainService: service, keychainAccessible: mod.WHEN_UNLOCKED_THIS_DEVICE_ONLY, requireAuthentication: false };
  let avail: Promise<void> | null = null;
  const ready = () => avail ??= (async () => { if (mod.isAvailableAsync && !(await mod.isAvailableAsync())) throw new Error("secure_storage_unavailable"); })();
  const k = (key: string) => { if (!SECURE_KEY.test(key)) throw new Error("secure_key_invalid"); return key; };
