@@ -61,7 +61,7 @@ final class ImagingHttpPgIntegrationTest {
    assertEquals(422,empty.statusCode(),"empty governed configuration refuses: "+empty.body());assertTrue(empty.body().contains("screening_protocol_not_configured"));
    assertTrue(call("GET","/api/v1/imaging/config/screening-protocols",tok("REQ"),null).body().contains("\"items\":[]"));
    activate("SCREENING_PROTOCOL","CT");activate("REPORT_TEMPLATE","CT");
-   var cfg=call("GET","/api/v1/imaging/config/screening-protocols",tok("REQ"),null);assertTrue(cfg.body().contains("\"status\":\"ACTIVE\"")&&cfg.body().contains("\"nested\":{\"a\":[1,2]}"),cfg.body());
+   var cfg=call("GET","/api/v1/imaging/config/screening-protocols",tok("REQ"),null);assertTrue(cfg.body().contains("\"status\":\"ACTIVE\"")&&cfg.body().contains("\"content\":{\"questions\":[\"q1\"]}"),cfg.body());
    var created=call("POST","/api/v1/imaging/requests",tok("REQ"),reqBody0);assertEquals(201,created.statusCode(),created.body());String req=field(created.body(),"requestId");
    assertEquals(200,call("POST","/api/v1/imaging/requests",tok("REQ"),reqBody0).statusCode(),"replay of the same command");
    UUID appt=s.scheduling.add(p,true);
