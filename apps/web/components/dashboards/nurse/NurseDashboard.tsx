@@ -4,7 +4,7 @@ import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import Link from "next/link";
 import {Activity,ArrowLeftRight,ArrowRight,BedDouble,BellRing,Building2,ClipboardCheck,ClipboardList,Clock,FileText,HeartPulse,Info,LayoutGrid,List,ListChecks,Lock,MessagesSquare,Pill,Plus,RotateCcw,Search,ShieldAlert,TriangleAlert,Users,FolderOpen} from "lucide-react";
-import {Badge,Meter,Panel,PanelAction,PatientBanner,StatTile,StateMessage,TileList,WorklistTable,type AllergyState,type Column,type StateProps} from "../kit/index";
+import {CriticalAlert,CriticalAlerts,Badge,Meter,Panel,PanelAction,PatientBanner,StatTile,StateMessage,TileList,WorklistTable,type AllergyState,type Column,type StateProps} from "../kit/index";
 import {calculateNews2} from "../kit/clinical-scores";
 import {DetailPanel} from "../../ui/DetailPanel";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -470,12 +470,12 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   <section className={styles.strip} aria-labelledby="nurse-urgent" data-nurse-urgent data-hot={hot||undefined} data-locked={view.allLocked||undefined}>
    <h2 id="nurse-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
    {view.allLocked?<p className={styles.note} role="status" data-nurse-locked><Lock aria-hidden="true"/>{t.deniedAll}</p>
-   :attention.length?<TileList label={t.urgent}>{attention.map(f=>{
+   :attention.length?<><CriticalAlerts label={t.urgent}>{attention.filter(f=>f.count!==undefined).map(f=><CriticalAlert key={f.key} id={f.key} title={(f.more?t.more:"")+f.count+" "+(s=>s.charAt(0).toLocaleLowerCase()+s.slice(1))(t["u_"+f.key])} detail={t.attention} href={screenRoute(f.screen)} actionLabel={t.open}/>)}</CriticalAlerts>{attention.some(f=>f.count===undefined)&&<TileList label={t.urgent}>{attention.map(f=>{
      const label=t["u_"+f.key],href=screenRoute(f.screen);
      return f.count===undefined
       ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={{...stateOf(f.phase,t),action:<HomeRetry lang={lang} onRetry={home.refresh}/>}}/>
-      :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone="urgent" badge={t.attention} href={href} linkLabel={t.open}/>;
-    })}</TileList>
+      :null;
+    })}</TileList>}</>
    :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<HomeSkeleton lang={lang} rows={1}/>
    :<StateMessage kind="empty" message={t.clear}/>}
   </section>

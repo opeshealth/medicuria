@@ -5,7 +5,7 @@ import {clinicalWorkspaceSessionBoundary,CLINICAL_WORKSPACE_ROUTE,handoffQueueWo
 import {QueueTriageRecord} from "./QueueTriageRecord";
 import {DetailPanel} from "../ui/DetailPanel";
 import {queueRowFacts} from "../../lib/consultation/patient-summary.mjs";
-import {Check,CircleAlert,ClipboardList,CreditCard,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,UserX,X} from "lucide-react";
+import {Check,CircleAlert,ClipboardList,Clock,CreditCard,PhoneCall,PhoneMissed,RefreshCw,Siren,Stethoscope,UserX,X} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -27,14 +27,14 @@ const TEXT={
   noPoint:"You are not assigned to a consultation point. Ask the administrator.",empty:"No patient is waiting at your consultation points.",stageEmpty:"No patients in this queue stage.",hidden:"Patients waiting who are not in your care area, not shown",truncated:"The list is long; not every patient is shown.",
   tabAll:"All",tabEmergency:"Emergency",tabWaiting:"Waiting",tabCalled:"Called",tabActive:"In Consultation",tabsLabel:"Queue stages",
   emergency:"Emergency",unranked:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",waiting:"min waiting",SCAN:"Checked in by QR",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
-  WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",call:"Call",recall:"Call again",noAnswer:"No answer",start:"Start consultation",resume:"Resume chart",complete:"Finish",remove:"Remove",reason:"Reason for removing",confirm:"Confirm removal",cancel:"Cancel",
+  WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",colPatient:"Patient",colWait:"Waiting time",colPriority:"Priority",colAction:"Action",consult:"Consult",triage:"Triage",call:"Call",recall:"Call again",noAnswer:"No answer",start:"Start consultation",resume:"Resume chart",complete:"Finish",remove:"Remove",reason:"Reason for removing",confirm:"Confirm removal",cancel:"Cancel",
   refused:"The action could not be confirmed. Check the updated queue before trying again.",
   view:"Triage",handoffFailed:"The chart could not be opened for this session. Refresh the queue and try again."},
  fr:{title:"File de consultation",retry:"Réessayer",updated:"Mis à jour à",loading:"Chargement de la file…",failed:"La file de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La dernière actualisation a échoué ; cette liste peut être périmée.",
   noPoint:"Vous n'êtes affecté à aucun point de consultation. Contactez l'administrateur.",empty:"Aucun patient n'attend à vos points de consultation.",stageEmpty:"Aucun patient dans cette étape.",hidden:"Patients en attente hors de votre secteur de soins, non affichés",truncated:"La liste est longue ; tous les patients ne sont pas affichés.",
   tabAll:"Tous",tabEmergency:"Urgence",tabWaiting:"En attente",tabCalled:"Appelés",tabActive:"En consultation",tabsLabel:"Étapes de la file",
   emergency:"Urgence",unranked:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",waiting:"min d'attente",SCAN:"Arrivée par code QR",TRIAGE:"Orienté par le triage",REGISTRATION:"Depuis l'accueil",
-  WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",call:"Appeler",recall:"Rappeler",noAnswer:"Sans réponse",start:"Commencer la consultation",resume:"Reprendre le dossier",complete:"Terminer",remove:"Retirer",reason:"Motif du retrait",confirm:"Confirmer le retrait",cancel:"Annuler",
+  WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",colPatient:"Patient",colWait:"Attente",colPriority:"Priorité",colAction:"Action",consult:"Consulter",triage:"Triage",call:"Appeler",recall:"Rappeler",noAnswer:"Sans réponse",start:"Commencer la consultation",resume:"Reprendre le dossier",complete:"Terminer",remove:"Retirer",reason:"Motif du retrait",confirm:"Confirmer le retrait",cancel:"Annuler",
   refused:"L’action n’a pas pu être confirmée. Vérifiez la file actualisée avant de réessayer.",
   view:"Triage",handoffFailed:"Le dossier n’a pas pu être ouvert pour cette session. Actualisez la file et réessayez."}
 } as const;
@@ -126,33 +126,42 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
    {entries.length>0&&filtered.length===0&&<StateMessage kind="empty" message={t.stageEmpty}/>}
    {data.hidden>0&&<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.hidden}: {data.hidden}</p>}
    {data.truncated&&<p className={styles.hint} role="note">{t.truncated}</p>}
-   <ol className={q.list}>{filtered.map(e=>{const minutes=Math.max(0,Math.floor((now-Date.parse(e.queuedAt))/60000));
-    return <li key={e.entryId} className={q.item} data-emergency={e.emergency||undefined}>
-     <div className={q.who}>
-      <span className={q.lead}>
+   {/* The platform list pattern (globals.css .list-rows): one separate strip per patient, labelled columns, actions with their words. */}
+   {filtered.length>0&&<div className="list-rows-wrap"><table className={"list-rows "+q.table}>
+    <thead><tr><th scope="col">{t.colPatient}</th><th scope="col">{t.colWait}</th><th scope="col">{t.colPriority}</th><th scope="col">{t.colAction}</th></tr></thead>
+    <tbody>{filtered.map(e=>{const minutes=Math.max(0,Math.floor((now-Date.parse(e.queuedAt))/60000)),ranked=Boolean(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr);
+     const facts=[queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn].filter(Boolean).join(" · ");
+     return <tr key={e.entryId} className={e.emergency?q.emergencyRow:undefined} data-emergency={e.emergency||undefined} data-state={e.state}>
+      <td data-label={t.colPatient} data-primary="">
        <Link href={CLINICAL_WORKSPACE_ROUTE} className={q.patientLink} prefetch={false} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><strong>{patientLabel(who[e.patientId],lang)}</strong></Link>
+       {facts&&<span className={q.sub}>{facts}</span>}
+      </td>
+      <td data-label={t.colWait} data-time="">
+       <span className={q.wait}><Clock aria-hidden="true"/>{minutes>=60?Math.floor(minutes/60)+" h "+(minutes%60)+" min":minutes+" min"}</span>
+       <span className={q.sub} title={t[e.source]+" · "+showTime(e.queuedAt)}>{t[e.state]}</span>
+      </td>
+      <td data-label={t.colPriority}><span className={q.chips}>
        {e.emergency&&<span className={q.chip} data-tone="danger"><Siren aria-hidden="true"/>{t.emergency}</span>}
-       {(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr)&&<span className={q.chip} data-tone={e.emergency?"danger":"neutral"}>{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??t.ranked}</span>}
+       {ranked?<span className={q.chip} data-tone={e.emergency?"danger":"neutral"}>{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??t.ranked}</span>:!e.emergency&&<span className={q.sub}>{t.unranked}</span>}
        {e.paymentState&&!CLEARED.includes(e.paymentState)&&<span className={q.chip} data-tone="warning"><CreditCard aria-hidden="true"/>{t.unpaid}</span>}
-      </span>
-      {(()=>{const meta=[e.state!=="WAITING"&&t[e.state],(minutes>=60?Math.floor(minutes/60)+" h "+(minutes%60):String(minutes))+" "+t.waiting,!(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr)&&t.unranked,queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn,t[e.source],showTime(e.queuedAt)].filter(Boolean).join(" · ");
-       return <span className={q.meta} title={meta} data-state={e.state}>{meta}</span>;})()}
-     </div>
-     {removing===e.entryId?<form className={q.remove} noValidate onSubmit={ev=>{ev.preventDefault();if(reason.trim())void act(e,"REMOVE",reason.trim());}}>
-       <label className={styles.field}>{t.reason}<input value={reason} maxLength={200} onChange={ev=>setReason(ev.target.value)} autoComplete="off"/></label>
-       <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!reason.trim()}><Check aria-hidden="true"/>{t.confirm}</button>
-        <button type="button" className={styles.secondary} onClick={()=>setRemoving("")}><X aria-hidden="true"/>{t.cancel}</button></div></form>:
-      <div className={q.rowActions}>
-       {e.state==="WAITING"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"CALL")}><PhoneCall aria-hidden="true"/>{e.calledAt?t.recall:t.call}</button>}
-       {e.state==="CALLED"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/>{t.start}</button>}
-       {e.state==="IN_CONSULTATION"&&<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={styles.primary} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><Stethoscope aria-hidden="true"/>{t.resume}</Link>}
-       {e.state==="IN_CONSULTATION"&&<button type="button" className={q.iconBtn} aria-label={t.complete} title={t.complete} disabled={busy} onClick={()=>void act(e,"COMPLETE")}><Check aria-hidden="true"/></button>}
-       {e.state==="WAITING"&&<button type="button" className={q.iconBtn} aria-label={t.start} title={t.start} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/></button>}
-       {e.state==="CALLED"&&<button type="button" className={q.iconBtn} aria-label={t.noAnswer} title={t.noAnswer} disabled={busy} onClick={()=>void act(e,"NO_ANSWER")}><PhoneMissed aria-hidden="true"/></button>}
-       <button type="button" className={q.iconBtn} aria-haspopup="dialog" aria-label={t.view+": "+patientLabel(who[e.patientId],lang)} title={t.view} onClick={()=>setViewing(e.entryId)}><ClipboardList aria-hidden="true"/></button>
-       <button type="button" className={q.iconBtn} aria-label={t.remove} title={t.remove} disabled={busy} onClick={()=>{setRemoving(e.entryId);setReason("");}}><UserX aria-hidden="true"/></button>
-      </div>}
-    </li>;})}</ol>
+      </span></td>
+      <td data-label={t.colAction} data-action="">
+      {removing===e.entryId?<form className={q.remove} noValidate onSubmit={ev=>{ev.preventDefault();if(reason.trim())void act(e,"REMOVE",reason.trim());}}>
+        <label className={styles.field}>{t.reason}<input value={reason} maxLength={200} onChange={ev=>setReason(ev.target.value)} autoComplete="off"/></label>
+        <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!reason.trim()}><Check aria-hidden="true"/>{t.confirm}</button>
+         <button type="button" className={styles.secondary} onClick={()=>setRemoving("")}><X aria-hidden="true"/>{t.cancel}</button></div></form>:
+       <div className={q.rowActions}>
+        {e.state==="WAITING"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"CALL")}><PhoneCall aria-hidden="true"/>{e.calledAt?t.recall:t.call}</button>}
+        {e.state==="WAITING"&&<button type="button" className={styles.secondary} title={t.start} disabled={busy} onClick={()=>void act(e,"START")}><Stethoscope aria-hidden="true"/>{t.consult}</button>}
+        {e.state==="CALLED"&&<button type="button" className={styles.primary} title={t.start} disabled={busy} onClick={()=>void act(e,"START")}><Stethoscope aria-hidden="true"/>{t.consult}</button>}
+        {e.state==="CALLED"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"NO_ANSWER")}><PhoneMissed aria-hidden="true"/>{t.noAnswer}</button>}
+        {e.state==="IN_CONSULTATION"&&<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={styles.primary} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><Stethoscope aria-hidden="true"/>{t.resume}</Link>}
+        {e.state==="IN_CONSULTATION"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"COMPLETE")}><Check aria-hidden="true"/>{t.complete}</button>}
+        <button type="button" className={styles.secondary} aria-haspopup="dialog" aria-label={t.view+": "+patientLabel(who[e.patientId],lang)} onClick={()=>setViewing(e.entryId)}><ClipboardList aria-hidden="true"/>{t.triage}</button>
+        <button type="button" className={q.iconBtn} aria-label={t.remove+": "+patientLabel(who[e.patientId],lang)} title={t.remove} disabled={busy} onClick={()=>{setRemoving(e.entryId);setReason("");}}><UserX aria-hidden="true"/></button>
+       </div>}
+      </td>
+     </tr>;})}</tbody></table></div>}
   </>}
   {(()=>{const v=entries.find(e=>e.entryId===viewing);
    return <DetailPanel open={Boolean(v)} onClose={()=>setViewing("")} title={v?t.view+" · "+patientLabel(who[v.patientId],lang):t.view} closeLabel={lang==="fr"?"Fermer":"Close"}>

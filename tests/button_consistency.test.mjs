@@ -34,3 +34,12 @@ test("button rules use the shared colour tokens: no raw colours, no stray border
   const off = rules.filter(isButton).filter(r => /(background|color|border(-color)?):[^;]*#[0-9a-fA-F]{3,8}\b/.test(r.body) || /var\(--danger-fg\)/.test(r.body) || /border(-color)?:[^;]*var\(--border\)/.test(r.body) || (/background:var\(--danger\)/.test(r.body) && /color:var\(--on-action\)/.test(r.body)));
   assert.deepEqual(off.map(r => r.f.split(/[\/]/).pop() + " " + r.sel), []);
 });
+
+test("one font: screen style sheets only inherit the font or use the one --font-ui token", () => {
+  assert.match(css, /:root\{--font-ui:Inter,/);
+  const off = files.filter(f => !/print/.test(f.split(/[\/]/).pop())).flatMap(f => [...readFileSync(f, "utf8").replace(/@font-face\{[^}]*\}/g, "").matchAll(/font-family:([^;}]*)/g)].filter(m => !["inherit", "var(--font-ui)"].includes(m[1].trim())).map(m => f.split(/[\/]/).pop() + " " + m[1]));
+  assert.deepEqual(off, []);
+});
+test("clean cards: a card or panel focused by the page draws no edge", () => {
+  assert.match(css, /\[tabindex="-1"\]:not\(\[role\]\):is\(:focus,:focus-visible\)\{outline:none;box-shadow:none\}/);
+});

@@ -1,12 +1,13 @@
-/* Doctor consultation queue: a list, one patient per line with a divider between lines (no cards). The name and its flags (emergency, priority, unpaid)
-   come first, then the state, wait and other facts as small text (on the same line from 1024px, below it on smaller screens); the actions are on the right and wrap below on a narrow screen (320px up). Flat; tokens only. */
-.list{list-style:none;margin:0;padding:0;display:grid;min-width:0;border-top:1px solid var(--divider)}
-.item{--control-height:var(--control-height-row);display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);padding:var(--space-1) var(--space-2);border-bottom:1px solid var(--divider);min-width:0}
-.item[data-emergency]{background:var(--danger-bg);border-inline-start:3px solid var(--danger-border)}
-.who{display:grid;align-content:center;min-width:0;flex:1 1 220px;min-height:var(--control-height)}
-.lead{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--space-2);min-width:0}
-.meta{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--type-helper)}
-.remove{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-2);flex:1 1 240px;min-width:0;padding:var(--space-1) 0}
+/* Doctor consultation queue: the platform list pattern (globals.css .list-rows). One separate strip per patient with labelled
+   columns; each action shows its word. Below 768px every row is a labelled card. Flat; tokens only. */
+.table td{vertical-align:middle;overflow-wrap:normal}
+@media(min-width:768px){.table td[data-primary]{min-inline-size:11rem}.table td[data-primary] .sub{max-inline-size:22rem}}
+@media(min-width:768px){.table .rowActions{flex-wrap:nowrap}.table td[data-action]{inline-size:auto}}
+table.table tr.emergencyRow td{background:var(--danger-bg);border-color:var(--danger-border)}
+.sub{display:block;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400}
+.wait{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:600;white-space:nowrap}
+.wait svg{width:var(--icon-md);height:var(--icon-md);color:var(--muted);flex:none}
+.remove{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-2);min-width:0;white-space:normal}
 .iconBtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--control-height);height:var(--control-height);padding:0;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);cursor:pointer}
 .iconBtn svg{width:var(--icon-md);height:var(--icon-md)}
 .iconBtn:hover:not(:disabled){background:var(--surface-subtle)}
@@ -21,17 +22,14 @@
 .chip[data-tone="warning"]{background:var(--warning-bg-v3);border-color:var(--warning-border);color:var(--warning-fg)}
 .chip[data-tone="success"]{background:var(--success-bg-v3);border-color:var(--success-border);color:var(--success-fg)}
 .chip[data-tone="info"]{background:var(--info-bg);color:var(--info)}
-.patientLink{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;min-height:var(--icon-lg);font-size:var(--type-body);font-weight:700;color:var(--link);text-underline-offset:.16em}
+.patientLink{display:inline-flex;min-width:0;font-size:var(--type-body);font-weight:700;color:var(--link);text-decoration:none}
 .patientLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .filter,.rowActions,.options{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
 .filter{font-size:var(--type-label);font-weight:600;color:var(--text)}
 .filter select,.more summary{min-height:var(--control-height);padding:var(--space-2) var(--space-3);background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit}
 .more summary{align-content:center;cursor:pointer}
 .options{padding-top:var(--space-2)}
-.rowActions{flex-wrap:nowrap;gap:var(--space-1);margin-inline-start:auto}
+.rowActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .rowActions>a,.rowActions>button:not(.iconBtn){padding:0 var(--space-3);min-height:var(--control-height);white-space:nowrap}
 .rowActions a{text-decoration:none}
-@media(max-width:767px){.who{flex-basis:100%}}
-/* One line per patient where there is room: name and flags, then the facts. */
-@media(min-width:1024px){.who{display:flex;align-items:center;gap:var(--space-2)}.lead{flex:0 1 auto;flex-wrap:nowrap}.lead>.chip{flex:none}.patientLink strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{flex:1 1 8ch}}
 @media(forced-colors:active){.iconBtn{border-color:ButtonText}}

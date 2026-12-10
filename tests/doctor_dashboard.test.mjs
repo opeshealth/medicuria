@@ -159,7 +159,7 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  assert.match(html,/data-doctor-dashboard/);
  assert.match(html,/Synthetic Patient One/);assert.match(html,/MED-A · Bed 12/);assert.match(html,/3 d/);assert.match(html,/High-risk allergy/);
  assert.match(html,/Name not available/,"a refused name read shows the reference only");assert.match(html,/Ref\. 00000000/);
- assert.match(html,/Critical value/);assert.match(html,/Critical lab results to acknowledge/);assert.match(html,/Act now/);
+ assert.match(html,/Critical value/);assert.match(html,/critical lab results to acknowledge/i);assert.match(html,/Act now/);
  // 2026-12-08: the patient lists are tabs of one card; only the open tab's rows are rendered (the surgeon test below opens the
  // theatre list). Each closed tab shows its count, and a list that could not be read shows no count rather than a zero.
  assert.match(html,/Co-sign/);
@@ -201,7 +201,7 @@ test("French render and persona ordering",()=>{
  const strip=html=>html.slice(html.indexOf("data-doctor-urgent"),html.indexOf("data-consultation-queue"));
  assert.match(strip(quiet),/data-home-failed[\s\S]*Could not be loaded\.[\s\S]*data-home-retry[^>]*>.*Try again/,"an unreadable list keeps the urgent strip honest");
  assert.doesNotMatch(strip(quiet),/No urgent exceptions/);
- assert.match(strip(render("en")),/data-home-failed[\s\S]*Critical lab results to acknowledge/,"the failed read is reported beside the urgent items that were read");
+ assert.match(strip(render("en")),/data-home-failed[\s\S]*critical lab results to acknowledge/i,"the failed read is reported beside the urgent items that were read");
  const calm=render("en",fixture({phases:{labCritical:"empty",medication:"empty",reassessment:"empty"},data:{labCritical:[],medication:[],reassessment:[]}}));
  assert.match(strip(calm),/No urgent exceptions in the lists that could be read\./);assert.doesNotMatch(strip(calm),/data-home-failed|data-tone="urgent"/);
 });

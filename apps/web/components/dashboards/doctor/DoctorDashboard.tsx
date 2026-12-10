@@ -9,7 +9,7 @@ import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {DOCTOR_TEXT,LIMITS,NEEDS,assignedPatients,codeLabel,myPatients,panelOrder,patientNeeds,quickActions,resultsToReview,shortRef,urgentItems,
  type MyPatient,type Need,type NeedRow,type PanelId,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
-import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {CriticalAlert,CriticalAlerts,Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {TabList,TabPanel,type TabItem} from "../kit/Controls";
 import {HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
@@ -299,9 +299,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
 
  return <RoleHome lang={lang} now={now} role={workArea?moduleLabel(workArea,lang):undefined} note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined}
   actions={actions} onRefresh={data.refresh} busy={anyLoading} attributes={{"data-doctor-dashboard":true,"data-work-area":workArea}}>
-  {urgent.length>0?<Panel id="doctor-urgent" title={t.urgent} icon={TriangleAlert} tone="urgent">
-   <div data-doctor-urgent>{urgentDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}<TileList label={t.urgent}>{urgent.map(u=><StatTile key={u.id} label={t[u.id]} value={u.count} icon={URGENT_ICON[u.id]} tone="urgent" badge={t.act} href={routes.get(u.target)} linkLabel={t.open}/>)}</TileList></div>
-  </Panel>:<div data-doctor-urgent>{anyLoading?<HomeSkeleton lang={lang} rows={1}/>:urgentDown?<HomeFailed lang={lang} onRetry={data.refresh}/>:<StateMessage kind="empty" message={t.urgentNone}/>}</div>}
+  {urgent.length>0?<div id="doctor-urgent" data-doctor-urgent>{urgentDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}<CriticalAlerts label={t.urgent}>{urgent.map(u=><CriticalAlert key={u.id} id={u.id} title={u.count+" "+(s=>s.charAt(0).toLocaleLowerCase()+s.slice(1))(t[u.id])} detail={t.act} href={routes.get(u.target)} actionLabel={t.open}/>)}</CriticalAlerts></div>:<div data-doctor-urgent>{anyLoading?<HomeSkeleton lang={lang} rows={1}/>:urgentDown?<HomeFailed lang={lang} onRetry={data.refresh}/>:<StateMessage kind="empty" message={t.urgentNone}/>}</div>}
 
   {/* The consultation queue on the left, results to review on the right; one column on a narrow screen or when the queue is not shown. */}
   <div className={styles.pair} data-doctor-pair><ConsultationQueue lang={lang}/>{panels.results}</div>
