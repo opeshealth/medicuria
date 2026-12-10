@@ -23,6 +23,21 @@ const PEOPLE = [
   ["marwitness", "SYND-010", "Dose Witness"], ["medauthorizer", "SYND-011", "Prescription Authorizer"], ["prescriber", "SYND-012", "Prescriber"],
   ["nursechecker", "SYND-013", "Nursing Checker"], ["nurseplanner", "SYND-014", "Nurse Planner"], ["admissionapprover", "SYND-015", "Admission Approver"],
   ["wardclerk", "SYND-016", "Ward Clerk"], ["pharmtech", "SYND-017", "Pharmacy Technician"], ["dietitian", "SYND-018", "Dietitian"],
+  // The hospital jobs (init/job-accounts.catalog): one staff record per job account, so the people who sign in by job have a name, a staff number and a shift.
+  ["jobaccessadministrator", "SYNK-001", "Access administrator"], ["jobanaesthetist", "SYNK-002", "Anaesthetist"], ["jobbillingandinsuranceofficer", "SYNK-003", "Billing and insurance officer"],
+  ["jobbiomedicalandfacilitiestechnician", "SYNK-004", "Biomedical and facilities technician"], ["jobbloodbankscientist", "SYNK-005", "Blood bank scientist"], ["jobcashier", "SYNK-006", "Cashier"],
+  ["jobdietitian", "SYNK-007", "Dietitian"], ["jobdoctor", "SYNK-008", "Doctor"], ["jobdriverambulancecrew", "SYNK-009", "Driver / ambulance crew"],
+  ["jobfinancemanager", "SYNK-010", "Finance manager"], ["jobgateattendant", "SYNK-011", "Gate attendant"], ["jobhrofficer", "SYNK-012", "HR officer"],
+  ["jobhospitaldirector", "SYNK-013", "Hospital director"], ["jobitadministrator", "SYNK-014", "IT administrator"], ["jobkitchenstaff", "SYNK-015", "Kitchen staff"],
+  ["joblaboratorymanager", "SYNK-016", "Laboratory manager"], ["joblaboratoryscientist", "SYNK-017", "Laboratory scientist"], ["jobmedicaldirector", "SYNK-018", "Medical director"],
+  ["jobmedicalrecordsofficer", "SYNK-019", "Medical records officer"], ["jobmortuaryattendant", "SYNK-020", "Mortuary attendant"], ["jobnurse", "SYNK-021", "Nurse"],
+  ["jobpayrollofficer", "SYNK-022", "Payroll officer"], ["jobpharmacist", "SYNK-023", "Pharmacist"], ["jobpharmacytechnician", "SYNK-024", "Pharmacy technician"],
+  ["jobprivacyandauditofficer", "SYNK-025", "Privacy and audit officer"], ["jobprocurementofficer", "SYNK-026", "Procurement officer"], ["jobradiographer", "SYNK-027", "Radiographer"],
+  ["jobradiologist", "SYNK-028", "Radiologist"], ["jobreceptionist", "SYNK-029", "Receptionist"], ["jobspecialistdoctor", "SYNK-030", "Specialist doctor"],
+  ["jobstatistician", "SYNK-031", "Statistician"], ["jobstorekeeper", "SYNK-032", "Storekeeper"], ["jobsurgeon", "SYNK-033", "Surgeon"],
+  ["jobtheatrenurse", "SYNK-034", "Theatre nurse"], ["jobtransportofficer", "SYNK-035", "Transport officer"], ["jobtriagenurse", "SYNK-036", "Triage nurse"],
+  ["jobwardmanager", "SYNK-037", "Ward manager"], ["jobdoctor2", "SYNK-038", "Doctor Colleague"], ["joblaboratoryscientist2", "SYNK-039", "Laboratory scientist Colleague"],
+  ["jobnurse2", "SYNK-040", "Nurse Colleague"], ["jobpharmacist2", "SYNK-041", "Pharmacist Colleague"], ["jobradiologist2", "SYNK-042", "Radiologist Colleague"],
 ].map(([persona, staffNumber, family]) => ({persona, staffNumber, given: "SYNTHETIC", family}));
 
 let failed = 0;
@@ -61,7 +76,16 @@ await step("department and position", async () => {
 });
 if (!dept || !pos) { console.log("cannot continue without department and position"); process.exit(1); }
 
-const staffByNumber = async () => new Map(must(await officer.get(hr + "staff?size=100"), "staff list").items.map(s => [s.staffNumber, s]));
+// The staff list is paged (100 at most per page); with the job accounts the demo has more than one page.
+const staffByNumber = async () => {
+  const all = new Map();
+  for (let page = 0; page < 20; page++) {
+    const items = must(await officer.get(hr + `staff?size=100&page=${page}`), "staff list").items;
+    for (const s of items) all.set(s.staffNumber, s);
+    if (items.length < 100) break;
+  }
+  return all;
+};
 for (const p of PEOPLE.filter(p => p.family)) {
   await step(`staff ${p.staffNumber} (${p.persona})`, async () => {
     if ((await staffByNumber()).has(p.staffNumber)) return "already exists";
@@ -117,20 +141,26 @@ await step("roster", async () => {
   const target = addDays(today, DAYS_AHEAD);
   if (covered >= target) {
     // A person activated after the roster was published (e.g. created by a later run) has no shift: revise the newest roster and add the missing day shifts.
-    const latest = list.reduce((m, r) => !m || r.periodEnd > m.periodEnd || (r.periodEnd === m.periodEnd && r.revision > m.revision) ? r : m, null);
-    const full = must(await officer.get(hr + `rosters/${latest.id}`), "roster"), staff = await staffByNumber();
-    const has = new Set((full.shifts ?? []).map(s => s.staffId));
-    const missing = PEOPLE.map(p => staff.get(p.staffNumber)).filter(s => s && s.status === "ACTIVE" && !has.has(s.id));
-    if (!missing.length) return `already published to ${covered}`;
-    const draft = must(await officer.post(hr + `rosters/${latest.id}/revise`, {expectedVersion: latest.version}), "revise");
-    let added = 0;
-    for (const s of missing) for (let d = latest.periodStart > today ? latest.periodStart : addDays(today, 1); d <= latest.periodEnd; d = addDays(d, 1)) {
-      must(await officer.post(hr + `rosters/${draft.id}/shifts`, {templateId: day.id, staffId: s.id, date: d, overtime: false}), `shift ${s.staffNumber} ${d}`); added++;
+    // Every roster period still running, in its newest revision (not only the last one), so a person added later works from tomorrow on.
+    const periods = new Map();
+    for (const r of list) { const k = r.periodStart + ".." + r.periodEnd, m = periods.get(k); if (!m || r.revision > m.revision) periods.set(k, r); }
+    const staff = await staffByNumber(), from = addDays(today, 1), done = [];
+    for (const latest of [...periods.values()].filter(r => r.periodEnd >= from).sort((a, b) => a.periodStart < b.periodStart ? -1 : 1)) {
+      const full = must(await officer.get(hr + `rosters/${latest.id}`), "roster");
+      const has = new Set((full.shifts ?? []).map(s => s.staffId));
+      const missing = PEOPLE.map(p => staff.get(p.staffNumber)).filter(s => s && s.status === "ACTIVE" && !has.has(s.id));
+      if (!missing.length) continue;
+      const draft = must(await officer.post(hr + `rosters/${latest.id}/revise`, {expectedVersion: latest.version}), "revise");
+      let added = 0;
+      for (const s of missing) for (let d = latest.periodStart > today ? latest.periodStart : from; d <= latest.periodEnd; d = addDays(d, 1)) {
+        must(await officer.post(hr + `rosters/${draft.id}/shifts`, {templateId: day.id, staffId: s.id, date: d, overtime: false}), `shift ${s.staffNumber} ${d}`); added++;
+      }
+      let r = must(await officer.get(hr + `rosters/${draft.id}`), "roster");
+      r = must(await officer.post(hr + `rosters/${draft.id}/submit`, {expectedVersion: r.version ?? draft.version}), "submit");
+      must(await approver.post(hr + `rosters/${draft.id}/review`, {expectedVersion: r.version, approve: true, note: "SYNTHETIC demo roster"}), "review");
+      done.push(`${latest.periodStart}..${latest.periodEnd}: ${added} day shifts for ${missing.length} people`);
     }
-    let r = must(await officer.get(hr + `rosters/${draft.id}`), "roster");
-    r = must(await officer.post(hr + `rosters/${draft.id}/submit`, {expectedVersion: r.version ?? draft.version}), "submit");
-    must(await approver.post(hr + `rosters/${draft.id}/review`, {expectedVersion: r.version, approve: true, note: "SYNTHETIC demo roster"}), "review");
-    return `revised to ${covered}: ${added} day shifts added for ${missing.map(s => s.staffNumber).join(", ")}`;
+    return done.length ? "revised " + done.join("; ") : `already published to ${covered}`;
   }
   const start = covered ? addDays(covered, 1) : today, end = target;
   const staff = await staffByNumber();
