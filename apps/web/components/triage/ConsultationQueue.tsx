@@ -135,7 +135,7 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
        {(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr)&&<span className={q.chip} data-tone={e.emergency?"danger":"neutral"}>{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??t.ranked}</span>}
        {e.paymentState&&!CLEARED.includes(e.paymentState)&&<span className={q.chip} data-tone="warning"><CreditCard aria-hidden="true"/>{t.unpaid}</span>}
       </span>
-      {(()=>{const meta=[t[e.state],minutes+" "+t.waiting,!(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr)&&t.unranked,queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn,t[e.source],showTime(e.queuedAt)].filter(Boolean).join(" · ");
+      {(()=>{const meta=[e.state!=="WAITING"&&t[e.state],(minutes>=60?Math.floor(minutes/60)+" h "+(minutes%60):String(minutes))+" "+t.waiting,!(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr)&&t.unranked,queueRowFacts(e,lang),lang==="fr"?e.pointNameFr:e.pointNameEn,t[e.source],showTime(e.queuedAt)].filter(Boolean).join(" · ");
        return <span className={q.meta} title={meta} data-state={e.state}>{meta}</span>;})()}
      </div>
      {removing===e.entryId?<form className={q.remove} noValidate onSubmit={ev=>{ev.preventDefault();if(reason.trim())void act(e,"REMOVE",reason.trim());}}>
