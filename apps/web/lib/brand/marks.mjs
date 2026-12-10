@@ -1,11 +1,15 @@
 /**
  * Medicuria brand artwork: the leaf mark (an M drawn as a heartbeat wave), the logo and the seal.
- * Every drawing is an SVG string with a transparent background. The seal takes the hospital name and the city from the M29 hospital
+ * Every drawing is an SVG string with a transparent background. The logo name is set in Inter, the platform typeface (outlines in wordmark.mjs). The seal takes the hospital name and the city from the M29 hospital
  * profile; without them it is the default Medicuria seal. Nothing here states that a record was verified or certified.
  */
+import {NAME_PATH,DESCRIPTOR_PATH,SEAL_FONT_WOFF2} from "./wordmark.mjs";
 export const BRAND=Object.freeze({navy:"#0A2540",blue:"#0B5FA5",teal:"#12A594",mist:"#F3F7F9",white:"#FFFFFF"});
 export const SERIF="Georgia,'Times New Roman',Times,serif";
 export const SANS="'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+/** The seal lettering: Inter SemiBold embedded in the seal itself (an SVG image cannot load the page font), then the platform stack. */
+export const SEAL_FONT="MedicuriaSealInter,Inter,'Segoe UI',Arial,sans-serif";
+const SEAL_FACE=`<style>@font-face{font-family:MedicuriaSealInter;src:url(data:font/woff2;base64,${SEAL_FONT_WOFF2}) format("woff2");font-weight:100 900}</style>`;
 const LEAF="M4 24A20 20 0 0 1 24 4h30a6 6 0 0 1 6 6v30a20 20 0 0 1-20 20H10a6 6 0 0 1-6-6z";
 const WAVE="M12 32h8.5l5-13 6.5 26 6.5-26 5 13H52";
 
@@ -23,10 +27,11 @@ export function markSvg({fill=BRAND.blue,wave=BRAND.white,px,title="Medicuria"}=
 /** The mark with the name beside it. descriptor adds "Integrated Hospital Information System" under the name. */
 export function logoSvg({fill=BRAND.blue,wave=BRAND.white,ink=BRAND.navy,descriptor=false,height}={}){
  const h=height?` height="${height}" width="${Math.round(height*272/64)}"`:"";
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 64"${h} role="img" aria-label="Medicuria">`+
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 64"${h} role="img" aria-label="${descriptor?"Medicuria, Integrated Hospital Information System":"Medicuria"}">`+
   `<path d="${LEAF}" fill="${xml(fill)}"/><path d="${WAVE}" fill="none" stroke="${xml(wave)}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`+
-  `<text x="78" y="${descriptor?38:45}" font-family="${SERIF}" font-size="${descriptor?36:40}" letter-spacing=".3" fill="${xml(ink)}">medicuria</text>`+
-  (descriptor?`<text x="79" y="56" font-family="${SANS}" font-size="9.6" letter-spacing=".5" fill="${xml(ink)}" fill-opacity=".72">Integrated Hospital Information System</text>`:"")+
+  // The name and descriptor are Inter outlines (the platform typeface), so the logo looks the same in an image, a PNG and a print.
+  `<path transform="translate(78 ${descriptor?38:45}) scale(${descriptor?36:40})" d="${NAME_PATH}" fill="${xml(ink)}"/>`+
+  (descriptor?`<path transform="translate(79 56) scale(9.6)" d="${DESCRIPTOR_PATH}" fill="${xml(ink)}" fill-opacity=".72"/>`:"")+
   `</svg>`;
 }
 
@@ -54,16 +59,16 @@ export function sealSvg({hospitalName="",city="",color="currentColor",px,id="s"}
  const c=xml(color),tid=xml(id)+"-t",bid=xml(id)+"-b";
  const label=name?top+" seal":"Medicuria seal";
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"${size(px)} role="img" aria-label="${xml(label)}">`+
-  `<defs><path id="${tid}" d="${topArc(72,half)}"/><path id="${bid}" d="${BOTTOM_ARC}"/></defs>`+
+  `<defs>${SEAL_FACE}<path id="${tid}" d="${topArc(72,half)}"/><path id="${bid}" d="${BOTTOM_ARC}"/></defs>`+
   `<g fill="none" stroke="${c}"><circle cx="100" cy="100" r="96" stroke-width="2"/>`+
   `<circle cx="100" cy="100" r="91" stroke-width="2.4" stroke-dasharray="0.8 3.96"/><circle cx="100" cy="100" r="58" stroke-width="1.5"/>`+
   `<path d="M66 88h14l7-21 13 42 13-42 7 21h14" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>`+
   (place?`<path d="M78 136h44" stroke-width=".8"/>`:"")+`</g>`+
   `<g fill="${c}">`+(long?"":`<circle cx="24" cy="100" r="2.2"/><circle cx="176" cy="100" r="2.2"/>`)+
-  `<text font-family="${SERIF}" font-size="${font.toFixed(2)}" letter-spacing="${gap}"><textPath href="#${tid}" startOffset="50%" text-anchor="middle">${xml(top)}</textPath></text>`+
-  `<text font-family="${SANS}" font-size="${name?8:6.9}" letter-spacing="${name?2.4:1.5}"><textPath href="#${bid}" startOffset="50%" text-anchor="middle">${bottom}</textPath></text>`+
-  `<text x="102.5" y="${place?129:134}" text-anchor="middle" font-family="${SERIF}" font-size="${place?16:17}" letter-spacing="5">IHIS</text>`+
-  (place?`<text x="101" y="146.5" text-anchor="middle" font-family="${SANS}" font-size="${place.length>16?5.6:7.2}" letter-spacing="${place.length>16?1:2}">${xml(place)}</text>`:"")+
+  `<text font-family="${SEAL_FONT}" font-size="${font.toFixed(2)}" letter-spacing="${gap}"><textPath href="#${tid}" startOffset="50%" text-anchor="middle">${xml(top)}</textPath></text>`+
+  `<text font-family="${SEAL_FONT}" font-size="${name?8:6.9}" letter-spacing="${name?2.4:1.5}"><textPath href="#${bid}" startOffset="50%" text-anchor="middle">${bottom}</textPath></text>`+
+  `<text x="102.5" y="${place?129:134}" text-anchor="middle" font-family="${SEAL_FONT}" font-size="${place?16:17}" letter-spacing="5">IHIS</text>`+
+  (place?`<text x="101" y="146.5" text-anchor="middle" font-family="${SEAL_FONT}" font-size="${place.length>16?5.6:7.2}" letter-spacing="${place.length>16?1:2}">${xml(place)}</text>`:"")+
   `</g></svg>`;
 }
 
