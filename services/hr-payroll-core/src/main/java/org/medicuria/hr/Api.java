@@ -21,7 +21,8 @@ public class Api {
  private final TimeService time;
  private final PayrollService payroll;
  private final ProfileService profile;
- public Api(Clock clock,StaffService staff,TimeService time,PayrollService payroll,FacilitySettings settings,ProfileService profile){this.profile=profile;this.settings=settings;this.clock=clock;this.staff=staff;this.time=time;this.payroll=payroll;}
+ private final VisitorService visitors;
+ public Api(Clock clock,StaffService staff,TimeService time,PayrollService payroll,FacilitySettings settings,ProfileService profile,VisitorService visitors){this.visitors=visitors;this.profile=profile;this.settings=settings;this.clock=clock;this.staff=staff;this.time=time;this.payroll=payroll;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -149,4 +150,15 @@ public class Api {
  @PostMapping("/payments/{id}/confirmation") public ResponseEntity<Object> confirm(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.Confirmation b,@AuthenticationPrincipal Jwt j){return out(payroll.confirm(actor(j),key(k),id,req(b)));}
  @GetMapping("/runs/{id}/reconciliation") public ResponseEntity<Map<String,Object>> reconciliation(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payroll.getReconciliation(actor(j),id));}
  @PostMapping("/runs/{id}/reconcile") public ResponseEntity<Object> reconcile(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.Transition b,@AuthenticationPrincipal Jwt j){return out(payroll.reconcile(actor(j),key(k),id,req(b)));}
+
+ // ---- visitor gate passes: reception issues, the gate attendant looks up and checks in/out by the pass code
+ @PostMapping("/visitors/passes") public ResponseEntity<Object> issueVisitorPass(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody VisitorService.IssueRequest b,@AuthenticationPrincipal Jwt j){return out(visitors.issuePass(actor(j),key(k),req(b)));}
+ @GetMapping("/visitors/passes/{code}") public ResponseEntity<Map<String,Object>> findVisitorPass(@PathVariable String code,@AuthenticationPrincipal Jwt j){return ok(visitors.findPass(actor(j),code));}
+ @PostMapping("/visitors/passes/{code}/check-in") public ResponseEntity<Object> checkInVisitor(@PathVariable String code,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt j){return out(visitors.checkIn(actor(j),key(k),code));}
+ @PostMapping("/visitors/passes/{code}/check-out") public ResponseEntity<Object> checkOutVisitor(@PathVariable String code,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt j){return out(visitors.checkOut(actor(j),key(k),code));}
+ @PostMapping("/visitors/passes/{id}/revoke") public ResponseEntity<Object> revokeVisitorPass(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody VisitorService.RevokeRequest b,@AuthenticationPrincipal Jwt j){return out(visitors.revokePass(actor(j),key(k),id,req(b)));}
+ @GetMapping("/visitors/on-site") public ResponseEntity<Map<String,Object>> visitorsOnSite(@AuthenticationPrincipal Jwt j){return ok(visitors.onSite(actor(j)));}
+ @GetMapping("/visitors/blocked") public ResponseEntity<Map<String,Object>> blockedVisitors(@AuthenticationPrincipal Jwt j){return ok(visitors.listBlocked(actor(j)));}
+ @PostMapping("/visitors/blocked") public ResponseEntity<Object> blockVisitor(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody VisitorService.BlockRequest b,@AuthenticationPrincipal Jwt j){return out(visitors.block(actor(j),key(k),req(b)));}
+ @PostMapping("/visitors/blocked/{id}/remove") public ResponseEntity<Object> unblockVisitor(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt j){return out(visitors.unblock(actor(j),key(k),id));}
 }

@@ -1,0 +1,207 @@
+/**
+ * Bed board — WardBoard design (dark Night Navy console, seal watermark).
+ * Per ward: "<ward> · N beds" eyebrow, "Bed board" title, legend chips with counts, bed grid (5 columns on tablet).
+ * Bed state is always written as a word, never colour alone.
+ * Management: admins add wards/beds and remove beds; ward staff cycle housekeeping
+ * states (free / cleaning / out of service) straight from a bed card.
+ */
+import React, { useCallback, useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Stack } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, Watermark } from '../../src/components';
+import { useA11y } from '../../src/a11y/A11yProvider';
+import { useT, type G8Strings } from '../../src/i18n/g8';
+import { ICON, Icon, T, useConsole } from '../../src/g8/console';
+import { getWardBoard, type BoardWard as Ward } from '../../src/ward/board';
+import { FEATURE_READY } from '../../src/medicuria/features';
+import { addBed, createWard, deleteBed, setBedStatus } from '../../src/g8/adminApi';
+import { useSession } from '../../src/shell';
+import { ApiError } from '../../src/api/client';
+import { minTarget, space } from '../../src/theme';
+
+const STATES = ['occupied', 'free', 'cleaning', 'out_of_service'] as const;
+type BedState = (typeof STATES)[number];
+
+function stateWord(s: string, t: G8Strings) {
+  const m: Record<BedState, string> = { occupied: t.dr.bedOccupied, free: t.dr.bedFree, cleaning: t.dr.bedCleaning, out_of_service: t.dr.bedOut };
+  return m[s as BedState] ?? s.replace(/_/g, ' ');
+}
+
+/** Dark-palette text input for the ward/bed forms. */
+function DarkField({ label, value, onChange, k }: { label: string; value: string; onChange: (v: string) => void; k: ReturnType<typeof useConsole> }) {
+  const { highContrast } = useA11y();
+  return (
+    <View style={{ gap: 6 }}>
+      <T size={13} weight="bold" color={k.muted} style={{ letterSpacing: 0.6, textTransform: 'uppercase' }}>{label}</T>
+      <TextInput
+        value={value} onChangeText={onChange} accessibilityLabel={label} autoCorrect={false}
+        style={{ minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? '#000000' : k.border, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: k.text, backgroundColor: k.panel }}
+      />
+    </View>
+  );
+}
+
+export default function Wards() {
+  const t = useT();
+  const { palette } = useA11y();
+  const c = useConsole();
+  const session = useSession();
+  const { width } = useWindowDimensions();
+  const tablet = width >= 768;
+  const [wards, setWards] = useState<Ward[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
+
+  // forms
+  const [wardForm, setWardForm] = useState(false);
+  const [wardName, setWardName] = useState('');
+  const [wardBeds, setWardBeds] = useState('4');
+  const [bedFormWard, setBedFormWard] = useState<{ id: string; name: string } | null>(null);
+  const [bedLabel, setBedLabel] = useState('');
+
+  // Ward/bed set-up and bed status changes end in notYet() (g8 adminApi): hidden until FEATURE_READY turns them on.
+  const isAdmin = session.role === 'admin' && FEATURE_READY.wardSetup;
+  const canHousekeep = FEATURE_READY.bedHousekeeping && ['nurse', 'ward_nurse', 'doctor', 'pediatrician', 'obstetrician', 'admin'].includes(session.role ?? '');
+
+  const load = useCallback(async () => {
+    try { setWards(await getWardBoard()); setError(null); } catch { setError(t.loadError); }
+  }, [t.loadError]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  async function run(fn: () => Promise<string | void>) {
+    setBusy(true); setError(null);
+    try {
+      const msg = await fn();
+      if (typeof msg === 'string') setFlash(msg);
+      await load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.loadError);
+    } finally { setBusy(false); }
+  }
+
+  const tone = (s: string) => {
+    if (c.highContrast) return { c: '#FFFFFF', border: '#FFFFFF' };
+    return ({
+      occupied: { c: palette.glacier, border: palette.imperial },
+      free: { c: palette.silverMist, border: palette.slate },
+      cleaning: { c: palette.steelGrey, border: palette.imperial },
+      out_of_service: { c: palette.steelGrey, border: palette.slate },
+    } as Record<string, { c: string; border: string }>)[s] ?? { c: palette.silverMist, border: palette.slate };
+  };
+
+  const cols = tablet ? 5 : 2;
+  const gap = 12;
+  const pad = tablet ? 28 : 16;
+  const cell = (width - pad * 2 - gap * (cols - 1)) / cols;
+
+  return (
+    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: c.bg }}>
+      <Stack.Screen options={{ title: t.dr.bedBoard }} />
+      <Watermark size={tablet ? 560 : 280} />
+      <ScrollView contentContainerStyle={{ padding: pad, gap: 28, paddingBottom: 32 }}>
+        {error ? (
+          <View style={{ gap: 12 }}>
+            <T size={14} accessibilityRole="alert" color={c.text}>{error}</T>
+            <Button label={t.retry} onPress={load} />
+          </View>
+        ) : null}
+        {flash ? <View accessibilityRole="status" style={{ backgroundColor: c.panel, borderRadius: 12, padding: 12 }}><T size={14} color={c.text}>{flash}</T></View> : null}
+        {!wards && !error ? <T size={16} color={c.sub}>{t.loading}</T> : null}
+        {wards?.length === 0 ? <T size={16} color={c.sub}>{t.noWards}</T> : null}
+
+        {isAdmin ? (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button label={t.addWard} onPress={() => setWardForm(true)} />
+          </View>
+        ) : null}
+
+        {wards?.map((w) => (
+          <View key={w.id} style={{ gap: 18 }}>
+            <View style={{ flexDirection: tablet ? 'row' : 'column', alignItems: tablet ? 'center' : 'flex-start', gap: 14 }}>
+              <View>
+                <T size={13} weight="semibold" color={c.accent}>{w.name}{w.code ? ` · ${w.code}` : ''} · {w.beds.length} {t.dr.beds}</T>
+                <T size={26} weight="bold" accessibilityRole="header" color={c.text}>{t.dr.bedBoard}</T>
+              </View>
+              <View style={{ marginLeft: tablet ? 'auto' : 0, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {STATES.filter((s) => s !== 'out_of_service' || (w.counts[s] ?? 0) > 0).map((s) => (
+                  <View key={s} accessible accessibilityLabel={`${stateWord(s, t)}: ${w.counts[s] ?? 0}`}
+                    style={[styles.legend, { backgroundColor: c.panel, borderColor: c.highContrast ? '#FFFFFF' : c.panel }]}>
+                    <T size={13} color={c.muted}>{stateWord(s, t)} · {w.counts[s] ?? 0}</T>
+                  </View>
+                ))}
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }} accessibilityRole="list">
+              {w.beds.map((b) => {
+                const tn = tone(b.status);
+                return (
+                  <Pressable
+                    key={b.id}
+                    accessibilityRole={canHousekeep ? 'button' : 'text'}
+                    accessibilityLabel={`${t.dr.bedCard} ${b.label}, ${stateWord(b.status, t)}${b.patient ? `, ${b.patient.full_name}` : ''}${canHousekeep ? `, ${t.bedStatusHint}` : ''}`}
+                    disabled={!canHousekeep || busy}
+                    onPress={() => {
+                      if (!canHousekeep || b.status === 'occupied') return;
+                      const order: Array<'free' | 'cleaning' | 'out_of_service'> = ['free', 'cleaning', 'out_of_service'];
+                      const idx = order.indexOf(b.status as 'free' | 'cleaning' | 'out_of_service');
+                      const next = order[(idx + 1) % order.length];
+                      void run(async () => { await setBedStatus(Number(b.id), next); /* adminApi still takes legacy numeric ids: change when bedHousekeeping is wired */ return `${t.dr.bedCard} ${b.label}: ${stateWord(next, t)}`; });
+                    }}
+                    onLongPress={isAdmin ? () => { void run(async () => { const r = await deleteBed(Number(b.id)); return r.note ?? `${t.dr.bedCard} ${b.label}: ${t.bedRemoved}`; }); } : undefined}
+                    style={[styles.bed, { flexBasis: tablet ? '18%' : '46%', flexGrow: 1, maxWidth: cell > 0 ? undefined : '100%', backgroundColor: c.panel, borderColor: tn.border, borderStyle: b.status === 'out_of_service' ? 'dashed' : 'solid' }]}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <T size={13} weight="bold" color={c.muted}>{t.dr.bedCard} {b.label}</T>
+                      <Icon d={ICON.bed} size={20} color={c.sub} />
+                    </View>
+                    <T size={15} weight="semibold" color={c.text} numberOfLines={2}>{b.patient?.full_name ?? '—'}</T>
+                    <T size={13} weight="semibold" color={tn.c} style={{ marginTop: 'auto' }}>{stateWord(b.status, t)}</T>
+                  </Pressable>
+                );
+              })}
+              {isAdmin ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={t.addBed}
+                  onPress={() => { setBedFormWard({ id: w.id, name: w.name }); setBedLabel(''); }}
+                  style={[styles.bed, { flexBasis: tablet ? '18%' : '46%', flexGrow: 1, maxWidth: cell > 0 ? undefined : '100%', backgroundColor: 'transparent', borderColor: c.border, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', minHeight: 120 }]}>
+                  <T size={15} weight="semibold" color={c.accent}>+ {t.addBed}</T>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+
+      {/* Add ward */}
+      <Modal visible={wardForm} animationType="slide" onRequestClose={() => setWardForm(false)}>
+        <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: 60, paddingHorizontal: 20, gap: space(3) }}>
+          <T size={26} weight="bold" accessibilityRole="header" color={c.text}>{t.addWard}</T>
+          <DarkField k={c} label={t.wardName} value={wardName} onChange={setWardName} />
+          <DarkField k={c} label={t.bedCount} value={wardBeds} onChange={setWardBeds} />
+          <Button label={t.save} disabled={busy || !wardName.trim()} loading={busy} onPress={() => { void run(async () => { await createWard({ name: wardName.trim(), beds: Math.max(0, parseInt(wardBeds, 10) || 0) }); setWardForm(false); setWardName(''); return `${wardName.trim()}: ${t.saved}`; }); }} />
+          <Button variant="secondary" label={t.cancel} onPress={() => setWardForm(false)} />
+        </View>
+      </Modal>
+
+      {/* Add bed */}
+      <Modal visible={!!bedFormWard} animationType="slide" onRequestClose={() => setBedFormWard(null)}>
+        <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: 60, paddingHorizontal: 20, gap: space(3) }}>
+          <T size={26} weight="bold" accessibilityRole="header" color={c.text}>{t.addBed} · {bedFormWard?.name}</T>
+          <DarkField k={c} label={t.bedLabel} value={bedLabel} onChange={setBedLabel} />
+          <Button label={t.save} disabled={busy || !bedLabel.trim()} loading={busy} onPress={() => { void run(async () => { const ward = bedFormWard!; await addBed(Number(ward.id), bedLabel.trim()); setBedFormWard(null); return `${t.dr.bedCard} ${bedLabel.trim()}: ${t.saved}`; }); }} />
+          <Button variant="secondary" label={t.cancel} onPress={() => setBedFormWard(null)} />
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1 },
+  bed: { borderWidth: 1.5, borderRadius: 18, padding: 14, gap: 6, minHeight: 120 },
+});

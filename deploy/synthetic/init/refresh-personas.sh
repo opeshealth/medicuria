@@ -28,3 +28,5 @@ sh /init/retire-grants.sh "$OUT" /init/retired-grants.catalog
 sh /init/job-accounts.sh "$OUT" /init/job-accounts.catalog
 # The portal staff who check and open the demo patient's portal account (then run init/activate-demo-portal.sh in the seed container).
 sh /init/portal-activation-env.sh "$OUT"
+# The staff phone app reaches the services through the web mobile gateway. Last, so job accounts built above get it too.
+sh /init/mobile-gateway.sh "$OUT" "$(cat "$OUT/issuer/issuer_url")"

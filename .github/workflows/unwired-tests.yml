@@ -37,7 +37,7 @@ jobs:
         run: python3 docs/recovery/v0271/test_v0271_scheduling_ddl.py
       - name: Node contract tests
         run: |
-          node --test             tests/adt_commands_bff.test.mjs \
+          node --test             tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/adt_commands_bff.test.mjs \
             tests/app_shell_web.test.mjs \
             tests/clinical_bff_csrf.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \

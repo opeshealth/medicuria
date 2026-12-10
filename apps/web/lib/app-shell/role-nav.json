@@ -642,7 +642,7 @@
   [
    "R26",
    "m19:read",
-   "m20:read"
+   "m20:claim_prepare"
   ],
   [
    "R25",

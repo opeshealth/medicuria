@@ -135,7 +135,7 @@ export class SecureKeyVault implements KeyVault {
  private secure: SecureStorage;
  private subtle: SubtleCrypto;
  constructor(secure: SecureStorage, subtle: SubtleCrypto) { this.secure = secure; this.subtle = subtle; }
- private imp(raw: Uint8Array) { return this.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]); }
+ private imp(raw: Uint8Array) { return this.subtle.importKey("raw", raw as Uint8Array<ArrayBuffer>, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]); }
  async load(): Promise<CryptoKey | null> {
   const v = await this.secure.get(KEY_SLOT);
   if (v === null) return null;

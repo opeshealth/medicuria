@@ -2605,6 +2605,240 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Transition'
+  /visitors/passes:
+    post:
+      operationId: issueVisitorPass
+      summary: Issue visitor pass
+      description: Requires `m24:visitor_issue`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m24:visitor_issue
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueRequest'
+  /visitors/passes/{code}:
+    get:
+      operationId: findVisitorPass
+      summary: Find visitor pass
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /visitors/passes/{code}/check-in:
+    post:
+      operationId: checkInVisitor
+      summary: Check in visitor
+      description: Requires `m24:gate_record`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      x-permission: m24:gate_record
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /visitors/passes/{code}/check-out:
+    post:
+      operationId: checkOutVisitor
+      summary: Check out visitor
+      description: Requires `m24:gate_record`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      x-permission: m24:gate_record
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /visitors/passes/{id}/revoke:
+    post:
+      operationId: revokeVisitorPass
+      summary: Revoke visitor pass
+      description: Requires `m24:visitor_issue`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:visitor_issue
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeRequest'
+  /visitors/on-site:
+    get:
+      operationId: visitorsOnSite
+      summary: Visitors on site
+      description: Requires a read permission checked in the service.
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /visitors/blocked:
+    get:
+      operationId: blockedVisitors
+      summary: Blocked visitors
+      description: Requires a read permission checked in the service.
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: blockVisitor
+      summary: Block visitor
+      description: Requires `m24:visitor_block`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m24:visitor_block
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockRequest'
+  /visitors/blocked/{id}/remove:
+    post:
+      operationId: unblockVisitor
+      summary: Unblock visitor
+      description: Requires `m24:visitor_block`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:visitor_block
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
 components:
   securitySchemes:
     oidc:
@@ -3173,6 +3407,40 @@ components:
       required:
       - expectedVersion
       - approve
+    IssueRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        visitorName:
+          type: string
+        phone:
+          type: string
+        patientRef:
+          type: string
+        wardLabel:
+          type: string
+        validFrom:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+    BlockRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        reason:
+          type: string
+    RevokeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
 x-permissions:
   vocabulary:
   - m24:attendance_capture
@@ -3204,6 +3472,9 @@ x-permissions:
   - m24:staff_approve
   - m24:staff_manage
   - m24:staff_read
+  - m24:visitor_block
+  - m24:visitor_issue
+  - m24:visitor_read
   - staff:self_profile
   checker:
   - m24:attendance_review
