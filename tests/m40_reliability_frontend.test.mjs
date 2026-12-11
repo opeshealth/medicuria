@@ -1,3 +1,4 @@
+import {canonicalRedirect as canonicalRedirect, screenPath as screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // M40 frontend verification: dictionaries, proxy allow-list, client behaviour, honesty rules and static UX rules.
 // Run: node --test tests/m40_reliability_frontend.test.mjs   (Node 22.18+ strips TypeScript types natively)
 import test from "node:test";
@@ -105,10 +106,9 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
  const config = read("next.config.ts");
  assert.match(config, /destination:screen\.route\.startsWith\("\/portal\/"\)\?[^:]+:"\/workforce\/clinical\/"\+screen\.id/);
  for (const [dir, comp, id] of [["health", "Health", "M40-S01"], ["incidents", "Incidents", "M40-S02"], ["backups", "Backups", "M40-S03"], ["recovery", "Recovery", "M40-S04"], ["validation", "Validation", "M40-S05"], ["telemetry", "Telemetry", "M40-S06"]]) {
-  const page = `app/workforce/reliability/${dir}/page.tsx`;
-  assert.ok(existsSync(join(web, page)), page);
-  const src = read(page);
-  assert.ok(new RegExp(`import ${comp} from`).test(src) || src.includes(`redirect(screenPath("${id}"))`), page);
+  // The old address has no page file of its own: the proxy redirects it to the registered address.
+  assert.ok(!existsSync(join(web, `app/workforce/reliability/${dir}/page.tsx`)), dir);
+  assert.equal(canonicalRedirect(`/workforce/reliability/${dir}`, ""), screenPath(id), dir);
   assert.match(renderer, new RegExp(`import ${comp} from "\\.\\./\\.\\./\\.\\./\\.\\./components/reliability/${comp}"`));
   assert.match(renderer, new RegExp(`"${id}":${comp},`));
   assert.ok(existsSync(join(web, `components/reliability/${comp}.tsx`)));
@@ -163,7 +163,7 @@ test("posture and policy screens: proxy allow-list entries, route, confirmations
  for (const p of ["backup-policies", `backup-policies/${U}/approval`, `backup-policies/${U}/retirement`, "posture-evaluations"]) assert.ok(policy.isAllowed("POST", p), p);
  assert.ok(!policy.isAllowed("POST", "backup-posture") && !policy.isAllowed("POST", "posture-alarms") && !policy.isAllowed("GET", "posture-evaluations"));
  assert.ok(!policy.isAllowed("POST", "backup-policies/not-a-uuid/approval") && !policy.isAllowed("POST", `backup-policies/${U}/delete`));
- assert.ok(existsSync(join(web, "app/workforce/reliability/posture/page.tsx")) && /import Posture from/.test(read("app/workforce/reliability/posture/page.tsx")));
+ assert.ok(!existsSync(join(web, "app/workforce/reliability/posture/page.tsx")) && /"M40-S07":\{module:"M40",Component:Posture\}/.test(read("app/workforce/clinical/[screenId]/page.tsx")));
  const src = read("components/reliability/Posture.tsx");
  assert.ok(/role="alertdialog"/.test(src) && /po\.confirmApprove/.test(src) && /po\.confirmRetire/.test(src) && /po\.confirmEval/.test(src), "dangerous actions need confirmation");
  assert.ok(/backup-policies\/\$\{p\.id\}\/approval/.test(src) && /posture-evaluations/.test(src) && /expectedVersion/.test(src));

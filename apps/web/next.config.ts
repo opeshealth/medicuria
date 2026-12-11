@@ -10,9 +10,7 @@ const screens=[...catalog.shared.screens,...catalog.groups.flatMap(group=>group.
 const homes:Record<string,string>={...Object.fromEntries(catalog.groups.flatMap(group=>group.modules.map(module=>[module.id,module.home]))),...catalog.extraHomes};
 // The registered English address is public; rewrite to the same existing server renderer.
 // External requests to coded paths are redirected by proxy.ts before these rewrites.
-// Health programme pages moved from short codes to readable names; old bookmarks keep working. Pages below them are redirected by proxy.ts (canonicalRedirect).
-const programmeAliasRedirects=Object.entries({fin:"health-financing",mal:"malaria",sur:"surveillance",uhc:"universal-health-coverage"}).map(([from,to])=>({source:`/workforce/programmes/${from}`,destination:`/workforce/programmes/${to}`,permanent:true}));
-const workstationRedirects=screens.flatMap(screen=>'legacyRoute' in screen&&typeof screen.legacyRoute==="string"&&!screen.legacyRoute.includes("?")?[{source:screen.legacyRoute,destination:screen.route,permanent:false}]:[]);
+// Old addresses (coded paths, earlier names, programme abbreviations) are redirected in one place: proxy.ts (canonicalRedirect).
 const workstationRewrites=screens.map(screen=>({source:screen.route,destination:screen.route.startsWith("/portal/")?"/portal/patient?screen="+screen.id:"/workforce/clinical/"+screen.id}));
 const homeRewrites=Object.entries(homes).map(([area,path])=>({source:path,destination:"/workforce?area="+area}));
 // Response hardening for every route, as a pure function of the environment (tests/web_security_headers.test.mjs).
@@ -66,5 +64,5 @@ function buildSecurityHeaders(env:HeaderEnv):{key:string;value:string}[]{
  return [{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},...(framed?[]:[{key:"X-Frame-Options",value:"SAMEORIGIN"}]),{key:"Strict-Transport-Security",value:"max-age=15552000"},{key:"Permissions-Policy",value:"camera=(self), microphone=(self), geolocation=()"},{key:"Content-Security-Policy",value:policy}];
 }
 const securityHeaders=buildSecurityHeaders(process.env);
-const nextConfig: NextConfig={allowedDevOrigins:['127.0.0.1','localhost'],transpilePackages:['@medicuria/ux-core'],reactStrictMode:true,typescript:{ignoreBuildErrors:false},images:{unoptimized:true},serverExternalPackages:['pg'],poweredByHeader:false,headers:async()=>[{source:"/:path*",headers:securityHeaders}],redirects:async()=>[...workstationRedirects,...programmeAliasRedirects],rewrites:async()=>({beforeFiles:[...publicRewrites,...workstationRewrites,...homeRewrites],afterFiles:[],fallback:[]})};
+const nextConfig: NextConfig={allowedDevOrigins:['127.0.0.1','localhost'],transpilePackages:['@medicuria/ux-core'],reactStrictMode:true,typescript:{ignoreBuildErrors:false},images:{unoptimized:true},serverExternalPackages:['pg'],poweredByHeader:false,headers:async()=>[{source:"/:path*",headers:securityHeaders}],rewrites:async()=>({beforeFiles:[...publicRewrites,...workstationRewrites,...homeRewrites],afterFiles:[],fallback:[]})};
 export default nextConfig;

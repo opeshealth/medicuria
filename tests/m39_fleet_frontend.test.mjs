@@ -1,3 +1,4 @@
+import {canonicalRedirect as canonicalRedirect, screenPath as screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // M39 frontend verification: dictionaries, proxy allow-list, client behaviour, management-plane safety rules and static UX rules.
 // Run: node --test tests/m39_fleet_frontend.test.mjs   (Node 22.18+ strips TypeScript types natively)
 import test from "node:test";
@@ -102,10 +103,9 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
  const config = read("next.config.ts");
  assert.match(config, /destination:screen\.route\.startsWith\("\/portal\/"\)\?[^:]+:"\/workforce\/clinical\/"\+screen\.id/);
  for (const [dir, comp, id] of [["fleet", "Fleet", "M39-S01"], ["provisioning", "Provisioning", "M39-S02"], ["qualification", "Qualification", "M39-S03"], ["releases", "Releases", "M39-S04"], ["migration", "Migration", "M39-S05"]]) {
-  const page = `app/workforce/fleet/${dir}/page.tsx`;
-  assert.ok(existsSync(join(web, page)), page);
-  const src = read(page);
-  assert.ok(new RegExp(`import ${comp} from`).test(src) || src.includes(`redirect(screenPath("${id}"))`), page);
+  // The old address has no page file of its own: the proxy redirects it to the registered address.
+  assert.ok(!existsSync(join(web, `app/workforce/fleet/${dir}/page.tsx`)), dir);
+  assert.equal(canonicalRedirect(`/workforce/fleet/${dir}`, ""), screenPath(id), dir);
   assert.match(renderer, new RegExp(`import ${comp} from "\\.\\./\\.\\./\\.\\./\\.\\./components/fleet/${comp}"`));
   assert.match(renderer, new RegExp(`"${id}":${comp},`));
   assert.ok(existsSync(join(web, `components/fleet/${comp}.tsx`)));
@@ -158,7 +158,7 @@ test("cell configuration screen: proxy allow-list, route, confirmations, setting
  for (const p of [`configs/${U}`, `configs/${U}/decision`, "configs", `cells/${U}/configs/x`]) assert.ok(!policy.isAllowed("GET", p), p);
  for (const p of ["configs", `configs/not-a-uuid/decision`, `configs/${U}/delete`, `cells/${U}/configs/rollback/x`]) assert.ok(!policy.isAllowed("POST", p), p);
  assert.ok(policy.isSafeSegments(["cells", U, "configs", "rollback"]));
- assert.ok(existsSync(join(web, "app/workforce/fleet/configuration/page.tsx")) && /import Configuration from/.test(read("app/workforce/fleet/configuration/page.tsx")));
+ assert.ok(!existsSync(join(web, "app/workforce/fleet/configuration/page.tsx")) && /"M39-S06":\{module:"M39",Component:Configuration\}/.test(read("app/workforce/clinical/[screenId]/page.tsx")));
  const src = read("components/fleet/Configuration.tsx");
  assert.ok(/role="alertdialog"/.test(src) && /cf\.confirmApprove/.test(src) && /cf\.confirmReject/.test(src) && /cf\.confirmRollback/.test(src), "dangerous actions need confirmation");
  assert.ok(/configs\/\$\{c\.id\}\/decision/.test(src) && /expectedVersion:c\.version/.test(src) && /configs\/rollback/.test(src));

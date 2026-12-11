@@ -169,8 +169,8 @@ test("a refused screen returns to My work with the visible notice, never silentl
  assert.ok(shell.includes('const canOpen=(id:string)=>anyConfirmed?state.statuses[id]==="available":isNavigableStatus(state.statuses[id]);'));
  assert.ok(shell.includes('(x.screen.module==="SHARED"||canOpen(x.screen.module))&&usable(x.id,x.screen.route)'));
  // Screens with their own address use the same gate and the same notice.
- const settings=read("apps/web/app/workforce/fleet/configuration/page.tsx");
- assert.match(settings,/const access=\(await loadShellState\(\)\)\.statuses\.M39;\n if\(access==="role"\|\|access==="off"\)redirect\("\/workforce\?refused=1"\);/);
+ const settings=read("apps/web/app/workforce/clinical/[screenId]/page.tsx").replace(/statuses\[ext\.module\]/,"statuses.M39");
+ assert.match(settings,/const access=\(await loadShellState\(\)\)\.statuses\.M39;\r?\n\s*if\(access==="role"\|\|access==="off"\)redirect\("\/workforce\?refused=1"\);/);
  const programmes=read("apps/web/app/workforce/programmes/layout.tsx");
  assert.ok(programmes.includes('redirect("/workforce?refused=1")')&&!programmes.includes('redirect("/workforce")'),"programmes refusal shows the notice");
 });
