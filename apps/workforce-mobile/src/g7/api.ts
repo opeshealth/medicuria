@@ -227,6 +227,12 @@ export async function onSite(): Promise<OnSite> {
   const passes = r.items.map((p) => toPass({ ...p, gateStatus: 'CHECKED_IN' }));
   return { passes, headcount: passes.length, overstaying: passes.filter((p) => p.overstayed).length };
 }
+/** POST hr/visitors/passes (reception). The service rejects blocked visitors and returns the issued code. */
+export async function issuePass(input: { visitorName: string; phone?: string; patientRef?: string; wardLabel?: string; hours: number }): Promise<VisitorPass> {
+  const body = { visitorName: input.visitorName, phone: input.phone || null, patientRef: input.patientRef || null, wardLabel: input.wardLabel || null, validFrom: null, validUntil: new Date(Date.now() + input.hours * 3_600_000).toISOString() };
+  const r = await mx.command<MxPass | { pass: MxPass }>('hr', 'POST', `${V}/passes`, body);
+  return toPass((r as { pass?: MxPass }).pass ?? (r as MxPass));
+}
 /** GET hr/visitors/blocked (active entries). */
 export async function listBlocked(): Promise<Visitor[]> {
   return (await mx.get<{ items: MxBlock[] }>('hr', `${V}/blocked`)).items.map(toVisitor);

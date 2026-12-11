@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText } from '../../src/components';
 import { radius, space } from '../../src/theme';
-import { blockVisitor, checkOut, listBlocked, onSite, OnSite, unblockVisitor, Visitor } from '../../src/g7/api';
+import { blockVisitor, checkOut, issuePass, listBlocked, onSite, OnSite, unblockVisitor, Visitor } from '../../src/g7/api';
 import { useAnnounce } from '../../src/g7/ui';
 import { elapsed, KAvatar, KButton, KField, KI, KIcon, KMessage, KPill, KScreen, KTabs, toneColors, useKit , usePoll } from '../../src/g7/kit';
 import { useT } from '../../src/i18n/g7';
@@ -28,6 +28,12 @@ export default function Visitors() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [issuing, setIssuing] = useState(false);
+  const [vName, setVName] = useState('');
+  const [vPhone, setVPhone] = useState('');
+  const [vPatient, setVPatient] = useState('');
+  const [vWard, setVWard] = useState('');
+  const [hours, setHours] = useState<4 | 8 | 24>(8);
 
   const load = useCallback(async () => {
     try {
@@ -52,11 +58,41 @@ export default function Visitors() {
     return t.blockedDone;
   });
 
+  const issue = () => run(async () => {
+    if (!vName.trim()) throw new Error(t.needVisitorName);
+    const pass = await issuePass({ visitorName: vName.trim(), phone: vPhone.trim() || undefined, patientRef: vPatient.trim() || undefined, wardLabel: vWard.trim() || undefined, hours });
+    setVName(''); setVPhone(''); setVPatient(''); setVWard(''); setIssuing(false);
+    return `${t.issuedCode} ${pass.pass_code}`;
+  });
+
   const row = { backgroundColor: k.panel, borderRadius: radius.lg, paddingHorizontal: space(3.5), paddingVertical: space(3), flexDirection: 'row' as const, gap: space(3), alignItems: 'center' as const, borderWidth: k.hc ? 2 : 0, borderColor: '#000000' };
   const danger = toneColors(k, 'danger');
 
   const insideList = (
     <View style={{ gap: space(2) }}>
+      {issuing ? (
+        <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: '#000000' }}>
+          <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.issuePass}</AppText>
+          <AppText variant="caption" weight="regular" color={k.muted}>{t.issuePassHint}</AppText>
+          <KField k={k} label={t.visitorName} value={vName} onChangeText={setVName} />
+          <KField k={k} label={t.phoneNumber} value={vPhone} onChangeText={setVPhone} keyboardType="phone-pad" />
+          <KField k={k} label={t.patientRef} value={vPatient} onChangeText={setVPatient} />
+          <KField k={k} label={t.wardLabel} value={vWard} onChangeText={setVWard} />
+          <AppText weight="semibold" color={k.text}>{t.validFor}</AppText>
+          <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
+            {([4, 8, 24] as const).map((h) => (
+              <KButton key={h} k={k} kind={hours === h ? 'primary' : 'ghost'} label={`${h} h`} height={48}
+                a11yLabel={`${t.validFor} ${h} h`} onPress={() => setHours(h)} disabled={busy} />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
+            <KButton k={k} kind="ghost" label={c.cancel} onPress={() => setIssuing(false)} disabled={busy} style={{ flex: 1 }} />
+            <KButton k={k} label={t.issue} onPress={issue} loading={busy} disabled={busy} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : (
+        <KButton k={k} kind="dashed" label={t.issuePass} height={50} onPress={() => setIssuing(true)} />
+      )}
       {site && site.overstaying > 0 && <KPill k={k} tone="warning" label={`${site.overstaying} ${t.overstaying}`} />}
       {site?.passes.length === 0 && <AppText color={k.muted}>{t.noneInside}</AppText>}
       {site?.passes.map((p) => {
