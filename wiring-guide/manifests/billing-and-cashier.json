@@ -331,6 +331,54 @@
           "exceptionOwner": ""
         }
       ]
+    },
+    {
+      "id": "M19-S08",
+      "route": "/workforce/billing/prices-and-billing-setup",
+      "name": "Prices and billing setup",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M19-S08-PRIMARY",
+          "label": "Propose a change",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
     }
   ],
   "crossModuleJourneys": [

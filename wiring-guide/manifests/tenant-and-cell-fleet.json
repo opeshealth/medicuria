@@ -239,6 +239,54 @@
           "exceptionOwner": ""
         }
       ]
+    },
+    {
+      "id": "M39-S06",
+      "route": "/workforce/fleet/configuration",
+      "name": "System settings",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M39-S06-PRIMARY",
+          "label": "Open record",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
     }
   ],
   "crossModuleJourneys": [],

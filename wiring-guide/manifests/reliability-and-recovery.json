@@ -285,6 +285,54 @@
           "exceptionOwner": ""
         }
       ]
+    },
+    {
+      "id": "M40-S07",
+      "route": "/workforce/reliability/posture",
+      "name": "Backup rules and status",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M40-S07-PRIMARY",
+          "label": "Open record",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
     }
   ],
   "crossModuleJourneys": [

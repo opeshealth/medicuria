@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M24-S01",
-      "route": "/workforce/hr/staff-directory",
+      "route": "/workforce/human-resources/staff-directory",
       "name": "Staff directory",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M24-S02",
-      "route": "/workforce/hr/employment-record",
+      "route": "/workforce/human-resources/employment-record",
       "name": "Employment record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M24-S03",
-      "route": "/workforce/hr/staff-roster",
+      "route": "/workforce/human-resources/staff-roster",
       "name": "Staff roster",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M24-S04",
-      "route": "/workforce/hr/attendance-and-leave-review",
+      "route": "/workforce/human-resources/attendance-and-leave-review",
       "name": "Attendance and leave review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M24-S05",
-      "route": "/workforce/hr/payroll-preparation",
+      "route": "/workforce/human-resources/payroll-preparation",
       "name": "Payroll preparation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M24-S06",
-      "route": "/workforce/hr/payroll-approval-and-payment-reconciliation",
+      "route": "/workforce/human-resources/payroll-approval-and-payment-reconciliation",
       "name": "Payroll approval and payment reconciliation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

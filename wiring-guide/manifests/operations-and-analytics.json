@@ -239,6 +239,342 @@
           "exceptionOwner": ""
         }
       ]
+    },
+    {
+      "id": "M28-S21",
+      "route": "/workforce/statistics/dashboard",
+      "name": "Statistician dashboard",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M28-S21-PRIMARY",
+          "label": "Open report",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
+    },
+    {
+      "id": "M28-S22",
+      "route": "/workforce/statistics/areas",
+      "name": "Reporting areas",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M28-S22-PRIMARY",
+          "label": "Open area",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
+    },
+    {
+      "id": "M28-S23",
+      "route": "/workforce/statistics/attention",
+      "name": "Data requiring attention",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M28-S23-PRIMARY",
+          "label": "Raise correction",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
+    },
+    {
+      "id": "M28-S24",
+      "route": "/workforce/statistics/reports",
+      "name": "Prepare and submit reports",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M28-S24-PRIMARY",
+          "label": "Send for approval",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
+    },
+    {
+      "id": "M28-S25",
+      "route": "/workforce/statistics/archive",
+      "name": "Report archive",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M28-S25-PRIMARY",
+          "label": "Open report",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
+    },
+    {
+      "id": "M28-S26",
+      "route": "/workforce/statistics/patient-records",
+      "name": "Patient records behind a figure",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M28-S26-PRIMARY",
+          "label": "Open records",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
+    },
+    {
+      "id": "M28-S27",
+      "route": "/workforce/statistics/report-forms",
+      "name": "Report forms",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M28-S27-PRIMARY",
+          "label": "Add form version",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
     }
   ],
   "crossModuleJourneys": [],
