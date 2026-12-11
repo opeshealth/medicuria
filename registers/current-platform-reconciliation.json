@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-11T09:53:53+00:00",
-  "mainShaInspected": "aef235f7422a3232ab4a42b1987912c99a9d97f6",
+  "generatedAtUtc": "2026-12-11T10:01:14+00:00",
+  "mainShaInspected": "aa8321d9abf3d77506efc6cd66a04dc35adcf389",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -226,14 +226,6 @@
     }
   },
   "openPullRequests": [
-    {
-      "number": 605,
-      "title": "Mass-casualty board; staff app alerts, shifts, PIN screen and menu fixes",
-      "head": "c24a06140eb1664f248b304e649fae15af67acab",
-      "branch": "claude/batch7-features",
-      "base": "main",
-      "draft": false
-    },
     {
       "number": 606,
       "title": "fix(ci): repair failing checks on main",
@@ -832,7 +824,7 @@
     },
     {
       "id": "M29",
-      "codeSignals": 18,
+      "codeSignals": 19,
       "exampleSourcePaths": [
         "apps/web/components/m29/AwaitingApproval.tsx",
         "apps/web/components/m29/HierarchySection.tsx",
