@@ -29,11 +29,15 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION,
   ],
   nurse: [
+    item('reception-book', 'calendar', '/(staff)/reception-book', 'Book an appointment', 'Prendre un rendez-vous', [P.apptBook]),
     item('triage', 'pulse', '/(staff)/triage', 'Triage worklist', 'Liste de triage', [P.triageQueue]),
     item('walk-in', 'plus', '/(staff)/walk-in', 'Walk-in', 'Patient sans rendez-vous', [P.triageIntake, P.emergencyIntake]),
     item('rooms', 'mapPin', '/(staff)/nurse-rooms', 'Room balance', 'Équilibre des salles'),
   ],
   ward_nurse: [
+    item('manager-approvals', 'tick', '/(staff)/manager-approvals', 'Approvals', 'Approbations', [P.leaveRead, P.rosterRead]),
+    item('diet', 'clipboard', '/(staff)/diet', 'Diet orders', 'Régimes', [P.nutritionWorklistRead]),
+    item('kitchen', 'box', '/(staff)/kitchen', 'Meal delivery', 'Distribution des repas', [P.nutritionDeliveryRead]),
     item('mar-worklist', 'syringe', '/(staff)/mar-worklist', 'Doses due', 'Doses prévues', [P.medicationRead]),
     WARDS, WARD_PATIENTS, BED_BOARD, TRANSFUSION,
     item('witness-inbox', 'eye', '/(staff)/witness-inbox', 'Awaiting my witness', 'En attente de mon témoignage', [P.medicationWitness]),
@@ -43,7 +47,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     // Antenatal removed for ward nurses: it is a doctor/obstetrician screen.
     item('timetable', 'clock', '/(staff)/timetable', 'Duty timetable', 'Planning des gardes'),
   ],
-  lab: [item('lab', 'flask', '/(staff)/lab', 'Lab board', 'Tableau du labo', [P.labRead]), item('lab-critical', 'alert', '/(staff)/lab-critical', 'Critical results', 'Résultats critiques', [P.labRead])],
+  lab: [item('blood-bank', 'drop', '/(staff)/blood-bank', 'Blood bank', 'Banque de sang', [P.bloodRead]), item('blood-bank-lab', 'flask', '/(staff)/blood-bank-lab', 'Grouping and crossmatch', 'Groupage et épreuve de compatibilité', [P.bloodIntake, P.bloodScreenReview]), item('lab', 'flask', '/(staff)/lab', 'Lab board', 'Tableau du labo', [P.labRead]), item('lab-critical', 'alert', '/(staff)/lab-critical', 'Critical results', 'Résultats critiques', [P.labRead])],
   radiologist: [item('imaging', 'scan', '/(staff)/imaging', 'Imaging board', 'Tableau imagerie', [P.imagingRead])],
   sonographer: [item('echo', 'wave', '/(staff)/imaging', 'Echography board', 'Tableau échographie', [P.imagingRead])],
   pediatrician: [QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, WARDS, WARD_PATIENTS, TRANSFUSION],
@@ -82,6 +86,8 @@ const COMMON: MenuItem[] = [
   item('emergency-access', 'shield', '/(staff)/emergency-access', 'Emergency access', 'Accès d’urgence', [P.emergencyPatientAccess]),
   item('casualties', 'users', '/(staff)/casualties', 'Casualty board', 'Tableau des victimes', [P.casualtyRecord, P.casualtyRead, P.emergencyDeclare]),
   item('shifts', 'calendar', '/(staff)/shifts', 'Shifts', 'Gardes'),
+  item('my-leave', 'calendar', '/(staff)/my-leave', 'My leave', 'Mes congés'),
+  item('directory', 'users', '/(staff)/directory', 'Staff directory', 'Annuaire du personnel'),
   item('attendance', 'checkIn', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),
   item('offline', 'refresh', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
 ];

@@ -147,6 +147,24 @@ export const P = {
   observationVerify: 'observation.verify', // ObservationActions verify_correction (never the author)
   observationInvalidate: 'observation.invalidate', // ObservationActions invalidate (entered in error)
   labAmend: 'lab:amend', // clinical-core LabResultService.amend + LabReportService.amend (verified by a second person)
+  leaveRead: 'm24:leave_read', // hr-payroll-core TimeService.listLeave
+  leaveDecide: 'm24:leave_decide', // TimeService.decideLeave (never the requester)
+  rosterRead: 'm24:roster_read', // TimeService.listRosters / getRoster / check
+  rosterReview: 'm24:roster_review', // TimeService.review (never the roster's creator)
+  apptBook: 'm02:book', // scheduling-core SchedulingStore.book and redeem(BOOK)
+  identityProofIssue: 'patient:identity-proof', // clinical-core PatientIdentityProofService.issue
+  nutritionWorklistRead: 'm26:worklist_read', // nutrition-core WorklistService.list/detail
+  nutritionOrderRead: 'm26:order_read', // OrderService.get/list/history
+  nutritionOrderAmend: 'm26:order_amend', // OrderService.amend (clinical only; approval by an independent person)
+  nutritionDeliveryRead: 'm26:delivery_read', // DeliveryService.listTrays/get
+  nutritionDeliveryRecord: 'm26:delivery_record', // DeliveryService.deliver (scanned patient identity checked server-side)
+  selfProfile: 'staff:self_profile', // hr-payroll-core TimeService.myLeave/requestMyLeave, ProfileService.directory (every staff member)
+  bloodIntake: 'm15:intake', // BloodStore.recordLab (grouping / crossmatch maker), RECEIVE, RECORD_SCREENING
+  bloodScreenReview: 'm15:screen_review', // BloodStore.decideLab VERIFY/REJECT/REVOKE (never the recorder), SCREEN_REVIEW
+  bloodReserve: 'm15:reserve', // RESERVE / RELEASE_RESERVATION (verified grouping, compatibility rule, crossmatch checked by the server)
+  bloodIssue: 'm15:issue', // ISSUE + custody-receivers (receiver on shift, never the issuer)
+  bloodReturn: 'm15:return', // RETURN
+  bloodReturnReview: 'm15:return_review', // RETURN_REVIEW (never the returner)
 } as const;
 
 const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord, P.referralRead, P.referralCreate, P.referralAuthorize, P.referralSend, P.referralReview, P.apptRead, P.apptReadPatient, P.apptArrive, P.apptFulfil, P.apptNoShow, P.bloodRead, P.bloodReactionReview, P.allergyRead, P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.medicationRead, P.medicationLifecycle, P.emergencyPatientAccess, P.theatreRead, P.theatreReadiness, P.theatreChecklist, P.theatreSign, P.theatreEmergencyRecord, P.theatreEmergencyApprove, P.noteRead, P.noteWrite, P.noteSign, P.noteErrorFlag, P.observationRead];
@@ -166,7 +184,7 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
     P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.bedAssign, P.emergencyPatientAccess,
     P.noteRead, P.noteWrite, P.noteSign, P.observationRead, P.observationWrite, P.observationVerify, P.observationInvalidate,
   ],
-  lab: LAB,
+  lab: [...LAB, P.bloodRead, P.bloodIntake, P.bloodScreenReview, P.bloodReserve, P.bloodIssue, P.bloodReturn, P.bloodReturnReview],
   // Both sign in as jobradiologist; the service still refuses self-verification and self-review.
   radiologist: IMAGING,
   sonographer: IMAGING,
