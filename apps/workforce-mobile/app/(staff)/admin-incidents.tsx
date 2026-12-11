@@ -1,80 +1,92 @@
-/** Incident history (admin): past mass-casualty incidents; tap opens the live board screen. */
+/**
+ * IT incidents (reliability-core, M40): list (m40:health_read) and declare (m40:incident_manage). Tap opens the incident to acknowledge,
+ * add notes, change mitigation status or escalate. Resolving needs the independent verifier (m40:incident_verify) and is not offered.
+ */
 import React, { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText } from '../../src/components';
-import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { KMessage, KScreen, useKit, usePoll } from '../../src/g7/kit';
-import { getIncidentHistory, type IncidentRow } from '../../src/g8/adminApi';
-import { mono } from '../../src/g2/design';
+import { KButton, KField, KMessage, KPanel, KScreen, KTabs, useKit } from '../../src/g7/kit';
+import { idempotencyKey } from '../../src/medicuria/gateway';
+import { P, useCan } from '../../src/medicuria/permissions';
+import { incidentDeclare, incidentList, SEVERITIES } from '../../src/admin/api';
+import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
 
+type Filter = 'ACTIVE' | 'RESOLVED';
 const S = {
   en: {
-    eyebrow: 'Emergency', title: 'Incident history', active: 'ACTIVE', stoodDown: 'Stood down',
-    expected: (n: number) => `${n} casualties expected`, empty: 'No incidents recorded yet.',
-    error: 'Could not load incidents.', loading: 'Loading…', open: 'Open incident board',
+    eyebrow: 'Reliability', title: 'IT incidents', active: 'Active', resolved: 'Resolved', loading: 'Loading…', empty: 'No incidents.',
+    open: 'Opens the incident', overdue: 'Acknowledgement overdue', declare: 'Declare an IT incident', name: 'Title', impact: 'Impact on the hospital',
+    severity: 'Severity', send: 'Declare incident', cancel: 'Cancel', declared: 'Incident declared.',
   },
   fr: {
-    eyebrow: 'Urgence', title: 'Historique des afflux', active: 'EN COURS', stoodDown: 'Levé',
-    expected: (n: number) => `${n} victimes attendues`, empty: 'Aucun afflux enregistré.',
-    error: 'Impossible de charger les afflux.', loading: 'Chargement…', open: 'Ouvrir le tableau',
+    eyebrow: 'Fiabilité', title: 'Incidents informatiques', active: 'En cours', resolved: 'Résolus', loading: 'Chargement…', empty: 'Aucun incident.',
+    open: 'Ouvre l’incident', overdue: 'Acquittement en retard', declare: 'Déclarer un incident informatique', name: 'Titre', impact: 'Impact sur l’hôpital',
+    severity: 'Gravité', send: 'Déclarer l’incident', cancel: 'Annuler', declared: 'Incident déclaré.',
   },
 };
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
 export default function AdminIncidents() {
-  const { language } = useA11y();
-  const s = S[language === 'fr' ? 'fr' : 'en'];
+  const lang = useLang();
+  const s = S[lang];
   const k = useKit(true);
   const router = useRouter();
-  const [rows, setRows] = useState<IncidentRow[] | null>(null);
-  const [error, setError] = useState(false);
-
+  const canManage = useCan(P.incidentManage);
+  const [filter, setFilter] = useState<Filter>('ACTIVE');
   const load = useCallback(async () => {
-    try { setRows(await getIncidentHistory()); setError(false); } catch { setError(true); }
-  }, []);
-  usePoll(load, 60_000);
+    if (filter === 'RESOLVED') return (await incidentList('RESOLVED', 0, 50)).items;
+    return (await incidentList(undefined, 0, 100)).items.filter((i) => i.status !== 'RESOLVED');
+  }, [filter]);
+  const [state, reload] = useLoad(load, lang, 30_000);
+  const [form, setForm] = useState(false);
+  const [title, setTitle] = useState('');
+  const [impact, setImpact] = useState('');
+  const [severity, setSeverity] = useState<string>('SEV3');
+  const [busy, setBusy] = useState(false);
+  const [cmd, setCmd] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function declare() {
+    const commandId = cmd ?? idempotencyKey();
+    setCmd(commandId); setBusy(true); setMsg(null);
+    try {
+      const r = await incidentDeclare({ title: title.trim(), severity, impact: impact.trim() }, commandId);
+      setCmd(null); setForm(false); setTitle(''); setImpact(''); setMsg({ ok: true, text: s.declared }); reload();
+      if (r?.id) router.push({ pathname: '/(staff)/admin-incident', params: { id: r.id } } as never);
+    } catch (e) {
+      setMsg({ ok: false, text: failText(e, lang) });
+    } finally { setBusy(false); }
+  }
+  const edit = (f: (v: string) => void) => (v: string) => { f(v); setCmd(null); };
 
   return (
     <KScreen dark label={s.title}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
-        <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 200 }}>
-          <AppText variant="caption" weight="semibold" color={k.accent} style={{ fontSize: 13 }}>{s.eyebrow}</AppText>
-          <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: 26 }}>{s.title}</AppText>
-        </View>
-      </View>
-
-      {error ? <KMessage k={k} text={s.error} error /> : null}
-      {!rows && !error ? <AppText color={k.muted}>{s.loading}</AppText> : null}
-      {rows?.length === 0 ? <AppText color={k.muted}>{s.empty}</AppText> : null}
-
-      <View style={{ gap: space(2) }}>
-        {(rows ?? []).map((inc) => {
-          const active = inc.status === 'active';
-          return (
-            <Pressable key={String(inc.id)} accessibilityRole="button"
-              accessibilityLabel={`${inc.name}, ${active ? s.active : s.stoodDown}, ${s.open}`}
-              onPress={() => router.push({ pathname: '/(staff)/admin-incident', params: { id: String(inc.id) } } as never)}
-              style={({ pressed }) => [
-                { borderRadius: 18, padding: space(3.5), gap: 4, backgroundColor: k.hc ? '#FFFFFF' : active ? k.p.imperial : k.p.clinicalNavy, borderWidth: k.hc ? 2 : 1, borderColor: k.hc ? '#000000' : active ? k.p.danger : k.p.imperial, opacity: pressed ? 0.8 : 1 },
-              ]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-                <View accessible accessibilityLabel={active ? s.active : s.stoodDown}
-                  style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: k.hc ? '#000000' : active ? k.p.danger : k.p.slate }}>
-                  <AppText variant="caption" weight="bold" color={k.hc ? '#000000' : '#FFFFFF'}>{active ? s.active : s.stoodDown}</AppText>
-                </View>
-                <AppText variant="caption" color={k.soft} style={{ fontFamily: mono }}>{inc.reference}</AppText>
-              </View>
-              <AppText variant="headline" weight="bold" color={k.text}>{inc.name}</AppText>
-              <AppText variant="secondary" color={k.soft}>
-                {when(inc.declared_at)}{inc.location ? ` · ${inc.location}` : ''}{inc.expected_casualties ? ` · ${s.expected(inc.expected_casualties)}` : ''}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Heading k={k} eyebrow={s.eyebrow} title={s.title} />
+      {canManage && !form ? <KButton k={k} kind="alarm" label={s.declare} onPress={() => { setForm(true); setMsg(null); }} height={48} /> : null}
+      {canManage && form ? (
+        <KPanel k={k} label={s.declare}>
+          <KField k={k} label={s.name} value={title} onChangeText={edit(setTitle)} maxLength={200} />
+          <KField k={k} label={s.impact} value={impact} onChangeText={edit(setImpact)} maxLength={500} multiline />
+          <AppText variant="secondary" color={k.soft}>{s.severity}</AppText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+            {SEVERITIES.map((v) => <KButton key={v} k={k} height={44} kind={severity === v ? 'primary' : 'ghost'} label={v} a11yLabel={`${s.severity} ${v}`} onPress={() => { setSeverity(v); setCmd(null); }} />)}
+          </View>
+          <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
+            <KButton k={k} label={s.send} onPress={() => void declare()} loading={busy} disabled={!title.trim() || !impact.trim()} height={48} />
+            <KButton k={k} kind="ghost" label={s.cancel} onPress={() => setForm(false)} disabled={busy} height={48} />
+          </View>
+        </KPanel>
+      ) : null}
+      {msg ? <KMessage k={k} text={msg.text} error={!msg.ok} /> : null}
+      <KTabs k={k} tabs={[{ key: 'ACTIVE', label: s.active }, { key: 'RESOLVED', label: s.resolved }]} value={filter} onChange={setFilter} />
+      <LoadView k={k} state={state} loading={s.loading} empty={s.empty} isEmpty={(v) => v.length === 0}>
+        {(rows) => <View style={{ gap: space(2) }}>{rows.map((i) => (
+          <Row key={i.id} k={k} title={`${i.severity} · ${i.title}`} badge={i.status} hint={s.open}
+            onPress={() => router.push({ pathname: '/(staff)/admin-incident', params: { id: i.id } } as never)}
+            lines={[when(i.declaredAt), i.impact, i.ackOverdue ? s.overdue : null]} />
+        ))}</View>}
+      </LoadView>
     </KScreen>
   );
 }

@@ -37,8 +37,8 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     item('timetable', '/(staff)/timetable', 'Duty timetable', 'Planning des gardes'),
   ],
   lab: [item('lab', '/(staff)/lab', 'Lab board', 'Tableau du labo', [P.labRead]), item('lab-critical', '/(staff)/lab-critical', 'Critical results', 'Résultats critiques', [P.labRead])],
-  radiologist: [item('imaging', '/(staff)/lab', 'Imaging board', 'Tableau imagerie', [P.imagingRead])],
-  sonographer: [item('echo', '/(staff)/lab', 'Echography board', 'Tableau échographie', [P.imagingRead])],
+  radiologist: [item('imaging', '/(staff)/imaging', 'Imaging board', 'Tableau imagerie', [P.imagingRead])],
+  sonographer: [item('echo', '/(staff)/imaging', 'Echography board', 'Tableau échographie', [P.imagingRead])],
   pediatrician: [QUEUE, MY_RESULTS, WARDS, WARD_PATIENTS],
   obstetrician: [QUEUE, MY_RESULTS, ANTENATAL, WARDS, WARD_PATIENTS],
   pharmacist: [item('pharmacy', '/(staff)/pharmacy', 'Pharmacy', 'Pharmacie', [P.pharmacyRead])],
@@ -46,19 +46,22 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   security: [
     GATE, VISITORS, BADGE,
   ],
+  // IT administrator: only screens with a Medicuria backend the job can reach. Questionnaires, visit types, kiosk devices, patient merge,
+  // facility settings and go-live readiness have no service function for this role and are not listed.
   admin: [
     item('admin', '/(staff)/admin', 'Overview', 'Vue d’ensemble'),
-    item('admin-staff', '/(staff)/admin-staff', 'Staff, rooms & rota', 'Personnel, salles et planning'),
-    item('admin-questionnaires', '/(staff)/admin-questionnaires', 'Questionnaires', 'Questionnaires'),
-    item('admin-reports', '/(staff)/admin-reports', 'Reports', 'Rapports'),
-    item('timetable', '/(staff)/timetable', 'Duty timetable', 'Planning des gardes'),
+    item('admin-staff', '/(staff)/admin-staff', 'Staff records', 'Dossiers du personnel', [P.staffRead]),
+    item('verify-id', '/(staff)/staff-id-verify', 'Verify a Staff ID', 'Vérifier un ID du personnel', [P.staffRead]),
+    item('admin-incidents', '/(staff)/admin-incidents', 'IT incidents', 'Incidents informatiques', [P.healthRead]),
+    item('admin-backups', '/(staff)/admin-backups', 'Backups', 'Sauvegardes', [P.backupRead]),
+    item('admin-reports', '/(staff)/admin-reports', 'Reports', 'Rapports', [P.reportRead]),
+    item('admin-audit', '/(staff)/admin-audit', 'Audit search', 'Recherche d’audit', [P.auditSearch]),
+    item('admin-privacy', '/(staff)/admin-privacy', 'Privacy requests', 'Demandes de confidentialité', [P.privacyRead]),
     WARDS,
-    item('rooms', '/(staff)/nurse-rooms', 'Room balance', 'Équilibre des salles'),
-    CASHIER, GATE, VISITORS, BADGE,
   ],
 };
 
-// "My performance" (reports) and "Verify a Staff ID" (staff-id-verify) are hidden: every call on those screens ends in notYet()
+// "My performance" (reports) is hidden: every call on those screens ends in notYet()
 // (no Medicuria server function yet). Re-add them when a later batch wires the real calls. The duty toggle is hidden for the same reason.
 const COMMON: MenuItem[] = [
   item('alerts', '/(staff)/alerts', 'Alerts', 'Alertes'),

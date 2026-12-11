@@ -61,6 +61,8 @@ export const FEATURE_READY = {
   wardMar: true,
   /** ward/api per-patient SBAR handover to a named receiving nurse (M10). */
   wardHandoverSubmit: true,
+  /** src/imaging: imaging board (worklists), booking, acquisition, PACS viewer launch, report draft/edit/submit, verify/return, screening review (ImagingHttpHandler). */
+  imagingBoard: true,
 } as const;
 
 export type Feature = keyof typeof FEATURE_READY;

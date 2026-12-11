@@ -22,6 +22,7 @@ const MENU_ICONS: Record<string, IconName> = {
   pharmacy: 'pill', 'pharmacy-stock': 'drop', cashier: 'cash', 'cashier-claims': 'card',
   gate: 'door', visitors: 'users', admin: 'dashboard', 'admin-staff': 'users',
   'admin-questionnaires': 'list', 'admin-reports': 'book', timetable: 'clock',
+  'admin-incidents': 'bell', 'admin-backups': 'refresh', 'admin-audit': 'list', 'admin-privacy': 'profile',
   reports: 'star', 'verify-id': 'profile', attendance: 'checkIn', 'badge-scan': 'scan', offline: 'refresh', registration: 'edit', alerts: 'bell', shifts: 'calendar', about: 'info', profile: 'profile',
 };
 
