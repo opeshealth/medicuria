@@ -133,7 +133,7 @@ jobs:
       - name: Install workspace packages (provides the repository's pinned Next) and build the real service
         run: |
           set -euo pipefail
-          npm install --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           docker run -d --name m38e2e-pg -e POSTGRES_PASSWORD=m38e2e-admin -e POSTGRES_DB=m38_e2e -p 127.0.0.1:5432:5432 postgres:18.6
           for i in $(seq 1 60); do
             docker exec m38e2e-pg psql -U postgres -d m38_e2e -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
@@ -164,7 +164,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build --workspace packages/ux-core
       - name: Strict web TypeScript check (includes the SDK imports)
         run: npm exec --workspace apps/web -- tsc --noEmit

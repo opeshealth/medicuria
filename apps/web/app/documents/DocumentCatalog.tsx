@@ -1,6 +1,7 @@
 "use client";
 import {ExternalLink,FileCheck,FilePlus,FilterX,Files,LayoutGrid,Library,Monitor,Table,Workflow} from "lucide-react";
 import {useMemo,useState} from "react";
+import {PROTOTYPE_CATALOG_LINKS} from "../../lib/app-shell/prototype-catalog.mjs";
 import Link from "next/link";
 import {documentPath} from "../../lib/app-shell/public-page-routes.mjs";
 import {moduleLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -30,7 +31,7 @@ export function DocumentCatalog({items,groupTitles}:{items:DocumentListItem[];gr
    <dl className="syn-doc-library-summary"><div><dt>{L("Templates","Modèles")}</dt><dd>{items.length}</dd></div><div><dt>{L("Core hospital documents","Documents de référence")}</dt><dd>{items.filter(i=>i.canonicalPrintCode).length}</dd></div><div><dt>{L("Hospital areas","Domaines de l'hôpital")}</dt><dd>{modules.length}</dd></div></dl>
   </header>
   <DocumentsEntryPoint lang={lang==="fr"?"fr":"en"}/>
-  <nav className="syn-doc-library-links" aria-label={L("Other catalogues","Autres catalogues")}><Link href="/hospital-documents"><Library className="icon-md" aria-hidden="true"/>{L("Hospital document catalogue","Catalogue des documents hospitaliers")}</Link><Link href="/ui/printables"><Files className="icon-md" aria-hidden="true"/>{L("Structured blank forms","Formulaires vierges structurés")}</Link><Link href="/ui/catalog"><Monitor className="icon-md" aria-hidden="true"/>{L("Screen catalogue","Catalogue des écrans")}</Link><Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>{L("Care pathways","Parcours de soins")}</Link></nav>
+  <nav className="syn-doc-library-links" aria-label={L("Other catalogues","Autres catalogues")}><Link href="/hospital-documents"><Library className="icon-md" aria-hidden="true"/>{L("Hospital document catalogue","Catalogue des documents hospitaliers")}</Link><Link href="/ui/printables"><Files className="icon-md" aria-hidden="true"/>{L("Structured blank forms","Formulaires vierges structurés")}</Link>{PROTOTYPE_CATALOG_LINKS&&<Link href="/ui/catalog"><Monitor className="icon-md" aria-hidden="true"/>{L("Screen catalogue","Catalogue des écrans")}</Link>}{PROTOTYPE_CATALOG_LINKS&&<Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>{L("Care pathways","Parcours de soins")}</Link>}</nav>
   <section className="syn-doc-library-controls" aria-label={L("Template filters","Filtres des modèles")}>
    <div className="syn-doc-library-top"><label>{L("Search by title or section","Rechercher par titre ou rubrique")}<input type="search" autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)}/></label>
    <label>{L("Hospital area","Domaine de l'hôpital")}<select value={module} onChange={e=>setModule(e.target.value)}><option value="">{L("All areas","Tous les domaines")}</option>{modules.map(m=><option key={m} value={m}>{moduleLabel(m,lang)}</option>)}</select></label>

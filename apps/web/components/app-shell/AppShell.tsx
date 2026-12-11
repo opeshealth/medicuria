@@ -21,7 +21,7 @@ import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
 import {NotificationBell} from "./NotificationBell";
 import {MODULE_ICONS} from "./module-icons.mjs";
-import {decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
+import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
 
 // Role-menu items get an icon from what they do, so items of one module are told apart at a glance.
 const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/^(hospital areas|services de l.h[oô]pital)$/i,MapPin],[/preferences|settings/i,Settings],[/^(dashboard|tableau de bord)$/i,LayoutDashboard],[/^(clinical figures|chiffres cliniques)$/i,HeartPulse],[/^(financial figures|chiffres financiers)$/i,Banknote],[/^exports$/i,Download],[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|referral/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
@@ -96,8 +96,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    document.documentElement.dataset.medicuriaDensity=prefs.density;
    document.documentElement.dataset.medicuriaContrast=prefs.contrast;
    document.documentElement.dataset.medicuriaMotion=prefs.motion;
-   document.documentElement.dataset.medicuriaTheme=prefs.theme;
-   setThemePreview(prefs.theme);
+   document.documentElement.dataset.medicuriaTheme=appliedTheme(prefs.theme);
+   setThemePreview(appliedTheme(prefs.theme));
   };
   try{apply(window.localStorage.getItem(PREFERENCE_KEY));}catch{/* storage unavailable */}
   const onStorage=(event:StorageEvent)=>{if(event.key===PREFERENCE_KEY)apply(event.newValue);};
@@ -105,9 +105,10 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   return()=>window.removeEventListener("storage",onStorage);
  },[]);
  const toggleThemePreview=()=>{
+  if(!DARK_THEME_PREVIEW)return;
   const next=themePreview==="dark"?"light":"dark";
   setThemePreview(next);
-  document.documentElement.dataset.medicuriaTheme=next;
+  document.documentElement.dataset.medicuriaTheme=appliedTheme(next);
   try{
    const cur=decodePreferences(window.localStorage.getItem(PREFERENCE_KEY));
    window.localStorage.setItem(PREFERENCE_KEY,encodePreferences({...cur,theme:next}));
@@ -405,7 +406,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
          {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
          {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
          <li><button type="button" className={styles.profileMenuAction} onClick={()=>{setProfileOpen(false);setShortcutsOpen(true);}}><Keyboard size={20} aria-hidden="true"/>{t.shortcuts}</button></li>
-         <li><button type="button" className={styles.profileMenuAction} onClick={toggleThemePreview}>{themePreview==="dark"?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}{themePreview==="dark"?t.themeDarkOn:t.themeLightOn}</button></li>
+         {DARK_THEME_PREVIEW&&<li><button type="button" className={styles.profileMenuAction} onClick={toggleThemePreview}>{themePreview==="dark"?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}{themePreview==="dark"?t.themeDarkOn:t.themeLightOn}</button></li>}
         </ul>
         {/* Phones: below 768 px the connection state is said here in words; below 480 px sign-out, below 360 px language move here too. */}
         <p className={styles.menuConnection} data-online={online}>{connectionIcon}<span>{t.connection}: {online?t.online:t.offline}</span></p>

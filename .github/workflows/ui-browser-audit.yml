@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install web workspace dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Compile UX core
         run: npm run build --workspace packages/ux-core
       - name: Build browser-test Next web app

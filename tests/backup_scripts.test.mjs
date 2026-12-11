@@ -53,8 +53,10 @@ test('backup deletes only its own exact name pattern', () => {
   const s = src(backup);
   const rms = s.split('\n').filter((l) => /\brm\s/.test(l));
   assert.ok(rms.length > 0);
-  for (const l of rms) assert.match(l, /rm -f -- "\$(part|OUT\/\$b|MANIFEST\.part)"/, l);
-  assert.match(s, /DUMP_RE='\^medicuria-\[0-9\]\{8\}T\[0-9\]\{6\}Z-\[a-z0-9_\]\+\\\.dump\$'/);
+  for (const l of rms) assert.match(l, /rm -f -- "\$(part|OUT\/\$b|OUT\/\$gfile\.part|MANIFEST\.part)"/, l);
+  // The set also holds the globals export and the database list, so retention may prune exactly those three kinds of file.
+  assert.ok(s.includes(String.raw`DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump|globals\.sql|databases\.txt)$'`));
+  assert.ok(s.includes(String.raw`SUM_RE='^medicuria-[0-9]{8}T[0-9]{6}Z\.sha256$'`));
   assert.match(s, /\[\[ "\$b" =~ \$DUMP_RE \|\| "\$b" =~ \$SUM_RE \]\]/);
   assert.match(s, /-maxdepth 1 -type f/);
 });
@@ -67,11 +69,15 @@ test('backup is read-only and uses the stack reader role', () => {
   assert.doesNotMatch(s, /pg_restore|CREATE |INSERT |UPDATE |DELETE /);
 });
 
-test('drill uses a throw-away loopback container and removes only it', () => {
+test('drill uses a throw-away loopback container and always removes it, and only it', () => {
   const s = src(drill);
   assert.match(s, /-p "127\.0\.0\.1:\$PORT:5432"/);
   assert.match(s, /postgres:18\.6@sha256:/);
-  assert.match(s, /docker rm -f "\$CID"/);
+  // The scratch container and its anonymous data volume are removed by an EXIT trap, so also when the drill fails or is interrupted.
+  assert.match(s, /cleanup\(\) \{ if \[ -n "\$CID" \]; then docker rm -f -v "\$CID"/);
+  assert.match(s, /^\s*trap cleanup EXIT$/m);
+  assert.ok(s.indexOf('trap cleanup EXIT') < s.indexOf('docker run'), 'the trap must be set before the container starts');
+  assert.doesNotMatch(s, /trap\s+-\s|trap\s+''/);
   assert.doesNotMatch(s, /docker compose/);
   assert.equal((s.match(/docker rm/g) || []).length, 1);
 });

@@ -82,7 +82,20 @@ export function verifyTriageCase(dto,caseId){
   typeof x.arrivedAt==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(x.arrivedAt)&&Number.isFinite(Date.parse(x.arrivedAt))&&
   ["paused","safetyHold","manualEscalation"].every(k=>typeof x[k]==="boolean");
 }
+/** A state-changing request must carry the web origin in its Origin header. Always on: no setting turns it off. */
+function writeFromWebOrigin(request,env){
+ if(["GET","HEAD"].includes(request.method))return true;
+ try{
+  // The deployment-owned address, never the caller's Host or forwarded headers.
+  const expected=new URL(env?.MEDICURIA_WEB_PUBLIC_ORIGIN??env?.MEDICURIA_PUBLIC_ORIGIN??new URL(request.url).origin);
+  if(expected.username||expected.password||expected.search||expected.hash||expected.pathname!=="/"||!["https:","http:"].includes(expected.protocol))return false;
+  const site=request.headers.get("sec-fetch-site");
+  if(site!==null&&!["same-origin","none"].includes(site))return false;
+  return request.headers.get("origin")===expected.origin;
+ }catch{return false;}
+}
 export async function admission(request,{env=process.env,fetcher=fetch,capability="patient:view",additionalCapabilities=[],sessionResolver=null,auditWriter}={},{boundRuntime=false}={}){
+ if(!writeFromWebOrigin(request,env))return {error:reject(403,"request_provenance_denied")};
  if(env?.MEDICURIA_REQUIRE_CLINICAL_SAME_ORIGIN==="1"){
   try{requireClinicalRequestProvenance(request,env.MEDICURIA_PUBLIC_ORIGIN);}
   catch{return {error:reject(403,"request_provenance_denied")};}

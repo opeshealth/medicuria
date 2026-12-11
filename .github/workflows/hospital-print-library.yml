@@ -27,7 +27,7 @@ jobs:
       - name: Prove all hospital document source contracts
         run: node --test tests/print_catalog_contracts.test.mjs tests/print_bound_sources.test.mjs
       - name: Install workspace dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build UX-core shared types
         run: npm run build --workspace packages/ux-core
       - name: Strict Next UI TypeScript check

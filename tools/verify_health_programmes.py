@@ -20,6 +20,12 @@ START, END = '<!-- generated: tools/verify_health_programmes.py --write -->', '<
 SPEC = 'docs/authority/health-programmes/MEDICURIA_OHN_Integrated_Health_Programmes_v2.0.json'
 FACILITY = {'MAL': 14, 'UHC': 12, 'FIN': 13, 'SUR': 11, 'X': 8}
 OWN = 'programmes-core'
+# The address of each programme area in the web application (apps/web/app/workforce/programmes/<area>/[page]).
+AREA = {'MAL': 'malaria', 'UHC': 'universal-health-coverage', 'FIN': 'health-financing', 'SUR': 'surveillance', 'X': 'exchange'}
+# Programme pages of the specification that have no web page yet. This list is explicit on purpose: the check
+# fails when a page joins or leaves it without this list being edited in the same change, so a page can neither
+# go missing silently nor be called built here without its page. Being absent from this list is not acceptance.
+NOT_BUILT = ['SUR-F-P01', 'SUR-F-P05', 'SUR-F-P06', 'SUR-F-P07', 'SUR-F-P08', 'SUR-F-P09', 'SUR-F-P11']
 
 
 def read(path: str) -> str:
@@ -60,9 +66,16 @@ def problems(reg: dict) -> list[str]:
             bad.append(f'{domain}: expected {count} pages')
     if len({p['route'] for p in reg['pages']}) != len(ids):
         bad.append('two pages share a route')
-    canonical = {r['id'] for r in json.loads(read('registers/canonical-screens.json'))['screen_register']}
-    if canonical & set(ids) or len(canonical) != 261:
-        bad.append('programme pages must not enter the 261 canonical screens')
+    screens = json.loads(read('registers/canonical-screens.json'))
+    canonical = {r['id'] for r in screens['screen_register']}
+    if len(canonical) != len(screens['screen_register']) or len(canonical) != screens['total_screens']:
+        bad.append('registers/canonical-screens.json: total_screens, the register length and the unique ids must agree')
+    if canonical & set(ids):
+        bad.append('programme pages must not enter the canonical screen register')
+    not_built = sorted(p['id'] for p in reg['pages'] if p['status'] == 'not-built')
+    if not_built != sorted(NOT_BUILT):
+        bad.append(f"the not-built list changed: register has {not_built}, the check expects {sorted(NOT_BUILT)}; edit NOT_BUILT in the same change")
+    web = read('apps/web/lib/programmes/pages.ts')
     sql, java = sources('services/*/db/migration/*.sql'), sources('services/*/src/main/java/**/*.java')
     for p in reg['pages']:
         built = p['status'] != 'not-built'
@@ -73,8 +86,11 @@ def problems(reg: dict) -> list[str]:
             bad.append(f"{p['id']}: unknown decision or state")
         if p['disposition'] != 'NEW' and all(o['service'] == OWN for o in p['owners']):
             bad.append(f"{p['id']}: {p['disposition']} needs an existing owner")
-        if not p['missing'] or not re.fullmatch(r'/workforce/programmes/(mal|uhc|fin|sur|exchange)/[a-z-]+', p['route']):
-            bad.append(f"{p['id']}: route or missing text")
+        area = AREA.get(p['domain'], '')
+        if not p['missing']:
+            bad.append(f"{p['id']}: the missing text is empty")
+        if not re.fullmatch(rf'/workforce/programmes/{re.escape(area)}/[a-z-]+', p['route']):
+            bad.append(f"{p['id']}: route {p['route']} is not under /workforce/programmes/{area}/")
         if set(p['existingScreens']) - canonical:
             bad.append(f"{p['id']}: unknown canonical screen")
         for o in p['owners']:
@@ -102,9 +118,12 @@ def problems(reg: dict) -> list[str]:
                 scope = {'UHC-F-P02': 'identity'}.get(p['id']) or {'SUR': 'surveillance', 'MAL': 'surveillance', 'UHC': 'coverage', 'FIN': 'finance'}.get(p['domain'], page['proposed_route'].split('/')[-1])
                 if 'permission' in action and f"programmes:{scope}:" not in java:
                     bad.append(f"{p['id']}: no permission in the service")
-            screen = ROOT / 'apps/web/app/workforce/programmes/exchange/[page]/page.tsx'
-            if not screen.exists() or p['route'].rsplit('/', 1)[-1] not in read('apps/web/lib/programmes/pages.ts'):
-                bad.append(f"{p['id']}: no web page")
+            screen = ROOT / f'apps/web/app/workforce/programmes/{area}/[page]/page.tsx'
+            slug = p['route'].rsplit('/', 1)[-1]
+            if not screen.exists() or f'{{slug:"{slug}",id:"{p["id"]}"' not in web:
+                bad.append(f"{p['id']}: no web page at {p['route']}")
+        elif f'id:"{p["id"]}"' in web:
+            bad.append(f"{p['id']}: a web page exists but the register says not-built")
     for key, name in (('workflows', 'workflows'), ('auditFindings', 'baseline_audit'), ('controls', 'controls')):
         if [x['id'] for x in reg[key]] != [x['id'] for x in spec[name]]:
             bad.append(f'{key}: every specification entry once, in order')
@@ -123,7 +142,11 @@ def main() -> int:
         head, tail = text.split(START, 1)[0], text.split(END, 1)[1]
         MAP.write_text(head + START + '\n' + tables(reg) + '\n' + END + tail, encoding='utf-8', newline='\n')
     bad = problems(reg)
-    print('\n'.join(bad) or 'Health programmes: 58 pages, 24 workflows, 20 findings and 16 controls mapped; gates open')
+    if bad:
+        print('\n'.join(bad))
+    else:
+        print(f"Health programmes: {len(reg['pages'])} pages, {len(reg['workflows'])} workflows, {len(reg['auditFindings'])} findings and {len(reg['controls'])} controls mapped; gates open")
+        print(f"Not built ({len(NOT_BUILT)} of {len(reg['pages'])}, no web page yet): {', '.join(NOT_BUILT)}")
     return 1 if bad else 0
 
 

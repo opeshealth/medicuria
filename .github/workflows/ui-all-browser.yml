@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install JS workspaces
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build reusable UX core
         run: npm run build --workspace packages/ux-core
       - name: Compile Next app for production

@@ -103,7 +103,9 @@
 @media(forced-colors:active){.watermark{display:none}}
 @media print{.watermark{display:none}}
 .main{position:relative;padding:var(--space-2) var(--frame-inset) var(--space-5)}
-.main:focus{outline:none}
+/* Skip-link target: keyboard focus shows a flat inner outline; pointer focus shows none. Outranks the global rule that hides focus on unfocusable containers. */
+.main:focus:not(:focus-visible){outline:none}
+main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 /* One heading scale and one small-text size for every screen inside the frame. Two classes of specificity, so a screen's single-class heading rule follows the scale. */
 .shell .content :where(h1){font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy);margin:var(--space-2) 0 var(--space-4);overflow-wrap:anywhere}
 .shell .content :where(h2){font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);color:var(--navy);overflow-wrap:anywhere}

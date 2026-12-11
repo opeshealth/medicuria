@@ -6,6 +6,7 @@ canonical screen is really served from live here; no permission is derived
 from this file and servers keep enforcing every gate.
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -317,20 +318,34 @@ SPECIALTY_FR = {
 SPECIALTY_KIND_FR = {"S01": "évaluation", "S02": "dossier de traitement", "S03": "suivi"}
 
 
-def french(screen_id, ops_fr):
+def french(screen_id, ops_fr, register_fr=None):
     if screen_id in ops_fr:
         return ops_fr[screen_id]
     if screen_id.startswith("M17-P"):
         _, package, kind = screen_id.split("-")
         return f"{SPECIALTY_FR[package]} : {SPECIALTY_KIND_FR[kind]}"
-    return SCREEN_FR[screen_id]
+    if screen_id in SCREEN_FR:
+        return SCREEN_FR[screen_id]
+    if register_fr:
+        return register_fr
+    raise KeyError(f"no French name for {screen_id}")
 
 
 def main():
     screens = load("registers/canonical-screens.json")["screen_register"]
-    homes = {m["id"]: "/workforce/" + m["homeSlug"] for m in load("registers/canonical-modules.json")["module_register"]}
-    if len(screens) != 261 or len({s["slug"] for s in screens}) != 261 or len(homes) != 40:
-        raise ValueError("canonical route inventory mismatch")
+    # Role homes left registers/canonical-modules.json when it was reduced to id, name and
+    # fileStem. The committed catalogue is now their only record, so they are carried over from
+    # it; a module with no recorded home stops the run instead of getting an invented one.
+    module_ids = [m["id"] for m in load("registers/canonical-modules.json")["module_register"]]
+    recorded = {m["id"]: m["home"] for g in load("apps/web/lib/app-shell/catalog.json")["groups"] for m in g["modules"]}
+    missing_homes = [mid for mid in module_ids if mid not in recorded]
+    if missing_homes:
+        raise ValueError("no role home recorded for: " + ", ".join(missing_homes))
+    homes = {mid: recorded[mid] for mid in module_ids}
+    register = load("registers/canonical-screens.json")
+    total = register["total_screens"]
+    if len(screens) != total or len({s["id"] for s in screens}) != total or len({s["slug"] for s in screens}) != total or len(homes) != 40:
+        raise ValueError("canonical route inventory mismatch: total_screens, ids and slugs of registers/canonical-screens.json must agree, with 40 module homes")
     ops_fr = {s["id"]: s["nameFr"] for m in load("apps/web/lib/operations-screen-catalog.json")["modules"] for s in m["screens"]}
     ops_fr.update({s["id"]: s["nameFr"] for s in load("apps/web/lib/mortuary-screen-catalog.json")["screens"]})
 
@@ -339,7 +354,7 @@ def main():
         old = f"/workforce/clinical/{sid}"
         portal = sid in {f"M18-S0{i}" for i in [1, 2, 3, 4, 5, 6, 8, 9]}
         canonical = ("/portal/" if portal else "/workforce/") + screen["slug"]
-        entry = {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr), "route": canonical}
+        entry = {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr, screen.get("fr")), "route": canonical}
         if sid in ROUTES and ROUTES[sid] != old:
             entry["legacyRoute"] = ROUTES[sid]
         return entry
@@ -363,7 +378,17 @@ def main():
         catalog["groups"].append(group)
     catalog["extraHomes"] = {"programmes": "/workforce/programmes-team", "management": "/workforce/management"}
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    # The committed catalogue now carries hand-written plain-language names and legacy
+    # addresses that this generator does not know. Writing would roll them back, so the
+    # default is to report the difference only.
+    text = json.dumps(catalog, ensure_ascii=False, indent=1) + "\n"
+    if "--overwrite-hand-edited-catalogue" not in sys.argv:
+        same = OUT.read_text(encoding="utf-8") == text
+        print("catalogue matches the generator" if same else
+              "catalogue differs from the generator (hand-edited names are kept); nothing written. "
+              "tests/test_canonical_screen_paths.py checks the catalogue against the screen register.")
+        return
+    OUT.write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

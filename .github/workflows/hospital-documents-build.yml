@@ -24,7 +24,7 @@ jobs:
       - name: Check template completeness and safety invariants
         run: node --test tests/hospital_documents_contract.test.mjs
       - name: Install workspaces without lifecycle scripts
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Compile UX-core
         run: npm run build --workspace packages/ux-core
       - name: Strict web TypeScript check

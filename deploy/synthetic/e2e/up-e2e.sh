@@ -6,6 +6,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1
+# The compose default for the backup copy folder is a Windows path. Anywhere else, use a folder beside the stack unless one is set.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) if [ -z "${MEDICURIA_BACKUP_HOST_DIR:-}" ]; then export MEDICURIA_BACKUP_HOST_DIR="$PWD/.backup-host-disk"; mkdir -p "$MEDICURIA_BACKUP_HOST_DIR"; fi ;; esac
 DC=(docker compose -f compose.yaml -f compose.e2e.yaml)
 # Opt-in database failover set (compose.ha.yaml): two PostgreSQL nodes, a witness and a router instead of the single database container.
 [ "${MEDICURIA_SYNTHETIC_FAILOVER:-}" = 1 ] && DC+=(-f compose.ha.yaml)

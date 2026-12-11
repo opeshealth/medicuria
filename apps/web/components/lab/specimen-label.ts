@@ -5,6 +5,7 @@
  * check digit and covers every accession character (A-Z, 2-9), so any plain label printer or office printer can produce it. The label is
  * built in the browser from data the signed-in user already read; it is printed through a hidden frame and is never stored.
  */
+import {PRINT_FRAME_SANDBOX} from "../consultation/print-document";
 const CODE39:Record<string,string>={
  "0":"nnnwwnwnn","1":"wnnwnnnnw","2":"nnwwnnnnw","3":"wnwwnnnnn","4":"nnnwwnnnw","5":"wnnwwnnnn","6":"nnwwwnnnn","7":"nnnwnnwnw","8":"wnnwnnwnn","9":"nnwwnnwnn",
  A:"wnnnnwnnw",B:"nnwnnwnnw",C:"wnwnnwnnn",D:"nnnnwwnnw",E:"wnnnwwnnn",F:"nnwnwwnnn",G:"nnnnnwwnw",H:"wnnnnwwnn",I:"nnwnnwwnn",J:"nnnnwwwnn",
@@ -37,6 +38,7 @@ export function printLabel(d:LabelData):boolean{
  if(typeof document==="undefined")return false;
  const frame=document.createElement("iframe");
  frame.setAttribute("aria-hidden","true");frame.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+ frame.setAttribute("sandbox",PRINT_FRAME_SANDBOX);
  frame.srcdoc=labelHtml(d);
  frame.onload=()=>{try{frame.contentWindow?.focus();frame.contentWindow?.print();}finally{setTimeout(()=>frame.remove(),60000);}};
  document.body.appendChild(frame);return true;

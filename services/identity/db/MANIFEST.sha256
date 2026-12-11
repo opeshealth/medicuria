@@ -1,0 +1,35 @@
+# Identity database scripts: apply order and sha256 of every file in this folder. Checked and applied by
+# deploy/production/commissioning/identity_db_apply.sh (a DBA runs it; no job does). The scripts stay marked for DBA review.
+#
+# Line: <sha256 of the file as committed, LF line ends> <database> <session> <file>
+#   database  identity    applied to the identity database by the tool, top to bottom
+#             operations  checksum-locked here, applied to the operations database by hand (deploy/production/M33_GRANT_SYNC.md)
+#   session   dba         applied as the connected DBA login: the script creates roles or needs none of the owner's rights
+#             owner       applied after SET ROLE to the non-superuser owner of medicuria_identity
+#
+# The order joins the three orders the repository already states, and changes none of them:
+#   deploy/production/tests/test_identity_db_commissioning.py (SCRIPTS): the sign-in state, sessions, janitor, audit and login principals;
+#   deploy/production/M33_AUTHORITY_COMMISSIONING.md: sessions, the M33 grant scripts, break-glass, screens, session registry, commissioning;
+#   deploy/synthetic/init/identity-init.sh: the same plus role profiles v2, job roles and the break-glass care scope,
+#   and the "Apply after" line at the top of each script. tests/test_gapc_identity_manifest.py keeps the four in step.
+#
+# A file here is never edited: a change is a new file with a new name, added below with its checksum. A changed checksum is refused.
+ad41dcbe92a903f091341745eac8a0d2ac1cacfe4d40992f607020591fe13fa1 identity dba oidc_replay_state_candidate.sql
+33e1d034b71f6ebe660708ba5f57f7a130cdfbb676578db21f47829e87f6e3c5 identity dba oidc_replay_roles_rls_v1.sql
+4ce23807d857fc552104d385a17ac07475049fb50d11930c1771d1cb9bd837ea identity dba staff_sessions_v1.sql
+4a27602ab62f93987f39f88dae164115361d5438abbecc1b224dd0f26607667f identity dba staff_session_janitor_v1.sql
+8e3ffc129b3681bba2a6ddbe33289506dbff9657e364c98927ef863886109780 identity dba staff_security_audit_v1.sql
+3a6ddfda93f19cbe17e8e1d1185e30333507532267854acad5d82e251c18dcff identity dba identity_runtime_login_principals_v1.sql
+c049619f7e5232b7e28f3d5d32b5677c9e171edecbd0d87d177a01b61212f3b0 identity owner workforce_grant_admin_v1.sql
+325767aa9d1a5be4bcbedb4c96b3355228979f244e5f5a3838a1e52a0f6017e9 identity owner workforce_grant_revocation_reason_v1.sql
+1dd01502c7763393d0b60653043a088c65d7b700f96b3fa0d292629b3b683bd3 identity owner workforce_grant_feed_reader_v1.sql
+62986ae6beb4e72330f988e66e1951895f2fd6537ae68d58a42c9f286facda9c identity owner hospital_role_profiles_v1.sql
+a2b1de22817b64625213951eb8499f03467facec97d22a0597c7c1d097ce3847 identity owner hospital_role_profiles_v2.sql
+96ad900c64a84536e686fa977bcdc8bff9802ff3f85b144154d5003baec548db identity owner job_roles_v1.sql
+4e505ac63e02ea9a155f102e26f1e979a59b249ceace628cffda593b13abb0e5 identity owner break_glass_v1.sql
+c8c3d10eb94dc84d268d43a353345cf71fa6c4fa32944b8191178d216367d1e1 identity owner break_glass_audit_reader_v1.sql
+8c93ad2e040eb730600fffb6a3585ca5176b15fe2f132df05a154f5124e93d71 identity owner m33_screens_v1.sql
+304ff27508d397db4f3fd8c4ea07b1946c8a9c92cadd909641082c92a6a929f2 identity owner m33_p03_session_registry_v1.sql
+60fb3e795d467d6ffa9ab51124eb5bf64b7cb01a8d8b6828c852c590b4ccf3fe identity owner break_glass_care_scope_v1.sql
+b266b53619afe422482a58a874d74605720cd7508ac4c44cf43f592fd34f6974 identity owner authority_commissioning_v1.sql
+1dfadace67ac57861ecd4059f1f6dc3790c6cb203e6fc0831f94da9bddae87c6 operations owner operations_workforce_grants_sync_authority_v1.sql

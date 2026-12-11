@@ -14,3 +14,6 @@ export declare function sessionOnlyPreferences(p: UiPreferences): UiPreferences;
 export declare function encodePreferences(raw: UiPreferences): string;
 export declare function decodePreferences(text: string | null): UiPreferences;
 export declare function formatTime(raw: string, locale: "en" | "fr", format: "12h" | "24h"): string;
+export function darkThemePreviewEnabled(flag:string|undefined):boolean;
+export const DARK_THEME_PREVIEW:boolean;
+export function appliedTheme(theme:string,preview?:boolean):"light"|"dark";

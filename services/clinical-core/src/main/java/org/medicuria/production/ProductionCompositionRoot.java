@@ -354,6 +354,8 @@ public final class ProductionCompositionRoot {
     route("note-signature-worklist",u->org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.handles(u.getRawPath()),noteSignatures),
     route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
     route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
+    // Specified-but-unbuilt M01 identity extensions answer 401/403/501 not_implemented_fail_closed as their contract says, never 404.
+    route("identity-extension-stubs",u->org.medicuria.registration.IdentityExtensionStubHttpHandler.handles(u.getRawPath()),new org.medicuria.registration.IdentityExtensionStubHttpHandler(bearer,clock)),
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
     route("nurse-assignments",u->org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(u.getRawPath()),nurseAssignments),
     route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),
@@ -396,8 +398,78 @@ public final class ProductionCompositionRoot {
    ohnMerges=org.medicuria.registration.PatientOhnMergeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
   }else warnings.add("MEDICURIA_OUTBOX_DB is not configured: clinical outbox events stay pending, critical observation alerts stay on the local worklist without an M37 message, and the bed-state projection is not updated.");
   projection.worker(outbox);
-  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations,identityProofs,laboratoryProgrammes,ohnMerges);
+  return new Assembly(new ProductionRouter(routes,ROUTE_PROBES),verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations,identityProofs,laboratoryProgrammes,ohnMerges);
  }
+ /**
+  * Representative request paths handed to the router at start-up: it refuses to be built when two mounted routes claim the same one (dispatch is first-match).
+  * A path nobody claims is not an error here; add a path whenever a route is mounted.
+  */
+ static final List<String> ROUTE_PROBES=List.of(
+  "/health/live",
+  "/health/ready",
+  "/api/v1/security/session",
+  "/api/v1/facility/context",
+  "/api/v1/patients/00000000-0000-4000-8000-000000000001",
+  "/api/v1/security/patient-disclosure",
+  "/api/v1/security/encounter-disclosure",
+  "/api/v1/clinical/adt/census",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/allergies",
+  "/api/v1/clinical/allergies/00000000-0000-4000-8000-000000000001",
+  "/api/v1/clinical/encounters/worklist",
+  "/api/v1/clinical/patients",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/demographics",
+  "/api/v1/clinical/patients/merge-requests",
+  "/api/v1/clinical/patients/unmerge-requests",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/guardian-relationships",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/health-id-link",
+  "/api/v1/clinical/cross-facility/patient-lookups",
+  "/api/v1/clinical/wards",
+  "/api/v1/clinical/wards/occupancy",
+  "/api/v1/clinical/encounters/00000000-0000-4000-8000-000000000001/bed",
+  "/api/v1/clinical/encounters/00000000-0000-4000-8000-000000000001/diagnoses",
+  "/api/v1/clinical/encounters/00000000-0000-4000-8000-000000000001/attachments",
+  "/api/v1/clinical/practitioners",
+  "/api/v1/clinical/practitioners/00000000-0000-4000-8000-000000000001",
+  "/api/v1/clinical/signing-attestation",
+  "/api/v1/clinical/observation-policies",
+  "/api/v1/clinical/observation-quarantine",
+  "/api/v1/triage/emergency-intake",
+  "/api/v1/triage/acuity-policy",
+  "/api/v1/triage/patients/00000000-0000-4000-8000-000000000001/cases/00000000-0000-4000-8000-000000000001/intake",
+  "/api/v1/triage/patients/00000000-0000-4000-8000-000000000001/cases/00000000-0000-4000-8000-000000000001/commands",
+  "/api/v1/triage/patients/00000000-0000-4000-8000-000000000001/cases/00000000-0000-4000-8000-000000000001",
+  "/api/v1/triage/patients/00000000-0000-4000-8000-000000000001/views/FACILITY_QUEUE",
+  "/api/v1/triage/patients/00000000-0000-4000-8000-000000000001/queue-annotations",
+  "/api/v1/clinical/nursing/tasks",
+  "/api/v1/imaging/worklists/requests",
+  "/api/v1/medication/worklists/orders",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/medication-administration-record",
+  "/api/v1/clinical/medication-dose-checks",
+  "/api/v1/clinical/medication-administration-policies",
+  "/api/v1/clinical/medication-administration-policies/2/approve",
+  "/api/v1/clinical/safety-config/SAFETY_INPUT_REGISTRY",
+  "/api/v1/clinical/safety-config/SAFETY_INPUT_REGISTRY/2/approve",
+  "/api/v1/clinical/lab/worklist",
+  "/api/v1/imaging/viewer-gate/x",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/encounters/00000000-0000-4000-8000-000000000001/provision",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/encounters/00000000-0000-4000-8000-000000000001/commands",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/encounters/00000000-0000-4000-8000-000000000001/summary",
+  "/api/v1/clinical/notes/awaiting-signature",
+  "/api/v1/clinical/nurse-assignments/mine",
+  "/api/v1/clinical/wards/00000000-0000-4000-8000-000000000001/nurse-assignments",
+  "/api/v1/clinical/patients/search",
+  "/api/v1/clinical/patients/attribute-codes",
+  "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/attributes",
+  "/api/v1/clinical/statistics",
+  "/api/v1/clinical/statistics/beds/records",
+  "/api/v1/triage/consultation-arrivals",
+  "/api/v1/triage/consultation-arrivals/self",
+  "/api/v1/triage/consultation-points",
+  "/api/v1/triage/consultation-queue",
+  "/api/v1/triage/consultation-patients/00000000-0000-4000-8000-000000000001",
+  "/api/v1/triage/facility-queue",
+  "/api/v1/triage/queue-calls/points");
  private static ProductionRouter.Route route(String name,java.util.function.Predicate<URI> owns,HttpHandler handler){return new ProductionRouter.Route(name,owns,handler);}
  private static boolean startsWith(URI u,String prefix){return u.getRawPath()!=null&&u.getRawPath().startsWith(prefix);}
 

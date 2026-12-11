@@ -40,6 +40,11 @@ jobs:
           node --test             tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/adt_commands_bff.test.mjs \
             tests/app_shell_web.test.mjs \
             tests/clinical_bff_csrf.test.mjs \
+            tests/clinical_admission_same_origin.test.mjs \
+            tests/dark_theme_preview_gate.test.mjs \
+            tests/ui_prototype_catalog_gate.test.mjs \
+            tests/web_security_headers.test.mjs \
+            tests/web_small_defects_d50.test.mjs \
             tests/clinical_cell_session.test.mjs \
             tests/demo_login.test.mjs \
             tests/m29_facility_settings.test.mjs tests/no_internal_codes_in_ui.test.mjs \
@@ -78,6 +83,7 @@ jobs:
         run: |
           node --test \
             tests/a11y_queue_search_drawer_semantics.test.mjs \
+            tests/backup_scripts.test.mjs \
             tests/brand_marks.test.mjs \
             tests/button_consistency.test.mjs \
             tests/clean_public_page_routes.test.mjs \
@@ -227,6 +233,10 @@ jobs:
             image_revision_label_test.py \
             synthetic_issuer_staff_signin_test.py \
             test_canonical_screen_paths.py \
+            test_gapc_migrator_ledger.py \
+            test_gapc_force_rls_check.py \
+            test_gapc_identity_manifest.py \
+            test_gapc_cm_reference_loads.py \
             test_acceptance_validators.py ; do
             echo "::group::$f"; python3 "tests/$f"; echo "::endgroup::"
           done

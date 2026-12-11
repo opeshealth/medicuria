@@ -103,11 +103,11 @@ export function DocumentQrCode({
     <aside
       className={`syn-doc-qr-box${compact ? " is-compact" : ""}`}
       data-qr-payload={payload}
-      aria-label={`${t.heading}: ${templateId}`}
+      aria-label={`${t.heading}: ${title}`}
     >
       <img
         src={dataUrl}
-        alt={`${t.alt} ${title} (${templateId})`}
+        alt={`${t.alt} ${title}`}
         width={compact ? 64 : 84}
         height={compact ? 64 : 84}
         className="syn-doc-qr-img"

@@ -213,11 +213,14 @@ def probe(all_services=False) -> dict:
             raise RuntimeError("cross-cell runtime write was accepted")
         fixture_service = "sedm-fixture"
         fixture_path = f"/opt/medicuria/services/{fixture_service}/db/migration"
-        execute(["mkdir", "-p", fixture_path])
+        # A copy of analytics-core plus one later file: the ledger of this database stays complete for the fixture service,
+        # so the migrator's ledger guards (missing file, out of order) pass until a case below breaks them on purpose.
+        execute(["mkdir", "-p", f"/opt/medicuria/services/{fixture_service}"])
+        execute(["cp", "-r", "/opt/medicuria/services/analytics-core/db", f"/opt/medicuria/services/{fixture_service}/db"])
         fixture_env = {**migration_environment, "MEDICURIA_SERVICE_DIR": fixture_service}
 
-        def write_fixture(body):
-            execute(["sh", "-c", 'cat > "$1"', "sh", fixture_path + "/V001__atomicity_fixture.sql"],
+        def write_fixture(body, filename="V999__atomicity_fixture.sql"):
+            execute(["sh", "-c", 'cat > "$1"', "sh", fixture_path + "/" + filename],
                     input_text=body)
 
         def assert_refused(body, reason):
@@ -246,11 +249,38 @@ def probe(all_services=False) -> dict:
             raise RuntimeError("migration parser changed the quoted SQL function body")
         execute(migrate, fixture_env)
 
+        # Ledger guards. analytics-core itself does not ship the fixture file that this database now records as applied.
+        receipts = lambda: int(sql("SELECT count(*) FROM medicuria_migrator.applied;").stdout.strip())
+        missing = execute(migrate, migration_environment, allowed_failure=True)
+        if missing.returncode == 0 or "applied migration file is missing from this release: migration/V999__atomicity_fixture.sql" not in missing.stderr:
+            raise RuntimeError("a deleted applied migration was not refused: " + missing.stderr[-600:])
+        write_fixture("CREATE FUNCTION sedm_fixture.duplicate() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\n", "V999__duplicate_fixture.sql")
+        duplicate = execute(migrate, fixture_env, allowed_failure=True)
+        execute(["rm", fixture_path + "/V999__duplicate_fixture.sql"])
+        if duplicate.returncode == 0 or "REFUSED: duplicate migration version" not in duplicate.stderr:
+            raise RuntimeError("a duplicate migration version was not refused: " + duplicate.stderr[-600:])
+        late_file = "migration/V000__late_fixture.sql"
+        write_fixture("CREATE FUNCTION sedm_fixture.late() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\n", "V000__late_fixture.sql")
+        late = execute(migrate, fixture_env, allowed_failure=True)
+        if late.returncode == 0 or "out-of-order migration, a higher version is already applied: " + late_file not in late.stderr:
+            raise RuntimeError("an out-of-order migration was not refused: " + late.stderr[-600:])
+        if sql("SELECT to_regprocedure('sedm_fixture.late()') IS NULL AND to_regprocedure('sedm_fixture.duplicate()') IS NULL;").stdout.strip() != "t" or receipts() != count + 1:
+            raise RuntimeError("a refused ledger guard case changed the database")
+        other = execute(migrate, {**fixture_env, "MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER": "migration/V000__another.sql"}, allowed_failure=True)
+        if other.returncode == 0 or receipts() != count + 1:
+            raise RuntimeError("an override naming another file permitted the out-of-order migration")
+        overridden = execute(migrate, {**fixture_env, "MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER": late_file})
+        if "OVERRIDE used" not in overridden.stderr or late_file not in overridden.stderr or receipts() != count + 2:
+            raise RuntimeError("the named out-of-order override was not applied and logged")
+        if sql("SELECT to_regprocedure('sedm_fixture.late()') IS NOT NULL;").stdout.strip() != "t":
+            raise RuntimeError("the overridden migration did not run")
+        execute(migrate, fixture_env)
+
         sql("UPDATE medicuria_migrator.applied SET sha256=repeat('0',64) WHERE file=(SELECT max(file) FROM medicuria_migrator.applied);")
-        tampered = execute(["sh", "/opt/medicuria/deploy/production/images/migrator/migrate.sh"], migration_environment, allowed_failure=True)
+        tampered = execute(["sh", "/opt/medicuria/deploy/production/images/migrator/migrate.sh"], fixture_env, allowed_failure=True)
         if tampered.returncode == 0 or "checksum differs" not in tampered.stderr:
             raise RuntimeError("tampered migration ledger was not refused")
-        return {"status": "PASSED", "postgresVersion": version, "migrationFiles": count, "serviceLedgerFiles": verified, "forcedRlsTables": int(tables), "restrictedRuntimeRole": True, "runtimeOwnsRelations": False, "migrationReplayIdempotent": True, "concurrentJobsSerialized": True, "receiptFailureRolledBackDdl": True, "crossCellReadDenied": True, "crossCellWriteDenied": True, "tamperedLedgerRefused": True, "transactionControlRefused": True, "clientCommandRefused": True, "unsafeOwnershipRolledBack": True, "quotedFunctionBodyPreserved": True, "network": "none", "publishedPorts": False, "productionQualification": False}
+        return {"status": "PASSED", "postgresVersion": version, "migrationFiles": count, "serviceLedgerFiles": verified, "forcedRlsTables": int(tables), "restrictedRuntimeRole": True, "runtimeOwnsRelations": False, "migrationReplayIdempotent": True, "concurrentJobsSerialized": True, "receiptFailureRolledBackDdl": True, "crossCellReadDenied": True, "crossCellWriteDenied": True, "tamperedLedgerRefused": True, "deletedAppliedFileRefused": True, "duplicateVersionRefused": True, "outOfOrderRefused": True, "outOfOrderOverrideNamedAndLogged": True, "transactionControlRefused": True, "clientCommandRefused": True, "unsafeOwnershipRolledBack": True, "quotedFunctionBodyPreserved": True, "network": "none", "publishedPorts": False, "productionQualification": False}
     finally:
         command(["docker", "rm", "--force", "--volumes", name], allowed_failure=True)
 

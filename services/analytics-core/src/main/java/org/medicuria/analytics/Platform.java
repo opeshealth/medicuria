@@ -119,6 +119,18 @@ public class Platform {
   public ResponseEntity<Map<String,Object>> malformed(Exception e){
    return ResponseEntity.badRequest().body(Map.of("error","malformed_request","details",List.of()));
   }
+  /**
+   * Last resort for anything no handler above names: this service's error shape, no class name, message or stack trace in the answer (the trace stays in the server log).
+   * Framework, servlet, I/O and security exceptions are passed on untouched so their own status (404, 405, 415, 401, 403 ...) is unchanged.
+   */
+  @ExceptionHandler(Exception.class)
+  public ResponseEntity<Map<String,Object>> unexpected(Exception e)throws Exception{
+   if(e instanceof org.springframework.web.ErrorResponse||e instanceof org.springframework.beans.TypeMismatchException||e instanceof org.springframework.validation.BindException
+      ||e instanceof jakarta.servlet.ServletException||e instanceof java.io.IOException||e.getClass().getName().startsWith("org.springframework.security.")
+      ||org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(e.getClass(),org.springframework.web.bind.annotation.ResponseStatus.class))throw e;
+   System.getLogger(Errors.class.getName()).log(System.Logger.Level.ERROR,"unhandled_exception",e);
+   return ResponseEntity.status(500).header("Cache-Control","no-store").body(Map.of("error","internal_error","details",List.of()));
+  }
   @ExceptionHandler(DataAccessException.class)
   public ResponseEntity<Map<String,Object>> unavailable(DataAccessException e){
    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","hr_unavailable","details",List.of()));

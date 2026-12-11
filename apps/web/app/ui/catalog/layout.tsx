@@ -1,4 +1,5 @@
 import {notFound} from "next/navigation";
+import {prototypeCatalogEnabled} from "../../../lib/app-shell/prototype-catalog.mjs";
 import type {ReactNode} from "react";
 
 /**
@@ -6,7 +7,7 @@ import type {ReactNode} from "react";
  * so production hospital deployments never expose engineering prototype screens to clinical staff.
  */
 export default function UiCatalogLayout({children}:{children:ReactNode}){
- if(process.env.NODE_ENV==="production"&&process.env.MEDICURIA_ENABLE_CATALOG!=="true"){
+ if(!prototypeCatalogEnabled(process.env)){
   notFound();
  }
  return <>{children}</>;
