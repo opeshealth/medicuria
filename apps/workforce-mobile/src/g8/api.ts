@@ -1,6 +1,10 @@
 import { mx, notYet, seg } from '../medicuria/gateway';
 import { acuityOf, getRooms as staffRooms, mxFindEntry, mxPoints, rowLabel } from '../staff/api';
 import type { Acuity, PresenceState } from '../staff/types';
+import * as consult from './consultEncounter';
+import { getWardBoard } from '../ward/board';
+import * as orders from '../consult/orders';
+import * as labResults from '../consult/results';
 
 export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -31,9 +35,9 @@ export interface ConsultVisit {
 export const NOTE_SECTIONS = ['presenting_complaint', 'history', 'examination', 'assessment', 'plan', 'advice'] as const;
 export type NoteSection = (typeof NOTE_SECTIONS)[number];
 export type Sections = Partial<Record<NoteSection, string>>;
-export interface Diagnosis { code: string; title: string; primary: boolean }
+export interface Diagnosis { code: string; title: string; primary: boolean; system?: string }
 export interface Note { status: string; version: number; sections?: Partial<Record<NoteSection, string | null>>; diagnoses: Diagnosis[] }
-export interface IcdCode { code: string; title: string; chapter?: string | null }
+export interface IcdCode { code: string; title: string; chapter?: string | null; system?: string }
 export interface LabTest { id: number; code: string; name: string; snomed?: string | null; department?: string }
 export interface FormularyItem {
   id: number; code: string; generic_name: string; strength?: string | null;
@@ -41,8 +45,8 @@ export interface FormularyItem {
   name_fr?: string | null; strength_value?: number | null; strength_unit?: string | null; concentration?: number | null;
   is_controlled?: boolean; high_alert?: boolean; programme?: string | null;
 }
-export interface Bed { id: number; label: string; status: string; admission_id?: number | null; patient?: { id: string; full_name: string; medical_id: string | null } | null }
-export interface Ward { id: number; name: string; code?: string | null; counts: Record<string, number>; beds: Bed[] }
+export interface Bed { id: Id; label: string; status: string; admission_id?: number | null; patient?: { id: string; full_name: string; medical_id: string | null } | null }
+export interface Ward { id: Id; name: string; code?: string | null; counts: Record<string, number>; beds: Bed[] }
 
 const mockVisit: ConsultVisit = {
   id: 'q-1', ticket: 'A-012', status: 'in_consultation', chief_complaint: 'Fever and cough',
@@ -87,17 +91,34 @@ export async function reviewIntake(id: Id, corrections: Record<string, unknown>,
   return notYet('correcting intake answers');
 }
 
+/** The visit's DRAFT note (LongitudinalHttpHandler note-index + notes/{id}) and its active coded diagnoses (DiagnosisHttpHandler lineage). */
 export async function getNote(id: Id): Promise<Note> {
   if (USE_MOCKS) { await delay(); return mockNote; }
-  return notYet('consultation notes in the phone app');
+  const v = await consult.visitFor(String(id), false);
+  if (!v) return { status: 'draft', version: 0, sections: {}, diagnoses: [] };
+  const [s, note, dx] = await Promise.all([consult.summary(v.patientId, v.encounterId), consult.draftNote(v.patientId, v.encounterId), consult.diagnosesOf(v.encounterId)]);
+  const sections: Sections = {};
+  for (const k of NOTE_SECTIONS) if (note?.sections?.[k]) sections[k] = note.sections[k];
+  return {
+    status: (note?.status ?? 'DRAFT').toLowerCase(), version: s.revision, sections,
+    diagnoses: dx.filter((d) => d.status === 'ACTIVE').map((d) => ({ code: d.code, title: d.display, primary: d.role === 'PRIMARY', system: d.codeSystem })),
+  };
 }
 
 const dx = (d: Diagnosis[]) => d.map((x) => ({ code: x.code, primary: x.primary }));
 
-/** PUT /queue/{id}/note — draft: section fields + diagnoses[{code,primary}] + version. */
+/**
+ * Draft save: opens the visit if the queue entry has none, then note.create_draft / set_section / remove_section on the encounter
+ * (expectedRevision = the encounter revision; `version` is that revision) and records new diagnoses. Signing needs review on the web.
+ */
 export async function saveNote(id: Id, sections: Sections, diagnoses: Diagnosis[], version?: number): Promise<Note> {
   if (USE_MOCKS) { await delay(); mockNote = { status: 'draft', version: (version ?? 0) + 1, sections, diagnoses }; return mockNote; }
-  return notYet('consultation notes in the phone app');
+  const v = await consult.visitFor(String(id), true);
+  if (!v) throw new Error('visit');
+  const start = version ?? (await consult.summary(v.patientId, v.encounterId)).revision;
+  const rev = await consult.writeNote(v, start, sections as Record<string, string>, NOTE_SECTIONS);
+  await consult.recordDiagnoses(v, diagnoses);
+  return { status: 'draft', version: rev, sections, diagnoses };
 }
 
 export async function searchIcd(q: string): Promise<IcdCode[]> {
@@ -106,18 +127,26 @@ export async function searchIcd(q: string): Promise<IcdCode[]> {
     return [{ code: 'J06.9', title: 'Acute upper respiratory infection' }, { code: 'B54', title: 'Malaria, unspecified' }]
       .filter((c) => (c.code + c.title).toLowerCase().includes(q.toLowerCase()));
   }
-  return notYet('diagnosis code search');
+  return consult.searchConcepts(q);
 }
 
 export async function getLabTests(): Promise<LabTest[]> {
   if (USE_MOCKS) { await delay(); return [{ id: 1, code: 'FBC', name: 'Full blood count' }, { id: 2, code: 'MPS', name: 'Malaria smear' }]; }
-  return notYet('lab test catalogue in the phone app');
+  // Governed M11 TEST configuration (GET /clinical/lab/config/TEST); id is the position in this list, code is the testCode sent on order.
+  return (await orders.labCatalogue()).map((x, i) => ({ id: i + 1, code: x.testCode, name: x.display || x.testCode, department: x.specimenTypeCode ?? undefined }));
 }
 
-/** POST /lab/orders {queue_id, tests[], priority, clinical_notes} → 201 {data: order}. */
+/**
+ * POST /clinical/lab/orders {commandId, patientId, encounterId, priority, tests[testCode], indication?} -> 201 {id}. `tests` are ids from getLabTests().
+ * The consult screen uses src/consult/OrderPanels (LabOrderCard) directly; this keeps the older signature working.
+ */
 export async function orderLab(queueId: Id, tests: number[], priority: 'routine' | 'urgent', notes?: string): Promise<{ number?: string }> {
   if (USE_MOCKS) { await delay(); return { number: 'LAB-0001' }; }
-  return notYet('lab ordering from the phone');
+  const catalogue = await getLabTests();
+  const codes = tests.map((n) => catalogue.find((x) => x.id === n)?.code).filter((c): c is string => !!c);
+  const scope = await orders.consultScope(String(queueId));
+  const r = await orders.orderLabTests(scope, codes, priority === 'urgent' ? 'URGENT' : 'ROUTINE', notes);
+  return { number: r.id };
 }
 
 export async function searchFormulary(q: string): Promise<FormularyItem[]> {
@@ -125,7 +154,9 @@ export async function searchFormulary(q: string): Promise<FormularyItem[]> {
     await delay();
     return [{ id: 1, code: 'PCM500', generic_name: 'Paracetamol', strength: '500 mg', default_dose: 1000, default_frequency: 'TDS', default_duration_days: 3 }];
   }
-  return notYet('medicine search for prescribing');
+  // Medicuria's formulary (GET /content/formulary, UUID ids, coded route) does not fit this older numeric shape: the consult screen
+  // searches it through src/consult/orders searchApprovedFormulary (PrescribeCard). Kept for mocks and older callers only.
+  return notYet('medicine search for prescribing (use the consult Prescribe panel)');
 }
 
 export type DurationUnit = 'hours' | 'days' | 'weeks' | 'months' | 'until_review';
@@ -143,7 +174,9 @@ export const RX_FREQUENCIES = ['OD', 'BD', 'TDS', 'QDS', 'Q4H', 'Q6H', 'Q8H', 'Q
  */
 export async function prescribe(queueId: Id, items: RxLine[], allergyOverride?: string, doseOverride?: string): Promise<{ number?: string }> {
   if (USE_MOCKS) { await delay(); return { number: 'RX-0001' }; }
-  return notYet('prescribing from the phone');
+  // Medicuria prescribing needs coded dose unit, route and frequency (POST /medication/orders then /authorize), which RxLine cannot carry:
+  // the consult screen uses src/consult/orders prescribeMedication (PrescribeCard). Kept for mocks and older callers only.
+  return notYet('prescribing from the phone (use the consult Prescribe panel)');
 }
 
 /** GET /wards → bed board. Bed status: free | occupied | cleaning | out_of_service. */
@@ -155,14 +188,23 @@ export async function getWards(): Promise<Ward[]> {
       beds: [{ id: 1, label: 'M1', status: 'occupied' }, { id: 2, label: 'M2', status: 'free' }, { id: 3, label: 'M3', status: 'cleaning' }, { id: 4, label: 'M4', status: 'free' }],
     }];
   }
-  return notYet('ward list for admission from consultation');
+  // BedOccupancyHttpHandler clinical/wards/occupancy + clinical/wards/{id}/beds, via the ward board.
+  return (await getWardBoard()).map((w) => ({ ...w, beds: w.beds.map((b) => ({ id: b.id, label: b.label, status: b.status, patient: null })) }));
 }
 
-export type Disposition = { type: 'discharged' } | { type: 'admitted'; ward_id: number; reason: string };
-/** POST /queue/{id}/complete {note{sections, diagnoses}, disposition}. Admit = disposition "admitted" (raises an admission request). */
+export type Disposition = { type: 'discharged' } | { type: 'admitted'; ward_id: Id; ward_name?: string | null; reason: string };
+/**
+ * Saves the note and diagnoses, then: admit = encounter.request_admission {reason}; discharge = submit_discharge_plan {plan} +
+ * authorize_discharge {authority} + ADT outcome DISCHARGED (proposed for a second person to confirm). Last, the queue entry is COMPLETEd.
+ */
 export async function complete(queueId: Id, sections: Sections, diagnoses: Diagnosis[], disposition: Disposition): Promise<void> {
   if (USE_MOCKS) { await delay(); return; }
-  return notYet('finishing a consultation with note and disposition from the phone');
+  const saved = await saveNote(queueId, sections, diagnoses);
+  const v = await consult.visitFor(String(queueId), false);
+  if (!v) throw new Error('visit');
+  if (disposition.type === 'admitted') await consult.requestAdmission(v, saved.version, disposition.reason, disposition.ward_name);
+  else await consult.discharge(v, saved.version, sections.plan ?? sections.advice ?? '');
+  await consult.completeEntry(String(queueId));
 }
 
 // ---------- chart ----------
@@ -176,7 +218,10 @@ export interface LabResult {
   resulted_at?: string | null; released_at?: string | null;
 }
 
-/** New GET /mobile/patients/{patient}/chart (G8). */
+/**
+ * Read-only chart: visits from clinical/encounters/worklist?patient= (newest 10), each with its active diagnoses (DiagnosisHttpHandler lineage)
+ * and its first note title (LongitudinalHttpHandler note-index). Name and medicines are not read here (the name read is the audited consult read).
+ */
 export async function getChart(patientId: Id): Promise<Chart> {
   if (USE_MOCKS) {
     await delay();
@@ -186,10 +231,23 @@ export async function getChart(patientId: Id): Promise<Chart> {
       medicines: [{ prescription: 'RX-0001', drug: 'Paracetamol 500 mg', directions: '1000 mg three times a day for 3 days', days_left: 2 }],
     };
   }
-  return notYet('patient chart in the phone app');
+  const rows = (await consult.visitsOf(String(patientId)))
+    .sort((a, b) => (b.startedAt ?? b.updatedAt).localeCompare(a.startedAt ?? a.updatedAt)).slice(0, 10);
+  const visits = await Promise.all(rows.map(async (r): Promise<ChartVisit> => {
+    const [dx, notes] = await Promise.all([
+      consult.diagnosesOf(r.encounterId).catch(() => []),
+      consult.noteIndex(r.patientId, r.encounterId).catch(() => []),
+    ]);
+    return {
+      id: r.encounterId, ticket: '', date: r.startedAt ?? r.updatedAt, department: null,
+      status: r.stage.toLowerCase(), chief_complaint: notes.find((n) => n.title)?.title ?? null,
+      diagnoses: dx.filter((d) => d.status === 'ACTIVE').map((d) => ({ code: d.code, title: d.display, primary: d.role === 'PRIMARY', system: d.codeSystem })),
+    };
+  }));
+  return { patient: { id: patientId }, visits, medicines: [] };
 }
 
-/** Existing GET /lab/patients/{patient}/results. */
+/** GET /clinical/lab/patients/{id}/orders, then GET /clinical/lab/orders/{id}/results for the latest orders; VERIFIED results only. */
 export async function getResults(patientId: Id): Promise<LabResult[]> {
   if (USE_MOCKS) {
     await delay();
@@ -198,7 +256,17 @@ export async function getResults(patientId: Id): Promise<LabResult[]> {
       { id: 2, test: { name: 'Haemoglobin', code: 'HB' }, status: 'released', result: { hb: 12.4 }, flags: {}, released_at: '2026-10-01T10:00:00Z' },
     ];
   }
-  return notYet('patient lab results in the phone app');
+  const recent = (await labResults.patientLabOrders(String(patientId))).filter((o) => o.status !== 'CANCELLED').slice(0, 10);
+  const perOrder = await Promise.all(recent.map((o) => labResults.orderResults(o.orderId)));
+  let n = 0;
+  return perOrder.flat().filter((r) => r.status === 'VERIFIED').map((r) => {
+    const value = r.valueNumeric != null && r.valueNumeric !== '' ? Number(r.valueNumeric) : r.valueText ?? null;
+    return {
+      id: ++n, test: { name: `${r.testCode} · ${r.analyteCode}${r.unit ? ` (${r.unit})` : ''}`, code: `${r.testCode}.${r.analyteCode}` }, status: 'released',
+      result: { [r.analyteCode]: value }, flags: r.interpretation && r.interpretation !== 'NOT_EVALUATED' && r.interpretation !== 'NORMAL' ? { [r.analyteCode]: r.interpretation.toLowerCase() } : {},
+      resulted_at: r.verifiedAt ?? null, released_at: r.verifiedAt ?? null,
+    };
+  }).sort((a, b) => String(a.released_at).localeCompare(String(b.released_at)));
 }
 
 // ---------- admin ----------

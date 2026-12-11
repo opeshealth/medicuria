@@ -11,13 +11,14 @@ import { ActionButton, ICON, T, useConsole } from '../../../src/g8/console';
 import { FigurePanelDark, FigureVitalsLight, PatientHeaderDark, PatientHeaderLight, PreConsultDark, PreConsultLight } from '../../../src/g8/patientView';
 import { Chip, Field, SectionTitle, Tile, g8styles, useAnnounce } from '../../../src/g8/ui';
 import {
-  complete, getLabTests, getNote, getVisit, getWards, NOTE_SECTIONS, orderLab, prescribe, saveNote, searchFormulary, searchIcd,
-  type ConsultPatient, type ConsultVisit, type Diagnosis, type FormularyItem, type IcdCode, type LabTest, type NoteSection,
-  type RxLine, type Sections, type Ward, RX_FREQUENCIES,
+  complete, getNote, getVisit, getWards, NOTE_SECTIONS, saveNote, searchIcd,
+  type ConsultPatient, type ConsultVisit, type Diagnosis, type IcdCode, type NoteSection,
+  type Sections, type Ward,
 } from '../../../src/g8/api';
+import { ImagingOrderCard, LabOrderCard, PrescribeCard } from '../../../src/consult/OrderPanels';
+import { useConsultText } from '../../../src/consult/text';
 
-const FREQUENCIES = RX_FREQUENCIES;
-type Panel = 'lab' | 'rx' | 'admit' | 'dx' | null;
+type Panel = 'lab' | 'img' | 'rx' | 'admit' | 'dx' | null;
 
 export default function Consult() {
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
@@ -35,20 +36,13 @@ export default function Consult() {
   const [diagnoses, setDiagnoses] = useState<Diagnosis[]>([]);
   const [icdQ, setIcdQ] = useState('');
   const [icd, setIcd] = useState<IcdCode[] | null>(null);
-  const [tests, setTests] = useState<LabTest[]>([]);
-  const [picked, setPicked] = useState<number[]>([]);
-  const [priority, setPriority] = useState<'routine' | 'urgent'>('routine');
-  const [drugQ, setDrugQ] = useState('');
-  const [drugs, setDrugs] = useState<FormularyItem[] | null>(null);
-  const [lines, setLines] = useState<(RxLine & { name: string })[]>([]);
-  const [allergy, setAllergy] = useState<string | null>(null);
-  const [doseReason, setDoseReason] = useState<string | null>(null);
+  const ct = useConsultText();
   const [wards, setWards] = useState<Ward[]>([]);
-  const [ward, setWard] = useState<number | null>(null);
+  const [ward, setWard] = useState<Ward['id'] | null>(null);
   const [admitReason, setAdmitReason] = useState('');
   const [confirming, setConfirming] = useState<'discharge' | 'admit' | null>(null);
   const [done, setDone] = useState(false);
-  const [panel, setPanel] = useState<Panel>(focus === 'lab' || focus === 'rx' ? focus : null);
+  const [panel, setPanel] = useState<Panel>(focus === 'lab' || focus === 'img' || focus === 'rx' ? focus : null);
   const c = useConsole();
   const toggle = (k: Exclude<Panel, null>) => setPanel(panel === k ? null : k);
 
@@ -59,8 +53,9 @@ export default function Consult() {
   };
 
   const load = useCallback(async () => {
+    let noteErr: unknown = null;
     try {
-      const [v, n] = await Promise.all([getVisit(id), getNote(id).catch(() => null)]);
+      const [v, n] = await Promise.all([getVisit(id), getNote(id).catch((e: unknown) => { noteErr = e; return null; })]);
       setVisit(v);
       if (n) {
         setVersion(n.version || undefined);
@@ -69,9 +64,8 @@ export default function Consult() {
         for (const k of NOTE_SECTIONS) if (n.sections?.[k]) s[k] = n.sections[k] ?? '';
         setSections(s);
       }
-      setError(null);
+      if (noteErr) fail(noteErr); else setError(null);
     } catch (e) { fail(e); }
-    getLabTests().then(setTests).catch(() => undefined);
     getWards().then(setWards).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -92,7 +86,7 @@ export default function Consult() {
   const findIcd = () => run('icd', async () => setIcd(await searchIcd(icdQ.trim())));
   const addDx = (c: IcdCode) => {
     if (diagnoses.some((d) => d.code === c.code)) return;
-    setDiagnoses([...diagnoses, { code: c.code, title: c.title, primary: diagnoses.length === 0 }]);
+    setDiagnoses([...diagnoses, { code: c.code, title: c.title, primary: diagnoses.length === 0, system: c.system }]);
     announce(`${t.add}: ${c.code} ${c.title}`);
   };
   const makePrimary = (code: string) => setDiagnoses(diagnoses.map((d) => ({ ...d, primary: d.code === code })));
@@ -102,46 +96,9 @@ export default function Consult() {
     setDiagnoses(rest);
   };
 
-  const sendLab = () => run('lab', async () => {
-    const o = await orderLab(id, picked, priority, sections.presenting_complaint);
-    setPicked([]);
-    announce(`${t.labOrdered}${o.number ? ` ${o.number}` : ''}`);
-  });
-
-  const findDrug = () => run('drug', async () => setDrugs(await searchFormulary(drugQ.trim())));
-  const addLine = (f: FormularyItem) => {
-    setLines([...lines, {
-      formulary_item_id: f.id, name: `${f.generic_name} ${f.strength ?? ''}`.trim(),
-      dose: f.default_dose ?? 1, frequency: f.default_frequency ?? 'OD', duration_days: f.default_duration_days ?? 5,
-    }]);
-    setDrugs(null);
-    setDrugQ('');
-  };
-  const sendRx = () => run('rx', async () => {
-    try {
-      const r = await prescribe(id, lines.map(({ name: _n, ...l }) => l), allergy ?? undefined, doseReason ?? undefined);
-      setLines([]);
-      setAllergy(null);
-      setDoseReason(null);
-      announce(`${t.rxSent}${r.number ? ` ${r.number}` : ''}`);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 422 && JSON.stringify(e.data ?? '').includes('dose_override_reason') && doseReason === null) {
-        setDoseReason('');
-        announce(t.doseNeeded);
-        return;
-      }
-      if (e instanceof ApiError && e.status === 422 && JSON.stringify(e.data ?? '').toLowerCase().includes('allerg') && allergy === null) {
-        setAllergy('');
-        announce(t.allergyNeeded);
-        return;
-      }
-      throw e;
-    }
-  });
-
   const finish = (kind: 'discharge' | 'admit') => run('complete', async () => {
     if (!diagnoses.some((d) => d.primary)) { setConfirming(null); announce(t.needDiagnosis); setError(t.needDiagnosis); return; }
-    await complete(id, sections, diagnoses, kind === 'admit' && ward ? { type: 'admitted', ward_id: ward, reason: admitReason } : { type: 'discharged' });
+    await complete(id, sections, diagnoses, kind === 'admit' && ward ? { type: 'admitted', ward_id: ward, ward_name: wards.find((w) => w.id === ward)?.name ?? null, reason: admitReason } : { type: 'discharged' });
     setConfirming(null);
     setDone(true);
     announce(t.completed);
@@ -193,7 +150,7 @@ export default function Consult() {
       <Button label={t.search} variant="secondary" loading={busy === 'icd'} disabled={!!busy || icdQ.trim().length < 2} onPress={findIcd} />
       {icd?.length === 0 ? <AppText>{t.noMatches}</AppText> : null}
       {icd?.map((c) => (
-        <Pressable key={c.code} onPress={() => addDx(c)} accessibilityRole="button" accessibilityLabel={`${t.add} ${c.code} ${c.title}`}
+        <Pressable key={`${c.system ?? ''}${c.code}`} onPress={() => addDx(c)} accessibilityRole="button" accessibilityLabel={`${t.add} ${c.code} ${c.title}`}
           style={[g8styles.row, { borderColor: palette.silverMist }]}>
           <AppText><AppText weight="bold">{c.code}</AppText> {c.title}</AppText>
         </Pressable>
@@ -201,81 +158,9 @@ export default function Consult() {
     </Card>
   );
 
-  const labCard = (
-    <Card>
-      <SectionTitle>{t.orderLab}</SectionTitle>
-      <View style={g8styles.wrap}>
-        {tests.map((x) => {
-          const on = picked.includes(x.id);
-          return <Chip key={x.id} label={x.name} selected={on} a11yLabel={`${x.name}, ${on ? t.selected : t.notSelected}`}
-            onPress={() => setPicked(on ? picked.filter((i) => i !== x.id) : [...picked, x.id])} />;
-        })}
-      </View>
-      <View style={g8styles.wrap}>
-        <Chip label={t.routine} selected={priority === 'routine'} onPress={() => setPriority('routine')} />
-        <Chip label={t.urgent} selected={priority === 'urgent'} onPress={() => setPriority('urgent')} />
-      </View>
-      <Button label={t.sendOrder} loading={busy === 'lab'} disabled={!!busy || picked.length === 0} onPress={sendLab} />
-    </Card>
-  );
-
-  const rxCard = (
-    <Card>
-      <SectionTitle>{t.prescribe}</SectionTitle>
-      {lines.map((l, i) => (
-        <View key={`${l.formulary_item_id}-${i}`} style={[g8styles.row, { borderColor: palette.silverMist }]}>
-          <AppText weight="semibold">{l.name}</AppText>
-          <View style={g8styles.wrap}>
-            <View style={{ minWidth: 100, flex: 1 }}>
-              <Field label={t.dose} keyboardType="numeric" value={String(l.dose)}
-                onChangeText={(v) => setLines(lines.map((x, j) => (j === i ? { ...x, dose: Number(v) || 0 } : x)))} />
-            </View>
-            <View style={{ minWidth: 100, flex: 1 }}>
-              <Field label={t.days} keyboardType="numeric" value={String(l.duration_days)}
-                onChangeText={(v) => setLines(lines.map((x, j) => (j === i ? { ...x, duration_days: Number(v) || 0 } : x)))} />
-            </View>
-            {l.frequency === 'PRN' ? (
-              <View style={{ minWidth: 100, flex: 1 }}>
-                <Field label={t.prnMax} keyboardType="numeric" value={l.prn_max_per_24h ? String(l.prn_max_per_24h) : ''}
-                  onChangeText={(v) => setLines(lines.map((x, j) => (j === i ? { ...x, prn_max_per_24h: Number(v) || undefined } : x)))} />
-              </View>
-            ) : null}
-          </View>
-          <AppText variant="secondary">{t.frequency}</AppText>
-          <View style={g8styles.wrap}>
-            {FREQUENCIES.map((f) => <Chip key={f} label={f} selected={l.frequency === f}
-              onPress={() => setLines(lines.map((x, j) => (j === i ? { ...x, frequency: f } : x)))} />)}
-          </View>
-          <Chip label={t.remove} selected={false} a11yLabel={`${t.remove} ${l.name}`} onPress={() => setLines(lines.filter((_, j) => j !== i))} />
-        </View>
-      ))}
-      <Field label={t.searchDrug} value={drugQ} onChangeText={setDrugQ} onSubmitEditing={findDrug} returnKeyType="search" />
-      <Button label={t.search} variant="secondary" loading={busy === 'drug'} disabled={!!busy || drugQ.trim().length < 2} onPress={findDrug} />
-      {drugs?.length === 0 ? <AppText>{t.noMatches}</AppText> : null}
-      {drugs?.map((f) => (
-        <Pressable key={f.id} onPress={() => addLine(f)} accessibilityRole="button" accessibilityLabel={`${t.addLine}: ${f.generic_name} ${f.strength ?? ''}`}
-          style={[g8styles.row, { borderColor: palette.silverMist }]}>
-          <AppText>{f.generic_name} {f.strength ?? ''}</AppText>
-          {f.is_controlled || f.high_alert || f.programme ? (
-            <AppText variant="caption" weight="bold">{[f.is_controlled ? t.controlled : null, f.high_alert ? t.highAlert : null, f.programme ? t.programme : null].filter(Boolean).join(' · ')}</AppText>
-          ) : null}
-        </Pressable>
-      ))}
-      {allergy !== null ? (
-        <View style={{ gap: space(2) }}>
-          <AppText accessibilityRole="alert" weight="bold" color={palette.danger}>{t.allergyNeeded}</AppText>
-          <Field label={t.allergyReason} value={allergy} onChangeText={setAllergy} />
-        </View>
-      ) : null}
-      {doseReason !== null ? (
-        <View style={{ gap: 8 }}>
-          <AppText accessibilityRole="alert" weight="bold" color={palette.danger}>{t.doseNeeded}</AppText>
-          <Field label={t.doseReason} value={doseReason} onChangeText={setDoseReason} />
-        </View>
-      ) : null}
-      <Button label={t.sendRx} loading={busy === 'rx'} disabled={!!busy || lines.length === 0 || (allergy !== null && allergy.trim().length < 3) || (doseReason !== null && doseReason.trim().length < 3)} onPress={sendRx} />
-    </Card>
-  );
+  const labCard = <LabOrderCard visitId={String(id)} indication={sections.presenting_complaint} />;
+  const imgCard = <ImagingOrderCard visitId={String(id)} />;
+  const rxCard = <PrescribeCard visitId={String(id)} />;
 
   const finishCard = done ? (
     <Card>
@@ -311,7 +196,7 @@ export default function Consult() {
 
   const errorLine = error ? <T size={14} weight="semibold" accessibilityRole="alert" color={tablet ? palette.danger : c.accent}>{t.error}: {error}</T> : null;
 
-  const openPanel = panel === 'dx' ? dxCard : panel === 'lab' ? labCard : panel === 'rx' ? rxCard : panel === 'admit' || done ? finishCard : null;
+  const openPanel = panel === 'dx' ? dxCard : panel === 'lab' ? labCard : panel === 'img' ? imgCard : panel === 'rx' ? rxCard : panel === 'admit' || done ? finishCard : null;
   const completeNow = () => {
     setPanel('admit');
     setConfirming(ward && admitReason.trim().length >= 3 ? 'admit' : 'discharge');
@@ -319,6 +204,7 @@ export default function Consult() {
   const actions = (kind: 'light' | 'dark') => (
     <>
       <ActionButton kind={kind} label={t.dr.orderLab} d={kind === 'light' ? ICON.lab : undefined} pressed={panel === 'lab'} onPress={() => toggle('lab')} style={kind === 'dark' ? styles.third : undefined} />
+      <ActionButton kind={kind} label={ct.orderImaging} d={kind === 'light' ? ICON.lab : undefined} pressed={panel === 'img'} onPress={() => toggle('img')} style={kind === 'dark' ? styles.third : undefined} />
       <ActionButton kind={kind} label={t.dr.prescribe} d={kind === 'light' ? ICON.pill : undefined} pressed={panel === 'rx'} onPress={() => toggle('rx')} style={kind === 'dark' ? styles.third : undefined} />
       {kind === 'light' ? <ActionButton kind={kind} label={t.dr.admit} d={ICON.bed} pressed={panel === 'admit' && !confirming} onPress={() => { setConfirming(null); toggle('admit'); }} /> : null}
       {kind === 'light' && openChart ? <ActionButton kind={kind} label={t.dr.openChart} d={ICON.note} a11yLabel={`${t.chart}, ${p?.full_name ?? ''}`} onPress={openChart} /> : null}

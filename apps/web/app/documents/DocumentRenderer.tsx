@@ -94,7 +94,7 @@ function DocumentCell({field,lang,sampleFilled}:{field:DocumentField;lang:Lang;s
 function FormSections({template,lang,sampleFilled}:{template:DocumentTemplate;lang:Lang;sampleFilled:boolean}){
  return <div className="syn-doc-sections">{template.sections.map((section,i)=><section className="syn-doc-section" key={section.id} id={"doc-section-"+section.id} aria-labelledby={"doc-section-heading-"+i}>
   <h2 id={"doc-section-heading-"+i}><span>{String(i+1).padStart(2,"0")}</span><PrintText text={section.title} locale={lang}/></h2>
-  <div className="syn-doc-field-grid">{section.fields.map(field=><div key={field.id} data-document-field={field.id} className={"syn-doc-field"+(field.type==="table"||field.type==="textarea"?" is-wide":"")}><div className="syn-doc-field-label"><PrintText text={field.label} locale={lang}/></div><DocumentCell field={field} lang={lang} sampleFilled={sampleFilled}/></div>)}</div>
+  <div className="syn-doc-field-grid">{section.fields.map(field=><div key={field.id} data-document-field={field.id} className={"syn-doc-field"+(field.type==="table"||field.type==="textarea"?" is-wide":"")}><div className="syn-doc-field-label"><PrintText text={field.label} locale={lang}/></div><DocumentCell field={field} lang={lang} sampleFilled={sampleFilled && section.id!=="labRequest" && section.id!=="imagingRequest"}/></div>)}</div>
  </section>)}</div>;
 }
 function SafetyNotice({template,lang,sampleFilled}:{template:DocumentTemplate;lang:Lang;sampleFilled:boolean}){

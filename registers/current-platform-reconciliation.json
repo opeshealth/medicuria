@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-10T23:56:29+00:00",
-  "mainShaInspected": "fa653b865c1311f0d6c1fe1b2ea90a6b7606efa0",
+  "generatedAtUtc": "2026-12-11T00:16:53+00:00",
+  "mainShaInspected": "be5dd7f1de8b293e2396ee988323ed57d237abe4",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -227,18 +227,10 @@
   },
   "openPullRequests": [
     {
-      "number": 590,
-      "title": "fix(gap-register): pilot blockers, batch 1",
-      "head": "5f328bdf95c087f4d5c0792c1a346eea6954a4f2",
-      "branch": "claude/gap-register-a",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 594,
-      "title": "Staff app batch 2: doctor consultation wired to Medicuria",
-      "head": "0e424fef7f08115146611d8e727665589c66e37d",
-      "branch": "claude/workforce-doctor-consult",
+      "number": 596,
+      "title": "fix(gap-register): batch 2 - web security headers, service hardening, migrator guards",
+      "head": "777a6125e8adcc3a103a2f7bb832d5c02ed8be91",
+      "branch": "claude/gap-register-b",
       "base": "main",
       "draft": false
     }
@@ -1037,7 +1029,7 @@
     },
     {
       "id": "M39",
-      "codeSignals": 69,
+      "codeSignals": 70,
       "exampleSourcePaths": [
         "apps/web/components/fleet/Configuration.tsx",
         "apps/web/components/fleet/Fleet.tsx",
