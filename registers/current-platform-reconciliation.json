@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-11T04:09:52+00:00",
-  "mainShaInspected": "f72d760b53156ff256c7dc7fdc1814564ecaff8b",
+  "generatedAtUtc": "2026-12-11T04:20:46+00:00",
+  "mainShaInspected": "97728d52ed761562c6adbef991ed033718530503",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -227,17 +227,9 @@
   },
   "openPullRequests": [
     {
-      "number": 596,
-      "title": "fix(gap-register): batch 2 - web security headers, service hardening, migrator guards",
-      "head": "81cfa3771dace9490d11c300f74d0e3db9a04339",
-      "branch": "claude/gap-register-b",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 598,
       "title": "fix(routing,naming): catalogue-driven redirects, one redirect mechanism, readable folder names",
-      "head": "64727665777d7c56dd83b0bea3bc2362cf004602",
+      "head": "91598e7fb5b24817b5b022c265d2edbb55a61769",
       "branch": "claude/routing-naming",
       "base": "main",
       "draft": true
