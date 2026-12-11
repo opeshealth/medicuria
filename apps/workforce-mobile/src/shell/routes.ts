@@ -18,9 +18,14 @@ const GATE = item('gate', 'door', '/(staff)/gate', 'Gate', 'Entrée', [P.gateRec
 const VISITORS = item('visitors', 'users', '/(staff)/visitors', 'Visitors', 'Visiteurs', [P.gateRecord, P.visitorRead]);
 const BADGE = item('badge-scan', 'qr', '/(staff)/gate-attendance?mode=badge', 'Scan staff badges', 'Scanner les badges', [P.gateRecord]);
 
+const TRANSFUSION = item('transfusion', 'drop', '/(staff)/transfusion', 'Blood transfusion', 'Transfusion sanguine', [P.bloodRead, P.bloodBedsideVerify, P.bloodMonitor, P.bloodReactionReview]);
+const REFERRALS = item('referrals', 'share', '/(staff)/referrals', 'Referrals', 'Références', [P.referralRead]);
+const CLINIC_DAY = item('clinic-day', 'calendar', '/(staff)/clinic-day', 'Clinic day', 'Journée de consultation', [P.apptRead]);
+const BED_BOARD = item('bed-board', 'bed', '/(staff)/bed-board', 'Bed board', 'Tableau des lits', [P.bedRead]);
+
 const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   doctor: [
-    QUEUE, MY_RESULTS, ANTENATAL, WARDS, WARD_PATIENTS,
+    QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION,
   ],
   nurse: [
     item('triage', 'pulse', '/(staff)/triage', 'Triage worklist', 'Liste de triage', [P.triageQueue]),
@@ -29,7 +34,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   ],
   ward_nurse: [
     item('mar-worklist', 'syringe', '/(staff)/mar-worklist', 'Doses due', 'Doses prévues', [P.medicationRead]),
-    WARDS, WARD_PATIENTS,
+    WARDS, WARD_PATIENTS, BED_BOARD, TRANSFUSION,
     item('witness-inbox', 'eye', '/(staff)/witness-inbox', 'Awaiting my witness', 'En attente de mon témoignage', [P.medicationWitness]),
     item('my-tasks', 'clipboard', '/(staff)/my-tasks', 'My tasks', 'Mes tâches', [P.nursingTaskRead]),
     item('handover', 'swap', '/(staff)/handover', 'Handover', 'Transmissions', [P.handoverRead]),
@@ -61,6 +66,8 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     item('admin-reports', 'book', '/(staff)/admin-reports', 'Reports', 'Rapports', [P.reportRead]),
     item('admin-audit', 'search', '/(staff)/admin-audit', 'Audit search', 'Recherche d’audit', [P.auditSearch]),
     item('admin-privacy', 'lock', '/(staff)/admin-privacy', 'Privacy requests', 'Demandes de confidentialité', [P.privacyRead]),
+    item('admin-setup', 'settings', '/(staff)/admin-setup', 'Facility setup', 'Configuration de l’établissement'),
+    item('admin-patients', 'users', '/(staff)/admin-patients', 'Request a merge', 'Demander une fusion', [P.patientMergeRequest]),
     WARDS,
   ],
 };

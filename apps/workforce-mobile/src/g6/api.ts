@@ -1,5 +1,6 @@
 import { ApiError } from '../api/client';
 import { mx, notYet, seg, idempotencyKey } from '../medicuria/gateway';
+import { labCatalogue } from '../consult/orders';
 import { order as rxOrder, queue as rxQueue, reorderReport } from '../pharmacy/api';
 
 import { USE_MOCKS } from '../medicuria/flags';
@@ -51,7 +52,7 @@ export type LabParameter = {
   key: string; label: string; label_fr?: string; loinc?: string; ucum?: string; calc?: string; type: 'numeric' | 'choice' | 'text'; unit?: string; decimals?: number;
   ranges?: LabRange[]; critical_low?: number; critical_high?: number; options?: string[]; normal?: string[]; critical?: string[]; optional?: boolean;
 };
-export type LabTest = { id: number; code: string; name: string; specimen: string | null; department: string; parameters: LabParameter[] };
+export type LabTest = { id: number | string; code: string; name: string; specimen: string | null; department: string; parameters: LabParameter[] };
 
 export type RxItem = {
   id: number; formulary_item_id: number; medicine: string | null; dose: string | null; frequency: string | null;
@@ -247,7 +248,12 @@ export async function getLabOrder(number: string): Promise<LabOrder> {
 
 export async function getLabTests(): Promise<LabTest[]> {
   if (USE_MOCKS) return mockTests;
-  return notYet('lab test catalogue with result parameters in the mobile app');
+  // GET clinical/lab/config/TEST (ACTIVE tests with their required analytes). Id is the testCode, matching real order items.
+  // The governed config carries no reference ranges, so analytes come back as plain text parameters with no flag preview.
+  return (await labCatalogue()).map((x) => ({
+    id: x.testCode, code: x.testCode, name: x.display || x.testCode, specimen: x.specimenTypeCode ?? null, department: '',
+    parameters: (x.requiredAnalytes ?? []).map((a) => ({ key: a, label: a, type: 'text' as const })),
+  }));
 }
 
 function mockSetItem(itemId: number | string, patch: Partial<LabItem>) {

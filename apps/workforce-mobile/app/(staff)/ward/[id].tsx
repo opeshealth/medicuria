@@ -13,6 +13,7 @@ import {
   type Avpu, type DoseCheck, type InpatientRecord, type MarDose, type NotGiven, type ObsDraft, type PickLists, type ScanUnavailable, type StaffEntry,
 } from '../../../src/ward/api';
 import { useWardT, wardError } from '../../../src/ward/i18n';
+import { WardPatientPanels } from '../../../src/medOrders/PatientSafetyPanels';
 
 const num = (v: string) => { const n = Number(v.replace(',', '.')); return v.trim() === '' || !Number.isFinite(n) ? undefined : n; };
 const time = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -155,6 +156,7 @@ export default function WardPatient() {
         </Card>
 
         {featureReady('wardHandoverSubmit') ? <HandoverForm encounterId={rec.encounterId} patientId={rec.patientId} dueDoseIds={pending.map((d) => d.doseId)} onDone={(text) => { haptic('tap'); announce(text); }} onError={(e) => announce(wardError(t, e))} /> : null}
+        <WardPatientPanels patientId={rec.patientId} encounterId={rec.encounterId} />
       </ScrollView>
     </Screen>
   );

@@ -17,6 +17,7 @@ import {
 } from '../../../src/g8/api';
 import { ImagingOrderCard, LabOrderCard, PrescribeCard } from '../../../src/consult/OrderPanels';
 import { useConsultText } from '../../../src/consult/text';
+import { ConsultSafetyPanels } from '../../../src/medOrders/PatientSafetyPanels';
 
 type Panel = 'lab' | 'img' | 'rx' | 'admit' | 'dx' | null;
 
@@ -160,7 +161,7 @@ export default function Consult() {
 
   const labCard = <LabOrderCard visitId={String(id)} indication={sections.presenting_complaint} />;
   const imgCard = <ImagingOrderCard visitId={String(id)} />;
-  const rxCard = <PrescribeCard visitId={String(id)} />;
+  const rxCard = <><PrescribeCard visitId={String(id)} /><ConsultSafetyPanels visitId={String(id)} /></>;
 
   const finishCard = done ? (
     <Card>

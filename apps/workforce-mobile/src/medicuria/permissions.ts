@@ -90,9 +90,43 @@ export const P = {
   emergencyDeclare: 'm29:emergency_declare', // operations-core EmergencyStatus
   casualtyRead: 'm29:casualty_read', // operations-core CasualtyBoard
   casualtyRecord: 'm29:casualty_record',
+  payerConfigure: 'm20:configure', // insurance-core createPayer (admin setup, insurers tab)
+  payerActivate: 'm20:payer_activate', // insurance-core setPayerStatus (second person)
+  referralRead: 'm16:read', // referrals-core ReferralStore list/page/detail/history
+  referralCreate: 'm16:create', // create, reopen
+  referralAuthorize: 'm16:authorize',
+  referralSend: 'm16:send',
+  referralReview: 'm16:receiving_review', // accept / reject
+  referralAttend: 'm16:attend',
+  referralClose: 'm16:close',
+  referralCancel: 'm16:cancel',
+  referralWithdraw: 'm16:withdraw',
+  apptRead: 'm02:read', // scheduling-core SchedulingStore.day
+  apptReadPatient: 'm02:read_patient', // day list includes patientRef only with this grant
+  apptArrive: 'm02:arrive',
+  apptFulfil: 'm02:fulfil',
+  apptNoShow: 'm02:no_show',
+  bedManage: 'bed:manage', // clinical-core BedOccupancyJdbc createWard/addBed/setBedService
+  patientMergeRequest: 'patient:merge-request', // clinical-core PatientIdentityJdbc.requestMerge (a second person decides)
+  bloodRead: 'm15:read', // operations-core blood/BloodStore list/one/transfusion/open-reactions
+  bloodBedsideVerify: 'm15:bedside_verify', // BloodWorkflow BEDSIDE_CHECK (two different people)
+  bloodAdminister: 'm15:administer', // ADMINISTER (start transfusion)
+  bloodMonitor: 'm15:monitor', // RECORD_OBSERVATION, REPORT_REACTION, COMPLETE_TRANSFUSION
+  bloodReactionReview: 'm15:reaction_review', // REVIEW_REACTION (never the reporter)
+  allergyRecord: 'allergy:record', // clinical-core allergy/AllergyJdbc.record (M07)
+  allergyCorrect: 'allergy:correct', // AllergyJdbc.correct (If-Match version, reason required)
+  allergyAssess: 'allergy:assess', // AllergyJdbc.assess (no known allergies / unknown)
+  allergyReconcile: 'allergy:reconcile', // AllergyJdbc.prepareReconciliation and maker CANCEL
+  allergyReconcileCheck: 'allergy:reconcile:check', // decideReconciliation CONFIRM/REJECT (never the maker)
+  medicationLifecycle: 'medication:lifecycle', // clinical-core medication/MedicationJdbc.transition (M08 hold/stop/cancel)
+  bedAssign: 'bed:assign', // clinical-core facility/BedOccupancyJdbc.transfer (M04 move a patient)
+  consultManage: 'consultation:manage', // clinical-core ConsultationHttpHandler create/update consultation points
+  billingConfigApprove: 'm19:config_approve', // operations-core BillingConfigService approve/retire (second person)
+  labConfigReview: 'lab:config_review', // clinical-core LabConfigService review/retire
+  outboxRead: 'programmes:outbox:read', // programmes-core Exchange.outbox
 } as const;
 
-const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord];
+const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord, P.referralRead, P.referralCreate, P.referralAuthorize, P.referralSend, P.referralReview, P.apptRead, P.apptReadPatient, P.apptArrive, P.apptFulfil, P.apptNoShow, P.bloodRead, P.bloodReactionReview, P.allergyRead, P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.medicationRead, P.medicationLifecycle];
 const IMAGING = [P.imagingRead, P.imagingSchedule, P.imagingAcquire, P.imagingReport, P.imagingVerify, P.imagingPacsLaunch, P.imagingScreeningReview];
 const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease, P.labCriticalAck];
 
@@ -101,10 +135,12 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
   doctor: DOCTOR,
   pediatrician: DOCTOR,
   obstetrician: DOCTOR,
-  nurse: [P.triageQueue, P.triageRead, P.triageIntake, P.triageAssess, P.triageSign, P.triageHandover, P.emergencyIntake, P.patientSearch, P.casualtyRecord],
+  nurse: [P.triageQueue, P.triageRead, P.triageIntake, P.triageAssess, P.triageSign, P.triageHandover, P.emergencyIntake, P.patientSearch, P.casualtyRecord, P.allergyRead, P.allergyRecord, P.allergyAssess],
   ward_nurse: [
     P.bedRead, P.triageRead, P.medicationRead, P.medicationCheck, P.medicationAdminister, P.medicationOutcome, P.medicationWitness, P.allergyRead,
     P.nursingTaskRead, P.nursingTaskPerform, P.nursingPlanRead, P.handoverRead, P.handoverSubmit, P.handoverAcknowledge, P.casualtyRecord,
+    P.bloodRead, P.bloodBedsideVerify, P.bloodAdminister, P.bloodMonitor,
+    P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.bedAssign,
   ],
   lab: LAB,
   // Both sign in as jobradiologist; the service still refuses self-verification and self-review.

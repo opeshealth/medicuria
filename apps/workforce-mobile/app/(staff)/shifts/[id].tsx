@@ -191,6 +191,8 @@ export default function ShiftDetail() {
             >
               {busy ? <ActivityIndicator color="#FFFFFF" /> : <AppText weight="bold" color="#FFFFFF">{duty.on_duty ? t.clockOut : t.clockIn}</AppText>}
             </Pressable> : null}
+            <AppText variant="secondary" color={palette.slate}>{language === 'fr' ? 'Votre présence est enregistrée au portail du personnel.' : 'Your attendance is recorded at the staff gate.'}</AppText>
+            <Button variant="secondary" label={language === 'fr' ? 'Ouvrir la présence au portail' : 'Open gate attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} />
           </Card>
         ) : null}
 

@@ -1,0 +1,128 @@
+/**
+ * Clinic day (M02): today's (or tomorrow's) appointments for the facility, in time order, with the step the state machine allows and the
+ * person holds the grant for: mark arrived or did-not-attend for a booked patient, mark seen for an arrived one. Each step is confirmed and
+ * carries the appointment's version and one Idempotency-Key per attempt; the service re-checks the patient identity proof.
+ */
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, RefreshControl, ScrollView, View } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { AppText, Badge, Card, ListRow, RowAction, StateView, Watermark } from '../../src/components';
+import { useA11y } from '../../src/a11y/A11yProvider';
+import { space } from '../../src/theme';
+import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
+import { idempotencyKey } from '../../src/medicuria/gateway';
+import { P, useCan } from '../../src/medicuria/permissions';
+import { allowedAppt, appointmentAction, appointmentsDay, type ApptAction, type DayAppointment, type DayList } from '../../src/clinic/api';
+import { clinicError, useClinicText } from '../../src/clinic/text';
+import { serviceCode } from '../../src/referrals/text';
+
+const CODE_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
+const short = (id: string) => id.slice(0, 8).toUpperCase();
+const hm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const ICON: Record<ApptAction, 'checkIn' | 'tick' | 'noEntry'> = { arrive: 'checkIn', fulfil: 'tick', 'no-show': 'noEntry' };
+
+export default function ClinicDay() {
+  const t = useClinicText();
+  const { palette } = useA11y();
+  const announce = useAnnounce();
+  const canRead = useCan(P.apptRead);
+  const grant: Record<ApptAction, boolean> = { arrive: useCan(P.apptArrive), fulfil: useCan(P.apptFulfil), 'no-show': useCan(P.apptNoShow) };
+  const [offset, setOffset] = useState(0);
+  const [day, setDay] = useState<DayList | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [rowErr, setRowErr] = useState<{ id: string; message: string } | null>(null);
+  const [noShowFor, setNoShowFor] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const attempt = useRef<{ sig: string; key: string } | null>(null);
+
+  const load = useCallback(async () => {
+    setLoadErr(null);
+    try { setDay(await appointmentsDay(offset)); } catch (e) { setLoadErr(clinicError(e, t.lang)); }
+  }, [offset, t.lang]);
+  useEffect(() => { if (canRead) { setDay(null); void load(); } }, [canRead, load]);
+  const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
+
+  const run = (a: DayAppointment, action: ApptAction) => {
+    const code = action === 'no-show' && reason ? reason : null;
+    if (code && !CODE_RE.test(code)) return;
+    const sig = JSON.stringify([a.appointmentId, action, a.version, code]);
+    if (attempt.current?.sig !== sig) attempt.current = { sig, key: idempotencyKey() };
+    const key = attempt.current.key;
+    Alert.alert(t[action], `${hm(a.startsAt)} · ${a.patientRef ? `${t.patient} ${short(a.patientRef)}` : a.resourceCode}`, [
+      { text: t.back, style: 'cancel' },
+      {
+        text: t.confirm, style: action === 'no-show' ? 'destructive' : 'default', onPress: () => {
+          setBusy(a.appointmentId); setRowErr(null);
+          appointmentAction(a.appointmentId, action, a.version, code, key)
+            .then(() => { attempt.current = null; setNoShowFor(null); setReason(''); announce(t.done); return load(); })
+            .catch((e) => {
+              const m = clinicError(e, t.lang); setRowErr({ id: a.appointmentId, message: m }); announce(m);
+              if (serviceCode(e) === 'stale_version') { attempt.current = null; void load(); }
+            })
+            .finally(() => setBusy(null));
+        },
+      },
+    ]);
+  };
+
+  const tone = (s: string) => (s === 'ARRIVED' ? 'primary' : s === 'FULFILLED' ? 'success' : s === 'NO_SHOW' || s === 'CANCELLED' ? 'neutral' : 'warning') as 'primary' | 'success' | 'neutral' | 'warning';
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.glacier }}>
+      <Stack.Screen options={{ title: t.title }} />
+      <Watermark size={360} />
+      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4), paddingBottom: space(8) }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
+        {!canRead ? <StateView kind="error" message={t.noRead} /> : (
+          <>
+            <View style={{ flexDirection: 'row', gap: space(2) }}>
+              <Chip label={t.today} selected={offset === 0} onPress={() => setOffset(0)} />
+              <Chip label={t.tomorrow} selected={offset === 1} onPress={() => setOffset(1)} />
+            </View>
+            {loadErr ? <StateView kind="error" message={loadErr} onRetry={() => void load()} retryLabel={t.retry} /> : null}
+            {!day && !loadErr ? <StateView kind="loading" message={t.loading} /> : null}
+            {day ? (
+              <Card>
+                <SectionTitle>{`${t.total}: ${day.total}`}</SectionTitle>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+                  {Object.entries(day.statusCounts).map(([s, n]) => <Badge key={s} tone={tone(s)} label={`${(t as Record<string, string>)[s] ?? s}: ${n}`} />)}
+                </View>
+                {day.hasMore ? <AppText variant="secondary" color={palette.slate}>{t.more}</AppText> : null}
+                {day.items.length === 0 ? <StateView kind="empty" message={t.none} /> : day.items.map((a) => {
+                  const steps = allowedAppt(a.status).filter((s) => grant[s]);
+                  return (
+                    <ListRow key={a.appointmentId} title={`${hm(a.startsAt)}–${hm(a.endsAt)}`}
+                      accessibilityLabel={`${hm(a.startsAt)}, ${a.patientRef ? `${t.patient} ${short(a.patientRef)}` : t.patientHidden}, ${(t as Record<string, string>)[a.status] ?? a.status}`}
+                      values={[
+                        { label: t.patient, value: a.patientRef ? short(a.patientRef) : t.patientHidden },
+                        { label: t.resource, value: a.resourceCode },
+                      ]}
+                      actions={(
+                        <>
+                          {a.patientRef ? <RowAction label={t.openChart} icon="records" onPress={() => router.push({ pathname: '/(staff)/chart/[patientId]', params: { patientId: a.patientRef } } as never)} /> : null}
+                          {steps.map((s) => (
+                            <RowAction key={s} label={t[s]} icon={ICON[s]} tone={s === 'no-show' ? 'danger' : 'primary'} disabled={!!busy}
+                              onPress={() => (s === 'no-show' && noShowFor !== a.appointmentId ? (setNoShowFor(a.appointmentId), setReason('')) : run(a, s))} />
+                          ))}
+                        </>
+                      )}>
+                      <Badge tone={tone(a.status)} label={(t as Record<string, string>)[a.status] ?? a.status} />
+                      {noShowFor === a.appointmentId ? (
+                        <View style={{ gap: space(2) }}>
+                          <Field label={t.noShowReason} value={reason} autoCapitalize="characters" autoCorrect={false} maxLength={64} onChangeText={(v) => setReason(v.toUpperCase().trim())} />
+                          {reason && !CODE_RE.test(reason) ? <AppText color={palette.danger}>{t.badCode}</AppText> : null}
+                        </View>
+                      ) : null}
+                      {rowErr?.id === a.appointmentId ? <AppText accessibilityRole="alert" weight="semibold" color={palette.danger}>{rowErr.message}</AppText> : null}
+                    </ListRow>
+                  );
+                })}
+              </Card>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
