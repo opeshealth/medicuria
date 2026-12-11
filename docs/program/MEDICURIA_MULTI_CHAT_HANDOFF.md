@@ -6,7 +6,7 @@
 
 **Branch / PR:** `claude/workforce-lab-pharmacy-cashier`, tip `966f6769b74aa0d31174a16ede7fab8733a143bb`, PR #599 (open, **not merged**). Worktree `D:\Medicuria\.claude\worktrees\audit-fixes-2026-12-09-0ce833`, app `apps/workforce-mobile` (`com.medicuria.app`). Never touch `apps/staff-mobile` (`com.medicuria.staff`).
 
-**Root cause (strongest evidence):** `apps/workforce-mobile/node_modules` was a junction to `D:\triage-reference\mobile\node_modules`, an incomplete tree (`expo-router@58.0.25` declares `build/global-state/router-store` in `exports`, but the file is absent). Every locally built OTA bundle resolved modules through it. EAS-cloud build 4 used the committed lockfile and was unaffected, matching “worked before the local OTA”. The junction has been removed; the app now has its own `npm ci` tree (859 packages).
+**Confirmed build defect / probable cause:** `apps/workforce-mobile/node_modules` was a junction to `D:\triage-reference\mobile\node_modules`. The broken OTA’s `assetmap.json` has 32 `httpServerLocation` entries outside the project (`/assets/../../../../../../triage-reference/...`); the replacement export has clean `/assets/node_modules/...` paths. EAS-cloud build 4 used the committed lockfile and was unaffected, matching “worked before the local OTA”. The junction is removed and the app now has its own `npm ci` tree (859 packages). Note: `expo-router@58.0.25` also warns about a missing `build/global-state/router-store` file in the clean tree; that is an upstream packaging warning, not proven to be the crash cause. The exact blank-screen trigger is still unconfirmed on device; the 8 s boot fallback is the direct mitigation for the navy fonts/session gate.
 
 **Fix shipped:**
 - Removed the junction and installed project-local dependencies.
@@ -20,10 +20,11 @@
 - `expo export --platform android` exit 0 from the clean tree; 50 Android assets, 0 missing; bundle `_expo/static/js/android/entry-754f20cc8f0528cd273ba9a2857f59b4.hbc`.
 - Web export renders the login screen with Inter fonts and all demo buttons. Browser cannot complete demo sign-in because `app.medicuria.com` OIDC discovery and `/app/version` are CORS-blocked from `localhost:8100`, so the IT dashboard still needs a device or allow-listed origin check.
 - `eas update:list --branch preview --platform android` shows `1e0acf3e` first, runtime 1.0.0.
+- Broken vs replacement manifests: both 50 assets with identical asset key/hash sets and identical `extra`; only the launch bundle differs. The EAS CDN returns 403 to non-device clients, so the bundles could not be downloaded and compared; device logcat is still required.
 - Static route/link scan: no live dead links. Three unmounted patient-app leftovers remain: `src/g2/VerifyGate.tsx:30` and `src/g4/VerifyGate.tsx:29` (`/(patient)/check-in`), `src/shell/PatientTabBar.tsx:73` (`/(patient)/home`). Remove only with the patient-app owner.
 - No mobile/desktop QR continuation contract exists in the repository; the M14 web handovers are unrelated. Do not invent one.
 
-**Owner action to apply the update:** fully close the app and reopen it twice (expo-updates downloads on one launch and applies on the next). If it is still blank, install build 4 APK `https://expo.dev/artifacts/eas/H92dxl08DVC_Ukofihf1F6xx0e89-Hb4NzeB-fNkI7k.apk` (uninstall the old app first if Android reports a signature mismatch), or run `eas update:rollback 1e0acf3e-2135-4477-a43d-f172907e8d24 --platform android` to restore `07224720`.
+**Owner action to apply the update:** open the app and wait for the update to download (the build has `fallbackToCacheTimeout: 0`). If the old screen returns, fully close it and reopen once more. If it is still blank, install build 4 APK `https://expo.dev/artifacts/eas/H92dxl08DVC_Ukofihf1F6xx0e89-Hb4NzeB-fNkI7k.apk` (uninstall the old app first if Android reports a signature mismatch), or run `eas update:rollback 1e0acf3e-2135-4477-a43d-f172907e8d24 --platform android` to restore `07224720`.
 
 **Next Claude Code work:**
 1. Confirm the OTA on a real Android device and capture logcat for any startup exception before changing more code.
