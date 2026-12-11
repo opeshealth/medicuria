@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-11T03:58:06+00:00",
-  "mainShaInspected": "1175349fff598110abaab3fc9638884433a6ffbc",
+  "generatedAtUtc": "2026-12-11T04:09:52+00:00",
+  "mainShaInspected": "f72d760b53156ff256c7dc7fdc1814564ecaff8b",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -229,7 +229,7 @@
     {
       "number": 596,
       "title": "fix(gap-register): batch 2 - web security headers, service hardening, migrator guards",
-      "head": "a276153ba410179e5302fa31f9c94d32b641992b",
+      "head": "81cfa3771dace9490d11c300f74d0e3db9a04339",
       "branch": "claude/gap-register-b",
       "base": "main",
       "draft": false
@@ -237,18 +237,10 @@
     {
       "number": 598,
       "title": "fix(routing,naming): catalogue-driven redirects, one redirect mechanism, readable folder names",
-      "head": "4dc91f7eb209e9add036f2d2442fb113e22dd596",
+      "head": "64727665777d7c56dd83b0bea3bc2362cf004602",
       "branch": "claude/routing-naming",
       "base": "main",
       "draft": true
-    },
-    {
-      "number": 599,
-      "title": "feat(workforce-mobile): lab bench, pharmacy dispense flow and cashier desk (batch 4, unverified)",
-      "head": "2cb84f3f8346782272a76569cad1337d0a48fddf",
-      "branch": "claude/workforce-lab-pharmacy-cashier",
-      "base": "main",
-      "draft": false
     }
   ],
   "modules": [
