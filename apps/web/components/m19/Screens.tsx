@@ -21,8 +21,22 @@ import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {DetailPanel} from "../ui/DetailPanel";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,useOptionLabel,When} from "./ui";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Row=Record<string,any>;
+/** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
+type Row={
+ [key:string]:unknown;
+ accountId:string;allocationId:string;basisRef:string;bedCode:string;cashierLabel:string;chargeCode:string;chargeId:string;code:string;
+ coverageId:string;currency:string;description:string;dueDate:string;externalRef:string;invoiceId:string;invoiceNumber:string;latestCareLabel:string;
+ openedAt:string;orderSummary:string;patientName:string;patientRef:string;payerRef:string;paymentId:string;reason:string;receiptNumber:string;
+ refundId:string;shiftId:string;sourceCode:string;sourceKind:string;sourceLabel:string;sourceRef:string;status:string;tenderCode:string;
+ wardCode:string;
+ amountMinor:number;balanceAfterMinor:number;billedDueMinor:number;changeMinor:number;chargedMinor:number;confirmedMinor:number;depositsHeldMinor:number;discountRequestedMinor:number;
+ expectedCashMinor:number;insuredMinor:number;limitMinor:number;lineNo:number;netMinor:number;netPayableMinor:number;obligationMinor:number;patientDueMinor:number;
+ payerAllocatedMinor:number;quantity:number;subtotalMinor:number;taxMinor:number;totalMinor:number;unbilledWipMinor:number;unitPriceMinor:number;varianceMinor:number;
+ version:number;
+ canClose:boolean;canSubmit:boolean;dischargeProposed:boolean;disputeOpen:boolean;isAdmitted:boolean;mine:boolean;
+ primary:Row;
+ allocations:Row[];charges:Row[];coverages:Row[];invoices:Row[];lines:Row[];unverifiedPayments:Row[];
+};
 
 /**
  * One in-flight server action at a time. The idempotency key belongs to the intent, not to the click: the client gives the
@@ -66,8 +80,7 @@ function Listing({load,empty,children}:{load:{loading:boolean;failure?:Failure;d
 /** A hospital with one approved currency never has to pick it: the hospital's own currency list decides, nothing is assumed here. */
 function useOnlyCurrency(active:Row[],cur:string,setCur:(code:string)=>void){
  const only=active.length===1?String(active[0].code):"";
- // eslint-disable-next-line react-hooks/exhaustive-deps
- useEffect(()=>{if(only&&!cur)setCur(only);},[only,cur]);
+ useEffect(()=>{if(only&&!cur)setCur(only);},[only,cur,setCur]);
 }
 /** The shared pickers have their own search button and inputs: Enter inside them must not submit the surrounding billing form. */
 function Picker({children}:{children:React.ReactNode}){
@@ -93,7 +106,7 @@ export function S01(){
  const debtLoad=useLoad<{items?:Row[];total?:number;summary?:Row}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"ALL",limit:200}}),[status,act.done,printAct.done]);
  useAutoRefresh(()=>{accounts.reload();debtLoad.reload();},!act.busy&&!printAct.busy&&!dlg);
  const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
- const detail=useLoad<Row>(s=>sel?call("GET","accounts/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel,act.done,printAct.done]);
+ const detail=useLoad<Row>(s=>sel?call("GET","accounts/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{} as Row}),[sel,act.done,printAct.done]);
  const active=(currencies.data??[]).filter(c=>c.status==="ACTIVE");
  useOnlyCurrency(active,cur,setCur);
  const patientName=usePatientNames((accounts.data??[]).map(a=>a.patientRef));
@@ -196,7 +209,7 @@ export function S01(){
    <PrintPreview doc={statementDoc} title={statementTitle||t("s01.statement")} onClose={()=>setStatementDoc(null)}/>
    <Listing load={detail} empty={!detail.data?.accountId}>
     <div className={styles.toolbar}>
-     <p className={styles.hint}>{detail.data?.currency} · <Badge status={detail.data?.status}/> · {t("s01.charged")}: <Money minor={detail.data?.chargedMinor??0} currency={detail.data?.currency}/> · {t("s01.unbilledWip")}: <Money minor={Number(selectedDebt?.unbilledWipMinor??0)} currency={detail.data?.currency}/> · {t("folios.outstandingDebt")}: <strong><Money minor={Number(selectedDebt?.outstandingDebtMinor??((detail.data?.invoices??[]).reduce((s:number,i:Row)=>i.status==="CANCELLED"?s:s+Number(i.patientDueMinor??0),0)))} currency={detail.data?.currency}/></strong></p>
+     <p className={styles.hint}>{detail.data?.currency} · <Badge status={detail.data?.status??""}/> · {t("s01.charged")}: <Money minor={detail.data?.chargedMinor??0} currency={detail.data?.currency??""}/> · {t("s01.unbilledWip")}: <Money minor={Number(selectedDebt?.unbilledWipMinor??0)} currency={detail.data?.currency??""}/> · {t("folios.outstandingDebt")}: <strong><Money minor={Number(selectedDebt?.outstandingDebtMinor??((detail.data?.invoices??[]).reduce((s:number,i:Row)=>i.status==="CANCELLED"?s:s+Number(i.patientDueMinor??0),0)))} currency={detail.data?.currency??""}/></strong></p>
      <div className={styles.row}>
       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/statements",{body:{accountId:sel,locale:lang}}),d=>{setStatementTitle(t("s01.statement"));setStatementDoc(d);})}><Printer aria-hidden="true"/>{t("s01.statement")}</button>
       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/charge-requests",{body:{accountId:sel,locale:lang}}),d=>{setStatementTitle(t("print.chargeRequest"));setStatementDoc(d);})}><Printer aria-hidden="true"/>{t("print.chargeRequest")}</button>
@@ -204,7 +217,7 @@ export function S01(){
       <button type="button" className={styles.btn} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/accounts/"+sel+"/discharge-receipt",{body:{locale:lang}}),d=>{setStatementTitle(t("folios.dischargeReceipt"));setStatementDoc(d);})} disabled={printAct.busy||Number(selectedDebt?.billedDueMinor??0)>0||Number(selectedDebt?.unbilledWipMinor??0)>0}><ShieldCheck aria-hidden="true"/>{t("folios.dischargeReceipt")}</button>
      </div>
     </div>
-    <ChargeTable rows={detail.data?.charges??[]} currency={detail.data?.currency}/>
+    <ChargeTable rows={detail.data?.charges??[]} currency={detail.data?.currency??""}/>
     <h3>{t("s03.list")}</h3>
     <InvoiceTable rows={detail.data?.invoices??[]}/>
     <div className={styles.row}>
@@ -239,13 +252,13 @@ function Clearance({account,patient,open}:{account:string;patient:string;open:bo
  const [visit,setVisit]=useState("");const [kind,setKind]=useState("CREDIT");const [limit,setLimit]=useState("");const [basis,setBasis]=useState("");const [until,setUntil]=useState("");
  const [dlg,setDlg]=useState<{kind:"APPROVE"|"REJECT"|"REVOKE"|"VERIFY";id:string;version?:number}|null>(null);const [note,setNote]=useState("");
  const load=useLoad<Row>(s=>call("GET","accounts/"+account+"/clearance",{signal:s}),[account,act.done]);
- const d=load.data??{};const cur=String(d.currency??"");
+ const d=load.data??({} as Row);const cur=String(d.currency??"");
  // The credit limit is converted only with the decimal places of the account's currency from the hospital's currency list; when they are not known nothing is sent.
  const lim=useAmount(limit,cur);const minor=lim.minor;
  const bad=basis.trim()===""||!until||(kind==="CREDIT"&&(minor===null||minor<=0));
  const ask=(k:"APPROVE"|"REJECT"|"REVOKE"|"VERIFY",id:string,version?:number)=>{setNote("");act.fresh();setDlg({kind:k,id,version});};
  const confirm=()=>{const x=dlg!;const n=note.trim();
-  const [path,body]:[string,Row]=x.kind==="VERIFY"?["payments/"+x.id+"/verification",{evidenceRef:n}]:x.kind==="REVOKE"?["coverages/"+x.id+"/revoke",{reason:n,expectedVersion:x.version}]:["coverages/"+x.id+"/decision",{decision:x.kind,note:n||undefined,expectedVersion:x.version}];
+  const [path,body]:[string,Record<string,unknown>]=x.kind==="VERIFY"?["payments/"+x.id+"/verification",{evidenceRef:n}]:x.kind==="REVOKE"?["coverages/"+x.id+"/revoke",{reason:n,expectedVersion:x.version}]:["coverages/"+x.id+"/decision",{decision:x.kind,note:n||undefined,expectedVersion:x.version}];
   void act.run(()=>call("POST",path,{body}),()=>setDlg(null));};
  return <section className={styles.panel} aria-labelledby="s01-cl"><h2 id="s01-cl">{t("clr.title")}</h2>
   <p className={styles.hint}>{t("clr.note")}</p>
@@ -308,7 +321,7 @@ export function S02(){
  const [dlg,setDlg]=useState<{kind:"post"|"reverse"|"discount";id:string;version:number;currency:string}|null>(null);
  const [reason,setReason]=useState("");const [disc,setDisc]=useState("");const [basis,setBasis]=useState("");
  const accounts=useLoad<Row[]>(s=>call("GET","accounts",{signal:s,query:{status:"OPEN",limit:50}}),[]);
- const detail=useLoad<Row>(s=>acct?call("GET","accounts/"+acct,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[acct,act.done,rowAct.done]);
+ const detail=useLoad<Row>(s=>acct?call("GET","accounts/"+acct,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{} as Row}),[acct,act.done,rowAct.done]);
  const patientName=usePatientNames((accounts.data??[]).map(a=>a.patientRef));
  const codes=useLoad<Row[]>(s=>call("GET","config/charge-codes",{signal:s}),[]);
  const tariffs=useLoad<Row[]>(s=>call("GET","config/tariff-prices",{signal:s}),[]);
@@ -376,7 +389,7 @@ export function S03(){
  const [dlg,setDlg]=useState<""|"issue"|"cancel"|"dispute"|"resolve"|"creditNote"|"alloc">("");const [reason,setReason]=useState("");const [outcome,setOutcome]=useState("REJECTED");
  const [cnAmtText,setCnAmtText]=useState("");const [payerRef,setPayerRef]=useState("");const [allocAmtText,setAllocAmtText]=useState("");const [printedInv,setPrintedInv]=useState<PrintedDoc|null>(null);
  const list=useLoad<Row[]>(s=>call("GET","invoices",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done]);
- const detail=useLoad<Row>(s=>sel?call("GET","invoices/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel,act.done]);
+ const detail=useLoad<Row>(s=>sel?call("GET","invoices/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{} as Row}),[sel,act.done]);
  const disputes=useLoad<Row[]>(s=>sel?call("GET","disputes",{signal:s,query:{invoiceId:sel}}):Promise.resolve({ok:true as const,status:200,data:[]}),[sel,act.done]);
  useAutoRefresh(list.reload,!act.busy&&!dlg);
  const patientName=usePatientNames((list.data??[]).map(i=>i.patientRef));
@@ -386,7 +399,7 @@ export function S03(){
   if(!term)return rows;
   return rows.filter(i=>`${i.invoiceNumber??""} ${patientName(i.patientRef)}`.toLowerCase().includes(term));
  },[list.data,q,patientName]);
- const d=detail.data??{};const openDispute=(disputes.data??[]).find(x=>x.status==="OPEN");
+ const d=detail.data??({} as Row);const openDispute=(disputes.data??[]).find(x=>x.status==="OPEN");
  const invDec=decimalsFor(digits,d.currency);
  const cnAmt=useAmount(cnAmtText,d.currency);const cnMinor=cnAmt.minor;
  const allocAmt=useAmount(allocAmtText,d.currency);const allocMinor=allocAmt.minor;
@@ -566,7 +579,11 @@ export function S04(){
  },[invoices.data,catFilter,q,refName]);
  const td=(tenders.data??[]).filter(x=>x.status==="ACTIVE");
  // The hospital's own tender list decides the choices; nothing is preselected unless the hospital has exactly one.
- useEffect(()=>{if(td.length===1){const only=String(td[0].code);if(!tender)setTender(only);if(!quickTender)setQuickTender(only);}},[td.length]); // eslint-disable-line react-hooks/exhaustive-deps
+ // It is offered once, when the list arrives: what the cashier has chosen at that moment is read, never watched.
+ const onlyTender=td.length===1?String(td[0].code):"";
+ const chosenTender=useRef({tender,quickTender});
+ useEffect(()=>{chosenTender.current={tender,quickTender};});
+ useEffect(()=>{if(onlyTender){if(!chosenTender.current.tender)setTender(onlyTender);if(!chosenTender.current.quickTender)setQuickTender(onlyTender);}},[onlyTender]);
  const tt=td.find(x=>x.code===tender);const tt2=td.find(x=>x.code===tender2);
  const quickTt=td.find(x=>x.code===quickTender);const quickIsCash=quickTt?.kind==="CASH";
  const quickNeedsRef=!!quickTt&&!quickIsCash&&!quickTt.requiresGateway;
@@ -916,8 +933,8 @@ export function S05(){
  // A payment just taken at the cashier is already chosen.
  const [sel,setSel]=useState(flow.carry.paymentId??"");const [dlg,setDlg]=useState(false);const [printed,setPrinted]=useState<PrintedDoc|null>(null);
  const pays=useLoad<Row[]>(s=>call("GET","payments",{signal:s,query:{status:"CONFIRMED"}}),[]);
- const rec=useLoad<Row>(s=>sel?call("GET","payments/"+sel+"/receipt",{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel]);
- const r=rec.data??{};const paymentLabel=usePaymentLabel();
+ const rec=useLoad<Row>(s=>sel?call("GET","payments/"+sel+"/receipt",{signal:s}):Promise.resolve({ok:true as const,status:200,data:{} as Row}),[sel]);
+ const r=rec.data??({} as Row);const paymentLabel=usePaymentLabel();
  return <section className={styles.panel} aria-labelledby="s05-t"><h2 id="s05-t">{t("s05.title")}</h2>
   <Field id="s05-p" label={t("s05.pick")}><select id="s05-p" className={styles.input} value={sel} onChange={e=>{setSel(e.target.value);setPrinted(null);}}>
    <option value="">{t("common.select")}</option>{(pays.data??[]).map(p=><option key={p.paymentId} value={p.paymentId}>{paymentLabel(p)}</option>)}</select></Field>
@@ -1092,8 +1109,11 @@ export function Setup(){
  const built=useMemo(()=>buildConfigBody(kind,vals),[kind,vals]);
  useEffect(()=>setVals({}),[kind]);
  // A currency approved or retired here changes the list every amount field depends on, so it is read again.
- // eslint-disable-next-line react-hooks/exhaustive-deps
- useEffect(()=>{if(rowAct.done&&kind==="currencies")reloadDigits();},[rowAct.done]);
+ // Only a finished approval or retirement is a reason to read again; the list being looked at then is read, not watched.
+ const shownKind=useRef(kind);
+ useEffect(()=>{shownKind.current=kind;});
+ const rowDone=rowAct.done;
+ useEffect(()=>{if(rowDone&&shownKind.current==="currencies")reloadDigits();},[rowDone,reloadDigits]);
  return <>
   <section className={styles.panel} aria-labelledby="su-t"><h2 id="su-t">{t("setup.title")}</h2><p className={styles.hint}>{t("setup.note")}</p>
    <Field id="su-k" label={t("setup.kind")}><select id="su-k" className={styles.input} value={kind} onChange={e=>setKind(e.target.value)}>{KINDS.map(k=><option key={k} value={k}>{t("kind."+k)}</option>)}</select></Field>

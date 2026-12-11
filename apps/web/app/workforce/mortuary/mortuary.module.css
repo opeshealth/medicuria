@@ -8,7 +8,7 @@
 .controls button{min-height:44px}
 .columns{display:grid;grid-template-columns:minmax(245px,.75fr) minmax(0,1.7fr);gap:16px}
 .mainColumn{display:grid;align-content:start;gap:16px;min-width:0}
-.panel,.gate{background:#fff;border:1px solid var(--border);border-radius:var(--radius-card,8px);padding:24px;min-width:0}
+.panel,.gate{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card,8px);padding:24px;min-width:0}
 .panel h2,.gate h2{font-size:1.25rem;line-height:1.4;margin:0 0 14px}
 .panel h3{font-size:1rem;margin:24px 0 10px}
 .list{padding:0;list-style:none;display:grid;gap:8px;margin:12px 0}
@@ -27,7 +27,7 @@
 .actionPanel{margin-top:24px;padding:18px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
 .actionPanel h3{margin:0 0 8px}
 .primary,.primaryLink{display:inline-flex;align-items:center;justify-content:center;min-height:48px;max-width:100%;background:var(--button-fill);color:var(--button-label);border:1px solid var(--button-fill);border-radius:8px;font-weight:700;padding:10px 16px;text-decoration:none;cursor:pointer}
-.primary:disabled{cursor:not-allowed;background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
+.primary:disabled{cursor:not-allowed;background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border)}
 .quiet{min-height:44px;border:1px solid var(--control-border);color:var(--navy);background:var(--surface);border-radius:8px;padding:8px 13px;cursor:pointer}
 .notice{border:1px solid var(--warning);border-radius:8px;background:var(--warning-bg);color:var(--warning);padding:14px;overflow-wrap:anywhere}
 .legal{border-left:3px solid var(--info);background:var(--info-bg);padding:12px;font-size:1rem}
@@ -38,12 +38,12 @@
 .table th{font-size:1rem;color:var(--muted)}
 .eventList{padding:0;list-style:none;display:grid;gap:8px}
 .eventList li{padding:9px;border-left:2px solid var(--border);background:var(--subtle);font-size:1rem}
-.root button:focus-visible,.root input:focus-visible,.root a:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+.root button:focus-visible,.root input:focus-visible,.root a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .record{margin-top:22px;border:1px dashed var(--warning);border-radius:8px;padding:14px;background:var(--warning-bg)}
 .watermark{font-weight:800;letter-spacing:.06em;color:var(--warning);margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:900px){.columns{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.facts{grid-template-columns:minmax(0,1fr)}.controls{width:100%}.controls button{flex:1}.panel{padding:16px}}
-@media print{.controls,.list,.actionPanel,.notice,.quiet{display:none}.columns{display:block}.panel{border:0;padding:8px}.root{color:#111}}
+@media print{.controls,.list,.actionPanel,.notice,.quiet{display:none}.columns{display:block}.panel{border:0;padding:8px}.root{color:var(--text)}}
 @media(prefers-reduced-motion:reduce){.root *, .root *::before, .root *::after{transition:none!important;animation:none!important}}
 .root :is(button,input,select,textarea){font:inherit}
 .root :is(input,select,textarea){font-size:1rem;line-height:1.5;max-width:100%;min-width:0}

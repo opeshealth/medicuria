@@ -15,6 +15,8 @@
 :root{color-scheme:light;
  /* Surfaces: page, card, quiet band, row hover, row pressed, backdrop behind a dialog. */
  --canvas:#F7F5F0;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--surface-hover:#F5F7FA;--surface-pressed:#E2E8F0;--overlay:rgba(15,23,42,.48);
+ /* Paper: the white behind a printed-page preview or a scan code. The same in light and dark, so a QR code always scans. */
+ --paper:#FFFFFF;
  /* Text: body, supporting, headings and outlined-button labels, links. */
  --text:#172B4D;--muted:#526174;--navy:#073656;--link:#0B4AA2;
  /* Lines: card and divider, stronger divider, input and outlined-button edge (3:1 on the surface), focus ring. */
@@ -36,9 +38,12 @@
  --type-body:1rem;--lh-body:1.5rem;
  --type-helper:.875rem;--lh-helper:1.25rem;
  --weight-title:600;--weight-label:500;
- /* Spacing scale. */
+ /* Spacing scale. Authority: the values on the next line. UI_RULES section 4 rule 2 names this file as the only source, so if a
+    document or a design file shows another number, the number here is the one in force until this line is changed. */
  --space-0:0;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:40px;--space-8:48px;--space-9:64px;
- /* Radius scale: cards and dialogs, controls, badges. */
+ /* Radius scale: cards and dialogs 8px, controls 6px, badges 4px. Authority: the values on the next line (UI_RULES section 4 rule 2),
+    the same numbers as geometry.panelRadius, controlRadius and statusRadius in packages/ux-core/src/tokens.ts. Screens that still
+    write their own radius (8px, 10px, 12px, 16px literals) are not the rule; they move to these tokens when the file is next restyled. */
  --radius-card:8px;--radius-control:6px;--radius-tag:4px;
  /* Icon scale (lucide, stroke 2): inside dense text, default (buttons, menus, tables), page-level, empty-state. */
  --icon-sm:16px;--icon-md:20px;--icon-lg:24px;--icon-xl:32px;--icon-stroke:2;

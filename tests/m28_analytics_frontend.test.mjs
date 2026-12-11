@@ -144,7 +144,8 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
  for (const [dir, id, component, domain] of screens) {
   assert.ok(read(`app/workforce/analytics/${dir}/page.tsx`).includes(`redirect(screenPath("${id}"))`));
   assert.ok(navigation.includes(`"${id}"`));
-  assert.ok(canonical.includes(`import ${component} from`));
+  // Static import, or the lazy (next/dynamic) import of the same default export from the same module.
+  assert.ok(canonical.includes(`import ${component} from`) || canonical.includes(`const ${component}=nextDynamic(()=>import("../../../../components/analytics/${component}"));`));
   assert.ok(canonical.includes(domain
    ? `if(screenId==="${id}")return <Analytics domain="${domain}"/>`
    : `"${id}":${component}`));
