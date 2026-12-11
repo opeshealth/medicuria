@@ -15,7 +15,8 @@ test("M02 BFF allowlist covers availability, links, paging, facility zone and re
  // machine-to-machine and fail-closed governance routes are never reachable from a browser
  for(const r of ["roster/shifts","roster/shifts/"+id+"/revoke","appointments/"+id+"/override","appointments/"+id+"/reminders","patient_proofs","outbox","audit_events"])
   assert.ok(!policy.allowed("POST",r),"POST "+r);
- for(const r of ["slots/"+id,"waitlist/"+id,"patient_proofs/"+id,"patient_proofs/page","audit_events","outbox/page","resources/"+id+"/links","appointments/"+id+"/availability","recurrence-rules"])
+ for(const r of ["slots/"+id,"waitlist/"+id,"resources/"+id])assert.ok(policy.allowed("GET",r),"GET by id "+r);
+ for(const r of ["patient_proofs/"+id,"patient_proofs/page","audit_events","outbox/page","resources/"+id+"/links","appointments/"+id+"/availability","recurrence-rules"])
   assert.ok(!policy.allowed("GET",r),"GET "+r);
 });
 

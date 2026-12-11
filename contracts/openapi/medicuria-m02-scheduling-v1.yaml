@@ -505,6 +505,77 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '409': {description: Stale version or invalid state}
+  /api/v1/scheduling/waitlist/{id}/cancel:
+    post:
+      operationId: cancelWaitlistEntry
+      description: >-
+        Takes a patient off the waitlist (m02:waitlist). A WAITING or OFFERED entry may be cancelled; an open offer is withdrawn with it.
+        BOOKED and CANCELLED are final. The coded reason is required and kept on the entry (V018).
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Closure'
+      responses:
+        '200':
+          description: Entry CANCELLED
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not found in this cell and facility}
+        '409': {description: Stale version or invalid state}
+        '422': {description: reason_required or invalid_code}
+  /api/v1/scheduling/slots/{id}:
+    get:
+      operationId: getSlot
+      description: Read-only single-record read (m02:read), scoped to the verified cell and facility; an unknown id and an id of another cell or facility both answer 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: 'A slot: id, resourceId, startsAt, endsAt, status, version, blockReason'
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not found in this cell and facility}
+  /api/v1/scheduling/waitlist/{id}:
+    get:
+      operationId: getWaitlistEntry
+      description: Read-only single-record read (m02:read), scoped to the verified cell and facility; an unknown id and an id of another cell or facility both answer 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: 'A waitlist entry: id, resourceId, status, priority, preferred window, offeredSlotId, offerExpiresAt, cancelReason, version; patientRef and proofId only with m02:read_patient'
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not found in this cell and facility}
+  /api/v1/scheduling/resources/{id}:
+    get:
+      operationId: getResource
+      description: Read-only single-record read (m02:read), scoped to the verified cell and facility; an unknown id and an id of another cell or facility both answer 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: 'A resource: id, resourceCode, resourceType, status, version'
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not found in this cell and facility}
   /api/v1/scheduling/slots/{id}/block:
     post:
       operationId: blockSlot
