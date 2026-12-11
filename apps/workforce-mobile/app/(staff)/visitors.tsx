@@ -5,8 +5,9 @@ import { AppText } from '../../src/components';
 import { radius, space, colors, type as typeScale } from '../../src/theme';
 import { blockVisitor, checkOut, issuePass, listBlocked, onSite, OnSite, unblockVisitor, Visitor } from '../../src/g7/api';
 import { useAnnounce } from '../../src/g7/ui';
-import { elapsed, KAvatar, KButton, KField, KI, KIcon, KMessage, KPill, KScreen, KTabs, toneColors, useKit , usePoll } from '../../src/g7/kit';
+import { elapsed, KAvatar, KButton, KField, KIcon, KMessage, KPill, KScreen, KTabs, toneColors, useKit , usePoll } from '../../src/g7/kit';
 import { useT } from '../../src/i18n/g7';
+import { P, useCan } from '../../src/medicuria/permissions';
 
 type Tab = 'inside' | 'blocked';
 
@@ -25,6 +26,10 @@ export default function Visitors() {
   const [idNo, setIdNo] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  // Server checks (VisitorService): issue = visitor_issue, check-out = gate_record, block/unblock = visitor_block.
+  const canIssue = useCan(P.visitorIssue);
+  const canGate = useCan(P.gateRecord);
+  const canBlock = useCan(P.visitorBlock);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [issuing, setIssuing] = useState(false);
   const [vName, setVName] = useState('');
@@ -68,7 +73,7 @@ export default function Visitors() {
 
   const insideList = (
     <View style={{ gap: space(2) }}>
-      {issuing ? (
+      {!canIssue ? null : issuing ? (
         <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: colors.ink }}>
           <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.issuePass}</AppText>
           <AppText variant="caption" weight="regular" color={k.muted}>{t.issuePassHint}</AppText>
@@ -107,8 +112,8 @@ export default function Visitors() {
               <AppText variant="caption" weight="semibold" color={k.muted}>{time}</AppText>
               {p.overstayed && <KPill k={k} tone="warning" label={t.overstay} />}
             </View>
-            <KButton k={k} kind="ghost" label={t.recordExit} height={48} a11yLabel={`${t.recordExit}: ${who}`} disabled={busy}
-              onPress={() => run(async () => { await checkOut(p); return t.exited; })} />
+            {canGate && <KButton k={k} kind="ghost" label={t.recordExit} height={48} a11yLabel={`${t.recordExit}: ${who}`} disabled={busy}
+              onPress={() => run(async () => { await checkOut(p); return t.exited; })} />}
           </View>
         );
       })}
@@ -128,12 +133,12 @@ export default function Visitors() {
               <AppText weight="semibold" color={k.text}>{who}</AppText>
               <AppText variant="caption" weight="regular" color={k.muted}>{[v.phone, v.id_number, v.blocked_reason, since && `${c.sinceDay} ${since}`].filter(Boolean).join(' · ')}</AppText>
             </View>
-            <KButton k={k} kind="ghost" label={t.unblock} height={48} a11yLabel={`${t.unblock}: ${who}`} disabled={busy}
-              onPress={() => run(async () => { await unblockVisitor(v.id); return t.unblocked; })} />
+            {canBlock && <KButton k={k} kind="ghost" label={t.unblock} height={48} a11yLabel={`${t.unblock}: ${who}`} disabled={busy}
+              onPress={() => run(async () => { await unblockVisitor(v.id); return t.unblocked; })} />}
           </View>
         );
       })}
-      {adding ? (
+      {!canBlock ? null : adding ? (
         <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: colors.ink }}>
           <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.addBlocked}</AppText>
           <KField k={k} label={t.fullName} value={name} onChangeText={setName} />

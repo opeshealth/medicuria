@@ -1,8 +1,8 @@
 import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { Pressable, Switch, TextInput, View } from 'react-native';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, colors, type as typeScale } from '../../src/theme';
+import { minTarget, type as typeScale } from '../../src/theme';
 import { KMessage, KScreen, useKit, usePoll } from '../../src/g7/kit';
 import { getQuestionnaires, updateQuestionnaire, type Questionnaire } from '../../src/g8/adminApi';
 
@@ -141,7 +141,7 @@ export default function AdminQuestionnaires() {
     setQuestions(next);
   };
 
-  const inputStyle = { backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, color: k.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, borderWidth: k.hc ? 2 : 1, borderColor: k.hc ? colors.ink : k.p.imperial, marginBottom: 10 };
+  const inputStyle = { backgroundColor: k.hc ? k.p.white : k.p.clinicalNavy, color: k.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, borderWidth: k.hc ? 2 : 1, borderColor: k.hc ? k.p.ink : k.p.imperial, marginBottom: 10 };
 
   // Options text helpers for the draft editor.
   const optionsToText = (opts?: Record<string, string>) => opts ? Object.entries(opts).map(([v, l]) => `${v}=${l}`).join('\n') : '';
@@ -164,13 +164,13 @@ export default function AdminQuestionnaires() {
       {items && items.length === 0 ? <AppText color={k.muted}>{s.empty}</AppText> : null}
       {items?.map((q) => (
         <Pressable key={String(q.id)} onPress={() => open(q)}
-          style={{ backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: selected?.id === q.id ? 2 : 0, borderColor: k.accent }}>
+          style={{ backgroundColor: k.hc ? k.p.white : k.p.clinicalNavy, borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: selected?.id === q.id ? 2 : 0, borderColor: k.accent }}>
           <AppText weight="semibold" color={k.text} style={{ fontSize: typeScale.body }}>{q.title}</AppText>
           <AppText variant="caption" color={k.muted} style={{ fontSize: typeScale.caption }}>{s.code}: {q.code} · { (q.questions?.length ?? 0) } {s.questions} · {q.is_active ? '✓' : '—'}</AppText>
         </Pressable>
       ))}
       {selected ? (
-        <ScrollView style={{ marginTop: 8, backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderRadius: 16, padding: 16, maxHeight: 600 }}>
+        <View style={{ marginTop: 8, backgroundColor: k.hc ? k.p.white : k.p.clinicalNavy, borderRadius: 16, padding: 16 }}>
           <AppText variant="caption" color={k.muted} style={{ fontSize: typeScale.caption, marginBottom: 6 }}>{s.code}: {selected.code}</AppText>
           <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.titleField}</AppText>
           <TextInput value={title} onChangeText={setTitle} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.titleField} />
@@ -184,7 +184,7 @@ export default function AdminQuestionnaires() {
           <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 6 }}>{s.questions} ({questions.length})</AppText>
           {questions.length === 0 ? <AppText color={k.muted} style={{ marginBottom: 10 }}>{s.noQuestions}</AppText> : null}
           {questions.map((q, idx) => (
-            <View key={idx} style={{ backgroundColor: k.hc ? colors.glacier : k.p.imperial, borderRadius: 10, padding: 10, marginBottom: 8 }}>
+            <View key={idx} style={{ backgroundColor: k.hc ? k.p.glacier : k.p.imperial, borderRadius: 10, padding: 10, marginBottom: 8 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <AppText weight="semibold" color={k.text} style={{ flex: 1, fontSize: typeScale.caption }}>{q.key} · {q.type}</AppText>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -199,7 +199,7 @@ export default function AdminQuestionnaires() {
           ))}
 
           {editingIdx !== null ? (
-            <View style={{ backgroundColor: k.hc ? colors.glacier : k.p.imperial, borderRadius: 12, padding: 12, marginBottom: 10, gap: 8 }}>
+            <View style={{ backgroundColor: k.hc ? k.p.glacier : k.p.imperial, borderRadius: 12, padding: 12, marginBottom: 10, gap: 8 }}>
               <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption }}>{s.qKey}</AppText>
               <TextInput value={draft.key} onChangeText={(v) => setDraft({ ...draft, key: v })} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.qKey} />
               <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption }}>{s.qType}</AppText>
@@ -306,8 +306,8 @@ export default function AdminQuestionnaires() {
               ) : null}
 
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Pressable onPress={commitDraft} style={{ flex: 1, minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.hc ? colors.ink : k.p.imperial }}>
-                  <AppText weight="semibold" color={k.hc ? colors.white : k.p.glacier}>{s.done}</AppText>
+                <Pressable onPress={commitDraft} style={{ flex: 1, minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.hc ? k.p.ink : k.p.imperial }}>
+                  <AppText weight="semibold" color={k.hc ? k.p.white : k.p.glacier}>{s.done}</AppText>
                 </Pressable>
                 <Pressable onPress={() => setEditingIdx(null)} style={{ flex: 1, minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.p.slate }}>
                   <AppText weight="semibold" color={k.p.glacier}>{s.cancel}</AppText>
@@ -321,10 +321,10 @@ export default function AdminQuestionnaires() {
           )}
 
           <Pressable onPress={save} disabled={saving}
-            style={{ minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.hc ? colors.ink : k.p.imperial, marginTop: 8 }}>
-            <AppText weight="semibold" color={k.hc ? colors.white : k.p.glacier}>{saving ? s.saving : (saved ? s.saved : s.save)}</AppText>
+            style={{ minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.hc ? k.p.ink : k.p.imperial, marginTop: 8 }}>
+            <AppText weight="semibold" color={k.hc ? k.p.white : k.p.glacier}>{saving ? s.saving : (saved ? s.saved : s.save)}</AppText>
           </Pressable>
-        </ScrollView>
+        </View>
       ) : null}
     </KScreen>
   );

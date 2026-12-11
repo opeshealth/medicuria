@@ -74,7 +74,7 @@ export default function AdminIncident() {
                 {inc.status === 'OPEN' ? <KButton k={k} label={s.ack} loading={busy === 'ack'} disabled={busy !== null} onPress={() => void run('ack', inc)} height={48} /> : null}
                 <KField k={k} label={s.text} value={text} onChangeText={(v) => { setText(v); setPending(null); }} maxLength={500} multiline />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-                  <KButton k={k} kind="ghost" label={s.note} loading={busy === 'note'} disabled={busy !== null || !text.trim()} onPress={() => void run('note', inc)} height={48} />
+                  <KButton k={k} kind="ghost" label={s.note} loading={busy === 'note'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('note', inc)} height={48} />
                   {inc.status === 'ACKNOWLEDGED' ? <KButton k={k} kind="ghost" label={s.mitigating} loading={busy === 'MITIGATING'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('MITIGATING', inc)} height={48} /> : null}
                   {inc.status === 'ACKNOWLEDGED' || inc.status === 'MITIGATING' ? <KButton k={k} kind="ghost" label={s.mitigated} loading={busy === 'MITIGATED'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('MITIGATED', inc)} height={48} /> : null}
                   {(inc.escalationLevel ?? 0) < 3 ? <KButton k={k} kind="ghost" label={s.escalate} loading={busy === 'escalate'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('escalate', inc)} height={48} /> : null}

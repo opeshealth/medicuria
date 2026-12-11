@@ -186,7 +186,7 @@ export default function Kiosk() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen dark style={{ gap: space(6), paddingHorizontal: wide ? 48 : space(5), paddingVertical: wide ? 40 : space(5) }}>
+      <Screen dark avoidKeyboard style={{ gap: space(6), paddingHorizontal: wide ? 48 : space(5), paddingVertical: wide ? 40 : space(5) }}>
         <Watermark size={wide ? 560 : 280} offset={0.1} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
           <Image source={require('../assets/medicuria-seal-white.png')} style={{ width: 72, height: 72 }} resizeMode="contain" accessible accessibilityLabel="Medicuria" />

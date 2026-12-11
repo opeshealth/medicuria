@@ -73,7 +73,7 @@ export default function AccessCardScan() {
   }
 
   return (
-    <Screen accessibilityLabel={t.title}>
+    <Screen accessibilityLabel={t.title} avoidKeyboard>
       <ScrollView keyboardShouldPersistTaps="handled">
         <AppText variant="title" accessibilityRole="header">{t.title}</AppText>
         <AppText variant="secondary" style={{ marginBottom: space(3) }}>{t.help}</AppText>

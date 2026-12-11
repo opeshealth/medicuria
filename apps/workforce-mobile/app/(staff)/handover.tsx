@@ -36,7 +36,7 @@ export default function HandoverScreen() {
   }
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} avoidKeyboard>
       <ScrollView contentContainerStyle={{ gap: space(3), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
         <AppText variant="title" accessibilityRole="header">{t.handover}</AppText>
         {msg ? <AppText accessibilityLiveRegion="polite" weight="semibold">{msg}</AppText> : null}
