@@ -61,6 +61,7 @@ const TITLES: Record<string, [string, string]> = {
   'admin-incidents': ['IT incidents', 'Incidents informatiques'],
   'admin-backups': ['Backups', 'Sauvegardes'],
   emergency: ['Emergency status', 'État d’urgence'],
+  casualties: ['Casualty board', 'Tableau des victimes'],
   'admin-privacy': ['Privacy requests', 'Demandes de confidentialité'],
   'admin-setup': ['Facility setup', 'Configuration'],
   'admin-patients': ['Duplicate records', 'Dossiers en double'],

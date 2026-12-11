@@ -105,6 +105,7 @@ export default function StaffProfile() {
       rows: [
         { key: 'cert', label: t.certTitle, icon: G9_ICONS.award, role: 'link', onPress: () => router.push('/(staff)/certifications' as never) },
         { key: 'manual', label: t.manual, icon: G9_ICONS.book, role: 'link', onPress: () => router.push('/(staff)/manual' as never) },
+        { key: 'about', label: a.language === 'fr' ? 'À propos de Medicuria' : 'About Medicuria', icon: G9_ICONS.shield, role: 'link', onPress: () => router.push('/(staff)/about' as never) },
         { key: 'edit', label: t.editProfile, icon: G9_ICONS.user, role: 'link', onPress: () => router.push('/(staff)/edit-profile' as never) },
       ],
     },

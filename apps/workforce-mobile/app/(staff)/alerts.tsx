@@ -8,6 +8,7 @@ import { useT, G9Strings } from '../../src/i18n/g9';
 import { router } from 'expo-router';
 import { G9_ICONS, StrokeIcon, useConsole } from '../../src/g9/ui';
 import { useStatusText } from '../../src/g8/console';
+import { errorText } from '../../src/consult/text';
 
 function kindWord(t: G9Strings, kind: string | null) {
   if (kind === 'called') return t.kind_called;
@@ -61,8 +62,8 @@ export default function StaffAlerts() {
       }
       seen.current = new Set(list.map((a) => a.id));
       setAlerts(list);
-    } catch {
-      setError(t.loadError);
+    } catch (e) {
+      setError(errorText(e, t.loadError.startsWith('Chargement') ? 'fr' : 'en'));
     }
   }, [t, readAloud, speak, haptic]);
 

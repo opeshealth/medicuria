@@ -87,9 +87,12 @@ export const P = {
   deviceRead: 'm36:read',
   offlineRead: 'm38:sync_read',
   fleetRead: 'm39:fleet_read',
+  emergencyDeclare: 'm29:emergency_declare', // operations-core EmergencyStatus
+  casualtyRead: 'm29:casualty_read', // operations-core CasualtyBoard
+  casualtyRecord: 'm29:casualty_record',
 } as const;
 
-const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead];
+const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord];
 const IMAGING = [P.imagingRead, P.imagingSchedule, P.imagingAcquire, P.imagingReport, P.imagingVerify, P.imagingPacsLaunch, P.imagingScreeningReview];
 const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease, P.labCriticalAck];
 
@@ -98,10 +101,10 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
   doctor: DOCTOR,
   pediatrician: DOCTOR,
   obstetrician: DOCTOR,
-  nurse: [P.triageQueue, P.triageRead, P.triageIntake, P.triageAssess, P.triageSign, P.triageHandover, P.emergencyIntake, P.patientSearch],
+  nurse: [P.triageQueue, P.triageRead, P.triageIntake, P.triageAssess, P.triageSign, P.triageHandover, P.emergencyIntake, P.patientSearch, P.casualtyRecord],
   ward_nurse: [
     P.bedRead, P.triageRead, P.medicationRead, P.medicationCheck, P.medicationAdminister, P.medicationOutcome, P.medicationWitness, P.allergyRead,
-    P.nursingTaskRead, P.nursingTaskPerform, P.nursingPlanRead, P.handoverRead, P.handoverSubmit, P.handoverAcknowledge,
+    P.nursingTaskRead, P.nursingTaskPerform, P.nursingPlanRead, P.handoverRead, P.handoverSubmit, P.handoverAcknowledge, P.casualtyRecord,
   ],
   lab: LAB,
   // Both sign in as jobradiologist; the service still refuses self-verification and self-review.

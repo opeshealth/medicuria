@@ -70,12 +70,11 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
 const COMMON: MenuItem[] = [
   item('alerts', 'bell', '/(staff)/alerts', 'Alerts', 'Alertes'),
   item('emergency', 'alert', '/(staff)/emergency', 'Emergency status', 'État d’urgence'),
+  item('casualties', 'users', '/(staff)/casualties', 'Casualty board', 'Tableau des victimes', [P.casualtyRecord, P.casualtyRead, P.emergencyDeclare]),
   item('shifts', 'calendar', '/(staff)/shifts', 'Shifts', 'Gardes'),
   item('attendance', 'checkIn', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),
   item('offline', 'refresh', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
   item('registration', 'edit', '/(staff)/registration-preview', 'Patient registration', 'Enregistrement du patient'),
-  item('about', 'info', '/(staff)/about', 'About Medicuria', 'À propos de Medicuria'),
-  item('profile', 'profile', '/(staff)/profile', 'Profile', 'Profil'),
 ];
 
 const allowed = (role: StaffRole | null, permissions?: readonly string[]) => (i: MenuItem) =>
