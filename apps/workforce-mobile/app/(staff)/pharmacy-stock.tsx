@@ -3,14 +3,14 @@ import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimension
 import { Stack } from 'expo-router';
 import { AppText, Button, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors, tintBorder, type as typeScale } from '../../src/theme';
 import { useT } from '../../src/i18n/g6';
 import { lowStock, nearExpiry, searchStock, type ExpiryBatch, type FormularyItem } from '../../src/g6/api';
 import { createFormularyItem, updateFormularyItem } from '../../src/g8/adminApi';
 import { FEATURE_READY } from '../../src/medicuria/features';
 import { useSession } from '../../src/shell';
 import { ApiError } from '../../src/api/client';
-import { mmYYYY, mono, num, Pill, Seal } from '../../src/g6/ui';
+import { mmYYYY, num, Pill, Seal } from '../../src/g6/ui';
 import { BatchActions, useCanHoldBatches } from '../../src/pharmacy/BatchActions';
 import { pharmacyError, usePharmacyText } from '../../src/pharmacy/text';
 
@@ -40,7 +40,7 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
       <AppText variant="caption" weight="bold" color={palette.imperial} style={{ letterSpacing: 0.6, textTransform: 'uppercase' }}>{label}</AppText>
       <TextInput
         value={value} onChangeText={onChange} accessibilityLabel={label} autoCorrect={false}
-        style={{ minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? '#000' : '#759BC6', borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: palette.clinicalNavy, backgroundColor: '#FFF' }}
+        style={{ minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? colors.ink : tintBorder.primary, borderRadius: 10, paddingHorizontal: 12, fontSize: typeScale.body, color: palette.clinicalNavy, backgroundColor: colors.white }}
       />
     </View>
   );
@@ -105,9 +105,9 @@ export default function PharmacyStock() {
   }
 
   const st = (r: Row) => ({
-    ok: { label: t.statusOk, fg: palette.techBlue, bg: palette.primaryBg, bd: '#759BC6' },
-    low: { label: t.statusLow, fg: palette.warning, bg: palette.warningBg, bd: '#FEDF89' },
-    exp: { label: r.expired ? t.expired : t.statusExp, fg: palette.danger, bg: palette.dangerBg, bd: '#FECDCA' },
+    ok: { label: t.statusOk, fg: palette.techBlue, bg: palette.primaryBg, bd: tintBorder.primary },
+    low: { label: t.statusLow, fg: palette.warning, bg: palette.warningBg, bd: tintBorder.warning },
+    exp: { label: r.expired ? t.expired : t.statusExp, fg: palette.danger, bg: palette.dangerBg, bd: tintBorder.danger },
   }[r.status]);
 
   const kpis = [
@@ -128,7 +128,7 @@ export default function PharmacyStock() {
         <Seal />
         <View style={{ flex: 1 }}>
           <AppText variant="caption" weight="semibold" color={palette.techBlue}>{t.pharmacyTitle}</AppText>
-          <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 * textScale }}>{t.stockExpiry}</AppText>
+          <AppText variant="title" accessibilityRole="header" style={{ fontSize: typeScale.title * textScale }}>{t.stockExpiry}</AppText>
         </View>
         <Button label={t.refresh} variant="secondary" onPress={load} />
       </View>
@@ -137,7 +137,7 @@ export default function PharmacyStock() {
           <Button label={s.addMed} onPress={() => { setEditing(null); setF({ code: '', generic_name: '', label: '', form: '', strength: '', route: 'oral', unit: '', dose_unit: '', reorder_level: '10', price: '' }); setAddOpen(true); }} />
         </View>
       ) : null}
-      {flash ? <View accessibilityRole="status" style={{ backgroundColor: palette.successBg, borderColor: '#A6F4C5', borderWidth: 1, borderRadius: 12, padding: 12 }}><AppText variant="secondary">{flash}</AppText></View> : null}
+      {flash ? <View accessibilityRole="status" style={{ backgroundColor: palette.successBg, borderColor: tintBorder.success, borderWidth: 1, borderRadius: 12, padding: 12 }}><AppText variant="secondary">{flash}</AppText></View> : null}
       {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
       {lowError ? <AppText accessibilityRole="alert" color={palette.danger}>{lowError}</AppText> : null}
 
@@ -145,7 +145,7 @@ export default function PharmacyStock() {
         {kpis.map((k) => (
           <View key={k.label} style={[styles.kpi, { backgroundColor: palette.white, borderColor: palette.silverMist }]} accessible accessibilityLabel={`${k.label}: ${k.value}`}>
             <AppText variant="caption" weight="regular">{k.label}</AppText>
-            <AppText weight="bold" color={k.c} style={{ fontSize: 28 * textScale, lineHeight: 34 * textScale }}>{k.value}</AppText>
+            <AppText weight="bold" color={k.c} style={{ fontSize: typeScale.title * textScale, lineHeight: 34 * textScale }}>{k.value}</AppText>
           </View>
         ))}
       </View>
@@ -168,16 +168,16 @@ export default function PharmacyStock() {
           } : canHold && r.batchId ? () => setHeld({ id: r.batchId as string, label: `${r.name} · ${r.batch}`, status: r.batchStatus ?? '' }) : undefined;
           return tablet ? (
             <Pressable key={r.key} style={[...rowStyle, { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, opacity: onPress ? 1 : 0.9 }]} accessible accessibilityLabel={a11y} accessibilityRole={onPress ? 'button' : 'listitem'} onPress={onPress} disabled={!onPress}>
-              <AppText weight="semibold" style={{ flex: 2.4, fontSize: 15 * textScale }}>{r.name}</AppText>
-              <AppText variant="secondary" style={{ flex: 1, fontFamily: mono }}>{r.batch}</AppText>
+              <AppText weight="semibold" style={{ flex: 2.4, fontSize: typeScale.body * textScale }}>{r.name}</AppText>
+              <AppText variant="secondary" style={{ flex: 1, fontVariant: ['tabular-nums'] }}>{r.batch}</AppText>
               <AppText variant="secondary" style={{ flex: 1 }}>{r.exp}</AppText>
-              <AppText weight="bold" style={{ flex: 1, fontSize: 15 * textScale }}>{num(r.qty)}</AppText>
+              <AppText weight="bold" style={{ flex: 1, fontSize: typeScale.body * textScale }}>{num(r.qty)}</AppText>
               <View style={{ flex: 1.2 }}><Pill label={s2.label} fg={s2.fg} bg={s2.bg} bd={s2.bd} /></View>
             </Pressable>
           ) : (
             <Pressable key={r.key} style={[...phoneRowStyle, { opacity: onPress ? 1 : 0.9 }]} accessible accessibilityLabel={a11y} accessibilityRole={onPress ? 'button' : 'listitem'} onPress={onPress} disabled={!onPress}>
               <View style={styles.between}><AppText weight="semibold" style={{ flex: 1 }}>{r.name}</AppText><AppText weight="bold">{num(r.qty)}</AppText></View>
-              <AppText variant="secondary"><AppText variant="secondary" style={{ fontFamily: mono }}>{r.batch}</AppText> · {t.expires} {r.exp}</AppText>
+              <AppText variant="secondary"><AppText variant="secondary" style={{ fontVariant: ['tabular-nums'] }}>{r.batch}</AppText> · {t.expires} {r.exp}</AppText>
               <Pill label={s2.label} fg={s2.fg} bg={s2.bg} bd={s2.bd} />
             </Pressable>
           );
@@ -188,7 +188,7 @@ export default function PharmacyStock() {
       {/* Add / edit medicine */}
       <Modal visible={addOpen || (!!editing && !flash)} animationType="slide" onRequestClose={() => { setAddOpen(false); setEditing(null); }}>
         <View style={{ flex: 1, backgroundColor: palette.glacier, paddingTop: 60, paddingHorizontal: 20, gap: space(3) }}>
-          <AppText variant="title" accessibilityRole="header" style={{ fontSize: 26 * textScale }}>{editing ? s.editMed : s.addMed}</AppText>
+          <AppText variant="title" accessibilityRole="header" style={{ fontSize: typeScale.title * textScale }}>{editing ? s.editMed : s.addMed}</AppText>
           <ScrollView contentContainerStyle={{ gap: space(3), paddingBottom: 40 }}>
             {editing ? (
               <View style={{ gap: space(3) }}>

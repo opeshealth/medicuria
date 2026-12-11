@@ -4,11 +4,11 @@
  * POST /critical/{id}/attempts). Acknowledging a critical result is the clinician's step, not offered here.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, Pressable, View } from 'react-native';
+import { AccessibilityInfo, View } from 'react-native';
 import { router } from 'expo-router';
 import { ApiError } from '../api/client';
-import { AppText, Badge, Button, Card } from '../components';
-import { minTarget, space } from '../theme';
+import { AppText, Badge, Button, CriticalAlert, ListRow, StateView } from '../components';
+import { space } from '../theme';
 import { Choices, Field } from '../g5/ui';
 import { hhmm } from '../g6/ui';
 import { featureReady } from '../medicuria/features';
@@ -21,15 +21,9 @@ const openOrder = (orderId: string) => router.push(`/(staff)/lab/${encodeURIComp
 
 function Row({ title, sub, onPress, urgent }: { title: string; sub: string; onPress: () => void; urgent?: string | null }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}, ${urgent ? `${urgent}, ` : ''}${sub}`} style={{ minHeight: minTarget }}>
-      <Card style={{ gap: space(1) }}>
-        <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'center', flexWrap: 'wrap' }}>
-          <AppText weight="bold" style={{ flexShrink: 1 }}>{title}</AppText>
-          {urgent ? <Badge tone="danger" label={urgent} /> : null}
-        </View>
-        <AppText variant="caption">{sub}</AppText>
-      </Card>
-    </Pressable>
+    <ListRow title={title} subtitle={sub} onPress={onPress} accessibilityLabel={`${title}, ${urgent ? `${urgent}, ` : ''}${sub}`}>
+      {urgent ? <Badge tone="danger" label={urgent} /> : null}
+    </ListRow>
   );
 }
 
@@ -52,11 +46,11 @@ export function BenchSection() {
   const prio = (p: string) => (p === 'ROUTINE' ? null : p);
   return (
     <View style={{ gap: space(2) }}>
-      {error ? <AppText accessibilityRole="alert" weight="semibold">{error}</AppText> : null}
+      {error ? <StateView kind="error" message={error} onRetry={load} retryLabel={t.retry} /> : null}
       {toAccept ? (
         <>
           <AppText variant="headline" accessibilityRole="header">{t.toAccept} · {toAccept.length}</AppText>
-          {toAccept.length === 0 ? <AppText variant="caption">{t.acceptEmpty}</AppText> : null}
+          {toAccept.length === 0 ? <StateView kind="empty" message={t.acceptEmpty} /> : null}
           {toAccept.map((o) => (
             <Row key={o.orderId} title={(o.testCodes ?? []).join(', ') || o.orderId} urgent={prio(o.priority)}
               sub={[hhmm(o.requestedAt), o.indication].filter(Boolean).join(' · ')} onPress={() => openOrder(o.orderId)} />
@@ -64,7 +58,8 @@ export function BenchSection() {
         </>
       ) : null}
       <AppText variant="headline" accessibilityRole="header">{t.bench} · {bench?.length ?? '…'}</AppText>
-      {bench && bench.length === 0 ? <AppText variant="caption">{t.benchEmpty}</AppText> : null}
+      {!bench && !error ? <StateView kind="loading" /> : null}
+      {bench && bench.length === 0 ? <StateView kind="empty" message={t.benchEmpty} /> : null}
       {(bench ?? []).map((s) => (
         <Row key={s.specimenId} title={`${s.accessionNo} · ${(s.testCodes ?? []).join(', ')}`} urgent={prio(s.priority)}
           sub={[s.specimenTypeCode, hhmm(s.receivedAt), `${t.results}: ${s.enteredResults} ${t.entered}, ${s.verifiedResults} ${t.verified}`].filter(Boolean).join(' · ')}
@@ -90,19 +85,17 @@ export function CriticalList() {
     <View style={{ gap: space(3) }}>
       <AppText variant="title" accessibilityRole="header">{t.critical} · {rows?.length ?? '…'}</AppText>
       <AppText variant="caption">{t.ackIsClinician}</AppText>
-      {error ? <><AppText accessibilityRole="alert" weight="semibold">{error}</AppText><Button label={t.retry} variant="secondary" onPress={load} /></> : null}
-      {rows && rows.length === 0 ? <AppText>{t.criticalEmpty}</AppText> : null}
+      {error ? <StateView kind="error" message={error} onRetry={load} retryLabel={t.retry} /> : null}
+      {!rows && !error ? <StateView kind="loading" /> : null}
+      {rows && rows.length === 0 ? <StateView kind="empty" message={t.criticalEmpty} /> : null}
       {(rows ?? []).map((n) => (
-        <Card key={n.notificationId} style={{ gap: space(2) }}>
-          <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'center', flexWrap: 'wrap' }}>
-            <AppText weight="bold">{n.testCode} · {n.analyteCode}: {[n.value, n.unit].filter(Boolean).join(' ')}</AppText>
-            {n.interpretation ? <Badge tone="danger" label={n.interpretation} /> : null}
-            {n.escalatedAt ? <Badge tone="warning" label={t.escalated} /> : null}
-          </View>
-          <AppText variant="caption">{t.due} {hhmm(n.dueAt)} · {n.attempts ?? 0} {t.attempts}</AppText>
-          <Button label={t.open} variant="secondary" onPress={() => openOrder(n.orderId)} />
+        <CriticalAlert key={n.notificationId}
+          headline={`${n.testCode} · ${n.analyteCode}: ${[n.value, n.unit].filter(Boolean).join(' ')}${n.interpretation ? ` (${n.interpretation})` : ''}`}
+          detail={`${t.due} ${hhmm(n.dueAt)} · ${n.attempts ?? 0} ${t.attempts}`}
+          actionLabel={t.open} actionIcon="flask" onAction={() => openOrder(n.orderId)}>
+          {n.escalatedAt ? <Badge tone="warning" label={t.escalated} /> : null}
           {canAttempt ? <AttemptForm t={t} n={n} onDone={load} /> : null}
-        </Card>
+        </CriticalAlert>
       ))}
     </View>
   );

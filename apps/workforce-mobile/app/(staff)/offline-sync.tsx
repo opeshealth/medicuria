@@ -28,6 +28,9 @@ const EXTRA = {
 type Extra = (typeof EXTRA)[Locale];
 
 /** Web page where conflicts are resolved. Only an https origin set at build time is used; without it the panel says where to go in words. */
+/** Wall-clock time for command timestamps (read in the event handler, never during render). */
+const clockNow = () => Date.now();
+
 const CONFLICT_PATH = '/workforce/offline/synchronization-conflict-review';
 function conflictUrl(): string | null {
   const raw = process.env.EXPO_PUBLIC_MEDICURIA_WEB_ORIGIN;
@@ -214,7 +217,12 @@ function ChangeForm({ k, t, locale, current, synced }: { k: Kit; t: Dict; locale
     pagesRead.current = r.value.pages;
     setList({ ...r.value, items: mergeBy((h) => h.recordKey, more?.items ?? [], r.value.items) });
   }, [type]);
-  useEffect(() => { void read(null); return () => { request.current++; }; }, [read, synced]);
+  useEffect(() => {
+    // Start the read after the effect (no synchronous setState in the effect body); a newer request voids an older reply.
+    const req = request;
+    queueMicrotask(() => { void read(null); });
+    return () => { req.current++; };
+  }, [read, synced]);
   const heads = (list?.items ?? []).filter((h) => !h.frozen);
   const head = heads.find((h) => h.recordKey === rec);
   const choose = (key: string) => {
@@ -227,7 +235,7 @@ function ChangeForm({ k, t, locale, current, synced }: { k: Kit; t: Dict; locale
   const submit = async () => {
     const d = offline.offlineDevice();
     if (!d || !head || head.recordType !== type || sending) return;
-    const now = Date.now();
+    const now = clockNow();
     const key = JSON.stringify([head.recordType, head.recordKey, head.headVersion, head.ownershipEpoch, current.operationType, field, value]);
     if (pendingCommand.current?.key !== key) pendingCommand.current = { key, id: newUuid() };
     setSending(true);
@@ -270,7 +278,11 @@ function ServerList({ k, t, locale, path, render }: { k: Kit; t: Dict; locale: L
     if (r.ok) setState({ list: { ...r.value, items: mergeBy((x) => x.id, more?.items ?? [], r.value.items) }, note: null });
     else setState({ list: null, note: r.status === 403 ? t.noPermission : t.unavailable + ' ' + codeLabel('reason', r.code, locale) });
   }, [path, t, locale]);
-  useEffect(() => { void read(null); return () => { request.current++; }; }, [read]);
+  useEffect(() => {
+    const req = request;
+    queueMicrotask(() => { void read(null); });
+    return () => { req.current++; };
+  }, [read]);
   const { list } = state;
   return <>
     <AppText color={k.muted}>{t.readOnly}</AppText>

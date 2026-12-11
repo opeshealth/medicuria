@@ -3,7 +3,7 @@ import { AccessibilityInfo, ActivityIndicator, Image, Pressable, StyleSheet, Tex
 import { useRouter } from 'expo-router';
 import { AppText, Button, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space, type } from '../../src/theme';
+import { minTarget, space, type, colors } from '../../src/theme';
 import { setToken } from '../../src/api/client';
 import { medicuriaSignIn, SignInError } from '../../src/medicuria/signIn';
 import { nativeSignInDeps } from '../../src/medicuria/native';
@@ -103,7 +103,7 @@ export default function StaffSignIn() {
             <TextInput style={input} value={staffId} onChangeText={setStaffId} autoCapitalize="characters" autoComplete="username"
               textContentType="username" accessibilityLabel={fr ? 'ID du personnel' : 'Staff ID'} accessibilityLabelledBy="lbl-staffid" onSubmitEditing={submit} />
           ))}
-          <AppText color={palette.slate} style={{ fontSize: 15 * textScale }}>
+          <AppText color={palette.slate} style={{ fontSize: type.body * textScale }}>
             {fr ? 'Votre mot de passe ou code PIN se saisit sur la page de connexion sécurisée de Medicuria.' : "You enter your password or PIN on Medicuria's secure sign-in page."}
           </AppText>
         </>
@@ -123,10 +123,10 @@ export default function StaffSignIn() {
         accessibilityState={{ disabled: !ready, busy }}
         disabled={!ready}
         onPress={submit}
-        style={({ pressed }) => [styles.cta, { backgroundColor: pressed ? palette.imperial : highContrast ? '#000000' : palette.clinicalNavy, opacity: ready || busy ? 1 : 0.5 }]}
+        style={({ pressed }) => [styles.cta, { backgroundColor: pressed ? palette.imperial : highContrast ? colors.ink : palette.clinicalNavy, opacity: ready || busy ? 1 : 0.5 }]}
       >
         {busy ? <ActivityIndicator color={palette.white} /> : (
-          <AppText weight="semibold" color={palette.white} style={{ fontSize: 17 * textScale }}>{g.signIn}</AppText>
+          <AppText weight="semibold" color={palette.white} style={{ fontSize: type.body * textScale }}>{g.signIn}</AppText>
         )}
       </Pressable> : null}
       {step === 'signin' && demoChoices.length > 0 ? (
@@ -142,12 +142,12 @@ export default function StaffSignIn() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: highContrast ? '#000000' : palette.clinicalNavy }}>
+    <View style={{ flex: 1, backgroundColor: highContrast ? colors.ink : palette.clinicalNavy }}>
       <Screen dark style={{ justifyContent: "center" }}>
         <Watermark opacity={0.05} size={tablet ? 520 : 280} offset={0} />
         <View style={tablet ? styles.split : { gap: space(6) }}>
           <View style={{ flex: tablet ? 1 : undefined, gap: 14 }}>
-            <AppText variant="caption" color={highContrast ? '#FFFFFF' : palette.cyan} style={{ letterSpacing: 2.6, textTransform: 'uppercase' }}>{g.brand}</AppText>
+            <AppText variant="caption" color={highContrast ? colors.white : palette.cyan} style={{ letterSpacing: 2.6, textTransform: 'uppercase' }}>{g.brand}</AppText>
             <AppText inverse weight="bold" style={{ fontSize: (tablet ? 38 : 28) * textScale, lineHeight: (tablet ? 42 : 32) * textScale }}>
               {g.heroLine1}{'\n'}{g.heroLine2}
             </AppText>

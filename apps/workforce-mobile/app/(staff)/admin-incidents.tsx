@@ -80,7 +80,7 @@ export default function AdminIncidents() {
       ) : null}
       {msg ? <KMessage k={k} text={msg.text} error={!msg.ok} /> : null}
       <KTabs k={k} tabs={[{ key: 'ACTIVE', label: s.active }, { key: 'RESOLVED', label: s.resolved }]} value={filter} onChange={setFilter} />
-      <LoadView k={k} state={state} loading={s.loading} empty={s.empty} isEmpty={(v) => v.length === 0}>
+      <LoadView k={k} state={state} onRetry={reload} loading={s.loading} empty={s.empty} isEmpty={(v) => v.length === 0}>
         {(rows) => <View style={{ gap: space(2) }}>{rows.map((i) => (
           <Row key={i.id} k={k} title={`${i.severity} · ${i.title}`} badge={i.status} hint={s.open}
             onPress={() => router.push({ pathname: '/(staff)/admin-incident', params: { id: i.id } } as never)}

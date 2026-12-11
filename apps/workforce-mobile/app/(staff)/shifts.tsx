@@ -3,7 +3,7 @@ import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, useWindowD
 import { useRouter } from 'expo-router';
 import { AppText, Icon, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { space } from '../../src/theme';
+import { space, colors, type as typeScale } from '../../src/theme';
 import { Duty, getMyShifts, setDuty, Shift } from '../../src/g9/api';
 import { FEATURE_READY } from '../../src/medicuria/features';
 import { keepsDay, keepsShift, ShiftFilterBar, type ShiftFilter } from '../../src/g9/shiftFilter';
@@ -76,7 +76,7 @@ export default function Shifts() {
   const hc = highContrast;
 
   const tagColors = (k: 'day' | 'evening' | 'night' | 'off') =>
-    hc ? { bg: k === 'night' ? '#000000' : '#FFFFFF', fg: k === 'night' ? '#FFFFFF' : '#000000' }
+    hc ? { bg: k === 'night' ? colors.ink : colors.white, fg: k === 'night' ? colors.white : colors.ink }
       : k === 'off' ? { bg: palette.silverMist, fg: palette.slate }
         : k === 'night' ? { bg: palette.clinicalNavy, fg: palette.glacier }
           : { bg: palette.primaryBg, fg: palette.techBlue };
@@ -91,7 +91,7 @@ export default function Shifts() {
     const where = whereParts.filter(Boolean).join(' · ');
     const status = s ? statusText(tt, s.attendance ?? null, s.starts_at) : null;
     const label = [dayLong(d), kindWord(k), s ? time : '', where, s?.notes ?? '', status ?? ''].filter(Boolean).join('. ');
-    const box = { backgroundColor: palette.white, borderColor: now ? palette.techBlue : hc ? '#000000' : palette.silverMist, borderWidth: now ? 2 : 1 };
+    const box = { backgroundColor: palette.white, borderColor: now ? palette.techBlue : hc ? colors.ink : palette.silverMist, borderWidth: now ? 2 : 1 };
     const body = (
       <>
         <View style={{ width: 46, alignItems: 'center' }}>
@@ -104,7 +104,7 @@ export default function Shifts() {
           {s?.notes ? <AppText variant="caption" weight="regular" color={palette.slate}>{s.notes}</AppText> : null}
           {s ? <StatusLine a={s.attendance ?? null} startsAt={s.starts_at} /> : null}
         </View>
-        <View style={[styles.tag, { backgroundColor: tc.bg, borderWidth: hc ? 1 : 0, borderColor: '#000000' }]}>
+        <View style={[styles.tag, { backgroundColor: tc.bg, borderWidth: hc ? 1 : 0, borderColor: colors.ink }]}>
           <AppText variant="caption" weight="bold" color={tc.fg}>{kindWord(k)}</AppText>
         </View>
         {s ? <Icon name="chevronRight" size={18} color={palette.slate} /> : null}
@@ -131,11 +131,11 @@ export default function Shifts() {
     : tt.notOnDuty;
 
   const header = (
-    <View style={[styles.head, { backgroundColor: hc ? '#000000' : palette.clinicalNavy }]}>
+    <View style={[styles.head, { backgroundColor: hc ? colors.ink : palette.clinicalNavy }]}>
       <View style={styles.headRow}>
-        <AppText accessibilityRole="header" color={palette.glacier} weight="bold" style={{ fontSize: 26 * textScale, lineHeight: 32 * textScale }}>{t.myShifts}</AppText>
-        <View style={[styles.pill, { backgroundColor: hc ? '#000000' : palette.imperial, borderWidth: hc ? 1 : 0, borderColor: '#FFFFFF' }]}>
-          <AppText variant="secondary" weight="semibold" color={hc ? '#FFFFFF' : palette.iceCyan} accessibilityLiveRegion="polite">{pillText}</AppText>
+        <AppText accessibilityRole="header" color={palette.glacier} weight="bold" style={{ fontSize: typeScale.title * textScale, lineHeight: 32 * textScale }}>{t.myShifts}</AppText>
+        <View style={[styles.pill, { backgroundColor: hc ? colors.ink : palette.imperial, borderWidth: hc ? 1 : 0, borderColor: colors.white }]}>
+          <AppText variant="secondary" weight="semibold" color={hc ? colors.white : palette.iceCyan} accessibilityLiveRegion="polite">{pillText}</AppText>
         </View>
       </View>
       {/* Clock in/out hidden: setDuty ends in notYet() (attendance is recorded at the gate). */}
@@ -146,9 +146,9 @@ export default function Shifts() {
           accessibilityState={{ disabled: busy, busy }}
           disabled={busy}
           onPress={toggle}
-          style={({ pressed }) => [styles.clock, { backgroundColor: hc ? '#FFFFFF' : pressed ? palette.iceCyan : palette.cyan, opacity: busy ? 0.7 : 1 }]}
+          style={({ pressed }) => [styles.clock, { backgroundColor: hc ? colors.white : pressed ? palette.iceCyan : palette.cyan, opacity: busy ? 0.7 : 1 }]}
         >
-          {busy ? <ActivityIndicator color={palette.nightNavy} /> : <AppText weight="bold" color={hc ? '#000000' : palette.nightNavy}>{duty.on_duty ? t.clockOut : t.clockIn}</AppText>}
+          {busy ? <ActivityIndicator color={palette.nightNavy} /> : <AppText weight="bold" color={hc ? colors.ink : palette.nightNavy}>{duty.on_duty ? t.clockOut : t.clockIn}</AppText>}
         </Pressable>
       ) : null}
     </View>

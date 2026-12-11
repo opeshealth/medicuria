@@ -4,10 +4,9 @@
  * Offline device counts (M38) are not shown: offline-sync-core is not served by the mobile gateway (apps/web/lib/mobile-gateway.mjs).
  */
 import React, { useCallback } from 'react';
-import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { View } from 'react-native';
 import { AppText } from '../../src/components';
-import { space } from '../../src/theme';
+import { radius, space } from '../../src/theme';
 import { KScreen, useKit, type Kit } from '../../src/g7/kit';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { backupList, incidentList, reportList, staffList } from '../../src/admin/api';
@@ -28,33 +27,22 @@ const S = {
   },
 };
 
-function Tile<T>({ k, lang, label, load, value, note, href }: {
-  k: Kit; lang: Lang; label: string; load: () => Promise<T>; value: (v: T) => string; note?: (v: T) => string | null; href: string;
+/** Figure tile (read-only: the pages behind these figures are in the menu, so tiles do not repeat that navigation). */
+function Tile<T>({ k, lang, label, load, value, note }: {
+  k: Kit; lang: Lang; label: string; load: () => Promise<T>; value: (v: T) => string; note?: (v: T) => string | null;
 }) {
-  const router = useRouter();
   const [state] = useLoad(load, lang, 60_000);
   const s = S[lang];
   const text = state.kind === 'ok' ? value(state.value) : state.kind === 'loading' ? s.loading : '—';
   const sub = state.kind === 'ok' ? note?.(state.value) ?? null : state.kind === 'fail' ? state.message : null;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${text}${sub ? `, ${sub}` : ''}`} accessibilityHint={s.open}
-      onPress={() => router.push(href as never)}
-      style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: 96, borderRadius: 18, padding: space(4), gap: 4, backgroundColor: k.panel,
-        borderWidth: k.hc ? 2 : 1, borderColor: state.kind === 'fail' ? '#D92D20' : k.border, opacity: pressed ? 0.85 : 1 })}>
+    <View accessible accessibilityLabel={`${label}: ${text}${sub ? `, ${sub}` : ''}`}
+      style={{ flexBasis: '47%', flexGrow: 1, minHeight: 96, borderRadius: radius.card, padding: space(4), gap: space(1), backgroundColor: k.panel,
+        borderWidth: k.hc ? 2 : 1, borderColor: state.kind === 'fail' ? k.p.danger : k.border }}>
       <AppText variant="secondary" weight="semibold" color={k.soft}>{label}</AppText>
-      <AppText weight="bold" color={k.text} style={{ fontSize: 26 }}>{text}</AppText>
-      {sub ? <AppText variant="caption" color={state.kind === 'fail' ? '#F97066' : k.muted}>{sub}</AppText> : null}
-    </Pressable>
-  );
-}
-
-function Link({ k, label, href }: { k: Kit; label: string; href: string }) {
-  const router = useRouter();
-  return (
-    <Pressable accessibilityRole="button" onPress={() => router.push(href as never)}
-      style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', paddingHorizontal: space(4), borderRadius: 14, borderWidth: k.hc ? 2 : 1, borderColor: k.border, backgroundColor: k.panel, opacity: pressed ? 0.85 : 1 })}>
-      <AppText weight="semibold" color={k.text}>{label}</AppText>
-    </Pressable>
+      <AppText variant="title" color={k.text} style={{ fontVariant: ['tabular-nums'] }}>{text}</AppText>
+      {sub ? <AppText variant="caption" color={state.kind === 'fail' ? k.p.dangerBg : k.muted}>{sub}</AppText> : null}
+    </View>
   );
 }
 
@@ -66,8 +54,6 @@ export default function Admin() {
   const canIncidents = useCan(P.healthRead);
   const canBackups = useCan(P.backupRead);
   const canReports = useCan(P.reportRead);
-  const canAudit = useCan(P.auditSearch);
-  const canPrivacy = useCan(P.privacyRead);
 
   const staffCount = useCallback(() => staffList(undefined, 0, 1), []);
   const openIncidents = useCallback(async () => {
@@ -81,15 +67,10 @@ export default function Admin() {
     <KScreen dark label={s.title}>
       <Heading k={k} eyebrow={s.eyebrow} title={s.title} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2.5) }}>
-        {canStaff ? <Tile k={k} lang={lang} label={s.staff} load={staffCount} value={(p) => String(p.total)} href="/(staff)/admin-staff" /> : null}
-        {canIncidents ? <Tile k={k} lang={lang} label={s.incidents} load={openIncidents} value={(v) => String(v.open)} note={(v) => (v.overdue ? s.overdue(v.overdue) : null)} href="/(staff)/admin-incidents" /> : null}
-        {canBackups ? <Tile k={k} lang={lang} label={s.backup} load={lastBackup} value={(p) => (p.items[0] ? when(p.items[0].finishedAt) : s.none)} note={(p) => p.items[0]?.status ?? null} href="/(staff)/admin-backups" /> : null}
-        {canReports ? <Tile k={k} lang={lang} label={s.reports} load={reports} value={(p) => String(p.total)} href="/(staff)/admin-reports" /> : null}
-      </View>
-      <View style={{ gap: space(2) }}>
-        {canAudit ? <Link k={k} label={s.audit} href="/(staff)/admin-audit" /> : null}
-        {canPrivacy ? <Link k={k} label={s.privacy} href="/(staff)/admin-privacy" /> : null}
-        {canStaff ? <Link k={k} label={s.verify} href="/(staff)/staff-id-verify" /> : null}
+        {canStaff ? <Tile k={k} lang={lang} label={s.staff} load={staffCount} value={(p) => String(p.total)} /> : null}
+        {canIncidents ? <Tile k={k} lang={lang} label={s.incidents} load={openIncidents} value={(v) => String(v.open)} note={(v) => (v.overdue ? s.overdue(v.overdue) : null)} /> : null}
+        {canBackups ? <Tile k={k} lang={lang} label={s.backup} load={lastBackup} value={(p) => (p.items[0] ? when(p.items[0].finishedAt) : s.none)} note={(p) => p.items[0]?.status ?? null} /> : null}
+        {canReports ? <Tile k={k} lang={lang} label={s.reports} load={reports} value={(p) => String(p.total)} /> : null}
       </View>
     </KScreen>
   );

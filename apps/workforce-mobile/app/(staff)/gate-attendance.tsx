@@ -125,7 +125,7 @@ function Attendance({ access, deviceId, locale, badgeFirst }: { access: Access; 
   const [pending, setPending] = useState<Crossing | null>(null), [message, setMessage] = useState<Msg | null>(null), [ready, setReady] = useState(false);
   const [receipt, setReceipt] = useState<{ direction: Direction; at: string; staffNumber: string } | null>(null), busy = useRef(false), active = useRef(false);
   const [workday, setWorkday] = useState<Workday | null>(null), [readError, setReadError] = useState(false), [revision, refresh] = useState(0), [network, setNetwork] = useState(false);
-  const [expired, setExpired] = useState(access.expiresAt <= Date.now());
+  const [expired, setExpired] = useState(() => access.expiresAt <= Date.now());
   useEffect(() => {
     const timer = setTimeout(() => { armed.current = false; setCamera(false); setWorkday(null); setReceipt(null); setExpired(true); }, Math.max(0, access.expiresAt - Date.now()));
     return () => clearTimeout(timer);

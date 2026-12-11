@@ -3,7 +3,7 @@ import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensio
 import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Button, Card, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space, type } from '../../src/theme';
+import { minTarget, space, type, colors } from '../../src/theme';
 import { useSession } from '../../src/shell';
 import { useT } from '../../src/i18n/g5';
 import { idempotencyKey } from '../../src/medicuria/gateway';
@@ -145,14 +145,14 @@ export default function WalkIn() {
   }
 
   const bg = highContrast ? palette.white : palette.glacier;
-  const line = highContrast ? '#000000' : palette.silverMist;
+  const line = highContrast ? colors.ink : palette.silverMist;
   const title = done ? (done.kind === 'emergency' ? x.emergencyTitle : done.kind === 'linked' ? x.linked : t.ticketIssued)
     : identifyId ? `${x.identifyTitle}${params.number ? ` · ${params.number}` : ''}` : t.newWalkIn;
 
   const header = (
     <View style={[styles.band, { backgroundColor: palette.clinicalNavy }]}>
-      <AppText variant="secondary" weight="semibold" color={highContrast ? '#FFFFFF' : palette.softSteel}>{session.name ? `${t.station} · ${session.name}` : t.station}</AppText>
-      <AppText accessibilityRole="header" weight="bold" color={palette.glacier} style={{ fontSize: 26 * textScale, lineHeight: 34 * textScale }}>{title}</AppText>
+      <AppText variant="secondary" weight="semibold" color={highContrast ? colors.white : palette.softSteel}>{session.name ? `${t.station} · ${session.name}` : t.station}</AppText>
+      <AppText accessibilityRole="header" weight="bold" color={palette.glacier} style={{ fontSize: type.title * textScale, lineHeight: 34 * textScale }}>{title}</AppText>
     </View>
   );
 
@@ -197,7 +197,7 @@ export default function WalkIn() {
         accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
         style={[styles.flag, { borderTopColor: line }]}>
         <AppText weight={on ? 'semibold' : 'regular'} color={on ? palette.danger : palette.nightNavy} style={{ flex: 1 }}>{label}</AppText>
-        <View style={[styles.box, { borderColor: on ? palette.danger : highContrast ? '#000000' : palette.steelGrey, backgroundColor: on ? palette.danger : palette.white }]}>
+        <View style={[styles.box, { borderColor: on ? palette.danger : highContrast ? colors.ink : palette.steelGrey, backgroundColor: on ? palette.danger : palette.white }]}>
           {on ? <Icon d={ICON.check} size={16} color={palette.white} strokeWidth={3} /> : null}
         </View>
       </Pressable>

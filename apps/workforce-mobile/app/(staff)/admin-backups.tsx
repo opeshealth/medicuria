@@ -57,7 +57,7 @@ export default function AdminBackups() {
   return (
     <KScreen dark label={s.title}>
       <Heading k={k} eyebrow={s.eyebrow} title={s.title} />
-      <LoadView k={k} state={sched} loading={s.loading}>
+      <LoadView k={k} state={sched} onRetry={reloadSched} loading={s.loading}>
         {(sc) => (
           <View style={{ gap: space(2) }}>
             <AppText color={k.soft}>{s.schedule(sc.intervalHours, sc.retentionDays, when(sc.nextDueAt))}</AppText>
@@ -79,7 +79,7 @@ export default function AdminBackups() {
           </View>
         )}
       </LoadView>
-      <LoadView k={k} state={list} loading={s.loading} empty={s.empty} isEmpty={(p) => p.items.length === 0}>
+      <LoadView k={k} state={list} onRetry={reloadList} loading={s.loading} empty={s.empty} isEmpty={(p) => p.items.length === 0}>
         {(p) => <View style={{ gap: space(2) }}>{p.items.map((b) => (
           <Row key={b.id} k={k} title={`${b.kind} · ${when(b.finishedAt)}`} badge={b.status}
             lines={[b.snapshotId, [b.sizeBytes != null ? s.size((b.sizeBytes / 1048576).toFixed(1)) : null, b.expired ? s.expired : null].filter(Boolean).join(' · ')]} />

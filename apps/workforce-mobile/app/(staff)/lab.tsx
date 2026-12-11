@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { useSession } from '../../src/shell/session';
-import { minTarget, space, type } from '../../src/theme';
+import { minTarget, space, type, colors } from '../../src/theme';
 import { useT } from '../../src/i18n/g6';
 import { listLabOrders, releaseResult, verifyResult, errorMessage, type LabItem, type LabOrder } from '../../src/g6/api';
 import { ApiError } from '../../src/api/client';
@@ -90,7 +90,7 @@ export default function LabBoard() {
   };
   const st = useStatusText();
   const stateColor = (card: BoardCard): string => {
-    if (highContrast) return '#FFFFFF';
+    if (highContrast) return colors.white;
     const col2 = colOf(card.item.status);
     if (col2 === 'ordered') return card.order.priority === 'routine' ? st.media : st.danger;
     if (col2 === 'sample') return st.info;
@@ -113,11 +113,11 @@ export default function LabBoard() {
             {item.is_critical ? <Pill label={t.critical} fg={palette.danger} bg={palette.dangerBg} /> : null}
             {urgent ? <Pill label={prio} fg={palette.danger} bg={palette.dangerBg} /> : null}
           </View>
-          <Icon d={ICON.chevronRight} size={20} color={highContrast ? '#FFFFFF' : palette.steelGrey} strokeWidth={2} />
+          <Icon d={ICON.chevronRight} size={20} color={highContrast ? colors.white : palette.steelGrey} strokeWidth={2} />
         </View>
         <T size={14} color={c.sub}>
           {order.patient?.full_name ?? '—'}{order.ticket ? ' · ' : ''}
-          {order.ticket ? <T size={14} mono color={c.sub}>{order.ticket}</T> : null}
+          {order.ticket ? <T size={14} style={{ fontVariant: ['tabular-nums'] }} color={c.sub}>{order.ticket}</T> : null}
         </T>
         <View style={styles.between}>
           <T size={13} color={c.muted} style={{ flexShrink: 1 }}>{by}</T>
@@ -149,7 +149,7 @@ export default function LabBoard() {
   }
 
   const bar = pending && canVerifyRelease ? (
-    <View style={[styles.bar, { backgroundColor: c.raised, borderColor: highContrast ? '#FFFFFF' : palette.signalBlue }]}>
+    <View style={[styles.bar, { backgroundColor: c.raised, borderColor: highContrast ? colors.white : palette.signalBlue }]}>
       <Pressable onPress={() => open(pending.order.number)} accessibilityRole="button"
         accessibilityLabel={`${L.verifyBarHint}: ${pending.item.test?.name ?? ''}, ${pending.order.patient?.full_name ?? ''}`}
         style={styles.barMain}>
@@ -161,7 +161,7 @@ export default function LabBoard() {
       </Pressable>
       <Pressable onPress={verifyAndRelease} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy, busy }}
         accessibilityLabel={`${L.verifyRelease}: ${pending.item.test?.name ?? ''}, ${pending.order.patient?.full_name ?? ''}`}
-        style={[styles.cta, { backgroundColor: highContrast ? '#FFFFFF' : palette.glacier, opacity: busy ? 0.6 : 1 }]} >
+        style={[styles.cta, { backgroundColor: highContrast ? colors.white : palette.glacier, opacity: busy ? 0.6 : 1 }]} >
         <T size={16} weight="bold" color={st.onChip}>{L.verifyRelease}</T>
       </Pressable>
     </View>
@@ -178,7 +178,6 @@ export default function LabBoard() {
 
   const tabs: Tab[] = [
     { label: L.railLab, icon: ICON.lab, on: true, go: () => undefined },
-    ...(imaging ? [] : [{ label: t.critical, icon: ICON.bell, on: false, go: () => router.push('/(staff)/lab-critical' as never) }]),
     { label: t.rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
     { label: t.rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
   ];
@@ -188,7 +187,7 @@ export default function LabBoard() {
 
   if (tablet) {
     return (
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? '#FFFFFF' : palette.glacier }}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? colors.white : palette.glacier }}>
         {headerScreen}
         <ConsoleRail items={tabs} label={L.title} />
         <View style={[styles.listCol, { backgroundColor: c.bg }]}>

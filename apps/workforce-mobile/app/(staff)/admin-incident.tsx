@@ -6,7 +6,7 @@
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { AppText } from '../../src/components';
+import { AppText, CriticalAlert } from '../../src/components';
 import { space } from '../../src/theme';
 import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/g7/kit';
 import { idempotencyKey } from '../../src/medicuria/gateway';
@@ -59,11 +59,16 @@ export default function AdminIncident() {
 
   return (
     <KScreen dark label={s.eyebrow}>
-      <LoadView k={k} state={state} loading={s.loading} empty={s.missing} isEmpty={(v) => v === null}>
+      <LoadView k={k} state={state} onRetry={reload} loading={s.loading} empty={s.missing} isEmpty={(v) => v === null}>
         {(inc) => inc && (
           <View style={{ gap: space(3) }}>
             <Heading k={k} eyebrow={`${s.eyebrow} ${inc.number ?? ''} · ${inc.severity} · ${inc.status}`} title={inc.title} />
-            <Row k={k} title={s.impact} lines={[inc.impact, `${s.declared}: ${when(inc.declaredAt)}`, `${s.level}: ${inc.escalationLevel ?? 0}`, inc.ackOverdue ? s.overdue : null]} />
+            {inc.ackOverdue ? (
+              <CriticalAlert headline={s.overdue} detail={`${inc.title} · ${s.declared}: ${when(inc.declaredAt)}`}
+                actionLabel={canManage && inc.status === 'OPEN' ? s.ack : undefined} actionIcon="tick"
+                onAction={canManage && inc.status === 'OPEN' ? () => void run('ack', inc) : undefined} actionDisabled={busy !== null} />
+            ) : null}
+            <Row k={k} title={s.impact} lines={[inc.impact, `${s.declared}: ${when(inc.declaredAt)}`, `${s.level}: ${inc.escalationLevel ?? 0}`]} />
             {canManage && inc.status !== 'RESOLVED' ? (
               <KPanel k={k}>
                 {inc.status === 'OPEN' ? <KButton k={k} label={s.ack} loading={busy === 'ack'} disabled={busy !== null} onPress={() => void run('ack', inc)} height={48} /> : null}
@@ -72,7 +77,7 @@ export default function AdminIncident() {
                   <KButton k={k} kind="ghost" label={s.note} loading={busy === 'note'} disabled={busy !== null || !text.trim()} onPress={() => void run('note', inc)} height={48} />
                   {inc.status === 'ACKNOWLEDGED' ? <KButton k={k} kind="ghost" label={s.mitigating} loading={busy === 'MITIGATING'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('MITIGATING', inc)} height={48} /> : null}
                   {inc.status === 'ACKNOWLEDGED' || inc.status === 'MITIGATING' ? <KButton k={k} kind="ghost" label={s.mitigated} loading={busy === 'MITIGATED'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('MITIGATED', inc)} height={48} /> : null}
-                  {(inc.escalationLevel ?? 0) < 3 ? <KButton k={k} kind="alarm" label={s.escalate} loading={busy === 'escalate'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('escalate', inc)} height={48} /> : null}
+                  {(inc.escalationLevel ?? 0) < 3 ? <KButton k={k} kind="ghost" label={s.escalate} loading={busy === 'escalate'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('escalate', inc)} height={48} /> : null}
                 </View>
               </KPanel>
             ) : null}

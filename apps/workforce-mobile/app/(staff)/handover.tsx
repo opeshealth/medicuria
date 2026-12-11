@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
-import { AppText, Badge, Button, Card, Screen } from '../../src/components';
+import { AppText, Badge, Button, Card, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { Choices } from '../../src/g5/ui';
@@ -14,7 +14,7 @@ import { useWardT, wardError } from '../../src/ward/i18n';
  */
 export default function HandoverScreen() {
   const t = useWardT();
-  const { palette, haptic, speak, language } = useA11y();
+  const { haptic, speak, language } = useA11y();
   const [notes, setNotes] = useState<Handover[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -40,9 +40,9 @@ export default function HandoverScreen() {
       <ScrollView contentContainerStyle={{ gap: space(3), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
         <AppText variant="title" accessibilityRole="header">{t.handover}</AppText>
         {msg ? <AppText accessibilityLiveRegion="polite" weight="semibold">{msg}</AppText> : null}
-        {error ? <><AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText><Button label={t.retry} onPress={load} /></> : null}
-        {!notes && !error ? <AppText>{t.loading}</AppText> : null}
-        {notes?.length === 0 ? <AppText>{t.handoverEmpty}</AppText> : null}
+        {error ? <StateView kind="error" message={error} onRetry={load} retryLabel={t.retry} /> : null}
+        {!notes && !error ? <StateView kind="loading" message={t.loading} /> : null}
+        {notes?.length === 0 ? <StateView kind="empty" message={t.handoverEmpty} /> : null}
         {notes?.map((n) => {
           const open = n.status !== 'ACKNOWLEDGED' && n.status !== 'REJECTED' && n.status !== 'WITHDRAWN';
           return (

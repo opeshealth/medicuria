@@ -1,11 +1,11 @@
 /** Small shared pieces for the IT administrator screens: load state, refusal text, heading, list row. */
 import React, { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText } from '../components';
+import { AppText, StateView } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { errorText } from '../consult/text';
-import { KMessage, usePoll, type Kit } from '../g7/kit';
+import { usePoll, type Kit } from '../g7/kit';
 
 export type Lang = 'en' | 'fr';
 export function useLang(): Lang {
@@ -37,12 +37,12 @@ export function Heading({ k, eyebrow, title }: { k: Kit; eyebrow: string; title:
   );
 }
 
-export function LoadView<T>({ k, state, loading, empty, isEmpty, children }: {
-  k: Kit; state: Load<T>; loading: string; empty?: string; isEmpty?: (v: T) => boolean; children: (v: T) => React.ReactNode;
+export function LoadView<T>({ state, loading, empty, isEmpty, onRetry, children }: {
+  k: Kit; state: Load<T>; loading: string; empty?: string; isEmpty?: (v: T) => boolean; onRetry?: () => void; children: (v: T) => React.ReactNode;
 }) {
-  if (state.kind === 'loading') return <AppText color={k.muted}>{loading}</AppText>;
-  if (state.kind === 'fail') return <KMessage k={k} text={state.message} error />;
-  if (empty && isEmpty?.(state.value)) return <AppText color={k.muted}>{empty}</AppText>;
+  if (state.kind === 'loading') return <StateView kind="loading" message={loading} />;
+  if (state.kind === 'fail') return <StateView kind="error" message={state.message} onRetry={onRetry} />;
+  if (empty && isEmpty?.(state.value)) return <StateView kind="empty" message={empty} />;
   return <>{children(state.value)}</>;
 }
 

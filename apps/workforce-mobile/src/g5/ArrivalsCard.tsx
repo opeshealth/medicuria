@@ -1,10 +1,10 @@
 /** Today's consultation arrivals (gate, triage and self check-in) from GET triage/consultation-arrivals, with "Link record" for unidentified ones. */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { AppText } from '../components';
+import { AppText, ListRow, RowAction, StateView } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
-import { minTarget, space } from '../theme';
+import { space } from '../theme';
 import { getArrivals, refusal, type ArrivalDay } from './triageFlow';
 
 const TX = {
@@ -13,7 +13,7 @@ const TX = {
 } as const;
 
 export function ArrivalsCard() {
-  const { palette, language, highContrast } = useA11y();
+  const { language } = useA11y();
   const x = TX[language] ?? TX.en;
   const [day, setDay] = useState<ArrivalDay | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,33 +24,25 @@ export function ArrivalsCard() {
   useEffect(() => { const h = setInterval(load, 30_000); return () => clearInterval(h); }, [load]);
 
   const open = (day?.arrivals ?? []).filter((a) => a.state !== 'CANCELLED');
-  const line = highContrast ? '#000000' : palette.silverMist;
   return (
-    <View style={{ borderWidth: 1, borderColor: line, borderRadius: 16, backgroundColor: palette.white, padding: space(3), gap: space(2) }}>
+    <View style={{ gap: space(2) }}>
       <AppText variant="headline" accessibilityRole="header">{x.title}{day ? ` · ${open.length}` : ''}</AppText>
-      {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
-      {day && !open.length ? <AppText color={palette.slate}>{x.empty}</AppText> : null}
+      {error ? <StateView kind="error" message={error} onRetry={load} /> : null}
+      {!day && !error ? <StateView kind="loading" /> : null}
+      {day && !open.length ? <StateView kind="empty" message={x.empty} /> : null}
       {open.map((a) => {
         const meta = [x.channel[a.channel] ?? a.channel, language === 'fr' ? a.pointNameFr : a.pointNameEn, a.queueState ?? a.state].filter(Boolean).join(' · ');
         return (
-          <View key={a.arrivalId} style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), borderTopWidth: 1, borderTopColor: line, paddingTop: space(2) }}
-            accessible={!(day?.canIdentify && !a.identified)} accessibilityLabel={`${a.queueNumber}, ${a.declaredName ?? x.unnamed}, ${meta}`}>
-            <AppText weight="bold" style={{ minWidth: 40 }}>{a.queueNumber}</AppText>
-            <View style={{ flex: 1 }}>
-              <AppText weight="semibold">{a.declaredName ?? x.unnamed}</AppText>
-              <AppText variant="caption" color={palette.slate}>{meta}</AppText>
-            </View>
-            {day?.canIdentify && !a.identified ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={`${x.link}: ${a.queueNumber}`}
-                onPress={() => router.push({ pathname: '/(staff)/walk-in', params: { arrivalId: a.arrivalId, revision: String(a.revision), number: String(a.queueNumber) } } as never)}
-                style={{ minHeight: minTarget, justifyContent: 'center', paddingHorizontal: space(3), borderRadius: 10, borderWidth: 1.5, borderColor: palette.techBlue }}>
-                <AppText weight="semibold" color={palette.techBlue}>{x.link}</AppText>
-              </Pressable>
-            ) : null}
-          </View>
+          <ListRow key={a.arrivalId} title={a.declaredName ?? x.unnamed} subtitle={meta}
+            accessibilityLabel={`${a.queueNumber}, ${a.declaredName ?? x.unnamed}, ${meta}`}
+            leading={<AppText weight="bold" style={{ minWidth: 40, fontVariant: ['tabular-nums'] }}>{a.queueNumber}</AppText>}
+            actions={day?.canIdentify && !a.identified ? (
+              <RowAction label={x.link} icon="plus" accessibilityLabel={`${x.link}: ${a.queueNumber}`}
+                onPress={() => router.push({ pathname: '/(staff)/walk-in', params: { arrivalId: a.arrivalId, revision: String(a.revision), number: String(a.queueNumber) } } as never)} />
+            ) : undefined} />
         );
       })}
-      {day?.truncated ? <AppText variant="caption" color={palette.slate}>{x.more}</AppText> : null}
+      {day?.truncated ? <AppText variant="caption">{x.more}</AppText> : null}
     </View>
   );
 }

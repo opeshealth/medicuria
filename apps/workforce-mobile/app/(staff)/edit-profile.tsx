@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AppText, Button, Icon, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { useT } from '../../src/i18n/g9';
 import { ErrorCard, errMsg } from '../../src/g4/ui';
 import { PatientField } from '../../src/patient/form';
@@ -16,7 +16,7 @@ function Chips({ label, value, options, words, onPick }: { label: string; value:
   const { palette, highContrast, haptic } = useA11y();
   return (
     <View style={{ gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <AppText variant="secondary" weight="semibold" color={highContrast ? '#000' : palette.clinicalNavy}>{label}</AppText>
+      <AppText variant="secondary" weight="semibold" color={highContrast ? colors.ink : palette.clinicalNavy}>{label}</AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
         {options.map((o) => {
           const on = value === o;
@@ -25,9 +25,9 @@ function Chips({ label, value, options, words, onPick }: { label: string; value:
               onPress={() => { haptic('tap'); onPick(on ? null : o); }}
               style={{ minHeight: minTarget, justifyContent: 'center', paddingHorizontal: space(3), borderRadius: 22,
                 borderWidth: on || highContrast ? 2 : 1,
-                borderColor: highContrast ? '#000' : on ? palette.techBlue : palette.silverMist,
+                borderColor: highContrast ? colors.ink : on ? palette.techBlue : palette.silverMist,
                 backgroundColor: on && !highContrast ? palette.techBlue : palette.white }}>
-              <AppText weight={on ? 'bold' : 'regular'} color={highContrast ? '#000' : on ? '#FFF' : palette.clinicalNavy}>{words[o] ?? o}</AppText>
+              <AppText weight={on ? 'bold' : 'regular'} color={highContrast ? colors.ink : on ? colors.white : palette.clinicalNavy}>{words[o] ?? o}</AppText>
             </Pressable>
           );
         })}
@@ -57,7 +57,7 @@ function CameraSheet({ onClose, onShot, labels }: { onClose: () => void; onShot:
   if (!permission?.granted) {
     return (
       <Modal visible animationType="fade" onRequestClose={onClose}>
-        <View style={{ flex: 1, backgroundColor: '#051F33', alignItems: 'center', justifyContent: 'center', gap: space(3), padding: space(6) }}>
+        <View style={{ flex: 1, backgroundColor: colors.nightNavy, alignItems: 'center', justifyContent: 'center', gap: space(3), padding: space(6) }}>
           <Icon name="camera" size={36} color="#C3D2E0" />
           <AppText variant="title" color="#F3F7F9" accessibilityRole="header" center>{labels.title}</AppText>
           <AppText color="#B9C0C9" center>{labels.why}</AppText>
@@ -69,13 +69,13 @@ function CameraSheet({ onClose, onShot, labels }: { onClose: () => void; onShot:
   }
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: '#051F33' }}>
+      <View style={{ flex: 1, backgroundColor: colors.nightNavy }}>
         <CameraView ref={ref} style={{ flex: 1 }} facing="front" pictureSize="640x480" accessibilityLabel={labels.title} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space(6), paddingVertical: space(5), paddingBottom: space(9) }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={labels.close} onPress={onClose} hitSlop={6} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#104766', alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={labels.close} onPress={onClose} hitSlop={6} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.imperial, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="close" size={22} color="#F3F7F9" />
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={labels.action} accessibilityState={{ busy }} onPress={shot} disabled={busy} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#FFFFFF', borderWidth: 5, borderColor: '#12A594', alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }} />
+          <Pressable accessibilityRole="button" accessibilityLabel={labels.action} accessibilityState={{ busy }} onPress={shot} disabled={busy} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: colors.white, borderWidth: 5, borderColor: colors.cyan, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }} />
           <View style={{ width: 52 }} />
         </View>
       </View>
@@ -148,7 +148,7 @@ export default function StaffEditProfile() {
   return (
     <Screen accessibilityLabel={t.profile}>
       <View style={{ width: '100%', maxWidth: wide ? 560 : undefined, alignSelf: 'center', gap: 14, flexGrow: 1, paddingTop: space(2) }}>
-        <AppText variant="title" style={{ fontSize: 28 * textScale }} accessibilityRole="header">{t.profile}</AppText>
+        <AppText variant="title" style={{ fontSize: typeScale.title * textScale }} accessibilityRole="header">{t.profile}</AppText>
         <View style={{ gap: 14, paddingTop: space(1) }}>
           <PatientField label={t.fullName} value={name} onChangeText={setName} autoComplete="name" />
           <PatientField label={t.phoneNumber} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
@@ -163,13 +163,13 @@ export default function StaffEditProfile() {
           <View style={{ gap: 8 }}>
             <AppText variant="secondary" color={palette.slate}>{t.optionalPhoto}</AppText>
             <Pressable accessibilityRole="button" accessibilityLabel={photo ? t.changePhoto : t.addPhoto} onPress={() => setCamera(true)}
-              style={{ minHeight: minTarget, flexDirection: 'row', alignItems: 'center', gap: space(3), borderWidth: 1.5, borderStyle: 'dashed', borderColor: highContrast ? '#000' : palette.steelGrey, borderRadius: 18, padding: space(3), backgroundColor: palette.white }}>
-              {photo ? <Image source={{ uri: photo }} style={{ width: 56, height: 56, borderRadius: 14 }} accessibilityIgnoresInvertColors /> : <Icon name="camera" size={26} color={highContrast ? '#000' : palette.techBlue} />}
-              <AppText weight="semibold" color={highContrast ? '#000' : palette.clinicalNavy}>{photo ? t.changePhoto : t.addPhoto}</AppText>
+              style={{ minHeight: minTarget, flexDirection: 'row', alignItems: 'center', gap: space(3), borderWidth: 1.5, borderStyle: 'dashed', borderColor: highContrast ? colors.ink : palette.steelGrey, borderRadius: 18, padding: space(3), backgroundColor: palette.white }}>
+              {photo ? <Image source={{ uri: photo }} style={{ width: 56, height: 56, borderRadius: 14 }} accessibilityIgnoresInvertColors /> : <Icon name="camera" size={26} color={highContrast ? colors.ink : palette.techBlue} />}
+              <AppText weight="semibold" color={highContrast ? colors.ink : palette.clinicalNavy}>{photo ? t.changePhoto : t.addPhoto}</AppText>
               <View style={{ flex: 1 }} />
               {photo && (
-                <Pressable accessibilityRole="button" accessibilityLabel={t.removePhoto} onPress={() => setPhoto(null)} hitSlop={6} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: highContrast ? '#000' : palette.silverMist }}>
-                  <Icon name="close" size={18} color={highContrast ? '#000' : palette.danger} />
+                <Pressable accessibilityRole="button" accessibilityLabel={t.removePhoto} onPress={() => setPhoto(null)} hitSlop={6} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: highContrast ? colors.ink : palette.silverMist }}>
+                  <Icon name="close" size={18} color={highContrast ? colors.ink : palette.danger} />
                 </Pressable>
               )}
             </Pressable>

@@ -90,7 +90,7 @@ export function SpecimenPanel({ orderId }: { orderId: string }) {
       {order.specimens.map((s) => (
         <Card key={s.specimenId} style={{ gap: space(2) }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2), alignItems: 'center' }}>
-            <AppText weight="bold" mono>{s.accessionNo}</AppText>
+            <AppText weight="bold" style={{ fontVariant: ['tabular-nums'] }}>{s.accessionNo}</AppText>
             <Badge label={t.st[s.status] ?? s.status} tone={s.status === 'REJECTED' ? 'danger' : s.status === 'RECEIVED' ? 'success' : 'warning'} />
           </View>
           <AppText variant="caption">{[s.specimenTypeCode, s.containerCode ? `${t.container} ${s.containerCode}` : null, s.collectedByName].filter(Boolean).join(' · ')}</AppText>

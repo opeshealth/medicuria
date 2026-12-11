@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { AppText, Button, Screen, Watermark } from '../../src/components';
+import { AppText, Button, Screen, StateView, Watermark } from '../../src/components';
 import { useA11y, HapticKind } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { getAlerts, markRead, StaffAlert } from '../../src/g9/api';
 import { useT, G9Strings } from '../../src/i18n/g9';
 import { router } from 'expo-router';
@@ -90,21 +90,22 @@ export default function StaffAlerts() {
     <Screen night style={{ paddingHorizontal: space(4), gap: space(2) }}>
       <Watermark offset={0.1} />
       <View style={styles.head}>
-        <AppText accessibilityRole="header" color={c.text} weight="bold" style={{ fontSize: 30 * textScale, lineHeight: 36 * textScale }}>{t.alerts}</AppText>
+        <AppText accessibilityRole="header" color={c.text} weight="bold" style={{ fontSize: typeScale.display * textScale, lineHeight: 36 * textScale }}>{t.alerts}</AppText>
         <Pressable
           accessibilityRole="switch"
           accessibilityLabel={readAloud ? t.soundOn : t.soundOff}
           accessibilityState={{ checked: readAloud }}
           onPress={() => set({ readAloud: !readAloud })}
-          style={[styles.sound, { backgroundColor: readAloud ? (c.highContrast ? '#FFFFFF' : palette.techBlue) : 'transparent', borderColor: c.highContrast ? '#FFFFFF' : palette.techBlue }]}
+          style={[styles.sound, { backgroundColor: readAloud ? (c.highContrast ? colors.white : palette.techBlue) : 'transparent', borderColor: c.highContrast ? colors.white : palette.techBlue }]}
         >
-          <StrokeIcon d={readAloud ? G9_ICONS.speaker : G9_ICONS.mute} size={26} color={readAloud && c.highContrast ? '#000000' : c.text} />
+          <StrokeIcon d={readAloud ? G9_ICONS.speaker : G9_ICONS.mute} size={26} color={readAloud && c.highContrast ? colors.ink : c.text} />
         </Pressable>
       </View>
-      {error ? <AppText accessibilityRole="alert" color={st.danger}>{error}</AppText> : null}
+      {error ? <StateView kind="error" message={error} onRetry={() => void load()} /> : null}
       {unread > 0 ? <Button label={`${t.markAll} (${unread})`} variant="ghost" onPress={() => mark()} /> : null}
       <View accessibilityRole="list" style={tablet ? styles.grid : { gap: space(2) }}>
-        {alerts && alerts.length === 0 ? <AppText color={c.body}>{t.noAlerts}</AppText> : null}
+        {!alerts && !error ? <StateView kind="loading" /> : null}
+        {alerts && alerts.length === 0 ? <StateView kind="empty" message={t.noAlerts} /> : null}
         {alerts?.map((a) => {
           const red = urgent(a);
           const title = a.title ?? kindWord(t, a.kind);
@@ -117,7 +118,7 @@ export default function StaffAlerts() {
               accessibilityLabel={[status, kindWord(t, a.kind), title, a.body, prio, when(t, a.created_at)].filter(Boolean).join('. ')}
               accessibilityHint={t.openAlert ?? undefined}
               onPress={() => { if (!a.read_at) void mark([a.id]); router.push(`/(staff)/alerts/${a.id}` as never); }}
-              style={[styles.card, tablet && styles.half, { backgroundColor: c.card, borderColor: red ? palette.danger : c.highContrast ? '#FFFFFF' : palette.imperial, borderWidth: red ? 2 : 1 }]}
+              style={[styles.card, tablet && styles.half, { backgroundColor: c.card, borderColor: red ? palette.danger : c.highContrast ? colors.white : palette.imperial, borderWidth: red ? 2 : 1 }]}
             >
               <View style={styles.tile}>
                 <StrokeIcon d={red ? G9_ICONS.pulse : kindIcon(a.kind)} size={25} color={c.text} />

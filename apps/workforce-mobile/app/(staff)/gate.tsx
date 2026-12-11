@@ -1,12 +1,11 @@
 /** GatePhone design: night console, QR scan frame, light result card, "New visitor" / "Record entry" bar. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { radius, space } from '../../src/theme';
+import { radius, space, colors, type as typeScale } from '../../src/theme';
 import { useSession } from '../../src/shell/session';
 import { checkIn, checkOut, findPass, onSite, VisitorPass } from '../../src/g7/api';
 import { useAnnounce } from '../../src/g7/ui';
@@ -16,7 +15,6 @@ import { useT } from '../../src/i18n/g7';
 export default function Gate() {
   const t = useT();
   const c = t.k7;
-  const router = useRouter();
   const session = useSession();
   const { haptic } = useA11y();
   const k = useKit(true);
@@ -85,7 +83,7 @@ export default function Gate() {
 
   const eyebrow = [c.mainGate, session.name, inside !== null ? `${inside} ${c.insideNow}` : null].filter(Boolean).join(' · ');
   const bad = toneColors(k, 'danger');
-  const frameColor = k.hc ? '#000000' : k.p.silverMist;
+  const frameColor = k.hc ? colors.ink : k.p.silverMist;
 
   const sub = !pass ? '' : pass.status === 'checked_in' && pass.checked_in_at ? `${c.alreadyInside} ${hhmm(pass.checked_in_at)}` : pass.expires_at ? `${c.visitingUntil} ${hhmm(pass.expires_at)}` : result?.text ?? '';
 
@@ -94,7 +92,7 @@ export default function Gate() {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space(3) }}>
         <View style={{ flexShrink: 1 }}>
           <AppText variant="secondary" weight="semibold" color={k.accent}>{eyebrow}</AppText>
-          <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: 28, marginTop: space(1) }}>{c.visitorCheck}</AppText>
+          <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: typeScale.title, marginTop: space(1) }}>{c.visitorCheck}</AppText>
         </View>
         <Seal />
       </View>
@@ -119,7 +117,7 @@ export default function Gate() {
         </View>
       ) : (
         <Pressable accessibilityRole="button" accessibilityLabel={t.scan} accessibilityHint={c.tapToScan} onPress={startScan}
-          style={{ height: 270, borderRadius: 26, backgroundColor: k.panel, borderWidth: k.hc ? 2 : 0, borderColor: '#000000', alignItems: 'center', justifyContent: 'center' }}>
+          style={{ height: 270, borderRadius: 26, backgroundColor: k.panel, borderWidth: k.hc ? 2 : 0, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={200} height={200} viewBox="0 0 200 200" fill="none" stroke={frameColor} strokeWidth={5} strokeLinecap="round">
             <Path d={KI.frame} />
             <Path d="M24 100h152" strokeWidth={2} />
@@ -134,32 +132,33 @@ export default function Gate() {
       </View>
 
       {result && (
-        <View accessibilityLiveRegion="assertive" style={{ backgroundColor: k.hc ? '#FFFFFF' : k.p.glacier, borderRadius: radius.hero, borderWidth: k.hc ? 3 : result.valid ? 0 : 2, borderColor: k.hc ? '#000000' : bad.fg, padding: space(4.5), gap: space(3) }}>
+        <View accessibilityLiveRegion="assertive" style={{ backgroundColor: k.hc ? colors.white : k.p.glacier, borderRadius: radius.hero, borderWidth: k.hc ? 3 : result.valid ? 0 : 2, borderColor: k.hc ? colors.ink : bad.fg, padding: space(4.5), gap: space(3) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
-            <KIcon d={result.valid ? KI.check : KI.cross} size={28} sw={2.2} color={k.hc ? '#000000' : result.valid ? k.p.nightNavy : bad.fg} />
+            <KIcon d={result.valid ? KI.check : KI.cross} size={28} sw={2.2} color={k.hc ? colors.ink : result.valid ? k.p.nightNavy : bad.fg} />
             <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="headline" weight="bold" color={k.hc ? '#000000' : result.valid ? k.p.nightNavy : bad.fg} style={{ fontSize: 18 }}>{result.valid ? c.passValid : c.passInvalid}</AppText>
-              <AppText variant="secondary" color={k.hc ? '#000000' : k.p.slate}>{result.valid ? sub : result.text}</AppText>
+              <AppText variant="headline" weight="bold" color={k.hc ? colors.ink : result.valid ? k.p.nightNavy : bad.fg} style={{ fontSize: typeScale.headline }}>{result.valid ? c.passValid : c.passInvalid}</AppText>
+              <AppText variant="secondary" color={k.hc ? colors.ink : k.p.slate}>{result.valid ? sub : result.text}</AppText>
             </View>
           </View>
           {pass && (
             <>
-              <View style={{ height: 1, backgroundColor: k.hc ? '#000000' : k.p.silverMist }} />
+              <View style={{ height: 1, backgroundColor: k.hc ? colors.ink : k.p.silverMist }} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space(2.5) }}>
                 <Cell k={k} label={c.visitorLabel} value={pass.visitor?.full_name ?? '-'} />
                 <Cell k={k} label={c.visitingLabel} value={pass.patient?.full_name ?? pass.host_name ?? '-'} />
                 <Cell k={k} label={c.wardBed} value={pass.ward ?? '-'} />
                 <Cell k={k} label={pass.relationship ? t.relationship : c.passLabel} value={pass.relationship ?? pass.pass_code} />
               </View>
-              {pass.overstayed && <AppText weight="bold" color={k.hc ? '#000000' : k.p.warning}>{t.overstay}</AppText>}
+              {pass.overstayed && <AppText weight="bold" color={k.hc ? colors.ink : k.p.warning}>{t.overstay}</AppText>}
             </>
           )}
         </View>
       )}
 
       <View style={{ flexDirection: 'row', gap: space(2.5), marginTop: 'auto', paddingTop: space(2) }}>
-        <KButton k={k} kind="ghost" label={pass || result ? c.newVisitor : t.viewVisitors} style={{ flex: 1, paddingHorizontal: space(2) }} height={56}
-          onPress={pass || result ? reset : () => router.push('/(staff)/visitors' as never)} />
+        {pass || result ? (
+          <KButton k={k} kind="ghost" label={c.newVisitor} style={{ flex: 1, paddingHorizontal: space(2) }} height={56} onPress={reset} />
+        ) : null}
         {pass?.status === 'checked_in' ? (
           <KButton k={k} label={t.recordExit} style={{ flex: 1, paddingHorizontal: space(2) }} height={56} onPress={() => act('out')} loading={busy} disabled={busy} />
         ) : (
@@ -167,7 +166,6 @@ export default function Gate() {
             disabled={busy || !(result?.valid && pass?.status === 'registered')} />
         )}
       </View>
-      {(pass || result) && <KButton k={k} kind="dashed" label={t.viewVisitors} height={48} onPress={() => router.push('/(staff)/visitors' as never)} />}
     </KScreen>
   );
 }
@@ -175,8 +173,8 @@ export default function Gate() {
 function Cell({ k, label, value }: { k: ReturnType<typeof useKit>; label: string; value: string }) {
   return (
     <View accessible accessibilityLabel={`${label}: ${value}`} style={{ width: '50%', paddingRight: space(2) }}>
-      <AppText variant="caption" weight="regular" color={k.hc ? '#000000' : k.p.slate}>{label}</AppText>
-      <AppText weight="semibold" color={k.hc ? '#000000' : k.p.nightNavy} style={{ fontSize: 15 }}>{value}</AppText>
+      <AppText variant="caption" weight="regular" color={k.hc ? colors.ink : k.p.slate}>{label}</AppText>
+      <AppText weight="semibold" color={k.hc ? colors.ink : k.p.nightNavy} style={{ fontSize: typeScale.body }}>{value}</AppText>
     </View>
   );
 }

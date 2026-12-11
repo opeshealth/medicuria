@@ -5,7 +5,6 @@ import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
 import { P, useCan } from '../medicuria/permissions';
 import { allergies, allergyName, type AllergySummary } from '../consult/orders';
-import { mono } from '../g6/ui';
 import * as rx from './api';
 import { pharmacyError, usePharmacyText } from './text';
 
@@ -136,7 +135,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
       {notSet.length ? <AppText accessibilityRole="alert" color={palette.danger}>{t.notSetUp} {notSet.join(', ')}</AppText> : null}
       {list.map((d) => (
         <AppText key={d.dispenseId} variant="secondary">
-          {(t as Record<string, string>)[d.status] ?? d.status} · {n(d.quantity)} {d.unit} · {t.batch} <AppText variant="secondary" style={{ fontFamily: mono }}>{d.batchNo}</AppText> ({t.expires} {d.expiryDate}) · {d.locationCode}
+          {(t as Record<string, string>)[d.status] ?? d.status} · {n(d.quantity)} {d.unit} · {t.batch} <AppText variant="secondary" style={{ fontVariant: ['tabular-nums'] }}>{d.batchNo}</AppText> ({t.expires} {d.expiryDate}) · {d.locationCode}
         </AppText>
       ))}
       {!list.length ? <AppText variant="secondary">{t.noDispense}</AppText> : null}

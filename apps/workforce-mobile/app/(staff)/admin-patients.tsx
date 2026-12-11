@@ -5,7 +5,7 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { space } from '../../src/theme';
+import { space, colors, type as typeScale } from '../../src/theme';
 import { KButton, KField, KMessage, KScreen, useKit } from '../../src/g7/kit';
 import { ApiError } from '../../src/api/client';
 import { mergePatients, previewMerge, searchPatientsByPhone, type MergePreview, type PatientRow } from '../../src/g8/adminApi';
@@ -71,12 +71,12 @@ export default function AdminPatients() {
     } catch (e) { setError(e instanceof ApiError ? e.message : s.error); } finally { setBusy(false); }
   }
 
-  const line = k.hc ? '#000000' : k.p.imperial;
+  const line = k.hc ? colors.ink : k.p.imperial;
 
   return (
     <KScreen dark label={s.title}>
-      <AppText variant="caption" weight="semibold" color={k.accent} style={{ fontSize: 13 }}>{s.eyebrow}</AppText>
-      <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: 26 }}>{s.title}</AppText>
+      <AppText variant="caption" weight="semibold" color={k.accent} style={{ fontSize: typeScale.caption }}>{s.eyebrow}</AppText>
+      <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: typeScale.title }}>{s.title}</AppText>
       <KMessage k={k} text={s.hint} />
 
       <KField k={k} label={s.search} value={phone} onChangeText={(v) => setPhone(v.replace(/[^\d+]/g, ''))} />
@@ -89,20 +89,20 @@ export default function AdminPatients() {
       {rows && rows.length === 2 && !preview ? <AppText color={k.muted}>{s.two}</AppText> : null}
 
       {(rows ?? []).length > 0 ? (
-        <View style={{ backgroundColor: k.hc ? '#FFFFFF' : k.p.clinicalNavy, borderRadius: 20, overflow: 'hidden', borderWidth: k.hc ? 2 : 0, borderColor: '#000000' }}>
+        <View style={{ backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderRadius: 20, overflow: 'hidden', borderWidth: k.hc ? 2 : 0, borderColor: colors.ink }}>
           {rows!.map((row, i) => (
             <Pressable key={row.id} accessibilityRole="radio" accessibilityState={{ selected: keeperId === row.id }}
               accessibilityLabel={`${row.full_name}, ${row.medical_id}`} disabled={busy} onPress={() => pickKeeper(row)}
               style={({ pressed }) => [{ paddingVertical: 12, paddingHorizontal: 18, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: line, opacity: pressed || busy ? 0.7 : 1 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: k.hc ? '#000000' : k.p.techBlue, alignItems: 'center', justifyContent: 'center' }}>
-                  <AppText variant="caption" weight="bold" color={k.hc ? '#FFFFFF' : k.p.glacier}>{row.full_name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</AppText>
+                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: k.hc ? colors.ink : k.p.techBlue, alignItems: 'center', justifyContent: 'center' }}>
+                  <AppText variant="caption" weight="bold" color={k.hc ? colors.white : k.p.glacier}>{row.full_name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</AppText>
                 </View>
                 <View style={{ flex: 1, flexShrink: 1 }}>
-                  <AppText weight="semibold" color={k.text} numberOfLines={1} style={{ fontSize: 15 }}>{row.full_name}</AppText>
+                  <AppText weight="semibold" color={k.text} numberOfLines={1} style={{ fontSize: typeScale.body }}>{row.full_name}</AppText>
                   <AppText variant="caption" color={k.soft}>{row.medical_id} · {row.phone ?? ''}{row.external_health_id ? ` · ${row.external_health_id}` : ''}</AppText>
                 </View>
-                {keeperId === row.id ? <AppText variant="caption" weight="bold" color={k.hc ? '#000000' : k.p.iceCyan}>✓ {s.keep}</AppText> : null}
+                {keeperId === row.id ? <AppText variant="caption" weight="bold" color={k.hc ? colors.ink : k.p.iceCyan}>✓ {s.keep}</AppText> : null}
               </View>
             </Pressable>
           ))}
@@ -110,7 +110,7 @@ export default function AdminPatients() {
       ) : null}
 
       {preview ? (
-        <View style={{ backgroundColor: k.hc ? '#FFFFFF' : k.p.clinicalNavy, borderRadius: 20, borderWidth: k.hc ? 2 : 1.5, borderColor: k.hc ? '#000000' : k.p.slate, padding: 16, gap: space(2) }}>
+        <View style={{ backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderRadius: 20, borderWidth: k.hc ? 2 : 1.5, borderColor: k.hc ? colors.ink : k.p.slate, padding: 16, gap: space(2) }}>
           <AppText variant="headline" accessibilityRole="header" color={k.text}>{s.preview}</AppText>
           <AppText variant="secondary" color={k.soft}>{s.moves}</AppText>
           <View style={{ gap: 4 }}>

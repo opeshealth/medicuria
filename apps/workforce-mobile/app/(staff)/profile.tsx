@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { AppText, Screen, Watermark } from '../../src/components';
 import { getVersionLabel } from '../../src/release';
 import { TextSize, useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { getMe, getSecurity, getStaffProfile, Me, Security } from '../../src/g9/api';
 import { getMyAttendance, type AttendanceToday } from '../../src/g8/adminApi';
 import { setLockMinutes as shellSetLockMinutes, signOut as shellSignOut } from '../../src/shell';
@@ -42,10 +42,6 @@ export default function StaffProfile() {
     getMyAttendance().then(setAttendance).catch(() => setAttendance(null));
   }, []);
 
-  /** Medicuria records attendance at the gate: the row opens the gate attendance scan (poster or badge), which writes through HR. */
-  function toggleClock() {
-    router.push('/(staff)/gate-attendance' as never);
-  }
 
   function announce(msg: string) { AccessibilityInfo.announceForAccessibility(`${t.saved}: ${msg}`); }
 
@@ -79,8 +75,6 @@ export default function StaffProfile() {
           : attendance.checked_in && !attendance.checked_out_at
             ? (attendance.checked_in_at ? `${t.clockInOut.since} ${new Date(attendance.checked_in_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : t.clockInOut.on)
             : t.clockInOut.off,
-        hint: t.clockInOut.hint,
-        onPress: toggleClock,
       }],
     },
     {
@@ -146,7 +140,7 @@ export default function StaffProfile() {
   const section = (g: { title: string; rows: Row[] }) => g.rows.length ? (
     <View key={g.title} style={{ gap: 6 }}>
       <AppText variant="caption" weight="bold" accessibilityRole="header" color={c.muted} style={styles.label}>{g.title}</AppText>
-      <View style={[styles.group, { backgroundColor: c.card, borderWidth: c.highContrast ? 1 : 0, borderColor: '#FFFFFF' }]}>{g.rows.map(row)}</View>
+      <View style={[styles.group, { backgroundColor: c.card, borderWidth: c.highContrast ? 1 : 0, borderColor: colors.white }]}>{g.rows.map(row)}</View>
     </View>
   ) : null;
 
@@ -154,12 +148,12 @@ export default function StaffProfile() {
     <Screen night style={{ paddingHorizontal: space(4), gap: 14 }}>
       <Watermark />
       <View style={styles.head}>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.avatar, { backgroundColor: c.highContrast ? '#FFFFFF' : a.palette.techBlue, overflow: 'hidden' }]}>
-          {photo ? <Image source={{ uri: photo }} style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : <AppText weight="bold" color={c.highContrast ? '#000000' : a.palette.glacier} style={{ fontSize: 22 * a.textScale }}>{initials(me?.name) || '·'}</AppText>}
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.avatar, { backgroundColor: c.highContrast ? colors.white : a.palette.techBlue, overflow: 'hidden' }]}>
+          {photo ? <Image source={{ uri: photo }} style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : <AppText weight="bold" color={c.highContrast ? colors.ink : a.palette.glacier} style={{ fontSize: typeScale.title * a.textScale }}>{initials(me?.name) || '·'}</AppText>}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <AppText accessibilityRole="header" weight="bold" color={c.text} style={{ fontSize: 22 * a.textScale }}>{me?.name ?? t.profile}</AppText>
-          {me ? <AppText color={c.muted} style={{ fontSize: 15 * a.textScale }}>{[me.role, me.email].filter(Boolean).join(' · ')}</AppText> : null}
+          <AppText accessibilityRole="header" weight="bold" color={c.text} style={{ fontSize: typeScale.title * a.textScale }}>{me?.name ?? t.profile}</AppText>
+          {me ? <AppText color={c.muted} style={{ fontSize: typeScale.body * a.textScale }}>{[me.role, me.email].filter(Boolean).join(' · ')}</AppText> : null}
         </View>
       </View>
       <View style={tablet ? styles.split : { gap: 14 }}>
@@ -173,7 +167,7 @@ export default function StaffProfile() {
         accessibilityState={{ disabled: busy, busy }}
         disabled={busy}
         onPress={signOut}
-        style={({ pressed }) => [styles.signOut, { borderColor: c.highContrast ? '#FFFFFF' : c.imperial, backgroundColor: pressed ? c.imperial : 'transparent', opacity: busy ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.signOut, { borderColor: c.highContrast ? colors.white : c.imperial, backgroundColor: pressed ? c.imperial : 'transparent', opacity: busy ? 0.6 : 1 }]}
       >
         <AppText weight="semibold" color={c.text}>{t.signOutDevice}</AppText>
       </Pressable>

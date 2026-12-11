@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TextProps, TextStyle } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';
-import { fonts, lineHeight, monoFont, type as typeScale } from '../theme';
+import { fonts, lineHeight, type as typeScale } from '../theme';
 
 export type TextVariant = keyof typeof typeScale;
 
@@ -12,8 +12,6 @@ export type AppTextProps = TextProps & {
   /** Use on navy backgrounds. */
   inverse?: boolean;
   center?: boolean;
-  /** Monospace (door and ticket codes like A102). */
-  mono?: boolean;
 };
 
 const defaultWeight: Record<TextVariant, keyof typeof fonts> = {
@@ -26,12 +24,10 @@ const defaultWeight: Record<TextVariant, keyof typeof fonts> = {
   caption: 'semibold',
 };
 
-const monoWeight: Record<keyof typeof fonts, TextStyle['fontWeight']> = { regular: '400', medium: '500', semibold: '600', bold: '700' };
-
-export function AppText({ variant = 'body', weight, color, inverse, center, mono, style, ...rest }: AppTextProps) {
+export function AppText({ variant = 'body', weight, color, inverse, center, style, ...rest }: AppTextProps) {
   const { textScale, palette } = useA11y();
   const size = typeScale[variant] * textScale;
-  const w = weight ?? (mono ? 'semibold' : defaultWeight[variant]);
+  const w = weight ?? defaultWeight[variant];
   const isHeading = variant === 'display' || variant === 'title' || variant === 'headline';
   const flat = StyleSheet.flatten(style) as TextStyle | undefined;
   // Keep the spec's line-height ratio when a caller overrides only fontSize.
@@ -40,8 +36,7 @@ export function AppText({ variant = 'body', weight, color, inverse, center, mono
       ? Math.round(flat.fontSize * (lineHeight[variant] / typeScale[variant]))
       : Math.round(lineHeight[variant] * textScale);
   const base: TextStyle = {
-    fontFamily: mono ? monoFont : fonts[w],
-    fontWeight: mono ? monoWeight[w] : undefined,
+    fontFamily: fonts[w],
     fontSize: size,
     lineHeight: lh,
     letterSpacing: variant === 'display' || variant === 'title' ? -0.3 : undefined,

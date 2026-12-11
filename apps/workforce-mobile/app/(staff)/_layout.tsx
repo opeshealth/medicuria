@@ -2,6 +2,7 @@ import React from 'react';
 
 import { Stack } from 'expo-router';
 import { Watermark } from '../../src/components';
+import { fonts, type } from '../../src/theme';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { IdleLock, StaffMenuButton, useSession } from '../../src/shell';
 import SyncBanner from '../../src/offline/SyncBanner';
@@ -98,10 +99,11 @@ export default function StaffLayout() {
             // their own Stack.Screen used the light default, making the header buttons invisible).
             headerStyle: { backgroundColor: midnight ? palette.nightNavy : palette.glacier },
             headerShadowVisible: false,
-            headerTitleStyle: { fontSize: 20 },
+            headerTitleStyle: { fontSize: type.headline, fontFamily: fonts.semibold },
             headerTintColor: midnight ? palette.glacier : palette.techBlue,
             contentStyle: { backgroundColor: 'transparent' },
-            title: resolvedTitle ? resolvedTitle[fr ? 1 : 0] : route.name,
+            // No raw route-name fallback: an unlisted screen gets a blank title.
+            title: resolvedTitle ? resolvedTitle[fr ? 1 : 0] : '',
             headerRight: route.name === 'sign-in' ? undefined : () => <StaffMenuButton />,
           };
         }}

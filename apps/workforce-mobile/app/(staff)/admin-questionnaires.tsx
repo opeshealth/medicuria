@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget } from '../../src/theme';
+import { minTarget, colors, type as typeScale } from '../../src/theme';
 import { KMessage, KScreen, useKit, usePoll } from '../../src/g7/kit';
 import { getQuestionnaires, updateQuestionnaire, type Questionnaire } from '../../src/g8/adminApi';
 
@@ -141,7 +141,7 @@ export default function AdminQuestionnaires() {
     setQuestions(next);
   };
 
-  const inputStyle = { backgroundColor: k.hc ? '#FFFFFF' : k.p.clinicalNavy, color: k.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, borderWidth: k.hc ? 2 : 1, borderColor: k.hc ? '#000000' : k.p.imperial, marginBottom: 10 };
+  const inputStyle = { backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, color: k.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, borderWidth: k.hc ? 2 : 1, borderColor: k.hc ? colors.ink : k.p.imperial, marginBottom: 10 };
 
   // Options text helpers for the draft editor.
   const optionsToText = (opts?: Record<string, string>) => opts ? Object.entries(opts).map(([v, l]) => `${v}=${l}`).join('\n') : '';
@@ -157,36 +157,36 @@ export default function AdminQuestionnaires() {
 
   return (
     <KScreen dark label={s.title}>
-      <AppText variant="caption" weight="semibold" color={k.accent} style={{ fontSize: 13 }}>{s.eyebrow}</AppText>
-      <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: 26, marginBottom: 12 }}>{s.title}</AppText>
+      <AppText variant="caption" weight="semibold" color={k.accent} style={{ fontSize: typeScale.caption }}>{s.eyebrow}</AppText>
+      <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: typeScale.title, marginBottom: 12 }}>{s.title}</AppText>
       {error ? <KMessage k={k} text={s.error} error /> : null}
       {!items && !error ? <AppText color={k.muted}>{s.loading}</AppText> : null}
       {items && items.length === 0 ? <AppText color={k.muted}>{s.empty}</AppText> : null}
       {items?.map((q) => (
         <Pressable key={String(q.id)} onPress={() => open(q)}
-          style={{ backgroundColor: k.hc ? '#FFFFFF' : k.p.clinicalNavy, borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: selected?.id === q.id ? 2 : 0, borderColor: k.accent }}>
-          <AppText weight="semibold" color={k.text} style={{ fontSize: 15 }}>{q.title}</AppText>
-          <AppText variant="caption" color={k.muted} style={{ fontSize: 13 }}>{s.code}: {q.code} · { (q.questions?.length ?? 0) } {s.questions} · {q.is_active ? '✓' : '—'}</AppText>
+          style={{ backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: selected?.id === q.id ? 2 : 0, borderColor: k.accent }}>
+          <AppText weight="semibold" color={k.text} style={{ fontSize: typeScale.body }}>{q.title}</AppText>
+          <AppText variant="caption" color={k.muted} style={{ fontSize: typeScale.caption }}>{s.code}: {q.code} · { (q.questions?.length ?? 0) } {s.questions} · {q.is_active ? '✓' : '—'}</AppText>
         </Pressable>
       ))}
       {selected ? (
-        <ScrollView style={{ marginTop: 8, backgroundColor: k.hc ? '#FFFFFF' : k.p.clinicalNavy, borderRadius: 16, padding: 16, maxHeight: 600 }}>
-          <AppText variant="caption" color={k.muted} style={{ fontSize: 12, marginBottom: 6 }}>{s.code}: {selected.code}</AppText>
-          <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.titleField}</AppText>
+        <ScrollView style={{ marginTop: 8, backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderRadius: 16, padding: 16, maxHeight: 600 }}>
+          <AppText variant="caption" color={k.muted} style={{ fontSize: typeScale.caption, marginBottom: 6 }}>{s.code}: {selected.code}</AppText>
+          <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.titleField}</AppText>
           <TextInput value={title} onChangeText={setTitle} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.titleField} />
-          <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.titleFr}</AppText>
+          <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.titleFr}</AppText>
           <TextInput value={titleFr} onChangeText={setTitleFr} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.titleFr} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <AppText color={k.text}>{s.active}</AppText>
             <Switch value={active} onValueChange={setActive} accessibilityLabel={s.active} />
           </View>
 
-          <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 6 }}>{s.questions} ({questions.length})</AppText>
+          <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 6 }}>{s.questions} ({questions.length})</AppText>
           {questions.length === 0 ? <AppText color={k.muted} style={{ marginBottom: 10 }}>{s.noQuestions}</AppText> : null}
           {questions.map((q, idx) => (
-            <View key={idx} style={{ backgroundColor: k.hc ? '#F3F7F9' : k.p.imperial, borderRadius: 10, padding: 10, marginBottom: 8 }}>
+            <View key={idx} style={{ backgroundColor: k.hc ? colors.glacier : k.p.imperial, borderRadius: 10, padding: 10, marginBottom: 8 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <AppText weight="semibold" color={k.text} style={{ flex: 1, fontSize: 13 }}>{q.key} · {q.type}</AppText>
+                <AppText weight="semibold" color={k.text} style={{ flex: 1, fontSize: typeScale.caption }}>{q.key} · {q.type}</AppText>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <Pressable accessibilityRole="button" accessibilityLabel={s.moveUp} onPress={() => move(idx, -1)} style={{ paddingHorizontal: 8, minHeight: 44, justifyContent: 'center', borderRadius: 6, backgroundColor: k.p.slate }}><AppText variant="caption" color={k.p.glacier}>{s.moveUp}</AppText></Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel={s.moveDown} onPress={() => move(idx, 1)} style={{ paddingHorizontal: 8, minHeight: 44, justifyContent: 'center', borderRadius: 6, backgroundColor: k.p.slate }}><AppText variant="caption" color={k.p.glacier}>{s.moveDown}</AppText></Pressable>
@@ -194,15 +194,15 @@ export default function AdminQuestionnaires() {
                   <Pressable accessibilityRole="button" accessibilityLabel={s.removeQ} onPress={() => removeQ(idx)} style={{ paddingHorizontal: 8, minHeight: 44, justifyContent: 'center', borderRadius: 6, backgroundColor: k.p.danger }}><AppText variant="caption" color={k.p.glacier}>{s.removeQ}</AppText></Pressable>
                 </View>
               </View>
-              <AppText variant="caption" color={k.muted} style={{ fontSize: 12, marginTop: 4 }}>{q.label}</AppText>
+              <AppText variant="caption" color={k.muted} style={{ fontSize: typeScale.caption, marginTop: 4 }}>{q.label}</AppText>
             </View>
           ))}
 
           {editingIdx !== null ? (
-            <View style={{ backgroundColor: k.hc ? '#F3F7F9' : k.p.imperial, borderRadius: 12, padding: 12, marginBottom: 10, gap: 8 }}>
-              <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13 }}>{s.qKey}</AppText>
+            <View style={{ backgroundColor: k.hc ? colors.glacier : k.p.imperial, borderRadius: 12, padding: 12, marginBottom: 10, gap: 8 }}>
+              <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption }}>{s.qKey}</AppText>
               <TextInput value={draft.key} onChangeText={(v) => setDraft({ ...draft, key: v })} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.qKey} />
-              <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13 }}>{s.qType}</AppText>
+              <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption }}>{s.qType}</AppText>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                 {Q_TYPES.map((tp) => (
                   <Pressable key={tp} accessibilityRole="button" accessibilityLabel={tp} accessibilityState={{ selected: draft.type === tp }} onPress={() => setDraft({ ...draft, type: tp })}
@@ -211,11 +211,11 @@ export default function AdminQuestionnaires() {
                   </Pressable>
                 ))}
               </View>
-              <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13 }}>{s.qLabel}</AppText>
+              <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption }}>{s.qLabel}</AppText>
               <TextInput value={draft.label} onChangeText={(v) => setDraft({ ...draft, label: v })} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.qLabel} />
               {['single', 'multi'].includes(draft.type) ? (
                 <>
-                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13 }}>{s.qOptions}</AppText>
+                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption }}>{s.qOptions}</AppText>
                   <TextInput value={optionsToText(draft.options)} onChangeText={(v) => setDraft({ ...draft, options: textToOptions(v) })} style={[inputStyle, { minHeight: 80, textAlignVertical: 'top' }]} multiline placeholderTextColor={k.muted} accessibilityLabel={s.qOptions} />
                 </>
               ) : null}
@@ -230,7 +230,7 @@ export default function AdminQuestionnaires() {
               </View>
               {draft.show_if ? (
                 <View style={{ marginBottom: 8 }}>
-                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.conditionQuestion}</AppText>
+                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.conditionQuestion}</AppText>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                     {questions.filter((q) => q.key !== draft.key).map((q) => {
                       const on = draft.show_if?.key === q.key;
@@ -242,14 +242,14 @@ export default function AdminQuestionnaires() {
                       );
                     })}
                   </View>
-                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.conditionValues}</AppText>
+                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.conditionValues}</AppText>
                   <TextInput value={(draft.show_if.in ?? []).join(', ')}
                     onChangeText={(v) => setDraft({ ...draft, show_if: { ...(draft.show_if ?? { key: '', in: [] }), in: v.split(',').map((x) => x.trim()).filter(Boolean) } })}
                     style={inputStyle} placeholderTextColor={k.muted} />
                 </View>
               ) : null}
 
-              <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.appliesTo}</AppText>
+              <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.appliesTo}</AppText>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                 {['any', 'male', 'female'].map((sex) => {
                   const on = (sex === 'any' && !draft.applies_to?.sex) || draft.applies_to?.sex === sex;
@@ -263,13 +263,13 @@ export default function AdminQuestionnaires() {
               </View>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.minAge}</AppText>
+                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.minAge}</AppText>
                   <TextInput value={draft.applies_to?.min_age != null ? String(draft.applies_to.min_age) : ''}
                     onChangeText={(v) => setDraft({ ...draft, applies_to: { ...(draft.applies_to ?? {}), min_age: v === '' ? undefined : Number(v) } })}
                     keyboardType="numeric" style={inputStyle} placeholderTextColor={k.muted} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.maxAge}</AppText>
+                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.maxAge}</AppText>
                   <TextInput value={draft.applies_to?.max_age != null ? String(draft.applies_to.max_age) : ''}
                     onChangeText={(v) => setDraft({ ...draft, applies_to: { ...(draft.applies_to ?? {}), max_age: v === '' ? undefined : Number(v) } })}
                     keyboardType="numeric" style={inputStyle} placeholderTextColor={k.muted} />
@@ -278,8 +278,8 @@ export default function AdminQuestionnaires() {
 
               {['single', 'multi'].includes(draft.type) ? (
                 <View style={{ marginBottom: 8 }}>
-                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.escalate}</AppText>
-                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.escalateLevel}</AppText>
+                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.escalate}</AppText>
+                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.escalateLevel}</AppText>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                     {['emergency', 'very_urgent', 'urgent'].map((lvl) => {
                       const currentLevel = draft.escalate ? Object.keys(draft.escalate)[0] : '';
@@ -295,7 +295,7 @@ export default function AdminQuestionnaires() {
                       );
                     })}
                   </View>
-                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.escalateValue}</AppText>
+                  <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: typeScale.caption, marginBottom: 4 }}>{s.escalateValue}</AppText>
                   <TextInput value={draft.escalate ? (Object.values(draft.escalate)[0]?.[0] ?? '') : ''}
                     onChangeText={(v) => {
                       const lvl = draft.escalate ? (Object.keys(draft.escalate)[0] ?? 'urgent') : 'urgent';
@@ -306,8 +306,8 @@ export default function AdminQuestionnaires() {
               ) : null}
 
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Pressable onPress={commitDraft} style={{ flex: 1, minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.hc ? '#000000' : k.p.imperial }}>
-                  <AppText weight="semibold" color={k.hc ? '#FFFFFF' : k.p.glacier}>{s.done}</AppText>
+                <Pressable onPress={commitDraft} style={{ flex: 1, minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.hc ? colors.ink : k.p.imperial }}>
+                  <AppText weight="semibold" color={k.hc ? colors.white : k.p.glacier}>{s.done}</AppText>
                 </Pressable>
                 <Pressable onPress={() => setEditingIdx(null)} style={{ flex: 1, minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.p.slate }}>
                   <AppText weight="semibold" color={k.p.glacier}>{s.cancel}</AppText>
@@ -321,8 +321,8 @@ export default function AdminQuestionnaires() {
           )}
 
           <Pressable onPress={save} disabled={saving}
-            style={{ minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.hc ? '#000000' : k.p.imperial, marginTop: 8 }}>
-            <AppText weight="semibold" color={k.hc ? '#FFFFFF' : k.p.glacier}>{saving ? s.saving : (saved ? s.saved : s.save)}</AppText>
+            style={{ minHeight: minTarget, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: k.hc ? colors.ink : k.p.imperial, marginTop: 8 }}>
+            <AppText weight="semibold" color={k.hc ? colors.white : k.p.glacier}>{saving ? s.saving : (saved ? s.saved : s.save)}</AppText>
           </Pressable>
         </ScrollView>
       ) : null}

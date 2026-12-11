@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { AppText } from '../../src/components';
-import { space } from '../../src/theme';
+import { space, colors, type as typeScale } from '../../src/theme';
 import { KButton, KField, KMessage, KScreen, useKit } from '../../src/g7/kit';
 import { staffList, type StaffRow } from '../../src/admin/api';
 import { failText, Heading, useLang } from '../../src/admin/ui';
@@ -56,10 +56,10 @@ export default function StaffIdVerify() {
       {shown.map((r) => {
         const active = r.status === 'ACTIVE';
         return (
-          <View key={r.id} accessible style={{ backgroundColor: k.panel, borderRadius: 18, borderWidth: k.hc ? 2 : 1, borderColor: active ? k.border : '#D92D20', padding: space(4), gap: space(1) }}>
-            <AppText weight="bold" color={k.text} style={{ fontSize: 18 }}>{`${r.givenName} ${r.familyName}`}</AppText>
+          <View key={r.id} accessible style={{ backgroundColor: k.panel, borderRadius: 18, borderWidth: k.hc ? 2 : 1, borderColor: active ? k.border : colors.danger, padding: space(4), gap: space(1) }}>
+            <AppText weight="bold" color={k.text} style={{ fontSize: typeScale.headline }}>{`${r.givenName} ${r.familyName}`}</AppText>
             <AppText weight="bold" color={k.accent}>{r.staffId ?? r.staffNumber ?? '—'}</AppText>
-            <AppText weight="semibold" color={active ? k.text : '#F97066'}>{active ? s.active : `${s.inactive} (${r.status})`}</AppText>
+            <AppText weight="semibold" color={active ? k.text : colors.dangerBg}>{active ? s.active : `${s.inactive} (${r.status})`}</AppText>
             <AppText variant="secondary" color={k.soft}>{`${s.position}: ${r.positionTitle ?? '—'} · ${s.dept}: ${r.departmentCode ?? '—'}`}</AppText>
           </View>
         );

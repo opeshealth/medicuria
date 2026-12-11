@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Button, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { space } from '../../src/theme';
+import { space, type as typeScale } from '../../src/theme';
 import { useT } from '../../src/i18n/g9';
 
 /**
@@ -21,7 +21,7 @@ export default function Certifications() {
       <Watermark />
       <View style={{ padding: space(5), gap: space(2) }}>
         <AppText variant="caption" weight="semibold" color={palette.iceCyan} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Medicuria</AppText>
-        <AppText variant="title" accessibilityRole="header" color={palette.glacier} style={{ fontSize: 26 * textScale }}>{t.certTitle}</AppText>
+        <AppText variant="title" accessibilityRole="header" color={palette.glacier} style={{ fontSize: typeScale.title * textScale }}>{t.certTitle}</AppText>
       </View>
       <View style={{ padding: space(4), paddingBottom: space(8), gap: space(3), width: '100%', maxWidth: 860, alignSelf: 'center' }}>
         <View style={{ borderWidth: 1, borderColor: palette.silverMist, borderRadius: 16, padding: space(4), gap: space(2), backgroundColor: palette.white }}>

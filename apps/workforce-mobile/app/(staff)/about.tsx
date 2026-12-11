@@ -7,7 +7,7 @@ import { Image, Linking, Pressable, StyleSheet, useWindowDimensions, View } from
 import { AppText, Icon, Screen, Watermark } from '../../src/components';
 import type { IconName } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 
 const S = {
   en: {
@@ -81,8 +81,8 @@ const S = {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const { palette, highContrast } = useA11y();
   return (
-    <View style={[styles.card, { backgroundColor: palette.white, borderColor: highContrast ? '#000' : palette.silverMist }]}>
-      <AppText variant="headline" weight="bold" accessibilityRole="header" color={highContrast ? '#000' : palette.clinicalNavy}>{title}</AppText>
+    <View style={[styles.card, { backgroundColor: palette.white, borderColor: highContrast ? colors.ink : palette.silverMist }]}>
+      <AppText variant="headline" weight="bold" accessibilityRole="header" color={highContrast ? colors.ink : palette.clinicalNavy}>{title}</AppText>
       {children}
     </View>
   );
@@ -94,8 +94,8 @@ function Bullets({ items }: { items: string[] }) {
     <View style={{ gap: space(2) }}>
       {items.map((x) => (
         <View key={x} style={{ flexDirection: 'row', gap: space(2), alignItems: 'flex-start' }}>
-          <AppText weight="bold" color={highContrast ? '#000' : palette.techBlue}>•</AppText>
-          <AppText variant="secondary" style={{ flex: 1 }} color={highContrast ? '#000' : palette.clinicalNavy}>{x}</AppText>
+          <AppText weight="bold" color={highContrast ? colors.ink : palette.techBlue}>•</AppText>
+          <AppText variant="secondary" style={{ flex: 1 }} color={highContrast ? colors.ink : palette.clinicalNavy}>{x}</AppText>
         </View>
       ))}
     </View>
@@ -106,12 +106,12 @@ function ContactRow({ icon, label, value, onPress, a11y }: { icon: IconName; lab
   const { palette, highContrast } = useA11y();
   const body = (
     <>
-      <View style={[styles.contactIcon, { backgroundColor: highContrast ? '#000' : palette.primaryBg }]}>
-        <Icon name={icon} size={20} color={highContrast ? '#FFFFFF' : palette.techBlue} />
+      <View style={[styles.contactIcon, { backgroundColor: highContrast ? colors.ink : palette.primaryBg }]}>
+        <Icon name={icon} size={20} color={highContrast ? colors.white : palette.techBlue} />
       </View>
       <View style={{ flex: 1, gap: 1 }}>
-        <AppText variant="caption" color={highContrast ? '#000' : palette.slate}>{label}</AppText>
-        <AppText weight="semibold" color={highContrast ? '#000' : palette.techBlue}>{value}</AppText>
+        <AppText variant="caption" color={highContrast ? colors.ink : palette.slate}>{label}</AppText>
+        <AppText weight="semibold" color={highContrast ? colors.ink : palette.techBlue}>{value}</AppText>
       </View>
     </>
   );
@@ -135,14 +135,14 @@ export default function About() {
   return (
     <Screen padded={false} style={{ gap: 0 }}>
       <Watermark />
-      <View style={[styles.hero, { backgroundColor: highContrast ? '#000000' : palette.clinicalNavy }]}>
+      <View style={[styles.hero, { backgroundColor: highContrast ? colors.ink : palette.clinicalNavy }]}>
         <Image source={require('../../assets/medicuria-seal-white.png')} style={{ width: 56, height: 56 }} resizeMode="contain"
           accessibilityIgnoresInvertColors accessible={false} />
         <View style={{ flex: 1, gap: 2, minWidth: 200 }}>
-          <AppText variant="caption" weight="semibold" color={highContrast ? '#FFFFFF' : palette.iceCyan} style={styles.caps}>{s.eyebrow}</AppText>
-          <AppText color={highContrast ? '#FFFFFF' : palette.glacier} weight="bold" accessibilityRole="header"
-            style={{ fontSize: 28 * textScale, lineHeight: 34 * textScale }}>{s.title}</AppText>
-          <AppText variant="secondary" color={highContrast ? '#FFFFFF' : palette.softSteel}>{s.lead}</AppText>
+          <AppText variant="caption" weight="semibold" color={highContrast ? colors.white : palette.iceCyan} style={styles.caps}>{s.eyebrow}</AppText>
+          <AppText color={highContrast ? colors.white : palette.glacier} weight="bold" accessibilityRole="header"
+            style={{ fontSize: typeScale.title * textScale, lineHeight: 34 * textScale }}>{s.title}</AppText>
+          <AppText variant="secondary" color={highContrast ? colors.white : palette.softSteel}>{s.lead}</AppText>
         </View>
       </View>
 
@@ -150,7 +150,7 @@ export default function About() {
         <Section title={s.problemTitle}><Bullets items={s.problems} /></Section>
         <Section title={s.doesTitle}><Bullets items={s.does} /></Section>
         <Section title={s.idTitle}>
-          <AppText variant="secondary" color={highContrast ? '#000' : palette.clinicalNavy}>{s.idBody}</AppText>
+          <AppText variant="secondary" color={highContrast ? colors.ink : palette.clinicalNavy}>{s.idBody}</AppText>
         </Section>
         <Section title={s.contactTitle}>
           <ContactRow icon="message" label={s.email} value={s.emailValue} a11y={s.openEmail} onPress={() => open(`mailto:${s.emailValue}`)} />
@@ -159,7 +159,7 @@ export default function About() {
           <ContactRow icon="clock" label={s.hours} value={s.hoursValue} />
           <ContactRow icon="globe" label={s.site} value={s.siteValue} a11y={s.openSite} onPress={() => open('https://medicuria.com')} />
         </Section>
-        <AppText variant="caption" center color={highContrast ? '#000' : palette.slate}>{s.footer}</AppText>
+        <AppText variant="caption" center color={highContrast ? colors.ink : palette.slate}>{s.footer}</AppText>
       </View>
     </Screen>
   );

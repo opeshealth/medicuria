@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View , AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, ScrollView, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
-import { AppText, Button, Watermark } from '../../src/components';
+import { AppText, ListRow, RowAction, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { getDoctorQueue, startConsultation } from '../../src/staff/api';
@@ -14,7 +14,7 @@ export default function Antenatal() {
   const a = t.antenatal;
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
-  const { palette, highContrast, textScale, speak, readAloud, haptic } = useA11y();
+  const { palette, highContrast, speak, readAloud, haptic } = useA11y();
   const [entries, setEntries] = useState<QueueEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,55 +64,30 @@ export default function Antenatal() {
     }
   }
 
-  const line = highContrast ? '#000000' : palette.silverMist;
-
   return (
     <View style={{ flex: 1, backgroundColor: highContrast ? palette.white : palette.glacier }}>
       <Watermark size={tablet ? 560 : 280} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: tablet ? 28 : 20, paddingVertical: tablet ? 26 : 20, gap: space(4) }}>
         <View>
-          <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 26 * textScale, lineHeight: 34 * textScale }}>{a.title}</AppText>
-          <AppText color={palette.slate} style={{ fontSize: 15 * textScale }}>{a.subtitle}</AppText>
+          <AppText variant="title" accessibilityRole="header">{a.title}</AppText>
+          <AppText variant="secondary">{a.subtitle}</AppText>
         </View>
-        {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
-        {loading && entries.length === 0 ? <AppText>{t.loading}</AppText> : null}
-        {!loading && entries.length === 0 ? <AppText>{a.empty}</AppText> : null}
+        {error ? <StateView kind="error" message={error} onRetry={load} /> : null}
+        {loading && entries.length === 0 ? <StateView kind="loading" message={t.loading} /> : null}
+        {!loading && !error && entries.length === 0 ? <StateView kind="empty" message={a.empty} /> : null}
         <View style={{ gap: space(3) }}>
           {entries.map((e) => (
-            <View key={e.id} style={[styles.card, { borderColor: line, backgroundColor: palette.white }]}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <AppText weight="bold" style={{ fontSize: 18 * textScale }}>{e.patient_name}</AppText>
-                <AppText color={palette.techBlue} style={{ fontFamily: 'monospace', fontSize: 14 * textScale }}>{e.ticket}</AppText>
-              </View>
-              <AppText variant="secondary" color={palette.slate}>{acuityWord(e.acuity)}</AppText>
-              <View style={styles.row}>
-                <AppText variant="secondary" weight="semibold">{a.gestation}:</AppText>
-                <AppText>{gestationOf(e)} {a.weeks}</AppText>
-              </View>
-              <View style={styles.row}>
-                <AppText variant="secondary" weight="semibold">{a.nextVisit}:</AppText>
-                <AppText>—</AppText>
-              </View>
-              <View style={styles.row}>
-                <AppText variant="secondary" weight="semibold">{a.dangerSigns}:</AppText>
-                <AppText>{dangerOf(e)}</AppText>
-              </View>
-              <Button
-                label={a.startConsult}
-                accessibilityLabel={`${a.startConsult} ${e.ticket}`}
-                loading={busyId === e.id}
-                disabled={busyId !== null}
-                onPress={() => start(e)}
-              />
-            </View>
+            <ListRow key={e.id} title={e.patient_name} subtitle={`${e.ticket} · ${acuityWord(e.acuity)}`}
+              values={[
+                { label: a.gestation, value: `${gestationOf(e)} ${a.weeks}` },
+                { label: a.nextVisit, value: '—' },
+                { label: a.dangerSigns, value: dangerOf(e), tone: dangerOf(e) === a.none ? 'normal' : 'danger' },
+              ]}
+              actions={<RowAction label={a.startConsult} icon="stethoscope" tone="primary" accessibilityLabel={`${a.startConsult} ${e.ticket}`}
+                disabled={busyId !== null} onPress={() => start(e)} />} />
           ))}
         </View>
       </ScrollView>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: space(4), gap: space(2) },
-  row: { flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' },
-});

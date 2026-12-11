@@ -9,7 +9,7 @@ import { useAnnounce } from './LabOrderPanel';
 import { dispense, errorMessage, getPrescription, searchStock, USE_MOCKS, type Batch, type FormularyItem, type Prescription } from './api';
 import { DispenseFlow } from '../pharmacy/DispenseFlow';
 import { pharmacyError } from '../pharmacy/text';
-import { hhmm, Icon, ICONS, mmYYYY, mono, num, Pill, StepButton } from './ui';
+import { hhmm, Icon, ICONS, mmYYYY, num, Pill, StepButton } from './ui';
 import { FEATURE_READY } from '../medicuria/features';
 
 const usable = (b: Batch) => !b.expired && b.quantity > 0;
@@ -111,10 +111,10 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
         <View style={{ flexShrink: 1, gap: 2 }}>
           <AppText variant="title" accessibilityRole="header">
             {rx.patient.name ?? '—'}{rx.ticket ? ' · ' : ''}
-            {rx.ticket ? <AppText variant="title" style={{ fontFamily: mono }}>{rx.ticket}</AppText> : null}
+            {rx.ticket ? <AppText variant="title" style={{ fontVariant: ['tabular-nums'] }}>{rx.ticket}</AppText> : null}
           </AppText>
           <AppText variant="secondary">{meta}</AppText>
-          <AppText variant="caption" weight="regular" style={{ fontFamily: mono }}>{rx.number}{rx.patient.medical_id ? ` · ${rx.patient.medical_id}` : ''}</AppText>
+          <AppText variant="caption" weight="regular" style={{ fontVariant: ['tabular-nums'] }}>{rx.number}{rx.patient.medical_id ? ` · ${rx.patient.medical_id}` : ''}</AppText>
         </View>
         {rx.warnings.length ? (
           <Pill label={`${t.warnings} · ${rx.warnings.length}`} fg={palette.danger} bg={palette.dangerBg} bd="#FECDCA" />
@@ -153,7 +153,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
               <AppText variant="caption" weight="regular" color={palette.clinicalNavy}>
                 {sel ? (
                   <>
-                    {t.batch} <AppText variant="caption" weight="bold" color={palette.clinicalNavy} style={{ fontFamily: mono }}>{sel.batch_no}</AppText>
+                    {t.batch} <AppText variant="caption" weight="bold" color={palette.clinicalNavy} style={{ fontVariant: ['tabular-nums'] }}>{sel.batch_no}</AppText>
                     {` · ${t.expires.toLowerCase()} ${mmYYYY(sel.expiry_date)} · `}
                   </>
                 ) : null}
@@ -171,7 +171,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
                         accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !ok }}
                         accessibilityLabel={`${t.batch} ${b.batch_no}, ${b.expired ? t.expired : `${t.expires} ${b.expiry_date}`}, ${b.quantity} ${t.onHand}`}
                         style={[styles.chip, { borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white, opacity: ok ? 1 : 0.5 }]}>
-                        <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={palette.clinicalNavy} style={{ fontFamily: mono }}>{b.batch_no}</AppText>
+                        <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={palette.clinicalNavy} style={{ fontVariant: ['tabular-nums'] }}>{b.batch_no}</AppText>
                         <AppText variant="caption" weight="regular">{b.expired ? t.expired : mmYYYY(b.expiry_date)} · {num(b.quantity)}</AppText>
                       </Pressable>
                     );

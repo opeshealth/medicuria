@@ -3,7 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText } from '../../src/components';
-import { radius, space } from '../../src/theme';
+import { radius, space, colors, type as typeScale } from '../../src/theme';
 import { Claim, closeShift, listClaims, listWaiting, money, shiftReport, ShiftReport } from '../../src/g7/api';
 import { useAnnounce } from '../../src/g7/ui';
 import { amount, KBar, KButton, KI, KIcon, KMessage, KPanel, KPill, KScreen, Tone, useKit , usePoll } from '../../src/g7/kit';
@@ -50,12 +50,12 @@ export default function CashierClaims() {
   const splitColor: Record<string, string> = { mobile_money: k.p.iceCyan, cash: k.p.signalBlue, insurance: k.p.softSteel, card: k.p.softSteel };
   const split = tot ? Object.entries(tot.by_method).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]) : [];
   const navy = !k.hc;
-  const fg = navy ? k.p.glacier : '#000000';
+  const fg = navy ? k.p.glacier : colors.ink;
 
   const claimsPane = (
     <KPanel k={k} style={{ flex: tablet ? 1.6 : undefined }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space(2), flexWrap: 'wrap' }}>
-        <AppText variant="title" accessibilityRole="header" style={{ fontSize: 22 }}>{c.claimsTitle}</AppText>
+        <AppText variant="title" accessibilityRole="header" style={{ fontSize: typeScale.title }}>{c.claimsTitle}</AppText>
         <KButton k={k} kind="ghost" icon={KI.back} label={t.cashierTitle} height={48} onPress={() => router.back()} />
       </View>
       {claims?.length === 0 && <AppText color={k.muted}>{c.noClaims}</AppText>}
@@ -64,12 +64,12 @@ export default function CashierClaims() {
         return (
           <View key={cl.number} accessible accessibilityLabel={`${cl.payer?.name ?? ''}, ${cl.number}, ${c.period} ${dmy(cl.period_from)} – ${dmy(cl.period_to)}, ${money(cl.total_claimed, cl.currency)}, ${st}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: space(3.5), paddingHorizontal: space(3.5), paddingVertical: space(3), borderWidth: k.hc ? 2 : 1, borderColor: k.border, borderRadius: radius.lg, flexWrap: tablet ? 'nowrap' : 'wrap' }}>
-            <KIcon d={KI.shield} size={24} color={k.hc ? '#000000' : k.p.slate} />
+            <KIcon d={KI.shield} size={24} color={k.hc ? colors.ink : k.p.slate} />
             <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
-              <AppText weight="semibold" style={{ fontSize: 15 }}>{cl.payer?.name ?? cl.payer?.code ?? '—'}</AppText>
+              <AppText weight="semibold" style={{ fontSize: typeScale.body }}>{cl.payer?.name ?? cl.payer?.code ?? '—'}</AppText>
               <AppText variant="caption" weight="regular" color={k.muted}>{cl.number} · {dmy(cl.period_from)} – {dmy(cl.period_to)}</AppText>
             </View>
-            <AppText weight="bold" style={{ fontSize: 15 }}>{amount(cl.total_claimed)}</AppText>
+            <AppText weight="bold" style={{ fontSize: typeScale.body }}>{amount(cl.total_claimed)}</AppText>
             <KPill k={k} tone={claimTone[cl.status] ?? 'neutral'} label={st} width={108} />
           </View>
         );
@@ -78,12 +78,12 @@ export default function CashierClaims() {
   );
 
   const reportPane = (
-    <View accessibilityLabel={c.shiftReportTitle} style={{ flex: tablet ? 1 : undefined, backgroundColor: navy ? k.p.clinicalNavy : '#FFFFFF', borderWidth: navy ? 0 : 2, borderColor: '#000000', borderRadius: radius.hero, padding: space(5.5), gap: space(3.5) }}>
+    <View accessibilityLabel={c.shiftReportTitle} style={{ flex: tablet ? 1 : undefined, backgroundColor: navy ? k.p.clinicalNavy : colors.white, borderWidth: navy ? 0 : 2, borderColor: colors.ink, borderRadius: radius.hero, padding: space(5.5), gap: space(3.5) }}>
       <AppText variant="caption" accessibilityRole="header" color={navy ? k.p.iceCyan : fg}>
         {c.shiftReportTitle} · {c.today}{report?.from ? ` · ${new Date(report.from).toLocaleDateString()}` : ''}
       </AppText>
-      <AppText accessibilityLabel={money(tot?.total ?? 0, tot?.currency ?? 'XAF')} variant="display" color={fg} style={{ fontSize: 40, letterSpacing: -0.8 }}>
-        {amount(tot?.total ?? 0)} <AppText variant="headline" weight="bold" color={navy ? k.p.iceCyan : fg} style={{ fontSize: 18 }}>{tot?.currency ?? 'XAF'}</AppText>
+      <AppText accessibilityLabel={money(tot?.total ?? 0, tot?.currency ?? 'XAF')} variant="display" color={fg} style={{ fontSize: typeScale.display, letterSpacing: -0.8 }}>
+        {amount(tot?.total ?? 0)} <AppText variant="headline" weight="bold" color={navy ? k.p.iceCyan : fg} style={{ fontSize: typeScale.headline }}>{tot?.currency ?? 'XAF'}</AppText>
       </AppText>
       {split.map(([m, v]) => (
         <View key={m} style={{ gap: space(1.5) }} accessible accessibilityLabel={`${methodLabel(m)}: ${money(v, tot!.currency)}`}>

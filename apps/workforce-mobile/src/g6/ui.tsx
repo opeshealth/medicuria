@@ -1,12 +1,11 @@
 import React from 'react';
-import { Image, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
 
 /** Monospace face for codes such as tickets (A102) and batch numbers. */
-export const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
 /** Stroke icons copied from the lab / pharmacy designs. */
 export const ICONS = {

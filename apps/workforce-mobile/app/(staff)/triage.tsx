@@ -4,23 +4,21 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Watermark } from '../../src/components';
+import { ListRow, RowAction, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
 import { getWorklist, type WorkItem } from '../../src/g5/api';
 import { VitalsForm } from '../../src/g5/VitalsForm';
 import { ArrivalsCard } from '../../src/g5/ArrivalsCard';
-import { ICON as G5_ICON } from '../../src/g5/icons';
 import { getMyShifts, setDuty, type Duty } from '../../src/g9/api';
 import { FEATURE_READY } from '../../src/medicuria/features';
-import { P, useCan } from '../../src/medicuria/permissions';
 import { useT as useG9T } from '../../src/i18n/g9';
 import { useT } from '../../src/i18n/g5';
 import { useT as useT8 } from '../../src/i18n/g8';
 import { useSession } from '../../src/shell';
 import { getVisit, type ConsultVisit } from '../../src/g8/api';
 import {
-  AcuityChip, ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole, useStatusText, type Tab,
+  AcuityChip, ConsoleRail, ICON, StaffTabBar, T, useConsole, type Tab,
 } from '../../src/g8/console';
 import { PatientHeaderDark, PreConsultDark } from '../../src/g8/patientView';
 
@@ -36,7 +34,7 @@ export default function TriageWorklist() {
   const t9 = useG9T();
   const rail = t.rail;
   const c = useConsole();
-  const { highContrast } = useA11y();
+  const { highContrast, palette } = useA11y();
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
   const session = useSession();
@@ -44,7 +42,6 @@ export default function TriageWorklist() {
   const [selected, setSelected] = useState<string | null>(null);
   const [visit, setVisit] = useState<ConsultVisit | null>(null);
   const [duty, setDutyState] = useState<Duty | null>(null);
-  const canWards = useCan(P.bedRead);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -103,7 +100,19 @@ export default function TriageWorklist() {
   const list = items ?? [];
   const rowLabel = (w: WorkItem) => `${t.openVitals}: ${w.ticket}, ${w.patient_name}, ${t.priority[w.priority]}, ${mins(w.joined_at)} ${t.min} ${t.waiting}`;
 
-  const st = useStatusText();
+  // One strip per patient (shared ListRow): priority, name, ticket, department, complaint and wait as labelled values.
+  const triageRow = (w: WorkItem, onOpen: () => void, action?: React.ReactNode) => (
+    <ListRow key={w.id} onPress={onOpen} accessibilityLabel={rowLabel(w)} title={w.patient_name}
+      leading={<AcuityChip acuity={ACUITY_OF[w.priority]} word={t.priority[w.priority]} size={12} minWidth={54} />}
+      values={[
+        { label: t8.ticket, value: w.ticket },
+        ...(w.department ?? w.visit_type ? [{ label: t.department, value: String(w.department ?? w.visit_type) }] : []),
+        ...(w.chief_complaint ? [{ label: t.complaint, value: w.chief_complaint }] : []),
+        { label: t.waiting, value: `${mins(w.joined_at)} ${t.min}` },
+      ]}
+      actions={action} />
+  );
+
   const errorLine = error ? (
     <T size={14} weight="semibold" accessibilityRole="alert" color={c.accent}>{t.loadError}</T>
   ) : null;
@@ -125,11 +134,6 @@ export default function TriageWorklist() {
         <T size={14} weight="semibold" color={onDuty ? c.text : c.onPrimary}>{onDuty ? t9.clockOut : t9.clockIn}</T>
       </Pressable>
       ) : null}
-      <Pressable onPress={() => router.push('/(staff)/walk-in')} accessibilityRole="button" accessibilityLabel={t.walkIn}
-        style={[styles.pillBtn, { borderColor: c.border }]}>
-        <Icon d={G5_ICON.plus} size={18} color={c.text} />
-        <T size={14} weight="semibold" color={c.text}>{t.walkIn}</T>
-      </Pressable>
     </View>
   );
 
@@ -141,14 +145,11 @@ export default function TriageWorklist() {
   if (tablet) {
     const nav: Tab[] = [
       { label: rail.triage, icon: ICON.pulse, on: true, go: () => undefined },
-      { label: rail.walkIn, icon: G5_ICON.plus, on: false, go: () => router.push('/(staff)/walk-in') },
-      { label: rail.rooms, icon: G5_ICON.services, on: false, go: () => router.push('/(staff)/nurse-rooms') },
-      ...(canWards ? [{ label: rail.wards, icon: ICON.bed, on: false, go: () => router.push('/(staff)/wards' as never) }] : []),
       { label: rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
       { label: rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
     ];
     return (
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? '#FFF' : '#F3F7F9' }}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? palette.white : palette.glacier }}>
         {header}
         <ConsoleRail items={nav} label={t.nurseNav} />
         <View accessibilityLabel={t.nurseNav} style={[styles.queueCol, { width: Math.min(340, Math.round(width * 0.3)), backgroundColor: c.panel }]}>
@@ -163,22 +164,9 @@ export default function TriageWorklist() {
             accessibilityRole="list" accessibilityLabel={`${t.triageTitle}, ${list.length}`}>
             {errorLine}
             {FEATURE_READY.triageArrivals ? <ArrivalsCard /> : null}
-            {items && !list.length ? <T size={15} color={c.sub}>{t.empty}</T> : null}
-            {list.map((w) => {
-              const on = w.id === selected;
-              return (
-                <Pressable key={w.id} onPress={() => setSelected(w.id)} accessibilityRole="button"
-                  accessibilityState={{ selected: on }} accessibilityLabel={rowLabel(w)}
-                  style={[styles.qRow, { borderColor: on ? c.selBorder : c.border, backgroundColor: on ? c.raised : 'transparent', borderWidth: on ? 2 : 1.5 }]}>
-                  <AcuityChip acuity={ACUITY_OF[w.priority]} word={t.priority[w.priority]} size={12} minWidth={54} />
-                  <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-                    <T size={15} weight="semibold" color={c.text}>{w.patient_name}</T>
-                    <T size={13} color={c.sub}><T size={13} mono color={c.sub}>{w.ticket}</T>{w.department ?? w.visit_type ? ` · ${w.department ?? w.visit_type}` : ''}</T>
-                  </View>
-                  <T size={13} weight="semibold" color={c.muted}>{mins(w.joined_at)} {t.min}</T>
-                </Pressable>
-              );
-            })}
+            {!items && !error ? <StateView kind="loading" message={t8.loading} /> : null}
+            {items && !list.length ? <StateView kind="empty" message={t.empty} /> : null}
+            {list.map((w) => triageRow(w, () => setSelected(w.id)))}
           </ScrollView>
         </View>
         <View style={styles.detailPane}>
@@ -199,7 +187,6 @@ export default function TriageWorklist() {
   // ---------------- phone: doctor console shell ----------------
   const tabs: Tab[] = [
     { label: rail.triage, icon: ICON.pulse, on: true, go: () => setSelected(null) },
-    { label: rail.rooms, icon: G5_ICON.services, on: false, go: () => router.push('/(staff)/nurse-rooms') },
     { label: rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
     { label: rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
   ];
@@ -235,38 +222,13 @@ export default function TriageWorklist() {
         </View>
         <View style={{ paddingHorizontal: 16, gap: 8 }}>{errorLine}</View>
         {FEATURE_READY.triageArrivals ? <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}><ArrivalsCard /></View> : null}
-        {!items ? <T size={15} color={c.sub} style={{ paddingHorizontal: 20 }}>{t8.loading}</T> : null}
-        {items && !list.length ? <T size={16} color={c.sub} style={{ paddingHorizontal: 20 }}>{t.empty}</T> : null}
-
-        {list[0] ? (
-          <View style={[styles.ready, { backgroundColor: c.raised, borderColor: highContrast ? '#FFF' : '#1664D4' }]}>
-            <Pressable onPress={() => open(list[0])} accessibilityRole="button" accessibilityLabel={rowLabel(list[0])} style={styles.readyMain}>
-              <Icon d={ICON.pulse} size={24} color={c.text} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T size={16} weight="bold" color={c.text}>{list[0].patient_name}</T>
-                <T size={14} color={c.muted}>{t.priority[list[0].priority]} · {t.waiting} {mins(list[0].joined_at)} {t.min}</T>
-              </View>
-            </Pressable>
-            <Pressable onPress={() => open(list[0])} accessibilityRole="button"
-              accessibilityLabel={`${t.openVitals}, ${list[0].patient_name}, ${list[0].ticket}`}
-              style={[styles.callIn, { backgroundColor: highContrast ? '#FFFFFF' : '#F3F7F9', opacity: busy ? 0.6 : 1 }]}>
-              <T size={16} weight="bold" color={st.onChip}>{t.openVitals}</T>
-            </Pressable>
-          </View>
-        ) : null}
-
         <View style={{ paddingHorizontal: 16, gap: 8 }} accessibilityRole="list" accessibilityLabel={`${t.triageTitle}, ${list.length}`}>
-          {list.slice(list[0] ? 1 : 0).map((w) => (
-            <Pressable key={w.id} onPress={() => open(w)} accessibilityRole="button" accessibilityLabel={rowLabel(w)}
-              style={[styles.pRow, { backgroundColor: c.panel, borderWidth: highContrast ? 1 : 0, borderColor: '#FFF' }]}>
-              <AcuityChip acuity={ACUITY_OF[w.priority]} word={t.priority[w.priority]} minWidth={58} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T size={16} weight="semibold" color={c.text}>{w.patient_name}</T>
-                <T size={14} color={c.sub}><T size={14} mono color={c.sub}>{w.ticket}</T> · {[w.department ?? w.visit_type, w.chief_complaint, `${mins(w.joined_at)} ${t.min}`].filter(Boolean).join(' · ')}</T>
-              </View>
-              <Icon d={ICON.chevronRight} size={20} color={st.media} strokeWidth={2} />
-            </Pressable>
-          ))}
+          {!items && !error ? <StateView kind="loading" message={t8.loading} /> : null}
+          {items && !list.length ? <StateView kind="empty" message={t.empty} /> : null}
+          {list.map((w, i) => triageRow(w, () => open(w), i === 0
+            ? <RowAction label={t.openVitals} icon="pulse" tone="primary" disabled={busy}
+                accessibilityLabel={`${t.openVitals}, ${w.patient_name}, ${w.ticket}`} onPress={() => open(w)} />
+            : undefined))}
         </View>
       </ScrollView>
       <StaffTabBar items={tabs} label={t.nurseNav} />
@@ -279,10 +241,5 @@ const styles = StyleSheet.create({
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(2), marginTop: space(2) },
   dutyPill: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 8 },
   pillBtn: { minHeight: minTarget, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  qRow: { minHeight: minTarget, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', gap: 12, alignItems: 'center' },
-  ready: { marginHorizontal: 16, marginTop: 6, marginBottom: 14, borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', gap: 12, alignItems: 'center' },
-  readyMain: { flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: minTarget },
-  callIn: { minHeight: minTarget, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
-  pRow: { minHeight: minTarget, borderRadius: 18, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center' },
   detailPane: { flex: 1, padding: 28, minWidth: 0 },
 });

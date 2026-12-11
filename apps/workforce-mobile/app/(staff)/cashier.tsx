@@ -4,7 +4,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, radius, space } from '../../src/theme';
+import { minTarget, radius, space, colors, type as typeScale } from '../../src/theme';
 import { ApiError } from '../../src/api/client';
 import {
   deferInvoice, getIntent, getInvoice, Invoice, listWaiting, money, PaymentIntent, recordPayment,
@@ -133,23 +133,22 @@ export default function Cashier() {
     : { home: 'Cashier', claims: 'Claims', alerts: 'Alerts', me: 'Me' };
   const tabs: Tab[] = [
     { label: nav.home, icon: KI.cash, on: true, go: () => undefined },
-    { label: nav.claims, icon: KI.shield, on: false, go: () => router.push('/(staff)/cashier-claims' as never) },
     { label: nav.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
     { label: nav.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
   ];
 
   const header = (
-    <View style={{ backgroundColor: k.hc ? '#FFFFFF' : k.p.clinicalNavy, borderWidth: k.hc ? 2 : 0, borderColor: '#000000', borderRadius: tablet ? radius.hero : radius.card, paddingHorizontal: space(6), paddingVertical: space(5), flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(5) }}>
+    <View style={{ backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderWidth: k.hc ? 2 : 0, borderColor: colors.ink, borderRadius: tablet ? radius.hero : radius.card, paddingHorizontal: space(6), paddingVertical: space(5), flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(5) }}>
       <Seal />
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
-        <AppText variant="caption" color={k.hc ? '#000000' : k.p.iceCyan}>{c.cashierToday}</AppText>
-        <AppText variant="title" accessibilityRole="header" color={k.hc ? '#000000' : k.p.glacier} style={{ fontSize: 22 }}>{c.billingDesk}</AppText>
+        <AppText variant="caption" color={k.hc ? colors.ink : k.p.iceCyan}>{c.cashierToday}</AppText>
+        <AppText variant="title" accessibilityRole="header" color={k.hc ? colors.ink : k.p.glacier} style={{ fontSize: typeScale.title }}>{c.billingDesk}</AppText>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3) }}>
         {kpis.map((x) => (
-          <View key={x.label} accessible accessibilityLabel={`${x.label}: ${x.value}`} style={{ backgroundColor: k.hc ? '#FFFFFF' : k.p.imperial, borderWidth: k.hc ? 2 : 0, borderColor: '#000000', borderRadius: radius.md, paddingHorizontal: space(4), paddingVertical: space(2.5), minWidth: 130, gap: 2 }}>
-            <AppText variant="caption" weight="regular" color={k.hc ? '#000000' : k.p.softSteel}>{x.label}</AppText>
-            <AppText variant="headline" weight="bold" color={k.hc ? '#000000' : k.p.glacier}>{x.value}</AppText>
+          <View key={x.label} accessible accessibilityLabel={`${x.label}: ${x.value}`} style={{ backgroundColor: k.hc ? colors.white : k.p.imperial, borderWidth: k.hc ? 2 : 0, borderColor: colors.ink, borderRadius: radius.md, paddingHorizontal: space(4), paddingVertical: space(2.5), minWidth: 130, gap: 2 }}>
+            <AppText variant="caption" weight="regular" color={k.hc ? colors.ink : k.p.softSteel}>{x.label}</AppText>
+            <AppText variant="headline" weight="bold" color={k.hc ? colors.ink : k.p.glacier}>{x.value}</AppText>
           </View>
         ))}
       </View>
@@ -163,7 +162,7 @@ export default function Cashier() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(2) }}>
         <AppText variant="body" weight="bold" accessibilityRole="header" color={k.hc ? k.text : k.p.clinicalNavy}>{t.waitingToPay}{list ? ` · ${list.length}` : ''}</AppText>
         <Pressable accessibilityRole="button" accessibilityLabel={t.refresh} onPress={load} hitSlop={8} style={{ minWidth: minTarget, minHeight: minTarget, alignItems: 'center', justifyContent: 'center' }}>
-          <KIcon d={KI.refresh} color={k.hc ? '#000000' : k.p.slate} />
+          <KIcon d={KI.refresh} color={k.hc ? colors.ink : k.p.slate} />
         </Pressable>
       </View>
       {list?.length === 0 && <AppText variant="secondary" color={k.muted}>{t.noneWaiting}</AppText>}
@@ -180,7 +179,7 @@ export default function Cashier() {
             style={{ minHeight: minTarget, backgroundColor: k.panel, borderWidth: selected ? 2 : k.hc ? 2 : 1.5, borderColor: selected ? k.primary : k.border, borderRadius: radius.lg, paddingHorizontal: space(4), paddingVertical: space(3.5), flexDirection: 'row', alignItems: 'center', gap: space(3) }}
           >
             <View style={{ flex: 1, gap: 3 }}>
-              <AppText weight="semibold" style={{ fontSize: 15 }}>{i.patient?.full_name ?? i.number}</AppText>
+              <AppText weight="semibold" style={{ fontSize: typeScale.body }}>{i.patient?.full_name ?? i.number}</AppText>
               <AppText variant="caption" weight="regular" color={k.muted} numberOfLines={2}>{meta}</AppText>
               {i.priority === 'emergency' || i.status === 'deferred' ? (
                 <View style={{ flexDirection: 'row', gap: space(2) }}>
@@ -194,7 +193,6 @@ export default function Cashier() {
         );
       })}
       {FEATURE_READY.cashierDailyReport && canDaily && <DailyReportButton k={k} />}
-      <KButton k={k} kind="ghost" label={c.claimsLink} icon={KI.shield} height={48} onPress={() => router.push('/(staff)/cashier-claims' as never)} />
     </View>
   );
 
@@ -212,7 +210,7 @@ export default function Cashier() {
       {!tablet && <KButton k={k} kind="ghost" icon={KI.back} label={t.back} height={48} onPress={() => setInv(null)} />}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: space(3) }}>
         <View style={{ flexShrink: 1, gap: space(1) }}>
-          <AppText variant="title" accessibilityRole="header" style={{ fontSize: 22 }}>{[inv.patient?.full_name, inv.ticket].filter(Boolean).join(' · ')}</AppText>
+          <AppText variant="title" accessibilityRole="header" style={{ fontSize: typeScale.title }}>{[inv.patient?.full_name, inv.ticket].filter(Boolean).join(' · ')}</AppText>
           <AppText variant="secondary" color={k.muted}>{[inv.number, inv.department?.name, inv.patient?.medical_id].filter(Boolean).join(' · ')}</AppText>
           <KPill k={k} tone={statusTone[inv.status] ?? 'neutral'} label={t.status[inv.status] ?? inv.status} />
         </View>
@@ -226,8 +224,8 @@ export default function Cashier() {
         {inv.lines?.map((l, i) => (
           <View key={i} accessible accessibilityLabel={`${l.description}, ${t.qty} ${l.qty}, ${money(l.amount, inv.currency)}`}
             style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space(2), paddingVertical: space(3), borderBottomWidth: 1, borderColor: k.border }}>
-            <AppText style={{ flex: 1, fontSize: 15 }}>{l.description}{l.qty > 1 ? ` × ${l.qty}` : ''}</AppText>
-            <AppText weight="semibold" style={{ fontSize: 15 }}>{amount(l.amount)}</AppText>
+            <AppText style={{ flex: 1, fontSize: typeScale.body }}>{l.description}{l.qty > 1 ? ` × ${l.qty}` : ''}</AppText>
+            <AppText weight="semibold" style={{ fontSize: typeScale.body }}>{amount(l.amount)}</AppText>
           </View>
         ))}
         {inv.payments?.filter((p) => !p.voided).map((p) => (
@@ -250,8 +248,8 @@ export default function Cashier() {
               return (
                 <Pressable key={m.key} accessibilityRole="radio" accessibilityLabel={m.label} accessibilityState={{ checked: sel, selected: sel }} onPress={() => setMethod(m.key)}
                   style={{ flex: 1, minWidth: 0, minHeight: 72, borderRadius: radius.lg, borderWidth: sel ? (k.hc ? 4 : 2) : k.hc ? 2 : 2, borderColor: sel ? k.primary : k.border, backgroundColor: sel && !k.hc ? k.p.primaryBg : k.panel, alignItems: 'center', justifyContent: 'center', gap: space(1.5), padding: space(2) }}>
-                  <KIcon d={m.icon} color={k.hc ? '#000000' : k.p.clinicalNavy} />
-                  <AppText weight={sel ? 'bold' : 'semibold'} center color={k.hc ? k.text : k.p.clinicalNavy} style={{ fontSize: 15 }}>{m.label}</AppText>
+                  <KIcon d={m.icon} color={k.hc ? colors.ink : k.p.clinicalNavy} />
+                  <AppText weight={sel ? 'bold' : 'semibold'} center color={k.hc ? k.text : k.p.clinicalNavy} style={{ fontSize: typeScale.body }}>{m.label}</AppText>
                 </Pressable>
               );
             })}

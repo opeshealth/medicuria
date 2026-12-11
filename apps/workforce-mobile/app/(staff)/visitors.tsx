@@ -1,9 +1,8 @@
 /** GateVisitors design: night console, "Inside now" / "Blocked" tabs, visitor rows, "Scan a pass" bar. */
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { AppText } from '../../src/components';
-import { radius, space } from '../../src/theme';
+import { radius, space, colors, type as typeScale } from '../../src/theme';
 import { blockVisitor, checkOut, issuePass, listBlocked, onSite, OnSite, unblockVisitor, Visitor } from '../../src/g7/api';
 import { useAnnounce } from '../../src/g7/ui';
 import { elapsed, KAvatar, KButton, KField, KI, KIcon, KMessage, KPill, KScreen, KTabs, toneColors, useKit , usePoll } from '../../src/g7/kit';
@@ -14,7 +13,6 @@ type Tab = 'inside' | 'blocked';
 export default function Visitors() {
   const t = useT();
   const c = t.k7;
-  const router = useRouter();
   const k = useKit(true);
   const announce = useAnnounce();
 
@@ -65,13 +63,13 @@ export default function Visitors() {
     return `${t.issuedCode} ${pass.pass_code}`;
   });
 
-  const row = { backgroundColor: k.panel, borderRadius: radius.lg, paddingHorizontal: space(3.5), paddingVertical: space(3), flexDirection: 'row' as const, gap: space(3), alignItems: 'center' as const, borderWidth: k.hc ? 2 : 0, borderColor: '#000000' };
+  const row = { backgroundColor: k.panel, borderRadius: radius.lg, paddingHorizontal: space(3.5), paddingVertical: space(3), flexDirection: 'row' as const, gap: space(3), alignItems: 'center' as const, borderWidth: k.hc ? 2 : 0, borderColor: colors.ink };
   const danger = toneColors(k, 'danger');
 
   const insideList = (
     <View style={{ gap: space(2) }}>
       {issuing ? (
-        <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: '#000000' }}>
+        <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: colors.ink }}>
           <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.issuePass}</AppText>
           <AppText variant="caption" weight="regular" color={k.muted}>{t.issuePassHint}</AppText>
           <KField k={k} label={t.visitorName} value={vName} onChangeText={setVName} />
@@ -124,8 +122,8 @@ export default function Visitors() {
         const who = v.full_name ?? v.phone ?? '?';
         const since = v.blocked_at ? new Date(v.blocked_at).toLocaleDateString([], { day: 'numeric', month: 'short' }) : null;
         return (
-          <View key={v.id} style={[row, { borderWidth: k.hc ? 2 : 1, borderColor: k.hc ? '#000000' : danger.fg, flexWrap: 'wrap' }]}>
-            <KIcon ban color={k.hc ? '#000000' : k.p.glacier} />
+          <View key={v.id} style={[row, { borderWidth: k.hc ? 2 : 1, borderColor: k.hc ? colors.ink : danger.fg, flexWrap: 'wrap' }]}>
+            <KIcon ban color={k.hc ? colors.ink : k.p.glacier} />
             <View style={{ flex: 1, minWidth: 150, gap: 2 }} accessible accessibilityLabel={`${t.blockedList}: ${who}, ${[v.phone, v.blocked_reason].filter(Boolean).join(', ')}`}>
               <AppText weight="semibold" color={k.text}>{who}</AppText>
               <AppText variant="caption" weight="regular" color={k.muted}>{[v.phone, v.id_number, v.blocked_reason, since && `${c.sinceDay} ${since}`].filter(Boolean).join(' · ')}</AppText>
@@ -136,7 +134,7 @@ export default function Visitors() {
         );
       })}
       {adding ? (
-        <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: '#000000' }}>
+        <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: colors.ink }}>
           <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.addBlocked}</AppText>
           <KField k={k} label={t.fullName} value={name} onChangeText={setName} />
           <KField k={k} label={t.phoneNumber} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
@@ -157,7 +155,7 @@ export default function Visitors() {
     <KScreen dark label={t.visitorsTitle} maxWidth={720}>
       <View>
         <AppText variant="secondary" weight="semibold" color={k.accent}>{c.mainGate}{site ? ` · ${site.headcount} ${c.insideNow}` : ''}</AppText>
-        <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: 28, marginTop: space(1) }}>{t.visitorsTitle}</AppText>
+        <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: typeScale.title, marginTop: space(1) }}>{t.visitorsTitle}</AppText>
       </View>
       <KTabs k={k} value={tab} onChange={setTab} tabs={[
         { key: 'inside', label: `${c.tabInside}${site ? ` (${site.headcount})` : ''}` },
@@ -165,7 +163,6 @@ export default function Visitors() {
       ]} />
       {msg && <KMessage k={k} text={msg.text} error={msg.error} />}
       {tab === 'inside' ? insideList : blockedList}
-      <KButton k={k} label={c.scanPass} icon={KI.qr} height={56} style={{ marginTop: 'auto' }} onPress={() => router.push('/(staff)/gate' as never)} />
     </KScreen>
   );
 }

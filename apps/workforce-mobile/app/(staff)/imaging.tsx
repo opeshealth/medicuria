@@ -7,10 +7,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { router, Stack } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Watermark } from '../../src/components';
+import { ListRow, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { useSession } from '../../src/shell/session';
-import { minTarget, space, type } from '../../src/theme';
+import { minTarget, space, type, colors } from '../../src/theme';
 import { P, usePermissions } from '../../src/medicuria/permissions';
 import { hhmm, Pill } from '../../src/g6/ui';
 import { ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole, useStatusText, type Tab } from '../../src/g8/console';
@@ -93,18 +93,19 @@ export default function ImagingBoard() {
     }
     const sub = [r.accessionNumber, (r as ImagingRequestRow).modalityCode, hhmm((r as ImagingRequestRow).createdAt ?? null)].filter(Boolean).join(' · ');
     const key = isVerification(r) || isResult(r) ? r.versionId : r.requestId;
+    const x = r as ImagingRequestRow;
+    const tone = color === st.warning ? 'warning' as const : color === st.success ? 'success' as const : 'normal' as const;
     return (
-      <Pressable key={key} onPress={() => open(r.requestId)} accessibilityRole="button"
-        accessibilityLabel={`${r.procedureDisplay ?? ''}, ${sub}, ${state}`}
-        style={[styles.card, { backgroundColor: c.panel, borderColor: c.border, borderWidth: highContrast ? 2 : 1 }]}>
-        <View style={styles.between}>
-          <T size={15} weight="bold" color={c.text} style={{ flexShrink: 1 }}>{r.procedureDisplay ?? '—'}</T>
-          <View style={styles.row}>{pills}</View>
-          <Icon d={ICON.chevronRight} size={20} color={highContrast ? '#FFFFFF' : palette.steelGrey} strokeWidth={2} />
-        </View>
-        <T size={14} mono color={c.sub}>{sub || '—'}</T>
-        <T size={13} weight="semibold" color={highContrast ? '#FFFFFF' : color}>{state}</T>
-      </Pressable>
+      <ListRow key={key} onPress={() => open(r.requestId)} accessibilityLabel={`${r.procedureDisplay ?? ''}, ${sub}, ${state}`}
+        title={r.procedureDisplay ?? '—'}
+        values={[
+          ...(r.accessionNumber ? [{ label: t.accession, value: r.accessionNumber }] : []),
+          ...(x.modalityCode ? [{ label: t.modality, value: x.modalityCode }] : []),
+          ...(x.createdAt ? [{ label: t.requested, value: hhmm(x.createdAt) }] : []),
+          { label: t.state, value: state, tone },
+        ]}>
+        {pills.length ? <View style={styles.row}>{pills}</View> : null}
+      </ListRow>
     );
   };
 
@@ -132,9 +133,10 @@ export default function ImagingBoard() {
   );
   const body = (
     <View style={{ gap: 12 }}>
-      {errors.map((e) => <T key={e} size={14} weight="semibold" accessibilityRole="alert" color={st.danger}>{e}</T>)}
+      {errors.map((e) => <StateView key={e} kind="error" message={e} onRetry={load} />)}
       {tabBar}
-      {active ? (current.length ? current.map(renderRow) : <T size={15} color={c.sub}>{term ? t.noMatch : t.none}</T>) : <T size={15} color={c.sub}>{t.none}</T>}
+      {active && !rowsFor(active) && !errors.length ? <StateView kind="loading" /> : null}
+      {active ? (current.length ? current.map(renderRow) : rowsFor(active) ? <StateView kind="empty" message={term ? t.noMatch : t.none} /> : null) : <StateView kind="empty" message={t.none} />}
     </View>
   );
   const nav: Tab[] = [
@@ -153,7 +155,7 @@ export default function ImagingBoard() {
 
   if (tablet) {
     return (
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? '#FFFFFF' : palette.glacier }}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? colors.white : palette.glacier }}>
         {headerScreen}
         <ConsoleRail items={nav} label={title} />
         <View style={{ flex: 1, backgroundColor: c.bg }}>

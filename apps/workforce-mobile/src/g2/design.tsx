@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, StyleProp, View, ViewStyle } from 'react-native';
+import { Pressable, StyleProp, View, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
@@ -7,7 +7,6 @@ import { minTarget, space } from '../theme';
 
 /** Design-matched building blocks shared by the patient-care screens (check-in, records, pay, book). */
 
-export const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
 export const ICON = {
   back: 'M15 6l-6 6 6 6',
