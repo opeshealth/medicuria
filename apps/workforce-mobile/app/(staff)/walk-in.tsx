@@ -1,109 +1,162 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Button, Card, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, type } from '../../src/theme';
-import { ApiError } from '../../src/api/client';
 import { useSession } from '../../src/shell';
 import { useT } from '../../src/i18n/g5';
+import { idempotencyKey } from '../../src/medicuria/gateway';
+import { FEATURE_READY } from '../../src/medicuria/features';
+import { P, useCan } from '../../src/medicuria/permissions';
+import { RED_FLAGS } from '../../src/g5/api';
 import {
-  errorMessage, getDepartments, getVisitTypes, issueWalkIn, newIdempotencyKey, RED_FLAGS, searchPatients,
-  type Department, type PatientHit, type VisitType, type WalkInInput, type WorkItem,
-} from '../../src/g5/api';
+  emergencyIntake, getArrivals, identifyArrival, refusal, registerArrival, searchPatient,
+  type ArrivalPoint, type PatientMatch,
+} from '../../src/g5/triageFlow';
 import { Choices, Field, num } from '../../src/g5/ui';
 import { Icon, ICON } from '../../src/g5/icons';
 
+const TX = {
+  en: {
+    findTitle: 'Find the patient record', legalName: 'Legal name (exactly as registered)', dob: 'Date of birth (YYYY-MM-DD, optional)',
+    findHint: 'The search matches the exact registered name and birth date. It shows record references only, not names.',
+    record: 'Patient record', identity: { VERIFIED: 'identity verified', PROVISIONAL: 'provisional identity' } as Record<string, string>,
+    newPerson: 'Not found: register the person as declared', declaredName: 'Name as given', phone: 'Phone (optional)',
+    point: 'Consultation point', needPoint: 'Choose a consultation point.', needName: 'Choose a patient record or type the name as given.',
+    register: 'Register arrival', number: 'Queue number', queued: 'Added to the consultation queue.',
+    notQueued: 'Registered. Not yet in the consultation queue', identifyLater: 'Link the patient record from the arrivals list on the triage screen.',
+    emergencyPath: 'Danger signs ticked: this registers an emergency arrival straight to triage (provisional identity).',
+    estAge: 'Estimated age in years (optional)', emergencyTitle: 'Emergency arrival registered', emergencyDone: 'Provisional record created. Start triage now.',
+    identifyTitle: 'Link arrival to the patient record', link: 'Link this record', linked: 'Arrival linked to the patient record.',
+    noRegister: 'You may not register arrivals.', loadPoints: 'Could not load consultation points',
+  },
+  fr: {
+    findTitle: 'Trouver le dossier du patient', legalName: 'Nom légal (exactement comme enregistré)', dob: 'Date de naissance (AAAA-MM-JJ, facultatif)',
+    findHint: 'La recherche correspond au nom et à la date de naissance exacts. Elle n’affiche que des références de dossier, pas de noms.',
+    record: 'Dossier patient', identity: { VERIFIED: 'identité vérifiée', PROVISIONAL: 'identité provisoire' } as Record<string, string>,
+    newPerson: 'Introuvable : enregistrer la personne telle que déclarée', declaredName: 'Nom déclaré', phone: 'Téléphone (facultatif)',
+    point: 'Point de consultation', needPoint: 'Choisissez un point de consultation.', needName: 'Choisissez un dossier ou saisissez le nom déclaré.',
+    register: 'Enregistrer l’arrivée', number: 'Numéro de file', queued: 'Ajouté à la file de consultation.',
+    notQueued: 'Enregistré. Pas encore dans la file de consultation', identifyLater: 'Liez le dossier depuis la liste des arrivées de l’écran de triage.',
+    emergencyPath: 'Signes de danger cochés : enregistre une arrivée d’urgence directement au triage (identité provisoire).',
+    estAge: 'Âge estimé en années (facultatif)', emergencyTitle: 'Arrivée d’urgence enregistrée', emergencyDone: 'Dossier provisoire créé. Commencez le triage.',
+    identifyTitle: 'Lier l’arrivée au dossier du patient', link: 'Lier ce dossier', linked: 'Arrivée liée au dossier du patient.',
+    noRegister: 'Vous ne pouvez pas enregistrer d’arrivées.', loadPoints: 'Impossible de charger les points de consultation',
+  },
+} as const;
+
+type Done =
+  | { kind: 'ticket'; number: number; queued: boolean; note: string | null }
+  | { kind: 'emergency'; workId: string }
+  | { kind: 'linked'; number: number; queued: boolean; note: string | null };
+
 export default function WalkIn() {
   const t = useT();
-  const { palette, speak, readAloud, haptic, highContrast, textScale } = useA11y();
+  const { palette, speak, readAloud, haptic, highContrast, textScale, language } = useA11y();
+  const x = TX[language] ?? TX.en;
   const session = useSession();
   const wide = useWindowDimensions().width >= 768;
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState<PatientHit[] | null>(null);
-  const [patient, setPatient] = useState<PatientHit | null>(null);
+  const params = useLocalSearchParams<{ arrivalId?: string; revision?: string; number?: string }>();
+  const identifyId = typeof params.arrivalId === 'string' && params.arrivalId ? params.arrivalId : null;
+  const canEmergency = useCan(P.emergencyIntake) && FEATURE_READY.emergencyIntake;
+
+  const [legalName, setLegalName] = useState('');
+  const [dob, setDob] = useState('');
+  const [hits, setHits] = useState<PatientMatch[] | null>(null);
+  const [patient, setPatient] = useState<PatientMatch | null>(null);
   const [name, setName] = useState('');
-  const [sex, setSex] = useState<('male' | 'female')[]>([]);
   const [age, setAge] = useState('');
   const [phone, setPhone] = useState('');
-  const [types, setTypes] = useState<VisitType[]>([]);
-  const [depts, setDepts] = useState<Department[]>([]);
-  const [visit, setVisit] = useState<string[]>(['general']);
-  const [dept, setDept] = useState<string[]>([]);
-  const [complaint, setComplaint] = useState('');
+  const [points, setPoints] = useState<ArrivalPoint[]>([]);
+  const [canRegister, setCanRegister] = useState(true);
+  const [point, setPoint] = useState<string[]>([]);
   const [flags, setFlags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ticket, setTicket] = useState<WorkItem | null>(null);
-  const keyRef = useRef(newIdempotencyKey());
+  const [done, setDone] = useState<Done | null>(null);
+  // One commandId per attempt: a retry after a network error replays instead of registering twice.
+  const keyRef = useRef(idempotencyKey());
 
   useEffect(() => {
-    getVisitTypes().then(setTypes).catch(() => undefined);
-    getDepartments().then(setDepts).catch(() => undefined);
-  }, []);
+    if (identifyId) return;
+    getArrivals()
+      .then((d) => { setPoints(d.points); setCanRegister(d.canRegister); if (d.points.length === 1) setPoint([d.points[0].pointId]); })
+      .catch((e) => setError(`${x.loadPoints}: ${refusal(e, language)}`));
+  }, [identifyId, x.loadPoints, language]);
+
+  const announce = (msg: string) => { AccessibilityInfo.announceForAccessibility(msg); if (readAloud) speak(msg); };
 
   async function find() {
-    if (q.trim().length < 2) return;
+    if (legalName.trim().length < 2) return;
+    setError(null);
     try {
-      const r = await searchPatients(q.trim());
-      setHits(r);
+      const r = await searchPatient(legalName, dob);
+      setHits(r); setPatient(r.length === 1 ? r[0] : null);
       AccessibilityInfo.announceForAccessibility(r.length ? `${r.length}` : t.noMatch);
-    } catch {
-      setError(t.loadError);
+    } catch (e) {
+      setError(refusal(e, language));
     }
   }
 
-  const vt = types.find((v) => v.code === visit[0]);
+  const fail = (e: unknown) => {
+    keyRef.current = idempotencyKey();
+    const msg = refusal(e, language);
+    setError(msg); AccessibilityInfo.announceForAccessibility(msg);
+  };
 
-  async function issue() {
+  async function submit() {
     setError(null);
-    const body: WalkInInput = { visit_type: visit[0] ?? 'general', chief_complaint: complaint.trim() || undefined, red_flags: flags.length ? flags : undefined };
-    if (patient) body.patient_id = patient.id;
-    else {
-      const a = num(age);
-      if (!name.trim() || !sex[0] || a === undefined) { setError(t.needPatient); AccessibilityInfo.announceForAccessibility(t.needPatient); return; }
-      Object.assign(body, { full_name: name.trim(), gender: sex[0], age: Math.round(a), phone: phone.trim() || undefined });
+    if (identifyId) {
+      if (!patient) { setError(x.needName); return; }
+      setBusy(true);
+      try {
+        const r = await identifyArrival(identifyId, Number(params.revision ?? 1), patient.patientId, keyRef.current);
+        setDone({ kind: 'linked', number: r.queueNumber, queued: !!r.entryId, note: r.admissionError ?? r.queueState ?? null });
+        haptic('next'); announce(x.linked);
+      } catch (e) { fail(e); } finally { setBusy(false); }
+      return;
     }
-    if (vt?.requires_department && !dept[0]) { setError(t.needDepartment); AccessibilityInfo.announceForAccessibility(t.needDepartment); return; }
-    if (dept[0]) body.department_id = dept[0];
+    if (flags.length && canEmergency) {
+      setBusy(true);
+      try {
+        const a = num(age);
+        const r = await emergencyIntake({ legalName: name || undefined, estimatedAgeYears: a, language }, keyRef.current);
+        setDone({ kind: 'emergency', workId: `${r.patientId}|${r.caseId}` });
+        haptic('called'); announce(x.emergencyTitle);
+      } catch (e) { fail(e); } finally { setBusy(false); }
+      return;
+    }
+    if (!point[0]) { setError(x.needPoint); AccessibilityInfo.announceForAccessibility(x.needPoint); return; }
+    if (!patient && !name.trim()) { setError(x.needName); AccessibilityInfo.announceForAccessibility(x.needName); return; }
     setBusy(true);
     try {
-      const r = await issueWalkIn(body, keyRef.current);
-      setTicket(r);
-      const msg = `${t.ticketIssued}: ${r.ticket} ${t.ticketFor} ${r.patient_name}`;
-      AccessibilityInfo.announceForAccessibility(msg);
-      haptic('called');
-      if (readAloud) speak(msg);
-    } catch (e) {
-      if (e instanceof ApiError) keyRef.current = newIdempotencyKey(); // server answered: a changed form gets a new key
-      const msg = e instanceof ApiError && e.status === 409 ? t.conflict
-        : e instanceof ApiError && e.status === 422 ? errorMessage(e.data) ?? t.issueError : t.issueError;
-      setError(msg);
-      AccessibilityInfo.announceForAccessibility(msg);
-    } finally {
-      setBusy(false);
-    }
+      const r = await registerArrival({ pointId: point[0], patientId: patient?.patientId, name: patient ? undefined : name, phone, language }, keyRef.current);
+      setDone({ kind: 'ticket', number: r.queueNumber, queued: !!r.entryId, note: r.admissionError ?? null });
+      haptic('called'); announce(`${t.ticketIssued}: ${r.queueNumber}`);
+    } catch (e) { fail(e); } finally { setBusy(false); }
   }
 
   function reset() {
-    keyRef.current = newIdempotencyKey();
-    setTicket(null); setPatient(null); setHits(null); setQ(''); setName(''); setSex([]); setAge(''); setPhone('');
-    setComplaint(''); setFlags([]); setDept([]); setVisit(['general']); setError(null);
+    keyRef.current = idempotencyKey();
+    setDone(null); setPatient(null); setHits(null); setLegalName(''); setDob(''); setName(''); setAge(''); setPhone('');
+    setFlags([]); setError(null);
+    if (identifyId) router.replace('/(staff)/triage');
   }
 
   const bg = highContrast ? palette.white : palette.glacier;
   const line = highContrast ? '#000000' : palette.silverMist;
+  const title = done ? (done.kind === 'emergency' ? x.emergencyTitle : done.kind === 'linked' ? x.linked : t.ticketIssued)
+    : identifyId ? `${x.identifyTitle}${params.number ? ` · ${params.number}` : ''}` : t.newWalkIn;
 
   const header = (
     <View style={[styles.band, { backgroundColor: palette.clinicalNavy }]}>
       <AppText variant="secondary" weight="semibold" color={highContrast ? '#FFFFFF' : palette.softSteel}>{session.name ? `${t.station} · ${session.name}` : t.station}</AppText>
-      <AppText accessibilityRole="header" weight="bold" color={palette.glacier} style={{ fontSize: 26 * textScale, lineHeight: 34 * textScale }}>
-        {ticket ? t.ticketIssued : t.newWalkIn}
-      </AppText>
+      <AppText accessibilityRole="header" weight="bold" color={palette.glacier} style={{ fontSize: 26 * textScale, lineHeight: 34 * textScale }}>{title}</AppText>
     </View>
   );
 
-  if (ticket) {
+  if (done) {
     return (
       <View style={{ flex: 1, backgroundColor: bg }}>
         <Watermark size={280} />
@@ -111,15 +164,22 @@ export default function WalkIn() {
           {header}
           <View style={{ padding: 20, gap: space(4) }}>
             <Card>
-              <AppText accessibilityLabel={`${t.ticketIssued} ${ticket.ticket}`} style={{ fontSize: type.display * 1.5 * textScale, lineHeight: type.display * 1.8 * textScale, color: palette.techBlue, marginVertical: space(3) }} weight="bold">
-                {ticket.ticket}
-              </AppText>
-              <AppText variant="headline">{ticket.patient_name}</AppText>
-              {ticket.priority && ticket.priority !== 'normal' ? <AppText weight="bold" color={ticket.priority === 'urgent' ? palette.warning : palette.danger}>{t.priority[ticket.priority as keyof typeof t.priority] ?? ticket.priority}</AppText> : null}
+              {done.kind === 'emergency' ? (
+                <AppText weight="bold" color={palette.danger}>{x.emergencyDone}</AppText>
+              ) : (
+                <>
+                  <AppText variant="caption" color={palette.slate}>{x.number}</AppText>
+                  <AppText accessibilityLabel={`${x.number} ${done.number}`} style={{ fontSize: type.display * 1.5 * textScale, lineHeight: type.display * 1.8 * textScale, color: palette.techBlue, marginVertical: space(3) }} weight="bold">
+                    {done.number}
+                  </AppText>
+                  <AppText>{done.queued ? x.queued : `${x.notQueued}${done.note ? ` (${done.note})` : ''}.`}</AppText>
+                  {!done.queued && done.kind === 'ticket' ? <AppText variant="caption" color={palette.slate}>{x.identifyLater}</AppText> : null}
+                </>
+              )}
             </Card>
             <View style={styles.row}>
-              {ticket.status === 'awaiting_vitals'
-                ? <Button label={t.takeVitals} onPress={() => router.replace({ pathname: '/(staff)/vitals/[id]', params: { id: String(ticket.id) } })} />
+              {done.kind === 'emergency'
+                ? <Button label={t.takeVitals} variant="danger" onPress={() => router.replace({ pathname: '/(staff)/vitals/[id]', params: { id: done.workId } })} />
                 : null}
               <Button label={t.another} variant="secondary" onPress={reset} />
             </View>
@@ -133,7 +193,7 @@ export default function WalkIn() {
     const on = flags.includes(f);
     const label = t.flags[f] ?? f;
     return (
-      <Pressable key={f} onPress={() => { haptic('tap'); setFlags(on ? flags.filter((x) => x !== f) : [...flags, f]); }}
+      <Pressable key={f} onPress={() => { haptic('tap'); setFlags(on ? flags.filter((y) => y !== f) : [...flags, f]); }}
         accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
         style={[styles.flag, { borderTopColor: line }]}>
         <AppText weight={on ? 'semibold' : 'regular'} color={on ? palette.danger : palette.nightNavy} style={{ flex: 1 }}>{label}</AppText>
@@ -143,6 +203,7 @@ export default function WalkIn() {
       </Pressable>
     );
   };
+  const emergency = !identifyId && flags.length > 0 && canEmergency;
 
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
@@ -151,56 +212,53 @@ export default function WalkIn() {
         {header}
         <View style={[{ padding: 20, paddingTop: 16 }, wide ? styles.split : null]}>
           <View style={[wide ? styles.col : null, { gap: space(3) }]}>
-            <View style={styles.findRow}>
-              <View style={{ flex: 1 }}><Field label={t.find} value={q} onChange={setQ} onSubmit={find} /></View>
-              <Pressable onPress={() => router.push('/(staff)/access-card' as never)} accessibilityRole="button" accessibilityLabel={t.scanId}
-                style={[styles.scan, { borderColor: line, backgroundColor: palette.white }]}>
-                <Icon d={ICON.scan} size={30} color={palette.nightNavy} />
-              </Pressable>
-            </View>
-            <Button label={t.search} variant="secondary" onPress={find} disabled={q.trim().length < 2} />
+            <AppText variant="headline" accessibilityRole="header">{x.findTitle}</AppText>
+            <AppText variant="caption" color={palette.slate}>{x.findHint}</AppText>
+            <Field label={x.legalName} value={legalName} onChange={setLegalName} onSubmit={find} />
+            <Field label={x.dob} value={dob} onChange={setDob} />
+            <Button label={t.search} variant="secondary" onPress={find} disabled={legalName.trim().length < 2} />
             {hits && !hits.length ? <AppText>{t.noMatch}</AppText> : null}
             {hits?.length ? (
               <View accessibilityRole="radiogroup" style={{ gap: space(2) }}>
                 {hits.map((p) => {
-                  const on = patient?.id === p.id;
-                  const meta = [p.gender, p.age != null ? `${p.age} ${t.years}` : null, p.phone ?? t.noPhone, p.medical_id].filter(Boolean).join(' · ');
+                  const on = patient?.patientId === p.patientId;
+                  const label = `${x.record} …${p.patientId.slice(-6)} · ${x.identity[p.identityStatus] ?? p.identityStatus}`;
                   return (
-                    <Pressable key={p.id} onPress={() => setPatient(on ? null : p)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-                      accessibilityLabel={`${p.full_name}, ${meta}${on ? `, ${t.selected}` : ''}`}
+                    <Pressable key={p.patientId} onPress={() => setPatient(on ? null : p)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                      accessibilityLabel={`${label}${on ? `, ${t.selected}` : ''}`}
                       style={[styles.hit, { borderColor: on ? palette.techBlue : line, borderWidth: on ? 2 : 1, backgroundColor: palette.white }]}>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <AppText weight="semibold">{p.full_name}</AppText>
-                        <AppText variant="caption" weight="regular" color={palette.slate}>{on ? `${t.selected} · ` : ''}{meta}</AppText>
-                      </View>
+                      <AppText weight="semibold" style={{ flex: 1 }}>{label}</AppText>
                       {on ? <Icon d={ICON.check} size={22} color={palette.nightNavy} strokeWidth={2.2} /> : null}
                     </Pressable>
                   );
                 })}
               </View>
             ) : null}
-            {!patient ? (
+            {!patient && !identifyId ? (
               <Card>
-                <AppText variant="headline" accessibilityRole="header" style={{ marginBottom: space(2) }}>{t.newPatient}</AppText>
-                <Field label={t.fullName} value={name} onChange={setName} />
-                <Choices label={t.sex} value={sex} onChange={setSex} options={[{ value: 'female', label: t.female }, { value: 'male', label: t.male }]} />
-                <Field label={t.age} value={age} onChange={setAge} numeric />
-                <Field label={t.phone} value={phone} onChange={setPhone} />
+                <AppText variant="headline" accessibilityRole="header" style={{ marginBottom: space(2) }}>{x.newPerson}</AppText>
+                <Field label={x.declaredName} value={name} onChange={setName} />
+                {emergency ? <Field label={x.estAge} value={age} onChange={setAge} numeric /> : <Field label={x.phone} value={phone} onChange={setPhone} />}
               </Card>
             ) : null}
           </View>
           <View style={[wide ? styles.col : null, { gap: space(3) }]}>
-            <Choices label={t.visitType} value={visit} onChange={(v) => setVisit(v.length ? v : visit)} options={types.map((v) => ({ value: v.code, label: `${v.prefix} · ${v.name}` }))} />
-            {depts.length ? <Choices label={t.department} value={dept} onChange={setDept} options={depts.map((d) => ({ value: d.id, label: d.name }))} /> : null}
-            <Field label={t.complaint} value={complaint} onChange={setComplaint} />
-            <View style={[styles.signs, { borderColor: line, backgroundColor: palette.white }]}>
-              <AppText variant="caption" weight="bold" color={palette.danger} accessibilityRole="header"
-                style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4, letterSpacing: 0.8, textTransform: 'uppercase' }}>{t.signs}</AppText>
-              {RED_FLAGS.map(flagRow)}
-            </View>
-            {flags.length ? <AppText accessibilityRole="alert" weight="bold" color={palette.danger}>{t.signsWarn}</AppText> : null}
+            {!identifyId && !emergency ? (
+              <Choices label={x.point} value={point} onChange={(v) => setPoint(v.length ? [v[v.length - 1]] : [])}
+                options={points.map((p) => ({ value: p.pointId, label: language === 'fr' ? p.nameFr : p.nameEn }))} />
+            ) : null}
+            {!identifyId && canEmergency ? (
+              <View style={[styles.signs, { borderColor: line, backgroundColor: palette.white }]}>
+                <AppText variant="caption" weight="bold" color={palette.danger} accessibilityRole="header"
+                  style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4, letterSpacing: 0.8, textTransform: 'uppercase' }}>{t.signs}</AppText>
+                {RED_FLAGS.map(flagRow)}
+              </View>
+            ) : null}
+            {emergency ? <AppText accessibilityRole="alert" weight="bold" color={palette.danger}>{x.emergencyPath}</AppText> : null}
+            {!identifyId && !canRegister ? <AppText color={palette.danger}>{x.noRegister}</AppText> : null}
             {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
-            <Button label={t.issue} onPress={issue} loading={busy} disabled={busy} variant={flags.length ? 'danger' : 'primary'} />
+            <Button label={identifyId ? x.link : emergency ? x.emergencyTitle : x.register} onPress={submit} loading={busy}
+              disabled={busy || (!identifyId && !emergency && !canRegister) || (!!identifyId && !patient)} variant={emergency ? 'danger' : 'primary'} />
           </View>
         </View>
       </ScrollView>
@@ -213,8 +271,6 @@ const styles = StyleSheet.create({
   split: { flexDirection: 'row', gap: space(5) },
   col: { flex: 1 },
   band: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 18, gap: 4 },
-  findRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space(2) },
-  scan: { width: 50, height: 50, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: space(3) },
   hit: { minHeight: minTarget, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: space(2) },
   signs: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   flag: { minHeight: minTarget, flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1 },

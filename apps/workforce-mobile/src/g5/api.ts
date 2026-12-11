@@ -28,6 +28,8 @@ export interface WorkItem {
   id: string; ticket: string; patient_name: string; age?: number | null; gender?: string | null;
   status: string; priority: Priority; chief_complaint: string | null; department: string | null;
   visit_type: string | null; joined_at: string | null; acuity: Acuity | null; acuity_label: string | null;
+  /** Triage case revision and raw stage (Medicuria facility queue); commands send expectedRevision. */
+  revision?: number; stage?: string;
 }
 
 // ---------- Batch 2: red-flag rule book + mandatory acknowledgement ----------
@@ -89,6 +91,7 @@ function caseToWork(c: MxCase): WorkItem {
     id: `${c.patientId}|${c.caseId}`, ticket: '', patient_name: `Arrived ${hm(c.arrivedAt)}`, age: null, gender: null,
     status: c.stage.toLowerCase(), priority: 'normal', chief_complaint: null, department: c.consultationPoint ?? null,
     visit_type: null, joined_at: c.arrivedAt, acuity, acuity_label: acuity ? ACUITY_LABEL[acuity] : null,
+    revision: c.revision, stage: c.stage,
   };
 }
 const facilityQueue = async (view: 'AWAITING_PRIORITY' | 'FACILITY_QUEUE') =>

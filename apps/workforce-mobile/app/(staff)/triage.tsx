@@ -9,6 +9,7 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
 import { getWorklist, type WorkItem } from '../../src/g5/api';
 import { VitalsForm } from '../../src/g5/VitalsForm';
+import { ArrivalsCard } from '../../src/g5/ArrivalsCard';
 import { ICON as G5_ICON } from '../../src/g5/icons';
 import { getMyShifts, setDuty, type Duty } from '../../src/g9/api';
 import { FEATURE_READY } from '../../src/medicuria/features';
@@ -161,6 +162,7 @@ export default function TriageWorklist() {
           <ScrollView contentContainerStyle={{ paddingHorizontal: 12, gap: 8, paddingBottom: space(6) }}
             accessibilityRole="list" accessibilityLabel={`${t.triageTitle}, ${list.length}`}>
             {errorLine}
+            {FEATURE_READY.triageArrivals ? <ArrivalsCard /> : null}
             {items && !list.length ? <T size={15} color={c.sub}>{t.empty}</T> : null}
             {list.map((w) => {
               const on = w.id === selected;
@@ -232,6 +234,7 @@ export default function TriageWorklist() {
           {statusRow}
         </View>
         <View style={{ paddingHorizontal: 16, gap: 8 }}>{errorLine}</View>
+        {FEATURE_READY.triageArrivals ? <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}><ArrivalsCard /></View> : null}
         {!items ? <T size={15} color={c.sub} style={{ paddingHorizontal: 20 }}>{t8.loading}</T> : null}
         {items && !list.length ? <T size={16} color={c.sub} style={{ paddingHorizontal: 20 }}>{t.empty}</T> : null}
 
