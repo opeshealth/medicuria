@@ -103,7 +103,7 @@ diagnoses), list screens last.
 
 **Policies given a role list (105).** `ALTER POLICY ... TO` in one new file per service: audit-core V006 (9), insurance-core V135 (17),
 integration-management-core V401 (14), portal-core V118 (12), privacy-core R002 (12), referrals-core R002 (13), scheduling-core V016 (16),
-specialty-core V108 (11), operations-core R003 (1). Each policy names the roles that hold a grant on its table in that service's SQL.
+operations-core R003 (1). The 11 specialty-core policies were left without a role list: the typed-record installation runs as a restricted owner that relies on them (TypedRecordPgIntegrationTest). Each policy names the roles that hold a grant on its table in that service's SQL.
 Each file refuses to apply, changing nothing, if a named role is missing, if a table owner is subject to row security, or if a role
 the file does not name holds a privilege on one of the tables in the live catalogue.
 

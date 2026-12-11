@@ -21,7 +21,6 @@ POLICY_FILES = (
     'services/privacy-core/db/runtime-authority/R002__m32_policy_named_roles.sql',
     'services/referrals-core/db/runtime-authority/R002__m16_policy_named_roles.sql',
     'services/scheduling-core/db/migration/V016__m02_policy_named_roles.sql',
-    'services/specialty-core/db/migration/V108__m17_policy_named_roles.sql',
 )
 INDEX_FILES = (
     'services/analytics-core/db/migration/V014__m28_foreign_key_indexes.sql',
