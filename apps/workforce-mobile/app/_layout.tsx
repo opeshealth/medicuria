@@ -8,6 +8,7 @@ import { hydrateSession, getSession, signOut } from '../src/shell';
 import { API_CONFIG_ERROR, onUnauthorized } from '../src/api/client';
 import { initMonitoring, wrapRoot, ErrorBoundary, ConfigErrorScreen, OfflineBanner, UpdateBanners, UpdateRequiredScreen, useServerVersion, isBelowMinimum } from '../src/release';
 import { colors } from '../src/theme';
+import { deviceLanguage } from '../src/i18n/release';
 
 initMonitoring();
 
@@ -46,7 +47,8 @@ function RootLayout() {
   const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => { hydrateSession().finally(() => setHydrated(true)); }, []);
-  if (API_CONFIG_ERROR) return <ConfigErrorScreen detail={API_CONFIG_ERROR} />;
+  // Keep the OTA updater mounted even on the config-error screen, so a bad-config build can download its own fix.
+  if (API_CONFIG_ERROR) return (<><ConfigErrorScreen detail={API_CONFIG_ERROR} /><UpdateBanners language={deviceLanguage()} server={null} /></>);
   if ((!loaded && !error) || !hydrated) return <View style={{ flex: 1, backgroundColor: colors.clinicalNavy }} />;
   return (
     <ErrorBoundary>
