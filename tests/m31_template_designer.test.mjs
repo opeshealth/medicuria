@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 
-const lib=await import(pathToFileURL(resolve("apps/web/lib/m31/template-designer.ts")).href);
+const lib=await import(pathToFileURL(resolve("apps/web/lib/forms-and-documents/template-designer.ts")).href);
 const label={en:"E",fr:"F"};
 const def=(fields=[{key:"a",type:"text",label}])=>({schemaVersion:"1",sections:[{key:"s",title:label,fields}]});
 const stored=d=>({itemId:"i",definitionVersion:2,definition:d,contentDigest:"x",fieldSchemaDigest:"y",renderVersion:"r",storageRef:"s"});
@@ -48,7 +48,7 @@ test("EN and FR strings have identical keys",()=>{
 });
 test("designer and preview never submit client-chosen digests or storage references",()=>{
  for(const f of ["TemplateDesigner.tsx","TemplatePreview.tsx"]){
-  const src=readFileSync("apps/web/components/m31/"+f,"utf8");
+  const src=readFileSync("apps/web/components/forms-and-documents/"+f,"utf8");
   assert.doesNotMatch(src,/contentDigest:|storageRef:|fieldSchemaDigest:|renderVersion:/);
  }
  const page=readFileSync("apps/web/app/workforce/clinical/[screenId]/page.tsx","utf8");
@@ -63,7 +63,7 @@ test("no e-signature provider ships",()=>{
 
 test("M31 document print: French text is written with its accents (no unaccented forms of common words)",async()=>{
  const {readFileSync}=await import("node:fs");
- const src=readFileSync(new URL("../apps/web/lib/m31/document-print.ts",import.meta.url),"utf8");
+ const src=readFileSync(new URL("../apps/web/lib/forms-and-documents/document-print.ts",import.meta.url),"utf8");
  const start=src.search(/\bfr:\{/);
  const block=src.slice(start,src.indexOf("\n}",start));
  const fr=[...block.matchAll(/:"([^"]*)"/g)].map(m=>m[1]).join(" ");
@@ -73,12 +73,12 @@ test("M31 document print: French text is written with its accents (no unaccented
 });
 
 test("the template screens leave navigation to the shell and use the shared state messages",()=>{
- const frame=readFileSync(resolve("apps/web/components/m31/TemplateFrame.tsx"),"utf8");
+ const frame=readFileSync(resolve("apps/web/components/forms-and-documents/TemplateFrame.tsx"),"utf8");
  assert.ok(!frame.includes("opsBack")&&!frame.includes("/workforce#app-content"),"no link back to the workspace: the shell breadcrumb does that");
  for(const kind of ["loading","login","denied","error"])assert.ok(frame.includes('<StateMessage kind="'+kind+'"'),kind);
 });
 
-const print=await import(pathToFileURL(resolve("apps/web/lib/m31/document-print.ts")).href);
+const print=await import(pathToFileURL(resolve("apps/web/lib/forms-and-documents/document-print.ts")).href);
 test("M31-S06 opens the document archive, which mounts the print panel; M31-S04 stores document content",()=>{
  const read=f=>readFileSync(resolve(f),"utf8");
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
@@ -86,8 +86,8 @@ test("M31-S06 opens the document archive, which mounts the print panel; M31-S04 
  // M31-S04 now shows the workbench and the content panel as two tabs instead of stacking them.
  assert.match(page,/screenId==="M31-S04"\)return <TabbedScreenStack tabs=\{\[\s*\{id:"patient"[^\n]*content:<ClinicalDocuments\/>\},\s*\{id:"records"[^\n]*content:workbench\},\s*\{id:"content"[^\n]*content:<DocumentContentPanel\/>\}/);
  assert.ok(page.indexOf('screenId==="M31-S06"')<page.indexOf("const workbench=<OperationsWorkbench"),"the generic workbench is not used for M31-S06");
- assert.match(read("apps/web/components/m31/DocumentArchive.tsx"),/<DocumentPrintPanel key=\{selected\}/);
- const panel=read("apps/web/components/m31/DocumentPrintPanel.tsx");
+ assert.match(read("apps/web/components/forms-and-documents/DocumentArchive.tsx"),/<DocumentPrintPanel key=\{selected\}/);
+ const panel=read("apps/web/components/forms-and-documents/DocumentPrintPanel.tsx");
  assert.match(panel,/\/print-releases"/);
  assert.doesNotMatch(panel,/\/transitions/,"no print event without its rendition");
  assert.match(panel,/sandbox="allow-same-origin allow-modals"/,"released content never runs scripts");
@@ -115,7 +115,7 @@ test("M31-S05 signs and amends only from the stored document; no digest is typed
  // M31-S05 now shows the workbench and the signing panel as two tabs instead of stacking them.
  assert.match(page,/screenId==="M31-S05"\)return <TabbedScreenStack tabs=\{\[\s*\{id:"records"[^\n]*content:workbench\},\s*\{id:"signing"[^\n]*content:<DocumentSigningPanel\/>\}/);
  assert.deepEqual(JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows["M31-S05"].actions,[]);
- const panel=read("apps/web/components/m31/DocumentSigningPanel.tsx");
+ const panel=read("apps/web/components/forms-and-documents/DocumentSigningPanel.tsx");
  assert.match(panel,/src=\{renditionSrc\(stored\.itemId,stored\.contentDigest\)\} sandbox=""/,"the stored bytes are displayed unchanged and cannot run scripts");
  assert.match(panel,/ready=!!stored&&verified&&shown&&read/);
  assert.doesNotMatch(panel,/<input[^>]*igest/);

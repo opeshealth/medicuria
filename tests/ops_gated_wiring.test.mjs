@@ -10,14 +10,14 @@ test("M15, M17, M18, M19, M20 and M36 screens render on the canonical route",()=
  assert.ok(proxyIdx>-1&&proxyIdx<portalIdx,"the staff proxy-access screen M18-S07 stays first");
 });
 test("M18 canonical patient screens stay behind the patient session gate",()=>{
- const gate=read("apps/web/components/m18/PatientPortalGate.tsx");
- const entry=read("apps/web/components/m18/PatientPortalEntry.tsx");
+ const gate=read("apps/web/components/patient-portal/PatientPortalGate.tsx");
+ const entry=read("apps/web/components/patient-portal/PatientPortalEntry.tsx");
  assert.match(gate,/const present\s*=\s*name!==null\s*&&\s*\(await cookies\(\)\)\.has\(name\)/);
  assert.match(gate,/<PatientPortalEntry\b[^>]*\bpresent=\{present\}/);
  assert.match(entry,/present\s*\?\s*<PatientPortal\b/,"a staff session without the patient cookie gets no portal");
 });
 test("gated BFFs exchange the session token for the service audience and keep their module gate",()=>{
- for(const [dir,gate,svc] of [["m15","M15","operations"],["m19","M19","operations"],["m36","M36","operations"],["specialty","M17","specialty"],["insurance","M20","insurance"]]){
+ for(const [dir,gate,svc] of [["blood-bank","M15","operations"],["billing-and-cashier","M19","operations"],["devices-and-gateways","M36","operations"],["specialty","M17","specialty"],["insurance","M20","insurance"]]){
   const s=read(`apps/web/app/api/${dir}/proxy/[...segments]/route.ts`);
   assert.ok(s.includes(`moduleAuthorized("${gate}",process.env)`),gate);
   assert.ok(s.includes(`,"${svc}")`),svc);

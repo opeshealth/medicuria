@@ -52,10 +52,10 @@ const converted=[
  "components/hr/GateAttendance.tsx","components/hr/MyLeave.tsx","components/hr/MyWorkday.tsx","components/hr/StaffBadge.tsx",
  "components/settings/ModuleSettingsPanel.tsx","components/nutrition/PrintPreview.tsx",
  // Section C: a chosen record opens in front of its list.
- "components/audit/AuditWorkbench.tsx","components/m15/BloodBankWorkbench.tsx","components/m18/PatientPortal.tsx","components/m36/M36Workbench.tsx",
+ "components/audit/AuditWorkbench.tsx","components/blood-bank/BloodBankWorkbench.tsx","components/patient-portal/PatientPortal.tsx","components/devices-and-gateways/M36Workbench.tsx",
  "components/insurance/InsuranceWorkbench.tsx","components/pharmacy/PharmacyWorkbench.tsx",
  "components/lab/ExpectedResultWorklist.tsx","components/lab/LabResultSteps.tsx",
- "components/m14/M14Workbench.tsx","components/referrals/ReferralWorkbench.tsx",
+ "components/surgery-and-theatre/M14Workbench.tsx","components/referrals/ReferralWorkbench.tsx",
 ];
 test("converted screens open their forms and panels in front, not as a disclosure below the trigger",()=>{
  for(const file of converted){
@@ -63,7 +63,7 @@ test("converted screens open their forms and panels in front, not as a disclosur
   assert.doesNotMatch(src,/<details\b/,file);
   assert.match(src,/<InFront(Dialog|Disclosure)\b/,file);
  }
- assert.match(read("components/m14/M14Workbench.tsx"),/caseDialog\(caseRow&&details&&/);
+ assert.match(read("components/surgery-and-theatre/M14Workbench.tsx"),/caseDialog\(caseRow&&details&&/);
  // Imaging: every opened request, booking, acquisition, study and report is shown in front (7 places).
  assert.equal(read("components/imaging/ImagingWorkbench.tsx").match(/\{sheet\(/g)?.length,7);
  // A failed batch read is said inside the batch dialog, with a retry.
@@ -71,8 +71,8 @@ test("converted screens open their forms and panels in front, not as a disclosur
  // Files that keep a technical-details disclosure: only the action moved in front.
  assert.doesNotMatch(read("components/signing/Signatures.tsx"),/<details><summary>\{t\.revoke\}/);
  assert.doesNotMatch(read("components/evidence/EvidencePanel.tsx"),/<details className=\{styles\.panel\}/);
- assert.doesNotMatch(read("components/m33/ScreensWorkbench.tsx"),/const decision=dlg&&<form/);
- assert.doesNotMatch(read("components/m31/DocumentPrintPanel.tsx"),/role="alertdialog"/);
+ assert.doesNotMatch(read("components/identity-and-access/ScreensWorkbench.tsx"),/const decision=dlg&&<form/);
+ assert.doesNotMatch(read("components/forms-and-documents/DocumentPrintPanel.tsx"),/role="alertdialog"/);
  assert.doesNotMatch(read("components/consultation/ConsultationPoints.tsx"),/role="alertdialog"/);
  assert.doesNotMatch(read("components/nutrition/Worklist.tsx"),/<td colSpan=\{7\}><PatientDetail/);
 });
@@ -134,9 +134,9 @@ test("a confirmation asked inside an open dialog is its inline bar, never a seco
  assert.match(component,/data-in-front-question/);
  assert.match(component,/if\(outer\.confirm\)return <section/,"a disclosure inside a dialog opens in place");
  assert.match(read("components/settings/ModuleSettingsPanel.tsx"),/useInFrontConfirm\(\)/);
- assert.match(read("components/m29/SettingsRegister.tsx"),/useInFrontConfirm\(\)/);
- assert.match(read("components/m33/ScreensWorkbench.tsx"),/runDlg\(inFront\?\?ask\)/);
- for(const file of ["components/m15/BloodBankWorkbench.tsx","components/m36/M36Workbench.tsx","components/m14/M14Workbench.tsx","components/insurance/InsuranceWorkbench.tsx"])
+ assert.match(read("components/facility-configuration/SettingsRegister.tsx"),/useInFrontConfirm\(\)/);
+ assert.match(read("components/identity-and-access/ScreensWorkbench.tsx"),/runDlg\(inFront\?\?ask\)/);
+ for(const file of ["components/blood-bank/BloodBankWorkbench.tsx","components/devices-and-gateways/M36Workbench.tsx","components/surgery-and-theatre/M14Workbench.tsx","components/insurance/InsuranceWorkbench.tsx"])
   assert.match(read(file),/useInFrontAwareConfirm\(/,file);
 });
 

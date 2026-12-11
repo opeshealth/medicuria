@@ -10,7 +10,7 @@ import {intentIds,uuidV4} from "../../lib/uuid";
 import {fromResult,idFrom,noteRevision,noteSteps,notSavedMessage,outcome,stepKey,type Outcome} from "./drawer-commands";
 import {Seal} from "../brand/Brand";
 import {useFacilityProfile} from "../../lib/facility-profile";
-import {announceQueueChanged} from "../../lib/m19/queue-events";
+import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {printElement} from "./print-document";
 import {FormularyPicker} from "../medication/FormularyPicker";

@@ -67,7 +67,7 @@ V="now()+interval '1 year'"
   echo "INSERT INTO medicuria_identity.bg_eligible_permissions VALUES('$CELL','clinical:emergency-patient-access') ON CONFLICT DO NOTHING;"
 } | $D >/dev/null
 
-# The web app reads these two addresses (apps/web/app/api/m33). TLS is verified against the stack's own authority (NODE_EXTRA_CA_CERTS).
+# The web app reads these two addresses (apps/web/app/api/identity-and-access). TLS is verified against the stack's own authority (NODE_EXTRA_CA_CERTS).
 if [ -f "$S/web/service.env" ]; then
   sed -i '/MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL/d;/MEDICURIA_IDENTITY_ADMIN_DATABASE_URL/d' "$S/web/service.env"
   echo "export MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL='postgresql://medicuria_identity_web_screens:$(cat "$S/identity/screens.pw")@$H:5432/$DB'" >> "$S/web/service.env"

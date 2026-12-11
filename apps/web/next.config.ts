@@ -12,6 +12,9 @@ const homes:Record<string,string>={...Object.fromEntries(catalog.groups.flatMap(
 // External requests to coded paths are redirected by proxy.ts before these rewrites.
 // Old addresses (coded paths, earlier names, programme abbreviations) are redirected in one place: proxy.ts (canonicalRedirect).
 const workstationRewrites=screens.map(screen=>({source:screen.route,destination:screen.route.startsWith("/portal/")?"/portal/patient?screen="+screen.id:"/workforce/clinical/"+screen.id}));
+// Old coded API addresses still answer (installed phone builds, saved scripts): each is served by the route under its real name.
+const renamedApi:[string,string][]=[["m15","blood-bank"],["m18","patient-portal"],["m19","billing-and-cashier"],["m33","identity-and-access"],["m36","devices-and-gateways"],["operations/m19","operations/billing-and-cashier"],["operations/m31","operations/forms-and-documents"]];
+const renamedApiRewrites=renamedApi.map(([old,name])=>({source:"/api/"+old+"/:path*",destination:"/api/"+name+"/:path*"}));
 const homeRewrites=Object.entries(homes).map(([area,path])=>({source:path,destination:"/workforce?area="+area}));
 // Response hardening for every route, as a pure function of the environment (tests/web_security_headers.test.mjs).
 // `next start` serves the headers computed when the app was built, so only values present at build time take effect.
@@ -64,5 +67,5 @@ function buildSecurityHeaders(env:HeaderEnv):{key:string;value:string}[]{
  return [{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},...(framed?[]:[{key:"X-Frame-Options",value:"SAMEORIGIN"}]),{key:"Strict-Transport-Security",value:"max-age=15552000"},{key:"Permissions-Policy",value:"camera=(self), microphone=(self), geolocation=()"},{key:"Content-Security-Policy",value:policy}];
 }
 const securityHeaders=buildSecurityHeaders(process.env);
-const nextConfig: NextConfig={allowedDevOrigins:['127.0.0.1','localhost'],transpilePackages:['@medicuria/ux-core'],reactStrictMode:true,typescript:{ignoreBuildErrors:false},images:{unoptimized:true},serverExternalPackages:['pg'],poweredByHeader:false,headers:async()=>[{source:"/:path*",headers:securityHeaders}],rewrites:async()=>({beforeFiles:[...publicRewrites,...workstationRewrites,...homeRewrites],afterFiles:[],fallback:[]})};
+const nextConfig: NextConfig={allowedDevOrigins:['127.0.0.1','localhost'],transpilePackages:['@medicuria/ux-core'],reactStrictMode:true,typescript:{ignoreBuildErrors:false},images:{unoptimized:true},serverExternalPackages:['pg'],poweredByHeader:false,headers:async()=>[{source:"/:path*",headers:securityHeaders}],rewrites:async()=>({beforeFiles:[...publicRewrites,...workstationRewrites,...homeRewrites,...renamedApiRewrites],afterFiles:[],fallback:[]})};
 export default nextConfig;

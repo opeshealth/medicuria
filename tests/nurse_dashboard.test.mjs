@@ -292,7 +292,7 @@ test("nursing home and bed board say 'Round frequency not set up' instead of com
  assert.match(rounds,/ds==="ok"\?t\.onTrack:t\.noFrequency/);
  const admin=readFileSync(path.join(root,"apps/web/components/beds/WardAdminPanel.tsx"),"utf8");
  assert.doesNotMatch(admin,/"Floor 2"|"East Wing"|"Central Wing"/,"the ward form fills in no floor or wing");
- const reg=JSON.parse(readFileSync(path.join(root,"apps/web/lib/m29/facility-settings.json"),"utf8")).find(s=>s.key==="m04.wardRoundFrequencyHours");
+ const reg=JSON.parse(readFileSync(path.join(root,"apps/web/lib/facility-configuration/facility-settings.json"),"utf8")).find(s=>s.key==="m04.wardRoundFrequencyHours");
  assert.ok(reg&&reg.default===null&&reg.clinical===true&&reg.state==="working"&&reg.approvePermission==="bed:round_frequency:approve","round frequency is a governed two-person clinical setting with no default");
 });
 

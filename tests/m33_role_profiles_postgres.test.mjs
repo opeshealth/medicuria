@@ -5,8 +5,8 @@ import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import pg from "pg";
-import {handleGrantAdmin} from "../apps/web/lib/m33/grant-admin-http.mjs";
-import {createGrantAdminService} from "../apps/web/lib/m33/grant-admin-service.mjs";
+import {handleGrantAdmin} from "../apps/web/lib/identity-and-access/grant-admin-http.mjs";
+import {createGrantAdminService} from "../apps/web/lib/identity-and-access/grant-admin-service.mjs";
 if(process.env.MEDICURIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL integration DB");
 const cfg={host:process.env.PGHOST||"127.0.0.1",port:Number(process.env.PGPORT||5432),user:process.env.PGUSER||"postgres",
  password:process.env.PGPASSWORD||"test-only-never-use-production",database:process.env.PGDATABASE||"medicuria_oidc_test"};

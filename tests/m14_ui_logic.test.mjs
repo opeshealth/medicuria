@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import * as m from "../apps/web/lib/m14/theatre-workflow.ts";
+import * as m from "../apps/web/lib/surgery-and-theatre/theatre-workflow.ts";
 
 test("EN and FR string tables have identical keys and no empty values", () => {
   const en = Object.keys(m.STRINGS.en).sort(), fr = Object.keys(m.STRINGS.fr).sort();
@@ -55,7 +55,7 @@ test("toInstant and fill", () => {
 
 test("M14 French text is written with its accents (no unaccented forms of common words)",async()=>{
  const {readFileSync}=await import("node:fs");
- const src=readFileSync(new URL("../apps/web/lib/m14/theatre-workflow.ts",import.meta.url),"utf8");
+ const src=readFileSync(new URL("../apps/web/lib/surgery-and-theatre/theatre-workflow.ts",import.meta.url),"utf8");
  const block=src.slice(src.indexOf("\n fr:{"),src.indexOf("\n};",src.indexOf("\n fr:{")));
  const fr=[...block.matchAll(/:"([^"]*)"/g)].map(m=>m[1]).join(" ");
  assert.ok(fr.length>3000,"the French dictionary was found");

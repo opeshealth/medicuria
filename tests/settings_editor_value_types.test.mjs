@@ -47,13 +47,13 @@ test("the editor renders text and choice settings and honours the service's code
  for(const lang of ["en","fr"])for(const key of ["badText","badChoice","empty","ownCodes"])assert.match(panel,new RegExp(key+":"),lang+" "+key);
 });
 test("the settings area reads one setting of a module's settings list by its key, and lists every statistics setting with help in both languages",async()=>{
- const {valueAt}=await import("../apps/web/lib/m29/facility-settings.ts");
+ const {valueAt}=await import("../apps/web/lib/facility-configuration/facility-settings.ts");
  const answer={canEdit:false,settings:[{key:"export_ttl_hours",value:24},{key:"stat_census_method",value:"MIDNIGHT"},{key:"stat_district",value:""}]};
  assert.equal(valueAt(answer,"settings.key=stat_census_method.value"),"MIDNIGHT");
  assert.equal(valueAt(answer,"settings.key=stat_district.value"),"");
  assert.equal(valueAt(answer,"settings.key=stat_region.value"),undefined,"a setting the service does not send is not invented");
  assert.equal(valueAt({a:{b:3}},"a.b"),3);
- const all=JSON.parse(readFileSync(new URL("../apps/web/lib/m29/facility-settings.json",import.meta.url),"utf8"));
+ const all=JSON.parse(readFileSync(new URL("../apps/web/lib/facility-configuration/facility-settings.json",import.meta.url),"utf8"));
  const keys=["stat_rma_due_day","stat_mape_due_weekday","stat_daily_due_hour","stat_paper_register_wards","stat_facility_code","stat_facility_name_on_reports","stat_district",
   "stat_region","stat_dhis2_org_unit","stat_dhis2_dataset_rma","stat_preparer_title","stat_approver_title","stat_submitter_title","stat_surveillance_focal_person","stat_census_method"];
  for(const key of keys){
@@ -63,7 +63,7 @@ test("the settings area reads one setting of a module's settings list by its key
   for(const f of ["labelEn","labelFr","helpEn","helpFr"])assert.ok(s[f]?.trim(),key+" "+f);
   assert.ok(["INTEGER","CODES","TEXT","CHOICE"].includes(s.type),key);
  }
- assert.match(read("components/m29/SettingsRegister.tsx"),/s\.helpFr:s\.helpEn/);
+ assert.match(read("components/facility-configuration/SettingsRegister.tsx"),/s\.helpFr:s\.helpEn/);
 });
 test("a list of whole numbers (the billing age bands) is 1 to maxEntries increasing numbers within the range",()=>{
  const days=setting({type:"WHOLE_NUMBERS",min:1,max:3650,maxEntries:6});

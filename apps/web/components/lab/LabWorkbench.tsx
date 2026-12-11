@@ -8,7 +8,7 @@
  */
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useSearchParams} from "next/navigation";
-import {announceQueueChanged} from "../../lib/m19/queue-events";
+import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {Check,CircleAlert,CircleCheck,ClipboardCheck,Eye,FileText,FlaskConical,PackageCheck,RotateCw,Send,Settings,TestTube,X} from "lucide-react";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {DetailPanel} from "../ui/DetailPanel";

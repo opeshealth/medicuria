@@ -37,7 +37,7 @@ def build():
             result[kind][template["id"]] = prefix + area + "/" + slug(title)
     # These allowlists retain the existing page guards and source authorization.
     for kind, file, constant, prefix in [
-        ("portalDocuments", "apps/web/lib/m18/documents.ts", "M18_DOC_IDS", "/portal/documents/"),
+        ("portalDocuments", "apps/web/lib/patient-portal/documents.ts", "M18_DOC_IDS", "/portal/documents/"),
         ("boundPrintables", "apps/web/lib/print-bound/bindings.ts", "BOUND_CODES", "/workforce/printables/"),
     ]:
         source = (ROOT / file).read_text(encoding="utf-8")

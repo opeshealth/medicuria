@@ -14,7 +14,7 @@ const ID="0f8fad5b-d9cb-469f-a165-70867728950e";
 // The list component each record page is opened from.
 const LISTS={
  labOrder:"components/lab/LabWorkbench.tsx",imagingRequest:"components/imaging/ImagingWorkbench.tsx",prescription:"components/medication/MedicationWorkbench.tsx",
- referral:"components/referrals/ReferralWorkbench.tsx",invoice:"components/m19/Screens.tsx",payment:"components/m19/Screens.tsx",
+ referral:"components/referrals/ReferralWorkbench.tsx",invoice:"components/billing-and-cashier/Screens.tsx",payment:"components/billing-and-cashier/Screens.tsx",
  mortuaryCase:"components/MortuaryWorkbench.tsx",workOrder:"components/OperationsWorkbench.tsx",stockItem:"components/OperationsWorkbench.tsx",
  medicine:"components/content/Formulary.tsx",
 };
@@ -77,9 +77,9 @@ test("references are validated before any read",()=>{
   const src=read(join(KIT,name+".tsx"));
   assert.match(src,/useRecord\(/,name);
   for(const m of src.matchAll(/readJson<[^>]*>\(([^)]*)\)/g))assert.doesNotMatch(m[1],/https?:/,name);
-  const paths=[...src.matchAll(/"\/api\/([a-z0-9]+)\/proxy\//g)].map(m=>m[1]);
+  const paths=[...src.matchAll(/"\/api\/([a-z0-9-]+)\/proxy\//g)].map(m=>m[1]);
   assert.ok(paths.length>0,name);
-  assert.ok(paths.every(p=>["lab","imaging","medication","referrals","m19","operations","content","pharmacy"].includes(p)),name+": "+paths.join(","));
+  assert.ok(paths.every(p=>["lab","imaging","medication","referrals","billing-and-cashier","operations","content","pharmacy"].includes(p)),name+": "+paths.join(","));
  }
  assert.match(kit,/credentials:"same-origin"/);
  assert.match(kit,/redirect:"error"/);

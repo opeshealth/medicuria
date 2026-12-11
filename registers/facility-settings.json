@@ -1161,9 +1161,9 @@
    "state": "form_here",
    "clinical": false,
    "web": {
-    "read": "/api/m18/proxy/config",
+    "read": "/api/patient-portal/proxy/config",
     "write": {
-     "path": "/api/m18/proxy/config",
+     "path": "/api/patient-portal/proxy/config",
      "fields": [
       {
        "name": "kind",
@@ -1348,7 +1348,7 @@
    "clinical": false,
    "web": {
     "write": {
-     "path": "/api/m19/proxy/print/templates",
+     "path": "/api/billing-and-cashier/proxy/print/templates",
      "fields": [
       {
        "name": "docCode",
@@ -1425,7 +1425,7 @@
      ]
     },
     "decision": {
-     "path": "/api/m19/proxy/print/templates/{id}/approve",
+     "path": "/api/billing-and-cashier/proxy/print/templates/{id}/approve",
      "idField": "templateId",
      "statusField": "status",
      "statusValue": "DRAFT"
@@ -1764,7 +1764,7 @@
    "clinical": false,
    "basis": "Billing statistics: which hospital payer category each third-party payer counts under. Ships empty, so the figure shows that the hospital must define it.",
    "web": {
-    "read": "/api/m19/proxy/settings",
+    "read": "/api/billing-and-cashier/proxy/settings",
     "valuePath": "settings.key=statistics_payer_categories.value"
    }
   },
@@ -1793,7 +1793,7 @@
    "clinical": false,
    "basis": "Billing statistics: debt ageing bands. Industry default 30/60/90 days, the value fixed in code before; unchanged until an administrator saves another one.",
    "web": {
-    "read": "/api/m19/proxy/settings",
+    "read": "/api/billing-and-cashier/proxy/settings",
     "valuePath": "settings.key=statistics_ageing_days.value"
    }
   },
@@ -1818,7 +1818,7 @@
    "clinical": false,
    "basis": "Cash counting at shift close. Ships with no value: nothing is assumed about the hospital's currency until an administrator saves its notes and coins.",
    "web": {
-    "read": "/api/m19/proxy/settings",
+    "read": "/api/billing-and-cashier/proxy/settings",
     "valuePath": "settings.key=cash_denominations.value"
    }
   },
@@ -1841,7 +1841,7 @@
    "clinical": false,
    "basis": "How the hospital names its money (for example the ISO code XAF shown as FCFA), on billing screens and printed invoices and receipts, in the language of the screen or print. Ships empty: a currency with no entry is shown by its ISO 4217 code.",
    "web": {
-    "read": "/api/m19/proxy/settings",
+    "read": "/api/billing-and-cashier/proxy/settings",
     "valuePath": "settings.key=currency_display_names.value"
    }
   },
@@ -1863,7 +1863,7 @@
    "clinical": false,
    "basis": "Value fixed in code before (15 minutes). Capture is idempotent, so a wider window only re-reads; it can be widened, never narrowed below 15.",
    "web": {
-    "read": "/api/m19/proxy/settings",
+    "read": "/api/billing-and-cashier/proxy/settings",
     "valuePath": "settings.key=charge_capture_overlap_minutes.value"
    },
    "min": 15,
@@ -1888,7 +1888,7 @@
    "clinical": false,
    "basis": "Value fixed in code before (15 minutes); unchanged until an administrator saves another one.",
    "web": {
-    "read": "/api/m19/proxy/settings",
+    "read": "/api/billing-and-cashier/proxy/settings",
     "valuePath": "settings.key=patient_name_refresh_minutes.value"
    },
    "min": 1,

@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
-import {clinicalWorkspaceSessionBoundary,CLINICAL_WORKSPACE_ROUTE,handoffQueueWorkspace} from "../../lib/m05/clinical-workspace-entry";
+import {clinicalWorkspaceSessionBoundary,CLINICAL_WORKSPACE_ROUTE,handoffQueueWorkspace} from "../../lib/clinical-notes-and-diagnoses/clinical-workspace-entry";
 import {QueueTriageRecord} from "./QueueTriageRecord";
 import {DetailPanel} from "../ui/DetailPanel";
 import {queueRowFacts} from "../../lib/consultation/patient-summary.mjs";

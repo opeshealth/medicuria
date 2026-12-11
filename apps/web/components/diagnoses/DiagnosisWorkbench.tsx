@@ -14,7 +14,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {bff,csrfHeader,uuid,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
-import {takeContext,dropContext,type M05Context} from "../../lib/m05/task-context";
+import {takeContext,dropContext,type M05Context} from "../../lib/clinical-notes-and-diagnoses/task-context";
 import {useUnsavedNavigation} from "../notes/use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "../notes/M05TaskLinks";
 import {staffName,useStaffNames} from "../notes/use-staff-names";

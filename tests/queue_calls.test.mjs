@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {queueCallsUpstream,readDisplay,callText,speechText,toAnnounce,readPatientStatus} from "../apps/web/lib/queue-calls/queue-calls.mjs";
 import {upstream as consultationUpstream} from "../apps/web/lib/consultation-bff.mjs";
-import {isAllowed} from "../apps/web/lib/m18/patient-policy.ts";
+import {isAllowed} from "../apps/web/lib/patient-portal/patient-policy.ts";
 
 const point="aaaaaaaa-1111-4111-8111-bbbbbbbbbbbb",patient="22222222-2222-4222-8222-222222222222",call="33333333-3333-4333-8333-333333333333";
 

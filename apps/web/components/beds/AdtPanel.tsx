@@ -1,5 +1,5 @@
 "use client";
-import {announceQueueChanged} from "../../lib/m19/queue-events";
+import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {AlertTriangle,Check,ClipboardPen,Printer,Save,Search,Send,ShieldCheck,Undo2,Wallet} from "lucide-react";
 import {dischargeSummaryPrintPath} from "../../lib/print-bound/source-links";
@@ -19,7 +19,7 @@ import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
 import {DetailPanel} from "../ui/DetailPanel";
-import {useCurrencyName} from "../../lib/m19/currency-name";
+import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent:number;longestStayHours:number;averageStayHours:number};
 type Census={asOf:string;wards:Ward[];facility:{bedsInService:number;occupied:number;free:number;occupancyPercent:number}};

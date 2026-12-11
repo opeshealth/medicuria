@@ -119,7 +119,7 @@ test("M05-S01 hands off to the note editor without identifiers in the URL",()=>{
  assert.ok(!/M05-S02[?]/.test(ws),"no query string on the hand-off link");
  assert.ok(ui.includes("takeContext()"));
  assert.doesNotMatch(ws,/sessionStorage\.setItem/);
- const handoff=readFileSync("apps/web/lib/m05/task-context.ts","utf8");assert.doesNotMatch(handoff,/sessionStorage\.(?:getItem|setItem)/);
+ const handoff=readFileSync("apps/web/lib/clinical-notes-and-diagnoses/task-context.ts","utf8");assert.doesNotMatch(handoff,/sessionStorage\.(?:getItem|setItem)/);
 });
 test("M05-S02 edits the four specified sections through set_section and remove_section and can start a draft",()=>{
  const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");

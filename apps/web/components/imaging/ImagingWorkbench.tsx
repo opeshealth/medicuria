@@ -1,7 +1,7 @@
 "use client";
 import {OfferedImagingPicker} from "./OfferedImagingPicker";
 import {serverMessage as generalMessage,stateLabel} from "../../lib/clinical/server-message";
-import {announceQueueChanged} from "../../lib/m19/queue-events";
+import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {imagingMessage} from "../../lib/imaging/messages";
 const serverMessage=(code:unknown,lang:string)=>imagingMessage(code,lang)??generalMessage(code,lang);
 import {OutsideShell} from "../app-shell/ShellControls";

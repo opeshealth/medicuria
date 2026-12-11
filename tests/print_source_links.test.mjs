@@ -29,11 +29,11 @@ const CASES=[
   yes:()=>links.referralLetterPrintPath(ID,"SENT"),
   no:["DRAFT","AUTHORIZED","CANCELLED","WITHDRAWN",""].map(s=>()=>links.referralLetterPrintPath(ID,s)),
   main:"/api/referrals/proxy/detail/"+id},
- {code:"P14",address:"/workforce/printables/blood-bank-team/transfusion-monitoring-record",source:"components/m15/BloodBankWorkbench.tsx",
+ {code:"P14",address:"/workforce/printables/blood-bank-team/transfusion-monitoring-record",source:"components/blood-bank/BloodBankWorkbench.tsx",
   call:"transfusionRecordPrintPath(sel.unitId,sel.state)",label:"printRecord",
   yes:()=>links.transfusionRecordPrintPath(ID,"ADMINISTERED"),
   no:["RECEIVED","AVAILABLE","RESERVED","ISSUED","DISCARDED"].map(s=>()=>links.transfusionRecordPrintPath(ID,s)),
-  main:"/api/m15/proxy/unit/"+id},
+  main:"/api/blood-bank/proxy/unit/"+id},
 ];
 
 test("each of the five bound printables is bound and has the registered readable address",()=>{

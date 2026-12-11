@@ -102,7 +102,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   const r=await medicationCall<Record<string,unknown>>("POST",verb+"/"+subject.toLowerCase(),{body:{commandId,...clean(body)},ifMatch});
   if(r.ok||(r.status!==0&&r.status!==503))delete pending.current[key];
   setBusy(false);
-  if(r.ok){setNotice(t("ok"));if(typeof window!=="undefined")void import("../../lib/m19/queue-events").then(m=>m.announceQueueChanged());then?.(r.data);}else fail(r.error);
+  if(r.ok){setNotice(t("ok"));if(typeof window!=="undefined")void import("../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());then?.(r.data);}else fail(r.error);
  }
  // A slow answer for the previous patient is cancelled and, if it still arrives, ignored: only the chart of the patient now selected is shown.
  const marEpoch=useRef(0),marAbort=useRef<AbortController|null>(null);

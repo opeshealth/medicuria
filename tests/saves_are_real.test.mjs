@@ -22,7 +22,7 @@ const FIXED=[
  "apps/web/components/encounters/EncounterCommands.tsx",
  "apps/web/components/encounters/EncounterWorklist.tsx",
  "apps/web/components/transport/TransportActionsPanel.tsx",
- "apps/web/components/m15/BloodPolicySettings.tsx",
+ "apps/web/components/blood-bank/BloodPolicySettings.tsx",
  "apps/web/components/observations/ObservationGovernance.tsx",
  "apps/web/components/registry/PatientAttributes.tsx",
  "apps/web/components/registry/ProvisionalIdentity.tsx",
@@ -33,15 +33,15 @@ const FIXED=[
  "apps/web/components/notifications/InboxNotificationDetail.tsx",
  "apps/web/components/imaging/ImagingCommissioning.tsx",
  "apps/web/components/integrations/RegistryPanel.tsx",
- "apps/web/lib/m36/client.ts",
- "apps/web/components/m36/M36Workbench.tsx",
+ "apps/web/lib/devices-and-gateways/client.ts",
+ "apps/web/components/devices-and-gateways/M36Workbench.tsx",
  "apps/web/components/consultation/ConsultationPoints.tsx",
- "apps/web/components/m29/M29Impact.tsx",
- "apps/web/components/m29/AwaitingApproval.tsx",
+ "apps/web/components/facility-configuration/M29Impact.tsx",
+ "apps/web/components/facility-configuration/AwaitingApproval.tsx",
  "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
  "apps/web/components/programmes/ExchangeWorkspace.tsx",
  "apps/web/components/insurance/InsuranceWorkbench.tsx",
- "apps/web/components/m14/M14Workbench.tsx",
+ "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
 ];
 const SUCCESS=/\b(?:t|L|x|c)\.(?:ok|done|success|saved|recorded|approved|proposed)\b|"(?:Saved|Recorded|Done|Sent)\.?"/;
 
@@ -139,11 +139,11 @@ test("vitals, medication, bed and imaging commands keep one id per intent",()=>{
 });
 
 test("second wave: m36, consultation points, m29, triage queue, programmes, insurance and m14 keep one key per intent",()=>{
- const m36=read("apps/web/lib/m36/client.ts");
+ const m36=read("apps/web/lib/devices-and-gateways/client.ts");
  assert.ok(!/commandId:opts\?\.commandId\?\?uuidV4\(\)/.test(m36)&&/clientIntents\.settle\(intent,r\.status\)/.test(m36),"m36 writes keep one commandId per intent");
  const points=read("apps/web/components/consultation/ConsultationPoints.tsx");
  assert.ok(!/"Idempotency-Key":uuidV4\(\)/.test(points),"consultation point key kept per intent");
- for(const f of ["apps/web/components/m29/M29Impact.tsx","apps/web/components/m29/AwaitingApproval.tsx"]){
+ for(const f of ["apps/web/components/facility-configuration/M29Impact.tsx","apps/web/components/facility-configuration/AwaitingApproval.tsx"]){
   const src=read(f);
   assert.ok(!/transitionBody\([^)]*uuidV4\(\)\)/.test(src)&&!/post\([^;]*uuidV4\(\)\)/.test(src),f+": approval key kept per intent");
  }
@@ -153,6 +153,6 @@ test("second wave: m36, consultation points, m29, triage queue, programmes, insu
  assert.ok(!/setKey\(uuidV4\(\)\)/.test(exchange)&&/keys\.id\(intent\)/.test(exchange),"programmes key bound to address and inputs");
  const insurance=read("apps/web/components/insurance/InsuranceWorkbench.tsx");
  assert.ok(!/response\.data\.findings/.test(insurance),"a 2xx without a body is still reported as saved");
- const m14=read("apps/web/components/m14/M14Workbench.tsx");
+ const m14=read("apps/web/components/surgery-and-theatre/M14Workbench.tsx");
  assert.ok(/answers recorded/.test(m14)&&/réponses enregistrées/.test(m14),"a partly recorded checklist says how many answers were saved");
 });

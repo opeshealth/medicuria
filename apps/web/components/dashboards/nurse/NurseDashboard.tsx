@@ -14,7 +14,7 @@ import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {handOff as handOffDose} from "../../../lib/dose-administration/task-context";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
-import {observationSessionBoundary} from "../../../lib/m05/observation-handoff";
+import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {

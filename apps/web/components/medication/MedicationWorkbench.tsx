@@ -29,7 +29,7 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import type {MouseEvent} from "react";
-import {handOff,takeContext,M08_ROUTE} from "../../lib/m08/task-context";
+import {handOff,takeContext,M08_ROUTE} from "../../lib/medication-prescribing/task-context";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {setEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff} from "../encounters/patient-handoff";
@@ -57,7 +57,7 @@ type Editor=Record<"patient"|"encounter"|"entry"|"entryVersion"|"priority"|"dose
 const blankLine=():Line=>({sourceType:"REPORTED",sourceRef:"",formularyEntryId:"",formularyVersion:"",reportedText:"",doseText:"",lastDoseAt:"",discrepancy:false,discrepancyNote:"",disposition:"UNRESOLVED"});
 const blankEditor=():Editor=>({patient:"",encounter:"",entry:"",entryVersion:"",priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",duration:"",durationSystem:"",durationUnit:"",dispense:"",dispenseSystem:"",dispenseUnit:"",indication:"",diagnosis:"",weight:"",weightSystem:"",weightUnit:"",asNeeded:false});
 const SCREENS:{id:MedicationScreen;key:Key}[]=[{id:"M08-S01",key:"s01"},{id:"M08-S02",key:"s02"},{id:"M08-S03",key:"s03"},{id:"M08-S04",key:"s04"},{id:"M08-S05",key:"s05"},{id:"M08-S06",key:"s06"},{id:"M08-S07",key:"s07"}];
-/** Canonical M08 route. Identifiers never go in the URL: they travel through the one-use hand-off in lib/m08/task-context. */
+/** Canonical M08 route. Identifiers never go in the URL: they travel through the one-use hand-off in lib/medication-prescribing/task-context. */
 const here=(s:MedicationScreen)=>M08_ROUTE(s);
 const LEAVE={en:"You have unsaved changes. Leave this screen and discard them?",fr:"Des modifications ne sont pas enregistrées. Quitter cet écran et les abandonner ?"} as const;
 const wrap={overflowWrap:"anywhere" as const,whiteSpace:"normal" as const};

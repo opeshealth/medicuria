@@ -198,14 +198,14 @@ test("reads go only through the existing authenticated BFF routes; nothing calls
  const ui=read(view);
  const urls=[...ui.matchAll(/["'`](\/api\/[^"'`$]*)/g)].map(m=>m[1]);
  assert.ok(urls.length>0);
- for(const u of urls)assert.match(u,/^\/api\/(clinical\/longitudinal\/|dose-administration\/proxy\/mar\/|nursing\/proxy\/(encounters\/|tasks\/)|m15\/proxy\/(units|trace\/))/,u);
+ for(const u of urls)assert.match(u,/^\/api\/(clinical\/longitudinal\/|dose-administration\/proxy\/mar\/|nursing\/proxy\/(encounters\/|tasks\/)|blood-bank\/proxy\/(units|trace\/))/,u);
  assert.doesNotMatch(ui,/https?:\/\//);
  assert.doesNotMatch(ui,/method:"POST"|method:'POST'/);
  // The proxies the page relies on already allow these reads; no new route was added.
  const nursing=read("apps/web/lib/nursing/proxy-policy.ts");
  assert.match(nursing,/"encounters\/"\+U\+"\/tasks"/);assert.match(nursing,/"tasks\/"\+U/);
  assert.match(read("apps/web/lib/dose-administration/dose-administration-bff.mjs"),/mar:\{method:"GET",subject:"patient"/);
- const blood=read("apps/web/lib/m15/proxy-policy.ts");
+ const blood=read("apps/web/lib/blood-bank/proxy-policy.ts");
  assert.match(blood,/route==="units"/);assert.match(blood,/\(unit\|screening\|transfusion\|trace\)/);
  assert.match(read("apps/web/app/api/clinical/longitudinal/[patientId]/[encounterId]/[...resource]/route.ts"),/"observations"/);
 });

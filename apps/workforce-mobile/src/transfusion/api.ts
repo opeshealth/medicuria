@@ -1,5 +1,5 @@
 /**
- * Blood transfusion at the bedside (M15-S05 / M15-S06), the same calls the web makes (apps/web/lib/m15/client.ts, BloodBankWorkbench.tsx).
+ * Blood transfusion at the bedside (M15-S05 / M15-S06), the same calls the web makes (apps/web/lib/blood-bank/client.ts, BloodBankWorkbench.tsx).
  * Server: services/operations-core/.../blood/BloodApi.java, BloodStore.java, BloodWorkflow.java.
  *
  *  GET  operations/M15/units?state=ISSUED|ADMINISTERED     (m15:read)
@@ -60,7 +60,7 @@ export const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}
 export const REF = /^[A-Za-z0-9_.:/-]{1,160}$/;
 
 /**
- * Wristband scan, read exactly as apps/web/lib/m15/bedside.ts: one full patient reference in the scan (bare, labelled or at the end of a link).
+ * Wristband scan, read exactly as apps/web/lib/blood-bank/bedside.ts: one full patient reference in the scan (bare, labelled or at the end of a link).
  * A short record number alone, several references or none are never guessed: scan again or choose the patient from the ward list.
  */
 const UUID_ANY = /[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}/gi;

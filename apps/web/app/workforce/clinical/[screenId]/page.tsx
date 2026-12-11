@@ -28,25 +28,25 @@ import type {Screen as SchedulingScreen} from "../../../../components/scheduling
 const SchedulingWorkbench=nextDynamic(()=>import("../../../../components/scheduling/SchedulingWorkbench").then(m=>m.SchedulingWorkbench));
 import type {Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
 const ReferralWorkbench=nextDynamic(()=>import("../../../../components/referrals/ReferralWorkbench").then(m=>m.ReferralWorkbench));
-import {PatientPortalGate} from "../../../../components/m18/PatientPortalGate";
-import type {Screen as PatientScreen} from "../../../../components/m18/PatientPortal";
+import {PatientPortalGate} from "../../../../components/patient-portal/PatientPortalGate";
+import type {Screen as PatientScreen} from "../../../../components/patient-portal/PatientPortal";
 const GovernedConfigPanel=nextDynamic(()=>import("../../../../components/clinical/GovernedConfigPanel").then(m=>m.GovernedConfigPanel));
-const ProxyAccessWorkbench=nextDynamic(()=>import("../../../../components/m18/ProxyAccessWorkbench").then(m=>m.ProxyAccessWorkbench));
-const M14Workbench=nextDynamic(()=>import("../../../../components/m14/M14Workbench").then(m=>m.M14Workbench));
+const ProxyAccessWorkbench=nextDynamic(()=>import("../../../../components/patient-portal/ProxyAccessWorkbench").then(m=>m.ProxyAccessWorkbench));
+const M14Workbench=nextDynamic(()=>import("../../../../components/surgery-and-theatre/M14Workbench").then(m=>m.M14Workbench));
 const SpecialtyPackageScreen=nextDynamic(()=>import("../../../../components/specialty/SpecialtyPackageScreen").then(m=>m.SpecialtyPackageScreen));
 import {packageScreen} from "../../../../lib/specialty/package-screens";
-import type {ScreenId as M14ScreenId} from "../../../../lib/m14/theatre-workflow";
+import type {ScreenId as M14ScreenId} from "../../../../lib/surgery-and-theatre/theatre-workflow";
 import type {Screen as InsuranceScreen} from "../../../../components/insurance/InsuranceWorkbench";
 const InsuranceWorkbench=nextDynamic(()=>import("../../../../components/insurance/InsuranceWorkbench").then(m=>m.InsuranceWorkbench));
 const PayersAndPlans=nextDynamic(()=>import("../../../../components/insurance/PayersAndPlans").then(m=>m.PayersAndPlans));
-const BloodBankWorkbench=nextDynamic(()=>import("../../../../components/m15/BloodBankWorkbench").then(m=>m.BloodBankWorkbench));
-import type {Screen as BloodBankScreen} from "../../../../lib/m15/screens";
+const BloodBankWorkbench=nextDynamic(()=>import("../../../../components/blood-bank/BloodBankWorkbench").then(m=>m.BloodBankWorkbench));
+import type {Screen as BloodBankScreen} from "../../../../lib/blood-bank/screens";
 import type {Screen as SpecialtyScreen} from "../../../../components/specialty/SpecialtyWorkbench";
 const SpecialtyWorkbench=nextDynamic(()=>import("../../../../components/specialty/SpecialtyWorkbench").then(m=>m.SpecialtyWorkbench));
-import type {Tab as BillingTab} from "../../../../components/m19/BillingWorkbench";
-const BillingWorkbench=nextDynamic(()=>import("../../../../components/m19/BillingWorkbench").then(m=>m.BillingWorkbench));
-const M36Workbench=nextDynamic(()=>import("../../../../components/m36/M36Workbench").then(m=>m.M36Workbench));
-import type {Screen as DeviceScreen} from "../../../../lib/m36/screens";
+import type {Tab as BillingTab} from "../../../../components/billing-and-cashier/BillingWorkbench";
+const BillingWorkbench=nextDynamic(()=>import("../../../../components/billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench));
+const M36Workbench=nextDynamic(()=>import("../../../../components/devices-and-gateways/M36Workbench").then(m=>m.M36Workbench));
+import type {Screen as DeviceScreen} from "../../../../lib/devices-and-gateways/screens";
 import type {Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
 const RegistryWorkbench=nextDynamic(()=>import("../../../../components/registry/RegistryWorkbench").then(m=>m.RegistryWorkbench));
 const PatientIdentityPanel=nextDynamic(()=>import("../../../../components/registry/PatientIdentityPanel").then(m=>m.PatientIdentityPanel));
@@ -92,14 +92,14 @@ const TransportBoardPanel=nextDynamic(()=>import("../../../../components/transpo
 import transportStyles from "../../../../components/transport/transport-workspace.module.css";
 const MaintenancePanel=nextDynamic(()=>import("../../../../components/maintenance/MaintenancePanel").then(m=>m.MaintenancePanel));
 const MortuaryWorkbench=nextDynamic(()=>import("../../../../components/MortuaryWorkbench").then(m=>m.MortuaryWorkbench));
-const TemplateDesigner=nextDynamic(()=>import("../../../../components/m31/TemplateDesigner").then(m=>m.TemplateDesigner));
-const TemplatePreview=nextDynamic(()=>import("../../../../components/m31/TemplatePreview").then(m=>m.TemplatePreview));
-const DocumentArchive=nextDynamic(()=>import("../../../../components/m31/DocumentArchive").then(m=>m.DocumentArchive));
-const DocumentContentPanel=nextDynamic(()=>import("../../../../components/m31/DocumentContentPanel").then(m=>m.DocumentContentPanel));
-const DocumentSigningPanel=nextDynamic(()=>import("../../../../components/m31/DocumentSigningPanel").then(m=>m.DocumentSigningPanel));
+const TemplateDesigner=nextDynamic(()=>import("../../../../components/forms-and-documents/TemplateDesigner").then(m=>m.TemplateDesigner));
+const TemplatePreview=nextDynamic(()=>import("../../../../components/forms-and-documents/TemplatePreview").then(m=>m.TemplatePreview));
+const DocumentArchive=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentArchive").then(m=>m.DocumentArchive));
+const DocumentContentPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentContentPanel").then(m=>m.DocumentContentPanel));
+const DocumentSigningPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentSigningPanel").then(m=>m.DocumentSigningPanel));
 const ClinicalDocuments=nextDynamic(()=>import("../../../../components/clinical-documents/ClinicalDocuments"));
-const M29Hierarchy=nextDynamic(()=>import("../../../../components/m29/M29Hierarchy").then(m=>m.M29Hierarchy));
-const M29ImpactScreen=nextDynamic(()=>import("../../../../components/m29/M29Impact").then(m=>m.M29ImpactScreen));
+const M29Hierarchy=nextDynamic(()=>import("../../../../components/facility-configuration/M29Hierarchy").then(m=>m.M29Hierarchy));
+const M29ImpactScreen=nextDynamic(()=>import("../../../../components/facility-configuration/M29Impact").then(m=>m.M29ImpactScreen));
 import type {Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
 const PrivacyWorkbench=nextDynamic(()=>import("../../../../components/privacy/PrivacyWorkbench").then(m=>m.PrivacyWorkbench));
 import type {Screen as AuditScreen} from "../../../../components/audit/AuditWorkbench";
@@ -161,7 +161,7 @@ const StatReports=nextDynamic(()=>import("../../../../components/statistics/Stat
 const StatArchive=nextDynamic(()=>import("../../../../components/statistics/StatArchive").then(m=>m.StatArchive));
 const StatRecords=nextDynamic(()=>import("../../../../components/statistics/StatRecords").then(m=>m.StatRecords));
 const StatTemplates=nextDynamic(()=>import("../../../../components/statistics/StatTemplates").then(m=>m.StatTemplates));
-import {M33Workstation} from "../../../../components/m33/M33Workstation";
+import {M33Workstation} from "../../../../components/identity-and-access/M33Workstation";
 
 // Existing module owners' screen components, not newly generated copies.
 const sourceScreenComponents={

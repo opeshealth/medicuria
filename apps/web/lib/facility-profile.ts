@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useSyncExternalStore} from "react";
-import {NEUTRAL_PROFILE,readFacilityProfile,type Profile} from "./m29/facility-settings";
+import {NEUTRAL_PROFILE,readFacilityProfile,type Profile} from "./facility-configuration/facility-settings";
 import {setFacilityLanguage} from "./app-shell/lang-sync";
 import {showDateTime,type DateStyle} from "./facility-format";
 

@@ -49,7 +49,7 @@ For each screen ID maintain a traceable record:
   "requiredCapabilities": ["DERIVE_FROM_AUTHORITY_AND_SERVICE"],
   "contextPolicy": "NO_PHI_IN_URL",
   "routeSource": "apps/web/app/workforce/revenue/billing/page.tsx",
-  "taskRendererSource": "apps/web/components/m19/BillingWorkbench.tsx",
+  "taskRendererSource": "apps/web/components/billing-and-cashier/BillingWorkbench.tsx",
   "deepLinkTest": "NOT_WRITTEN",
   "backForwardTest": "NOT_WRITTEN",
   "roleDenialTest": "NOT_WRITTEN",

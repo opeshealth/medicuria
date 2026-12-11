@@ -107,7 +107,7 @@ async function main() {
   const startedAt = Date.now() - 5 * 60_000;
   const charge = await until("charge visible to the accountant", async () => {
     for (const w of ["uninvoiced", "unpriced"]) {
-      const r = await accountant.get(`/api/m19/proxy/worklists/${w}?limit=200`);
+      const r = await accountant.get(`/api/billing-and-cashier/proxy/worklists/${w}?limit=200`);
       const hit = rowsOf(r.data).find(x => JSON.stringify(x).toLowerCase().includes(String(dispenseId).toLowerCase()) ||
         (w === "uninvoiced" && /medicine/i.test(x.description ?? "") && Number(x.quantity) === Number(QTY) && Date.parse(x.createdAt) >= startedAt));
       if (hit) return {worklist: w, hit};

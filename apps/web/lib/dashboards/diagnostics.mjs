@@ -41,7 +41,7 @@ export const SOURCES=Object.freeze({
   {id:"acquisition",module:"M12",api:"/api/imaging/proxy/worklists/acquisition",list:"items",cap:200},
   {id:"verification",module:"M12",api:"/api/imaging/proxy/worklists/verification",list:"items",cap:200},
  ],
- bloodbank:BLOOD_STATES.map(s=>({id:"units-"+s,module:"M15",api:"/api/m15/proxy/units?state="+s+"&limit="+BLOOD_LIMIT,cap:BLOOD_LIMIT})),
+ bloodbank:BLOOD_STATES.map(s=>({id:"units-"+s,module:"M15",api:"/api/blood-bank/proxy/units?state="+s+"&limit="+BLOOD_LIMIT,cap:BLOOD_LIMIT})),
 });
 
 /** One compact row: never more than this many quick actions (the order of each home's `actions` text is the row order). */

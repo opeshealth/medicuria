@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {storedPrint,printDocumentSrc} from "../apps/web/lib/m19/stored-print.mjs";
+import {storedPrint,printDocumentSrc} from "../apps/web/lib/billing-and-cashier/stored-print.mjs";
 
 const documentId="33333333-3333-4333-8333-333333333333";
 const request=(site="same-origin")=>new Request("https://hospital.test/x",{headers:site?{"sec-fetch-site":site}:{}});
@@ -16,7 +16,7 @@ test("a recorded M19 receipt is served as stored, uncached, and cannot run a scr
  const csp=r.headers.get("content-security-policy");
  assert.match(csp,/^default-src 'none';/);assert.match(csp,/; sandbox allow-same-origin allow-modals$/);assert.doesNotMatch(csp,/script-src|allow-scripts/);
  assert.equal(d.calls[0][0],"https://operations.internal/api/v1/operations/M19/billing/print/documents/"+documentId);
- assert.equal(printDocumentSrc(documentId),"/api/operations/m19/print-documents/"+documentId);
+ assert.equal(printDocumentSrc(documentId),"/api/operations/billing-and-cashier/print-documents/"+documentId);
 });
 test("no session, another site, a malformed id or an answer for another document is refused without HTML",async()=>{
  const ask=async(id,d,site)=>{const r=await storedPrint(request(site),{documentId:id},d);return [r.status,r.headers.get("content-type").split(";")[0]];};

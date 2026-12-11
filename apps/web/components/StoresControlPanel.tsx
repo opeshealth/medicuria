@@ -3,7 +3,7 @@ import {uuidV4} from "../lib/uuid";
 import {useState} from "react";
 import {ArrowLeftRight,Check,ClipboardCheck,FileText,ListChecks,PackagePlus,Printer,RotateCw,Save,Send,X} from "lucide-react";
 import styles from "../app/workforce/operations/operations.module.css";
-import {m22RefusalMessage} from "../lib/m22-stock-class";
+import {m22RefusalMessage} from "../lib/stores-stock-class";
 import {codeLabel,useT,type TFn} from "./OpsLang";
 import actions from "./shared-pickers/actions.module.css";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";

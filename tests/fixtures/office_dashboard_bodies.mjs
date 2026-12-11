@@ -23,17 +23,17 @@ export function officeBodies(now=new Date()){
   "/api/registry/proxy/provisional-worklist":{items:[
    {patientId:id(21),reason:"UNCONSCIOUS_ARRIVAL",motherPatientId:null,recordedAt:at(now,-180),revision:1},
    {patientId:id(22),reason:"NEWBORN",motherPatientId:id(23),recordedAt:at(now,-60),revision:1}]},
-  "/api/m19/proxy/config/currencies":[{code:"XAF",minor_digits:0,status:"ACTIVE"}],
-  "/api/m19/proxy/invoices":[
+  "/api/billing-and-cashier/proxy/config/currencies":[{code:"XAF",minor_digits:0,status:"ACTIVE"}],
+  "/api/billing-and-cashier/proxy/invoices":[
    {invoiceId:id(31),invoiceNumber:"SYN-INV-0031",status:"ISSUED",currency:"XAF",totalMinor:45000,patientDueMinor:15000,disputeOpen:false,issuedAt:at(now,-2000)},
    {invoiceId:id(32),invoiceNumber:"SYN-INV-0032",status:"ISSUED",currency:"XAF",totalMinor:120000,patientDueMinor:120000,disputeOpen:true,issuedAt:at(now,-5000)}],
-  "/api/m19/proxy/payments":[
+  "/api/billing-and-cashier/proxy/payments":[
    {paymentId:id(41),invoiceId:id(31),status:"CONFIRMED",amountMinor:30000,currency:"XAF",createdAt:at(now,-5)},
    {paymentId:id(42),invoiceId:id(33),status:"CONFIRMED",amountMinor:12500,currency:"XAF",createdAt:at(now,-1)},
    {paymentId:id(43),invoiceId:id(32),status:"UNKNOWN_PENDING_LOOKUP",amountMinor:5000,currency:"XAF",createdAt:at(now,-2)},
    {paymentId:id(44),invoiceId:id(34),status:"CONFIRMED",amountMinor:9999,currency:"XAF",createdAt:at(now,-60*30)}],
-  "/api/m19/proxy/disputes":[{disputeId:id(51),invoiceId:id(32),reason:"SYN_AMOUNT_QUERY",status:"OPEN",raisedAt:at(now,-300)},{disputeId:id(52),invoiceId:id(35),reason:"SYN_OLD",status:"UPHELD",raisedAt:at(now,-9000)}],
-  "/api/m19/proxy/refunds":[{refundId:id(61),paymentId:id(41),invoiceId:id(31),amountMinor:2500,currency:"XAF",reason:"SYN_OVERPAYMENT",status:"REQUESTED",requestedAt:at(now,-30)}],
+  "/api/billing-and-cashier/proxy/disputes":[{disputeId:id(51),invoiceId:id(32),reason:"SYN_AMOUNT_QUERY",status:"OPEN",raisedAt:at(now,-300)},{disputeId:id(52),invoiceId:id(35),reason:"SYN_OLD",status:"UPHELD",raisedAt:at(now,-9000)}],
+  "/api/billing-and-cashier/proxy/refunds":[{refundId:id(61),paymentId:id(41),invoiceId:id(31),amountMinor:2500,currency:"XAF",reason:"SYN_OVERPAYMENT",status:"REQUESTED",requestedAt:at(now,-30)}],
   "/api/insurance/proxy/claims":[
    {id:id(71),status:"SUBMITTED",total_minor:80000,currency:"XAF",created_at:at(now,-3000)},{id:id(72),status:"SUBMITTED",total_minor:20000,currency:"XAF",created_at:at(now,-2000)},
    {id:id(73),status:"DRAFT",total_minor:5000,currency:"XAF",created_at:at(now,-100)},{id:id(74),status:"SETTLED",total_minor:64000,currency:"XAF",created_at:at(now,-20000)}],
@@ -85,8 +85,8 @@ export function officeBodies(now=new Date()){
    opsItem(503,"M29","CONFIGURATION","PUBLISHED",{title:"Synthetic published"})],
   "/api/reliability/proxy/backup-posture":{policyId:id(601),evaluatedAt:now.toISOString(),overall:"ATTENTION",backup:{state:"FRESH",lastVerifiedFullAt:at(now,-600)},restoreDrill:{state:"STALE",lastReopenedExerciseAt:at(now,-60*24*40)}},
   "/api/reliability/proxy/posture-alarms":{items:[{id:id(602),condition:"RESTORE_DRILL_STALE",outcome:"RAISED",evaluatedAt:at(now,-20)}],page:0,size:25,total:1},
-  "/api/m33/grant-admin/requests":{items:[{request_id:id(701),actor_id:id(702),permissions:["m19:read","m19:cashier"],status:"PENDING",created_at:at(now,-120),valid_until:at(now,60*24*30)}]},
-  "/api/m33/screens/break-glass":{items:[{grant_id:id(703),actor_id:id(704),permissions:["clinical:read"],granted_at:at(now,-60*30),review_deadline:at(now,-60),reviewed_at:null,overdue:true}]},
+  "/api/identity-and-access/grant-admin/requests":{items:[{request_id:id(701),actor_id:id(702),permissions:["m19:read","m19:cashier"],status:"PENDING",created_at:at(now,-120),valid_until:at(now,60*24*30)}]},
+  "/api/identity-and-access/screens/break-glass":{items:[{grant_id:id(703),actor_id:id(704),permissions:["clinical:read"],granted_at:at(now,-60*30),review_deadline:at(now,-60),reviewed_at:null,overdue:true}]},
  };
 }
 /** The body for an exact request path (the query string is not part of it), or undefined. */

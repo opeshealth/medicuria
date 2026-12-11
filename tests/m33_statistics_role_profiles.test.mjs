@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {parseProfile} from "../apps/web/lib/m33/grant-admin-http.mjs";
+import {parseProfile} from "../apps/web/lib/identity-and-access/grant-admin-http.mjs";
 
 const v1=readFileSync(new URL("../services/identity/db/hospital_role_profiles_v1.sql",import.meta.url),"utf8");
 const v2=readFileSync(new URL("../services/identity/db/hospital_role_profiles_v2.sql",import.meta.url),"utf8");

@@ -1,7 +1,7 @@
 import documentCatalog from "../../../../../../registers/hospital-document-template-catalog-v1.json";
 import {notFound} from "next/navigation";
-import {M18DocumentView} from "../../../../components/m18/M18DocumentView";
-import {M18_DOC_IDS,isM18DocId} from "../../../../lib/m18/documents";
+import {M18DocumentView} from "../../../../components/patient-portal/M18DocumentView";
+import {M18_DOC_IDS,isM18DocId} from "../../../../lib/patient-portal/documents";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
 
 export const dynamicParams=false;

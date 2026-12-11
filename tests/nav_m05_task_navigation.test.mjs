@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {parseContext,TTL_MS,M05_ROUTE,handOff,takeContext,dropContext,M05_CONTEXT_KEY,LEGACY_START_NOTE_KEY} from "../apps/web/lib/m05/task-context.ts";
+import {parseContext,TTL_MS,M05_ROUTE,handOff,takeContext,dropContext,M05_CONTEXT_KEY,LEGACY_START_NOTE_KEY} from "../apps/web/lib/clinical-notes-and-diagnoses/task-context.ts";
 
 const P="44444444-4444-4444-8444-444444444444",E="55555555-5555-4555-8555-555555555555",N="66666666-6666-4666-8666-666666666666";
 const now=1_800_000_000_000;
@@ -33,7 +33,7 @@ test("every M05 task link target is the catalog route of a real M05 screen, with
  for(const s of m05.screens){assert.equal(M05_ROUTE(s.id),s.route);assert.ok(!/[?#]/.test(s.route));}
 });
 test("identifiers travel only through one-use memory, never in an href or browser storage",()=>{
- const ctx=src("apps/web/lib/m05/task-context.ts"),links=src("apps/web/components/notes/M05TaskLinks.tsx");
+ const ctx=src("apps/web/lib/clinical-notes-and-diagnoses/task-context.ts"),links=src("apps/web/components/notes/M05TaskLinks.tsx");
  assert.match(ctx,/sessionStorage\.removeItem\(M05_CONTEXT_KEY\)/);
  assert.doesNotMatch(ctx,/sessionStorage\.(?:getItem|setItem)/);
  assert.doesNotMatch(links,/href=\{[^}]*(patient|encounter|note)/);

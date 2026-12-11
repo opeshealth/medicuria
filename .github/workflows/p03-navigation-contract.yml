@@ -3,8 +3,8 @@ on:
   pull_request:
     paths:
       - 'apps/web/components/app-shell/**'
-      - 'apps/web/components/m18/PatientPortal*'
-      - 'apps/web/components/m19/BillingWorkbench.tsx'
+      - 'apps/web/components/patient-portal/PatientPortal*'
+      - 'apps/web/components/billing-and-cashier/BillingWorkbench.tsx'
       - 'apps/web/app/portal/patient/page.tsx'
       - 'apps/web/lib/app-shell/**'
       - 'tools/generate_app_shell_catalog.py'

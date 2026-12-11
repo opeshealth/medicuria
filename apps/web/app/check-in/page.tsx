@@ -2,7 +2,7 @@ import {cookies} from "next/headers";
 import {CheckIn} from "../../components/check-in/CheckIn";
 import {Logo} from "../../components/brand/Brand";
 import {requestLanguage} from "../../lib/app-shell/request-language";
-import {patientCookieName} from "../../lib/m18/patient-policy";
+import {patientCookieName} from "../../lib/patient-portal/patient-policy";
 import {pointToken} from "../../lib/check-in/return.mjs";
 import styles from "../../components/check-in/check-in.module.css";
 import {bilingualTitle} from "../../lib/app-shell/page-title";

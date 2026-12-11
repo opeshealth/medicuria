@@ -5,8 +5,8 @@ import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 
 const load=p=>import(pathToFileURL(resolve(p)).href);
-const lib=await load("apps/web/lib/m29/facility-settings.ts");
-const settings=JSON.parse(readFileSync("apps/web/lib/m29/facility-settings.json","utf8"));
+const lib=await load("apps/web/lib/facility-configuration/facility-settings.ts");
+const settings=JSON.parse(readFileSync("apps/web/lib/facility-configuration/facility-settings.json","utf8"));
 const proxy=readFileSync("apps/web/app/api/operations/proxy/[...segments]/route.ts","utf8");
 const t=lib.TEXT.en;
 
@@ -61,7 +61,7 @@ test("the operations proxy opens only the three profile routes and the read-only
  assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path)||m29Profile.test(path);'));
 });
 test("no clinical setting can be activated here and every form path is allowed by its proxy",async()=>{
- const policies={m19:(await load("apps/web/lib/m19/proxy-policy.ts")).isAllowed};
+ const policies={m19:(await load("apps/web/lib/billing-and-cashier/proxy-policy.ts")).isAllowed};
  for(const n of ["lab","nursing","imaging"])policies[n]=(await load("apps/web/lib/"+n+"/proxy-policy.ts")).policy;
  const id="0b5f7c1e-3f6a-4c1d-9a2b-1c2d3e4f5a6b";
  let checked=0;
@@ -76,7 +76,7 @@ test("no clinical setting can be activated here and every form path is allowed b
  assert.ok(checked>=25,String(checked));
 });
 test("the settings area is on M29-S01, as an index of sections that each save on their own",()=>{
- const read=p=>readFileSync("apps/web/components/m29/"+p,"utf8");
+ const read=p=>readFileSync("apps/web/components/facility-configuration/"+p,"utf8");
  assert.ok(read("M29Hierarchy.tsx").includes("<SettingsArea tree={tree}"));
  const text=read("text.ts");
  assert.match(text,/SECTIONS:SectionKey\[\]=\["profile","structure","identity","clinical","billing","documents","users","support","approvals"\]/);

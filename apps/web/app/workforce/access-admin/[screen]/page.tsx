@@ -1,6 +1,6 @@
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {notFound,redirect} from "next/navigation";
-import {M33_SCREEN_IDS} from "../../../../components/m33/M33Workstation";
+import {M33_SCREEN_IDS} from "../../../../components/identity-and-access/M33Workstation";
 
 export function generateStaticParams(){return M33_SCREEN_IDS.map(screen=>({screen}));}
 export default async function M33Route({params}:{params:Promise<{screen:string}>}){

@@ -41,8 +41,8 @@ test("unavailable roles and modules do not expose navigable menu links",()=>{
 });
 test("the source uses URL/history and immutable route tasks, not path-only guesses",()=>{
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
- const m18=read("apps/web/components/m18/PatientPortal.tsx");
- const m19=read("apps/web/components/m19/BillingWorkbench.tsx");
+ const m18=read("apps/web/components/patient-portal/PatientPortal.tsx");
+ const m19=read("apps/web/components/billing-and-cashier/BillingWorkbench.tsx");
  assert.ok(shell.includes("resolveScreenId(catalog,currentHref)"));
  assert.ok(shell.includes("screen.id===activeScreenId"));
  assert.ok(shell.includes("navigation-intent"));
@@ -73,10 +73,10 @@ test("M19 billing page initializes an exact query task and rejects unknown task"
 });
 
 test("portal language navigation preserves the current non-sensitive task",()=>{
- const l=read("apps/web/components/m18/PatientPortalLocaleLink.tsx");
- const p=read("apps/web/components/m18/PatientPortal.tsx");
- const gate=read("apps/web/components/m18/PatientPortalGate.tsx");
- const entry=read("apps/web/components/m18/PatientPortalEntry.tsx");
+ const l=read("apps/web/components/patient-portal/PatientPortalLocaleLink.tsx");
+ const p=read("apps/web/components/patient-portal/PatientPortal.tsx");
+ const gate=read("apps/web/components/patient-portal/PatientPortalGate.tsx");
+ const entry=read("apps/web/components/patient-portal/PatientPortalEntry.tsx");
  assert.ok(l.includes('screenPath("M18-"+screen)+"?lang="+next'));
  assert.ok(l.includes("medicuria:navigation-change"));
  assert.ok(gate.includes("(await cookies()).has(name)"));

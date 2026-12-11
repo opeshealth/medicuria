@@ -114,7 +114,7 @@
    "reason": "Not a phone number: the end of a one-day appointments/day query (start + 86400000 ms)."
   },
   {
-   "file": "apps/web/lib/m05/task-context.ts",
+   "file": "apps/web/lib/clinical-notes-and-diagnoses/task-context.ts",
    "kind": "duration",
    "text": "15*60*1000",
    "count": 1,
@@ -122,7 +122,7 @@
    "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
   },
   {
-   "file": "apps/web/lib/m08/task-context.ts",
+   "file": "apps/web/lib/medication-prescribing/task-context.ts",
    "kind": "duration",
    "text": "15*60*1000",
    "count": 1,
@@ -2471,7 +2471,7 @@
    "reason": "Threshold is part of the published statistics indicator pharmacy.stock_expiring_90_days, whose code names it; a hospital-specific threshold needs a new indicator key (M13 owner decision), not a silent change of this one."
   },
   {
-   "file": "apps/web/components/m18/PortalStaffDesk.tsx",
+   "file": "apps/web/components/patient-portal/PortalStaffDesk.tsx",
    "kind": "duration",
    "text": "24*3600*1000",
    "count": 1,
@@ -2551,7 +2551,7 @@
    "reason": "Not a phone number: the end of a one-day appointments/day query (start + 86400000 ms)."
   },
   {
-   "file": "apps/web/components/m29/text.ts",
+   "file": "apps/web/components/facility-configuration/text.ts",
    "kind": "currency",
    "text": "EUR",
    "count": 2,
@@ -2559,7 +2559,7 @@
    "reason": "Example ISO 4217 codes in the help text of the currency field; the hospital types its own currency."
   },
   {
-   "file": "apps/web/components/m29/text.ts",
+   "file": "apps/web/components/facility-configuration/text.ts",
    "kind": "currency",
    "text": "XAF",
    "count": 2,

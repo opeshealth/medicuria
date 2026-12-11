@@ -3,7 +3,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCallback,opsConfig,opsCookieOptions,
  opsDiscovery,opsEqual,opsRandom,opsRequestOrigin} from "../../../../../lib/operations-auth";
 import {demoLoginEnabled,demoRole} from "../../../../../lib/demo-login.mjs";
-import {patientCookieName} from "../../../../../lib/m18/patient-policy";
+import {patientCookieName} from "../../../../../lib/patient-portal/patient-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {CHECKIN_RETURN_COOKIE,checkInPath} from "../../../../../lib/check-in/return.mjs";
 

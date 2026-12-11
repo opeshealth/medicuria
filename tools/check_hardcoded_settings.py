@@ -24,7 +24,7 @@ CATEGORIES = {
 SUFFIXES = {".java", ".yml", ".yaml", ".properties", ".ts", ".tsx", ".mjs", ".cjs", ".js", ".json", ".sql"}
 SKIP_PARTS = {"node_modules", ".next", "target", "test", "tests", "__tests__"}
 # Generated list of the settings themselves: it names limits and examples by design.
-SKIP_FILES = {"apps/web/lib/m29/facility-settings.json", "apps/web/package-lock.json"}
+SKIP_FILES = {"apps/web/lib/facility-configuration/facility-settings.json", "apps/web/package-lock.json"}
 
 CURRENCY = "XAF|XOF|EUR|USD|GBP|NGN|GHS|KES|ZAR|CAD|CHF|RWF|UGX|TZS|MAD|TND|DZD|EGP|CDF|GNF|JPY|CNY|INR"
 NAME = r"[A-Z][\w'’À-ÿ-]+"

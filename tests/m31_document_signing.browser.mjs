@@ -9,7 +9,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createServer} from "node:http";
 import {once} from "node:events";
-import {viewHeaders} from "../apps/web/lib/m31/stored-view.mjs";
+import {viewHeaders} from "../apps/web/lib/forms-and-documents/stored-view.mjs";
 
 const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -31,7 +31,7 @@ try{
  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
  await writeFile(empty,'module.exports=function(){return "";};');
  await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=function Link({children,...props}){return React.createElement("a",props,children);};`);
- await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import {DocumentSigningPanel} from ${JSON.stringify(path.join(root,"apps/web/components/m31/DocumentSigningPanel.tsx"))};createRoot(document.getElementById("root")).render(<DocumentSigningPanel/>);`);
+ await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import {DocumentSigningPanel} from ${JSON.stringify(path.join(root,"apps/web/components/forms-and-documents/DocumentSigningPanel.tsx"))};createRoot(document.getElementById("root")).render(<DocumentSigningPanel/>);`);
  await new Promise((resolve,reject)=>webpack({mode:"production",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:empty}]},
   resolve:{extensions:[".tsx",".ts",".js"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link}},optimization:{minimize:false},performance:{hints:false}},
   (error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString("errors-only"))):resolve()));
@@ -39,7 +39,7 @@ try{
   const url=new URL(req.url,"http://localhost"),p=url.pathname.replace("/api/operations/proxy/","");
   if(url.pathname==="/"){res.setHeader("content-type","text/html");res.setHeader("set-cookie","ops=1; HttpOnly; SameSite=Strict");res.end('<!doctype html><html lang="en"><meta charset="utf-8"><title>Synthetic M31-S05</title><body><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
   if(url.pathname==="/bundle.js"){res.setHeader("content-type","application/javascript");res.end(await readFile(path.join(temporary,"bundle.js")));return;}
-  const v=/^\/api\/operations\/m31\/documents\/([0-9a-f-]{36})\/renditions\/([0-9a-f]{64})$/.exec(url.pathname);
+  const v=/^\/api\/operations\/forms-and-documents\/documents\/([0-9a-f-]{36})\/renditions\/([0-9a-f]{64})$/.exec(url.pathname);
   if(v){if(!req.headers.cookie?.includes("ops=1")){reply(res,401,{error:"identity_denied"});return;}views.push(req.headers["sec-fetch-dest"]);res.writeHead(200,viewHeaders("renditions"));res.end(bytes[v[1]]+(tamper?"<p>changed</p>":""));return;}
   if(url.pathname==="/api/diagnoses/proxy/attestation/self"){reply(res,200,{attestation:"synthetic.attestation"});return;}
   if(p==="M31/print-settings"){let raw="";for await(const c of req)raw+=c;savedPrint=JSON.parse(raw);reply(res,200,{});return;}

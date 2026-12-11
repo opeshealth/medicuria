@@ -289,7 +289,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
    if(!r.ok){explain(r.status,r.error,true);return false;}
    if(!r.data||typeof r.data!=="object"){setNotice(t.denied+serverMessage("invalid_response",lang));return false;}
    // A dispense can raise a charge: the cashier's queue on this tab reads again at once (as the MAR does).
-   if(typeof window!=="undefined")void import("../../lib/m19/queue-events").then(m=>m.announceQueueChanged()); // this tab and other open billing tabs
+   if(typeof window!=="undefined")void import("../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged()); // this tab and other open billing tabs
    setNotice(r.data.stopConfirmationStatus==="PENDING"?t.pendingStop:t.ok);return true;
   }finally{pending.current=false;setBusy(false);}
  };

@@ -15,10 +15,10 @@ try{
  await writeFile(entry,`import React,{useState} from "react";import {createRoot} from "react-dom/client";
  import {OperationsWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/OperationsWorkbench.tsx"))};
  import {MortuaryWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/MortuaryWorkbench.tsx"))};
- import {M29ScreenFrame} from ${JSON.stringify(path.join(root,"apps/web/components/m29/M29ScreenFrame.tsx"))};
- import {TemplateFrame} from ${JSON.stringify(path.join(root,"apps/web/components/m31/TemplateFrame.tsx"))};
- import {STRINGS as M29} from ${JSON.stringify(path.join(root,"apps/web/lib/m29/hierarchy.ts"))};
- import {STRINGS as M31} from ${JSON.stringify(path.join(root,"apps/web/lib/m31/template-designer.ts"))};
+ import {M29ScreenFrame} from ${JSON.stringify(path.join(root,"apps/web/components/facility-configuration/M29ScreenFrame.tsx"))};
+ import {TemplateFrame} from ${JSON.stringify(path.join(root,"apps/web/components/forms-and-documents/TemplateFrame.tsx"))};
+ import {STRINGS as M29} from ${JSON.stringify(path.join(root,"apps/web/lib/facility-configuration/hierarchy.ts"))};
+ import {STRINGS as M31} from ${JSON.stringify(path.join(root,"apps/web/lib/forms-and-documents/template-designer.ts"))};
  import {useShellLanguage} from ${JSON.stringify(path.join(root,"apps/web/lib/app-shell/lang-sync.ts"))};
  import ops from ${JSON.stringify(path.join(root,"apps/web/lib/operations-screen-catalog.json"))};import mortuary from ${JSON.stringify(path.join(root,"apps/web/lib/mortuary-screen-catalog.json"))};
  function Fixture(){const [id,setId]=useState(null),[lang,setLang]=useShellLanguage();window.view=setId;if(!id)return null;const module=id.slice(0,3),screen=module==="M27"?mortuary.screens.find(s=>s.id===id):ops.modules.find(m=>m.id===module).screens.find(s=>s.id===id);

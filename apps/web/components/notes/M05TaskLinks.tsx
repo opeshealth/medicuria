@@ -2,9 +2,9 @@
 import Link from "next/link";
 import {useCallback,useEffect,useRef} from "react";
 import {ArrowRight} from "lucide-react";
-import {handOff,dropContext,M05_ROUTE,type M05Context,type M05Screen} from "../../lib/m05/task-context";
+import {handOff,dropContext,M05_ROUTE,type M05Context,type M05Screen} from "../../lib/clinical-notes-and-diagnoses/task-context";
 import {handoffScreenId} from "../../lib/app-shell/workforce-routes.mjs";
-import {handoffToObservationCapture,clearObservationCaptureHandoff,observationSessionBoundary} from "../../lib/m05/observation-handoff";
+import {handoffToObservationCapture,clearObservationCaptureHandoff,observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {confirmAccessible} from "../dashboards/kit";
 import "./note-workbench.css";
 
@@ -48,7 +48,7 @@ export function useM05NavigationHandoff(ctx:M05Context|null){
 }
 
 /** Next-step links between the chart, the note screens and the diagnosis screen. Shown only once the visit is open;
- * the patient and the visit travel in one-use memory (see lib/m05/task-context), never in the link or in browser storage. */
+ * the patient and the visit travel in one-use memory (see lib/clinical-notes-and-diagnoses/task-context), never in the link or in browser storage. */
 export function M05TaskLinks({from,targets,ctx,lang,dirty=false}:{from:M05Screen;targets:M05Screen[];ctx:M05Context|null;lang:"en"|"fr";dirty?:boolean}){
  const send=useM05NavigationHandoff(ctx);
  if(!ctx)return null;

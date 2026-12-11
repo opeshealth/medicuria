@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 
-const lib=await import(pathToFileURL(resolve("apps/web/lib/m29/hierarchy.ts")).href);
+const lib=await import(pathToFileURL(resolve("apps/web/lib/facility-configuration/hierarchy.ts")).href);
 const n=(key,children=[],parentKey=null)=>({id:key,key,recordType:"CONFIGURATION",status:"PUBLISHED",version:1,title:key,parentRef:parentKey||"",parentKey,departmentRef:"",effectiveAt:"",versions:1,parentMissing:false,inCycle:false,children});
 const tree={nodes:[n("A",["B","C"]),n("B",["D"],"A"),n("C",[],"A"),n("D",[],"B")],roots:["A"],truncated:false};
 const keys=r=>r.map(x=>x.node.key);
@@ -73,7 +73,7 @@ test("screens are mounted on the canonical routes and proxied read-only",()=>{
 });
 
 test("the settings screens leave navigation to the shell and use the shared state messages",()=>{
- const frame=readFileSync(resolve("apps/web/components/m29/M29ScreenFrame.tsx"),"utf8");
+ const frame=readFileSync(resolve("apps/web/components/facility-configuration/M29ScreenFrame.tsx"),"utf8");
  assert.ok(!frame.includes("opsBack")&&!frame.includes("/workforce#app-content"),"no link back to the workspace: the shell breadcrumb does that");
  for(const kind of ["loading","login","denied","error"])assert.ok(frame.includes('<StateMessage kind="'+kind+'"'),kind);
  assert.equal(frame.split("<h1").length-1,1,"one page title");

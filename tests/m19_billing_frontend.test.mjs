@@ -9,11 +9,11 @@ import {fileURLToPath,pathToFileURL} from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const web = join(root, "apps/web");
 const imp = p => import(pathToFileURL(join(web, p)).href);
-const i18n = await imp("lib/m19/i18n.ts");
-const policy = await imp("lib/m19/proxy-policy.ts");
-const fmt = await imp("lib/m19/format.ts");
-const client = await imp("lib/m19/client.ts");
-const amt = await imp("lib/m19/amount.ts");
+const i18n = await imp("lib/billing-and-cashier/i18n.ts");
+const policy = await imp("lib/billing-and-cashier/proxy-policy.ts");
+const fmt = await imp("lib/billing-and-cashier/format.ts");
+const client = await imp("lib/billing-and-cashier/client.ts");
+const amt = await imp("lib/billing-and-cashier/amount.ts");
 const U = "123e4567-e89b-42d3-a456-426614174000";
 
 test("EN and FR dictionaries have identical keys and placeholders, none empty", () => {
@@ -29,7 +29,7 @@ test("EN and FR dictionaries have identical keys and placeholders, none empty", 
 
 test("every static translation key used by a component exists", () => {
  const keys = new Set(Object.keys(i18n.dictionaries.en));
- const dir = join(web, "components/m19");
+ const dir = join(web, "components/billing-and-cashier");
  for (const f of readdirSync(dir).filter(x => x.endsWith(".tsx"))) {
   const src = readFileSync(join(dir, f), "utf8");
   for (const m of src.matchAll(/\bt\("([\w.]+)"[,)]/g)) assert.ok(keys.has(m[1]), `${f}: unknown key ${m[1]}`);
@@ -67,8 +67,8 @@ test("clearance and the P11 receipt register: routes, states and the official ma
  assert.equal(new Set(states).size, 9);
  for (const l of ["en", "fr"]) for (const s of states) assert.ok(i18n.dictionaries[l]["clr.state." + s], l + s);
  for (const k of ["APPROVE", "REJECT", "REVOKE", "VERIFY"]) assert.ok(i18n.dictionaries.fr["clr.do." + k]);
- const s05 = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8").split("export function S05")[1].split("export function S06")[0];
- const preview = readFileSync(join(web, "components/m19/PrintPreview.tsx"), "utf8");
+ const s05 = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8").split("export function S05")[1].split("export function S06")[0];
+ const preview = readFileSync(join(web, "components/billing-and-cashier/PrintPreview.tsx"), "utf8");
  assert.match(s05, /body:\{locale:lang\}/);assert.match(s05, /<PrintPreview doc=\{printed\}/);assert.doesNotMatch(s05 + preview, /srcDoc/);
  // The stored copy is shown through the shared preview, which frames the recorded HTML and marks a copy that is not official.
  assert.match(preview, /src=\{printDocumentSrc\(String\(doc\.documentId\)\)\}/);assert.match(preview, /s05\.notOfficial/);
@@ -109,12 +109,12 @@ test("client classifies failures, including the fail-closed 422", () => {
  assert.equal(client.classify(409), "conflict");
  assert.equal(client.classify(401), "unauthorized");
  assert.equal(client.classify(503), "unavailable");
- assert.equal(client.buildPath("invoices", { status: "OPEN", limit: 50, x: undefined }), "/api/m19/proxy/invoices?status=OPEN&limit=50");
+ assert.equal(client.buildPath("invoices", { status: "OPEN", limit: 50, x: undefined }), "/api/billing-and-cashier/proxy/invoices?status=OPEN&limit=50");
  assert.ok(client.UUID_RE.test(U));
 });
 
 test("a drawer in another currency is explained in both languages, not shown as a raw code", () => {
- const ui = readFileSync(join(web, "components/m19/ui.tsx"), "utf8");
+ const ui = readFileSync(join(web, "components/billing-and-cashier/ui.tsx"), "utf8");
  assert.ok(ui.includes('failure.code==="shift_currency_mismatch"') && ui.includes('"conflict.shift_currency_mismatch"'));
  const svc = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java"), "utf8");
  assert.ok(svc.includes('conflict("shift_currency_mismatch")'), "the service still sends this code");
@@ -123,7 +123,7 @@ test("a drawer in another currency is explained in both languages, not shown as 
 });
 
 test("static UX rules: dangerous actions confirm, controls are native, no inert buttons, route and proxy are wired", () => {
- const dir = join(web, "components/m19");
+ const dir = join(web, "components/billing-and-cashier");
  const screens = readFileSync(join(dir, "Screens.tsx"), "utf8");
  const ui = readFileSync(join(dir, "ui.tsx"), "utf8");
  const bench = readFileSync(join(dir, "BillingWorkbench.tsx"), "utf8");
@@ -133,7 +133,7 @@ test("static UX rules: dangerous actions confirm, controls are native, no inert 
  for (const m of (screens + ui + bench).matchAll(/<button\b[^>]*>/g)) assert.ok(/onClick|type="submit"/.test(m[0]), "inert button: " + m[0].slice(0, 80));
  assert.ok(/Idempotency|newKey/.test(screens), "writes carry an idempotency key");
  assert.ok(bench.includes('role="tablist"') && bench.includes("ArrowRight"), "keyboard-operable tabs");
- const route = readFileSync(join(web, "app/api/m19/proxy/[...segments]/route.ts"), "utf8");
+ const route = readFileSync(join(web, "app/api/billing-and-cashier/proxy/[...segments]/route.ts"), "utf8");
  assert.ok(route.includes("opsCheckCsrf") && route.includes("opsCheckOrigin") && route.includes("isAllowed") && route.includes("upstreamPath(path)"));
  assert.equal(policy.upstreamPath("shifts"), "/api/v1/operations/M19/billing/shifts");
  assert.equal(policy.upstreamPath("settings"), "/api/v1/operations/M19/facility-settings", "the one non-billing route is the M19 facility settings");
@@ -177,7 +177,7 @@ test("every proxy route is served by a billing controller (no screen can call a 
  // allocation, manual-payment, ledger-statement and expense screens. Their routes have no handler yet, so the proxy above still
  // refuses every one of them (route_denied, shown to the cashier as a failure, nothing is sent upstream). Each route a screen names
  // must be recorded in policy.AWAITING_SERVER_ROUTES, the list of server routes still to build, and must not be allowed by the proxy.
- const screens = readdirSync(join(web, "components/m19")).filter(f => f.endsWith(".tsx")).map(f => readFileSync(join(web, "components/m19", f), "utf8")).join("\n");
+ const screens = readdirSync(join(web, "components/billing-and-cashier")).filter(f => f.endsWith(".tsx")).map(f => readFileSync(join(web, "components/billing-and-cashier", f), "utf8")).join("\n");
  const awaiting = policy.AWAITING_SERVER_ROUTES;
  assert.ok(Array.isArray(awaiting) && awaiting.length > 0, "the routes still to build are listed");
  for (const entry of awaiting) {
@@ -190,24 +190,24 @@ test("every proxy route is served by a billing controller (no screen can call a 
 });
 
 test("cash and shift settings are the hospital's, never assumed", () => {
- const screens = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8");
+ const screens = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8");
  for (const s of ["XAF_DENOMS", "2026-01-01", '"XAF"', "PHARM_KIT", "LAB_BILAN", "HOSP_JOUR"]) assert.ok(!screens.includes(s), "hard-coded: " + s);
  assert.ok(screens.includes('call("GET","settings"') && screens.includes('x.key==="cash_denominations"'), "note values come from the M19 facility settings");
  assert.ok(screens.includes('call("POST","shifts/"+dlg!.id+"/submit"'), "the cashier hands the drawer over; the approver counts and closes");
  assert.ok(/useAutoRefresh\(shifts\.reload/.test(screens.split("export function S04")[1].split("export function S05")[0]), "the cashier's open-shift list refreshes");
  // The administrator sets them on Setup, in the shared settings editor, through this module's own proxy.
- assert.ok(screens.split("export function Setup")[1].includes('<ModuleSettingsPanel base="/api/m19/proxy/settings" lang={lang}/>'), "Setup carries the settings editor");
+ assert.ok(screens.split("export function Setup")[1].includes('<ModuleSettingsPanel base="/api/billing-and-cashier/proxy/settings" lang={lang}/>'), "Setup carries the settings editor");
  assert.equal(policy.upstreamPath("settings/cash_denominations"), "/api/v1/operations/M19/facility-settings/cash_denominations");
  assert.ok(policy.isAllowed("GET", "settings") && policy.isAllowed("POST", "settings/cash_denominations"));
  for (const bad of ["settings/Cash", "settings/../billing", "settings/a/b"]) assert.ok(!policy.isAllowed("POST", bad), bad);
  assert.ok(!policy.isAllowed("GET", "settings/cash_denominations"));
  assert.ok(policy.isSettingsChange("POST", "settings/cash_denominations") && !policy.isSettingsChange("POST", "shifts"));
- const route = readFileSync(join(web, "app/api/m19/proxy/[...segments]/route.ts"), "utf8");
+ const route = readFileSync(join(web, "app/api/billing-and-cashier/proxy/[...segments]/route.ts"), "utf8");
  assert.ok(route.includes("isSettingsChange(method,path)") && route.includes("commandId:key") && route.includes("idempotency_key_mismatch"), "a settings change carries the request's idempotency key as its command id");
 });
 
 test("every billing write keeps ONE idempotency key per intent: reused on retry, new after success or changed inputs", async () => {
- const {IntentKeys, intentOf, stableJson} = await import("../apps/web/lib/m19/intent-key.ts");
+ const {IntentKeys, intentOf, stableJson} = await import("../apps/web/lib/billing-and-cashier/intent-key.ts");
  let n = 0; const keys = new IntentKeys(() => "k" + (++n), 3);
  const a = intentOf("POST", "charges", {accountId: U, quantity: 1}), same = intentOf("post", "charges", {quantity: 1, accountId: U, notes: undefined});
  assert.equal(a, same, "the same inputs in any order are the same intent");
@@ -216,13 +216,13 @@ test("every billing write keeps ONE idempotency key per intent: reused on retry,
  keys.settle(a); assert.equal(keys.keyFor(a), "k3", "after success the same inputs are a new intent");
  keys.keyFor("x"); keys.keyFor("y"); assert.ok(keys.size <= 3, "bounded");
  assert.equal(stableJson({b: [1, {d: 1, c: 2}], a: null}), '{"a":null,"b":[1,{"c":2,"d":1}]}');
- const client = readFileSync(join(web, "lib/m19/client.ts"), "utf8");
+ const client = readFileSync(join(web, "lib/billing-and-cashier/client.ts"), "utf8");
  assert.ok(client.includes("intents.keyFor(intent)") && client.includes("intents.settle(intent)"), "the client owns the key per intent");
- for (const f of readdirSync(join(web, "components/m19")).filter(f => f.endsWith(".tsx") && f !== "ExpensesReconciliationScreen.tsx")) {
-  const src = readFileSync(join(web, "components/m19", f), "utf8");
+ for (const f of readdirSync(join(web, "components/billing-and-cashier")).filter(f => f.endsWith(".tsx") && f !== "ExpensesReconciliationScreen.tsx")) {
+  const src = readFileSync(join(web, "components/billing-and-cashier", f), "utf8");
   assert.ok(!/key:\s*(k|newKey\(\))/.test(src) && !/k=>call/.test(src), f + " leaves the idempotency key to the client");
  }
- const screens = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8");
+ const screens = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8");
  assert.ok(screens.includes("quickBk.current=newKey()") && screens.includes("businessKey:k"), "quick pay keeps one business key per invoice until confirmed");
 });
 
@@ -327,7 +327,7 @@ test("malformed amounts are refused and very large amounts stay exact up to the 
 });
 
 test("the billing screens convert typed amounts only through the safe function and keep every request body", () => {
- const dir = join(web, "components/m19");
+ const dir = join(web, "components/billing-and-cashier");
  const screens = readFileSync(join(dir, "Screens.tsx"), "utf8");
  const ui = readFileSync(join(dir, "ui.tsx"), "utf8");
  const bench = readFileSync(join(dir, "BillingWorkbench.tsx"), "utf8");
@@ -366,9 +366,9 @@ test("the web proxy reaches exactly the M19 routes the OpenAPI contract marks br
 });
 
 test("billing pages and actions follow the person's billing permissions; approvals wait in one inbox", () => {
- const bench = readFileSync(join(web, "components/m19/BillingWorkbench.tsx"), "utf8");
- const screens = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8");
- const inbox = readFileSync(join(web, "components/m19/ApprovalsScreen.tsx"), "utf8");
+ const bench = readFileSync(join(web, "components/billing-and-cashier/BillingWorkbench.tsx"), "utf8");
+ const screens = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8");
+ const inbox = readFileSync(join(web, "components/billing-and-cashier/ApprovalsScreen.tsx"), "utf8");
  assert.ok(bench.includes('call<{permissions?:unknown}>("GET","me"') && bench.includes("tabAllowed(x,perms)"), "the strip offers only pages the person can use");
  assert.ok(bench.includes("const strip=TABS.filter(x=>x===tab||(!sidebar.includes(tabPath(x))&&tabAllowed(x,perms)));"), "and still skips pages the role menu lists");
  assert.ok(bench.includes('S04:["m19:cashier"]') && bench.includes('setup:["m19:config","m19:config_approve"]'));
@@ -385,20 +385,20 @@ test("billing pages and actions follow the person's billing permissions; approva
 });
 
 test("every billing print the service offers has a screen action", () => {
- const screens = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8") + readFileSync(join(web, "components/m19/PatientFoliosScreen.tsx"), "utf8");
+ const screens = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8") + readFileSync(join(web, "components/billing-and-cashier/PatientFoliosScreen.tsx"), "utf8");
  for (const route of ['"print/statements"', '"print/charge-requests"', '"print/advance-acknowledgments/"', '"print/cash-authorizations/"', '"print/daily-reports"', '"print/credit-notes/"', '"print/invoices/"', '"print/shifts/"', '/receipt/print"'])
   assert.ok(screens.includes(route), route);
  assert.ok(screens.includes('mode="iso" label={t("print.from")}'), "the report period is sent with the hospital's offset, not the browser's");
 });
 
 test("the cashier queue refreshes across tabs and the queue tabs meet the touch size without pulsing", () => {
- const events = readFileSync(join(web, "lib/m19/queue-events.ts"), "utf8");
+ const events = readFileSync(join(web, "lib/billing-and-cashier/queue-events.ts"), "utf8");
  assert.ok(events.includes("new BroadcastChannel(CHANNEL)") && events.includes("window.dispatchEvent(new Event(QUEUE_EVENT))"));
  for (const f of ["BillingWorkbench.tsx", "Screens.tsx", "PatientFoliosScreen.tsx"]) {
-  const src = readFileSync(join(web, "components/m19", f), "utf8");
+  const src = readFileSync(join(web, "components/billing-and-cashier", f), "utf8");
   assert.ok(src.includes("onQueueChanged(") && !src.includes('addEventListener("medicuria:m19-queue-changed"'), f);
  }
- const css = readFileSync(join(web, "components/m19/billing.module.css"), "utf8");
+ const css = readFileSync(join(web, "components/billing-and-cashier/billing.module.css"), "utf8");
  assert.ok(!/animation\s*:|@keyframes/.test(css), "no pulsing badges");
  assert.ok(/\.queueTab\{[^}]*min-block-size:var\(--control-height\)[^}]*white-space:normal/.test(css), "queue tabs are 44 px and wrap long French labels");
 });
@@ -411,9 +411,9 @@ test("the currency name shown is the hospital's setting, else the ISO code; noth
  assert.equal(fmt.currencyDisplayName({settings: [{key: "currency_display_names", value: null}]}, "XAF"), "XAF", "never set: the code");
  const spec = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"), "utf8");
  assert.match(spec, /SettingSpec\.codes\("currency_display_names",[^;]*,3,Set\.of\(\)\)/, "a governed M19 setting that ships empty");
- const ui = readFileSync(join(web, "components/m19/ui.tsx"), "utf8");
+ const ui = readFileSync(join(web, "components/billing-and-cashier/ui.tsx"), "utf8");
  assert.ok(ui.includes("formatMinor(minor,known,name,lang)") && ui.includes('call<unknown>("GET","settings"'), "every amount shows the hospital's name for its currency");
- for (const s of [readFileSync(join(web, "components/m19/Screens.tsx"), "utf8"), ui]) assert.ok(!/FCFA/.test(s), "FCFA is never hard-coded");
+ for (const s of [readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8"), ui]) assert.ok(!/FCFA/.test(s), "FCFA is never hard-coded");
 });
 
 test("auto-refresh never starts a read while the previous one is still running", () => {

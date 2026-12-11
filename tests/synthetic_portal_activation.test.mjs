@@ -71,7 +71,7 @@ test("acting for oneself needs only the ACTIVE account row, and the script check
 test("one refused resource no longer closes the whole patient portal (live defect after activation)",async()=>{
  // The health record is refused with consent_unverified until M32 consent is connected (the default ConsentPort says no). That 403 used to be
  // treated as lost access, which closed every screen with "You do not have access to this information" and stayed closed on navigation.
- const {losesScope,classify}=await import("../apps/web/lib/m18/patient-client.ts");
+ const {losesScope,classify}=await import("../apps/web/lib/patient-portal/patient-client.ts");
  const f=(status,code)=>({ok:false,status,code});
  for(const code of ["consent_unverified","result_not_released","scope_not_granted","scope_not_configured"]){
   assert.equal(losesScope(f(403,code)),false,code+" refuses that screen only");
@@ -83,7 +83,7 @@ test("one refused resource no longer closes the whole patient portal (live defec
  assert.equal(losesScope(f(401,"patient_identity_unverified")),true);
  assert.equal(losesScope(f(404,"not_found")),true);
  assert.equal(losesScope(f(503,"portal_unavailable")),false);
- const portal=read("apps/web/components/m18/PatientPortal.tsx");
+ const portal=read("apps/web/components/patient-portal/PatientPortal.tsx");
  assert.ok(!portal.includes("[401,403,404].includes("),"every scope-loss decision goes through losesScope");
  assert.equal((portal.match(/losesScope\(/g)??[]).length,4);
  const nav=portal.slice(portal.indexOf("const navigate=useCallback"),portal.indexOf("},[guardLeave]);",portal.indexOf("const navigate=useCallback")));

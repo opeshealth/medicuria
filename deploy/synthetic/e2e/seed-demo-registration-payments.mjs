@@ -1,5 +1,5 @@
 // SYNTHETIC DEMO ONLY. Gives M19 billing the small base configuration a registration payment needs and pays the registration of the triage visits named
-// in VISITS in cash, through the app's own BFF routes (/api/m19/proxy), as the real roles: the billing configuration maker creates each entry and a different
+// in VISITS in cash, through the app's own BFF routes (/api/billing-and-cashier/proxy), as the real roles: the billing configuration maker creates each entry and a different
 // person, the billing configuration checker, approves it; the cashier opens a cash shift, opens the account, adds and posts the charge, the billing officer drafts
 // the invoice, the cashier issues it and takes the payment. Triage then clears the routine call on its own read of M19. No database writes. Re-runnable: active entries are kept and
 // every payment step carries a key derived from the visit, so a rerun replays.
@@ -8,7 +8,7 @@
 import {createHash} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 
-const CUR = "XAF", REG_CODE = "SYN-DEMO-REGISTRATION", REG_PRICE = 500, BASE = "/api/m19/proxy/";
+const CUR = "XAF", REG_CODE = "SYN-DEMO-REGISTRATION", REG_PRICE = 500, BASE = "/api/billing-and-cashier/proxy/";
 const key = (...p) => { const h = createHash("sha256").update(p.join("|")).digest("hex"); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`; };
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };

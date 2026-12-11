@@ -13,8 +13,8 @@ import {createPostgresStaffSessionStore} from "../apps/web/lib/postgres-staff-se
 import {requireAuditedStaffLogout} from "../apps/web/lib/audited-staff-logout.mjs";
 import {revokeStaffRequestSession} from "../apps/web/lib/oidc-session-reauthorization.mjs";
 import {STAFF_TICKET_COOKIE} from "../apps/web/lib/opaque-staff-session.mjs";
-import {handleScreens,resolveAdminIdentity} from "../apps/web/lib/m33/screens-http.mjs";
-import {createScreensService} from "../apps/web/lib/m33/screens-service.mjs";
+import {handleScreens,resolveAdminIdentity} from "../apps/web/lib/identity-and-access/screens-http.mjs";
+import {createScreensService} from "../apps/web/lib/identity-and-access/screens-service.mjs";
 if(process.env.MEDICURIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL integration DB");
 const cfg={host:process.env.PGHOST||"127.0.0.1",port:Number(process.env.PGPORT||5432),
  user:process.env.PGUSER||"postgres",password:process.env.PGPASSWORD||"test-only-never-use-production",

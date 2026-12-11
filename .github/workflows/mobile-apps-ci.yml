@@ -8,7 +8,7 @@ on:
       - 'packages/mobile-runtime/**'
       - 'packages/offline-device-sdk/**'
       - 'packages/ux-core/**'
-      - 'apps/web/lib/m18/patient-i18n.ts'
+      - 'apps/web/lib/patient-portal/patient-i18n.ts'
       - 'tests/m38_native_adapters_wiring.test.mjs'
       - 'package-lock.json'
       - '.github/workflows/mobile-apps-ci.yml'

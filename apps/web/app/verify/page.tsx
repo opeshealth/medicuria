@@ -1,5 +1,5 @@
-import {styles} from "../../components/m19/ui";
-import {VerifyPanel} from "../../components/m19/VerifyPanel";
+import {styles} from "../../components/billing-and-cashier/ui";
+import {VerifyPanel} from "../../components/billing-and-cashier/VerifyPanel";
 
 export const dynamic="force-dynamic";
 

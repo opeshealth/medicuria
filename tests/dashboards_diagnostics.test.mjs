@@ -49,13 +49,13 @@ test("the diagnostics home is chosen by the role's work area, only where the ser
 
 test("every source is an allow-listed BFF read and every panel opens a canonical screen",()=>{
  const policy=rel=>load(rel);
- const lab=policy("apps/web/lib/lab/proxy-policy.ts"),img=policy("apps/web/lib/imaging/proxy-policy.ts"),ph=policy("apps/web/lib/pharmacy/proxy-policy.ts"),m15=policy("apps/web/lib/m15/proxy-policy.ts");
+ const lab=policy("apps/web/lib/lab/proxy-policy.ts"),img=policy("apps/web/lib/imaging/proxy-policy.ts"),ph=policy("apps/web/lib/pharmacy/proxy-policy.ts"),m15=policy("apps/web/lib/blood-bank/proxy-policy.ts");
  const ops=readFileSync(path.join(root,"apps/web/app/api/operations/proxy/[...segments]/route.ts"),"utf8");
  const check={
   "/api/lab/proxy/":(r,q)=>lab.policy("GET",r)&&lab.scopedQuery("GET",q)!==null,
   "/api/imaging/proxy/":(r,q)=>img.policy("GET",r)&&img.scopedQuery("GET",q)!==null,
   "/api/pharmacy/proxy/":(r,q)=>ph.policy("GET",r)&&ph.scopedQuery("GET",q)!==null,
-  "/api/m15/proxy/":(r,q)=>m15.policy("GET",r)&&m15.scopedQuery("GET",q)!==null,
+  "/api/blood-bank/proxy/":(r,q)=>m15.policy("GET",r)&&m15.scopedQuery("GET",q)!==null,
   "/api/operations/proxy/":(r,q)=>/^M22\/stores\/reports\/(?:reorder|expiry)$/.test(r)&&ops.includes("reports/(?:reorder|expiry|returns-review|classification-review)")
    &&ops.includes("const storesLimited=/^M22\\/stores\\/(?:reports\\/(?:reorder|expiry|returns-review)|adjustments|stock-counts)$/;")&&[...q.keys()].every(k=>k==="limit")&&Number(q.get("limit"))<=100,
  };

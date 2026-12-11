@@ -8,9 +8,9 @@ on:
       - apps/web/lib/postgres-staff-session-store.mjs
       - services/identity/db/break_glass_v1.sql
       - services/identity/db/break_glass_audit_reader_v1.sql
-      - apps/web/lib/m33/**
-      - apps/web/components/m33/**
-      - apps/web/app/api/m33/**
+      - apps/web/lib/identity-and-access/**
+      - apps/web/components/identity-and-access/**
+      - apps/web/app/api/identity-and-access/**
       - tests/m33_screens_*.test.mjs
       - .github/workflows/m33-screens-postgres.yml
   pull_request:
@@ -20,9 +20,9 @@ on:
       - apps/web/lib/postgres-staff-session-store.mjs
       - services/identity/db/break_glass_v1.sql
       - services/identity/db/break_glass_audit_reader_v1.sql
-      - apps/web/lib/m33/**
-      - apps/web/components/m33/**
-      - apps/web/app/api/m33/**
+      - apps/web/lib/identity-and-access/**
+      - apps/web/components/identity-and-access/**
+      - apps/web/app/api/identity-and-access/**
       - tests/m33_screens_*.test.mjs
       - .github/workflows/m33-screens-postgres.yml
 permissions:
