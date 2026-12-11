@@ -1,9 +1,11 @@
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {notFound,redirect} from "next/navigation";
-const ids=["M17-S01","M17-S02","M17-S03","M17-S04"] as const;
-export function generateStaticParams(){return ids.map(screen=>({screen}));}
+// A coded bookmark of any specialty screen in the catalogue leads to its plain address; the catalogue is the list.
+function registered(screen:string):boolean{
+ try{return screenPath(screen).split("/")[2]==="specialties";}catch{return false;}
+}
 export default async function SpecialtyRoute({params}:{params:Promise<{screen:string}>}){
  const {screen}=await params;
- if(!(ids as readonly string[]).includes(screen))notFound();
+ if(!registered(screen))notFound();
  redirect(screenPath(screen));
 }

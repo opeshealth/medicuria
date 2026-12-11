@@ -44,7 +44,7 @@ jobs:
             tests/dark_theme_preview_gate.test.mjs \
             tests/ui_prototype_catalog_gate.test.mjs \
             tests/web_security_headers.test.mjs \
-            tests/web_small_defects_d50.test.mjs \
+            tests/web_small_defects_d50.test.mjs tests/legacy_coded_redirect_matrix.test.mjs \
             tests/clinical_cell_session.test.mjs \
             tests/demo_login.test.mjs \
             tests/m29_facility_settings.test.mjs tests/no_internal_codes_in_ui.test.mjs \
