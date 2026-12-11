@@ -156,6 +156,8 @@ public class StaffService {
   return db.scoped(a,()->{
    Map<String,Object> s=new LinkedHashMap<>(staff(a,id));
    s.put("canManageBadge",a.has(Perm.STAFF_MANAGE));
+   // Whether a current badge exists; the badge value itself is never returned.
+   s.put("badgeActive",!db.rows("SELECT 1 FROM medicuria_hr.staff_badges WHERE staff_id=? AND badge_hash IS NOT NULL",id).isEmpty());
    s.put("changes",db.rows("SELECT id,kind,effective_date,status,reason,requested_by,decided_by,applied_at FROM medicuria_hr.staff_changes WHERE staff_id=? ORDER BY created_at DESC LIMIT 50",id));
    s.put("history",db.rows("SELECT event_id,action,from_status,to_status,aggregate_version,actor_id,occurred_at FROM medicuria_hr.audit_events WHERE aggregate_type='STAFF' AND aggregate_id=? ORDER BY occurred_at,event_id",id));
    if(a.has(Perm.COMP_READ))

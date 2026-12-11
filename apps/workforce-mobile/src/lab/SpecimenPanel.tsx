@@ -1,7 +1,7 @@
 /**
  * Specimen steps of one lab order on the phone: accept, bedside collection (identity check + label read-back), receipt by a second
  * person, rejection with a governed reason (the service creates the recollection specimen), and result entry per analyte of the
- * test's panel, with correction (supersede) of a result not yet verified. All checks are the service's; refusals are shown in words.
+ * test's panel, with correction (supersede) of a result not yet verified and amendment with a reason of a verified one (src/labAmend). All checks are the service's; refusals are shown in words.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
@@ -17,6 +17,7 @@ import {
   type LabResultRow, type OrderDetail, type ReasonConfig, type Specimen, type ValueKind,
 } from './api';
 import { labError, useLabT, type LabStrings } from './i18n';
+import { AmendReportForm, AmendResultForm } from '../labAmend/Amend';
 
 /** One command key per form, kept until the server confirms, so a retry after a lost answer is replayed rather than duplicated. */
 function useCommand() {
@@ -107,6 +108,7 @@ export function SpecimenPanel({ orderId }: { orderId: string }) {
           {canEnter && s.status === 'RECEIVED' ? <ResultForm t={t} s={s} order={order} results={results} onDone={(x) => done(x)} onFail={fail} /> : null}
         </Card>
       ))}
+      {order.status === 'VERIFIED' ? <AmendReportForm orderId={order.orderId} onDone={(x) => done(x)} /> : null}
     </View>
   );
 }
@@ -190,7 +192,12 @@ function ResultForm({ t, s, order, results, onDone, onFail }: Omit<FormProps, 'o
       {lines.map((l) => {
         const mine = results.filter((r) => r.specimenId === s.specimenId && r.testCode === l.test && r.analyteCode === l.analyte);
         const current = mine.find((r) => r.status === 'ENTERED' || r.status === 'VERIFIED');
-        return <AnalyteLine key={`${l.test}|${l.analyte}`} t={t} specimenId={s.specimenId} test={l.test} analyte={l.analyte} current={current} onDone={onDone} onFail={onFail} />;
+        return (
+          <View key={`${l.test}|${l.analyte}`} style={{ gap: space(1) }}>
+            <AnalyteLine t={t} specimenId={s.specimenId} test={l.test} analyte={l.analyte} current={current} onDone={onDone} onFail={onFail} />
+            {current?.status === 'VERIFIED' ? <AmendResultForm result={current} all={results} onDone={onDone} /> : null}
+          </View>
+        );
       })}
     </View>
   );

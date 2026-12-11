@@ -21,11 +21,12 @@ const BADGE = item('badge-scan', 'qr', '/(staff)/gate-attendance?mode=badge', 'S
 const TRANSFUSION = item('transfusion', 'drop', '/(staff)/transfusion', 'Blood transfusion', 'Transfusion sanguine', [P.bloodRead, P.bloodBedsideVerify, P.bloodMonitor, P.bloodReactionReview]);
 const REFERRALS = item('referrals', 'share', '/(staff)/referrals', 'Referrals', 'Références', [P.referralRead]);
 const CLINIC_DAY = item('clinic-day', 'calendar', '/(staff)/clinic-day', 'Clinic day', 'Journée de consultation', [P.apptRead]);
+const THEATRE = item('theatre', 'clipboard', '/(staff)/theatre', 'Theatre today', 'Bloc opératoire aujourd’hui', [P.theatreRead]);
 const BED_BOARD = item('bed-board', 'bed', '/(staff)/bed-board', 'Bed board', 'Tableau des lits', [P.bedRead]);
 
 const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   doctor: [
-    QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION,
+    QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION,
   ],
   nurse: [
     item('triage', 'pulse', '/(staff)/triage', 'Triage worklist', 'Liste de triage', [P.triageQueue]),

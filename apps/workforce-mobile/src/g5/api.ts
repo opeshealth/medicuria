@@ -182,8 +182,8 @@ export async function previewTews(_id: string, v: VitalsInput): Promise<TewsResu
 }
 
 /**
- * Medicuria records triage signs as separate observations inside a started assessment (first look, call, begin, then one
- * command per sign; SpO2 must say room air or oxygen, which this form does not ask). Not mapped from the one-step phone form.
+ * Mock path only. Live, VitalsForm saves in one go through triageFlow.runSteps: opening steps (first look, call, begin), then one
+ * OBSERVATION_RECORD per sign, SpO2 coded as room air or oxygen from the form's choice. This one-call form has no live server route.
  */
 export async function saveVitals(id: string, v: VitalsInput, _key: string, _overrideReason?: string): Promise<WorkItem> {
   if (USE_MOCKS) {

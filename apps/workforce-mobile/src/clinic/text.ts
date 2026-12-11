@@ -9,6 +9,7 @@ const en = {
   time: 'Time', resource: 'Clinic / resource', status: 'Status', openChart: 'Open record', total: 'Appointments', more: 'More appointments exist than are shown (first 100).',
   arrive: 'Mark arrived', fulfil: 'Mark seen', 'no-show': 'Did not attend', confirm: 'Confirm', back: 'Back', done: 'Done.',
   noShowReason: 'Reason code (optional, capital letters, for example NO_CONTACT)', badCode: 'Use capital letters, digits and _ only.',
+  reschedule: 'Move', pickSlot: 'Choose a new time (next 7 days)', noSlots: 'No free time for this clinic in the next 7 days.', loadingSlots: 'Looking for free times…', moveTo: 'Move to', cancelMove: 'Close',
   REQUESTED: 'Requested', CONFIRMED: 'Booked', ARRIVED: 'Arrived', FULFILLED: 'Seen', CANCELLED: 'Cancelled', NO_SHOW: 'Did not attend',
 } as const;
 type Strings = { [K in keyof typeof en]: string };
@@ -18,6 +19,7 @@ const fr: Strings = {
   time: 'Heure', resource: 'Consultation / ressource', status: 'Statut', openChart: 'Ouvrir le dossier', total: 'Rendez-vous', more: 'Il existe plus de rendez-vous qu’affichés (100 premiers).',
   arrive: 'Marquer arrivé', fulfil: 'Marquer vu', 'no-show': 'Absent', confirm: 'Confirmer', back: 'Retour', done: 'Fait.',
   noShowReason: 'Code du motif (facultatif, majuscules, par exemple NO_CONTACT)', badCode: 'Utilisez seulement des majuscules, des chiffres et _.',
+  reschedule: 'Déplacer', pickSlot: 'Choisissez une nouvelle heure (7 prochains jours)', noSlots: 'Aucune heure libre pour cette consultation dans les 7 prochains jours.', loadingSlots: 'Recherche des heures libres…', moveTo: 'Déplacer à', cancelMove: 'Fermer',
   REQUESTED: 'Demandé', CONFIRMED: 'Réservé', ARRIVED: 'Arrivé', FULFILLED: 'Vu', CANCELLED: 'Annulé', NO_SHOW: 'Absent',
 };
 export type ClinicText = Strings & { lang: 'en' | 'fr' };
@@ -30,6 +32,10 @@ const CODES: Record<string, [string, string]> = {
   stale_version: ['Someone else changed this appointment first. The list has been reloaded.', 'Quelqu’un d’autre a modifié ce rendez-vous avant vous. La liste a été rechargée.'],
   invalid_transition: ['This step is not possible in the appointment’s current state.', 'Cette étape n’est pas possible dans l’état actuel du rendez-vous.'],
   invalid_window: ['The day window was refused.', 'La période demandée a été refusée.'],
+  invalid_slot: ['That time is no longer free. Choose another.', 'Cette heure n’est plus libre. Choisissez-en une autre.'],
+  slot_not_open: ['That time is no longer free. Choose another.', 'Cette heure n’est plus libre. Choisissez-en une autre.'],
+  companion_slot_unavailable: ['A linked room or staff member is not free at that time.', 'Une salle ou un membre du personnel lié n’est pas libre à cette heure.'],
+  resource_not_active: ['This clinic is not taking bookings.', 'Cette consultation ne prend pas de rendez-vous.'],
   invalid_code: ['The reason code is not valid.', 'Le code du motif n’est pas valide.'],
 };
 export function clinicError(e: unknown, lang: 'en' | 'fr'): string {

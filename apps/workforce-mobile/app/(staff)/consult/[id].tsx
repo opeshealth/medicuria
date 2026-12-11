@@ -18,6 +18,7 @@ import {
 import { ImagingOrderCard, LabOrderCard, PrescribeCard } from '../../../src/consult/OrderPanels';
 import { useConsultText } from '../../../src/consult/text';
 import { ConsultSafetyPanels } from '../../../src/medOrders/PatientSafetyPanels';
+import { ConsultNotesPanel } from '../../../src/notes/NotesPanel';
 
 type Panel = 'lab' | 'img' | 'rx' | 'admit' | 'dx' | null;
 
@@ -197,7 +198,7 @@ export default function Consult() {
 
   const errorLine = error ? <T size={14} weight="semibold" accessibilityRole="alert" color={tablet ? palette.danger : c.accent}>{t.error}: {error}</T> : null;
 
-  const openPanel = panel === 'dx' ? dxCard : panel === 'lab' ? labCard : panel === 'img' ? imgCard : panel === 'rx' ? rxCard : panel === 'admit' || done ? finishCard : null;
+  const openPanel = <>{panel === 'dx' ? dxCard : panel === 'lab' ? labCard : panel === 'img' ? imgCard : panel === 'rx' ? rxCard : panel === 'admit' || done ? finishCard : null}<ConsultNotesPanel visitId={String(id)} /></>;
   const completeNow = () => {
     setPanel('admit');
     setConfirming(ward && admitReason.trim().length >= 3 ? 'admit' : 'discharge');

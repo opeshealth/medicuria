@@ -23,7 +23,7 @@ export interface StaffRow {
   status: string; classification?: string | null; departmentCode?: string | null; positionTitle?: string | null; hireDate?: string | null; version?: number;
 }
 export interface StaffDetail extends StaffRow {
-  terminationDate?: string | null; lastEffectiveDate?: string | null; updatedAt?: string | null; canManageBadge?: boolean;
+  terminationDate?: string | null; lastEffectiveDate?: string | null; updatedAt?: string | null; canManageBadge?: boolean; badgeActive?: boolean;
   changes?: { id: string; kind: string; effectiveDate: string; status: string; reason?: string | null }[];
   history?: { eventId: string; action: string; fromStatus?: string | null; toStatus?: string | null; occurredAt: string }[];
 }

@@ -140,7 +140,7 @@ function ItemSection({ order, item, test, busy, act, compact }: {
   const canVerify = useCan(P.labVerify);
   const canRelease = useCan(P.labRelease);
   const t = useT();
-  const { palette, textScale } = useA11y();
+  const { palette, textScale, language } = useA11y();
   const [values, setValues] = useState<Record<string, string>>({});
   const [comment, setComment] = useState(item.comment ?? '');
   const name = (item.test?.code ? `${item.test.code} · ` : '') + (item.test?.name ?? '-');
@@ -185,7 +185,13 @@ function ItemSection({ order, item, test, busy, act, compact }: {
         </View>
       ) : null}
       {editable || item.status === 'resulted' ? info : null}
-      {/* Collect and result entry end in notYet(): hidden until FEATURE_READY turns them on. */}
+      {/* Collection (identity check + label read-back) and per-analyte entry with unit and specimen id live in src/lab/SpecimenPanel, shown above
+          this panel on the same screen; this panel's one-call versions cannot carry those checks, so they stay off and point there instead. */}
+      {(item.status === 'ordered' && !FEATURE_READY.labCollect) || (editable && !FEATURE_READY.labResultEntry) ? (
+        <AppText variant="caption">{language === 'fr'
+          ? 'Prélèvement et saisie des résultats : section Échantillons ci-dessus (contrôle d’identité, relecture d’étiquette, unité par paramètre).'
+          : 'Collect the specimen and enter results in the Specimens section above (identity check, label read-back, unit per analyte).'}</AppText>
+      ) : null}
       {item.status === 'ordered' && FEATURE_READY.labCollect ? (
         <Button label={t.collect} loading={busy === 'collect'} disabled={!!busy} accessibilityLabel={`${t.collect}: ${name}`}
           onPress={() => act('collect', () => collectSample(order.number, [item.id]), `${t.collected} ${order.patient?.full_name ?? order.number}`)} />

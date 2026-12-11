@@ -18,12 +18,14 @@ import type { Dict, Locale } from '../../../../packages/mobile-runtime/src/i18n.
 import { mergeBy, readHeads, readPage } from '../../../../packages/mobile-runtime/src/paging.ts';
 import type { Head, Part } from '../../../../packages/mobile-runtime/src/paging.ts';
 import { codeLabel, codeWords } from '../../../../packages/mobile-runtime/src/labels.ts';
+import { apiCall } from '../../../../packages/mobile-runtime/src/enrollment.ts';
+import { P, useCan } from '../../src/medicuria/permissions';
 
 type Tab = 'S01' | 'S02' | 'S03' | 'S04' | 'S05';
 type Operation = OfflineView['operations'][number];
 const EXTRA = {
-  en: { title: 'Offline synchronization', eyebrow: 'Offline', device: 'This device', lock: 'Lock', notConfigured: 'Offline synchronization is not set up in this build.', notSignedIn: 'Sign in again to use offline work on this device. If your role has no offline use, this stays off.', phoneOnly: 'Offline work is kept on a phone, not in a browser.', resolveWeb: 'Resolve conflicts on the web: Synchronization conflict review', resolveWebNone: 'Resolve conflicts on a hospital computer: Offline, then Synchronization conflict review.', signIn: 'Sign in' },
-  fr: { title: 'Synchronisation hors ligne', eyebrow: 'Hors ligne', device: 'Cet appareil', lock: 'Verrouiller', notConfigured: 'La synchronisation hors ligne n’est pas configurée dans cette version.', notSignedIn: 'Reconnectez-vous pour travailler hors ligne sur cet appareil. Si votre rôle n’a pas d’usage hors ligne, cela reste désactivé.', phoneOnly: 'Le travail hors ligne est conservé sur un téléphone, pas dans un navigateur.', resolveWeb: 'Résoudre les conflits sur le web : Revue des conflits de synchronisation', resolveWebNone: 'Résolvez les conflits sur un ordinateur de l’hôpital : Hors ligne, puis Revue des conflits de synchronisation.', signIn: 'Se connecter' },
+  en: { title: 'Offline synchronization', eyebrow: 'Offline', device: 'This device', lock: 'Lock', notConfigured: 'Offline synchronization is not set up in this build.', notSignedIn: 'Sign in again to use offline work on this device. If your role has no offline use, this stays off.', phoneOnly: 'Offline work is kept on a phone, not in a browser.', resolveWeb: 'Resolve conflicts on the web: Synchronization conflict review', resolveWebNone: 'Resolve conflicts on a hospital computer: Offline, then Synchronization conflict review.', signIn: 'Sign in', resolve: 'Resolve', keepLocal: 'Use the phone’s change', keepServer: 'Keep the hospital record', reasonPick: 'Reason', note: 'Note (at least 5 characters for Other)', confirmResolve: 'Record decision', resolved: 'Decision recorded.', changed: 'Fields that differ', current: 'Current hospital version', noReasons: 'No reasons are set up.', cancel: 'Close', ownChange: 'You made this change, so another person must decide it.', notRecorded: 'Decision not recorded' },
+  fr: { title: 'Synchronisation hors ligne', eyebrow: 'Hors ligne', device: 'Cet appareil', lock: 'Verrouiller', notConfigured: 'La synchronisation hors ligne n’est pas configurée dans cette version.', notSignedIn: 'Reconnectez-vous pour travailler hors ligne sur cet appareil. Si votre rôle n’a pas d’usage hors ligne, cela reste désactivé.', phoneOnly: 'Le travail hors ligne est conservé sur un téléphone, pas dans un navigateur.', resolveWeb: 'Résoudre les conflits sur le web : Revue des conflits de synchronisation', resolveWebNone: 'Résolvez les conflits sur un ordinateur de l’hôpital : Hors ligne, puis Revue des conflits de synchronisation.', signIn: 'Se connecter', resolve: 'Résoudre', keepLocal: 'Garder la modification du téléphone', keepServer: 'Garder le dossier de l’hôpital', reasonPick: 'Motif', note: 'Note (au moins 5 caractères pour Autre)', confirmResolve: 'Enregistrer la décision', resolved: 'Décision enregistrée.', changed: 'Champs différents', current: 'Version actuelle de l’hôpital', noReasons: 'Aucun motif n’est configuré.', cancel: 'Fermer', ownChange: 'Vous avez fait cette modification : une autre personne doit décider.', notRecorded: 'Décision non enregistrée' },
 } as const;
 type Extra = (typeof EXTRA)[Locale];
 
@@ -85,9 +87,9 @@ export default function OfflineSync() {
       {!phone ? <KMessage k={k} error text={x.phoneOnly} /> : <DevicePanel k={k} t={t} x={x} locale={locale} />}
       {s.status === 'READY' ? <>
         <Chips<Tab> k={k} items={(Object.keys(t.nav) as Tab[]).map((id) => ({ id, label: t.nav[id] }))} active={tab} onSelect={setTab} />
-        {tab === 'S01' && <Status k={k} t={t} x={x} locale={locale} v={v} open={() => setTab('S02')} />}
+        {tab === 'S01' && <Status k={k} t={t} x={x} locale={locale} v={v} open={() => setTab('S02')} openConflicts={() => setTab('S03')} />}
         {tab === 'S02' && <Queue k={k} t={t} locale={locale} v={v} />}
-        {tab === 'S03' && <ServerList k={k} t={t} locale={locale} path="/conflicts" render={(r, i) => <KPanel key={i} k={k}><Row k={k} label={t.conflictKind} value={str(r.kind)} /><Row k={k} label={t.state_} value={str(r.status)} /><Row k={k} label={t.version} value={str(r.localBaseVersion)} /><Row k={k} label={t.headVersion} value={str(r.authoritativeVersion)} /><Row k={k} label={t.epoch} value={str(r.authoritativeEpoch)} /></KPanel>} />}
+        {tab === 'S03' && <Conflicts k={k} t={t} x={x} locale={locale} />}
         {tab === 'S04' && <ServerList k={k} t={t} locale={locale} path="/transfers" render={(r, i) => <KPanel key={i} k={k}><Row k={k} label={t.transferFrom} value={str(r.fromOwner)} /><Row k={k} label={t.transferTo} value={str(r.toOwner)} /><Row k={k} label={t.state_} value={str(r.status)} /><Row k={k} label={t.epoch} value={str(r.fromEpoch)} /></KPanel>} />}
         {tab === 'S05' && <ServerList k={k} t={t} locale={locale} path="/reconciliations" render={(r, i) => <KPanel key={i} k={k}><Row k={k} label={t.outcome} value={str(r.outcome)} /><Row k={k} label={t.reviewer} value={str(r.reviewer)} /><Row k={k} label={t.finalVersion} value={str(r.finalVersion)} /><Row k={k} label={t.evidence} value={typeof r.evidence === 'object' ? JSON.stringify(r.evidence) : str(r.evidence)} /></KPanel>} />}
       </> : null}
@@ -119,7 +121,8 @@ function DevicePanel({ k, t, x, locale }: { k: Kit; t: Dict; x: Extra; locale: L
   );
 }
 
-function Status({ k, t, x, locale, v, open }: { k: Kit; t: Dict; x: Extra; locale: Locale; v: OfflineView | null; open: () => void }) {
+function Status({ k, t, x, locale, v, open, openConflicts }: { k: Kit; t: Dict; x: Extra; locale: Locale; v: OfflineView | null; open: () => void; openConflicts: () => void }) {
+  const canResolve = useCan(P.offlineConflictResolve);
   const s = useSnapshot();
   const n = v?.counts;
   const link = conflictUrl();
@@ -137,7 +140,7 @@ function Status({ k, t, x, locale, v, open }: { k: Kit; t: Dict; x: Extra; local
         {(Object.keys(t.counts) as (keyof Dict['counts'])[]).map((key) => <KStat key={key} k={k} size={24} label={t.counts[key]} value={String(n[key])} />)}
       </View> : null}
       {n && n.pendingDomain > 0 ? <KMessage k={k} error text={t.state.PENDING_DOMAIN} /> : null}
-      {n && n.conflicted > 0 ? (link
+      {n && n.conflicted > 0 && canResolve ? <KButton k={k} kind="ghost" label={x.resolve} onPress={openConflicts} /> : n && n.conflicted > 0 ? (link
         ? <KButton k={k} kind="ghost" label={x.resolveWeb} onPress={() => { void Linking.openURL(link); }} />
         : <AppText color={k.muted}>{x.resolveWebNone}</AppText>) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
@@ -262,8 +265,77 @@ function ChangeForm({ k, t, locale, current, synced }: { k: Kit; t: Dict; locale
 }
 
 type Item = Record<string, unknown>;
+type Reason = { code: string; en: string; fr: string };
+/**
+ * Conflicts list with in-app resolution (offline-sync-core SyncService.resolve). The service keeps every rule: m38:conflict_resolve, an open
+ * conflict, the conflict's version, a configured reason (OTHER needs a 5-character note), a resolver other than the author, and for
+ * ACCEPT_LOCAL the current head version, an unchanged ownership epoch and an unfrozen record. The phone only sends what the person chose.
+ */
+function Conflicts({ k, t, x, locale }: { k: Kit; t: Dict; x: Extra; locale: Locale }) {
+  const canResolve = useCan(P.offlineConflictResolve);
+  const [reasons, setReasons] = useState<Reason[] | null>(null);
+  const [gen, setGen] = useState(0);
+  useEffect(() => {
+    const api = offline.offlineApi();
+    if (!api || !canResolve) return;
+    let live = true;
+    void apiCall<{ settings?: { key: string; value: unknown }[] }>(api, 'GET', '/facility-settings').then((r) => {
+      if (!live || !r.ok) return;
+      const v = r.value?.settings?.find((s) => s.key === 'conflict_reasons')?.value;
+      setReasons(Array.isArray(v) ? (v as Reason[]).filter((c) => typeof c?.code === 'string') : []);
+    });
+    return () => { live = false; };
+  }, [canResolve]);
+  return <ServerList key={gen} k={k} t={t} locale={locale} path="/conflicts" readOnly={!canResolve} render={(r, i) => (
+    <ConflictCard key={String(r.id ?? i)} k={k} t={t} x={x} locale={locale} r={r} reasons={canResolve ? reasons : null} done={() => setGen((g) => g + 1)} />
+  )} />;
+}
+
+function ConflictCard({ k, t, x, locale, r, reasons, done }: { k: Kit; t: Dict; x: Extra; locale: Locale; r: Item; reasons: Reason[] | null; done: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState<'ACCEPT_LOCAL' | 'KEEP_AUTHORITATIVE'>('KEEP_AUTHORITATIVE');
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const [sending, setSending] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; alert: boolean } | null>(null);
+  const pending = useRef<{ sig: string; id: string } | null>(null);
+  const fields = Array.isArray(r.differingFields) ? (r.differingFields as unknown[]).join(', ') : str(r.differingFields);
+  const noteOk = reason !== 'OTHER' || note.trim().length >= 5;
+  const submit = async () => {
+    const api = offline.offlineApi();
+    if (!api || !reason || !noteOk || sending) return;
+    const body = { expectedVersion: Number(r.version), resolution: choice, reasonCode: reason, note: note.trim() || null, expectedHeadVersion: Number(r.currentHeadVersion) };
+    const sig = JSON.stringify([r.id, body]);
+    if (pending.current?.sig !== sig) pending.current = { sig, id: newUuid() };
+    setSending(true); setMsg(null);
+    const res = await apiCall(api, 'POST', `/conflicts/${encodeURIComponent(String(r.id))}/resolution`, body, pending.current.id);
+    setSending(false);
+    if (res.ok) { pending.current = null; setMsg({ text: x.resolved, alert: false }); done(); return; }
+    if (res.code === 'stale_version' || res.code === 'head_moved' || res.code === 'epoch_changed') pending.current = null;
+    setMsg({ text: res.status === 403 ? t.noPermission : res.code === 'resolver_must_be_independent' ? x.ownChange : x.notRecorded + ': ' + codeLabel('reason', res.code, locale), alert: true });
+  };
+  return (
+    <KPanel k={k}>
+      <Row k={k} label={t.conflictKind} value={codeWords(str(r.kind))} />
+      <Row k={k} label={t.action} value={codeLabel('operation', str(r.operationType), locale) + ' · ' + codeLabel('record', str(r.recordType), locale)} />
+      <Row k={k} label={t.state_} value={codeWords(str(r.status))} />
+      <Row k={k} label={x.changed} value={fields} />
+      <Row k={k} label={t.version} value={str(r.localBaseVersion)} />
+      <Row k={k} label={x.current} value={str(r.currentHeadVersion)} />
+      {r.status === 'OPEN' && reasons ? (open ? <>
+        <Chips k={k} items={[{ id: 'KEEP_AUTHORITATIVE' as const, label: x.keepServer }, { id: 'ACCEPT_LOCAL' as const, label: x.keepLocal }]} active={choice} onSelect={setChoice} />
+        <AppText variant="secondary" color={k.muted}>{x.reasonPick}</AppText>
+        {reasons.length ? <Chips k={k} items={reasons.map((c) => ({ id: c.code, label: locale === 'fr' ? c.fr : c.en }))} active={reason} onSelect={setReason} /> : <AppText color={k.muted}>{x.noReasons}</AppText>}
+        <KField k={k} label={x.note} value={note} onChangeText={setNote} multiline maxLength={500} />
+        <KButton k={k} label={x.confirmResolve} disabled={!reason || !noteOk || sending} loading={sending} onPress={() => { void submit(); }} />
+        <KButton k={k} kind="ghost" height={44} label={x.cancel} onPress={() => setOpen(false)} />
+      </> : <KButton k={k} kind="ghost" height={44} label={x.resolve} onPress={() => setOpen(true)} />) : null}
+      {msg ? <KMessage k={k} error={msg.alert} text={msg.text} /> : null}
+    </KPanel>
+  );
+}
 const LIST_PAGE = 25;
-function ServerList({ k, t, locale, path, render }: { k: Kit; t: Dict; locale: Locale; path: string; render: (x: Item, i: number) => React.ReactNode }) {
+function ServerList({ k, t, locale, path, render, readOnly = true }: { k: Kit; t: Dict; locale: Locale; path: string; render: (x: Item, i: number) => React.ReactNode; readOnly?: boolean }) {
   const [state, setState] = useState<{ list: Part<Item> | null; note: string | null }>({ list: null, note: null });
   const [reading, setReading] = useState(false);
   const request = useRef(0);
@@ -285,7 +357,7 @@ function ServerList({ k, t, locale, path, render }: { k: Kit; t: Dict; locale: L
   }, [read]);
   const { list } = state;
   return <>
-    <AppText color={k.muted}>{t.readOnly}</AppText>
+    {readOnly ? <AppText color={k.muted}>{t.readOnly}</AppText> : null}
     {state.note ? <KMessage k={k} error text={state.note} /> : null}
     {list && list.items.length === 0 ? <KPanel k={k}><AppText color={k.muted}>{t.listEmpty}</AppText></KPanel> : null}
     {list?.items.map(render)}

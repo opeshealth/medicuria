@@ -67,8 +67,8 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
             <Row k={k} title={`${s.staffId}: ${d.staffId ?? d.staffNumber ?? '—'}`} lines={[`${s.status}: ${d.status}`, `${s.dept}: ${d.departmentCode ?? '—'}`, `${s.position}: ${d.positionTitle ?? '—'}`, `${s.hired}: ${d.hireDate ?? '—'}`]} />
             {d.canManageBadge ? (
               <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
-                <KButton k={k} label={s.issue} onPress={() => void badge('issue')} loading={busy} disabled={busy} height={48} />
-                <KButton k={k} kind="alarm" label={s.revoke} onPress={() => confirmRevoke(nameOf(d))} disabled={busy} height={48} />
+                {d.badgeActive !== true ? <KButton k={k} label={s.issue} onPress={() => void badge('issue')} loading={busy} disabled={busy} height={48} /> : null}
+                {d.badgeActive !== false ? <KButton k={k} kind="alarm" label={s.revoke} onPress={() => confirmRevoke(nameOf(d))} disabled={busy} height={48} /> : null}
               </View>
             ) : <AppText variant="secondary" color={k.muted}>{s.readOnly}</AppText>}
             {msg ? <KMessage k={k} text={msg.text} error={!msg.ok} /> : null}

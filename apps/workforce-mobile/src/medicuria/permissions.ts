@@ -130,23 +130,41 @@ export const P = {
   billingRefundRequest: 'm19:refund_request', // operations-core CashierService.requestRefund (payments/{id}/refunds)
   billingRefundApprove: 'm19:refund_approve', // CashierService.decideRefund (a different person from the requester)
   billingShiftApprove: 'm19:shift_approve', // CashierService.closeShift: counts the drawer and closes it (never the drawer's own cashier)
+  theatreRead: 'm14:read', // operations-core M14Service.listCases/details/listConfig, M14OperativeSummaryService.read
+  theatreReadiness: 'm14:readiness', // M14Service.confirmReadiness
+  theatreChecklist: 'm14:checklist', // M14Service.recordChecklist (sign in / time out / sign out)
+  theatreSign: 'm14:sign', // M14OperativeSummaryService.sign (responsible surgeon, signing-key attestation)
+  theatreEmergencyRecord: 'm14:emergency_record', // M14Service.recordException
+  theatreEmergencyApprove: 'm14:emergency_approve', // M14Service.approveException (never the recorder)
+  apptReschedule: 'm02:book', // scheduling-core SchedulingStore.reschedule (move to another free slot of the same resource)
+  offlineConflictResolve: 'm38:conflict_resolve', // offline-sync-core SyncService.resolve (never the change's author)
+  noteRead: 'note.read', // clinical-core LongitudinalHttpHandler note-index / notes/{id}
+  noteWrite: 'note.write', // NoteActions draft, review, amendment
+  noteSign: 'note.sign', // NoteActions note.sign / note.sign_amendment
+  noteErrorFlag: 'note.error.flag', // NoteActions note.entered_in_error
+  observationRead: 'observation.read', // LongitudinalHttpHandler observations?code=
+  observationWrite: 'observation.write', // ObservationActions capture_correction, add_metadata, request_verification
+  observationVerify: 'observation.verify', // ObservationActions verify_correction (never the author)
+  observationInvalidate: 'observation.invalidate', // ObservationActions invalidate (entered in error)
+  labAmend: 'lab:amend', // clinical-core LabResultService.amend + LabReportService.amend (verified by a second person)
 } as const;
 
-const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord, P.referralRead, P.referralCreate, P.referralAuthorize, P.referralSend, P.referralReview, P.apptRead, P.apptReadPatient, P.apptArrive, P.apptFulfil, P.apptNoShow, P.bloodRead, P.bloodReactionReview, P.allergyRead, P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.medicationRead, P.medicationLifecycle, P.emergencyPatientAccess];
+const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord, P.referralRead, P.referralCreate, P.referralAuthorize, P.referralSend, P.referralReview, P.apptRead, P.apptReadPatient, P.apptArrive, P.apptFulfil, P.apptNoShow, P.bloodRead, P.bloodReactionReview, P.allergyRead, P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.medicationRead, P.medicationLifecycle, P.emergencyPatientAccess, P.theatreRead, P.theatreReadiness, P.theatreChecklist, P.theatreSign, P.theatreEmergencyRecord, P.theatreEmergencyApprove, P.noteRead, P.noteWrite, P.noteSign, P.noteErrorFlag, P.observationRead];
 const IMAGING = [P.imagingRead, P.imagingSchedule, P.imagingAcquire, P.imagingReport, P.imagingVerify, P.imagingPacsLaunch, P.imagingScreeningReview];
-const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease, P.labCriticalAck];
+const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease, P.labCriticalAck, P.labAmend];
 
 /** Fallback grants per app role, used only when the token does not list the person's own grants. */
 export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
   doctor: DOCTOR,
   pediatrician: DOCTOR,
   obstetrician: DOCTOR,
-  nurse: [P.triageQueue, P.triageRead, P.triageIntake, P.triageAssess, P.triageSign, P.triageHandover, P.emergencyIntake, P.patientSearch, P.casualtyRecord, P.allergyRead, P.allergyRecord, P.allergyAssess, P.emergencyPatientAccess],
+  nurse: [P.triageQueue, P.triageRead, P.triageIntake, P.triageAssess, P.triageSign, P.triageHandover, P.emergencyIntake, P.patientSearch, P.casualtyRecord, P.allergyRead, P.allergyRecord, P.allergyAssess, P.emergencyPatientAccess, P.noteRead, P.noteWrite, P.noteSign, P.observationRead, P.observationWrite, P.observationVerify, P.observationInvalidate],
   ward_nurse: [
     P.bedRead, P.triageRead, P.medicationRead, P.medicationCheck, P.medicationAdminister, P.medicationOutcome, P.medicationWitness, P.allergyRead,
     P.nursingTaskRead, P.nursingTaskPerform, P.nursingPlanRead, P.handoverRead, P.handoverSubmit, P.handoverAcknowledge, P.casualtyRecord,
     P.bloodRead, P.bloodBedsideVerify, P.bloodAdminister, P.bloodMonitor,
     P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.bedAssign, P.emergencyPatientAccess,
+    P.noteRead, P.noteWrite, P.noteSign, P.observationRead, P.observationWrite, P.observationVerify, P.observationInvalidate,
   ],
   lab: LAB,
   // Both sign in as jobradiologist; the service still refuses self-verification and self-review.
