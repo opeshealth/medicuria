@@ -9,8 +9,19 @@ import {PrintPreview} from "./PrintPreview";
 import type {PrintedDoc} from "./PrintPreview";
 import {Badge,Empty,FailureView,Field,Loading,Money,styles,useBilling,useLoad,When} from "./ui";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Row = Record<string, any>;
+/** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
+type Row={
+  [key:string]:unknown;
+  account:string;accountCode:string;accountName:string;accountType:string;code:string;currency:string;entryId:string;entryNumber:string;
+  journalCode:string;journalId:string;kind:string;label:string;name:string;normalSide:string;postedAt:string;reference:string;
+  sourceType:string;status:string;syscohadaClass:string;
+  amountMinor:number;bankMinor:number;cashOnHandMinor:number;closeC:number;closeCreditMinor:number;closeD:number;closeDebitMinor:number;creditMinor:number;
+  debitMinor:number;mobileMoneyMinor:number;netIncomeMinor:number;openC:number;openCreditMinor:number;openD:number;openDebitMinor:number;perC:number;
+  perD:number;periodCreditMinor:number;periodDebitMinor:number;totalActifMinor:number;totalExpenseMinor:number;totalPassifMinor:number;totalRevenueMinor:number;tvaCollectedMinor:number;
+  tvaDeductibleMinor:number;tvaNetPayableMinor:number;
+  balanceSheet:Row;incomeStatement:Row;treasury:Row;vatSummary:Row;
+  assets:Row[];expenses:Row[];liabilitiesAndEquity:Row[];lines:Row[];revenues:Row[];
+};
 type SubView = "statements" | "trial" | "journals" | "coa";
 
 const L = {
@@ -188,7 +199,7 @@ function fromServiceTrialRow(r: Row): Row {
     openDebitMinor: 0, openCreditMinor: 0,
     periodDebitMinor: Number(r.debitMinor ?? 0), periodCreditMinor: Number(r.creditMinor ?? 0),
     closeDebitMinor: Number(r.debitMinor ?? 0), closeCreditMinor: Number(r.creditMinor ?? 0),
-  };
+  } as Row;
 }
 /** One journal written by a billing step (charge, payment, refund, payer allocation) in the shape the journal cards show. */
 function fromServiceJournal(j: Row): Row {
@@ -200,7 +211,7 @@ function fromServiceJournal(j: Row): Row {
     journalCode: j.journalCode ?? j.kind, reference: j.reference ?? j.sourceType ?? "", label: j.label ?? j.kind ?? "",
     postedAt: j.postedAt, currency: j.currency,
     lines: lines.map((l) => ({accountCode: l.accountCode ?? l.account, label: l.label ?? "", debitMinor: Number(l.debitMinor ?? 0), creditMinor: Number(l.creditMinor ?? 0)})),
-  };
+  } as Row;
 }
 
 type DraftLine = {accountCode: string; label: string; debit: string; credit: string};
@@ -354,10 +365,10 @@ export function LedgerScreen() {
   };
 
   const st = statements.data;
-  const treasury = st?.treasury ?? {};
-  const is = st?.incomeStatement ?? {};
-  const bs = st?.balanceSheet ?? {};
-  const vat = st?.vatSummary ?? {};
+  const treasury = st?.treasury ?? ({} as Row);
+  const is = st?.incomeStatement ?? ({} as Row);
+  const bs = st?.balanceSheet ?? ({} as Row);
+  const vat = st?.vatSummary ?? ({} as Row);
   const bsBalanced = Number(bs.totalActifMinor ?? 0) === Number(bs.totalPassifMinor ?? 0);
   // The hospital's approved currencies only (Setup); none are assumed.
   const availCurrencies = Object.keys(digits);

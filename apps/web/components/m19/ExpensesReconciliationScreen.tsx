@@ -10,8 +10,16 @@ import {PrintPreview} from "./PrintPreview";
 import type {PrintedDoc} from "./PrintPreview";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,When} from "./ui";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Row = Record<string, any>;
+/** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
+type Row={
+  [key:string]:unknown;
+  accountCode:string;accountName:string;billNumber:string;bucket:string;categoryCode:string;code:string;currency:string;description:string;
+  entryId:string;entryNumber:string;expenseId:string;invoiceId:string;invoiceNumber:string;label:string;name:string;paidTenderCode:string;
+  patientName:string;periodLabel:string;reconciliationId:string;status:string;vendorName:string;
+  bookBalanceMinor:number;d0_30:number;d31_60:number;d61_90:number;d90p:number;differenceMinor:number;insurerDueMinor:number;netMinor:number;
+  patientDueMinor:number;statementEndingMinor:number;total:number;totalMinor:number;
+  insurerSummary:Row;patientSummary:Row;payableSummary:Row;
+};
 type SubView = "aging" | "expenses" | "reconciliation";
 
 const L = {
@@ -283,9 +291,9 @@ export function ExpensesReconciliationScreen() {
     setPrintedDoc(r.data);
   };
 
-  const patSum = aging.data?.patientSummary ?? {};
-  const insSum = aging.data?.insurerSummary ?? {};
-  const apSum = aging.data?.payableSummary ?? {};
+  const patSum = aging.data?.patientSummary ?? ({} as Row);
+  const insSum = aging.data?.insurerSummary ?? ({} as Row);
+  const apSum = aging.data?.payableSummary ?? ({} as Row);
 
   return (
     <div className={styles.stack}>

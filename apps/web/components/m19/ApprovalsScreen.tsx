@@ -8,8 +8,12 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {Confirm,Empty,FailureView,Field,Loading,Money,styles,useBilling,useBillingFlow,useLoad,When} from "./ui";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Row = Record<string, any>;
+/** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
+type Row={
+  [key:string]:unknown;
+  chargeCode:string;chargeId:string;currency:string;description:string;discountRequestBasis:string;patientRef:string;
+  amountMinor:number;discountRequestedMinor:number;expectedCashMinor:number;quantity:number;totalMinor:number;
+};
 const CONFIG_KINDS = ["currencies","ledger-accounts","system-accounts","tax-rates","charge-codes","tariff-prices","tender-types","clearance-policies","service-tariffs"] as const;
 const none = Promise.resolve({ok: true as const, status: 200, data: [] as Row[]});
 

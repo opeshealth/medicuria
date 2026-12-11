@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
-from verify_module_acceptance import validate_item
+from verify_module_acceptance import validate_item, coverage_errors
 
 def read(p):
     return json.loads((ROOT/p).read_text(encoding="utf-8"))
@@ -27,8 +27,11 @@ def build():
         mid,stem=module["id"],module["fileStem"]
         m=read(f"registers/acceptance/modules/{stem}.json")
         s=score(m["requirements"],mid,errors)
-        rows.append({"id":mid,"verifiedRequirements":s["verified"],"trackedRequirements":s["tracked"],"verifiedPercent":s["verifiedPercent"],"coverageComplete":m["coverageComplete"],"engineeringAccepted":m["engineeringAccepted"],"productionAuthorized":m["productionAuthorized"]})
-    if errors:raise ValueError("\n".join(errors))
+        # Same coverage rule as the validator: only the JSON value true counts, and only with a review record.
+        errors.extend(coverage_errors(m,mid))
+        rows.append({"id":mid,"verifiedRequirements":s["verified"],"trackedRequirements":s["tracked"],"verifiedPercent":s["verifiedPercent"],"coverageComplete":m.get("coverageComplete") is True,"engineeringAccepted":m["engineeringAccepted"],"productionAuthorized":m["productionAuthorized"]})
+    # Module errors are raised below, after the platform and shared-screen requirements have been scored too,
+    # so one run reports every error.
     status["modules"]=rows
     status["fullyEngineeringAccepted"]=sum(int(m["engineeringAccepted"]) for m in rows)
     status["clinicallyProductionAuthorized"]=sum(int(m["productionAuthorized"]) for m in rows)

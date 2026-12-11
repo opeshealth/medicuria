@@ -5,8 +5,23 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {call} from "../../lib/m19/client";
 import {styles,useBilling,useBillingFlow} from "./ui";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type VerifyResult = Record<string, any>;
+/** The verification answer: the service's own field names (documentId, generatedAt, verificationCode, contentDigest) and the names this panel shows. */
+type VerifyResult = {
+  status?: string;
+  found?: boolean;
+  documentId?: string;
+  docNumber?: string;
+  docCode?: string;
+  generatedAt?: string;
+  issuedAt?: string;
+  copyNo?: number;
+  duplicate?: boolean;
+  verificationCode?: string;
+  signature?: string;
+  contentDigest?: string;
+  sha256?: string;
+  recent?: VerifyResult[];
+};
 
 const L = {
   en: {

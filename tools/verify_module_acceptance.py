@@ -96,7 +96,7 @@ def coverage_errors(d, module):
     problems = coverage_review_problems(review, d.get("owner")) if review is not None else []
     for problem in problems:
         errors.append(f"{module}: {problem}")
-    if complete and (review is None or problems or d.get("missingFullSpecExtraction")):
+    if complete is True and (review is None or problems or d.get("missingFullSpecExtraction")):
         errors.append(f"{module}: coverageComplete without full specification review")
     return errors
 

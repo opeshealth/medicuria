@@ -124,7 +124,8 @@ test("the four canonical routes and the guarded proxy exist", () => {
   const page = `app/workforce/nutrition/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
   assert.ok(read(page).includes(`redirect(screenPath("${id}"))`), `${page} must redirect to the canonical route`);
-  assert.ok(canonical.includes(`import {${comp}}`), `canonical page imports ${comp}`);
+  // Static import, or the lazy (next/dynamic) import of the same named export from the same module.
+  assert.ok(canonical.includes(`import {${comp}}`) || canonical.includes(`const ${comp}=nextDynamic(()=>import("../../../../components/nutrition/${comp}").then(m=>m.${comp}));`), `canonical page imports ${comp}`);
   assert.ok(canonical.includes(`"${id}":${comp}`), `${id} must map to ${comp}`);
   assert.ok(existsSync(join(web, `components/nutrition/${comp}.tsx`)));
  }

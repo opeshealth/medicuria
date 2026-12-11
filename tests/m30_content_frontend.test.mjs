@@ -127,7 +127,8 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
   // legacy URL only redirects; the canonical workstation route mounts the component
   assert.ok(read(page).includes(`redirect(screenPath("${sid}"))`), page);
   assert.match(canonical, new RegExp(`"${sid}":${comp}`));
-  assert.ok(canonical.includes(`import {${comp}}`));
+  // Static import, or the lazy (next/dynamic) import of the same named export from the same module.
+  assert.ok(canonical.includes(`import {${comp}}`) || canonical.includes(`const ${comp}=nextDynamic(()=>import("../../../../components/content/${comp}").then(m=>m.${comp}));`));
   assert.ok(existsSync(join(web, `components/content/${comp}.tsx`)));
  }
  assert.ok(existsSync(join(web, "app/workforce/content/page.tsx")));

@@ -138,12 +138,18 @@ export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void
 export function useLoad<T>(fetcher:(s:AbortSignal)=>Promise<Result<T>>,deps:unknown[]){
  const [state,setState]=useState<{loading:boolean;data?:T;failure?:Failure}>({loading:true});
  const [tick,setTick]=useState(0);
+ // The caller's list of reasons to read again is compared value by value; a change counts as one more reason, like a manual reload.
+ const [seen,setSeen]=useState(deps);
+ const [change,setChange]=useState(0);
+ if(seen.length!==deps.length||seen.some((d,i)=>!Object.is(d,deps[i]))){setSeen(deps);setChange(x=>x+1);}
+ // The newest fetcher is the one that runs; it is not itself a reason to read again.
+ const latest=useRef(fetcher);
+ useEffect(()=>{latest.current=fetcher;});
  useEffect(()=>{
   const ctl=new AbortController();setState(s=>({...s,loading:true}));
-  fetcher(ctl.signal).then(r=>{if(ctl.signal.aborted)return;setState(r.ok?{loading:false,data:r.data}:{loading:false,failure:r});});
+  latest.current(ctl.signal).then(r=>{if(ctl.signal.aborted)return;setState(r.ok?{loading:false,data:r.data}:{loading:false,failure:r});});
   return()=>ctl.abort();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[...deps,tick]);
+ },[change,tick]);
  return {...state,reload:()=>setTick(x=>x+1)};
 }
 export function Loading(){const {t}=useBilling();return <StateMessage kind="loading" message={t("state.loading")}/>;}
