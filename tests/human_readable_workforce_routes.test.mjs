@@ -64,7 +64,7 @@ test("real Next configuration rewrites every named address to its retained rende
  for(const [area,path] of Object.entries(roleHomes))assert.deepEqual(rewrites.filter(x=>x.source===path),[{source:path,destination:"/workforce?area="+area}]);
  // A redirect lands on a screen, or on a health-programme area page that exists in the app (an abbreviated programme address redirects to its words).
  const programmePage=d=>{const m=/^\/workforce\/programmes\/([a-z0-9-]+)(\/:page)?$/.exec(d);return Boolean(m)&&existsSync(resolve("apps/web/app/workforce/programmes",m[1],m[2]?"[page]/page.tsx":"page.tsx"));};
- const redirects=await config.redirects();for(const rule of redirects){assert.ok(screens.some(s=>s.route===rule.destination)||programmePage(rule.destination),rule.destination);assert.ok(!redirects.some(x=>x.source===rule.destination));}
+ assert.equal(config.redirects,undefined,"old addresses are redirected by the proxy alone");const redirects=[];for(const rule of redirects){assert.ok(screens.some(s=>s.route===rule.destination)||programmePage(rule.destination),rule.destination);assert.ok(!redirects.some(x=>x.source===rule.destination));}
 });
 test("static specification labels become names without touching clinical values",()=>{
  assert.equal(specificationLabel("M05-S01","fr"),screenLabel("M05-S01","fr"));

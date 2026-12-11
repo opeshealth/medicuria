@@ -68,7 +68,7 @@ for file in ['package.json','apps/web/package.json','apps/staff-mobile/package.j
 
 **Next candidate:** P07-B0105, check fresh GitHub/main/PR stack and other-chat reservations first. Parallel P06 starts B0392 if still unreserved.
 ''')
-(R/'MEDICURIA_STATUS_v0.63.0.md').write_text('''# MEDICURIA v0.63.0 — 11 verified P07 event-delivery integration batches
+(R/'docs'/'status'/'MEDICURIA_STATUS_v0.63.0.md').write_text('''# MEDICURIA v0.63.0 — 11 verified P07 event-delivery integration batches
 
 **Base:** v0.62.0 stacked draft PR #5; next new branch should stack on that source, not replace `main`.
 

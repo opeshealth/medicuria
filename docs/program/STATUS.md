@@ -35,4 +35,4 @@ python tools/verify_acceptance_crosswalk.py
 python tools/refresh_acceptance_status.py --check
 ```
 
-For the original batch report previously shown on this page, see the [v0.56 engineering checkpoint](../../MEDICURIA_STATUS_v0.56.0.md).
+For the original batch report previously shown on this page, see the [v0.56 engineering checkpoint](../status/MEDICURIA_STATUS_v0.56.0.md).

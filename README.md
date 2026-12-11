@@ -30,6 +30,6 @@ For a walkthrough, start with the [deployment guide](deploy/README.md). For the 
 | [deploy/](deploy/README.md) | Separate production and synthetic deployment procedures |
 | [tests/](tests/) and [tools/](tools/) | Verification suites and existing engineering tools |
 | [evidence/](evidence/) | Recorded engineering evidence |
-| [preview/](preview/), [demo data/](demo%20data/) and [wiring guide/](wiring%20guide/) | Referenced browser specimens, synthetic datasets and wiring checks |
+| [preview/](preview/), [demo-data/](demo-data/) and [wiring-guide/](wiring-guide/) | Referenced browser specimens, synthetic datasets and wiring checks |
 
 The [archived repository notes](docs/archive/REPOSITORY_CHECKPOINTS_v0.25-v0.62.md) preserve the earlier v0.25–v0.62 checkpoints.

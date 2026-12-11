@@ -1,7 +1,7 @@
 name: M35 integration governance Java25/27 PostgreSQL18.6
 on:
   push:
-    branches: [main, work/chatgpt-m35-integration-management-2026-11-07]
+    branches: [main]
   pull_request:
     paths:
       - 'services/integration-management-core/**'

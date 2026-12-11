@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - work/claude-m39-cell-lifecycle-2026-11-07
     paths:
       - 'services/cell-lifecycle-core/**'
       - 'contracts/openapi/medicuria-m39-fleet-v1.yaml'

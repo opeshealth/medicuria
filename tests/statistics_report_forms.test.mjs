@@ -414,7 +414,7 @@ test("the new words exist in English and French with the same keys and placehold
 });
 
 test("the report forms screen has a readable address, asks before activating and refuses plainly without the permission",()=>{
- const page=read("app/workforce/statistics/report-forms/page.tsx");
+ const page=read("app/workforce/clinical/[screenId]/page.tsx");
  assert.match(page,/import \{StatTemplates\} from "\.\.\/\.\.\/\.\.\/\.\.\/components\/statistics\/StatTemplates";/);
  const screen=read("components/statistics/StatTemplates.tsx");
  assert.match(screen,/^"use client";/);

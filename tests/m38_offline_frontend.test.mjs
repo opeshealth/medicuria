@@ -1,3 +1,4 @@
+import {canonicalRedirect as canonicalRedirect, screenPath as screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // M38 frontend verification: dictionaries, proxy allow-list, client behaviour, safety rules and static UX rules.
 // Run: node --test tests/m38_offline_frontend.test.mjs   (Node 22.18+ strips TypeScript types natively)
 import test from "node:test";
@@ -99,9 +100,9 @@ test("the five canonical routes, hub and guarded proxy exist", async () => {
  // /workforce/clinical/M38-S0n; that page renders the same offline component.
  const clinical = read("app/workforce/clinical/[screenId]/page.tsx");
  for (const [dir, comp, id] of [["status", "StatusBoard", "M38-S01"], ["queue", "Queue", "M38-S02"], ["conflicts", "Conflicts", "M38-S03"], ["transfers", "Transfers", "M38-S04"], ["history", "History", "M38-S05"]]) {
-  const page = `app/workforce/offline/${dir}/page.tsx`;
-  assert.ok(existsSync(join(web, page)), page);
-  assert.match(read(page), new RegExp(`redirect\\(screenPath\\("${id}"\\)\\)`), page);
+  // The old address has no page file of its own: the proxy redirects it to the registered address.
+  assert.ok(!existsSync(join(web, `app/workforce/offline/${dir}/page.tsx`)), dir);
+  assert.equal(canonicalRedirect(`/workforce/offline/${dir}`, ""), screenPath(id), dir);
   assert.match(clinical, new RegExp(`import ${comp} from "\\.\\./\\.\\./\\.\\./\\.\\./components/offline/${comp}"`));
   assert.match(clinical, new RegExp(`"${id}":${comp},`));
   assert.ok(existsSync(join(web, `components/offline/${comp}.tsx`)));

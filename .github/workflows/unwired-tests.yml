@@ -44,7 +44,7 @@ jobs:
             tests/dark_theme_preview_gate.test.mjs \
             tests/ui_prototype_catalog_gate.test.mjs \
             tests/web_security_headers.test.mjs \
-            tests/web_small_defects_d50.test.mjs \
+            tests/web_small_defects_d50.test.mjs tests/legacy_coded_redirect_matrix.test.mjs tests/no_shadowed_route_pages.test.mjs tests/web_frontend_defects_batch3.test.mjs \
             tests/clinical_cell_session.test.mjs \
             tests/demo_login.test.mjs \
             tests/m29_facility_settings.test.mjs tests/no_internal_codes_in_ui.test.mjs \
@@ -185,6 +185,7 @@ jobs:
             test_m05_practitioner_registry_contract.py \
             test_m12_printable_id_map.py \
             test_merge_ledger.py \
+            test_production_chart_release_wiring.py test_sql_policy_audit.py \
             test_shell_sources.py \
             test_sql_new_migrations.py \
             test_triage_correlated_migration_gate.py \

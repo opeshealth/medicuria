@@ -10,6 +10,8 @@ on:
       - 'services/privacy-core/db/**'
       - 'services/insurance-core/Dockerfile'
       - 'services/specialty-core/Dockerfile'
+      - 'package.json'
+      - 'tests/test_production_chart_release_wiring.py'
       - '.github/workflows/production-deployment-chart.yml'
   pull_request:
     paths:
@@ -20,6 +22,8 @@ on:
       - 'services/privacy-core/db/**'
       - 'services/insurance-core/Dockerfile'
       - 'services/specialty-core/Dockerfile'
+      - 'package.json'
+      - 'tests/test_production_chart_release_wiring.py'
       - '.github/workflows/production-deployment-chart.yml'
 permissions:
   contents: read
@@ -72,6 +76,8 @@ jobs:
         run: |
           pip install --quiet pyyaml==6.0.2
           python3 deploy/production/tests/check_chart.py out.yaml
+      - name: Product version, web health probe and M37 provider wiring
+        run: MEDICURIA_HELM="$PWD/linux-amd64/helm" python3 tests/test_production_chart_release_wiring.py
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

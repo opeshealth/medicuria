@@ -1,4 +1,4 @@
-import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
+import {screenPath,canonicalRedirect} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // Audit 2026-12-02: 28 module screen aliases must lead to the one canonical workstation address.
 // Runs the real next.config.ts and the real alias pages with only their Next.js navigation calls replaced. Not browser or clinical evidence.
 import test from "node:test";
@@ -16,9 +16,10 @@ const aliases=Object.entries(families).flatMap(([module,[directory,count]])=>Arr
  return {id,module,directory,legacy:"/workforce/"+directory+"/"+id,canonical:screenPath(id)};
 }));
 const code=path=>stripTypeScriptTypes(read(path)).replace(/^import type .*$/gm,"");
+// One redirect mechanism: the proxy (canonicalRedirect). The build configuration carries no redirect list of its own.
 async function configuredRedirects(){
- const body=code("apps/web/next.config.ts").replace(/^import .*$/gm,"").replace("export default nextConfig","return nextConfig");
- return new Function("readFileSync","join","__dirname",body)(readFileSync,join,resolve("apps/web")).redirects();
+ assert.doesNotMatch(code("apps/web/next.config.ts"),/redirects:/);
+ return screens.flatMap(s=>s.legacyRoute&&!s.legacyRoute.includes("?")?[{source:s.legacyRoute,destination:canonicalRedirect(s.legacyRoute,""),permanent:false}]:[]);
 }
 async function visitPage(path,screen){
  const lists={SCREEN_IDS:aliases.filter(a=>a.module==="M15").map(a=>a.id),M33_SCREEN_IDS:aliases.filter(a=>a.module==="M33").map(a=>a.id),
@@ -78,7 +79,7 @@ test("the runtime navigation map and wiring manifests use the canonical address"
  for(const {id,module,legacy,canonical} of aliases){
   const row=map.find(r=>r.screenId===id);
   assert.deepEqual([row.href,row.pathname,row.legacyHref,row.status],[canonical,canonical,legacy,"NOT_VERIFIED"],id);
-  assert.equal(JSON.parse(read("wiring guide/manifests/"+stems.get(module)+".json")).screens.find(s=>s.id===id).route,canonical,id);
+  assert.equal(JSON.parse(read("wiring-guide/manifests/"+stems.get(module)+".json")).screens.find(s=>s.id===id).route,canonical,id);
  }
 });
 

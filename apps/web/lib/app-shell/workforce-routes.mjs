@@ -10,9 +10,24 @@ export const roleHomes=Object.freeze({...Object.fromEntries(modules.map(m=>[m.id
 const byHome=new Map(Object.entries(roleHomes).map(([id,path])=>[path,id]));
 // All role-home paths are distinct; the legacy management choice remains a separate home.
 
-// Billing settings are the registered screen M19-S08 (Prices and billing setup); the first address still opens them.
-const billingSettingsPath=byId.get("M19-S08")?.route??"/workforce/billing/settings";
+// Old addresses that chose a screen with "?screen=": read from the catalogue, so renumbering a screen there is enough.
+const BILLING_OLD="/workforce/revenue/billing",PORTAL_OLD="/portal/patient";
+const selectors=new Map();
+for(const s of screens){
+ if(!s.legacyRoute?.includes("?"))continue;
+ const u=new URL(s.legacyRoute,"https://medicuria.invalid"),value=u.searchParams.get("screen");
+ if(!value)continue;
+ if(!selectors.has(u.pathname))selectors.set(u.pathname,new Map());
+ selectors.get(u.pathname).set(value,s.id);
+}
+const selected=(path,value)=>selectors.get(path)?.get(value??"")??null;
+// A billing or portal tab is a screen whose old selector is its own identifier; the billing set-up page had a word instead.
+const tabIds=path=>[...(selectors.get(path)??[])].filter(([value,id])=>value===id).map(([,id])=>id);
+const billingIds=tabIds(BILLING_OLD),portalIds=tabIds(PORTAL_OLD);
+const billingSetupId=[...(selectors.get(BILLING_OLD)??[])].find(([value,id])=>value!==id)?.[1]??null;
+const tabOf=id=>id.slice(id.indexOf("-")+1);
 const oldBillingSettingsPath="/workforce/billing/settings";
+const billingSettingsPath=(billingSetupId&&byId.get(billingSetupId)?.route)||oldBillingSettingsPath;
 export function screenPath(id){const found=byId.get(id);if(!found)throw new Error("Unknown workstation identifier");return found.route;}
 export function screenLabel(id,lang="en"){return byId.get(id)?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
 export function moduleLabel(id,lang="en"){return (id==="SHARED"?catalog.shared:modules.find(m=>m.id===id))?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
@@ -29,19 +44,21 @@ export function roleHintArea(value,person){
 export function moduleAnchor(id){return id==="SHARED"?"shared-workspace":homePath(id).replace(/^\/workforce\//,"");}
 function pathScreenId(path){return byPath.get(path)?.id??null;}
 // Compatibility for the existing alias pages, not permission grants or new screens.
-const codedModuleAliases=new Map([["scheduling","M02"],["referrals","M16"],["privacy","M32"],["audit","M34"],["integrations","M35"]]);
+// Two staff areas were renamed; a coded bookmark under the old name still belongs to the same area.
+const oldAreaNames={scheduling:"appointments","access-admin":"access"};
 const operationsModules=new Set(["M21","M22","M23","M25","M29","M31","M37"]);
 function legacyScreenId(path){
  const direct=path.match(/^\/(?:workforce\/)?((?:M\d{2}(?:-P\d{2})?|G)-S\d{2})$/);
  if(direct&&byId.has(direct[1]))return direct[1];
  if(path.startsWith("/workforce/clinical/")){const id=path.slice("/workforce/clinical/".length);return byId.has(id)?id:null;}
  const registered=legacyPaths.get(path);if(registered)return registered;
- const alias=path.match(/^\/workforce\/([a-z-]+)\/(M\d{2}-S\d{2})$/);
- if(alias&&codedModuleAliases.get(alias[1])===alias[2].split("-")[0]&&byId.has(alias[2]))return alias[2];
- const operations=path.match(/^\/workforce\/operations\/(M\d{2})(?:\/(M\d{2}-S\d{2}))?$/);
+ // Any staff area followed by a registered code: the area pages once listed their own codes; the catalogue is the list now.
+ const alias=path.match(/^\/workforce\/([a-z]+(?:-[a-z]+)*)\/((?:M\d{2}(?:-P\d{2})?|G)-S\d{2})$/);
+ if(alias&&byId.get(alias[2])?.route.split("/")[2]===(oldAreaNames[alias[1]]??alias[1]))return alias[2];
+ const operations=path.match(/^\/workforce\/operations\/(M\d{2})(?:\/(M\d{2}(?:-P\d{2})?-S\d{2}))?$/);
  if(operations){
   const [,area,id]=operations;
-  if(id&&(operationsModules.has(area)||area==="M27")&&id.startsWith(area+"-")&&byId.has(id))return id;
+  if(id&&id.startsWith(area+"-")&&byId.has(id))return id;
   if(!id&&operationsModules.has(area))return modules.find(m=>m.id===area)?.screens[0]?.id??null;
  }
  return null;
@@ -53,23 +70,24 @@ export function screenIdForHref(href){
  if(direct)return direct;
  const selectors=u.searchParams.getAll("screen");if(selectors.length>1)return null;
  const selector=selectors[0]??null;
- if(u.pathname==="/workforce/revenue/billing"){const id=selector??(/^#S0[1-7]$/.test(u.hash)?"M19-"+u.hash.slice(1):"M19-S01");return /^M19-S0[1-7]$/.test(id)&&byId.has(id)?id:null;}
- if(u.pathname==="/portal/patient"){const id=selector??"M18-S01";return /^M18-S(?:01|02|03|04|05|06|08|09)$/.test(id)&&byId.has(id)?id:null;}
+ if(u.pathname===BILLING_OLD){const id=selector??billingIds.find(x=>"#"+tabOf(x)===u.hash)??billingIds[0];return billingIds.includes(id)?id:null;}
+ if(u.pathname===PORTAL_OLD){const id=selector??portalIds[0];return portalIds.includes(id)?id:null;}
  return null;
 }
 export function billingTabPath(tab){
  if(tab==="setup")return billingSettingsPath;
- if(tab==="folios"||tab==="ledger"||tab==="expenses"||tab==="verify")return screenPath("M19-S01")+"?tab="+tab;
- return screenPath("M19-"+tab);
+ if(tab==="folios"||tab==="ledger"||tab==="expenses"||tab==="verify")return screenPath(billingIds[0])+"?tab="+tab;
+ const id=billingIds.find(x=>tabOf(x)===tab);if(!id)throw new Error("Unknown workstation identifier");
+ return screenPath(id);
 }
 export function billingTabForHref(href){
  const u=new URL(href||"/",ORIGIN);
  const qTab=u.searchParams.get("tab");
- if((qTab==="folios"||qTab==="ledger"||qTab==="expenses"||qTab==="verify")&&(u.pathname.startsWith("/workforce/billing")||u.pathname==="/workforce/revenue/billing"))return qTab;
- if(u.pathname===billingSettingsPath||u.pathname===oldBillingSettingsPath||u.pathname==="/workforce/revenue/billing"&&(u.searchParams.get("screen")==="M19-setup"||u.hash==="#setup"))return "setup";
- const id=screenIdForHref(href);return id==="M19-S08"?"setup":id?.startsWith("M19-")?id.slice(4):null;
+ if((qTab==="folios"||qTab==="ledger"||qTab==="expenses"||qTab==="verify")&&(u.pathname.startsWith("/workforce/billing")||u.pathname===BILLING_OLD))return qTab;
+ if(u.pathname===billingSettingsPath||u.pathname===oldBillingSettingsPath||u.pathname===BILLING_OLD&&(selected(BILLING_OLD,u.searchParams.get("screen"))===billingSetupId&&u.searchParams.has("screen")||u.hash==="#setup"))return "setup";
+ const id=screenIdForHref(href);return id&&id===billingSetupId?"setup":id&&billingIds.includes(id)?tabOf(id):null;
 }
-export function patientTabForHref(href){const id=screenIdForHref(href);return id&&/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(id)?id.slice(4):null;}
+export function patientTabForHref(href){const id=screenIdForHref(href);return id&&portalIds.includes(id)?tabOf(id):null;}
 // Health-programme areas were once addressed by an abbreviation. A saved link is an input only: it redirects to the words.
 export const programmeAreaPaths=Object.freeze({fin:"health-financing",mal:"malaria",sur:"surveillance",uhc:"universal-health-coverage"});
 /** A redirect result is a local, registered route only. Never uses a URL parameter as authority. */
@@ -90,12 +108,11 @@ export function canonicalRedirect(pathname,search){
  if(staffOffice){const words="/workforce/human-resources"+staffOffice[1];if(byPath.has(words)||byHome.has(words))return local(words,["area","screen"]);}
  const legacy=legacyScreenId(pathname);
  if(legacy)return local(screenPath(legacy),["area","screen"]);
- if(pathname==="/workforce/revenue/billing"&&params.has("screen")&&params.getAll("screen").length===1){
-  const value=params.get("screen");if(value==="M19-setup")return local(billingSettingsPath,["area","screen"]);
-  if(/^M19-S0[1-7]$/.test(value??"")&&byId.has(value))return local(screenPath(value),["area","screen"]);
- }
- if(pathname==="/portal/patient"&&params.has("screen")&&params.getAll("screen").length===1){
-  const value=params.get("screen");if(/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(value??"")&&byId.has(value))return local(screenPath(value),["area","screen"]);
+ // The first billing set-up address is an old address like any other: one redirect, then the registered page.
+ if(pathname===oldBillingSettingsPath&&billingSettingsPath!==oldBillingSettingsPath)return local(billingSettingsPath,["area","screen"]);
+ if(selectors.has(pathname)&&params.getAll("screen").length===1){
+  const id=selected(pathname,params.get("screen"));
+  if(id)return local(screenPath(id),["area","screen"]);
  }
  return null;
 }

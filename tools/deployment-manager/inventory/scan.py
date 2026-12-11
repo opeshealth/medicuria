@@ -21,7 +21,7 @@ from pathlib import Path
 SCHEMA = "medicuria.sedm.inventory.v1"
 SCANNER_VERSION = "1.1.0"
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
-SKIP_PARTS = {"node_modules", "target", ".next", ".git", "evidence", "demo data"}
+SKIP_PARTS = {"node_modules", "target", ".next", ".git", "evidence", "demo-data"}
 TEXT_SUFFIXES = {".go", ".java", ".yml", ".yaml", ".json", ".xml", ".sql", ".sh", ".mjs", ".ts", ".tsx", ".js", ".md", ".tpl"}
 ENV_PATTERN = re.compile(r"\b(?:MEDICURIA_[A-Z][A-Z0-9_]*|PGHOST|PGPORT|PGDATABASE|PGUSER|PGPASSWORD|JAVA_OPTS|NODE_ENV)\b")
 SECRET_PATTERN = re.compile(r"PASSWORD|SECRET|TOKEN|CREDENTIAL|PRIVATE_KEY|COOKIE_KEY|WRAP_KEY|ROUTING_KEY|AUDIT_PEPPER")

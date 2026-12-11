@@ -1,6 +1,7 @@
 "use client";
 import {useMemo} from "react";
 import qrcode from "qrcode-generator";
+import {formReference} from "../../lib/app-shell/workforce-routes.mjs";
 
 type Locale = "en" | "fr";
 
@@ -71,6 +72,8 @@ export function DocumentQrCode({
 }: DocumentQrCodeProps) {
   const t = LABELS[locale];
   const refValue = reference?.trim() || "TEMPLATE";
+  // The readable reference only: an internal form or module code is never printed (it stays in the QR payload for verification).
+  const shownCode = formReference(templateId);
   const shortHash = useMemo(() => {
     if (digest && digest.trim().length >= 8) return digest.trim().slice(0, 16).toUpperCase();
     return stableFingerprint(`${templateId}|${refValue}|${mode}`).toUpperCase();
@@ -114,9 +117,11 @@ export function DocumentQrCode({
       />
       <div className="syn-doc-qr-meta">
         <strong>{t[mode]}</strong>
-        <span>
-          {t.code}: <code>{templateId}</code>
-        </span>
+        {shownCode ? (
+          <span>
+            {t.code}: <code>{shownCode}</code>
+          </span>
+        ) : null}
         {reference ? (
           <span>
             {t.ref}: <code>{reference.length > 18 ? reference.slice(0, 18) + "…" : reference}</code>

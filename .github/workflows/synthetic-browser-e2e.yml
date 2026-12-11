@@ -10,7 +10,7 @@ on:
       - 'tests/e2e_every_screen.cjs'
       - 'tests/demo_login_browser.cjs'
       - 'tests/e2e_wire_platform_browser.cjs'
-      - 'demo data/**'
+      - 'demo-data/**'
       - '.github/workflows/synthetic-browser-e2e.yml'
   pull_request:
     paths:
@@ -20,7 +20,7 @@ on:
       - 'tests/e2e_every_screen.cjs'
       - 'tests/demo_login_browser.cjs'
       - 'tests/e2e_wire_platform_browser.cjs'
-      - 'demo data/**'
+      - 'demo-data/**'
       - '.github/workflows/synthetic-browser-e2e.yml'
 permissions:
   contents: read

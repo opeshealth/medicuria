@@ -89,7 +89,7 @@ test("M27 operations BFF allow-lists the authority-evidence routes and filters s
 });
 
 test("M33 permission vocabulary and synthetic personas: requester and issuer are different people",()=>{
- const vocab=JSON.parse(read("demo data/v3/permission-vocabulary.json")).permissions;
+ const vocab=JSON.parse(read("demo-data/v3/permission-vocabulary.json")).permissions;
  const rows=read("deploy/synthetic/init/personas.catalog").split("\n").filter(l=>l&&!l.startsWith("#")).map(l=>l.split("|"));
  const pairs=read("deploy/synthetic/e2e/persona-table.cjs");
  for(const m of ["m16","m27","m32"]){

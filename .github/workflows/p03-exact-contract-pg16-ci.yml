@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - work/p03-b0124-b0153-contract-guard-engineering-2026-11-06
   pull_request:
     paths:
       - '.github/workflows/p03-exact-contract-pg16-ci.yml'

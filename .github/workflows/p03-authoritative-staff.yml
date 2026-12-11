@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - work/p03-authoritative-staff-grants-2026-11-05
   pull_request:
     paths:
       - apps/web/lib/oidc-workforce-grants.mjs

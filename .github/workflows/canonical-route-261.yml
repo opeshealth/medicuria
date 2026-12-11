@@ -3,9 +3,6 @@ on:
   push:
     branches:
       - main
-      - work/canonical-261-route-coverage-2026-11-05
-      - work/clinical-identity-triage-read-integrations-2026-11-05
-      - work/m04-m06-read-operations-consolidation-2026-11-05
   pull_request:
     paths:
       - '.github/workflows/canonical-route-261.yml'

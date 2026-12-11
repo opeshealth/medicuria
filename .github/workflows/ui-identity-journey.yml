@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - work/ui-identity-registration-2026-11-05
   pull_request:
     paths:
       - '.github/workflows/ui-identity-journey.yml'

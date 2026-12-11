@@ -1,7 +1,5 @@
 name: Medicuria hospital printable document library
 on:
-  push:
-    branches: [work/hospital-document-library-2026-11-05]
   pull_request:
     paths:
       - '.github/workflows/hospital-print-library.yml'
