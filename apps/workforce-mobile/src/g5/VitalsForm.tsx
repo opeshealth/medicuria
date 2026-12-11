@@ -6,11 +6,36 @@ import { fonts, minTarget, space } from '../theme';
 import { ApiError } from '../api/client';
 import { useT } from '../i18n/g5';
 import {
-  errorMessage, getItem, localTews, newIdempotencyKey, previewTews, saveVitals, tewsBreakdown,
+  getItem, localTews, newIdempotencyKey, previewTews, saveVitals, tewsBreakdown, USE_MOCKS,
   ackRedFlags, getRedFlags,
   type Avpu, type Mobility, type RedFlagBoard, type TewsPart, type TewsResult, type VitalsInput, type WorkItem,
 } from './api';
 import { Choices, num } from './ui';
+import { idempotencyKey } from '../medicuria/gateway';
+import { FEATURE_READY } from '../medicuria/features';
+import { P, useCan } from '../medicuria/permissions';
+import { AVPU_CODE, caseRef, OBS, openingSteps, PartialSave, refusal, runSteps, type Observation, type Oxygen, type Step } from './triageFlow';
+
+const TX = {
+  en: {
+    oxygen: 'SpO2 measured on', roomAir: 'Room air', onOxygen: 'Oxygen', needOxygen: 'Say whether SpO2 was on room air or oxygen.',
+    recorded: 'Vital signs recorded on the triage case.', partial: 'Some signs were recorded before the service refused the rest:',
+    sign: 'Sign the triage assessment', signed: 'Triage signed. The patient is released to the doctor’s queue.',
+    priorityServer: 'Priority (server)', priorityPending: 'Priority: not set yet. It is set by a second clinician on the triage desk.',
+    previewOnly: 'Preview only, not recorded: mobility and trauma help the device preview; the service does not score them.',
+    handover: 'Request handover to the doctor', handedOver: 'Handover requested.', nothing: 'Enter at least one vital sign.',
+    overrideFirstLook: 'Emergency first look (recorded with your reason). The priority itself is set on the triage desk.',
+  },
+  fr: {
+    oxygen: 'SpO2 mesurée sous', roomAir: 'Air ambiant', onOxygen: 'Oxygène', needOxygen: 'Indiquez si la SpO2 est à l’air ambiant ou sous oxygène.',
+    recorded: 'Constantes enregistrées sur le dossier de triage.', partial: 'Certaines constantes ont été enregistrées avant le refus du service :',
+    sign: 'Signer l’évaluation de triage', signed: 'Triage signé. Le patient passe dans la file du médecin.',
+    priorityServer: 'Priorité (serveur)', priorityPending: 'Priorité : pas encore fixée. Elle est fixée par un second soignant au poste de triage.',
+    previewOnly: 'Aperçu uniquement, non enregistré : la mobilité et le traumatisme servent à l’aperçu ; le service ne les note pas.',
+    handover: 'Demander la transmission au médecin', handedOver: 'Transmission demandée.', nothing: 'Saisissez au moins une constante.',
+    overrideFirstLook: 'Premier regard d’urgence (enregistré avec votre motif). La priorité est fixée au poste de triage.',
+  },
+} as const;
 import { Icon, ICON } from './icons';
 
 type Key = 'temp' | 'pulse' | 'bp_sys' | 'bp_dia' | 'spo2' | 'rr' | 'weight' | 'height';
@@ -23,7 +48,16 @@ const PART: Partial<Record<Key, TewsPart>> = { temp: 'temp', pulse: 'hr', rr: 'r
 
 export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkItem) => void }) {
   const t = useT();
-  const { palette, speak, readAloud, haptic, highContrast, textScale } = useA11y();
+  const { palette, speak, readAloud, haptic, highContrast, textScale, language } = useA11y();
+  const x = TX[language] ?? TX.en;
+  const canSign = useCan(P.triageSign);
+  const canHandover = useCan(P.triageHandover) && FEATURE_READY.triageHandover;
+  const [oxygen, setOxygen] = useState<Oxygen[]>([]);
+  const [phase, setPhase] = useState<'edit' | 'recorded' | 'signed' | 'handed'>('edit');
+  const [notice, setNotice] = useState<string | null>(null);
+  /** One commandId per step until it succeeds, and stable observation ids/times, so a retry replays instead of recording twice. */
+  const stepIds = useRef(new Map<string, string>());
+  const obsKept = useRef(new Map<string, Observation>());
   const wide = useWindowDimensions().width >= 768;
   const [item, setItem] = useState<WorkItem | null>(null);
   const [red, setRed] = useState<RedFlagBoard | null>(null);
@@ -46,7 +80,8 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
 
   useEffect(() => {
 // eslint-disable-next-line react-hooks/set-state-in-effect
-    setItem(null); setSaved(null); setError(null); keyRef.current = newIdempotencyKey();
+    setItem(null); setSaved(null); setError(null); keyRef.current = newIdempotencyKey(); setPhase('edit'); setNotice(null);
+    stepIds.current.clear(); obsKept.current.clear();
     getItem(id).then(setItem).catch(() => setError(t.loadError));
     getRedFlags(id).then((b) => {
       setRed(b);
@@ -102,26 +137,83 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
     AccessibilityInfo.announceForAccessibility(`${t.tews} ${preview.score}, ${t.acuity[preview.colour]}`);
   }, [preview, t]);
 
+  function observations(): Observation[] {
+    const now = new Date();
+    let takenAt = now.toISOString();
+    if (item?.joined_at && Date.parse(item.joined_at) > now.getTime()) takenAt = item.joined_at;
+    const out: { code: string; value: string; unit: string }[] = [];
+    (Object.keys(OBS) as (keyof typeof OBS)[]).forEach((k) => { const v = input[k]; if (v !== undefined) out.push({ ...OBS[k], value: String(v) }); });
+    if (input.spo2 !== undefined) out.push({ code: oxygen[0] === 'ROOM_AIR' ? 'SPO2_ROOM_AIR' : 'SPO2_ON_OXYGEN', value: String(input.spo2), unit: '%' });
+    const av = input.avpu && input.avpu !== 'confused' ? AVPU_CODE[input.avpu] : undefined;
+    if (av) out.push({ code: 'AVPU', value: av, unit: 'AVPU' });
+    return out.map((o) => {
+      const key = `${o.code}|${o.value}`;
+      const kept = obsKept.current.get(key) ?? { id: idempotencyKey(), takenAt, ...o };
+      obsKept.current.set(key, kept);
+      return kept;
+    });
+  }
+
+  async function reload(): Promise<WorkItem | null> {
+    try { const w = await getItem(id); setItem(w); return w; } catch (e) { setError(refusal(e, language)); return null; }
+  }
+
+  function failed(e: unknown) {
+    const base = e instanceof PartialSave ? `${x.partial} ${refusal(e.cause, language)}` : refusal(e, language);
+    setError(base); AccessibilityInfo.announceForAccessibility(base);
+  }
+
   async function save() {
     if (override && overrideReason.trim().length < 3) return;
-    setBusy(true); setError(null);
+    if (USE_MOCKS) {
+      setBusy(true); setError(null);
+      try {
+        const r = await saveVitals(id, input, keyRef.current);
+        setSaved(r); keyRef.current = newIdempotencyKey(); haptic('next'); onSaved?.(r);
+      } catch (e) { failed(e); } finally { setBusy(false); }
+      return;
+    }
+    if (!item || item.revision === undefined) return;
+    if (input.spo2 !== undefined && !oxygen[0]) { setError(x.needOxygen); AccessibilityInfo.announceForAccessibility(x.needOxygen); return; }
+    const obs = observations();
+    if (!obs.length) { setError(x.nothing); return; }
+    setBusy(true); setError(null); setNotice(null);
     try {
-      const r = await saveVitals(id, input, keyRef.current, override && overrideReason.trim() ? overrideReason.trim() : undefined);
-      setSaved(r);
-      keyRef.current = newIdempotencyKey();
-      const msg = `${t.saved} ${r.ticket}. ${r.acuity ? t.acuity[r.acuity] : ''}`;
-      AccessibilityInfo.announceForAccessibility(msg);
-      haptic('next');
-      if (readAloud) speak(msg);
-      onSaved?.(r);
+      const steps: Step[] = [
+        ...openingSteps(item.stage ?? '', override, overrideReason.trim()),
+        ...obs.map((o) => ({ action: 'OBSERVATION_RECORD', observation: o })),
+      ];
+      await runSteps(caseRef(item.id, item.revision), steps, stepIds.current);
+      obsKept.current.clear();
+      setPhase('recorded'); setNotice(x.recorded);
+      haptic('next'); AccessibilityInfo.announceForAccessibility(x.recorded); if (readAloud) speak(x.recorded);
     } catch (e) {
-      if (e instanceof ApiError) keyRef.current = newIdempotencyKey(); // server answered: a changed form gets a new key
-      const msg = e instanceof ApiError && (e.status === 409 || e.status === 422) ? errorMessage(e.data) ?? t.saveError : t.saveError;
-      setError(msg);
-      AccessibilityInfo.announceForAccessibility(msg);
+      failed(e);
     } finally {
       setBusy(false);
+      await reload();
     }
+  }
+
+  async function sign() {
+    if (!item || item.revision === undefined) return;
+    setBusy(true); setError(null);
+    try {
+      await runSteps(caseRef(item.id, item.revision), [{ action: 'ASSESSMENT_ATTEST' }], stepIds.current);
+      setPhase('signed'); setNotice(x.signed);
+      haptic('next'); AccessibilityInfo.announceForAccessibility(x.signed); if (readAloud) speak(x.signed);
+      const w = await reload();
+      if (w) { setSaved(w); onSaved?.(w); }
+    } catch (e) { failed(e); await reload(); } finally { setBusy(false); }
+  }
+
+  async function handover() {
+    if (!item || item.revision === undefined) return;
+    setBusy(true); setError(null);
+    try {
+      await runSteps(caseRef(item.id, item.revision), [{ action: 'HANDOVER_REQUEST' }], stepIds.current);
+      setPhase('handed'); setNotice(x.handedOver); AccessibilityInfo.announceForAccessibility(x.handedOver);
+    } catch (e) { failed(e); } finally { setBusy(false); await reload(); }
   }
 
   const set = (k: Key) => (v: string) => setVals((s) => ({ ...s, [k]: v }));
@@ -234,7 +326,8 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
         </View>
       </View>
       <AppText variant="caption" weight="regular" color={palette.white}>
-        {saved ? `${t.savedResult}: ${saved.acuity_label ?? (colour ? t.acuity[colour] : '')}` : preview?.source === 'server' ? t.previewServer : t.previewDevice}
+        {saved && !USE_MOCKS ? (saved.acuity ? `${x.priorityServer}: ${t.acuity[saved.acuity]}` : x.priorityPending)
+          : saved ? `${t.savedResult}: ${saved.acuity_label ?? (colour ? t.acuity[colour] : '')}` : preview?.source === 'server' ? t.previewServer : t.previewDevice}
       </AppText>
       {preview?.overrides.map((o) => <AppText key={o} variant="caption" color={palette.white}>{o}</AppText>)}
     </View>
@@ -262,8 +355,18 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
           placeholderTextColor={palette.steelGrey}
           style={{ minHeight: 48, padding: 10, borderRadius: 10, borderWidth: 1.5, borderColor: palette.danger, color: palette.nightNavy, textAlignVertical: 'top', backgroundColor: palette.white, fontSize: 15 * textScale }} />
       ) : null}
-      <View style={wide ? { marginTop: 'auto' } : undefined}>
-        <Button label={t.save} onPress={save} loading={busy} disabled={busy || !item || Object.keys(errors).length > 0 || (override && overrideReason.trim().length < 3) || !!saved} variant={override ? 'danger' : 'primary'} />
+      {override && !USE_MOCKS ? <AppText variant="caption" color={palette.danger}>{x.overrideFirstLook}</AppText> : null}
+      {notice ? <AppText accessibilityRole="alert" weight="semibold" color={palette.success}>{notice}</AppText> : null}
+      <View style={[wide ? { marginTop: 'auto' } : undefined, { gap: space(2) }]}>
+        {phase === 'edit' || phase === 'recorded' ? (
+          <Button label={t.save} onPress={save} loading={busy && phase === 'edit'} disabled={busy || !item || Object.keys(errors).length > 0 || (override && overrideReason.trim().length < 3) || !!saved} variant={override ? 'danger' : phase === 'recorded' ? 'secondary' : 'primary'} />
+        ) : null}
+        {!USE_MOCKS && FEATURE_READY.triageAssessment && canSign && (phase === 'recorded' || (phase === 'edit' && item?.stage === 'assessing')) ? (
+          <Button label={x.sign} onPress={sign} loading={busy && phase === 'recorded'} disabled={busy} />
+        ) : null}
+        {!USE_MOCKS && canHandover && item?.stage === 'assigned' && phase !== 'handed' ? (
+          <Button label={x.handover} onPress={handover} loading={busy} disabled={busy} variant="secondary" />
+        ) : null}
       </View>
     </>
   );
@@ -288,12 +391,15 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
         {card('weight', t.v.weight, ICON.weight, 'kg')}
         {card('height', t.v.height, ICON.ruler, 'cm')}
       </View>
+      <Choices label={x.oxygen} value={oxygen} onChange={(v) => setOxygen(v.length ? [v[v.length - 1] as Oxygen] : [])}
+        options={[{ value: 'ROOM_AIR', label: x.roomAir }, { value: 'SUPPLEMENTAL_OXYGEN', label: x.onOxygen }]} />
       <Choices label={t.mobility} value={mobility} onChange={setMobility}
         options={(['walking', 'with_help', 'stretcher'] as Mobility[]).map((m) => ({ value: m, label: t.mob[m] }))} />
       <Choices label={t.avpu} value={avpu} onChange={setAvpu}
-        options={(['alert', 'confused', 'voice', 'pain', 'unresponsive'] as Avpu[]).map((a) => ({ value: a, label: t.av[a] }))} />
+        options={(['alert', 'voice', 'pain', 'unresponsive'] as Avpu[]).map((a) => ({ value: a, label: t.av[a] }))} />
       <Choices label={t.trauma} value={trauma === undefined ? [] : [trauma ? 'yes' : 'no']} onChange={(v) => setTrauma(v[0] === undefined ? undefined : v[0] === 'yes')}
         options={[{ value: 'no', label: t.no }, { value: 'yes', label: t.yes }]} />
+      <AppText variant="caption" color={palette.slate}>{x.previewOnly}</AppText>
     </View>
   );
 

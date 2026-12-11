@@ -32,6 +32,18 @@ export const FEATURE_READY = {
   patientChart: true,
   /** g8 reviewIntake: correcting the patient's intake answers. No Medicuria server path; no screen offers it while false. */
   intakeReview: false,
+  /** g5 triage nurse: arrivals list, walk-in arrival + identify, patient search, emergency intake, assessment (first look, begin, observations, sign), handover request. */
+  triageArrivals: true,
+  walkInArrival: true,
+  emergencyIntake: true,
+  triageAssessment: true,
+  triageHandover: true,
+  /** ward/api observation entry (M06 encounter observation commands; NEWS2 shown as a client preview). */
+  wardObservations: true,
+  /** ward/api MAR actions: bedside check, witness, administration, not-given outcomes (M09). */
+  wardMar: true,
+  /** ward/api per-patient SBAR handover to a named receiving nurse (M10). */
+  wardHandoverSubmit: true,
 } as const;
 
 export type Feature = keyof typeof FEATURE_READY;

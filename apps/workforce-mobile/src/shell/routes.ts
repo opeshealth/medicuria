@@ -23,12 +23,15 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   ],
   nurse: [
     item('triage', '/(staff)/triage', 'Triage worklist', 'Liste de triage', [P.triageQueue]),
-    item('walk-in', '/(staff)/walk-in', 'Walk-in', 'Patient sans rendez-vous'),
+    item('walk-in', '/(staff)/walk-in', 'Walk-in', 'Patient sans rendez-vous', [P.triageIntake, P.emergencyIntake]),
     item('rooms', '/(staff)/nurse-rooms', 'Room balance', 'Équilibre des salles'),
   ],
   ward_nurse: [
+    item('mar-worklist', '/(staff)/mar-worklist', 'Doses due', 'Doses prévues', [P.medicationRead]),
     WARDS, WARD_PATIENTS,
-    item('handover', '/(staff)/handover', 'Handover', 'Transmissions'),
+    item('witness-inbox', '/(staff)/witness-inbox', 'Awaiting my witness', 'En attente de mon témoignage', [P.medicationWitness]),
+    item('my-tasks', '/(staff)/my-tasks', 'My tasks', 'Mes tâches', [P.nursingTaskRead]),
+    item('handover', '/(staff)/handover', 'Handover', 'Transmissions', [P.handoverRead]),
     item('rooms', '/(staff)/nurse-rooms', 'Room balance', 'Équilibre des salles'),
     // Antenatal removed for ward nurses: it is a doctor/obstetrician screen.
     item('timetable', '/(staff)/timetable', 'Duty timetable', 'Planning des gardes'),
