@@ -185,7 +185,7 @@ jobs:
             test_m05_practitioner_registry_contract.py \
             test_m12_printable_id_map.py \
             test_merge_ledger.py \
-            test_production_chart_release_wiring.py \
+            test_production_chart_release_wiring.py test_sql_policy_audit.py \
             test_shell_sources.py \
             test_sql_new_migrations.py \
             test_triage_correlated_migration_gate.py \
