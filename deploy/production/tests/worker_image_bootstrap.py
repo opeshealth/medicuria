@@ -109,8 +109,14 @@ def exercise(workload, db, root, password, reader_password):
         docker("run", "-d", "--name", process, *opts, *prefix, *command[1:])
         table = "medicuria_analytics_feed.cursors" if feed else "medicuria_audit_relay.streams"
         healthy = " AND last_success_at IS NOT NULL AND last_error IS NULL" if feed else ""
-        wait_for(lambda: sql("SELECT count(*) FROM " + table + " WHERE source_key='m32.privacy'" + healthy) == "1",
-                 name + " did not store scoped progress")
+        try:
+            wait_for(lambda: sql("SELECT count(*) FROM " + table + " WHERE source_key='m32.privacy'" + healthy) == "1",
+                     name + " did not store scoped progress")
+        except RuntimeError:
+            # Say why: the worker's own last lines and the stored row. Both hold codes and counts only, never a credential.
+            print(name + " stored: " + sql("SELECT row_to_json(t) FROM " + table + " t WHERE source_key='m32.privacy'")[:600], file=sys.stderr)
+            print(name + " said: " + docker("logs", "--tail", "25", process, check=False).stderr[-2500:], file=sys.stderr, flush=True)
+            raise
         status = docker("exec", process, *container["livenessProbe"]["exec"]["command"])
         rows = json.loads(status.stdout)
         if len(rows) != 1 or (not feed and rows[0].get("captureBlockedCode") is not None):
