@@ -46,8 +46,8 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   lab: [item('lab', 'flask', '/(staff)/lab', 'Lab board', 'Tableau du labo', [P.labRead]), item('lab-critical', 'alert', '/(staff)/lab-critical', 'Critical results', 'Résultats critiques', [P.labRead])],
   radiologist: [item('imaging', 'scan', '/(staff)/imaging', 'Imaging board', 'Tableau imagerie', [P.imagingRead])],
   sonographer: [item('echo', 'wave', '/(staff)/imaging', 'Echography board', 'Tableau échographie', [P.imagingRead])],
-  pediatrician: [QUEUE, MY_RESULTS, WARDS, WARD_PATIENTS],
-  obstetrician: [QUEUE, MY_RESULTS, ANTENATAL, WARDS, WARD_PATIENTS],
+  pediatrician: [QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, WARDS, WARD_PATIENTS, TRANSFUSION],
+  obstetrician: [QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION],
   pharmacist: [
     item('pharmacy', 'pill', '/(staff)/pharmacy', 'Pharmacy', 'Pharmacie', [P.pharmacyRead]),
     item('pharmacy-stock', 'box', '/(staff)/pharmacy-stock', 'Stock', 'Stock', [P.pharmacyRead, P.storesRead]),
@@ -91,7 +91,18 @@ const allowed = (role: StaffRole | null, permissions?: readonly string[]) => (i:
 
 /** Role items the person may open (filtered by permissions when given). */
 export function roleItems(role: StaffRole | null, permissions?: readonly string[]): MenuItem[] {
-  return (role ? ROLE_ITEMS[role] : []).filter(allowed(role, permissions));
+  const own = (role ? ROLE_ITEMS[role] : []).filter(allowed(role, permissions));
+  // Every job sees every screen its own permissions open, whichever desk it signed in at: the desk only sets the
+  // home screen and the order. Items with no required permission stay with their desk, so nothing opens by default.
+  if (permissions === undefined) return own;
+  const seen = new Set(own.map((i) => i.href.split('?')[0]));
+  const extra: MenuItem[] = [];
+  for (const list of Object.values(ROLE_ITEMS)) for (const i of list) {
+    const path = i.href.split('?')[0];
+    if (seen.has(path) || !i.requires?.length || i.roles || !hasAny(permissions, i.requires)) continue;
+    seen.add(path); extra.push(i);
+  }
+  return [...own, ...extra];
 }
 
 /** Role menu: only that role's screens the person may open, then alerts / shifts / profile. */
