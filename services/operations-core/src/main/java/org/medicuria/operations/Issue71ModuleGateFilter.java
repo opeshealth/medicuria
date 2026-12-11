@@ -31,7 +31,13 @@ public final class Issue71ModuleGateFilter implements Filter, Ordered {
  private final Function<String,String> env;
  public Issue71ModuleGateFilter(){this(System::getenv);}
  Issue71ModuleGateFilter(Function<String,String> env){this.env=env;}
+ /**
+  * Switched on by the hospital owner's order of 11 December 2026: on unless MEDICURIA_&lt;M&gt;_ENABLED is exactly "false".
+  * That order is not the independent clinical review, which is still outstanding.
+  */
+ static final java.util.Set<String> OWNER_ENABLED=java.util.Set.of("M15","M19","M36");
  public static boolean authorized(String module,Function<String,String> env){
+  if(OWNER_ENABLED.contains(module))return !"false".equals(env.apply("MEDICURIA_"+module+"_ENABLED"));
   String ref=env.apply("MEDICURIA_"+module+"_AUTHORIZATION_REF");
   return "true".equals(env.apply("MEDICURIA_"+module+"_ENABLED"))&&ref!=null&&REF.matcher(ref.strip()).matches();
  }

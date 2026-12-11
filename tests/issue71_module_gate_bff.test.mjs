@@ -5,10 +5,21 @@ import {moduleAuthorized,operationsSegmentAuthorized} from "../apps/web/lib/issu
 
 const REF="ISSUE-71/test-only-ref";
 const on=m=>({[`MEDICURIA_${m}_ENABLED`]:"true",[`MEDICURIA_${m}_AUTHORIZATION_REF`]:REF});
-const routes={M20:"insurance/proxy",M15:"m15/proxy",M19:"m19/proxy",M36:"m36/proxy",M17:"specialty/proxy",M18:"m18/patient"};
+const routes={M20:"insurance/proxy",M15:"blood-bank/proxy",M19:"billing-and-cashier/proxy",M36:"devices-and-gateways/proxy",M17:"specialty/proxy",M18:"patient-portal/patient"};
+// Switched on by the hospital owner's order of 11 December 2026: on unless explicitly switched off.
+const OWNER_ON=["M15","M18","M19","M36"];
 
-test("every Issue #71 module is dark by default and needs both valid settings",()=>{
- for(const m of ["M14","M15","M17","M18","M19","M20","M36"]){
+test("modules the owner switched on are on unless MEDICURIA_<M>_ENABLED is exactly false",()=>{
+ for(const m of OWNER_ON){
+  assert.equal(moduleAuthorized(m,{}),true);
+  assert.equal(moduleAuthorized(m,undefined),true);
+  assert.equal(moduleAuthorized(m,{[`MEDICURIA_${m}_ENABLED`]:"true"}),true);
+  assert.equal(moduleAuthorized(m,{[`MEDICURIA_${m}_ENABLED`]:"false"}),false);
+  assert.equal(moduleAuthorized(m,{...on(m),[`MEDICURIA_${m}_ENABLED`]:"false"}),false);
+ }
+});
+test("every other Issue #71 module is dark by default and needs both valid settings",()=>{
+ for(const m of ["M14","M17","M20"]){
   assert.equal(moduleAuthorized(m,{}),false);
   assert.equal(moduleAuthorized(m,{[`MEDICURIA_${m}_ENABLED`]:"true"}),false);
   assert.equal(moduleAuthorized(m,{[`MEDICURIA_${m}_AUTHORIZATION_REF`]:REF}),false);
@@ -18,7 +29,8 @@ test("every Issue #71 module is dark by default and needs both valid settings",(
  }
 });
 test("the shared operations proxy is dark for gated modules only",()=>{
- for(const m of ["M14","M15","M19","M36"]){assert.equal(operationsSegmentAuthorized(m,{}),false);assert.equal(operationsSegmentAuthorized(m,on(m)),true);}
+ assert.equal(operationsSegmentAuthorized("M14",{}),false);assert.equal(operationsSegmentAuthorized("M14",on("M14")),true);
+ for(const m of ["M15","M19","M36"]){assert.equal(operationsSegmentAuthorized(m,{}),true);assert.equal(operationsSegmentAuthorized(m,{[`MEDICURIA_${m}_ENABLED`]:"false"}),false);}
  assert.equal(operationsSegmentAuthorized("M27",{}),true);
 });
 test("each module BFF refuses as its first statement",()=>{

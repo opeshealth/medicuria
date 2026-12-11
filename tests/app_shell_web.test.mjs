@@ -52,10 +52,15 @@ const env={O:"https://x.test"};
 const ok=permissions=>({operations:{ok:true,permissions}});
 
 test("a gated module is switched off even for a session holding its permission",()=>{
- assert.equal(moduleStatus(gated,env,signed,ok(["m19:read"])),"off");
- const enabled={...env,MEDICURIA_M19_ENABLED:"true",MEDICURIA_M19_AUTHORIZATION_REF:"REF-123456"};
- assert.equal(moduleStatus(gated,enabled,signed,ok(["m19:read"])),"available");
- assert.equal(moduleStatus(gated,{...env,MEDICURIA_M19_ENABLED:"true"},signed,ok(["m19:read"])),"off");
+ const dark={id:"M14",gated:true,originEnv:"O",service:"operations",permissionPrefixes:["m14:"]};
+ assert.equal(moduleStatus(dark,env,signed,ok(["m14:read"])),"off");
+ const enabled={...env,MEDICURIA_M14_ENABLED:"true",MEDICURIA_M14_AUTHORIZATION_REF:"REF-123456"};
+ assert.equal(moduleStatus(dark,enabled,signed,ok(["m14:read"])),"available");
+ assert.equal(moduleStatus(dark,{...env,MEDICURIA_M14_ENABLED:"true"},signed,ok(["m14:read"])),"off");
+});
+test("a module the owner switched on is available unless it is switched off",()=>{
+ assert.equal(moduleStatus(gated,env,signed,ok(["m19:read"])),"available");
+ assert.equal(moduleStatus(gated,{...env,MEDICURIA_M19_ENABLED:"false"},signed,ok(["m19:read"])),"off");
 });
 
 test("status is never available without a positive grant",()=>{
