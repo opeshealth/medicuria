@@ -158,6 +158,23 @@ public class SchedulingApi {
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Offer request){
   return reply(store.offer(a(jwt),key(key),id,request));
  }
+ @GetMapping("/slots/{id:[0-9a-fA-F-]+}")
+ public ResponseEntity<Map<String,Object>> slotOne(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.record(a(jwt),"slots",id));
+ }
+ @GetMapping("/waitlist/{id:[0-9a-fA-F-]+}")
+ public ResponseEntity<Map<String,Object>> waitlistOne(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.record(a(jwt),"waitlist",id));
+ }
+ @GetMapping("/resources/{id:[0-9a-fA-F-]+}")
+ public ResponseEntity<Map<String,Object>> resourceOne(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.record(a(jwt),"resources",id));
+ }
+ @PostMapping("/waitlist/{id}/cancel")
+ public ResponseEntity<Object> cancelWaitlist(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Closure request){
+  return reply(store.cancelWaitlist(a(jwt),key(key),id,request));
+ }
  @PostMapping("/waitlist/{id}/expire")
  public ResponseEntity<Object> expire(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version request){

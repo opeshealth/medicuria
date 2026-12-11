@@ -59,6 +59,33 @@ public final class PrintApi {
   Body b=Body.of(body,"locale","from","until");
   return print.printDailyReport(cmd(jwt,k),b.optInstant("from"),b.optInstant("until"),b.text("locale",2));
  }
+ // ------------------------------------------------------------------ V509: the folio, clearance, ledger and expense screens
+ @PostMapping("/deposits/{id}") public Map<String,Object> deposit(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printDepositReceipt(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ /** The refund receipt is the existing refund and credit note (DOC-M19-06): a SETTLED refund only. An approved cash pay-out is /cash-authorizations. */
+ @PostMapping("/refunds/{id}") public Map<String,Object> refund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printCreditNote(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/accounts/{id}/statement") public Map<String,Object> accountStatement(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"locale","from","until");
+  return print.printStatement(cmd(jwt,k),id(id),b.text("locale",2),b.optInstant("from"),b.optInstant("until"));
+ }
+ @PostMapping("/accounts/{id}/preview-summary") public Map<String,Object> previewSummary(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printPreviewSummary(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/accounts/{id}/discharge-receipt") public Map<String,Object> dischargeReceipt(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printDischargeReceipt(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/ledger/statements") public Map<String,Object> ledger(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"locale","view");
+  return print.printLedgerReport(cmd(jwt,k),b.optText("view",20),b.text("locale",2));
+ }
+ /** The expense screen sends no language; the voucher is then printed in French, the hospital's working language. */
+ @PostMapping("/expenses/{id}") public Map<String,Object> expense(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  String locale=Body.of(body==null?Map.<String,Object>of():body,"locale").optText("locale",2);
+  return print.printExpenseVoucher(cmd(jwt,k),id(id),locale==null?"fr":locale);
+ }
  @GetMapping("/documents") public List<Map<String,Object>> documents(@RequestParam(required=false) String sourceType,@RequestParam(required=false) String sourceId,@AuthenticationPrincipal Jwt jwt){
   return print.documents(actor(jwt),sourceType,sourceId==null?null:id(sourceId));
  }

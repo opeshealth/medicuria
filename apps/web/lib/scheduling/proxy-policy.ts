@@ -15,6 +15,7 @@ const GET_ROUTES = [
   `appointments/${UUID}`,
   `appointments/${UUID}/links`,
   `appointments/${UUID}/history`,
+  `(?:slots|waitlist|resources)/${UUID}`,
   "slots",
   "slots/page",
   "waitlist",
@@ -37,7 +38,7 @@ const POST_ROUTES = [
   "slots",
   `slots/${UUID}/(?:block|unblock)`,
   "waitlist",
-  `waitlist/${UUID}/(?:offer|accept|expire)`,
+  `waitlist/${UUID}/(?:offer|accept|expire|cancel)`,
   "resources",
   "recurrence-rules",
   "facility/settings",
@@ -67,8 +68,8 @@ export function upstreamRoute(route: string): string {
 
 const tables = ["resources", "slots", "appointments", "waitlist", "staff-resources"];
 const pageRoute = re("(?:resources|slots|appointments|waitlist)/page");
-// Single-record reads: the service serves appointments/{id} only (slots, waitlist and resources have no by-id GET).
-const single = re(`appointments/${UUID}`);
+// Single-record reads: one appointment, slot, waitlist entry or resource by id.
+const single = re(`(?:appointments|slots|waitlist|resources)/${UUID}`);
 const links = re(`appointments/${UUID}/links`);
 const history = re(`appointments/${UUID}/history`);
 const availability = re(`resources/${UUID}/availability`);
@@ -129,8 +130,5 @@ export function requestQuery(method: "GET" | "POST", route: string, q: URLSearch
   return scopedQuery(route, q);
 }
 
-/**
- * Reads and commands the owner's scheduling design asked for that scheduling-core does not serve yet (it has no by-id GET for slots, waitlist
- * entries or resources, and no waitlist cancel). They stay refused here until the service serves them; listed so they are not forgotten.
- */
-export const AWAITING_SERVER_ROUTES: readonly string[] = ["GET slots/{id}", "GET waitlist/{id}", "GET resources/{id}", "POST waitlist/{id}/cancel"];
+/** Every read and command of the owner's scheduling design is now served by scheduling-core; none is waiting on the server. */
+export const AWAITING_SERVER_ROUTES: readonly string[] = [];

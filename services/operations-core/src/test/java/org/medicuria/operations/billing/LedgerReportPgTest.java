@@ -1,0 +1,114 @@
+package org.medicuria.operations.billing;
+
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.medicuria.operations.domain.OperationWorkflow;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Ledger reports, manual journals and reconciliations on real PostgreSQL (restricted runtime role, FORCE RLS; V507). Synthetic fixtures from
+ * {@link BillingPgTest.Fx#configured()} only. Runs when MEDICURIA_OPS_PG_TEST=1 (as the other M19 database tests).
+ */
+final class LedgerReportPgTest {
+ private final BillingPgTest host=new BillingPgTest();
+ private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
+ private static void code(String expected,org.junit.jupiter.api.function.Executable e){assertEquals(expected,assertThrows(RuntimeException.class,e).getMessage());}
+ private static long n(Object o){return ((Number)o).longValue();}
+
+ private final class Books {
+  final BillingPgTest.Fx f=host.new Fx(false).configured();
+  final LedgerReportService ledger=new LedgerReportService(f.core);
+  final OperationWorkflow.Actor reader=f.actor("m19:read"),accountant=f.actor("m19:post","m19:read");
+  Map<String,Object> line(String code,long d,long c){
+   Map<String,Object> m=new LinkedHashMap<>();m.put("accountCode",code);if(d>0)m.put("debitMinor",d);if(c>0)m.put("creditMinor",c);return m;
+  }
+  Map<String,Object> od(Object... lines){return f.m("journalCode","OD","label","Test adjustment","currency","XTS","lines",List.of(lines));}
+ }
+
+ @Test void agingPutsAnOutstandingInvoiceInTheRightBucket(){
+  ready();var b=new Books();
+  UUID inv=b.f.issuedInvoice();
+  LocalDate today=LocalDate.now(ZoneOffset.UTC);
+  String[][] cases={{"0","d0_30"},{"45","d31_60"},{"75","d61_90"},{"120","d90p"}};
+  for(String[] c:cases){
+   var r=b.ledger.aging(b.reader,"XTS",today.plusDays(Long.parseLong(c[0])).toString());
+   @SuppressWarnings("unchecked") var rows=(List<Map<String,Object>>)r.get("receivableRows");
+   assertEquals(1,rows.size());
+   assertEquals(inv.toString(),rows.getFirst().get("invoiceId"));
+   assertEquals(c[1],rows.getFirst().get("bucket"));
+   assertEquals(2200L,n(rows.getFirst().get("patientDueMinor")));
+   var sum=(Map<?,?>)r.get("patientSummary");
+   assertEquals(2200L,n(sum.get("total")));
+   assertEquals(2200L,n(sum.get(c[1])),"bucket "+c[1]);
+   assertEquals("XTS",r.get("currency"));
+  }
+  var before=b.ledger.aging(b.reader,"XTS",today.minusDays(1).toString());
+  assertTrue(((List<?>)before.get("receivableRows")).isEmpty(),"an invoice issued after the as-of date is not aged");
+  code("invalid_asOf",()->b.ledger.aging(b.reader,"XTS","not-a-date"));
+  code("capability_denied",()->b.ledger.aging(b.f.actor("m19:post"),"XTS",null));
+ }
+
+ @Test void statementsAddUpAndTheBalanceSheetBalances(){
+  ready();var b=new Books();
+  b.f.issuedInvoice();
+  var s=b.ledger.statements(b.reader,null);
+  assertEquals("XTS",s.get("currency"));
+  var is=(Map<?,?>)s.get("incomeStatement");
+  assertEquals(2000L,n(is.get("totalRevenueMinor")));
+  assertEquals(2000L,n(is.get("netIncomeMinor")));
+  var bs=(Map<?,?>)s.get("balanceSheet");
+  assertEquals(n(bs.get("totalActifMinor")),n(bs.get("totalPassifMinor")));
+  assertEquals(2200L,n(bs.get("totalActifMinor")));
+  assertEquals(200L,n(((Map<?,?>)s.get("vatSummary")).get("tvaCollectedMinor")));
+  @SuppressWarnings("unchecked") var accounts=(List<Map<String,Object>>)s.get("accounts");
+  var row=accounts.stream().filter(x->n(x.get("invoicedMinor"))>0).findFirst().orElseThrow();
+  assertEquals(2200L,n(row.get("invoicedMinor")));assertEquals(0L,n(row.get("paidMinor")));assertEquals(2200L,n(row.get("balanceMinor")));
+ }
+
+ @Test void manualJournalMustBalanceUseActiveNonSystemAccountsAndKeepTheTrialBalanceBalanced(){
+  ready();var b=new Books();var f=b.f;
+  code("journal_unbalanced",()->b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,400))));
+  code("invalid_lines",()->b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",500,0))));
+  code("invalid_line_amount",()->b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,0))));
+  code("unknown_ledger_account",()->b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_NOPE",500,0),b.line("A_BANK",0,500))));
+  code("system_account_not_postable",()->b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_AR",500,0),b.line("A_BANK",0,500))));
+  code("capability_denied",()->b.ledger.postManualJournal(f.c(b.reader),b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,500))));
+  var cmd=f.c(b.accountant);
+  var r=b.ledger.postManualJournal(cmd,b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,500)));
+  assertEquals("OD-000001",r.get("entryNumber"));
+  assertEquals(r,b.ledger.postManualJournal(cmd,b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,500))),"a retry with the same key posts once");
+  long d=0,c=0;
+  for(var x:f.billing.trialBalance(b.reader)){d+=n(x.get("debitMinor"));c+=n(x.get("creditMinor"));}
+  assertEquals(d,c);assertEquals(500L,d);
+  var touching=f.billing.journals(b.reader,null,null,null,"A_CASH");
+  assertEquals(1,touching.size());assertEquals(r.get("journalId"),touching.getFirst().get("journalId").toString());
+  assertTrue(f.billing.journals(b.reader,null,null,null,"A_REV").isEmpty());
+ }
+
+ @Test void reconciliationComputesTheDifferenceNeedsANoteToCloseAndIsThenImmutable(){
+  ready();var b=new Books();var f=b.f;
+  b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,500)));
+  String today=LocalDate.now(ZoneOffset.UTC).toString();
+  var list=b.ledger.reconciliations(b.reader,null);
+  assertTrue(((List<?>)list.get("ledgerAccounts")).stream().anyMatch(x->"A_CASH".equals(((Map<?,?>)x).get("code"))));
+  code("account_not_reconcilable",()->b.ledger.createReconciliation(f.c(b.accountant),f.m("accountCode","A_REV","periodLabel",today,"statementEndingMinor",0)));
+  code("capability_denied",()->b.ledger.createReconciliation(f.c(b.reader),f.m("accountCode","A_CASH","periodLabel",today,"statementEndingMinor",600)));
+  var rec=b.ledger.createReconciliation(f.c(b.accountant),f.m("accountCode","A_CASH","periodLabel",today,"statementEndingMinor",600));
+  assertEquals(500L,n(rec.get("bookBalanceMinor")));assertEquals(100L,n(rec.get("differenceMinor")));assertEquals("OPEN",rec.get("status"));
+  UUID id=UUID.fromString((String)rec.get("reconciliationId"));
+  code("reconciliation_already_open",()->b.ledger.createReconciliation(f.c(b.accountant),f.m("accountCode","A_CASH","periodLabel",today,"statementEndingMinor",500)));
+  var other=new Books();
+  code("reconciliation_not_found",()->other.ledger.closeReconciliation(other.f.c(other.accountant),id,Map.of("note","x")));
+  code("capability_denied",()->b.ledger.closeReconciliation(f.c(b.reader),id,Map.of("note","x")));
+  code("close_note_required",()->b.ledger.closeReconciliation(f.c(b.accountant),id,Map.of()));
+  var closed=b.ledger.closeReconciliation(f.c(b.accountant),id,Map.of("note","Bank fee not yet booked"));
+  assertEquals("CLOSED",closed.get("status"));
+  code("reconciliation_closed",()->b.ledger.closeReconciliation(f.c(b.accountant),id,Map.of("note","again")));
+  var e=assertThrows(Exception.class,()->host.admin().update("UPDATE medicuria_operations.m19_reconciliations SET statement_ending_minor=0 WHERE cell_id=? AND facility_id=? AND reconciliation_id=?",f.cell,f.fac,id));
+  assertTrue(String.valueOf(e.getMessage()).contains("m19_reconciliation_closed")||String.valueOf(e.getCause()).contains("m19_reconciliation_closed"));
+  assertThrows(Exception.class,()->host.admin().update("DELETE FROM medicuria_operations.m19_reconciliations WHERE cell_id=? AND facility_id=? AND reconciliation_id=?",f.cell,f.fac,id));
+  assertTrue(((List<?>)other.ledger.reconciliations(other.reader,null).get("items")).isEmpty(),"another hospital sees none");
+ }
+}

@@ -1,0 +1,64 @@
+package org.medicuria.operations.billing;
+
+import java.util.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.medicuria.operations.billing.BillingCore.Cmd;
+import org.medicuria.operations.domain.OperationWorkflow;
+
+/**
+ * M19 ledger reports, manual journals and treasury reconciliations. Admission through {@link BillingAdmission}; m19:read for reads,
+ * m19:post for manual journals and reconciliations. Every POST needs an {@code Idempotency-Key} header (UUID).
+ */
+@RestController
+@RequestMapping("/api/v1/operations/M19/billing")
+public final class LedgerReportApi {
+ private final BillingAdmission admission;
+ private final LedgerReportService ledger;
+ public LedgerReportApi(BillingAdmission admission,LedgerReportService ledger){this.admission=admission;this.ledger=ledger;}
+ private OperationWorkflow.Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
+ private Cmd cmd(Jwt jwt,String key){
+  OperationWorkflow.Actor a=actor(jwt);
+  try{return new Cmd(a,key==null?null:UUID.fromString(key));}catch(IllegalArgumentException e){throw BillingException.bad("idempotency_key_required");}
+ }
+ private static UUID id(String s){try{return UUID.fromString(s);}catch(IllegalArgumentException e){throw BillingException.bad("invalid_id");}}
+
+ // Redacted error mapping for this controller (BillingErrors is limited to its own controllers): stable codes, never SQL text.
+ private static final java.util.regex.Pattern CODE=java.util.regex.Pattern.compile("(m19_[a-z_]+)");
+ private static org.springframework.http.ResponseEntity<Map<String,String>> dbCode(Throwable ex,int fallback,String fallbackCode){
+  for(Throwable t=ex;t!=null;t=t.getCause()){
+   String m=t.getMessage();
+   if(m!=null){java.util.regex.Matcher x=CODE.matcher(m);if(x.find())return org.springframework.http.ResponseEntity.status(409).body(Map.of("error",x.group(1)));}
+  }
+  return org.springframework.http.ResponseEntity.status(fallback).body(Map.of("error",fallbackCode));
+ }
+ @ExceptionHandler(BillingException.class)
+ public org.springframework.http.ResponseEntity<Map<String,String>> billing(BillingException ex){
+  return org.springframework.http.ResponseEntity.status(ex.status()).body(Map.of("error",ex.getMessage()));
+ }
+ @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+ public org.springframework.http.ResponseEntity<Map<String,String>> integrity(org.springframework.dao.DataIntegrityViolationException ex){return dbCode(ex,409,"billing_integrity_conflict");}
+ @ExceptionHandler(org.springframework.transaction.TransactionSystemException.class)
+ public org.springframework.http.ResponseEntity<Map<String,String>> commitFailed(org.springframework.transaction.TransactionSystemException ex){return dbCode(ex,503,"billing_unavailable");}
+
+ @GetMapping("/ledger/statements") public Map<String,Object> statements(@RequestParam(required=false) String currency,@AuthenticationPrincipal Jwt jwt){
+  return ledger.statements(actor(jwt),currency);
+ }
+ @GetMapping("/ledger/aging") public Map<String,Object> aging(@RequestParam(required=false) String currency,@RequestParam(required=false) String asOf,@AuthenticationPrincipal Jwt jwt){
+  return ledger.aging(actor(jwt),currency,asOf);
+ }
+ @PostMapping("/ledger/journals") public Map<String,Object> manualJournal(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return ledger.postManualJournal(cmd(jwt,k),body);
+ }
+ @GetMapping("/reconciliations") public Map<String,Object> reconciliations(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){
+  return ledger.reconciliations(actor(jwt),status);
+ }
+ @PostMapping("/reconciliations") public Map<String,Object> createReconciliation(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return ledger.createReconciliation(cmd(jwt,k),body);
+ }
+ @PostMapping("/reconciliations/{id}/close") public Map<String,Object> closeReconciliation(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,
+   @RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return ledger.closeReconciliation(cmd(jwt,k),id(id),body==null?Map.of():body);
+ }
+}

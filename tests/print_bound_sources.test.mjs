@@ -73,9 +73,9 @@ test("P02 names refused and unavailable secondary sources instead of leaving bla
  assert.deepEqual((await show("P02",slip({},{[REG+P]:no(503)}))).fields.patient_1,{gap:"sourceDown"});
  assert.deepEqual((await show("P02",slip({},{[REG+P]:no(403)}))).fields.patient_1,{gap:"refused"});
 });
-test("the scheduling BFF forwards a single appointment read by id only, without parameters",()=>{
- assert.ok(allowed("GET","appointments/"+R));assert.ok(!allowed("POST","appointments/"+R));
- for(const bad of ["appointments/x","slots/"+R,"resources/"+R,"waitlist/"+R,"appointments/"+R+"/override","patient_proofs/"+R])assert.ok(!allowed("GET",bad),bad);
+test("the scheduling BFF forwards single-record reads by id only, without parameters",()=>{
+ for(const one of ["appointments/"+R,"slots/"+R,"resources/"+R,"waitlist/"+R]){assert.ok(allowed("GET",one),one);assert.ok(!allowed("POST",one),one);}
+ for(const bad of ["appointments/x","slots/x","appointments/"+R+"/override","patient_proofs/"+R])assert.ok(!allowed("GET",bad),bad);
  assert.equal(scopedQuery("appointments/"+R,new URLSearchParams())?.toString(),"");
  assert.equal(scopedQuery("appointments/"+R,new URLSearchParams("limit=1")),null);
 });

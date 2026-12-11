@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-11T14:02:07+00:00",
-  "mainShaInspected": "8644d2075f2b9cee904e1b596dd8a375a740be01",
+  "generatedAtUtc": "2026-12-11T14:31:36+00:00",
+  "mainShaInspected": "3380508a883adce3c7c0853d0a406f0b1e3ff493",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -233,14 +233,6 @@
       "branch": "claude/main-ci-fixes",
       "base": "main",
       "draft": true
-    },
-    {
-      "number": 611,
-      "title": "feat: missing scheduling and billing server routes",
-      "head": "2228a1e546041b52d12d18d7e79035123324ec2c",
-      "branch": "claude/missing-server-routes",
-      "base": "main",
-      "draft": false
     }
   ],
   "modules": [
@@ -269,7 +261,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 16,
+      "codeSignals": 17,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -639,7 +631,7 @@
     },
     {
       "id": "M19",
-      "codeSignals": 47,
+      "codeSignals": 50,
       "exampleSourcePaths": [
         "apps/web/app/api/m19/proxy/[...segments]/route.ts",
         "apps/web/app/api/operations/m19/print-documents/[documentId]/route.ts",

@@ -122,8 +122,8 @@ test("PA-08 roster: reads and the staff link are proxied; shift ingest and revok
  const id="0f6b2c3e-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
  assert.ok(schedulingPolicy("GET","roster/shifts"));assert.ok(schedulingPolicy("GET","staff-resources"));assert.ok(schedulingPolicy("POST","staff-resources"));
  assert.ok(!schedulingPolicy("POST","roster/shifts"));assert.ok(!schedulingPolicy("POST","roster/shifts/"+id+"/revoke"));
- for(const r of ["slots/"+id,"waitlist/"+id,"resources/"+id])assert.ok(!schedulingPolicy("GET",r),"no service route: GET "+r);
- assert.ok(!schedulingPolicy("POST","waitlist/"+id+"/cancel"),"no service route");
+ for(const r of ["slots/"+id,"waitlist/"+id,"resources/"+id])assert.ok(schedulingPolicy("GET",r),"served by scheduling-core: GET "+r);
+ assert.ok(schedulingPolicy("POST","waitlist/"+id+"/cancel"),"served by scheduling-core");
  const panel=readFileSync("apps/web/components/scheduling/RosterPanel.tsx","utf8");
  assert.match(panel,/idempotencyKey=\(intents\.current\[intent\]\?\?=uuidV4\(\)\)/);
  assert.match(panel,/expectedVersion/);assert.doesNotMatch(panel,/"POST","roster\/shifts/);
