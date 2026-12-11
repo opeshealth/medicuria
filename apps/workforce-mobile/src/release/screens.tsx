@@ -44,7 +44,9 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 
 export function ConfigErrorScreen({ detail }: { detail?: string }) {
   const t = releaseStrings();
-  return <FullScreenMessage title={t.configTitle} body={detail ? `${t.configBody}\n\n${detail}` : t.configBody} />;
+  // Build/update fingerprint so a failing install can be identified remotely without reaching Profile.
+  const diag = `update ${Updates.updateId ? Updates.updateId.slice(0, 8) : 'embedded'} · ${Updates.channel || 'no-channel'} · runtime ${Updates.runtimeVersion || '?'}${Updates.isEmbeddedLaunch ? ' · embedded launch' : ''}`;
+  return <FullScreenMessage title={t.configTitle} body={detail ? `${t.configBody}\n\n${detail}\n\n${diag}` : `${t.configBody}\n\n${diag}`} />;
 }
 
 export function OfflineBanner({ language }: { language?: 'en' | 'fr' }) {

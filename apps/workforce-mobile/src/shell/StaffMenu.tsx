@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AccessibilityInfo, Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Button, Icon, type IconName } from '../components';
+import { AppText, Button, Icon } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
 import { useT } from '../i18n/g1';
@@ -15,15 +15,6 @@ import { setLocked } from './IdleLock';
  * Header actions on every staff screen: a hamburger that opens the role menu,
  * then Shift and notifications beside it (both one tap away from any console).
  */
-/** Sidebar icon per menu key (DrawerMenu design: iconed rows, grouped). */
-const MENU_ICONS: Record<string, IconName> = {
-  queue: 'stethoscope', antenatal: 'heart', wards: 'bed', 'ward-patients': 'users',
-  triage: 'pulse', 'walk-in': 'plus', rooms: 'grid', lab: 'flask', imaging: 'scan', echo: 'scan',
-  pharmacy: 'pill', 'pharmacy-stock': 'drop', cashier: 'cash', 'cashier-claims': 'card',
-  gate: 'door', visitors: 'users', admin: 'dashboard', 'admin-staff': 'users',
-  'admin-questionnaires': 'list', 'admin-reports': 'book', timetable: 'clock',
-  reports: 'star', 'verify-id': 'profile', attendance: 'checkIn', 'badge-scan': 'scan', offline: 'refresh', registration: 'edit', alerts: 'bell', shifts: 'calendar', about: 'info', profile: 'profile',
-};
 
 export function StaffMenuButton() {
   const [open, setOpen] = useState(false);
@@ -41,7 +32,7 @@ export function StaffMenuButton() {
   // White on the midnight-blue header, blue on the daylight-white header.
   const shiftLabel = language === 'fr' ? 'Garde' : 'Shift';
   const alertsLabel = language === 'fr' ? 'Alertes' : 'Alerts';
-  const ink = highContrast ? '#000' : mood === 'daylight' ? palette.techBlue : palette.glacier;
+  const ink = highContrast ? palette.ink : mood === 'daylight' ? palette.techBlue : palette.glacier;
 
   const go = (href: string) => { setOpen(false); haptic('tap'); router.navigate(href as never); };
   const tap = (href: string) => { haptic('tap'); router.navigate(href as never); };
@@ -87,7 +78,7 @@ export function StaffMenuButton() {
         </Pressable>
       </View>
       <Modal visible={open} animationType="fade" transparent onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(1,7,33,0.4)', alignItems: width >= 768 ? 'flex-end' : 'stretch' }}>
+        <View style={{ flex: 1, backgroundColor: palette.scrim, alignItems: width >= 768 ? 'flex-end' : 'stretch' }}>
           <SafeAreaView style={{ flex: 1, width: width >= 768 ? 380 : '100%', backgroundColor: palette.white }}>
             <ScrollView contentContainerStyle={{ padding: space(4), gap: space(2) }}>
               <AppText variant="title">{t.menuTitle}</AppText>
@@ -111,7 +102,7 @@ export function StaffMenuButton() {
                           backgroundColor: current ? palette.primaryBg : 'transparent',
                         }}
                       >
-                        <Icon name={MENU_ICONS[it.key] ?? 'grid'} size={20} color={current ? palette.techBlue : palette.slate} />
+                        <Icon name={it.icon} size={20} color={current ? palette.techBlue : palette.slate} />
                         <AppText weight={current ? 'bold' : 'medium'}>{label}</AppText>
                       </Pressable>
                     );

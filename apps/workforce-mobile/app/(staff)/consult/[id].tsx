@@ -124,7 +124,7 @@ export default function Consult() {
         <T size={13} color={palette.slate}>{t.dr.diagnosis}</T>
         {primaryDx ? (
           <View accessible accessibilityLabel={`${t.dr.diagnosis}: ${primaryDx.code} ${primaryDx.title}`} style={[styles.dxPill, { backgroundColor: palette.clinicalNavy }]}>
-            <T size={13} weight="semibold" color="#F3F7F9"><T size={13} mono weight="semibold" color="#F3F7F9">{primaryDx.code}</T> · {primaryDx.title}</T>
+            <T size={13} weight="semibold" color="#F3F7F9"><T size={13} style={{ fontVariant: ['tabular-nums'] }} weight="semibold" color="#F3F7F9">{primaryDx.code}</T> · {primaryDx.title}</T>
           </View>
         ) : <T size={13} color={palette.slate}>{t.noDiagnosis}</T>}
         <Chip label={t.dr.addDiagnosis} selected={panel === 'dx'} onPress={() => toggle('dx')} />

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AppText, Badge, Button, Card, Screen } from '../../src/components';
+import { AppText, Badge, ListRow, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { space } from '../../src/theme';
 import { getWardPatientsWithDoses, type WardAdmission } from '../../src/ward/api';
 import { useWardT, wardError } from '../../src/ward/i18n';
 
@@ -34,26 +34,20 @@ export default function WardPatients() {
     <Screen scroll={false}>
       <ScrollView contentContainerStyle={{ gap: space(3), paddingBottom: space(8) }}>
         <AppText variant="title" accessibilityRole="header">{t.wardPatients}</AppText>
-        <Button label={t.handover} variant="secondary" onPress={() => router.push('/(staff)/handover' as never)} />
-        {error ? <><AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText><Button label={t.retry} onPress={load} /></> : null}
+        {error ? <StateView kind="error" message={error} onRetry={load} retryLabel={t.retry} /> : null}
         {doseError ? <AppText color={palette.danger}>{t.doseCountsUnavailable} {wardError(t, doseError)}</AppText> : null}
-        {!rows && !error ? <AppText>{t.loading}</AppText> : null}
-        {rows?.length === 0 ? <AppText>{t.noPatients}</AppText> : null}
+        {!rows && !error ? <StateView kind="loading" message={t.loading} /> : null}
+        {rows?.length === 0 ? <StateView kind="empty" message={t.noPatients} /> : null}
         {rows?.map((a) => {
           const doses = a.dosesDue == null ? '' : `${a.dosesDue} ${t.dosesDue}${a.dosesOverdue ? ` · ${a.dosesOverdue} ${t.overdue}` : ''}`;
           const label = `${a.ward?.name ?? ''} ${t.bed} ${a.bed?.label ?? '-'}${doses ? `, ${doses}` : ''}`;
           return (
-            <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={label}
-              onPress={() => { haptic('tap'); router.push({ pathname: '/(staff)/ward/[id]', params: { id: a.id, patient: a.patientId } } as never); }}
-              style={{ minHeight: minTarget }}>
-              <Card>
-                <AppText weight="bold">{a.ward?.name} · {t.bed} {a.bed?.label ?? '—'}</AppText>
-                {a.admittedAt ? <AppText variant="secondary">{t.admitted} {new Date(a.admittedAt).toLocaleString()}</AppText> : null}
-                {doses ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginTop: space(2) }}>
-                  <Badge tone={a.dosesOverdue ? 'danger' : 'neutral'} label={doses} />
-                </View> : null}
-              </Card>
-            </Pressable>
+            <ListRow key={a.id} accessibilityLabel={label}
+              title={`${a.ward?.name ?? ''} · ${t.bed} ${a.bed?.label ?? '—'}`}
+              subtitle={a.admittedAt ? `${t.admitted} ${new Date(a.admittedAt).toLocaleString()}` : null}
+              onPress={() => { haptic('tap'); router.push({ pathname: '/(staff)/ward/[id]', params: { id: a.id, patient: a.patientId } } as never); }}>
+              {doses ? <Badge tone={a.dosesOverdue ? 'danger' : 'neutral'} label={doses} /> : null}
+            </ListRow>
           );
         })}
       </ScrollView>

@@ -47,7 +47,7 @@ const highContrastPalette: Palette = {
   signalBlue: '#000000', cyan: '#FFFFFF', iceCyan: '#FFFFFF', glacier: '#FFFFFF',
   silverMist: '#000000', softSteel: '#000000', steelGrey: '#000000', slate: '#000000',
   white: '#FFFFFF', danger: '#000000', dangerBg: '#FFFFFF', warning: '#000000', warningBg: '#FFFFFF',
-  success: '#000000', successBg: '#FFFFFF', primaryBg: '#FFFFFF',
+  success: '#000000', successBg: '#FFFFFF', primaryBg: '#FFFFFF', ink: '#000000', scrim: 'rgba(0,0,0,0.6)',
 };
 
 function deviceLanguage(): 'en' | 'fr' {

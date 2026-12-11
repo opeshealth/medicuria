@@ -9,13 +9,14 @@
  *   EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE   the offline service audience the session is also exchanged for (optional)
  */
 export const REDIRECT_URI = 'com.medicuria.app://oauth/callback';
-const env = (k: string) => (process.env[k] ?? '').trim();
+// Static process.env accesses only: Metro inlines EXPO_PUBLIC_* values at bundle time
+// for literal member expressions; a dynamic process.env[k] lookup stays empty on device.
 export const MEDICURIA = Object.freeze({
-  issuer: env('EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER'),
-  clientId: env('EXPO_PUBLIC_MEDICURIA_CLIENT_ID'),
-  gatewayAudience: env('EXPO_PUBLIC_MEDICURIA_GATEWAY_AUDIENCE'),
-  gatewayUrl: env('EXPO_PUBLIC_MEDICURIA_GATEWAY_URL').replace(/\/+$/, ''),
-  demo: env('EXPO_PUBLIC_MEDICURIA_DEMO') === '1',
+  issuer: (process.env.EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER ?? '').trim(),
+  clientId: (process.env.EXPO_PUBLIC_MEDICURIA_CLIENT_ID ?? '').trim(),
+  gatewayAudience: (process.env.EXPO_PUBLIC_MEDICURIA_GATEWAY_AUDIENCE ?? '').trim(),
+  gatewayUrl: (process.env.EXPO_PUBLIC_MEDICURIA_GATEWAY_URL ?? '').trim().replace(/\/+$/, ''),
+  demo: process.env.EXPO_PUBLIC_MEDICURIA_DEMO === '1',
 });
 /** M38 offline service. Both values set and https, or offline sync stays off (the panel says so). Static access so Expo inlines them. */
 export const OFFLINE = Object.freeze(((): { api: string; audience: string } | null => {

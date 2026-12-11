@@ -1,9 +1,9 @@
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AppText, Button, Screen, Watermark } from '../../src/components';
+import { AppText, Button, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { space, colors, type as typeScale } from '../../src/theme';
 import { useT } from '../../src/i18n/g9';
 import { useSession } from '../../src/shell';
 
@@ -51,14 +51,14 @@ export default function Manual() {
   return (
     <Screen padded={false} style={{ gap: 0 }}>
       <View style={{ padding: space(5), gap: space(2) }}>
-        <AppText variant="caption" weight="semibold" color={highContrast ? '#000' : palette.iceCyan} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>OPES Health Systems</AppText>
-        <AppText variant="title" accessibilityRole="header" color={highContrast ? '#000' : palette.clinicalNavy} style={{ fontSize: 26 * textScale }}>{m.title}</AppText>
-        <AppText variant="secondary" color={highContrast ? '#000' : palette.slate}>{m.intro}</AppText>
+        <AppText variant="caption" weight="semibold" color={highContrast ? colors.ink : palette.iceCyan} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Medicuria</AppText>
+        <AppText variant="title" accessibilityRole="header" color={highContrast ? colors.ink : palette.clinicalNavy} style={{ fontSize: typeScale.title * textScale }}>{m.title}</AppText>
+        <AppText variant="secondary" color={highContrast ? colors.ink : palette.slate}>{m.intro}</AppText>
       </View>
       <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(8), gap: space(3) }}>
-        <View style={{ borderWidth: 1, borderColor: highContrast ? '#000' : palette.silverMist, borderRadius: 16, padding: space(4), gap: space(2), backgroundColor: palette.white }}>
-          <AppText weight="bold" accessibilityRole="header" color={highContrast ? '#000' : palette.clinicalNavy}>{mySection.title}</AppText>
-          <AppText variant="secondary" color={highContrast ? '#000' : palette.slate} style={{ lineHeight: 20 * textScale }}>{mySection.body}</AppText>
+        <View style={{ borderWidth: 1, borderColor: highContrast ? colors.ink : palette.silverMist, borderRadius: 16, padding: space(4), gap: space(2), backgroundColor: palette.white }}>
+          <AppText weight="bold" accessibilityRole="header" color={highContrast ? colors.ink : palette.clinicalNavy}>{mySection.title}</AppText>
+          <AppText variant="secondary" color={highContrast ? colors.ink : palette.slate} style={{ lineHeight: 20 * textScale }}>{mySection.body}</AppText>
         </View>
         <Button variant="secondary" label={t.back} onPress={() => router.back()} />
       </ScrollView>

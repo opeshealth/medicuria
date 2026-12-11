@@ -2,7 +2,8 @@ import { api } from '../api/client';
 import type { AccessibilityPrefs, ConsultPointInfo, DoctorInfo, RoomInfo, Ticket } from './types';
 import { mockPrefs, mockRoom, mockTicket, mockTransfer, setMockPrefs } from './mocks';
 
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 
 function delay<T>(v: T): Promise<T> {
   return new Promise((r) => setTimeout(() => r(v), 250));

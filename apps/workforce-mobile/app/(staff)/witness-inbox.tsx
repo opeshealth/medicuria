@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView } from 'react-native';
-import { AppText, Badge, Button, Card, Screen } from '../../src/components';
+import { AppText, Badge, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { idempotencyKey } from '../../src/medicuria/gateway';
@@ -13,7 +13,7 @@ import { useWardT, wardError } from '../../src/ward/i18n';
  */
 export default function WitnessInbox() {
   const t = useWardT();
-  const { palette, haptic, speak } = useA11y();
+  const { haptic, speak } = useA11y();
   const [items, setItems] = useState<WitnessRequest[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -46,18 +46,16 @@ export default function WitnessInbox() {
       <ScrollView contentContainerStyle={{ gap: space(3), paddingBottom: space(8) }}>
         <AppText variant="title" accessibilityRole="header">{t.witnessInbox}</AppText>
         {msg ? <AppText accessibilityLiveRegion="polite" weight="semibold">{msg}</AppText> : null}
-        {error ? <><AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText><Button label={t.retry} onPress={load} /></> : null}
-        {!items && !error ? <AppText>{t.loading}</AppText> : null}
-        {items?.length === 0 ? <AppText>{t.witnessEmpty}</AppText> : null}
+        {error ? <StateView kind="error" message={error} onRetry={load} retryLabel={t.retry} /> : null}
+        {!items && !error ? <StateView kind="loading" message={t.loading} /> : null}
+        {items?.length === 0 ? <StateView kind="empty" message={t.witnessEmpty} /> : null}
         {items?.map((r) => (
-          <Card key={r.checkId}>
-            <AppText weight="bold">{r.medicationDisplay ?? '—'}</AppText>
-            <AppText variant="secondary">{[r.doseValue, r.unit?.code, r.route?.code].filter(Boolean).join(' ')}</AppText>
+          <ListRow key={r.checkId} title={r.medicationDisplay ?? '—'} subtitle={[r.doseValue, r.unit?.code, r.route?.code].filter(Boolean).join(' ')}
+            values={[{ label: t.checkedAt, value: time(r.checkedAt) }, { label: t.validUntil, value: time(r.validUntil) }]}
+            actions={<RowAction label={t.witness} icon="eye" tone="primary" onPress={() => witness(r)} disabled={busy} accessibilityLabel={`${t.witness}: ${r.medicationDisplay ?? ''}`} />}>
             {!r.orderDescribed ? <Badge tone="warning" label={t.notDescribed} /> : null}
-            <AppText variant="secondary">{t.checkedAt} {time(r.checkedAt)} · {t.validUntil} {time(r.validUntil)}</AppText>
             {r.scanUnavailableReason ? <AppText variant="secondary">{t.scanWhy}: {t.scanWords[r.scanUnavailableReason as keyof typeof t.scanWords] ?? r.scanUnavailableReason}</AppText> : null}
-            <Button label={t.witness} onPress={() => witness(r)} disabled={busy} accessibilityLabel={`${t.witness}: ${r.medicationDisplay ?? ''}`} />
-          </Card>
+          </ListRow>
         ))}
       </ScrollView>
     </Screen>

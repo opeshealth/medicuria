@@ -7,12 +7,29 @@ export const FEATURE_READY = {
   labCollect: false,
   /** g6 enterResult: per-analyte result entry. */
   labResultEntry: false,
-  /** g6 dispense: dispensing with preparation checks and recipient verification. */
-  pharmacyDispense: false,
+  /** src/lab: accept order, bedside collection (identity check + label read-back), receipt by a second person, rejection with recollection (LabHttpHandler). */
+  labBenchSpecimens: true,
+  /** src/lab: result entry per analyte of the order's panel, and supersede of an unverified result. */
+  labBenchResults: true,
+  /** src/lab: open critical results and the lab's contact attempts (acknowledgement stays the clinician's). */
+  labCritical: true,
+  /** pharmacy/DispenseFlow: reserve, release request, preparation, release decision, handover with recipient check; was g6 dispense: preparation checks and recipient verification. */
+  pharmacyDispense: true,
+  /** pharmacy/api batch quarantine, recall and quarantine release (each button also needs its grant). */
+  pharmacyBatchHold: true,
+  /** g6 lowStock from the operations-core stores reorder report (m22:read). */
+  pharmacyLowStock: true,
   /** g7 waiveInvoice / deferInvoice / insurance claim from the cashier desk. */
   cashierWaive: false,
   cashierDefer: false,
   cashierInsurance: false,
+  /** cashier desk (src/cashier): own drawer open/hand-over, receipt view/print, discount request, bill lookup, cover split, daily report. */
+  cashierShift: true,
+  cashierReceipt: true,
+  cashierDiscount: true,
+  cashierLookup: true,
+  cashierCoverage: true,
+  cashierDailyReport: true,
   /** g8 adminApi formulary editing (pharmacy-stock Add/Edit medicine). */
   formularyEdit: false,
   /** g8 adminApi ward/bed set-up and bed status changes (wards.tsx). */
@@ -44,6 +61,8 @@ export const FEATURE_READY = {
   wardMar: true,
   /** ward/api per-patient SBAR handover to a named receiving nurse (M10). */
   wardHandoverSubmit: true,
+  /** src/imaging: imaging board (worklists), booking, acquisition, PACS viewer launch, report draft/edit/submit, verify/return, screening review (ImagingHttpHandler). */
+  imagingBoard: true,
 } as const;
 
 export type Feature = keyof typeof FEATURE_READY;

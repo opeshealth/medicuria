@@ -1,4 +1,5 @@
 import { mx, seg } from '../medicuria/gateway';
+import { USE_MOCKS } from '../medicuria/flags';
 
 export type AttendanceStatus = 'upcoming' | 'present' | 'late' | 'not_in_yet' | 'absent';
 export type Attendance = { status: AttendanceStatus; clocked_in_at: string | null; late_minutes: number };
@@ -23,8 +24,6 @@ export type Timetable = {
   totals: { on_duty: number | null; scheduled_today: number; attendance: number | null; late: number | null; late_avg_minutes: number; absent: number | null; not_in_yet: number | null };
   month: { label: string; people: { user: { id: string | number; name: string }; planned: number; worked: number; late: number; absent: number; hours: number }[] };
 };
-
-const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
 
 function iso(d: Date) {
   return d.toISOString().slice(0, 10);

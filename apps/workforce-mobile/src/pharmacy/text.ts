@@ -1,0 +1,102 @@
+/** EN/FR copy for phone dispensing and batch holds, and plain words for pharmacy-service refusal codes (same wording as the web workbench). */
+import { useA11y } from '../a11y/A11yProvider';
+import { ApiError } from '../api/client';
+import { refusalCode } from './api';
+
+const en = {
+  allergies: 'Allergies', allergyLoading: 'Reading the allergy record…', allergyNoGrant: 'Your role cannot read allergies. Check the prescription with the prescriber if in doubt.',
+  NOT_ASSESSED: 'Allergies have not been assessed for this patient.', NO_KNOWN_ALLERGIES: 'No known allergies (recorded).', UNKNOWN: 'Allergy status unknown (recorded).',
+  dispenses: 'Dispensing', noDispense: 'Nothing reserved yet for this prescription.', remaining: 'Still to dispense',
+  quantity: 'Quantity', location: 'Storage location', noLocation: 'No storage location holds stock of this medicine.',
+  reserve: 'Reserve stock', reserveNote: 'The batch that expires first is chosen for you. Reserving is not permission to dispense.',
+  reserveNoGrant: 'Your role cannot reserve stock. A pharmacy technician reserves it first.',
+  requestRelease: 'Request clinical release', prepare: 'Record preparation checks', prepChecks: 'Preparation checks',
+  consume: 'Get release decision', lookup: 'Check release outcome', handover: 'Confirm handover', retryConfirm: 'Resend handover confirmation',
+  cancel: 'Cancel reservation', cancelled: 'Reservation cancelled; the stock is back.',
+  recipient: 'Patient or person collecting', recipientCheck: 'Identity check done', instructions: 'Instructions given to the person collecting',
+  witness: 'Witness staff identifier', witnessNeeded: 'This medicine needs a witness.',
+  notSetUp: 'Not set up at this hospital yet:', prepNotSet: 'preparation checks', recipNotSet: 'recipient identity checks',
+  stop: 'Stop requested: do not hand over.', denied: 'Release denied', done: 'Handed over',
+  batch: 'Batch', expires: 'expires', step: 'Step done', noGrant: 'Your role does not allow this step.',
+  RESERVED: 'Stock reserved', RELEASE_REQUESTED: 'Release requested – prepare', PREPARED: 'Prepared – awaiting release decision', CONSUME_PENDING: 'Outcome unknown',
+  AUTHORIZED: 'Authorized for handover', DENIED: 'Release denied', HANDED_OVER: 'Handed over', RECONCILED: 'Reconciled', RESERVATION_RELEASED: 'Reservation cancelled',
+  hold: 'Batch actions', reason: 'Reason (3 to 200 characters)', quarantine: 'Quarantine batch', recall: 'Recall batch', releaseHold: 'Release from quarantine',
+  holdNote: 'Releasing from quarantine must be done by a different person from the one who quarantined it.', close: 'Close', holdDone: 'Batch updated.',
+  lowNoGrant: 'Your role cannot read the stores reorder report.',
+};
+type PharmacyText = typeof en;
+const fr: PharmacyText = {
+  allergies: 'Allergies', allergyLoading: 'Lecture du dossier d’allergies…', allergyNoGrant: 'Votre rôle ne permet pas de lire les allergies. En cas de doute, vérifiez avec le prescripteur.',
+  NOT_ASSESSED: 'Les allergies de ce patient n’ont pas été évaluées.', NO_KNOWN_ALLERGIES: 'Aucune allergie connue (enregistré).', UNKNOWN: 'Statut allergique inconnu (enregistré).',
+  dispenses: 'Dispensation', noDispense: 'Rien n’est encore réservé pour cette prescription.', remaining: 'Reste à délivrer',
+  quantity: 'Quantité', location: 'Emplacement de stockage', noLocation: 'Aucun emplacement ne détient de stock de ce médicament.',
+  reserve: 'Réserver le stock', reserveNote: 'Le lot qui périme en premier est choisi pour vous. La réservation n’est pas une autorisation de dispenser.',
+  reserveNoGrant: 'Votre rôle ne permet pas de réserver le stock. Un préparateur le réserve d’abord.',
+  requestRelease: 'Demander la libération clinique', prepare: 'Enregistrer les contrôles de préparation', prepChecks: 'Contrôles de préparation',
+  consume: 'Obtenir la décision de libération', lookup: 'Vérifier le résultat de la libération', handover: 'Confirmer la remise', retryConfirm: 'Renvoyer la confirmation de remise',
+  cancel: 'Annuler la réservation', cancelled: 'Réservation annulée ; le stock est rendu.',
+  recipient: 'Patient ou personne qui retire', recipientCheck: 'Vérification d’identité effectuée', instructions: 'Instructions données à la personne qui retire',
+  witness: 'Identifiant du témoin', witnessNeeded: 'Ce médicament exige un témoin.',
+  notSetUp: 'Pas encore configuré dans cet établissement :', prepNotSet: 'contrôles de préparation', recipNotSet: 'vérifications d’identité du destinataire',
+  stop: 'Arrêt demandé : ne remettez pas.', denied: 'Libération refusée', done: 'Remis',
+  batch: 'Lot', expires: 'périme', step: 'Étape effectuée', noGrant: 'Votre rôle ne permet pas cette étape.',
+  RESERVED: 'Stock réservé', RELEASE_REQUESTED: 'Libération demandée – à préparer', PREPARED: 'Préparé – en attente de décision', CONSUME_PENDING: 'Résultat inconnu',
+  AUTHORIZED: 'Autorisé pour la remise', DENIED: 'Libération refusée', HANDED_OVER: 'Remis', RECONCILED: 'Rapproché', RESERVATION_RELEASED: 'Réservation annulée',
+  hold: 'Actions sur le lot', reason: 'Motif (3 à 200 caractères)', quarantine: 'Mettre le lot en quarantaine', recall: 'Rappeler le lot', releaseHold: 'Sortir de quarantaine',
+  holdNote: 'La sortie de quarantaine doit être faite par une autre personne que celle qui l’a mise en quarantaine.', close: 'Fermer', holdDone: 'Lot mis à jour.',
+  lowNoGrant: 'Votre rôle ne permet pas de lire le rapport de réapprovisionnement du magasin.',
+};
+
+export function usePharmacyText(): PharmacyText {
+  const { language } = useA11y();
+  return language === 'fr' ? fr : en;
+}
+
+const CODES: Record<string, [string, string]> = {
+  invalid_transition: ['This step does not fit the dispense’s current state. Reload.', 'Cette étape ne correspond pas à l’état actuel de la dispensation. Rechargez.'],
+  order_not_active: ['This prescription is no longer active.', 'Cette prescription n’est plus active.'],
+  stop_requested: ['A stop was requested for this prescription. Do not hand over.', 'Un arrêt a été demandé pour cette prescription. Ne remettez pas.'],
+  release_authorization_required: ['The release has not been authorized yet.', 'La libération n’a pas encore été autorisée.'],
+  release_ticket_required: ['Request the clinical release first.', 'Demandez d’abord la libération clinique.'],
+  release_ticket_expired: ['The release ticket expired. Cancel the reservation and start again.', 'Le ticket de libération a expiré. Annulez la réservation et recommencez.'],
+  ticket_already_issued: ['A release was already requested for this dispense.', 'Une libération a déjà été demandée pour cette dispensation.'],
+  outcome_unknown_use_status_lookup: ['The release outcome is unknown. Use “Check release outcome”.', 'Le résultat de la libération est inconnu. Utilisez « Vérifier le résultat ».'],
+  release_outcome_unknown: ['The prescribing service did not answer. Try again shortly.', 'Le service de prescription n’a pas répondu. Réessayez sous peu.'],
+  already_handed_over: ['This dispense was already handed over.', 'Cette dispensation a déjà été remise.'],
+  witness_required: ['This product needs a witness. Enter the witness before handing over.', 'Ce produit exige un témoin. Indiquez le témoin avant la remise.'],
+  witness_must_be_independent: ['The witness must be a different person from the one handing over.', 'Le témoin doit être une autre personne que celle qui effectue la remise.'],
+  handover_quantity_mismatch: ['The quantity handed over must equal the quantity reserved.', 'La quantité remise doit être égale à la quantité réservée.'],
+  instructions_acknowledgement_required: ['Confirm that the instructions were given to the recipient.', 'Confirmez que les instructions ont été données au destinataire.'],
+  preparation_checks_incomplete: ['Not every preparation check is ticked. Complete all of them.', 'Tous les contrôles de préparation ne sont pas cochés. Complétez-les tous.'],
+  preparation_checks_not_configured: ['Preparation checks are not set up. An authorised person must add them under pharmacy settings.', 'Les contrôles de préparation ne sont pas définis. Une personne autorisée doit les ajouter dans les paramètres de la pharmacie.'],
+  recipient_checks_not_configured: ['Recipient checks are not set up. An authorised person must add them under pharmacy settings.', 'Les contrôles du destinataire ne sont pas définis. Une personne autorisée doit les ajouter dans les paramètres de la pharmacie.'],
+  recipient_check_not_configured: ['That recipient check is not in the hospital’s list.', 'Ce contrôle du destinataire n’est pas dans la liste de l’établissement.'],
+  product_control_not_configured: ['Controlled-medicine rules for this product are not set in pharmacy settings.', 'Les règles de médicament contrôlé de ce produit ne sont pas définies dans les paramètres de la pharmacie.'],
+  dispense_limit_exceeded: ['This is more than one dispense may hold for this product. Reduce the quantity.', 'C’est plus que le maximum par dispensation pour ce produit. Réduisez la quantité.'],
+  order_quantity_exceeded: ['This would dispense more than the prescription allows. Reduce the quantity.', 'Cela dépasserait la quantité prescrite. Réduisez la quantité.'],
+  no_eligible_stock: ['No eligible stock (in date, not quarantined or recalled) at this location.', 'Aucun stock admissible (non périmé, ni en quarantaine ni rappelé) à cet emplacement.'],
+  fefo_batch_insufficient: ['The earliest-expiring batch does not hold enough. Reserve a smaller quantity.', 'Le lot qui périme en premier n’en contient pas assez. Réservez une quantité moindre.'],
+  unit_mismatch: ['The unit does not match the prescription.', 'L’unité ne correspond pas à la prescription.'],
+  unit_system_required: ['The prescription has no coded unit; it cannot be dispensed here.', 'La prescription n’a pas d’unité codée ; elle ne peut pas être dispensée ici.'],
+  substitution_required: ['A different product needs an approved substitution.', 'Un autre produit exige une substitution approuvée.'],
+  invalid_quantity: ['Enter a quantity above zero.', 'Saisissez une quantité supérieure à zéro.'],
+  invalid_text: ['A text field is missing, too short or too long.', 'Un champ de texte est manquant, trop court ou trop long.'],
+  invalid_code: ['One of the codes is not in the hospital’s list.', 'Un des codes n’est pas dans la liste de l’établissement.'],
+  approver_must_be_independent: ['The person who quarantined this batch cannot release it. Ask a different authorised person.', 'La personne qui a mis ce lot en quarantaine ne peut pas l’en sortir. Demandez à une autre personne autorisée.'],
+  idempotency_collision: ['This request was already used for different content. Reload and try again.', 'Cette demande a déjà servi pour un autre contenu. Rechargez et réessayez.'],
+  idempotency_key_required: ['The request was not identified. Try again.', 'La demande n’était pas identifiée. Réessayez.'],
+  malformed_request: ['The service refused the request as incomplete.', 'Le service a refusé la demande comme incomplète.'],
+  not_found: ['Not found. It may have been completed already.', 'Introuvable. Elle a peut-être déjà été traitée.'],
+};
+
+/** 403/503/network keep the gateway's wording; service refusal codes get plain words; unknown codes are shown with the code. */
+export function pharmacyError(e: unknown, lang: 'en' | 'fr'): string {
+  if (e instanceof ApiError && (e.status === 403 || e.status === 503 || e.status === 0)) return e.message;
+  const code = refusalCode(e);
+  if (code) {
+    const m = CODES[code];
+    if (m) return m[lang === 'fr' ? 1 : 0];
+    return lang === 'fr' ? `Refusé par le service (${code}).` : `Refused by the service (${code}).`;
+  }
+  return e instanceof Error ? e.message : String(e);
+}

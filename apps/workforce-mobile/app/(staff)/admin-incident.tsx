@@ -1,148 +1,92 @@
-/** AdminIncident design: active mass-casualty banner, casualties per triage tag, casualty board. */
+/**
+ * One IT incident (reliability-core, M40): timeline and the manage actions the service allows for m40:incident_manage —
+ * acknowledge (OPEN), mitigation status (ACKNOWLEDGED -> MITIGATING/MITIGATED, MITIGATING -> MITIGATED), note, escalate (level < 3).
+ * Each command carries expectedVersion; a stale version or wrong state comes back as a refusal and is shown.
+ */
 import React, { useCallback, useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { AppText } from '../../src/components';
-import { radius, space } from '../../src/theme';
-import { useT } from '../../src/i18n/g8';
-import { useAnnounce } from '../../src/g8/ui';
-import { hhmm, KButton, KI, KMessage, KPanel, KPill, KScreen, Tone, toneColors, useKit , usePoll } from '../../src/g7/kit';
-import { getActiveIncident, getCasualties, getIncident, standDownIncident, type Casualty, type Incident } from '../../src/g8/api';
+import { View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { AppText, CriticalAlert } from '../../src/components';
+import { space } from '../../src/theme';
+import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/g7/kit';
+import { idempotencyKey } from '../../src/medicuria/gateway';
+import { P, useCan } from '../../src/medicuria/permissions';
+import { incidentAcknowledge, incidentEscalate, incidentGet, incidentNote, incidentStatus, type ItIncident } from '../../src/admin/api';
+import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
 
-// Tones follow the web's TriageTag::tone(): immediate=emergency, delayed=urgent, minimal=success, expectant/dead=neutral.
-const TAGS = ['immediate', 'delayed', 'minimal', 'expectant', 'dead'] as const;
-const tagTone = (tag: string | null): Tone => (tag === 'immediate' ? 'danger' : tag === 'delayed' ? 'warning' : tag === 'minimal' ? 'success' : 'neutral');
-const COLS = [1, 2, 1.2, 2];
+const S = {
+  en: {
+    eyebrow: 'IT incident', loading: 'Loading…', missing: 'No incident selected.', impact: 'Impact', declared: 'Declared', level: 'Escalation level',
+    overdue: 'Acknowledgement overdue', ack: 'Acknowledge', text: 'Note or reason (at least 5 characters)', note: 'Add note',
+    mitigating: 'Mark mitigating', mitigated: 'Mark mitigated', escalate: 'Escalate', done: 'Saved.', timeline: 'Timeline',
+  },
+  fr: {
+    eyebrow: 'Incident informatique', loading: 'Chargement…', missing: 'Aucun incident choisi.', impact: 'Impact', declared: 'Déclaré', level: 'Niveau d’escalade',
+    overdue: 'Acquittement en retard', ack: 'Acquitter', text: 'Note ou motif (5 caractères minimum)', note: 'Ajouter une note',
+    mitigating: 'Atténuation en cours', mitigated: 'Atténué', escalate: 'Escalader', done: 'Enregistré.', timeline: 'Chronologie',
+  },
+};
+
+type Cmd = 'ack' | 'note' | 'MITIGATING' | 'MITIGATED' | 'escalate';
 
 export default function AdminIncident() {
-  const t = useT();
-  const a = t.adm;
-  const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string }>();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const lang = useLang();
+  const s = S[lang];
   const k = useKit(true);
-  const announce = useAnnounce();
-  const { width } = useWindowDimensions();
-  const tablet = width >= 768;
-  const [incident, setIncident] = useState<Incident | null | undefined>(undefined);
-  const [list, setList] = useState<Casualty[]>([]);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const canManage = useCan(P.incidentManage);
+  const load = useCallback(async (): Promise<ItIncident | null> => (id ? incidentGet(String(id)) : null), [id]);
+  const [state, reload] = useLoad(load, lang, 30_000);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState<Cmd | null>(null);
+  const [pending, setPending] = useState<{ cmd: Cmd; key: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const load = useCallback(async () => {
+  async function run(cmd: Cmd, inc: ItIncident) {
+    const commandId = pending?.cmd === cmd ? pending.key : idempotencyKey();
+    setPending({ cmd, key: commandId }); setBusy(cmd); setMsg(null);
     try {
-      // ?id= opens a past incident from the history screen; without it, the active one.
-      const i = params.id ? await getIncident(params.id) : await getActiveIncident();
-      setIncident(i);
-      setList(i ? await getCasualties(i.id) : []);
-      setNow(Date.now());
-    } catch { setMsg({ text: t.loadError, error: true }); }
-  }, [t.loadError, params.id]);
-  usePoll(load, 20_000);
-
-  const standDown = async () => {
-    if (!incident) return;
-    setBusy(true);
-    try {
-      await standDownIncident(incident.id);
-      announce(a.stoodDown);
-      setMsg({ text: a.stoodDown });
-      setConfirm(false);
-      await load();
-    } catch (e) { setMsg({ text: e instanceof Error ? e.message : t.loadError, error: true }); }
-    finally { setBusy(false); }
-  };
-
-  const who = (c: Casualty) => {
-    if (c.patient?.full_name) return `${c.patient.full_name}${c.estimated_age != null ? `, ${c.estimated_age} ${a.y}` : ''}`;
-    const sex = c.sex === 'male' ? a.male : c.sex === 'female' ? a.female : '';
-    return [a.unknown, sex, c.estimated_age != null ? `~${c.estimated_age} ${a.y}` : null].filter(Boolean).join(' ');
-  };
-  const dest = (c: Casualty) => [c.disposition ? a.dispositions[c.disposition] ?? c.disposition : null, c.disposition_detail].filter(Boolean).join(' · ') || '—';
-
-  if (incident === null) {
-    return (
-      <KScreen dark label={t.massCasualty}>
-        {msg && <KMessage k={k} text={msg.text} error={msg.error} />}
-        <KPanel k={k}><AppText variant="headline" accessibilityRole="header" color={k.text}>{a.noIncident}</AppText></KPanel>
-        <KButton k={k} kind="ghost" icon={KI.back} label={a.back} onPress={() => router.push('/(staff)/admin' as never)} />
-      </KScreen>
-    );
+      const t = text.trim();
+      if (cmd === 'ack') await incidentAcknowledge(inc.id, inc.version, commandId);
+      else if (cmd === 'note') await incidentNote(inc.id, t, 'NOTE', commandId);
+      else if (cmd === 'escalate') await incidentEscalate(inc.id, inc.version, t, commandId);
+      else await incidentStatus(inc.id, inc.version, cmd, t, commandId);
+      setPending(null); setText(''); setMsg({ ok: true, text: s.done }); reload();
+    } catch (e) {
+      setMsg({ ok: false, text: failText(e, lang) });
+    } finally { setBusy(null); }
   }
-  if (!incident) return <KScreen dark label={t.massCasualty}><AppText color={k.muted}>{t.loading}</AppText></KScreen>;
-
-  const mins = incident.declared_at ? Math.max(0, Math.round((now - new Date(incident.declared_at).getTime()) / 60000)) : null;
-  const counts = incident.counts ?? {};
-  const bad = toneColors(k, 'danger');
-  const tiles = [...((counts.untriaged ?? 0) > 0 ? (['untriaged'] as const) : []), ...TAGS];
 
   return (
-    <KScreen dark label={t.massCasualty}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space(3.5), backgroundColor: k.panel, borderWidth: k.hc ? 3 : 1.5, borderColor: k.hc ? '#000000' : bad.fg, borderRadius: radius.card, paddingHorizontal: space(4.5), paddingVertical: space(3.5) }}>
-        <View style={{ paddingHorizontal: space(3), paddingVertical: space(1.5), borderRadius: 10, backgroundColor: k.hc ? '#FFFFFF' : bad.bg, borderWidth: k.hc ? 2 : 0, borderColor: '#000000' }}>
-          <AppText variant="caption" weight="bold" color={k.hc ? '#000000' : bad.fg}>{a.activeFor}{mins !== null ? ` · ${mins} ${a.min}` : ''}</AppText>
-        </View>
-        <View style={{ flex: 1, minWidth: 220 }}>
-          <AppText variant="headline" weight="bold" accessibilityRole="header" color={k.text}>{[incident.name, incident.location].filter(Boolean).join(' · ')}</AppText>
-          <AppText variant="caption" weight="regular" color={k.muted}>
-            {[incident.declared_at ? `${a.declaredAt} ${hhmm(incident.declared_at)}` : null, incident.reference, incident.expected_casualties != null ? `${incident.expected_casualties} ${a.expected}` : null].filter(Boolean).join(' · ')}
-          </AppText>
-        </View>
-        {!confirm && <KButton k={k} kind="light" label={a.standDown} height={46} onPress={() => setConfirm(true)} />}
-      </View>
-      {confirm && (
-        <KPanel k={k}>
-          <AppText weight="bold" accessibilityRole="alert" color={k.text}>{a.standDownConfirm}</AppText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-            <KButton k={k} kind="ghost" label={a.cancel} onPress={() => setConfirm(false)} disabled={busy} />
-            <KButton k={k} kind="light" label={a.yesStandDown} onPress={standDown} loading={busy} disabled={busy} />
-          </View>
-        </KPanel>
-      )}
-      {msg && <KMessage k={k} text={msg.text} error={msg.error} />}
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3) }}>
-        {tiles.map((tag) => (
-          <View key={tag} accessible accessibilityLabel={`${a.tags[tag]}: ${counts[tag] ?? 0}`} style={{ flexGrow: 1, flexBasis: tablet ? 150 : 140, backgroundColor: k.panel, borderWidth: k.hc ? 2 : 0, borderColor: '#000000', borderRadius: radius.card, padding: space(3.5), gap: space(1.5) }}>
-            <KPill k={k} tone={tag === 'untriaged' ? 'primary' : tagTone(tag)} label={a.tags[tag]} />
-            <AppText variant="display" color={k.text} style={{ fontSize: 36 }}>{counts[tag] ?? 0}</AppText>
-          </View>
-        ))}
-      </View>
-
-      <View style={{ backgroundColor: k.panel, borderRadius: radius.hero - 2, overflow: 'hidden', borderWidth: k.hc ? 2 : 0, borderColor: '#000000' }}>
-        {tablet && (
-          <View style={{ flexDirection: 'row', paddingHorizontal: space(4.5), paddingVertical: space(3), backgroundColor: k.hc ? '#FFFFFF' : k.p.imperial }}>
-            {[a.colTag, a.colCasualty, a.colCategory, a.colDestination].map((h, i) => (
-              <AppText key={h} variant="caption" weight="bold" color={k.soft} style={{ flex: COLS[i], letterSpacing: 0.8, textTransform: 'uppercase' }}>{h}</AppText>
-            ))}
+    <KScreen dark label={s.eyebrow}>
+      <LoadView k={k} state={state} onRetry={reload} loading={s.loading} empty={s.missing} isEmpty={(v) => v === null}>
+        {(inc) => inc && (
+          <View style={{ gap: space(3) }}>
+            <Heading k={k} eyebrow={`${s.eyebrow} ${inc.number ?? ''} · ${inc.severity} · ${inc.status}`} title={inc.title} />
+            {inc.ackOverdue ? (
+              <CriticalAlert headline={s.overdue} detail={`${inc.title} · ${s.declared}: ${when(inc.declaredAt)}`}
+                actionLabel={canManage && inc.status === 'OPEN' ? s.ack : undefined} actionIcon="tick"
+                onAction={canManage && inc.status === 'OPEN' ? () => void run('ack', inc) : undefined} actionDisabled={busy !== null} />
+            ) : null}
+            <Row k={k} title={s.impact} lines={[inc.impact, `${s.declared}: ${when(inc.declaredAt)}`, `${s.level}: ${inc.escalationLevel ?? 0}`]} />
+            {canManage && inc.status !== 'RESOLVED' ? (
+              <KPanel k={k}>
+                {inc.status === 'OPEN' ? <KButton k={k} label={s.ack} loading={busy === 'ack'} disabled={busy !== null} onPress={() => void run('ack', inc)} height={48} /> : null}
+                <KField k={k} label={s.text} value={text} onChangeText={(v) => { setText(v); setPending(null); }} maxLength={500} multiline />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+                  <KButton k={k} kind="ghost" label={s.note} loading={busy === 'note'} disabled={busy !== null || !text.trim()} onPress={() => void run('note', inc)} height={48} />
+                  {inc.status === 'ACKNOWLEDGED' ? <KButton k={k} kind="ghost" label={s.mitigating} loading={busy === 'MITIGATING'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('MITIGATING', inc)} height={48} /> : null}
+                  {inc.status === 'ACKNOWLEDGED' || inc.status === 'MITIGATING' ? <KButton k={k} kind="ghost" label={s.mitigated} loading={busy === 'MITIGATED'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('MITIGATED', inc)} height={48} /> : null}
+                  {(inc.escalationLevel ?? 0) < 3 ? <KButton k={k} kind="ghost" label={s.escalate} loading={busy === 'escalate'} disabled={busy !== null || text.trim().length < 5} onPress={() => void run('escalate', inc)} height={48} /> : null}
+                </View>
+              </KPanel>
+            ) : null}
+            {msg ? <KMessage k={k} text={msg.text} error={!msg.ok} /> : null}
+            {inc.timeline?.length ? <AppText weight="semibold" color={k.soft}>{s.timeline}</AppText> : null}
+            {(inc.timeline ?? []).map((t, i) => <Row key={i} k={k} title={t.kind} lines={[t.text, when(t.at)]} />)}
           </View>
         )}
-        {list.length === 0 && <AppText color={k.muted} style={{ padding: space(4.5) }}>{a.noCasualties}</AppText>}
-        {list.map((c, idx) => {
-          const cat = c.tag ? a.tags[c.tag] : a.tags.untriaged;
-          const label = `${c.tag_number ?? ''}, ${who(c)}, ${cat}, ${dest(c)}`;
-          return tablet ? (
-            <View key={String(c.id)} accessible accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space(4.5), paddingVertical: space(3), borderTopWidth: idx === 0 ? 0 : 1, borderColor: k.hc ? '#000000' : k.p.imperial }}>
-              <AppText weight="bold" color={k.accent} style={{ flex: COLS[0], fontSize: 15 }} mono>{c.tag_number ?? '—'}</AppText>
-              <AppText color={k.text} style={{ flex: COLS[1], fontSize: 15 }}>{who(c)}</AppText>
-              <View style={{ flex: COLS[2] }}><KPill k={k} tone={c.tag ? tagTone(c.tag) : 'primary'} label={cat} /></View>
-              <AppText color={k.muted} style={{ flex: COLS[3], fontSize: 15 }}>{dest(c)}</AppText>
-            </View>
-          ) : (
-            <View key={String(c.id)} accessible accessibilityLabel={label} style={{ padding: space(4), gap: space(1.5), borderTopWidth: idx === 0 ? 0 : 1, borderColor: k.hc ? '#000000' : k.p.imperial }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <AppText weight="bold" color={k.accent} mono>{c.tag_number ?? '—'}</AppText>
-                <KPill k={k} tone={c.tag ? tagTone(c.tag) : 'primary'} label={cat} />
-              </View>
-              <AppText color={k.text}>{who(c)}</AppText>
-              <AppText variant="secondary" color={k.muted}>{dest(c)}</AppText>
-            </View>
-          );
-        })}
-      </View>
-      <KButton k={k} kind="ghost" icon={KI.back} label={a.back} onPress={() => router.push('/(staff)/admin' as never)} />
+      </LoadView>
     </KScreen>
   );
 }

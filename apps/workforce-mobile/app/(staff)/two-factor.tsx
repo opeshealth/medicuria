@@ -9,7 +9,7 @@ import { useRouter } from 'expo-router';
 import QRCode from 'react-native-qrcode-svg';
 import { AppText, Button, Card, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, monoFont, space, type } from '../../src/theme';
+import { minTarget, space, type, colors } from '../../src/theme';
 import { useT } from '../../src/i18n/g9';
 import { getSecurity, Security } from '../../src/g9/api';
 import { confirmTwoFactorEnrolment, disableTwoFactor, regenerateTwoFactorCodes, startTwoFactorEnrolment } from '../../src/security/twoFactor';
@@ -30,7 +30,7 @@ function LocalField({ label, value, onChange, hidden, otp }: { label: string; va
         textContentType={otp ? 'oneTimeCode' : hidden ? 'password' : undefined}
         autoComplete={otp ? 'sms-otp' : hidden ? 'password' : undefined}
         style={{
-          minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? '#000' : palette.silverMist,
+          minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? colors.ink : palette.silverMist,
           borderRadius: 14, paddingHorizontal: 14, fontSize: type.body * textScale, color: palette.clinicalNavy, backgroundColor: palette.white,
         }}
       />
@@ -47,7 +47,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       <AppText variant="secondary" color={palette.danger}>{t.recoveryHint}</AppText>
       <View accessible accessibilityLabel={t.recoveryCodesA11y(codes.length)} style={{ gap: 6, padding: space(3), borderRadius: 12, backgroundColor: palette.primaryBg }}>
         {codes.map((c) => (
-          <AppText key={c} style={{ fontFamily: monoFont, letterSpacing: 1 }}>{c}</AppText>
+          <AppText key={c} style={{ fontVariant: ['tabular-nums'], letterSpacing: 1 }}>{c}</AppText>
         ))}
       </View>
       <Button
@@ -124,7 +124,7 @@ export default function TwoFactorScreen() {
           <View accessible accessibilityRole="image" accessibilityLabel={t.qrHint} style={{ alignSelf: 'center', padding: space(3), borderRadius: 16, backgroundColor: palette.white }}>
             <QRCode value={enrol.otpauth} size={200} color={palette.nightNavy} backgroundColor={palette.white} />
           </View>
-          <AppText variant="caption" style={{ fontFamily: monoFont, textAlign: 'center' }}>{t.manualEntry} {enrol.secret}</AppText>
+          <AppText variant="caption" style={{ fontVariant: ['tabular-nums'], textAlign: 'center' }}>{t.manualEntry} {enrol.secret}</AppText>
           <LocalField label={t.codeLabel} value={code} onChange={setCode} otp />
           <Button label={t.confirmBtn} onPress={confirmSetup} loading={busy} disabled={code.trim().length < 6} />
           <Button variant="secondary" label={t.cancelSetup} onPress={() => { setEnrol(null); setCode(''); }} />

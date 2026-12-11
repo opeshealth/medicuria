@@ -6,7 +6,7 @@ import { space } from '../theme';
 import { ApiError } from '../api/client';
 import { useAnnounce } from '../patient/hooks';
 import { useT } from '../i18n/g2';
-import { DCard, Eyebrow, mono } from './design';
+import { DCard, Eyebrow } from './design';
 import { PublicTicket, cancelPublicTicket, getPublicTicket, setTrackingToken } from './public';
 
 const POLL_MS = 15_000;
@@ -68,7 +68,7 @@ export function LiveTicket({ token, initial, onClosed }: { token: string; initia
         <Eyebrow>{t.yourTicket}</Eyebrow>
         <AppText
           accessibilityLabel={`${t.yourTicket} ${ticket.number.split('').join(' ')}`}
-          style={{ fontFamily: mono, fontSize: 56, lineHeight: 64, fontWeight: '700', letterSpacing: 2 }}
+          style={{ fontVariant: ['tabular-nums'], fontSize: 56, lineHeight: 64, fontWeight: '700', letterSpacing: 2 }}
           color={ink}
         >
           {ticket.number}

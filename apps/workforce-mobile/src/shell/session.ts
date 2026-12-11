@@ -5,6 +5,7 @@ import { clearLockPin } from '../security/pin';
 import { unregisterPush } from '../push/register';
 import { offline } from '../offline/runtime';
 import { clearAllGateScans } from '../attendance/gateScanStore';
+import { USE_MOCKS } from '../medicuria/flags';
 
 /** Staff roles the app supports (server: MobileTokens::STAFF_SCOPES). */
 export type StaffRole = 'doctor' | 'nurse' | 'ward_nurse' | 'lab' | 'radiologist' | 'sonographer' | 'pediatrician' | 'obstetrician' | 'pharmacist' | 'cashier' | 'security' | 'admin';
@@ -88,7 +89,7 @@ export async function signOut(opts?: { expired?: boolean }): Promise<void> {
     await clearAllGateScans().catch(() => undefined);
   }
   // Drop this device's push token while the bearer token is still valid, then forget the lock PIN.
-  if (process.env.EXPO_PUBLIC_USE_MOCKS !== '1') {
+  if (!USE_MOCKS) {
     await unregisterPush().catch(() => undefined);
   }
   await clearLockPin().catch(() => undefined);

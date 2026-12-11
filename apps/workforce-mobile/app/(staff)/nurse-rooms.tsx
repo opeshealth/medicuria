@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { AppText, Button, PresencePill, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { errorMessage, getRooms, transfer, USE_MOCKS } from '../../src/staff/api';
 import { ApiError } from '../../src/api/client';
 import type { RoomCard, TransferRecord, WaitingPatient } from '../../src/staff/types';
@@ -17,7 +17,6 @@ import { Icon as PathIcon } from '../../src/g5/icons';
 import { deptIconPath } from '../../src/icons/departments';
 import { Choices } from '../../src/g5/ui';
 
-const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
 const initials = (n: string) => n.replace(/^(dr\.?|doctor)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
@@ -76,7 +75,7 @@ export default function NurseRooms() {
   const avgWait = ov && ov.departments.length ? Math.round(ov.departments.reduce((s, d) => s + (d.oldest_wait_minutes || 0), 0) / ov.departments.length) : 0;
   const maxDeptWaiting = Math.max(1, ...(ov?.departments.map((d) => d.waiting) ?? [1]));
   const busiestRoom = rooms && rooms.length ? rooms.reduce((a, b) => (a.waitingCount >= b.waitingCount ? a : b)) : null;
-  const line = highContrast ? '#000000' : palette.silverMist;
+  const line = highContrast ? colors.ink : palette.silverMist;
 
   async function move(room: RoomCard) {
     if (!picked) return;
@@ -111,20 +110,20 @@ export default function NurseRooms() {
         <View style={styles.wrapRow}>
           <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: palette.primaryBg, alignItems: 'center', justifyContent: 'center' }}>
-            <PathIcon d={deptIconPath(deptName)} size={18} color={highContrast ? '#000000' : palette.techBlue} />
+            <PathIcon d={deptIconPath(deptName)} size={18} color={highContrast ? colors.ink : palette.techBlue} />
           </View>
           {room.door ? (
             <View style={[styles.door, { backgroundColor: palette.clinicalNavy }]}>
-              <AppText weight="bold" color={palette.glacier} style={{ fontFamily: MONO, fontSize: 15 * textScale, lineHeight: 20 * textScale }}>{room.door}</AppText>
+              <AppText weight="bold" color={palette.glacier} style={{ fontVariant: ['tabular-nums'], fontSize: typeScale.body * textScale, lineHeight: 20 * textScale }}>{room.door}</AppText>
             </View>
           ) : null}
-          <AppText accessibilityRole="header" weight="bold" style={{ flex: 1, fontSize: 18 * textScale, lineHeight: 24 * textScale }}>{room.name}</AppText>
+          <AppText accessibilityRole="header" weight="bold" style={{ flex: 1, fontSize: typeScale.headline * textScale, lineHeight: 24 * textScale }}>{room.name}</AppText>
         </View>
         {place ? <AppText variant="secondary" color={palette.slate}>{place}</AppText> : null}
         <View style={styles.wrapRow}>
           {room.doctor ? (
             <View style={[styles.avatar, { backgroundColor: palette.techBlue }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <AppText weight="bold" color={palette.white} style={{ fontSize: 15 * textScale }}>{initials(room.doctor.name)}</AppText>
+              <AppText weight="bold" color={palette.white} style={{ fontSize: typeScale.body * textScale }}>{initials(room.doctor.name)}</AppText>
             </View>
           ) : null}
           <View style={{ flex: 1, gap: 3 }}>
@@ -164,8 +163,8 @@ export default function NurseRooms() {
                 accessibilityHint={isSel ? t.tapDeselect : t.tapSelect}
                 style={[styles.patient, { borderColor: isSel ? palette.techBlue : line, backgroundColor: isSel ? palette.primaryBg : palette.white }]}
               >
-                <AppText color={palette.techBlue} style={{ fontFamily: MONO, fontSize: 14 * textScale }}>{p.ticket}</AppText>
-                <AppText weight="semibold" style={{ flex: 1, fontSize: 15 * textScale }}>{isSel ? `✓ ${p.patient_name}` : p.patient_name}</AppText>
+                <AppText color={palette.techBlue} style={{ fontVariant: ['tabular-nums'], fontSize: typeScale.secondary * textScale }}>{p.ticket}</AppText>
+                <AppText weight="semibold" style={{ flex: 1, fontSize: typeScale.body * textScale }}>{isSel ? `✓ ${p.patient_name}` : p.patient_name}</AppText>
                 <AcuityBadge acuity={p.acuity} />
               </Pressable>
             );
@@ -196,15 +195,15 @@ export default function NurseRooms() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: tablet ? 28 : 20, paddingVertical: tablet ? 26 : 20, gap: space(4) }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-            style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: palette.primaryBg, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? '#000000' : palette.silverMist, alignItems: 'center', justifyContent: 'center' }}>
-            <PathIcon d={deptIconPath(deptName)} size={22} color={highContrast ? '#000000' : palette.techBlue} />
+            style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: palette.primaryBg, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? colors.ink : palette.silverMist, alignItems: 'center', justifyContent: 'center' }}>
+            <PathIcon d={deptIconPath(deptName)} size={22} color={highContrast ? colors.ink : palette.techBlue} />
           </View>
           <View style={{ flex: 1 }}>
             {eyebrow ? <AppText variant="secondary" weight="semibold" color={palette.techBlue}>{eyebrow}</AppText> : null}
-            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 26 * textScale, lineHeight: 34 * textScale, marginTop: 2 }}>{t.roomsTitle}</AppText>
+            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: typeScale.title * textScale, lineHeight: 34 * textScale, marginTop: 2 }}>{t.roomsTitle}</AppText>
           </View>
         </View>
-        <AppText accessibilityLiveRegion="polite" color={palette.slate} style={{ fontSize: 15 * textScale }}>
+        <AppText accessibilityLiveRegion="polite" color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>
           {picked ? `${t.ticketWord} ${picked.ticket}: ${t.roomsHintPick}` : t.roomsHint}
         </AppText>
         {!params.department_id && depts.length ? (
@@ -218,19 +217,19 @@ export default function NurseRooms() {
         {FEATURE_READY.roomOverview ? (
         <View accessible accessibilityLabel={`${t.totalWaiting}: ${totalWaitingAll}. ${t.busiestDepartment}: ${busiestDept?.department ?? '—'}. ${t.avgWaitTime}: ${avgWait} ${t.min}.`}
           style={[styles.summaryCard, { borderColor: line, backgroundColor: palette.white }]}>
-          <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 16 * textScale }}>{t.roomBalanceSummary}</AppText>
+          <AppText accessibilityRole="header" weight="bold" style={{ fontSize: typeScale.body * textScale }}>{t.roomBalanceSummary}</AppText>
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
               <AppText variant="caption" color={palette.slate}>{t.totalWaiting}</AppText>
-              <AppText weight="bold" style={{ fontSize: 22 * textScale }}>{totalWaitingAll}</AppText>
+              <AppText weight="bold" style={{ fontSize: typeScale.title * textScale }}>{totalWaitingAll}</AppText>
             </View>
             <View style={styles.summaryItem}>
               <AppText variant="caption" color={palette.slate}>{t.busiestDepartment}</AppText>
-              <AppText weight="bold" style={{ fontSize: 16 * textScale }}>{busiestDept?.department ?? '—'}</AppText>
+              <AppText weight="bold" style={{ fontSize: typeScale.body * textScale }}>{busiestDept?.department ?? '—'}</AppText>
             </View>
             <View style={styles.summaryItem}>
               <AppText variant="caption" color={palette.slate}>{t.avgWaitTime}</AppText>
-              <AppText weight="bold" style={{ fontSize: 22 * textScale }}>{avgWait}</AppText>
+              <AppText weight="bold" style={{ fontSize: typeScale.title * textScale }}>{avgWait}</AppText>
             </View>
           </View>
         </View>
@@ -240,31 +239,31 @@ export default function NurseRooms() {
         {busiestRoom ? (
           <View accessible accessibilityLabel={`${t.busiestRoom}: ${busiestRoom.door ?? busiestRoom.name}. ${busiestRoom.doctor ? busiestRoom.doctor.name : t.noDoctor}. ${busiestRoom.waitingCount} ${t.waiting}.`}
             style={[styles.summaryCard, { borderColor: line, backgroundColor: palette.white }]}>
-            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 16 * textScale }}>{t.busiestRoom}</AppText>
+            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: typeScale.body * textScale }}>{t.busiestRoom}</AppText>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               {busiestRoom.door ? (
                 <View style={[styles.door, { backgroundColor: palette.clinicalNavy }]}>
-                  <AppText weight="bold" color={palette.glacier} style={{ fontFamily: MONO, fontSize: 15 * textScale }}>{busiestRoom.door}</AppText>
+                  <AppText weight="bold" color={palette.glacier} style={{ fontVariant: ['tabular-nums'], fontSize: typeScale.body * textScale }}>{busiestRoom.door}</AppText>
                 </View>
               ) : null}
               <View style={{ flex: 1, gap: 2 }}>
-                <AppText weight="semibold" style={{ fontSize: 16 * textScale }}>{busiestRoom.name}</AppText>
+                <AppText weight="semibold" style={{ fontSize: typeScale.body * textScale }}>{busiestRoom.name}</AppText>
                 <AppText variant="secondary" color={palette.slate}>{busiestRoom.doctor ? busiestRoom.doctor.name : t.noDoctor}</AppText>
               </View>
-              <AppText weight="bold" style={{ fontSize: 22 * textScale }}>{busiestRoom.waitingCount}</AppText>
+              <AppText weight="bold" style={{ fontSize: typeScale.title * textScale }}>{busiestRoom.waitingCount}</AppText>
             </View>
           </View>
         ) : null}
 
         {/* Empty state when no rooms loaded */}
         {departmentId && (!rooms || rooms.length === 0) && !error ? (
-          <AppText accessibilityRole="text" color={palette.slate} style={{ fontSize: 15 * textScale }}>{t.noRooms}</AppText>
+          <AppText accessibilityRole="text" color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>{t.noRooms}</AppText>
         ) : null}
 
         {/* Horizontal bar chart by department */}
         {ov && ov.departments.length ? (
           <View style={[styles.chartCard, { borderColor: line, backgroundColor: palette.white }]}>
-            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 16 * textScale }}>{t.waitingByDepartment}</AppText>
+            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: typeScale.body * textScale }}>{t.waitingByDepartment}</AppText>
             <View style={{ gap: space(2) }}>
               {ov.departments.map((d, i) => {
                 const pct = (100 * d.waiting) / maxDeptWaiting;
@@ -278,7 +277,7 @@ export default function NurseRooms() {
                     style={styles.barRow}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: 120 }}>
-                      <PathIcon d={deptIconPath(d.department)} size={16} color={highContrast ? '#000000' : palette.techBlue} />
+                      <PathIcon d={deptIconPath(d.department)} size={16} color={highContrast ? colors.ink : palette.techBlue} />
                       <AppText variant="secondary" style={{ flex: 1 }} numberOfLines={1}>{d.department ?? '—'}</AppText>
                     </View>
                     <View style={{ flex: 1 }}>
@@ -300,9 +299,9 @@ export default function NurseRooms() {
           <AppText variant="caption" weight="bold" color={palette.slate} accessibilityRole="header" style={{ letterSpacing: 0.8, textTransform: 'uppercase' }}>{t.recent}</AppText>
           <View accessibilityRole="list" style={{ gap: 4 }}>
             {moves.length ? moves.map((m) => (
-              <AppText key={m.id} style={{ fontSize: 15 * textScale }}>
-                <AppText weight="bold" style={{ fontSize: 15 * textScale }}>{m.ticket}</AppText> {m.from_room} → {m.to_room} ·{' '}
-                <AppText color={palette.slate} style={{ fontSize: 15 * textScale }}>{new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</AppText>
+              <AppText key={m.id} style={{ fontSize: typeScale.body * textScale }}>
+                <AppText weight="bold" style={{ fontSize: typeScale.body * textScale }}>{m.ticket}</AppText> {m.from_room} → {m.to_room} ·{' '}
+                <AppText color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>{new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</AppText>
               </AppText>
             )) : <AppText color={palette.slate}>{t.noTransfers}</AppText>}
           </View>

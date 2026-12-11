@@ -9,7 +9,7 @@ import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } f
 import { AppText, Button, Icon, Screen, Watermark } from '../../src/components';
 import type { IconName } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { getPerformance, type Performance, type Period } from '../../src/g9/api';
 import { money } from '../../src/g7/api';
 
@@ -126,12 +126,12 @@ export default function Reports() {
   return (
     <Screen padded={false} style={{ gap: 0 }}>
       <Watermark />
-      <View style={[styles.hero, { backgroundColor: highContrast ? '#000000' : palette.clinicalNavy }]}>
-        <AppText variant="caption" weight="semibold" color={highContrast ? '#FFFFFF' : palette.iceCyan} style={styles.caps}>{s.eyebrow}</AppText>
-        <AppText color={highContrast ? '#FFFFFF' : palette.glacier} weight="bold" accessibilityRole="header"
-          style={{ fontSize: 24 * textScale, lineHeight: 30 * textScale }}>{s.title}</AppText>
+      <View style={[styles.hero, { backgroundColor: highContrast ? colors.ink : palette.clinicalNavy }]}>
+        <AppText variant="caption" weight="semibold" color={highContrast ? colors.white : palette.iceCyan} style={styles.caps}>{s.eyebrow}</AppText>
+        <AppText color={highContrast ? colors.white : palette.glacier} weight="bold" accessibilityRole="header"
+          style={{ fontSize: typeScale.title * textScale, lineHeight: 30 * textScale }}>{s.title}</AppText>
         {data ? (
-          <AppText variant="secondary" color={highContrast ? '#FFFFFF' : palette.softSteel}>{s.roleNames[data.role] ?? data.role}</AppText>
+          <AppText variant="secondary" color={highContrast ? colors.white : palette.softSteel}>{s.roleNames[data.role] ?? data.role}</AppText>
         ) : null}
       </View>
 
@@ -150,11 +150,11 @@ export default function Reports() {
                 style={{
                   minHeight: minTarget, justifyContent: 'center', paddingHorizontal: space(3.5), borderRadius: 22,
                   borderWidth: on || highContrast ? 2 : 1,
-                  borderColor: highContrast ? '#000' : on ? palette.techBlue : palette.silverMist,
+                  borderColor: highContrast ? colors.ink : on ? palette.techBlue : palette.silverMist,
                   backgroundColor: on && !highContrast ? palette.techBlue : palette.white,
                 }}
               >
-                <AppText weight={on ? 'bold' : 'regular'} color={highContrast ? '#000' : on ? '#FFF' : palette.clinicalNavy}>{s.periods[p]}</AppText>
+                <AppText weight={on ? 'bold' : 'regular'} color={highContrast ? colors.ink : on ? colors.white : palette.clinicalNavy}>{s.periods[p]}</AppText>
               </Pressable>
             );
           })}
@@ -164,9 +164,9 @@ export default function Reports() {
             accessibilityLabel={s.refresh}
             onPress={() => load(period)}
             hitSlop={6}
-            style={{ width: minTarget, height: minTarget, borderRadius: 16, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? '#000' : palette.silverMist, backgroundColor: palette.white, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: minTarget, height: minTarget, borderRadius: 16, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? colors.ink : palette.silverMist, backgroundColor: palette.white, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Icon name="refresh" size={20} color={highContrast ? '#000' : palette.techBlue} />
+            <Icon name="refresh" size={20} color={highContrast ? colors.ink : palette.techBlue} />
           </Pressable>
         </View>
 
@@ -192,14 +192,14 @@ export default function Reports() {
                     style={[styles.kpi, {
                       flexBasis: tablet ? '30%' : '46%',
                       backgroundColor: palette.white,
-                      borderColor: highContrast ? '#000' : palette.silverMist,
+                      borderColor: highContrast ? colors.ink : palette.silverMist,
                     }]}
                   >
-                    <View style={[styles.kpiIcon, { backgroundColor: highContrast ? '#000' : palette.primaryBg }]}>
-                      <Icon name={icon} size={20} color={highContrast ? '#FFFFFF' : palette.techBlue} />
+                    <View style={[styles.kpiIcon, { backgroundColor: highContrast ? colors.ink : palette.primaryBg }]}>
+                      <Icon name={icon} size={20} color={highContrast ? colors.white : palette.techBlue} />
                     </View>
                     <AppText variant="caption" weight="semibold" color={palette.slate}>{label}</AppText>
-                    <AppText weight="bold" style={{ fontSize: 26 * textScale, lineHeight: 32 * textScale }} color={highContrast ? '#000' : palette.clinicalNavy}>
+                    <AppText weight="bold" style={{ fontSize: typeScale.title * textScale, lineHeight: 32 * textScale }} color={highContrast ? colors.ink : palette.clinicalNavy}>
                       {moneyKpi(k)}
                     </AppText>
                   </View>
@@ -208,7 +208,7 @@ export default function Reports() {
             </View>
 
             {/* Bar chart of the period */}
-            <View style={[styles.chartCard, { backgroundColor: palette.white, borderColor: highContrast ? '#000' : palette.silverMist }]}>
+            <View style={[styles.chartCard, { backgroundColor: palette.white, borderColor: highContrast ? colors.ink : palette.silverMist }]}>
               <AppText variant="caption" weight="bold" color={palette.slate} accessibilityRole="header" style={styles.caps}>{s.seriesLabel}</AppText>
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(1), minHeight: 160 }}>
                 {data.series.map((b) => {
@@ -222,8 +222,8 @@ export default function Reports() {
                       style={{ flex: 1, alignItems: 'center', gap: 3 }}
                     >
                       {b.value ? <AppText variant="caption" weight="bold" color={palette.clinicalNavy}>{b.value}</AppText> : <View style={{ height: 12 }} />}
-                      <View style={{ height: h, width: '100%', borderRadius: 6, backgroundColor: b.value ? (highContrast ? '#000' : palette.techBlue) : highContrast ? '#000' : palette.silverMist }} />
-                      <AppText variant="caption" color={palette.slate} style={{ fontSize: 10 }} numberOfLines={1}>{label}</AppText>
+                      <View style={{ height: h, width: '100%', borderRadius: 6, backgroundColor: b.value ? (highContrast ? colors.ink : palette.techBlue) : highContrast ? colors.ink : palette.silverMist }} />
+                      <AppText variant="caption" color={palette.slate} style={{ fontSize: typeScale.caption }} numberOfLines={1}>{label}</AppText>
                     </View>
                   );
                 })}
