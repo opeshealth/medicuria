@@ -28,6 +28,8 @@ Read these current implementation reports before using the older source pins and
 - Continue independent work when an external dependency is unavailable, recording the precise missing schema, binding, credential or acceptance evidence. Preserve fail-closed behavior. Do not enable or dispatch GitHub Actions without a new owner instruction; retain `[skip ci]` for commits as directed by the existing workflow policy.
 - Commit and push reviewable changes, preserve prior work, and keep the implementation reports current. A merge or passing source test does not establish hospital deployment or clinical acceptance.
 
+The laboratory and diagnostic imaging request samples now follow the ordering fields in M11-S02 and M12-S02. The change is tracked in the laboratory, imaging and forms acceptance registers.
+
 ## Last verified engineering evidence
 
 PR #532's final application source passed the 1,376-page production web build, TypeScript, 548 Node checks, 42 standalone browser programs and CodeQL with no new alerts. The report also records compiled catalogue, anonymous navigation, deployment-manager and print checks. These results belong to that tested source; rerun affected checks after changes. Installed authenticated workflows, real-device/assistive-technology acceptance and full specialty commissioning remain incomplete.

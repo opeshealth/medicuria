@@ -742,6 +742,162 @@
         }
       ]
     },
+    "labRequest": {
+      "title": "Order",
+      "titleFr": "Prescription / demande",
+      "fields": [
+        {
+          "id": "labRequest_test",
+          "label": "Test and code",
+          "labelFr": "Analyse et code",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "labRequest_indication",
+          "label": "Clinical indication",
+          "labelFr": "Indication clinique",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "LAB_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "labRequest_priority",
+          "label": "Priority",
+          "labelFr": "Priorit\u00e9",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "LAB_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "labRequest_requester",
+          "label": "Ordering clinician",
+          "labelFr": "Clinicien prescripteur",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "LAB_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "labRequest_specimen",
+          "label": "Specimen requirements",
+          "labelFr": "Exigences relatives au pr\u00e9l\u00e8vement",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "LAB_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "labRequest_collection",
+          "label": "Collection considerations",
+          "labelFr": "Conditions de pr\u00e9l\u00e8vement",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "LAB_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "labRequest_precautions",
+          "label": "Infection precautions",
+          "labelFr": "Pr\u00e9cautions infectieuses",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "LAB_SERVICE",
+          "recordValue": false
+        }
+      ]
+    },
+    "imagingRequest": {
+      "title": "Requested",
+      "titleFr": "Demand\u00e9",
+      "fields": [
+        {
+          "id": "imagingRequest_modality",
+          "label": "Examination and modality",
+          "labelFr": "Examen et modalit\u00e9",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "IMAGING_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "imagingRequest_study",
+          "label": "Imaging study and laterality",
+          "labelFr": "Examen d'imagerie et lat\u00e9ralit\u00e9",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "IMAGING_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "imagingRequest_question",
+          "label": "Clinical question",
+          "labelFr": "Question clinique",
+          "type": "textarea",
+          "required": "policy-pending",
+          "source": "IMAGING_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "imagingRequest_priority",
+          "label": "Priority",
+          "labelFr": "Priorit\u00e9",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "IMAGING_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "imagingRequest_requester",
+          "label": "Ordering clinician",
+          "labelFr": "Clinicien prescripteur",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "IMAGING_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "imagingRequest_pregnancy",
+          "label": "Pregnancy screening status if applicable",
+          "labelFr": "Statut du d\u00e9pistage de grossesse le cas \u00e9ch\u00e9ant",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "IMAGING_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "imagingRequest_implants",
+          "label": "Implant/device status",
+          "labelFr": "Statut des implants/dispositifs",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "IMAGING_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "imagingRequest_contrastOrder",
+          "label": "Contrast agent/order",
+          "labelFr": "Produit de contraste/prescription",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "IMAGING_SERVICE",
+          "recordValue": false
+        },
+        {
+          "id": "imagingRequest_contrastRisk",
+          "label": "Contrast risks",
+          "labelFr": "Risques li\u00e9s au produit de contraste",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "IMAGING_SERVICE",
+          "recordValue": false
+        }
+      ]
+    },
     "labOrder": {
       "title": "Laboratory test request & specimen",
       "titleFr": "Demande d'examens de laboratoire et pr\u00e9l\u00e8vement",
