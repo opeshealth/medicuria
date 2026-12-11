@@ -46,7 +46,7 @@ orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run,m28:stat
 # Hospital administrator (facility-admin): proposes prices, payers, staff records, login accounts, wards and beds, templates and catalogue
 # changes, and reads the audit trail. Every one of these is the maker half: billing approval, payer activation, HR approval, account
 # verification, formulary approval and template approval stay with other people.
-orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print
+orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print,m37:inbox
 orgeditor|insurance||m20:read,m20:configure
 orgeditor|hr||m24:staff_read,m24:staff_manage,m24:contract_manage
 orgeditor|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage
@@ -81,7 +81,7 @@ itadmin|offline||m38:sync_read,m38:history_read
 itadmin|fleet||m39:fleet_read,m39:route_read
 identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
-wardnurse|operations||m37:inbox,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive
+wardnurse|operations||m37:inbox,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record
 wardmanager|operations||m37:inbox
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
@@ -159,6 +159,9 @@ hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
 contentclinicalreviewer|operations||m29:emergency_declare
+# Mass-casualty board (M29, V504): doctors and nurses register each casualty under a tag number, set and change the triage tag, link the
+# patient once identified and record where the casualty went. The declarers read the board through m29:emergency_declare.
+triagenurse|operations||m29:casualty_record,m37:inbox
 hospitaldirector|pharmacy||pharmacy.statistics_read
 hospitaldirector|scheduling||m02:statistics_read
 hospitaldirector|referrals||m16:statistics_read
@@ -236,7 +239,7 @@ labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,la
 # Doctor: reads the appointment calendar and appointment detail (booking stays with reception).
 clinician|scheduling||m02:read,m02:read_patient
 # Doctor: drafts, signs and prints patient documents; template approval stays with the template approver.
-clinician|operations||m31:read,m31:create,m31:sign,m31:print
+clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox
 # Surgeon: drafts, signs and prints operation letters and certificates.
 surgeon|operations||m31:read,m31:create,m31:sign,m31:print
 # Triage nurse: records vital signs at triage; verification stays with another person.
@@ -283,3 +286,8 @@ financemaker|operations||m19:read
 cashier|insurance||m20:read
 # IT administrator: reads the privacy register for the admin screens (read only; no case, review or fulfilment permission, no patient record).
 itadmin|privacy||m32:read
+# Staff alerts (M37 inbox) for every job that signs into the staff phone app: the Alerts screen reads the person's own inbox only.
+cashier|operations||m37:inbox
+gateattendant|operations||m37:inbox
+labtech|operations||m37:inbox
+pharmacist|operations||m37:inbox

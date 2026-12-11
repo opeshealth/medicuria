@@ -1,5 +1,6 @@
 import { mx, seg, notYet } from '../medicuria/gateway';
 import { getSession } from '../shell/session';
+import { ApiError } from '../api/client';
 
 import { USE_MOCKS } from '../medicuria/flags';
 export { USE_MOCKS };
@@ -87,7 +88,14 @@ export async function getMyShifts(): Promise<{ shifts: Shift[]; recent: Shift[];
     };
   }
   // Medicuria: GET hr/me/workday (today's shifts and attendance; no upcoming days or history).
-  const w = await mx.get<Workday>('hr', 'hr/me/workday');
+  let w: Workday;
+  try {
+    w = await mx.get<Workday>('hr', 'hr/me/workday');
+  } catch (e) {
+    // HR finds the staff record from the signed-in account; an account HR has not linked to a staff record is refused.
+    if (e instanceof ApiError && e.status === 403) throw new NotLinkedToHr();
+    throw e;
+  }
   const role = getSession().role ?? '';
   const open = w.attendance.find((a) => a.startsAt && !a.endsAt) ?? null;
   const onSite = !!w.lastGate && !w.lastGate.exitedAt;
@@ -99,6 +107,11 @@ export async function getMyShifts(): Promise<{ shifts: Shift[]; recent: Shift[];
     recent: shifts.filter((s) => Date.parse(s.ends_at) < Date.now()),
     duty: { on_duty: !!open || onSite, clocked_in_at: open?.startsAt ?? (onSite ? w.lastGate!.enteredAt : null) },
   };
+}
+
+/** The account is not linked to an HR staff record (HR links it: Staff record -> sign-in account). */
+export class NotLinkedToHr extends Error {
+  constructor() { super('not_linked_to_hr'); }
 }
 
 type Workday = {

@@ -82,7 +82,20 @@ export function StaffMenuButton() {
           <SafeAreaView style={{ flex: 1, width: width >= 768 ? 380 : '100%', backgroundColor: palette.white }}>
             <ScrollView contentContainerStyle={{ padding: space(4), gap: space(2) }}>
               <AppText variant="title">{t.menuTitle}</AppText>
-              {name ? <AppText variant="secondary">{name}</AppText> : null}
+              {/* Profile and About moved out of the menu list (owner, 11 Dec 2026): the name opens Profile, which links About. */}
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={language === 'fr' ? 'Profil' : 'Profile'}
+                onPress={() => go('/(staff)/profile')}
+                style={{ minHeight: minTarget, flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(3), borderRadius: 12, backgroundColor: palette.primaryBg }}
+              >
+                <Icon name="profile" size={20} color={palette.techBlue} />
+                <View style={{ flex: 1 }}>
+                  <AppText weight="bold">{name || (language === 'fr' ? 'Profil' : 'Profile')}</AppText>
+                  {name ? <AppText variant="secondary">{language === 'fr' ? 'Profil' : 'Profile'}</AppText> : null}
+                </View>
+                <Icon name="chevronRight" size={18} color={palette.slate} />
+              </Pressable>
               {[{ title: t.menuRole, list: items.slice(0, roleCount) }, { title: t.menuGeneral, list: items.slice(roleCount) }].map((group) => group.list.length ? (
                 <View key={group.title} style={{ gap: space(1.5) }}>
                   <AppText variant="caption" weight="bold" style={{ letterSpacing: 1, textTransform: 'uppercase', marginTop: space(1) }}>{group.title}</AppText>

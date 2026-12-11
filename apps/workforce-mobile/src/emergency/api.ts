@@ -57,3 +57,44 @@ export async function getEmergencyStatus(lang: 'en' | 'fr' = 'en'): Promise<Emer
     declared_by: s.changedBy ?? null,
   };
 }
+
+// ---------------------------------------------------------------- mass-casualty board (operations-core CasualtyBoard, V504)
+
+const C = 'operations/M29/casualties';
+export type TriageTag = 'IMMEDIATE' | 'DELAYED' | 'MINIMAL' | 'EXPECTANT' | 'DEAD';
+export type Sex = 'MALE' | 'FEMALE' | 'UNKNOWN';
+export type Disposition = 'IN_DEPARTMENT' | 'THEATRE' | 'WARD' | 'INTENSIVE_CARE' | 'TRANSFERRED' | 'DISCHARGED' | 'DIED';
+export const TAGS: TriageTag[] = ['IMMEDIATE', 'DELAYED', 'MINIMAL', 'EXPECTANT', 'DEAD'];
+export const SEXES: Sex[] = ['MALE', 'FEMALE', 'UNKNOWN'];
+export const DISPOSITIONS: Disposition[] = ['IN_DEPARTMENT', 'THEATRE', 'WARD', 'INTENSIVE_CARE', 'TRANSFERRED', 'DISCHARGED', 'DIED'];
+export type Casualty = {
+  casualtyId: string; incidentVersion: number; tagNumber: number; tag: string; triageTag: TriageTag; sex: Sex; estimatedAge: number | null;
+  description: string | null; patientId: string | null; disposition: Disposition; dispositionDetail: string | null; version: number;
+  registeredAt: string; updatedAt: string;
+};
+export type CasualtyBoardView = {
+  activeIncident: number; incidentVersion: number; casualties: Casualty[]; byTriageTag: Record<TriageTag, number>;
+  byDisposition: Record<Disposition, number>; canRecord: boolean;
+};
+export const TAG_TEXT: Record<'en' | 'fr', Record<TriageTag, string>> = {
+  en: { IMMEDIATE: 'Immediate (red)', DELAYED: 'Delayed (yellow)', MINIMAL: 'Minor (green)', EXPECTANT: 'Expectant (blue)', DEAD: 'Dead (black)' },
+  fr: { IMMEDIATE: 'Immédiat (rouge)', DELAYED: 'Différé (jaune)', MINIMAL: 'Léger (vert)', EXPECTANT: 'Dépassé (bleu)', DEAD: 'Décédé (noir)' },
+};
+export const SEX_TEXT: Record<'en' | 'fr', Record<Sex, string>> = {
+  en: { MALE: 'Male', FEMALE: 'Female', UNKNOWN: 'Unknown' }, fr: { MALE: 'Homme', FEMALE: 'Femme', UNKNOWN: 'Inconnu' },
+};
+export const DISPOSITION_TEXT: Record<'en' | 'fr', Record<Disposition, string>> = {
+  en: { IN_DEPARTMENT: 'In emergency', THEATRE: 'Theatre', WARD: 'Ward', INTENSIVE_CARE: 'Intensive care', TRANSFERRED: 'Transferred', DISCHARGED: 'Discharged', DIED: 'Died' },
+  fr: { IN_DEPARTMENT: 'Aux urgences', THEATRE: 'Bloc', WARD: 'Service', INTENSIVE_CARE: 'Réanimation', TRANSFERRED: 'Transféré', DISCHARGED: 'Sorti', DIED: 'Décédé' },
+};
+
+export const casualtyBoard = (incident?: number) => mx.get<CasualtyBoardView>('operations', C, incident ? { incident: String(incident) } : undefined);
+export const casualtyRegister = (b: { triageTag: TriageTag; sex: Sex; estimatedAge: number | null; description: string }, commandId: string) =>
+  mx.command<Casualty>('operations', 'POST', C, { ...b, commandId }, commandId);
+export type CasualtyCommand =
+  | { action: 'TRIAGE'; triageTag: TriageTag }
+  | { action: 'IDENTIFY'; patientId: string }
+  | { action: 'DISPOSITION'; disposition: Disposition; dispositionDetail?: string }
+  | { action: 'DESCRIBE'; description: string };
+export const casualtyCommand = (c: Casualty, cmd: CasualtyCommand, commandId: string) =>
+  mx.command<Casualty>('operations', 'POST', `${C}/${encodeURIComponent(c.casualtyId)}/commands`, { ...cmd, expectedVersion: c.version, commandId }, commandId);

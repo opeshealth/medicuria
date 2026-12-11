@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AppText, Icon, Screen, Watermark } from '../../src/components';
+import { AppText, Button, Icon, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space, colors, type as typeScale } from '../../src/theme';
-import { Duty, getMyShifts, setDuty, Shift } from '../../src/g9/api';
+import { Duty, getMyShifts, NotLinkedToHr, setDuty, Shift } from '../../src/g9/api';
+import { errorText } from '../../src/consult/text';
 import { FEATURE_READY } from '../../src/medicuria/features';
 import { keepsDay, keepsShift, ShiftFilterBar, type ShiftFilter } from '../../src/g9/shiftFilter';
 import { useT } from '../../src/i18n/g9';
@@ -32,8 +33,12 @@ export default function Shifts() {
       setShifts(r.shifts);
       setRecent(r.recent);
       setError(null);
-    } catch {
-      setError(t.loadError);
+    } catch (e) {
+      const fr = t.loadError.startsWith('Chargement');
+      setError(e instanceof NotLinkedToHr
+        ? (fr ? 'Votre compte n’est pas encore lié à une fiche du personnel aux RH. Demandez aux RH de lier votre identifiant à votre fiche.'
+              : 'Your account is not linked to a staff record in HR yet. Ask HR to link your staff ID to your record.')
+        : errorText(e, fr ? 'fr' : 'en'));
     }
   }, [t]);
 
@@ -151,6 +156,11 @@ export default function Shifts() {
           {busy ? <ActivityIndicator color={palette.nightNavy} /> : <AppText weight="bold" color={hc ? colors.ink : palette.nightNavy}>{duty.on_duty ? t.clockOut : t.clockIn}</AppText>}
         </Pressable>
       ) : null}
+      {/* Medicuria records attendance at the gate, so the phone links Gate attendance instead of a clock-in toggle. */}
+      <AppText variant="secondary" color={palette.glacier}>{language === 'fr'
+        ? 'Votre présence est enregistrée au portail du personnel. Seules les gardes d’aujourd’hui viennent des RH ; les jours suivants ne sont pas encore publiés sur le téléphone.'
+        : 'Your attendance is recorded at the staff gate. Only today’s shifts come from HR; later days are not published to the phone yet.'}</AppText>
+      <Button variant="secondary" label={language === 'fr' ? 'Ouvrir la présence au portail' : 'Open gate attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} />
     </View>
   );
 

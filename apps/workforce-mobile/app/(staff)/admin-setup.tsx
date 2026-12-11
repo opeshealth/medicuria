@@ -16,6 +16,9 @@ import {
   updatePayer, updatePrice, updateRoom, updateVisitType, deleteLabTest,
   type ConsultPoint, type Dept, type KioskDeviceRow, type LabTestRow, type OutboxMessageRow, type PayerRow, type PriceRow, type VisitTypeRow,
 } from '../../src/g8/adminApi';
+import { USE_MOCKS } from '../../src/g8/api';
+import { NotInMedicuria } from '../../src/medicuria/gateway';
+import { P, useCan } from '../../src/medicuria/permissions';
 
 const S = {
   en: {
@@ -37,6 +40,7 @@ const S = {
     outboxTitle: 'Integration outbox', outboxEmpty: 'No outbound events yet.',
     outboxRetry: 'Retry', outboxRetried: 'Message is queued again.',
     deactivate: 'Deactivate', reactivate: 'Reactivate', priceHint: 'Amount in XAF, no separators.',
+    webOnly: 'New entries need a second approver and are added on the Medicuria web configuration page.',
   },
   fr: {
     eyebrow: 'Configuration', title: 'Configuration de l’établissement', tabs: { depts: 'Services', rooms: 'Salles', types: 'Types de visite', prices: 'Tarifs', ins: 'Assurance', lab: 'Examens', ops: 'Ops' },
@@ -57,6 +61,7 @@ const S = {
     outboxTitle: 'Messages sortants', outboxEmpty: 'Aucun événement sortant.',
     outboxRetry: 'Réessayer', outboxRetried: 'Message remis en file.',
     deactivate: 'Désactiver', reactivate: 'Réactiver', priceHint: 'Montant en XAF, sans séparateur.',
+    webOnly: 'Les nouvelles entrées demandent un second approbateur et s’ajoutent sur la page de configuration web de Medicuria.',
   },
 };
 
@@ -90,10 +95,16 @@ export default function AdminSetup() {
 
   const load = useCallback(async () => {
     try {
-      const [d, r, ty, pr, pa, dev, bk, lt, ob] = await Promise.all([
+      // Each part loads on its own: parts Medicuria has no server function for yet stay hidden instead of blocking the rest.
+      const res = await Promise.allSettled([
         getDepartmentsAdmin(), getRoomsAdmin(), getVisitTypesAdmin(), getPriceList(), getPayers(), getKioskDevices(), getBackups(), getLabTests(), getOutbox(),
-      ]);
-      setDepts(d); setRooms(r); setTypes(ty); setPrices(pr); setPayers(pa); setDevices(dev); setBackups(bk); setLabTests(lt); setOutbox(ob);
+      ] as const);
+      const v = <T,>(x: PromiseSettledResult<T>): T | undefined => (x.status === 'fulfilled' ? x.value : undefined);
+      const [d, r, ty, pr, pa, dev, bk, lt, ob] = res;
+      setDepts(v(d) ?? null); setRooms(v(r) ?? null); setTypes(v(ty) ?? null); setPrices(v(pr) ?? null); setPayers(v(pa) ?? null);
+      setDevices(v(dev) ?? []); setBackups(v(bk) ?? null); setLabTests(v(lt) ?? null); setOutbox(v(ob) ?? null);
+      const failed = res.find((x): x is PromiseRejectedResult => x.status === 'rejected' && !(x.reason instanceof NotInMedicuria));
+      if (failed) throw failed.reason;
       setError(null);
     } catch (e) { setError(e instanceof ApiError ? e.message : s.error); }
   }, [s.error]);
@@ -104,10 +115,28 @@ export default function AdminSetup() {
     try { await fn(); await load(); setDraft(''); setDraft2(''); setDraft3(''); } catch (e) { setError(e instanceof ApiError ? e.message : s.error); } finally { setBusy(false); }
   }
 
-  const tabs: { key: TabKey; label: string }[] = [
+  const canReadPayers = useCan(P.claimsRead);
+  const canAddPayer = useCan(P.payerConfigure);
+  const canSetPayerStatus = useCan(P.payerActivate);
+  const allTabs: { key: TabKey; label: string }[] = [
     { key: 'rooms', label: s.tabs.rooms }, { key: 'depts', label: s.tabs.depts }, { key: 'types', label: s.tabs.types },
     { key: 'prices', label: s.tabs.prices }, { key: 'ins', label: s.tabs.ins }, { key: 'lab', label: s.tabs.lab }, { key: 'ops', label: s.tabs.ops },
   ];
+  // Live: only the parts with a Medicuria server function (rooms are read-only; insurers via insurance-core).
+  const canManageRooms = useCan(P.consultManage) || USE_MOCKS;
+  const canReadDepts = useCan(P.staffRead);
+  const canAddDept = useCan(P.staffManage) || USE_MOCKS;
+  const canReadPrices = useCan(P.billingRead);
+  const canApprovePrices = useCan(P.billingConfigApprove) || USE_MOCKS;
+  const canReadLab = useCan(P.labRead);
+  const canRetireLab = useCan(P.labConfigReview) || USE_MOCKS;
+  const canReadBackups = useCan(P.backupRead);
+  const canReadOutbox = useCan(P.outboxRead);
+  // Live: only parts with a Medicuria server function, and only for people who may read them. Visit types have no server function.
+  const liveTab: Record<TabKey, boolean> = {
+    rooms: true, depts: canReadDepts, types: false, prices: canReadPrices, ins: canReadPayers, lab: canReadLab, ops: canReadBackups || canReadOutbox,
+  };
+  const tabs = USE_MOCKS ? allTabs : allTabs.filter((t) => liveTab[t.key]);
 
   const listCard = (children: React.ReactNode) => (
     <View style={{ backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderRadius: 20, overflow: 'hidden', borderWidth: k.hc ? 2 : 0, borderColor: colors.ink }}>{children}</View>
@@ -146,14 +175,14 @@ export default function AdminSetup() {
               {r.door ? <AppText variant="caption" color={k.soft}>{s.door} {r.door}</AppText> : null}
               {stateText(r.is_active !== false)}
             </>, r.id, i === 0,
-            () => run(async () => { await updateRoom(r.id, { is_active: r.is_active === false }); return ''; }),
+            canManageRooms ? () => run(async () => { await updateRoom(r.id, { is_active: r.is_active === false, current: r }); return ''; }) : undefined,
           ))}
           {(rooms ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.empty}</AppText> : null}
-          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial }}>
+          {canManageRooms ? <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial }}>
             <KField k={k} label={s.name} value={draft} onChangeText={setDraft} />
             <KButton k={k} label={`${s.add} · ${s.name}`} disabled={busy || !draft.trim()} loading={busy}
               onPress={() => run(async () => { await createRoom({ name: draft.trim() }); return s.saved; })} />
-          </View>
+          </View> : null}
         </>,
       ) : null}
 
@@ -165,14 +194,14 @@ export default function AdminSetup() {
               <AppText weight="semibold" color={k.text} style={{ flex: 1 }}>{d.name}</AppText>
               {stateText(d.is_active !== false)}
             </>, d.id, i === 0,
-            () => run(async () => { await updateDepartment(d.id, { is_active: d.is_active === false }); return ''; }),
+            USE_MOCKS ? () => run(async () => { await updateDepartment(d.id, { is_active: d.is_active === false }); return ''; }) : undefined,
           ))}
           {(depts ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.empty}</AppText> : null}
-          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial }}>
+          {canAddDept ? <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial }}>
             <KField k={k} label={s.name} value={draft} onChangeText={setDraft} />
             <KButton k={k} label={`${s.add} · ${s.name}`} disabled={busy || !draft.trim()} loading={busy}
               onPress={() => run(async () => { await createDepartment(draft.trim()); return s.saved; })} />
-          </View>
+          </View> : null}
         </>,
       ) : null}
 
@@ -200,7 +229,7 @@ export default function AdminSetup() {
       {/* PRICES — sign-off: seed rows show "review?" until an admin approves the amount */}
       {tab === 'prices' ? listCard(
         <>
-          {(prices ?? []).some((p) => p.is_active && p.reviewed === false) && !k.hc ? (
+          {canApprovePrices && (prices ?? []).some((p) => p.is_active && p.reviewed === false) && !k.hc ? (
             <View style={{ padding: 12, gap: space(1.5) }}>
               <KMessage k={k} text={s.signOffHint} />
               <KButton k={k} label={`${s.signOffAll} (${(prices ?? []).filter((p) => p.is_active && p.reviewed === false).length})`} disabled={busy}
@@ -214,7 +243,7 @@ export default function AdminSetup() {
                 <AppText variant="caption" color={k.soft}>{p.kind}</AppText>
               </View>
               <AppText weight="bold" color={k.text}>{p.amount > 0 ? `${(p.amount / 100).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB')} XAF` : '—'}</AppText>
-              {p.is_active && !p.reviewed ? (
+              {canApprovePrices && p.is_active && !p.reviewed && !p.proposed_by_me ? (
                 <Pressable accessibilityRole="button" accessibilityLabel={s.signOffOne} onPress={() => run(async () => { await signOffPrices(false, p.id); return s.saved; })}
                   disabled={busy} style={{ minHeight: minTarget, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, borderWidth: 1.5, borderColor: k.p.iceCyan }}>
                   <AppText variant="caption" weight="bold" color={k.text}>✓</AppText>
@@ -222,12 +251,14 @@ export default function AdminSetup() {
               ) : null}
               {stateText(p.is_active)}
             </>, p.id, i === 0,
-            p.is_active
-              ? () => run(async () => { const r = await deletePrice(p.id); return r.note || s.saved; })
-              : () => run(async () => { await updatePrice(p.id, { is_active: true }); return s.saved; }),
+            USE_MOCKS
+              ? (p.is_active
+                ? () => run(async () => { const r = await deletePrice(p.id); return r.note || s.saved; })
+                : () => run(async () => { await updatePrice(p.id, { is_active: true }); return s.saved; }))
+              : canApprovePrices && p.status === 'ACTIVE' ? () => run(async () => { await deletePrice(p.id); return s.saved; }) : undefined,
           ))}
           {(prices ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.empty}</AppText> : null}
-          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
+          {USE_MOCKS ? <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
             <KField k={k} label={s.name} value={draft} onChangeText={setDraft} />
             <KField k={k} label={s.priceHint} value={draft2} onChangeText={(v) => setDraft2(v.replace(/[^\d]/g, ''))} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
@@ -244,7 +275,7 @@ export default function AdminSetup() {
             </View>
             <KButton k={k} label={`${s.add} · ${s.saved}`} disabled={busy || !draft.trim() || !draft2.trim()} loading={busy}
               onPress={() => run(async () => { const item = await createPrice({ name: draft.trim(), kind: draftKind, amount: draft2.trim(), charge: 'per_visit' }); setDraftKind(item.kind); return s.saved; })} />
-          </View>
+          </View> : <AppText variant="caption" color={k.soft} style={{ padding: 14 }}>{s.webOnly}</AppText>}
         </>,
       ) : null}
 
@@ -259,12 +290,14 @@ export default function AdminSetup() {
               </View>
               {stateText(p.is_active !== false)}
             </>, p.id, i === 0,
-            () => run(async () => { await updatePayer(p.id, { is_active: p.is_active === false }); return ''; }),
+            USE_MOCKS || (canSetPayerStatus && p.version !== undefined)
+              ? () => run(async () => { await updatePayer(p.id, { is_active: p.is_active === false, version: p.version, name: p.name }); return ''; })
+              : undefined,
           ))}
           {(payers ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.empty}</AppText> : null}
-          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
+          {USE_MOCKS || canAddPayer ? <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
             <KField k={k} label={s.payer} value={draft} onChangeText={setDraft} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
+            {USE_MOCKS ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
               {PAYER_TYPES.map((ty) => {
                 const on = draftKind === ty;
                 return (
@@ -275,10 +308,10 @@ export default function AdminSetup() {
                   </Pressable>
                 );
               })}
-            </View>
+            </View> : null}
             <KButton k={k} label={s.add} disabled={busy || !draft.trim()} loading={busy}
               onPress={() => run(async () => { const payer = await createPayer({ name: draft.trim(), type: draftKind }); if (draft2.trim()) await addScheme(payer.id, { code: draft2.trim().toUpperCase(), name: draft2.trim() }); return s.saved; })} />
-          </View>
+          </View> : null}
         </>,
       ) : null}
 
@@ -296,12 +329,14 @@ export default function AdminSetup() {
                   <AppText weight="bold" color={k.text}>{t.price && t.price.amount > 0 ? `${(t.price.amount / 100).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB')}` : s.labNoPrice}</AppText>
                   {stateText(t.is_active)}
                 </>, t.id, i === 0,
-                t.is_active
-                  ? () => run(async () => { const r = await deleteLabTest(t.id); return r.note || s.saved; })
-                  : () => run(async () => { await updateLabTest(t.id, { is_active: true }); return s.saved; }),
+                USE_MOCKS
+                  ? (t.is_active
+                    ? () => run(async () => { const r = await deleteLabTest(t.id); return r.note || s.saved; })
+                    : () => run(async () => { await updateLabTest(t.id, { is_active: true }); return s.saved; }))
+                  : canRetireLab && t.is_active ? () => run(async () => { await deleteLabTest(t.id); return s.saved; }) : undefined,
               ))}
               {(labTests ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.labEmpty}</AppText> : null}
-              <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
+              {USE_MOCKS ? <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
                 <KField k={k} label={s.labCode} value={draft} onChangeText={(v) => setDraft(v.toUpperCase().replace(/[^A-Z0-9_\-]/g, ''))} />
                 <KField k={k} label={s.name} value={draft2} onChangeText={setDraft2} />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
@@ -319,10 +354,10 @@ export default function AdminSetup() {
                 <KField k={k} label={s.priceHint} value={draft3} onChangeText={(v) => setDraft3(v.replace(/[^\d]/g, ''))} />
                 <KButton k={k} label={s.add} disabled={busy || !draft.trim() || !draft2.trim() || !draft3.trim()}
                   onPress={() => run(async () => { await createLabTest({ code: draft.trim(), name: draft2.trim(), department: draftKind, price_amount: draft3.trim() }); return s.labAdded; })} />
-              </View>
+              </View> : <AppText variant="caption" color={k.soft} style={{ padding: 14 }}>{s.webOnly}</AppText>}
             </>,
           )}
-          {listCard(
+          {USE_MOCKS ? listCard(
             <View style={{ padding: 14, gap: space(2) }}>
               <AppText variant="headline" accessibilityRole="header" color={k.text}>{s.labImportRun}</AppText>
               <AppText variant="caption" color={k.soft}>{s.labImport}</AppText>
@@ -348,18 +383,18 @@ export default function AdminSetup() {
                 </AppText>
               ) : null}
             </View>,
-          )}
+          ) : null}
         </>
       ) : null}
 
       {/* OPS: kiosk devices + backup */}
       {tab === 'ops' ? (
         <>
-          {listCard(
+          {USE_MOCKS || canReadBackups ? listCard(
             <>
               <View style={{ padding: 14, gap: space(2) }}>
-                <KButton k={k} label={busy ? s.backing : s.backupNow} loading={busy} disabled={busy}
-                  onPress={() => run(async () => { const r = await runBackupNow(); return s.backupDone(r.file); })} />
+                {USE_MOCKS ? <KButton k={k} label={busy ? s.backing : s.backupNow} loading={busy} disabled={busy}
+                  onPress={() => run(async () => { const r = await runBackupNow(); return s.backupDone(r.file); })} /> : null}
                 <AppText variant="caption" weight="bold" color={k.muted} style={{ letterSpacing: 0.6, textTransform: 'uppercase', marginTop: space(1) }}>{s.lastBackups}</AppText>
                 {(backups ?? []).slice(0, 3).map((b) => (
                   <AppText key={b.file} variant="caption" color={k.soft} style={{ fontVariant: ['tabular-nums'] }}>{b.file} · {(b.bytes / 1024).toFixed(0)} KB</AppText>
@@ -367,20 +402,20 @@ export default function AdminSetup() {
                 {(backups ?? []).length === 0 ? <AppText variant="caption" color={k.muted}>{s.noBackups}</AppText> : null}
               </View>
             </>,
-          )}
-          {listCard(
+          ) : null}
+          {USE_MOCKS || canReadOutbox ? listCard(
             <View style={{ padding: 14, gap: space(1.5) }}>
               <AppText variant="headline" accessibilityRole="header" color={k.text}>{s.outboxTitle}</AppText>
               <AppText variant="caption" color={k.soft}>
                 {Object.entries(outbox?.counts ?? {}).length === 0
                   ? s.outboxEmpty
-                  : ['published', 'pending', 'dead'].filter((st) => (outbox?.counts?.[st] ?? 0) > 0).map((st) => `${outbox!.counts[st]} ${st}`).join(' · ')}
+                  : Object.entries(outbox!.counts).filter(([, n]) => n > 0).map(([st, n]) => `${n} ${st.toLowerCase()}`).join(' · ')}
               </AppText>
               {(outbox?.recent ?? []).slice(0, 8).map((m) => (
                 <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
                   <AppText variant="caption" color={k.soft} style={{ fontVariant: ['tabular-nums'], flex: 1, flexShrink: 1 }} numberOfLines={1}>{m.event_type}</AppText>
                   <AppText variant="caption" weight="bold" color={m.status === 'dead' ? k.p.danger : k.soft}>{m.status}</AppText>
-                  {m.status === 'dead' ? (
+                  {USE_MOCKS && m.status === 'dead' ? (
                     <Pressable accessibilityRole="button" accessibilityLabel={`${s.outboxRetry} ${m.event_type}`} disabled={busy}
                       onPress={() => run(async () => { await retryOutbox(m.id); return s.outboxRetried; })}
                       style={{ minHeight: minTarget, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, borderWidth: 1.5, borderColor: k.hc ? colors.ink : k.p.iceCyan }}>
@@ -390,8 +425,8 @@ export default function AdminSetup() {
                 </View>
               ))}
             </View>,
-          )}
-          {listCard(
+          ) : null}
+          {USE_MOCKS ? listCard(
             <>
               <View style={{ padding: 14 }}><AppText variant="headline" accessibilityRole="header" color={k.text}>{s.devices}</AppText></View>
               {devices.length === 0 ? <AppText color={k.muted} style={{ paddingHorizontal: 18, paddingBottom: 14 }}>{s.empty}</AppText> : null}
@@ -407,7 +442,7 @@ export default function AdminSetup() {
                 </>, d.id, i === 0,
               ))}
             </>,
-          )}
+          ) : null}
         </>
       ) : null}
     </KScreen>

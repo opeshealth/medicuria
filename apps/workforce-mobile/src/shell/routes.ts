@@ -18,9 +18,14 @@ const GATE = item('gate', 'door', '/(staff)/gate', 'Gate', 'Entrée', [P.gateRec
 const VISITORS = item('visitors', 'users', '/(staff)/visitors', 'Visitors', 'Visiteurs', [P.gateRecord, P.visitorRead]);
 const BADGE = item('badge-scan', 'qr', '/(staff)/gate-attendance?mode=badge', 'Scan staff badges', 'Scanner les badges', [P.gateRecord]);
 
+const TRANSFUSION = item('transfusion', 'drop', '/(staff)/transfusion', 'Blood transfusion', 'Transfusion sanguine', [P.bloodRead, P.bloodBedsideVerify, P.bloodMonitor, P.bloodReactionReview]);
+const REFERRALS = item('referrals', 'share', '/(staff)/referrals', 'Referrals', 'Références', [P.referralRead]);
+const CLINIC_DAY = item('clinic-day', 'calendar', '/(staff)/clinic-day', 'Clinic day', 'Journée de consultation', [P.apptRead]);
+const BED_BOARD = item('bed-board', 'bed', '/(staff)/bed-board', 'Bed board', 'Tableau des lits', [P.bedRead]);
+
 const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   doctor: [
-    QUEUE, MY_RESULTS, ANTENATAL, WARDS, WARD_PATIENTS,
+    QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION,
   ],
   nurse: [
     item('triage', 'pulse', '/(staff)/triage', 'Triage worklist', 'Liste de triage', [P.triageQueue]),
@@ -29,7 +34,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   ],
   ward_nurse: [
     item('mar-worklist', 'syringe', '/(staff)/mar-worklist', 'Doses due', 'Doses prévues', [P.medicationRead]),
-    WARDS, WARD_PATIENTS,
+    WARDS, WARD_PATIENTS, BED_BOARD, TRANSFUSION,
     item('witness-inbox', 'eye', '/(staff)/witness-inbox', 'Awaiting my witness', 'En attente de mon témoignage', [P.medicationWitness]),
     item('my-tasks', 'clipboard', '/(staff)/my-tasks', 'My tasks', 'Mes tâches', [P.nursingTaskRead]),
     item('handover', 'swap', '/(staff)/handover', 'Handover', 'Transmissions', [P.handoverRead]),
@@ -46,7 +51,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     item('pharmacy', 'pill', '/(staff)/pharmacy', 'Pharmacy', 'Pharmacie', [P.pharmacyRead]),
     item('pharmacy-stock', 'box', '/(staff)/pharmacy-stock', 'Stock', 'Stock', [P.pharmacyRead, P.storesRead]),
   ],
-  cashier: [CASHIER, item('cashier-claims', 'card', '/(staff)/cashier-claims', 'Claims & shift report', 'Réclamations et rapport', [P.claimsRead])],
+  cashier: [CASHIER, item('cashier-refunds', 'refresh', '/(staff)/cashier-refunds', 'Refunds', 'Remboursements', [P.billingRead]), item('cashier-cashup', 'cash', '/(staff)/cashier-cashup', 'Cash-up', 'Arrêté de caisse', [P.billingCashier, P.billingShiftApprove]), item('cashier-claims', 'card', '/(staff)/cashier-claims', 'Claims & shift report', 'Réclamations et rapport', [P.claimsRead])],
   security: [
     GATE, VISITORS, BADGE,
   ],
@@ -55,12 +60,15 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   admin: [
     item('admin', 'dashboard', '/(staff)/admin', 'Overview', 'Vue d’ensemble'),
     item('admin-staff', 'users', '/(staff)/admin-staff', 'Staff records', 'Dossiers du personnel', [P.staffRead]),
+    item('admin-sessions', 'lock', '/(staff)/admin-sessions', 'Sessions and access', 'Sessions et accès', [P.accessRead]),
     item('verify-id', 'shieldCheck', '/(staff)/staff-id-verify', 'Verify a Staff ID', 'Vérifier un ID du personnel', [P.staffRead]),
     item('admin-incidents', 'siren', '/(staff)/admin-incidents', 'IT incidents', 'Incidents informatiques', [P.healthRead]),
     item('admin-backups', 'archive', '/(staff)/admin-backups', 'Backups', 'Sauvegardes', [P.backupRead]),
     item('admin-reports', 'book', '/(staff)/admin-reports', 'Reports', 'Rapports', [P.reportRead]),
     item('admin-audit', 'search', '/(staff)/admin-audit', 'Audit search', 'Recherche d’audit', [P.auditSearch]),
     item('admin-privacy', 'lock', '/(staff)/admin-privacy', 'Privacy requests', 'Demandes de confidentialité', [P.privacyRead]),
+    item('admin-setup', 'settings', '/(staff)/admin-setup', 'Facility setup', 'Configuration de l’établissement'),
+    item('admin-patients', 'users', '/(staff)/admin-patients', 'Request a merge', 'Demander une fusion', [P.patientMergeRequest]),
     WARDS,
   ],
 };
@@ -70,12 +78,12 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
 const COMMON: MenuItem[] = [
   item('alerts', 'bell', '/(staff)/alerts', 'Alerts', 'Alertes'),
   item('emergency', 'alert', '/(staff)/emergency', 'Emergency status', 'État d’urgence'),
+  item('emergency-access', 'shield', '/(staff)/emergency-access', 'Emergency access', 'Accès d’urgence', [P.emergencyPatientAccess]),
+  item('casualties', 'users', '/(staff)/casualties', 'Casualty board', 'Tableau des victimes', [P.casualtyRecord, P.casualtyRead, P.emergencyDeclare]),
   item('shifts', 'calendar', '/(staff)/shifts', 'Shifts', 'Gardes'),
   item('attendance', 'checkIn', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),
   item('offline', 'refresh', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
   item('registration', 'edit', '/(staff)/registration-preview', 'Patient registration', 'Enregistrement du patient'),
-  item('about', 'info', '/(staff)/about', 'About Medicuria', 'À propos de Medicuria'),
-  item('profile', 'profile', '/(staff)/profile', 'Profile', 'Profil'),
 ];
 
 const allowed = (role: StaffRole | null, permissions?: readonly string[]) => (i: MenuItem) =>

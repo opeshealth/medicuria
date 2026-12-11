@@ -116,10 +116,16 @@ export default function LockScreen() {
   // Saved PIN length is known, so the dots match it and the PIN submits itself when complete.
   const pinLen = savedPin ? savedPin.length : Math.max(4, pin.length);
   const showPad = !tablet || revealed || setupMode;
-  const seal = tablet ? (showPad ? 220 : 360) : tiny ? 54 : compact ? 72 : 132;
+  // Setting a PIN adds a hint, a Save button and a second entry: on a phone the seal shrinks and the clock is hidden so every button fits.
+  const setting = showPad && savedPin === null;
+  const slim = !tablet && setting;
+  const seal = tablet ? (showPad ? 220 : 360) : slim ? 48 : tiny ? 54 : compact ? 72 : 132;
   const clockSize = tablet ? 88 : tiny ? 30 : compact ? 36 : 56;
   const dateSize = tablet ? 20 : tiny ? 12 : compact ? 13 : 16;
-  const keySize = tablet ? 72 : tiny ? 44 : compact ? 50 : 60;
+  // Keys shrink to the height left after the fixed parts (seal, clock, PIN label, dots, buttons), never below 44 px (touch target).
+  const fixed = (tablet ? 0 : (slim ? 48 + 60 : seal + clockSize + 40)) + (setting ? 190 : 120) * Math.min(textScale, 1.3) + 48;
+  const fit = Math.floor((height - fixed) / (4 + 3 * 0.19));
+  const keySize = tablet ? 72 : Math.max(44, Math.min(tiny ? 44 : compact ? 50 : 60, fit));
 
   function press(d: string) {
     setError(null);
@@ -138,9 +144,13 @@ export default function LockScreen() {
           accessible
           accessibilityLabel="Medicuria"
         />
-        <AppText color={c.text} center accessibilityLabel={`${time}, ${date}`}
+        {slim ? null : (
+          <>
+            <AppText color={c.text} center accessibilityLabel={`${time}, ${date}`}
           style={{ marginTop: compact ? 6 : 14, fontSize: clockSize * textScale, lineHeight: clockSize * 1.06 * textScale, fontWeight: '300', letterSpacing: -2 }}>{time}</AppText>
-        <AppText color={c.muted} center style={{ marginTop: compact ? 2 : 4, fontSize: dateSize * textScale }}>{date}</AppText>
+            <AppText color={c.muted} center style={{ marginTop: compact ? 2 : 4, fontSize: dateSize * textScale }}>{date}</AppText>
+          </>
+        )}
 
         {showPad && savedPin !== undefined ? (
           <View style={{ marginTop: compact ? 8 : 18, gap: compact ? 6 : 12, alignItems: 'center', width: '100%', maxWidth: 380 }}>

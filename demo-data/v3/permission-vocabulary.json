@@ -296,6 +296,8 @@
   "m28:stat_reopen",
   "m28:stat_submit",
   "m28:stat_template_manage",
+  "m29:casualty_read",
+  "m29:casualty_record",
   "m29:create",
   "m29:emergency_declare",
   "m29:evidence_issue",
