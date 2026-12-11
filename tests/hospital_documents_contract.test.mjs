@@ -50,6 +50,21 @@ test("each template has full field sets, safe access and no clinical release",()
   assert.equal(doc.integrity.requiresTimestamp,true);
  }
 });
+test("laboratory and imaging requests contain ordering fields before collection or reporting",()=>{
+ const requests=[
+  {id:"DOC-M11-01",group:"labRequest",fields:["Test and code","Clinical indication","Priority","Ordering clinician","Specimen requirements","Collection considerations","Infection precautions"]},
+  {id:"DOC-M12-01",group:"imagingRequest",fields:["Examination and modality","Imaging study and laterality","Clinical question","Priority","Ordering clinician","Pregnancy screening status if applicable","Implant/device status","Contrast agent/order","Contrast risks"]}
+ ];
+ for(const {id,group,fields} of requests){
+  const request=docs.find(d=>d.id===id);
+  assert.deepEqual(request.groupKeys,["document","patient","encounter",group,"signature"]);
+  assert.deepEqual(request.fieldGroups,request.groupKeys);
+  assert.deepEqual(resolveTemplate(request,library).sections.find(s=>s.id===group).fields.map(f=>f.label),fields);
+  for(const alias of [manifest.documents,manifest.items]){
+   assert.deepEqual(alias.find(d=>d.id===id),request);
+  }
+ }
+});
 test("35 domain-specific table layouts, no unlabeled columns",()=>{
  const allTables=Object.values(library).flatMap(g=>g.fields.filter(f=>f.type==="table"));
  assert.equal(allTables.length,35);
