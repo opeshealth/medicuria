@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-11T08:28:48+00:00",
-  "mainShaInspected": "996ad5fd44425bbcd81e6fcab7ffdd25555a7696",
+  "generatedAtUtc": "2026-12-11T09:30:48+00:00",
+  "mainShaInspected": "0f45302339ba0d909b21f9aa46f78475f27e4097",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -227,10 +227,10 @@
   },
   "openPullRequests": [
     {
-      "number": 604,
-      "title": "fix(batch-3): lazy screens, token colours, validator holes, named policy roles, FK indexes",
-      "head": "9e91f27c53aadcaa75c393fc0247fc249288b4ff",
-      "branch": "claude/fix-list-batch-3",
+      "number": 605,
+      "title": "Mass-casualty board; staff app alerts, shifts, PIN screen and menu fixes",
+      "head": "075c46f861403c85c06ca0efcb5436eb69bf8401",
+      "branch": "claude/batch7-features",
       "base": "main",
       "draft": false
     }
@@ -261,7 +261,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 14,
+      "codeSignals": 16,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -504,7 +504,7 @@
     },
     {
       "id": "M13",
-      "codeSignals": 9,
+      "codeSignals": 10,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
@@ -513,6 +513,7 @@
         "services/pharmacy-core/db/migration/V005__m13_feed_relay_and_stop_serialization.sql",
         "services/pharmacy-core/db/migration/V006__m13_stop_confirmations.sql",
         "services/pharmacy-core/db/migration/V008__m13_statistics_config_kind.sql",
+        "services/pharmacy-core/db/migration/V009__m13_foreign_key_indexes.sql",
         "services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql",
         "services/pharmacy-core/db/runtime-authority/R002__m13_feed_relay_authority.sql"
       ],
@@ -568,7 +569,7 @@
     },
     {
       "id": "M16",
-      "codeSignals": 7,
+      "codeSignals": 9,
       "exampleSourcePaths": [
         "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql",
         "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql",
@@ -576,7 +577,9 @@
         "services/referrals-core/db/migration/V004__m16_rejection_ownership_and_referral_fields.sql",
         "services/referrals-core/db/migration/V006__m16_evidence_issuance.sql",
         "services/referrals-core/db/migration/V007__m16_statistics_settings.sql",
-        "services/referrals-core/db/runtime-authority/R001__m16_evidence_issuer_scope.sql"
+        "services/referrals-core/db/migration/V008__m16_foreign_key_indexes.sql",
+        "services/referrals-core/db/runtime-authority/R001__m16_evidence_issuer_scope.sql",
+        "services/referrals-core/db/runtime-authority/R002__m16_policy_named_roles.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -586,7 +589,7 @@
     },
     {
       "id": "M17",
-      "codeSignals": 7,
+      "codeSignals": 8,
       "exampleSourcePaths": [
         "services/specialty-core/db/migration/V100__m17_specialty_episode_core.sql",
         "services/specialty-core/db/migration/V101__m17_specialty_configuration_followups_links.sql",
@@ -594,7 +597,8 @@
         "services/specialty-core/db/migration/V104__m17_legacy_definition_revision.sql",
         "services/specialty-core/db/migration/V105__m17_compiled_install_ledger.sql",
         "services/specialty-core/db/migration/V106__m17_typed_record_boundary.sql",
-        "services/specialty-core/db/migration/V107__m17_statistics_settings.sql"
+        "services/specialty-core/db/migration/V107__m17_statistics_settings.sql",
+        "services/specialty-core/db/migration/V109__m17_foreign_key_indexes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -604,7 +608,7 @@
     },
     {
       "id": "M18",
-      "codeSignals": 27,
+      "codeSignals": 29,
       "exampleSourcePaths": [
         "apps/web/app/api/m18/patient-logout/route.ts",
         "apps/web/app/api/m18/patient/[...segments]/route.ts",
@@ -650,12 +654,14 @@
     },
     {
       "id": "M20",
-      "codeSignals": 4,
+      "codeSignals": 6,
       "exampleSourcePaths": [
         "services/insurance-core/db/migration/V130__m20_insurance_claims_schema.sql",
         "services/insurance-core/db/migration/V131__m20_lifecycle_and_immutability_guards.sql",
         "services/insurance-core/db/migration/V133__m20_programmes_claim_relay.sql",
-        "services/insurance-core/db/migration/V134__m20_authorization_decider_not_drafter.sql"
+        "services/insurance-core/db/migration/V134__m20_authorization_decider_not_drafter.sql",
+        "services/insurance-core/db/migration/V135__m20_policy_named_roles.sql",
+        "services/insurance-core/db/migration/V136__m20_foreign_key_indexes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -722,7 +728,7 @@
     },
     {
       "id": "M24",
-      "codeSignals": 13,
+      "codeSignals": 14,
       "exampleSourcePaths": [
         "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
         "services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql",
@@ -763,14 +769,15 @@
     },
     {
       "id": "M26",
-      "codeSignals": 6,
+      "codeSignals": 7,
       "exampleSourcePaths": [
         "services/nutrition-core/db/migration/V001__m26_nutrition_core.sql",
         "services/nutrition-core/db/migration/V002__m26_outbox_dispatch_state.sql",
         "services/nutrition-core/db/migration/V003__m26_allergy_withdrawals.sql",
         "services/nutrition-core/db/migration/V004__m26_incident_escalation_facts.sql",
         "services/nutrition-core/db/migration/V006__m26_facility_settings.sql",
-        "services/nutrition-core/db/migration/V007__m26_two_person_settings.sql"
+        "services/nutrition-core/db/migration/V007__m26_two_person_settings.sql",
+        "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -797,13 +804,14 @@
     },
     {
       "id": "M28",
-      "codeSignals": 8,
+      "codeSignals": 9,
       "exampleSourcePaths": [
         "services/analytics-core/db/migration/V001__m28_analytics.sql",
         "services/analytics-core/db/migration/V009__m28_facility_settings.sql",
         "services/analytics-core/db/migration/V011__m28_statistical_reports.sql",
         "services/analytics-core/db/migration/V012__m28_stat_templates_identity_transmissions.sql",
         "services/analytics-core/db/migration/V013__m28_stat_output_dhis2.sql",
+        "services/analytics-core/db/migration/V014__m28_foreign_key_indexes.sql",
         "services/analytics-feed/db/migration/V001__m28_analytics_feed_state.sql",
         "services/analytics-feed/db/migration/V002__m28_resumable_feed_scan.sql",
         "services/programmes-core/db/migration/V010__m28_programme_indicator_read.sql"
@@ -842,7 +850,7 @@
     },
     {
       "id": "M30",
-      "codeSignals": 8,
+      "codeSignals": 9,
       "exampleSourcePaths": [
         "services/clinical-content-core/db/migration/V001__m30_clinical_content.sql",
         "services/clinical-content-core/db/migration/V002__m30_retirement.sql",
@@ -851,7 +859,8 @@
         "services/clinical-content-core/db/migration/V006__m30_national_imaging_reference.sql",
         "services/clinical-content-core/db/migration/V007__m30_national_lab_reference.sql",
         "services/clinical-content-core/db/migration/V008__m30_reference_categories.sql",
-        "services/clinical-content-core/db/migration/V009__m30_operations_reference_and_loinc.sql"
+        "services/clinical-content-core/db/migration/V009__m30_operations_reference_and_loinc.sql",
+        "services/clinical-content-core/db/migration/V010__m30_foreign_key_indexes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -861,7 +870,7 @@
     },
     {
       "id": "M31",
-      "codeSignals": 24,
+      "codeSignals": 25,
       "exampleSourcePaths": [
         "apps/web/app/api/operations/m31/documents/[itemId]/[view]/[ref]/route.ts",
         "apps/web/components/m31/DocumentArchive.tsx",
@@ -884,14 +893,16 @@
     },
     {
       "id": "M32",
-      "codeSignals": 6,
+      "codeSignals": 8,
       "exampleSourcePaths": [
         "services/privacy-core/db/migration/V001__m32_consent_privacy_governance.sql",
         "services/privacy-core/db/migration/V002__m32_evidence_revocation_advisory_fence.sql",
         "services/privacy-core/db/migration/V003__m32_retention_erasure_legal_hold.sql",
         "services/privacy-core/db/migration/V004__m32_directive_lifecycle_capture_fields.sql",
         "services/privacy-core/db/migration/V006__m32_evidence_issuance.sql",
-        "services/privacy-core/db/runtime-authority/R001__m32_evidence_issuer_scope.sql"
+        "services/privacy-core/db/migration/V007__m32_foreign_key_indexes.sql",
+        "services/privacy-core/db/runtime-authority/R001__m32_evidence_issuer_scope.sql",
+        "services/privacy-core/db/runtime-authority/R002__m32_policy_named_roles.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -924,12 +935,14 @@
     },
     {
       "id": "M34",
-      "codeSignals": 7,
+      "codeSignals": 9,
       "exampleSourcePaths": [
         "services/audit-core/db/migration/V001__m34_audit_provenance_evidence.sql",
         "services/audit-core/db/migration/V002__m34_attested_envelope_and_chain_guards.sql",
         "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql",
         "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql",
+        "services/audit-core/db/migration/V006__m34_policy_named_roles.sql",
+        "services/audit-core/db/migration/V007__m34_foreign_key_indexes.sql",
         "services/audit-relay/db/migration/V001__m34_audit_relay_state.sql",
         "services/audit-relay/db/migration/V002__m34_capture_blocked.sql",
         "services/audit-relay/db/migration/V003__m34_source_poll_freshness.sql"
@@ -942,7 +955,7 @@
     },
     {
       "id": "M35",
-      "codeSignals": 8,
+      "codeSignals": 10,
       "exampleSourcePaths": [
         "services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql",
         "services/integration-management-core/db/migration/V002__m35_immutable_control_transitions.sql",
@@ -951,7 +964,9 @@
         "services/integration-management-core/db/migration/V005__m35_event_registry_delivery_dead_letters.sql",
         "services/integration-management-core/db/migration/V006__m35_delivery_retry_schedule.sql",
         "services/integration-management-core/db/migration/V008__m35_facility_settings.sql",
-        "services/integration-management-core/db/migration/V400__m35_facility_partner_types.sql"
+        "services/integration-management-core/db/migration/V400__m35_facility_partner_types.sql",
+        "services/integration-management-core/db/migration/V401__m35_policy_named_roles.sql",
+        "services/integration-management-core/db/migration/V402__m35_foreign_key_indexes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -1003,7 +1018,7 @@
     },
     {
       "id": "M38",
-      "codeSignals": 71,
+      "codeSignals": 72,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
         "apps/web/components/offline/ConnectionIndicator.tsx",
@@ -1029,7 +1044,7 @@
     },
     {
       "id": "M39",
-      "codeSignals": 70,
+      "codeSignals": 71,
       "exampleSourcePaths": [
         "apps/web/components/fleet/Configuration.tsx",
         "apps/web/components/fleet/Fleet.tsx",
@@ -1055,7 +1070,7 @@
     },
     {
       "id": "M40",
-      "codeSignals": 48,
+      "codeSignals": 49,
       "exampleSourcePaths": [
         "apps/web/components/reliability/BackupRuns.tsx",
         "apps/web/components/reliability/Backups.tsx",
