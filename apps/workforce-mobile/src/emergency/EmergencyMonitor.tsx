@@ -56,14 +56,14 @@ export default function EmergencyMonitor() {
 
   const load = useCallback(async () => {
     try {
-      const active = await getEmergencyStatus();
+      const active = await getEmergencyStatus(language === 'fr' ? 'fr' : 'en');
       // The declarer's own device does not alarm at itself (they know; they are on the incident board).
       const mine = !!active && active.declared_by != null && String(active.declared_by) === String(session.id);
       const inc = active && !mine && String(active.id) !== ackedRef.current ? active : null;
       if (inc && !incident) { haptic('called'); alarm(inc); }
       setIncident(inc);
     } catch { /* offline: keep whatever we know; next poll retries */ }
-  }, [alarm, haptic, incident, session.id]);
+  }, [alarm, haptic, incident, language, session.id]);
 
   useEffect(() => {
     let id: ReturnType<typeof setInterval> | undefined;
