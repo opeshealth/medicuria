@@ -22,6 +22,16 @@ export const FEATURE_READY = {
   dutyToggle: false,
   /** nurse-rooms overview card. */
   roomOverview: false,
+  /** g8 getNote / saveNote: consultation note draft on the encounter (clinical-core longitudinal commands). */
+  consultNote: true,
+  /** g8 searchIcd + diagnosis recording (content terminology concepts, clinical-core encounter diagnoses). */
+  consultDiagnosis: true,
+  /** g8 getWards + complete: admit request or discharge, then the queue entry is completed. */
+  consultDisposition: true,
+  /** g8 getChart: read-only visit history with diagnoses. */
+  patientChart: true,
+  /** g8 reviewIntake: correcting the patient's intake answers. No Medicuria server path; no screen offers it while false. */
+  intakeReview: false,
 } as const;
 
 export type Feature = keyof typeof FEATURE_READY;
