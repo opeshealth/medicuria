@@ -6,30 +6,30 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { router, Stack } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Watermark } from '../../src/components';
+import { Badge, ListRow, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors } from '../../src/theme';
 import { useT } from '../../src/i18n/g6';
 import { listPrescriptions, type Prescription } from '../../src/g6/api';
 import { RxPanel } from '../../src/g6/RxPanel';
-import { ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole, type Tab } from '../../src/g8/console';
+import { pharmacyError } from '../../src/pharmacy/text';
+import { ConsoleRail, ICON, StaffTabBar, T, useConsole, type Tab } from '../../src/g8/console';
 
-const ICONS_SCAN = 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10';
 
 export default function Pharmacy() {
   const t = useT();
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
   const c = useConsole();
-  const { highContrast, palette } = useA11y();
+  const { highContrast, palette, language } = useA11y();
   const [rx, setRx] = useState<Prescription[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'pending' | 'dispensed'>('all');
 
   const load = useCallback(async () => {
-    try { setRx(await listPrescriptions()); setError(null); } catch { setError(t.loadError); }
-  }, [t.loadError]);
+    try { setRx(await listPrescriptions()); setError(null); } catch (e) { setError(`${t.loadError} ${pharmacyError(e, language === 'fr' ? 'fr' : 'en')}`); }
+  }, [t.loadError, language]);
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); const i = setInterval(load, 30_000); return () => clearInterval(i); }, [load]);
 
@@ -53,42 +53,29 @@ export default function Pharmacy() {
   // To-dispense rows (dark card, doctor pRow pattern).
   const list = (
     <View style={{ gap: 8 }} accessibilityRole="list" accessibilityLabel={`${t.toDispense}, ${rx?.length ?? 0}`}>
-      {rx && !filtered.length ? <T size={15} color={c.sub}>{t.none}</T> : null}
+      {!rx && !error ? <StateView kind="loading" /> : null}
+      {rx && !filtered.length ? <StateView kind="empty" message={t.none} /> : null}
       {filtered.map((r) => {
-        const sel = selected === r.number;
         const n = r.items.length;
         const pay = r.payment_cleared;
         return (
-          <Pressable key={r.number} onPress={() => open(r.number)} accessibilityRole="button" accessibilityState={{ selected: sel }}
-            accessibilityLabel={rowLabel(r)}
-            style={[styles.rx, { borderColor: sel ? c.selBorder : c.border, backgroundColor: sel ? c.raised : c.panel, borderWidth: highContrast ? 1.5 : 1 }]}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <T size={16} weight="semibold" color={c.text}>{r.patient.name ?? r.number}</T>
-              <T size={14} color={c.sub}>{[r.ticket, `${n} ${n === 1 ? t.item : t.items}`, r.prescriber].filter(Boolean).join(' · ')}</T>
-            </View>
-            {pay == null ? null : <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-              style={[styles.payDot, { backgroundColor: pay ? c.accent : c.sub, opacity: pay ? 1 : 0.45 }]} />}
-            <T size={13} weight="bold" numberOfLines={1} color={pay ? c.text : c.sub}>{pay ? t.paidUpper : t.unpaidUpper}</T>
-            <Icon d={ICON.chevronRight} size={20} color={highContrast ? '#FFFFFF' : '#64748B'} strokeWidth={2} />
-          </Pressable>
+          <ListRow key={r.number} onPress={() => open(r.number)} accessibilityLabel={rowLabel(r)} title={r.patient.name ?? r.number}
+            values={[
+              ...(r.ticket ? [{ label: t.ticket, value: r.ticket }] : []),
+              { label: t.items, value: String(n) },
+              ...(r.prescriber ? [{ label: t.prescriber, value: r.prescriber }] : []),
+            ]}>
+            {pay == null ? null : <Badge tone={pay ? 'success' : 'warning'} label={pay ? t.paid : t.notPaid} />}
+          </ListRow>
         );
       })}
     </View>
   );
 
-  const stockLink = (
-    <Pressable onPress={() => router.push('/(staff)/pharmacy-stock' as never)} accessibilityRole="link" accessibilityLabel={t.stockExpiry}
-      style={[styles.link, { borderColor: c.border, backgroundColor: 'transparent' }]}>
-      <Icon d={ICONS_SCAN} size={18} color={c.accent} />
-      <T size={14} weight="semibold" color={c.accent}>{t.stockExpiry}</T>
-      <Icon d={ICON.chevronRight} size={16} color={c.accent} strokeWidth={2} />
-    </Pressable>
-  );
   const err = error ? <T size={14} weight="semibold" accessibilityRole="alert" color={c.accent}>{error}</T> : null;
 
   const tabs: Tab[] = [
     { label: t.pharmacyTitle, icon: ICON.pill, on: true, go: () => undefined },
-    { label: t.rail.stock, icon: ICONS_SCAN, on: false, go: () => router.push('/(staff)/pharmacy-stock' as never) },
     { label: t.rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
     { label: t.rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
   ];
@@ -107,7 +94,7 @@ export default function Pharmacy() {
 
   if (tablet) {
     return (
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? '#FFFFFF' : '#F3F7F9' }}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? colors.white : colors.glacier }}>
         {headerScreen}
         <ConsoleRail items={tabs} label={t.pharmacyTitle} />
         <View style={[styles.side, { backgroundColor: c.panel }]}>
@@ -127,7 +114,7 @@ export default function Pharmacy() {
                 );
               })}
             </View>
-            {list}{stockLink}
+            {list}
           </ScrollView>
         </View>
         <View style={styles.detailPane}>
@@ -161,7 +148,7 @@ export default function Pharmacy() {
               );
             })}
           </View>
-          {list}{stockLink}
+          {list}
         </View>
       </ScrollView>
       <StaffTabBar items={tabs} label={t.pharmacyTitle} />

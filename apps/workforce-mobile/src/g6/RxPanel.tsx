@@ -6,8 +6,10 @@ import { minTarget, space, type } from '../theme';
 import { ApiError } from '../api/client';
 import { useT } from '../i18n/g6';
 import { useAnnounce } from './LabOrderPanel';
-import { dispense, errorMessage, getPrescription, searchStock, type Batch, type FormularyItem, type Prescription } from './api';
-import { hhmm, Icon, ICONS, mmYYYY, mono, num, Pill, StepButton } from './ui';
+import { dispense, errorMessage, getPrescription, searchStock, USE_MOCKS, type Batch, type FormularyItem, type Prescription } from './api';
+import { DispenseFlow } from '../pharmacy/DispenseFlow';
+import { pharmacyError } from '../pharmacy/text';
+import { hhmm, Icon, ICONS, mmYYYY, num, Pill, StepButton } from './ui';
 import { FEATURE_READY } from '../medicuria/features';
 
 const usable = (b: Batch) => !b.expired && b.quantity > 0;
@@ -15,7 +17,10 @@ const usable = (b: Batch) => !b.expired && b.quantity > 0;
 /** Prescription detail (design: PharmacyTablet main pane): lines with batch / expiry / stock, quantity stepper, dispense & counsel. */
 export function RxPanel({ number, onChanged }: { number: string; onChanged?: () => void }) {
   const t = useT();
-  const { palette, haptic, textScale } = useA11y();
+  const { palette, haptic, textScale, language } = useA11y();
+  /** Against Medicuria, dispensing is the step-by-step flow; the one-call stepper below is the mock design only. */
+  const stepFlow = !USE_MOCKS && FEATURE_READY.pharmacyDispense;
+  const [stockError, setStockError] = useState<string | null>(null);
   const { width } = useWindowDimensions();
   const compact = width < 768;
   const announce = useAnnounce();
@@ -37,10 +42,13 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
       const fi: Record<number, FormularyItem | undefined> = {};
       const pick: Record<number, number> = {};
       const q: Record<number, number> = {};
+      let stockFail: string | null = null;
       await Promise.all(r.items.map(async (it) => {
-        const term = (it.medicine ?? '').split(' ')[0];
-        const items = await searchStock(term).catch(() => [] as FormularyItem[]);
-        const f = items.find((x) => x.id === it.formulary_item_id);
+        const term = USE_MOCKS ? (it.medicine ?? '').split(' ')[0] : (it.medicine ?? '');
+        // A failed stock read is shown under the lines, not treated as "no stock".
+        const items = await searchStock(term).catch((e: unknown) => { stockFail = pharmacyError(e, language === 'fr' ? 'fr' : 'en'); return [] as FormularyItem[]; });
+        // Mocks link by formulary id; Medicuria lines carry the product code as the medicine.
+        const f = USE_MOCKS ? items.find((x) => x.id === it.formulary_item_id) : items.find((x) => x.code === it.medicine);
         fi[it.id] = f;
         const bs = (f?.batches ?? []).slice().sort((a, b) => a.expiry_date.localeCompare(b.expiry_date)); // FEFO
         map[it.id] = bs;
@@ -52,10 +60,11 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
       setStockItem(fi);
       setChosen(pick);
       setQty(q);
-    } catch {
-      setError(t.loadError);
+      setStockError(stockFail);
+    } catch (e) {
+      setError(USE_MOCKS ? t.loadError : pharmacyError(e, language === 'fr' ? 'fr' : 'en'));
     }
-  }, [number, t.loadError]);
+  }, [number, t.loadError, language]);
 
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
@@ -102,10 +111,10 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
         <View style={{ flexShrink: 1, gap: 2 }}>
           <AppText variant="title" accessibilityRole="header">
             {rx.patient.name ?? '—'}{rx.ticket ? ' · ' : ''}
-            {rx.ticket ? <AppText variant="title" style={{ fontFamily: mono }}>{rx.ticket}</AppText> : null}
+            {rx.ticket ? <AppText variant="title" style={{ fontVariant: ['tabular-nums'] }}>{rx.ticket}</AppText> : null}
           </AppText>
           <AppText variant="secondary">{meta}</AppText>
-          <AppText variant="caption" weight="regular" style={{ fontFamily: mono }}>{rx.number}{rx.patient.medical_id ? ` · ${rx.patient.medical_id}` : ''}</AppText>
+          <AppText variant="caption" weight="regular" style={{ fontVariant: ['tabular-nums'] }}>{rx.number}{rx.patient.medical_id ? ` · ${rx.patient.medical_id}` : ''}</AppText>
         </View>
         {rx.warnings.length ? (
           <Pill label={`${t.warnings} · ${rx.warnings.length}`} fg={palette.danger} bg={palette.dangerBg} bd="#FECDCA" />
@@ -131,7 +140,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
         const sel = bs.find((b) => b.id === chosen[it.id]);
         const stock = bs.filter(usable).reduce((s, b) => s + b.quantity, 0);
         const remaining = Math.max(0, it.quantity - it.quantity_dispensed);
-        const canEdit = open && remaining > 0;
+        const canEdit = open && remaining > 0 && !stepFlow;
         const q = qty[it.id] ?? 0;
         const sig = it.directions ?? [it.dose, it.frequency, it.duration_days ? `${it.duration_days} d` : null].filter(Boolean).join(' · ');
         const setQ = (n: number) => setQty((s) => ({ ...s, [it.id]: Math.max(0, Math.min(remaining, n)) }));
@@ -144,7 +153,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
               <AppText variant="caption" weight="regular" color={palette.clinicalNavy}>
                 {sel ? (
                   <>
-                    {t.batch} <AppText variant="caption" weight="bold" color={palette.clinicalNavy} style={{ fontFamily: mono }}>{sel.batch_no}</AppText>
+                    {t.batch} <AppText variant="caption" weight="bold" color={palette.clinicalNavy} style={{ fontVariant: ['tabular-nums'] }}>{sel.batch_no}</AppText>
                     {` · ${t.expires.toLowerCase()} ${mmYYYY(sel.expiry_date)} · `}
                   </>
                 ) : null}
@@ -162,7 +171,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
                         accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !ok }}
                         accessibilityLabel={`${t.batch} ${b.batch_no}, ${b.expired ? t.expired : `${t.expires} ${b.expiry_date}`}, ${b.quantity} ${t.onHand}`}
                         style={[styles.chip, { borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white, opacity: ok ? 1 : 0.5 }]}>
-                        <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={palette.clinicalNavy} style={{ fontFamily: mono }}>{b.batch_no}</AppText>
+                        <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={palette.clinicalNavy} style={{ fontVariant: ['tabular-nums'] }}>{b.batch_no}</AppText>
                         <AppText variant="caption" weight="regular">{b.expired ? t.expired : mmYYYY(b.expiry_date)} · {num(b.quantity)}</AppText>
                       </Pressable>
                     );
@@ -190,7 +199,8 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
         </View>
       ))}
 
-      {open ? (
+      {stockError ? <AppText accessibilityRole="alert" color={palette.danger}>{stockError}</AppText> : null}
+      {stepFlow ? <DispenseFlow orderRef={rx.number} onChanged={() => { onChanged?.(); void load(); }} /> : open ? (
         <>
           <TextInput value={notes} onChangeText={setNotes} placeholder={t.counsel} placeholderTextColor={palette.steelGrey} accessibilityLabel={t.counsel} multiline
             textAlignVertical="top"

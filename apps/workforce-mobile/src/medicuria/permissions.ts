@@ -31,11 +31,28 @@ export const P = {
   labResultSubmit: 'lab:result_submit',
   labVerify: 'lab:verify', // laboratory result verification
   labRelease: 'lab:release', // laboratory/LabReportService
+  labCriticalAck: 'lab:critical_ack', // laboratory/LabCriticalService contact attempts
   imagingRead: 'imaging:read', // clinical-core imaging
+  imagingSchedule: 'imaging:schedule', // imaging/ImagingJdbc.book
+  imagingAcquire: 'imaging:acquire', // ImagingJdbc.acquire
+  imagingReport: 'imaging:report', // ImagingJdbc.draftReport / editDraft / submitReport
+  imagingVerify: 'imaging:verify', // ImagingJdbc.verifyReport / returnReport (never the author)
+  imagingPacsLaunch: 'imaging:pacs-launch', // ImagingJdbc.launchViewer
+  imagingScreeningReview: 'imaging:screening-review', // ImagingJdbc.reviewScreening (never the requester)
   pharmacyRead: 'pharmacy.read', // pharmacy service
   pharmacyDispense: 'pharmacy.dispense',
+  pharmacyReserve: 'pharmacy.reserve', // pharmacy-core DispenseService.reserve / releaseReservation
+  releaseRequest: 'medication:release:request', // DispenseService.requestRelease
+  releaseConsume: 'medication:release:consume', // DispenseService.consume
+  releaseRead: 'medication:release:read', // DispenseService.statusLookup
+  releaseConfirm: 'medication:release:confirm', // DispenseService.retryConfirmation
+  pharmacyStockPropose: 'pharmacy.stock.propose', // StockService.quarantine / recall
+  pharmacyStockApprove: 'pharmacy.stock.approve', // StockService.releaseQuarantine (independent of the quarantiner)
+  storesRead: 'm22:read', // operations-core StockControlService.reorderReport
   billingRead: 'm19:read', // billing (M19)
   billingCashier: 'm19:cashier',
+  billingCapture: 'm19:capture', // charges/{id}/discount request (BillingService.requestDiscount)
+  billingPrint: 'm19:print', // print/daily-reports (BillingPrintService.printDailyReport)
   claimsRead: 'm20:read', // insurance claims (M20)
   gateRecord: 'm24:gate_record', // hr-core M24 gate
   visitorRead: 'm24:visitor_read', // hr-core M24 visitors
@@ -51,10 +68,30 @@ export const P = {
   handoverRead: 'nursing_handover:read',
   handoverSubmit: 'nursing_handover:submit',
   handoverAcknowledge: 'nursing_handover:acknowledge',
+  // IT administrator (job "IT administrator"; deploy/synthetic/init/pilot-roles.catalog orgeditor/itadmin/fleetoperator, secrets.sh itadmin).
+  staffRead: 'm24:staff_read', // hr-payroll-core StaffService.list/get, ProfileService.directory
+  staffManage: 'm24:staff_manage', // StaffService.issueBadge/revokeBadge (server also returns canManageBadge)
+  reportRead: 'm28:report_read', // analytics-core ReportService.listReports/listRuns/getRun
+  statRead: 'm28:stat_read',
+  auditRead: 'm34:read', // audit-core AuditStore.detail
+  auditSearch: 'm34:search', // AuditStore.list evidence_events
+  auditTimeline: 'm34:timeline', // AuditStore.timeline/verify
+  privacyRead: 'm32:read', // privacy-core PrivacyStore.listing
+  healthRead: 'm40:health_read', // reliability-core IncidentService.list/get
+  incidentManage: 'm40:incident_manage', // IncidentService.declare/acknowledge/note/escalate/status
+  backupRead: 'm40:backup_read', // BackupService.list, LogicalBackupService.schedule
+  backupCreate: 'm40:backup_create', // LogicalBackupService.create
+  accessRead: 'm33:read',
+  accessOnboard: 'm33:account_onboard',
+  integrationRead: 'm35:read',
+  deviceRead: 'm36:read',
+  offlineRead: 'm38:sync_read',
+  fleetRead: 'm39:fleet_read',
 } as const;
 
 const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead];
-const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease];
+const IMAGING = [P.imagingRead, P.imagingSchedule, P.imagingAcquire, P.imagingReport, P.imagingVerify, P.imagingPacsLaunch, P.imagingScreeningReview];
+const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease, P.labCriticalAck];
 
 /** Fallback grants per app role, used only when the token does not list the person's own grants. */
 export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
@@ -67,12 +104,21 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
     P.nursingTaskRead, P.nursingTaskPerform, P.nursingPlanRead, P.handoverRead, P.handoverSubmit, P.handoverAcknowledge,
   ],
   lab: LAB,
-  radiologist: [P.imagingRead],
-  sonographer: [P.imagingRead],
-  pharmacist: [P.pharmacyRead, P.pharmacyDispense],
-  cashier: [P.billingRead, P.billingCashier, P.claimsRead],
+  // Both sign in as jobradiologist; the service still refuses self-verification and self-review.
+  radiologist: IMAGING,
+  sonographer: IMAGING,
+  // Dispense flow (reserve -> release -> handover), allergy read, low-stock and batch hold grants.
+  // The server still checks every grant and the two-person rule for quarantine release; these are fallback defaults only.
+  pharmacist: [P.pharmacyRead, P.pharmacyDispense, P.pharmacyReserve, P.releaseRequest, P.releaseConsume, P.releaseRead, P.releaseConfirm, P.allergyRead, P.storesRead, P.pharmacyStockPropose, P.pharmacyStockApprove],
+  cashier: [P.billingRead, P.billingCashier, P.claimsRead, P.billingCapture, P.billingPrint],
   security: [P.gateRecord, P.visitorRead],
-  admin: [P.bedRead, P.billingRead, P.claimsRead, P.gateRecord, P.visitorRead],
+  // IT administrator job: the reads and commands its member personas hold (orgeditor, itadmin, fleetoperator). bed:read, m19:read and
+  // m20:read do come with orgeditor; the M24 gate/visitor grants do not and are removed.
+  admin: [
+    P.staffRead, P.staffManage, P.reportRead, P.statRead, P.auditRead, P.auditSearch, P.auditTimeline, P.privacyRead,
+    P.healthRead, P.incidentManage, P.backupRead, P.backupCreate, P.accessRead, P.accessOnboard, P.integrationRead, P.deviceRead,
+    P.offlineRead, P.fleetRead, P.bedRead, P.billingRead, P.claimsRead,
+  ],
 };
 
 const GATEWAY_ONLY = 'mobile:gateway';

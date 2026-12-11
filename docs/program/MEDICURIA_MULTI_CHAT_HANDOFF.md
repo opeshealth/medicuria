@@ -1,5 +1,40 @@
 # MEDICURIA — Shared Engineering Handoff & Multi-Chat Coordination
 
+## Workforce mobile preview OTA recovery, 11 December 2026
+
+**Owner-visible incident:** the latest preview OTA rendered only a blank dark screen. A replacement update is published; on-device confirmation is still pending.
+
+**Branch / PR:** `claude/workforce-lab-pharmacy-cashier`, tip `966f6769b74aa0d31174a16ede7fab8733a143bb`, PR #599 (open, **not merged**). Worktree `D:\Medicuria\.claude\worktrees\audit-fixes-2026-12-09-0ce833`, app `apps/workforce-mobile` (`com.medicuria.app`). Never touch `apps/staff-mobile` (`com.medicuria.staff`).
+
+**Confirmed build defect / probable cause:** `apps/workforce-mobile/node_modules` was a junction to `D:\triage-reference\mobile\node_modules`. The broken OTA’s `assetmap.json` has 32 `httpServerLocation` entries outside the project (`/assets/../../../../../../triage-reference/...`); the replacement export has clean `/assets/node_modules/...` paths. EAS-cloud build 4 used the committed lockfile and was unaffected, matching “worked before the local OTA”. The junction is removed and the app now has its own `npm ci` tree (859 packages). Note: `expo-router@58.0.25` also warns about a missing `build/global-state/router-store` file in the clean tree; that is an upstream packaging warning, not proven to be the crash cause. The exact blank-screen trigger is still unconfirmed on device; the 8 s boot fallback is the direct mitigation for the navy fonts/session gate.
+
+**Fix shipped:**
+- Removed the junction and installed project-local dependencies.
+- `app/_layout.tsx`: after 8 s the root layout now renders with fallback fonts/empty session instead of remaining on the navy screen forever (commit `966f6769b`).
+- Preview OTA `1e0acf3e-2135-4477-a43d-f172907e8d24` (update `01a26312-0e60-7407-af7c-e7fe708c84cb`), runtime 1.0.0, Android, commit `966f6769b`, message “clean rebuild from local deps + 8s boot fallback (batches 5-7)”.
+- Emergency rollback remains directly beneath it: group `07224720-0054-437a-9534-76d2087dc191` (republished build-4 JS from `5920f81d`).
+- Batch 5–7 commits on this branch: `a2894fd44` strict mock guard, `919b63b22` visitor-pass issuance, `397090533` lock-screen fit, `b46e60416` profile grouping.
+
+**Verification:**
+- `tsc --noEmit -p .` exit 0; ESLint on all touched files exit 0.
+- `expo export --platform android` exit 0 from the clean tree; 50 Android assets, 0 missing; bundle `_expo/static/js/android/entry-754f20cc8f0528cd273ba9a2857f59b4.hbc`.
+- Web export renders the login screen with Inter fonts and all demo buttons. Browser cannot complete demo sign-in because `app.medicuria.com` OIDC discovery and `/app/version` are CORS-blocked from `localhost:8100`, so the IT dashboard still needs a device or allow-listed origin check.
+- `eas update:list --branch preview --platform android` shows `1e0acf3e` first, runtime 1.0.0.
+- Broken vs replacement manifests: both 50 assets with identical asset key/hash sets and identical `extra`; only the launch bundle differs. The EAS CDN returns 403 to non-device clients, so the bundles could not be downloaded and compared; device logcat is still required.
+- Static route/link scan: no live dead links. Three unmounted patient-app leftovers remain: `src/g2/VerifyGate.tsx:30` and `src/g4/VerifyGate.tsx:29` (`/(patient)/check-in`), `src/shell/PatientTabBar.tsx:73` (`/(patient)/home`). Remove only with the patient-app owner.
+- No mobile/desktop QR continuation contract exists in the repository; the M14 web handovers are unrelated. Do not invent one.
+
+**Owner action to apply the update:** open the app and wait for the update to download (the build has `fallbackToCacheTimeout: 0`). If the old screen returns, fully close it and reopen once more. If it is still blank, install build 4 APK `https://expo.dev/artifacts/eas/H92dxl08DVC_Ukofihf1F6xx0e89-Hb4NzeB-fNkI7k.apk` (uninstall the old app first if Android reports a signature mismatch), or run `eas update:rollback 1e0acf3e-2135-4477-a43d-f172907e8d24 --platform android` to restore `07224720`.
+
+**Next Claude Code work:**
+1. Confirm the OTA on a real Android device and capture logcat for any startup exception before changing more code.
+2. Never build or publish from a junction or shared external `node_modules`. Remove the link, run `npm ci`, then `expo export`/`eas update`.
+3. Resume the IT dashboard/route audit on a device or CORS-allow-listed host. `src/g8/adminApi.ts` intentionally returns `notYet` for phone-unsupported admin actions; that is a fail-closed contract decision, not a missing route.
+4. QR handoff must start from an owner-confirmed API contract; none exists today.
+5. Keep PR #599 open, do not merge to `main`, and keep all Issue #71/IdP/KMS gates fail-closed.
+
+**Environment:** EAS owner `opesware`, project `74ffc469-f854-40db-9045-23e5f2c2709c`; channel/branch `preview` only (`live`/`production` return 404); OTA updates are unsigned; demo login requires `EXPO_PUBLIC_MEDICURIA_DEMO=1` plus `MEDICURIA.demo`.
+
 ## 500-patient hospital dataset, 5 December 2026
 
 Owner-requested [v4 PostgreSQL dataset](../../demo-data/v4/README.md), continued on PR #536 / `work/chatgpt-hospital-demo-500-2026-12-05` from parent `c4bc74ae6bad36df5e8f7cdcc6282b8bdd431cb3`. Main verified at `662a5119dd492cf4ede0c7d819a98155ae22ca46`. Owner will import manually. Final fixture: 500 patients, 100 practitioners, 20 support employees, 100 departments, 745 encounters, 92 tables and 31,694 records. All 79 patient-facing departments have at least four encounters; 515 assessments contain 1,545 department-specific observations. Expanded to 24 formulary entries, 79 local synthetic assessment codes and multi-item structured prescriptions. Corrected discharged stays, duration-derived bed charges and left-without-seen appointment states. Added receipt/stock/supplier-invoice/payment/journal chains and payroll components/payments/journals. No production clinical protocol or statutory finance policy is asserted.

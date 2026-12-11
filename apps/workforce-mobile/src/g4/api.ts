@@ -1,7 +1,8 @@
 import { api } from '../api/client';
 
 /* Group g4 data: booking, Health ID, profile, registration. Mocks with EXPO_PUBLIC_USE_MOCKS=1. */
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 const delay = <T,>(v: T, ms = 300) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 
 export type Clinic = { id: string; name: string; description?: string | null };

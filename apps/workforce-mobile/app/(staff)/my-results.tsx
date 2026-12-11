@@ -6,10 +6,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import { AppText, Button, Card, Watermark } from '../../src/components';
+import { AppText, Badge, Card, CriticalAlert, ListRow, RowAction, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Chip, Field, SectionTitle, g8styles, useAnnounce } from '../../src/g8/ui';
+import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
 import { P, useCan } from '../../src/medicuria/permissions';
 import {
   acknowledgeCritical, acknowledgeImagingReport, assignedExpected, imagingResults, openCritical,
@@ -21,15 +21,13 @@ type Part<T> = { kind: 'loading' } | { kind: 'ok'; items: T[] } | { kind: 'fail'
 const short = (id: string) => id.slice(0, 8).toUpperCase();
 const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-function PartState<T>({ p, empty }: { p: Part<T>; empty: string }) {
-  const { palette } = useA11y();
-  if (p.kind === 'loading') return null;
-  if (p.kind === 'fail') return <AppText accessibilityRole="alert" color={palette.danger}>{p.message}</AppText>;
-  return p.items.length ? null : <AppText>{empty}</AppText>;
+function PartState<T>({ p, empty, loading, onRetry }: { p: Part<T>; empty: string; loading: string; onRetry: () => void }) {
+  if (p.kind === 'loading') return <StateView kind="loading" message={loading} />;
+  if (p.kind === 'fail') return <StateView kind="error" message={p.message} onRetry={onRetry} />;
+  return p.items.length ? null : <StateView kind="empty" message={empty} />;
 }
 
 function CriticalRow({ n, t, onDone }: { n: CriticalResult; t: ConsultText; onDone: () => void }) {
-  const { palette } = useA11y();
   const announce = useAnnounce();
   const [readBack, setReadBack] = useState(false);
   const [note, setNote] = useState('');
@@ -40,16 +38,14 @@ function CriticalRow({ n, t, onDone }: { n: CriticalResult; t: ConsultText; onDo
     try { await acknowledgeCritical(n.notificationId, note); announce(t.acked); onDone(); } catch (e) { const m = errorText(e, t.lang); setErr(m); announce(m); } finally { setBusy(false); }
   };
   return (
-    <View style={[g8styles.row, { borderColor: palette.danger, borderWidth: 2, borderRadius: 12, padding: space(2), gap: space(2) }]}>
-      <AppText weight="bold" color={palette.danger}>
-        {[n.testCode, n.analyteCode].filter(Boolean).join(' · ')}: {n.value ?? ''} {n.unit ?? ''}{n.interpretation ? ` (${n.interpretation})` : ''}
-      </AppText>
-      <AppText variant="caption">{t.patient} {short(n.patientId)} · {when(n.createdAt)}{n.dueAt ? ` · ${t.due} ${when(n.dueAt)}` : ''}</AppText>
+    <CriticalAlert
+      headline={`${[n.testCode, n.analyteCode].filter(Boolean).join(' · ')}: ${n.value ?? ''} ${n.unit ?? ''}${n.interpretation ? ` (${n.interpretation})` : ''}`}
+      detail={`${t.patient} ${short(n.patientId)} · ${when(n.createdAt)}${n.dueAt ? ` · ${t.due} ${when(n.dueAt)}` : ''}`}
+      actionLabel={t.ack} actionIcon="tick" onAction={() => void ack()} actionDisabled={busy || !readBack}>
       <Chip label={t.readBack} selected={readBack} onPress={() => setReadBack(!readBack)} />
       <Field label={t.note} value={note} onChangeText={setNote} maxLength={500} />
-      {err ? <AppText accessibilityRole="alert" color={palette.danger}>{err}</AppText> : null}
-      <Button label={t.ack} loading={busy} disabled={busy || !readBack} onPress={ack} />
-    </View>
+      {err ? <AppText accessibilityRole="alert" weight="semibold">{err}</AppText> : null}
+    </CriticalAlert>
   );
 }
 
@@ -93,39 +89,44 @@ export default function MyResults() {
         {canLab ? (
           <Card>
             <SectionTitle>{t.critical}</SectionTitle>
-            {critical.kind === 'loading' ? <AppText>{t.loading}</AppText> : null}
-            <PartState p={critical} empty={t.criticalNone} />
+            <PartState p={critical} empty={t.criticalNone} loading={t.loading} onRetry={() => void load()} />
             {critical.kind === 'ok' ? critical.items.map((n) => <CriticalRow key={n.notificationId} n={n} t={t} onDone={() => void load()} />) : null}
           </Card>
         ) : null}
         {canLab ? (
           <Card>
             <SectionTitle>{t.expected}</SectionTitle>
-            {expected.kind === 'loading' ? <AppText>{t.loading}</AppText> : null}
-            <PartState p={expected} empty={t.expectedNone} />
+            <PartState p={expected} empty={t.expectedNone} loading={t.loading} onRetry={() => void load()} />
             {expected.kind === 'ok' ? expected.items.map((x) => (
-              <View key={x.itemId} style={[g8styles.row, { borderColor: palette.silverMist }]}>
-                <AppText weight="semibold">{x.testCode}</AppText>
-                <AppText variant="caption">
-                  {t.patient} {short(x.patientId)}{x.dueAt ? ` · ${t.due} ${when(x.dueAt)}` : ''}{x.timing === 'OVERDUE' ? ` · ${t.overdue}` : ''}
-                </AppText>
-                <Button label={t.open} variant="secondary" onPress={() => router.push({ pathname: '/(staff)/chart/[patientId]', params: { patientId: x.patientId } } as never)} />
-              </View>
+              <ListRow key={x.itemId} title={x.testCode}
+                values={[
+                  { label: t.patient, value: short(x.patientId) },
+                  ...(x.dueAt ? [{ label: t.due, value: when(x.dueAt), tone: x.timing === 'OVERDUE' ? 'danger' as const : 'normal' as const }] : []),
+                ]}
+                actions={<RowAction label={t.open} icon="records" onPress={() => router.push({ pathname: '/(staff)/chart/[patientId]', params: { patientId: x.patientId } } as never)} />}>
+                {x.timing === 'OVERDUE' ? <Badge tone="danger" label={t.overdue} /> : null}
+              </ListRow>
             )) : null}
           </Card>
         ) : null}
         {canImaging ? (
           <Card>
             <SectionTitle>{t.imagingReports}</SectionTitle>
-            {imaging.kind === 'loading' ? <AppText>{t.loading}</AppText> : null}
-            <PartState p={imaging} empty={t.imagingNone} />
+            <PartState p={imaging} empty={t.imagingNone} loading={t.loading} onRetry={() => void load()} />
             {imaging.kind === 'ok' ? imaging.items.map((r) => (
-              <View key={r.versionId} style={[g8styles.row, { borderColor: r.criticalFinding ? palette.danger : palette.silverMist }]}>
-                <AppText weight="semibold">{r.procedureDisplay ?? r.modalityCode ?? ''}</AppText>
-                {r.criticalFinding ? <AppText weight="bold" color={palette.danger}>{t.criticalFinding}</AppText> : null}
-                <AppText variant="caption">{t.patient} {short(r.patientId)}{r.accessionNumber ? ` · ${t.accession} ${r.accessionNumber}` : ''} · {when(r.verifiedAt)}</AppText>
-                <Button label={t.ackReport} loading={busy === r.versionId} disabled={!!busy} onPress={() => void ackImaging(r)} />
-              </View>
+              r.criticalFinding ? (
+                <CriticalAlert key={r.versionId} headline={`${t.criticalFinding}: ${r.procedureDisplay ?? r.modalityCode ?? ''}`}
+                  detail={`${t.patient} ${short(r.patientId)}${r.accessionNumber ? ` · ${t.accession} ${r.accessionNumber}` : ''} · ${when(r.verifiedAt)}`}
+                  actionLabel={t.ackReport} actionIcon="tick" onAction={() => void ackImaging(r)} actionDisabled={!!busy} />
+              ) : (
+                <ListRow key={r.versionId} title={r.procedureDisplay ?? r.modalityCode ?? ''}
+                  values={[
+                    { label: t.patient, value: short(r.patientId) },
+                    ...(r.accessionNumber ? [{ label: t.accession, value: r.accessionNumber }] : []),
+                    { label: t.verified, value: when(r.verifiedAt) },
+                  ]}
+                  actions={<RowAction label={t.ackReport} icon="tick" tone="primary" disabled={!!busy} onPress={() => void ackImaging(r)} />} />
+              )
             )) : null}
           </Card>
         ) : null}

@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Watermark } from '../../src/components';
+import { Button, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { useT, type G8Strings } from '../../src/i18n/g8';
 import { ICON, Icon, T, useConsole } from '../../src/g8/console';
@@ -18,7 +18,7 @@ import { FEATURE_READY } from '../../src/medicuria/features';
 import { addBed, createWard, deleteBed, setBedStatus } from '../../src/g8/adminApi';
 import { useSession } from '../../src/shell';
 import { ApiError } from '../../src/api/client';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 
 const STATES = ['occupied', 'free', 'cleaning', 'out_of_service'] as const;
 type BedState = (typeof STATES)[number];
@@ -36,7 +36,7 @@ function DarkField({ label, value, onChange, k }: { label: string; value: string
       <T size={13} weight="bold" color={k.muted} style={{ letterSpacing: 0.6, textTransform: 'uppercase' }}>{label}</T>
       <TextInput
         value={value} onChangeText={onChange} accessibilityLabel={label} autoCorrect={false}
-        style={{ minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? '#000000' : k.border, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: k.text, backgroundColor: k.panel }}
+        style={{ minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? colors.ink : k.border, borderRadius: 10, paddingHorizontal: 12, fontSize: typeScale.body, color: k.text, backgroundColor: k.panel }}
       />
     </View>
   );
@@ -87,7 +87,7 @@ export default function Wards() {
   }
 
   const tone = (s: string) => {
-    if (c.highContrast) return { c: '#FFFFFF', border: '#FFFFFF' };
+    if (c.highContrast) return { c: colors.white, border: colors.white };
     return ({
       occupied: { c: palette.glacier, border: palette.imperial },
       free: { c: palette.silverMist, border: palette.slate },
@@ -106,15 +106,10 @@ export default function Wards() {
       <Stack.Screen options={{ title: t.dr.bedBoard }} />
       <Watermark size={tablet ? 560 : 280} />
       <ScrollView contentContainerStyle={{ padding: pad, gap: 28, paddingBottom: 32 }}>
-        {error ? (
-          <View style={{ gap: 12 }}>
-            <T size={14} accessibilityRole="alert" color={c.text}>{error}</T>
-            <Button label={t.retry} onPress={load} />
-          </View>
-        ) : null}
+        {error ? <StateView kind="error" message={error} onRetry={load} retryLabel={t.retry} /> : null}
         {flash ? <View accessibilityRole="status" style={{ backgroundColor: c.panel, borderRadius: 12, padding: 12 }}><T size={14} color={c.text}>{flash}</T></View> : null}
-        {!wards && !error ? <T size={16} color={c.sub}>{t.loading}</T> : null}
-        {wards?.length === 0 ? <T size={16} color={c.sub}>{t.noWards}</T> : null}
+        {!wards && !error ? <StateView kind="loading" message={t.loading} /> : null}
+        {wards?.length === 0 ? <StateView kind="empty" message={t.noWards} /> : null}
 
         {isAdmin ? (
           <View style={{ alignSelf: 'flex-start' }}>
@@ -132,7 +127,7 @@ export default function Wards() {
               <View style={{ marginLeft: tablet ? 'auto' : 0, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {STATES.filter((s) => s !== 'out_of_service' || (w.counts[s] ?? 0) > 0).map((s) => (
                   <View key={s} accessible accessibilityLabel={`${stateWord(s, t)}: ${w.counts[s] ?? 0}`}
-                    style={[styles.legend, { backgroundColor: c.panel, borderColor: c.highContrast ? '#FFFFFF' : c.panel }]}>
+                    style={[styles.legend, { backgroundColor: c.panel, borderColor: c.highContrast ? colors.white : c.panel }]}>
                     <T size={13} color={c.muted}>{stateWord(s, t)} · {w.counts[s] ?? 0}</T>
                   </View>
                 ))}

@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { KButton, KField, KMessage, KScreen, useKit, usePoll } from '../../src/g7/kit';
 import { ApiError } from '../../src/api/client';
 import { useSession } from '../../src/shell';
@@ -110,11 +110,11 @@ export default function AdminSetup() {
   ];
 
   const listCard = (children: React.ReactNode) => (
-    <View style={{ backgroundColor: k.hc ? '#FFFFFF' : k.p.clinicalNavy, borderRadius: 20, overflow: 'hidden', borderWidth: k.hc ? 2 : 0, borderColor: '#000000' }}>{children}</View>
+    <View style={{ backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderRadius: 20, overflow: 'hidden', borderWidth: k.hc ? 2 : 0, borderColor: colors.ink }}>{children}</View>
   );
   const row = (node: React.ReactNode, key: string | number, first: boolean, onPress?: () => void) => (
     <Pressable key={String(key)} accessibilityRole={onPress ? 'button' : 'text'} onPress={onPress} disabled={busy || !onPress}
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space(2), paddingVertical: 12, paddingHorizontal: 18, borderTopWidth: first ? 0 : 1, borderTopColor: k.hc ? '#000000' : k.p.imperial, opacity: pressed ? 0.75 : 1 }]}>
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space(2), paddingVertical: 12, paddingHorizontal: 18, borderTopWidth: first ? 0 : 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, opacity: pressed ? 0.75 : 1 }]}>
       {node}
     </Pressable>
   );
@@ -122,15 +122,15 @@ export default function AdminSetup() {
 
   return (
     <KScreen dark label={s.title}>
-      <AppText variant="caption" weight="semibold" color={k.accent} style={{ fontSize: 13 }}>{s.eyebrow}</AppText>
-      <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: 26 }}>{s.title}</AppText>
+      <AppText variant="caption" weight="semibold" color={k.accent} style={{ fontSize: typeScale.caption }}>{s.eyebrow}</AppText>
+      <AppText variant="title" accessibilityRole="header" color={k.text} style={{ fontSize: typeScale.title }}>{s.title}</AppText>
 
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 4, borderRadius: 14, backgroundColor: k.hc ? '#FFFFFF' : k.p.clinicalNavy, borderWidth: k.hc ? 2 : 0, borderColor: '#000000', gap: 2 }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 4, borderRadius: 14, backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderWidth: k.hc ? 2 : 0, borderColor: colors.ink, gap: 2 }}>
         {tabs.map((t) => (
           <Pressable key={t.key} accessibilityRole="tab" accessibilityState={{ selected: tab === t.key }} accessibilityLabel={t.label}
             onPress={() => setTab(t.key)}
-            style={{ minHeight: minTarget, paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center', backgroundColor: tab === t.key ? (k.hc ? '#000000' : k.p.imperial) : 'transparent' }}>
-            <AppText variant="secondary" weight="semibold" color={tab === t.key ? (k.hc ? '#FFFFFF' : k.p.glacier) : k.muted} style={{ fontSize: 13 }}>{t.label}</AppText>
+            style={{ minHeight: minTarget, paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center', backgroundColor: tab === t.key ? (k.hc ? colors.ink : k.p.imperial) : 'transparent' }}>
+            <AppText variant="secondary" weight="semibold" color={tab === t.key ? (k.hc ? colors.white : k.p.glacier) : k.muted} style={{ fontSize: typeScale.caption }}>{t.label}</AppText>
           </Pressable>
         ))}
       </View>
@@ -149,7 +149,7 @@ export default function AdminSetup() {
             () => run(async () => { await updateRoom(r.id, { is_active: r.is_active === false }); return ''; }),
           ))}
           {(rooms ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.empty}</AppText> : null}
-          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? '#000000' : k.p.imperial }}>
+          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial }}>
             <KField k={k} label={s.name} value={draft} onChangeText={setDraft} />
             <KButton k={k} label={`${s.add} · ${s.name}`} disabled={busy || !draft.trim()} loading={busy}
               onPress={() => run(async () => { await createRoom({ name: draft.trim() }); return s.saved; })} />
@@ -168,7 +168,7 @@ export default function AdminSetup() {
             () => run(async () => { await updateDepartment(d.id, { is_active: d.is_active === false }); return ''; }),
           ))}
           {(depts ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.empty}</AppText> : null}
-          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? '#000000' : k.p.imperial }}>
+          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial }}>
             <KField k={k} label={s.name} value={draft} onChangeText={setDraft} />
             <KButton k={k} label={`${s.add} · ${s.name}`} disabled={busy || !draft.trim()} loading={busy}
               onPress={() => run(async () => { await createDepartment(draft.trim()); return s.saved; })} />
@@ -181,14 +181,14 @@ export default function AdminSetup() {
         <>
           {(types ?? []).map((v, i) => row(
             <>
-              <AppText variant="caption" weight="bold" color={k.accent} style={{ fontFamily: 'Courier' }}>{v.prefix ?? v.code}</AppText>
+              <AppText variant="caption" weight="bold" color={k.accent} style={{ fontVariant: ['tabular-nums'] }}>{v.prefix ?? v.code}</AppText>
               <AppText weight="semibold" color={k.text} style={{ flex: 1 }}>{v.name}</AppText>
               {stateText(v.is_active !== false)}
             </>, v.id, i === 0,
             () => run(async () => { await updateVisitType(v.id, { is_active: v.is_active === false }); return ''; }),
           ))}
           {(types ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.empty}</AppText> : null}
-          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? '#000000' : k.p.imperial, gap: space(2) }}>
+          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
             <KField k={k} label={s.prefix} value={draft} onChangeText={(v) => setDraft(v.toUpperCase().replace(/[^A-HJ-NP-Z]/g, '').slice(0, 2))} />
             <KField k={k} label={s.name} value={draft2} onChangeText={setDraft2} />
             <KButton k={k} label={s.add} disabled={busy || !draft.trim() || !draft2.trim()} loading={busy}
@@ -227,7 +227,7 @@ export default function AdminSetup() {
               : () => run(async () => { await updatePrice(p.id, { is_active: true }); return s.saved; }),
           ))}
           {(prices ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.empty}</AppText> : null}
-          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? '#000000' : k.p.imperial, gap: space(2) }}>
+          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
             <KField k={k} label={s.name} value={draft} onChangeText={setDraft} />
             <KField k={k} label={s.priceHint} value={draft2} onChangeText={(v) => setDraft2(v.replace(/[^\d]/g, ''))} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
@@ -236,8 +236,8 @@ export default function AdminSetup() {
                 return (
                   <Pressable key={kind} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={kind}
                     onPress={() => setDraftKind(kind)}
-                    style={{ minHeight: minTarget, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', borderWidth: on ? 2 : 1, borderColor: on ? (k.hc ? '#000000' : k.p.iceCyan) : k.p.slate, backgroundColor: on && !k.hc ? k.p.imperial : 'transparent' }}>
-                    <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={on ? (k.hc ? '#000000' : k.p.glacier) : k.soft}>{kind.replace(/_/g, ' ')}</AppText>
+                    style={{ minHeight: minTarget, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', borderWidth: on ? 2 : 1, borderColor: on ? (k.hc ? colors.ink : k.p.iceCyan) : k.p.slate, backgroundColor: on && !k.hc ? k.p.imperial : 'transparent' }}>
+                    <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={on ? (k.hc ? colors.ink : k.p.glacier) : k.soft}>{kind.replace(/_/g, ' ')}</AppText>
                   </Pressable>
                 );
               })}
@@ -262,7 +262,7 @@ export default function AdminSetup() {
             () => run(async () => { await updatePayer(p.id, { is_active: p.is_active === false }); return ''; }),
           ))}
           {(payers ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.empty}</AppText> : null}
-          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? '#000000' : k.p.imperial, gap: space(2) }}>
+          <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
             <KField k={k} label={s.payer} value={draft} onChangeText={setDraft} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
               {PAYER_TYPES.map((ty) => {
@@ -270,8 +270,8 @@ export default function AdminSetup() {
                 return (
                   <Pressable key={ty} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={ty}
                     onPress={() => setDraftKind(ty)}
-                    style={{ minHeight: minTarget, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', borderWidth: on ? 2 : 1, borderColor: on ? (k.hc ? '#000000' : k.p.iceCyan) : k.p.slate, backgroundColor: on && !k.hc ? k.p.imperial : 'transparent' }}>
-                    <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={on ? (k.hc ? '#000000' : k.p.glacier) : k.soft}>{ty}</AppText>
+                    style={{ minHeight: minTarget, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', borderWidth: on ? 2 : 1, borderColor: on ? (k.hc ? colors.ink : k.p.iceCyan) : k.p.slate, backgroundColor: on && !k.hc ? k.p.imperial : 'transparent' }}>
+                    <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={on ? (k.hc ? colors.ink : k.p.glacier) : k.soft}>{ty}</AppText>
                   </Pressable>
                 );
               })}
@@ -301,7 +301,7 @@ export default function AdminSetup() {
                   : () => run(async () => { await updateLabTest(t.id, { is_active: true }); return s.saved; }),
               ))}
               {(labTests ?? []).length === 0 ? <AppText color={k.muted} style={{ padding: 18 }}>{s.labEmpty}</AppText> : null}
-              <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? '#000000' : k.p.imperial, gap: space(2) }}>
+              <View style={{ padding: 14, borderTopWidth: 1, borderTopColor: k.hc ? colors.ink : k.p.imperial, gap: space(2) }}>
                 <KField k={k} label={s.labCode} value={draft} onChangeText={(v) => setDraft(v.toUpperCase().replace(/[^A-Z0-9_\-]/g, ''))} />
                 <KField k={k} label={s.name} value={draft2} onChangeText={setDraft2} />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
@@ -310,8 +310,8 @@ export default function AdminSetup() {
                     return (
                       <Pressable key={dep} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={dep}
                         onPress={() => setDraftKind(dep)}
-                        style={{ minHeight: minTarget, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', borderWidth: on ? 2 : 1, borderColor: on ? (k.hc ? '#000000' : k.p.iceCyan) : k.p.slate, backgroundColor: on && !k.hc ? k.p.imperial : 'transparent' }}>
-                        <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={on ? (k.hc ? '#000000' : k.p.glacier) : k.soft}>{dep}</AppText>
+                        style={{ minHeight: minTarget, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', borderWidth: on ? 2 : 1, borderColor: on ? (k.hc ? colors.ink : k.p.iceCyan) : k.p.slate, backgroundColor: on && !k.hc ? k.p.imperial : 'transparent' }}>
+                        <AppText variant="caption" weight={on ? 'bold' : 'regular'} color={on ? (k.hc ? colors.ink : k.p.glacier) : k.soft}>{dep}</AppText>
                       </Pressable>
                     );
                   })}
@@ -333,7 +333,7 @@ export default function AdminSetup() {
                 accessibilityLabel={s.labImport}
                 placeholder={'HB;Haemoglobin;haematology;1000\nPALUD;RDT / TDR paludisme;parasitology;500'}
                 placeholderTextColor={k.muted}
-                style={{ minHeight: 90, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: k.hc ? '#000000' : k.p.slate, color: k.text, fontFamily: 'Courier', textAlignVertical: 'top', backgroundColor: k.hc ? '#FFFFFF' : k.p.nightNavy }} />
+                style={{ minHeight: 90, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: k.hc ? colors.ink : k.p.slate, color: k.text, fontVariant: ['tabular-nums'], textAlignVertical: 'top', backgroundColor: k.hc ? colors.white : k.p.nightNavy }} />
               <KButton k={k} label={s.labImportRun} disabled={busy || !draftImport.trim()} loading={busy}
                 onPress={() => run(async () => {
                   const lines = draftImport.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -343,7 +343,7 @@ export default function AdminSetup() {
                   return s.labImported(r.created, r.updated, Object.keys(r.skipped || {}).length);
                 })} />
               {importResult ? (
-                <AppText variant="caption" color={k.soft} style={{ fontFamily: 'Courier' }}>
+                <AppText variant="caption" color={k.soft} style={{ fontVariant: ['tabular-nums'] }}>
                   {Object.entries(importResult.skipped || {}).map(([l, why]) => `${l}: ${why}`).join('\n') || ''}
                 </AppText>
               ) : null}
@@ -362,7 +362,7 @@ export default function AdminSetup() {
                   onPress={() => run(async () => { const r = await runBackupNow(); return s.backupDone(r.file); })} />
                 <AppText variant="caption" weight="bold" color={k.muted} style={{ letterSpacing: 0.6, textTransform: 'uppercase', marginTop: space(1) }}>{s.lastBackups}</AppText>
                 {(backups ?? []).slice(0, 3).map((b) => (
-                  <AppText key={b.file} variant="caption" color={k.soft} style={{ fontFamily: 'Courier' }}>{b.file} · {(b.bytes / 1024).toFixed(0)} KB</AppText>
+                  <AppText key={b.file} variant="caption" color={k.soft} style={{ fontVariant: ['tabular-nums'] }}>{b.file} · {(b.bytes / 1024).toFixed(0)} KB</AppText>
                 ))}
                 {(backups ?? []).length === 0 ? <AppText variant="caption" color={k.muted}>{s.noBackups}</AppText> : null}
               </View>
@@ -378,13 +378,13 @@ export default function AdminSetup() {
               </AppText>
               {(outbox?.recent ?? []).slice(0, 8).map((m) => (
                 <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-                  <AppText variant="caption" color={k.soft} style={{ fontFamily: 'Courier', flex: 1, flexShrink: 1 }} numberOfLines={1}>{m.event_type}</AppText>
+                  <AppText variant="caption" color={k.soft} style={{ fontVariant: ['tabular-nums'], flex: 1, flexShrink: 1 }} numberOfLines={1}>{m.event_type}</AppText>
                   <AppText variant="caption" weight="bold" color={m.status === 'dead' ? k.p.danger : k.soft}>{m.status}</AppText>
                   {m.status === 'dead' ? (
                     <Pressable accessibilityRole="button" accessibilityLabel={`${s.outboxRetry} ${m.event_type}`} disabled={busy}
                       onPress={() => run(async () => { await retryOutbox(m.id); return s.outboxRetried; })}
-                      style={{ minHeight: minTarget, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, borderWidth: 1.5, borderColor: k.hc ? '#000000' : k.p.iceCyan }}>
-                      <AppText variant="caption" weight="bold" color={k.hc ? '#000000' : k.p.glacier}>{s.outboxRetry}</AppText>
+                      style={{ minHeight: minTarget, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, borderWidth: 1.5, borderColor: k.hc ? colors.ink : k.p.iceCyan }}>
+                      <AppText variant="caption" weight="bold" color={k.hc ? colors.ink : k.p.glacier}>{s.outboxRetry}</AppText>
                     </Pressable>
                   ) : null}
                 </View>
@@ -401,7 +401,7 @@ export default function AdminSetup() {
                   <AppText variant="caption" color={k.soft}>{d.status ?? '—'}</AppText>
                   <Pressable accessibilityRole="button" accessibilityLabel={s.testPrint} disabled={busy}
                     onPress={() => run(async () => { const ok = await kioskTestPrint(d.id); return ok ? s.printed : s.error; })}
-                    style={{ minHeight: minTarget, justifyContent: 'center', paddingHorizontal: space(3), borderRadius: 999, borderWidth: 1.5, borderColor: k.hc ? '#000000' : k.p.slate }}>
+                    style={{ minHeight: minTarget, justifyContent: 'center', paddingHorizontal: space(3), borderRadius: 999, borderWidth: 1.5, borderColor: k.hc ? colors.ink : k.p.slate }}>
                     <AppText weight="semibold" color={k.text}>{s.testPrint}</AppText>
                   </Pressable>
                 </>, d.id, i === 0,

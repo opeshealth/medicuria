@@ -3,7 +3,7 @@
  * Local to the doctor group: icons, dark-console colours, acuity chip, anatomy figure, vitals tiles.
  */
 import React from 'react';
-import { Image, Platform, Pressable, StyleProp, StyleSheet, TextStyle, View, ViewStyle } from 'react-native';
+import { Image, Pressable, StyleProp, StyleSheet, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../components';
 import type { AppTextProps } from '../components/AppText';
@@ -41,13 +41,12 @@ export function Icon({ d, size = 24, color, strokeWidth = 1.8 }: { d: string; si
   );
 }
 
-export const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
 /** Text at a design pixel size that still follows the app text-size preference. */
-export function T({ size, mono, style, ...rest }: AppTextProps & { size: number; mono?: boolean }) {
+export function T({ size, style, ...rest }: AppTextProps & { size: number }) {
   const { textScale } = useA11y();
   const s = size * textScale;
-  const extra: TextStyle = { fontSize: s, lineHeight: Math.round(s * 1.35), ...(mono ? { fontFamily: MONO } : null) };
+  const extra: TextStyle = { fontSize: s, lineHeight: Math.round(s * 1.35), };
   return <AppText {...rest} style={[extra, style as TextStyle]} />;
 }
 

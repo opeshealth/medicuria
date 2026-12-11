@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText, Card, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
+import { minTarget, space, colors } from '../../src/theme';
 import { getTimetable, shiftWeek, Timetable, TimetableShift } from '../../src/timetable/api';
 import { Avatar, Bar, hh, isNight, OffBlock, ShiftBlock, StatusDot, StatusLine, statusText } from '../../src/timetable/ui';
 import { useT } from '../../src/i18n/timetable';
@@ -14,7 +14,7 @@ function Pill({ label, a11y, onPress, wide }: { label: string; a11y: string; onP
       accessibilityRole="button"
       accessibilityLabel={a11y}
       onPress={onPress}
-      style={({ pressed }) => [styles.pill, { minWidth: minTarget, paddingHorizontal: wide ? space(4) : space(3), borderColor: highContrast ? '#000' : palette.silverMist, backgroundColor: pressed ? palette.glacier : palette.white }]}
+      style={({ pressed }) => [styles.pill, { minWidth: minTarget, paddingHorizontal: wide ? space(4) : space(3), borderColor: highContrast ? colors.ink : palette.silverMist, backgroundColor: pressed ? palette.glacier : palette.white }]}
     >
       <AppText variant="secondary" weight="medium">{label}</AppText>
     </Pressable>
@@ -134,8 +134,8 @@ export default function TimetableScreen() {
               accessibilityLabel={`${dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}${isToday ? `, ${t.today}` : ''}`}
               onPress={() => setDay(d)}
               style={[styles.dayChip, {
-                backgroundColor: on ? (highContrast ? '#000' : palette.clinicalNavy) : palette.white,
-                borderColor: on ? (highContrast ? '#000' : palette.clinicalNavy) : palette.silverMist,
+                backgroundColor: on ? (highContrast ? colors.ink : palette.clinicalNavy) : palette.white,
+                borderColor: on ? (highContrast ? colors.ink : palette.clinicalNavy) : palette.silverMist,
               }]}
             >
               <AppText variant="caption" weight="medium" color={on ? palette.iceCyan : palette.steelGrey}>{dayLabel(d, { weekday: 'short' })}</AppText>

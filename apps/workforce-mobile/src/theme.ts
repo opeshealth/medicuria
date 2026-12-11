@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 /** Medicuria colours (apps/web/app/globals.css), under the app's original token names so every layout stays the same. */
 export const colors = {
   nightNavy: '#051F33',
@@ -22,6 +20,10 @@ export const colors = {
   success: '#166534',
   successBg: '#E8F5EC',
   primaryBg: '#E8F0FE',
+  /** Pure black: high-contrast borders and text. */
+  ink: '#000000',
+  /** Modal scrim behind sheets and menus. */
+  scrim: 'rgba(1,7,33,0.4)',
 };
 
 export type Palette = { [K in keyof typeof colors]: string };
@@ -51,6 +53,3 @@ export const fonts = {
   semibold: 'Inter_600SemiBold',
   bold: 'Inter_700Bold',
 };
-
-/** Monospace for door and ticket codes (A102). Platform mono; JetBrains Mono is not bundled. */
-export const monoFont = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }) as string;

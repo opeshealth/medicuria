@@ -1,7 +1,8 @@
 import { api, ApiError } from '../api/client';
 import type { Ticket } from '../patient/types';
 
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 
 export type VisitType = {
   code: string;

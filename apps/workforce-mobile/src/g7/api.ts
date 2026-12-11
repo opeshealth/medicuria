@@ -1,11 +1,12 @@
 import { mx, notYet, seg } from '../medicuria/gateway';
 
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 
 // ---------- types (server: InvoiceResource, PaymentResource, VisitorPassResource, VisitorResource) ----------
 export type InvoiceStatus = 'unpaid' | 'part_paid' | 'paid' | 'waived' | 'deferred' | 'void';
-export type InvoiceLine = { billable_item_id: number | null; kind: string; description: string; qty: number; unit_amount: number; amount: number };
-export type Payment = { receipt_number: string; invoice_number?: string; amount: number; currency: string; display: string; method: string; reference?: string | null; voided: boolean; created_at?: string };
+export type InvoiceLine = { charge_id?: string | null; billable_item_id: number | null; kind: string; description: string; qty: number; unit_amount: number; amount: number };
+export type Payment = { payment_id?: string; receipt_number: string; invoice_number?: string; amount: number; currency: string; display: string; method: string; reference?: string | null; voided: boolean; created_at?: string };
 export type Invoice = {
   /** Printed invoice number (falls back to the Medicuria invoice id while still a draft). */
   number: string; status: InvoiceStatus; currency: string; total: number; outstanding: number;
@@ -14,6 +15,9 @@ export type Invoice = {
   patient?: { id: number; medical_id?: string | null; full_name: string };
   lines?: InvoiceLine[]; payments?: Payment[];
   waived_reason?: string | null; deferred_reason?: string | null;
+  /** Medicuria invoice id and payer (insurer) share, read-only (GET invoices/{id} payerAllocatedMinor + allocations). */
+  invoice_id?: string; patient_ref?: string | null;
+  coverage?: { payer_minor: number; patient_minor: number; allocations: { payer: string; amount: number; status: string }[] } | null;
 };
 export type PaymentIntent = { id: number | string; status: string; provider: string; invoice_number: string; display: string; msisdn_last4?: string; failure_reason?: string | null; receipt_number?: string | null };
 export type ShiftTotals = { currency: string; total: number; by_method: Record<string, number>; count: number };
@@ -47,6 +51,7 @@ type MxInvPay = { paymentId: string; tenderCode: string; amountMinor: number; st
 type MxInvoice = {
   invoiceId: string; invoiceNumber?: string | null; status: string; currency: string; totalMinor: number; paidMinor: number;
   patientDueMinor: number; patientRef?: string; lines?: MxLine[]; payments?: MxInvPay[];
+  payerAllocatedMinor?: number; allocations?: { payerRef: string; amountMinor: number; status: string }[];
 };
 type MxPayment = {
   paymentId: string; invoiceId: string; tenderCode: string; amountMinor: number; currency: string; status: string;
@@ -66,9 +71,9 @@ function invoiceStatus(i: MxInvoice): InvoiceStatus {
     default: return i.paidMinor > 0 ? 'part_paid' : 'unpaid';
   }
 }
-function toPayment(p: { receiptNumber?: string | null; amountMinor: number; tenderCode: string; status: string; externalRef?: string | null; createdAt?: string }, currency: string, invoiceNumber?: string): Payment {
+function toPayment(p: { paymentId?: string; receiptNumber?: string | null; amountMinor: number; tenderCode: string; status: string; externalRef?: string | null; createdAt?: string }, currency: string, invoiceNumber?: string): Payment {
   return {
-    receipt_number: p.receiptNumber ?? '', invoice_number: invoiceNumber, amount: p.amountMinor, currency, display: money(p.amountMinor, currency),
+    payment_id: p.paymentId, receipt_number: p.receiptNumber ?? '', invoice_number: invoiceNumber, amount: p.amountMinor, currency, display: money(p.amountMinor, currency),
     method: p.tenderCode, reference: p.externalRef ?? null, voided: p.status !== 'CONFIRMED', created_at: p.createdAt,
   };
 }
@@ -82,9 +87,13 @@ function toInvoice(i: MxInvoice): Invoice {
     display: { total: money(i.totalMinor, c), outstanding: money(outstanding, c) },
     // Medicuria invoices carry a patient reference only (no name, ticket or department on the invoice).
     ticket: null, priority: null, department: null,
-    lines: i.lines?.map((l) => ({ billable_item_id: null, kind: 'charge', description: l.description ?? '', qty: Number(l.quantity ?? 1), unit_amount: l.unitPriceMinor ?? 0, amount: (l.netMinor ?? 0) + (l.taxMinor ?? 0) })),
+    lines: i.lines?.map((l) => ({ charge_id: l.chargeId ?? null, billable_item_id: null, kind: 'charge', description: l.description ?? '', qty: Number(l.quantity ?? 1), unit_amount: l.unitPriceMinor ?? 0, amount: (l.netMinor ?? 0) + (l.taxMinor ?? 0) })),
     payments: i.payments?.map((p) => toPayment(p, c, number)),
     waived_reason: null, deferred_reason: null,
+    invoice_id: i.invoiceId, patient_ref: i.patientRef ?? null,
+    coverage: (i.payerAllocatedMinor ?? 0) > 0 || (i.allocations?.length ?? 0) > 0
+      ? { payer_minor: i.payerAllocatedMinor ?? 0, patient_minor: outstanding, allocations: (i.allocations ?? []).map((a) => ({ payer: a.payerRef, amount: a.amountMinor, status: a.status })) }
+      : null,
   };
 }
 async function invoiceId(number: string): Promise<string> {
@@ -156,10 +165,21 @@ export async function waiveInvoice(_number: string, _reason: string): Promise<In
 export async function deferInvoice(_number: string, _reason: string): Promise<Invoice> {
   return notYet('deferring an invoice');
 }
+/**
+ * The caller's own drawer (GET shifts, mine and not CLOSED) with its confirmed payments (GET payments?status=CONFIRMED, same shiftId)
+ * summed by tender code. Empty totals when no drawer is open.
+ */
 export async function shiftReport(): Promise<ShiftReport> {
-  return notYet('the cashier shift totals by payment method');
+  const shifts = await mx.get<{ shiftId: string; mine: boolean; status: string; currency: string; openedAt: string }[]>('operations', `${B}/shifts`);
+  const s = shifts.find((x) => x.mine && x.status !== 'CLOSED');
+  const now = new Date().toISOString();
+  if (!s) return { from: now, to: now, totals: [] };
+  const pays = (await mx.get<MxPayment[] & { shiftId?: string }[]>('operations', `${B}/payments`, { status: 'CONFIRMED' }))
+    .filter((p) => (p as { shiftId?: string | null }).shiftId === s.shiftId);
+  const by_method: Record<string, number> = {};
+  for (const p of pays) by_method[p.tenderCode] = (by_method[p.tenderCode] ?? 0) + p.amountMinor;
+  return { from: s.openedAt, to: now, totals: [{ currency: cur(s.currency), total: pays.reduce((a, p) => a + p.amountMinor, 0), by_method, count: pays.length }] };
 }
-
 // ---------- security gate ----------
 /** HR visitor pass as the service returns it (services/hr-payroll-core VisitorService). */
 type MxPass = {
@@ -207,6 +227,12 @@ export async function onSite(): Promise<OnSite> {
   const passes = r.items.map((p) => toPass({ ...p, gateStatus: 'CHECKED_IN' }));
   return { passes, headcount: passes.length, overstaying: passes.filter((p) => p.overstayed).length };
 }
+/** POST hr/visitors/passes (reception). The service rejects blocked visitors and returns the issued code. */
+export async function issuePass(input: { visitorName: string; phone?: string; patientRef?: string; wardLabel?: string; hours: number }): Promise<VisitorPass> {
+  const body = { visitorName: input.visitorName, phone: input.phone || null, patientRef: input.patientRef || null, wardLabel: input.wardLabel || null, validFrom: null, validUntil: new Date(Date.now() + input.hours * 3_600_000).toISOString() };
+  const r = await mx.command<MxPass | { pass: MxPass }>('hr', 'POST', `${V}/passes`, body);
+  return toPass((r as { pass?: MxPass }).pass ?? (r as MxPass));
+}
 /** GET hr/visitors/blocked (active entries). */
 export async function listBlocked(): Promise<Visitor[]> {
   return (await mx.get<{ items: MxBlock[] }>('hr', `${V}/blocked`)).items.map(toVisitor);
@@ -251,13 +277,14 @@ export async function listClaims(): Promise<Claim[]> {
   });
 }
 /**
- * Hands over the caller's own OPEN cash drawer: POST shifts/{id}/submit {expectedVersion}. In Medicuria the cash is counted
- * and the shift closed by a different approver, so the counted amount entered here is not sent.
+ * Hands over the caller's own OPEN cash drawer: POST shifts/{id}/submit {expectedVersion}. The service accepts no count from the cashier
+ * (Body.of rejects unknown fields, CashierService.submitShift); a different person with m19:shift_approve counts the cash and closes the
+ * shift (POST shifts/{id}/close {countedCashMinor, varianceReason}, maker-checker). Returns the expected cash the approver will count against.
  */
-export async function closeShift(_countedCashMinor: number, _note?: string): Promise<{ id: number | string }> {
+export async function closeShift(): Promise<{ id: string; expectedCashMinor: number }> {
   const rows = await mx.get<{ shiftId: string; version: number; canSubmit?: boolean }[]>('operations', `${B}/shifts`, { status: 'OPEN' });
   const mine = rows.find((r) => r.canSubmit);
   if (!mine) throw new Error('You have no open cash drawer to hand over');
-  const r = await mx.command<{ shiftId: string }>('operations', 'POST', `${B}/shifts/${seg(mine.shiftId)}/submit`, { expectedVersion: mine.version });
-  return { id: r.shiftId };
+  const r = await mx.command<{ shiftId: string; expectedCashMinor: number }>('operations', 'POST', `${B}/shifts/${seg(mine.shiftId)}/submit`, { expectedVersion: mine.version });
+  return { id: r.shiftId, expectedCashMinor: r.expectedCashMinor };
 }

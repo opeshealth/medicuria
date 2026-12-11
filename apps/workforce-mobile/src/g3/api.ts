@@ -1,7 +1,7 @@
 import { api } from '../api/client';
 import * as mock from './mocks';
 
-const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
 
 export type Interpretation = 'normal' | 'low' | 'high' | 'abnormal';
 

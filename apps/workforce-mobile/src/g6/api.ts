@@ -1,7 +1,9 @@
 import { ApiError } from '../api/client';
 import { mx, notYet, seg, idempotencyKey } from '../medicuria/gateway';
+import { order as rxOrder, queue as rxQueue, reorderReport } from '../pharmacy/api';
 
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- types (server shapes: LabOrderResource / LabItemResource / Pharmacy Transform) ----------
@@ -60,7 +62,8 @@ export type Prescription = {
   ticket: string | null; prescriber: string | null; signed_at: string | null; /** null = payment state not known (Medicuria pharmacy queue carries none). */ payment_cleared: boolean | null;
   warnings: unknown[]; items: RxItem[]; notes?: string | null;
 };
-export type Batch = { id: number; formulary_item_id: number; batch_no: string; expiry_date: string; quantity: number; expired: boolean };
+export type Batch = { id: number; formulary_item_id: number; batch_no: string; expiry_date: string; quantity: number; expired: boolean;
+  /** Medicuria batch UUID and status (ACTIVE / QUARANTINED / RECALLED), for batch actions; absent in mocks. */ batch_id?: string; batch_status?: string };
 export type FormularyItem = {
   id: number; code: string; generic_name: string; form: string | null; strength: string | null; unit: string | null;
   reorder_level: number | null; on_hand: number; batches?: Batch[]; price?: number | null; is_active?: boolean;
@@ -359,15 +362,18 @@ function toRx(r: MxQueueRow, idx = 0): Prescription {
 /** GET pharmacy/queue: active medication orders waiting for the pharmacy. */
 export async function listPrescriptions(): Promise<Prescription[]> {
   if (USE_MOCKS) { await delay(); return mockRx.filter((r) => r.status === 'issued' || r.status === 'partially_dispensed'); }
-  return ((await mx.get<MxQueueRow[]>('pharmacy', 'pharmacy/queue')) ?? []).map((r, i) => toRx(r, i));
+  return (await rxQueue()).map((r, i) => toRx(r as MxQueueRow, i));
 }
 
-/** Read from GET pharmacy/queue (Medicuria has no per-order read for the queue line). */
+/** One order via src/pharmacy/api order(): the last queue read plus GET pharmacy/orders/{order}/dispenses (no single-order read exists). */
 export async function getPrescription(number: string): Promise<Prescription> {
   if (USE_MOCKS) { await delay(); const r = mockRx.find((x) => x.number === number); if (!r) throw new ApiError(404, 'Not found', null); return r; }
-  const row = ((await mx.get<MxQueueRow[]>('pharmacy', 'pharmacy/queue')) ?? []).find((x) => x.orderRef === number);
-  if (!row) throw new ApiError(404, 'Not found', null);
-  return toRx(row, 0);
+  const { row, dispenses } = await rxOrder(number);
+  const p = toRx(row as MxQueueRow, 0);
+  const handed = dispenses.filter((d) => d.status === 'HANDED_OVER' || d.status === 'RECONCILED').reduce((s, d) => s + (Number(d.quantity) || 0), 0);
+  p.items[0].quantity_dispensed = Math.min(p.items[0].quantity, handed);
+  if (handed > 0 && handed < p.items[0].quantity) p.status = 'partially_dispensed';
+  return p;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -377,7 +383,7 @@ async function stockRows(): Promise<MxStockRow[]> {
 /** `id`/`formulary_item_id` are list positions (Medicuria uses a batch UUID and a product code); they are display keys, not server ids. */
 const toBatch = (b: MxStockRow, id: number, itemId: number): Batch => ({
   id, formulary_item_id: itemId, batch_no: b.batchNo, expiry_date: b.expiryDate,
-  quantity: Number(b.available ?? b.onHand ?? 0) || 0, expired: b.expiryDate < today(),
+  quantity: Number(b.available ?? b.onHand ?? 0) || 0, expired: b.expiryDate < today(), batch_id: b.batchId, batch_status: b.status,
 });
 /** Batches grouped by product code. Medicuria stock has no product name, form, strength or reorder level: the code is shown as the name. */
 function toItems(rows: MxStockRow[]): FormularyItem[] {
@@ -400,7 +406,11 @@ export async function searchStock(q: string): Promise<FormularyItem[]> {
 
 export async function lowStock(): Promise<FormularyItem[]> {
   if (USE_MOCKS) { await delay(); return mockStock.filter((i) => i.reorder_level != null && i.on_hand <= i.reorder_level); }
-  return notYet('low-stock view (Medicuria stock carries no reorder level)');
+  // operations-core stores reorder report (m22:read): stores items, not pharmacy product codes; ids are offset so they never match a stock row.
+  return (await reorderReport(100)).filter((r) => r.belowReorderPoint).map((r, i) => ({
+    id: 100000 + i, code: r.sku ?? r.itemId, generic_name: r.title ?? r.sku ?? r.itemId, form: null, strength: null, unit: null,
+    reorder_level: Number(r.reorderPoint) || 0, on_hand: Number(r.usableAvailable) || 0, batches: [],
+  }));
 }
 
 /** Derived from GET pharmacy/stock: batches already expired or expiring within 90 days that still hold stock. */
@@ -410,7 +420,7 @@ export async function nearExpiry(): Promise<ExpiryBatch[]> {
   return items.flatMap((i) => (i.batches ?? []).filter((b) => soon(b.expiry_date) && b.quantity > 0).map((b) => ({ ...b, item: i })));
 }
 
-/** Medicuria dispensing is reserve → release → preparation checks → handover with recipient verification; this one-call action captures none of those checks. */
+/** Mock-only one-call dispense. Against Medicuria the step-by-step flow is src/pharmacy/DispenseFlow (reserve → release → preparation → decision → handover). */
 export async function dispense(number: string, lines: DispenseLine[], counselling_notes?: string): Promise<Prescription> {
   if (USE_MOCKS) {
     await delay();
@@ -418,5 +428,5 @@ export async function dispense(number: string, lines: DispenseLine[], counsellin
     return getPrescription(number);
   }
   void lines; void counselling_notes;
-  return notYet('dispensing with preparation checks and recipient verification');
+  return notYet('one-call dispensing (use the step-by-step dispensing flow)');
 }

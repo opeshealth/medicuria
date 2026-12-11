@@ -11,7 +11,7 @@ import Svg, { Circle, Polyline, Text as SvgText } from 'react-native-svg';
 import { Button, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { useT, type G8Strings } from '../../../src/i18n/g8';
-import { Avatar, ICON, IconButton, T, MONO, sexAge } from '../../../src/g8/console';
+import { Avatar, ICON, IconButton, T, sexAge } from '../../../src/g8/console';
 import { getChart, getResults, type Chart, type LabResult } from '../../../src/g8/api';
 
 const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : '');
@@ -139,9 +139,9 @@ export default function PatientChart() {
                 <View style={{ width: 2, flex: 1, backgroundColor: palette.silverMist }} />
               </View>
               <View style={{ flex: 1, paddingBottom: 14, gap: 3 }}>
-                <T size={13} color={palette.slate}>{[date(v.date), v.department].filter(Boolean).join(' · ')} · <T size={13} mono color={palette.slate}>{v.ticket}</T></T>
+                <T size={13} color={palette.slate}>{[date(v.date), v.department].filter(Boolean).join(' · ')} · <T size={13} style={{ fontVariant: ['tabular-nums'] }} color={palette.slate}>{v.ticket}</T></T>
                 <T size={15} weight="semibold" color={palette.nightNavy}>
-                  {dx ? <><T size={15} weight="semibold" style={{ fontFamily: MONO }} color={palette.nightNavy}>{dx.code}</T> {dx.title}</> : (v.chief_complaint ?? v.status.replace(/_/g, ' '))}
+                  {dx ? <><T size={15} weight="semibold" style={{ fontVariant: ['tabular-nums'] }} color={palette.nightNavy}>{dx.code}</T> {dx.title}</> : (v.chief_complaint ?? v.status.replace(/_/g, ' '))}
                 </T>
                 {dx && v.chief_complaint ? <T size={13} color={palette.slate}>{v.chief_complaint}</T> : null}
                 {others.length ? <T size={13} color={palette.slate}>{others.map((d) => `${d.code} ${d.title}`).join(' · ')}</T> : null}

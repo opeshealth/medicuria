@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { router, Stack } from 'expo-router';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PresencePill, Watermark } from '../../src/components';
+import { ListRow, PresencePill, RowAction, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
 import { getDoctorQueue, setSeat, startConsultation } from '../../src/staff/api';
@@ -12,7 +12,7 @@ import { useT } from '../../src/i18n/g8';
 import { useSession } from '../../src/shell';
 import { getVisit, type ConsultVisit } from '../../src/g8/api';
 import { useConsultText } from '../../src/consult/text';
-import { AcuityChip, ActionButton, ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole } from '../../src/g8/console';
+import { AcuityChip, ActionButton, ConsoleRail, ICON, StaffTabBar, T, useConsole } from '../../src/g8/console';
 import {
   FigurePanelDark, FigureVitalsLight, PatientHeaderDark, PatientHeaderLight, PreConsultDark, PreConsultLight,
 } from '../../src/g8/patientView';
@@ -100,8 +100,19 @@ export default function DoctorQueue() {
   const entries = data?.entries ?? [];
   const entry = entries.find((e) => e.id === selected) ?? null;
   const roomLine = [data?.room?.name, data?.room?.door ? `${t.room} ${data.room.door}` : null].filter(Boolean).join(' · ');
-  const meta = (e: QueueEntry) => [e.chief_complaint, `${e.wait_minutes} ${d.min}`].filter(Boolean).join(' · ');
   const rowLabel = (e: QueueEntry) => `${t.ticket} ${e.ticket}, ${e.patient_name}, ${t.acuity} ${acuityWord(e.acuity)}, ${t.waitingMin} ${e.wait_minutes} ${t.minutes}`;
+
+  // One strip per patient (shared ListRow): acuity, name, ticket, complaint and wait as labelled values.
+  const queueRow = (e: QueueEntry, open: () => void, action?: React.ReactNode) => (
+    <ListRow key={e.id} onPress={open} accessibilityLabel={rowLabel(e)} title={e.patient_name}
+      leading={<AcuityChip acuity={e.acuity} word={acuityWord(e.acuity)} size={12} minWidth={54} />}
+      values={[
+        { label: t.ticket, value: e.ticket },
+        ...(e.chief_complaint ? [{ label: t8.presenting_complaint, value: e.chief_complaint }] : []),
+        { label: t.waitingMin, value: `${e.wait_minutes} ${d.min}` },
+      ]}
+      actions={action} />
+  );
 
   const errorLine = error ? <T size={14} weight="semibold" accessibilityRole="alert" color={tablet ? palette.danger : c.accent}>{t8.error}: {error}</T> : null;
 
@@ -124,12 +135,11 @@ export default function DoctorQueue() {
   if (tablet) {
     const rail = [
       { key: 'queue', label: d.queue, icon: ICON.queue, on: true, go: () => undefined },
-      { key: 'wards', label: d.wards, icon: ICON.bed, on: false, go: () => router.push('/(staff)/wards' as never) },
       { key: 'alerts', label: d.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
       { key: 'me', label: d.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
     ];
     return (
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? '#FFF' : palette.glacier }} onTouchStart={onTouchStart}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? palette.white : palette.glacier }} onTouchStart={onTouchStart}>
         {header}
         <ConsoleRail items={rail} label={d.doctorNav} />
 
@@ -143,23 +153,9 @@ export default function DoctorQueue() {
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 12, gap: 8, paddingBottom: space(6) }}
             accessibilityRole="list" accessibilityLabel={`${t.waitingPatients}, ${entries.length}`}>
-            {!data && !error ? <T size={14} color={c.sub}>{t8.loading}</T> : null}
-            {data && entries.length === 0 ? <T size={15} color={c.sub}>{t.none}</T> : null}
-            {entries.map((e) => {
-              const on = e.id === selected;
-              return (
-                <Pressable key={e.id} onPress={() => setSelected(e.id)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                  accessibilityLabel={rowLabel(e)}
-                  style={[styles.qRow, { borderColor: on ? c.selBorder : c.border, backgroundColor: on ? c.raised : 'transparent', borderWidth: on ? 2 : 1.5 }]}>
-                  <AcuityChip acuity={e.acuity} word={acuityWord(e.acuity)} size={12} minWidth={54} />
-                  <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-                    <T size={15} weight="semibold" color={c.text}>{e.patient_name}</T>
-                    <T size={13} color={c.sub}><T size={13} mono color={c.sub}>{e.ticket}</T>{e.chief_complaint ? ` · ${e.chief_complaint}` : ''}</T>
-                  </View>
-                  <T size={13} weight="semibold" color={c.muted}>{e.wait_minutes} {d.min}</T>
-                </Pressable>
-              );
-            })}
+            {!data && !error ? <StateView kind="loading" message={t8.loading} /> : null}
+            {data && entries.length === 0 ? <StateView kind="empty" message={t.none} /> : null}
+            {entries.map((e) => queueRow(e, () => setSelected(e.id)))}
           </ScrollView>
         </View>
 
@@ -193,7 +189,6 @@ export default function DoctorQueue() {
   // ---------------- phone: dark console ----------------
   const tabs = [
     { key: 'queue', label: d.queue, icon: ICON.queue, on: true, go: () => setSelected(null) },
-    { key: 'wards', label: d.wards, icon: ICON.bed, on: false, go: () => router.push('/(staff)/wards' as never) },
     { key: 'alerts', label: d.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
     { key: 'me', label: d.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
   ];
@@ -224,7 +219,6 @@ export default function DoctorQueue() {
     );
   }
 
-  const [next, ...rest] = entries;
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: c.bg }} onTouchStart={onTouchStart}>
       {header}
@@ -236,37 +230,13 @@ export default function DoctorQueue() {
           {statusRow}
         </View>
         <View style={{ paddingHorizontal: 16, gap: 8 }}>{errorLine}</View>
-        {!data && !error ? <T size={15} color={c.sub} style={{ paddingHorizontal: 20 }}>{t8.loading}</T> : null}
-        {data && entries.length === 0 ? <T size={16} color={c.sub} style={{ paddingHorizontal: 20 }}>{t.none}</T> : null}
-
-        {next ? (
-          <View style={[styles.ready, { backgroundColor: c.raised, borderColor: highContrast ? '#FFF' : palette.signalBlue }]}>
-            <Pressable onPress={() => setSelected(next.id)} accessibilityRole="button" accessibilityLabel={rowLabel(next)} style={styles.readyMain}>
-              <Icon d={ICON.pulse} size={24} color={c.text} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T size={16} weight="bold" color={c.text}>{next.patient_name} {d.isReady}</T>
-                <T size={14} color={c.muted}>{acuityWord(next.acuity)} · {d.waiting} {next.wait_minutes} {d.min}</T>
-              </View>
-            </Pressable>
-            <Pressable onPress={() => start(next)} disabled={busy} accessibilityRole="button" accessibilityLabel={`${d.callInFor} ${next.patient_name}, ${t.ticket} ${next.ticket}`}
-              style={[styles.callIn, { backgroundColor: highContrast ? '#FFF' : palette.glacier, opacity: busy ? 0.6 : 1 }]}>
-              <T size={16} weight="bold" color={palette.nightNavy}>{d.callIn}</T>
-            </Pressable>
-          </View>
-        ) : null}
-
         <View style={{ paddingHorizontal: 16, gap: 8 }} accessibilityRole="list" accessibilityLabel={`${t.waitingPatients}, ${entries.length}`}>
-          {rest.map((e) => (
-            <Pressable key={e.id} onPress={() => setSelected(e.id)} accessibilityRole="button" accessibilityLabel={rowLabel(e)}
-              style={[styles.pRow, { backgroundColor: c.panel, borderWidth: highContrast ? 1 : 0, borderColor: '#FFF' }]}>
-              <AcuityChip acuity={e.acuity} word={acuityWord(e.acuity)} minWidth={58} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T size={16} weight="semibold" color={c.text}>{e.patient_name}</T>
-                <T size={14} color={c.sub}><T size={14} mono color={c.sub}>{e.ticket}</T> · {meta(e)}</T>
-              </View>
-              <Icon d={ICON.chevronRight} size={20} color={highContrast ? '#FFF' : palette.steelGrey} strokeWidth={2} />
-            </Pressable>
-          ))}
+          {!data && !error ? <StateView kind="loading" message={t8.loading} /> : null}
+          {data && entries.length === 0 ? <StateView kind="empty" message={t.none} /> : null}
+          {entries.map((e, i) => queueRow(e, () => setSelected(e.id), i === 0
+            ? <RowAction label={d.callIn} icon="arrowRight" tone="primary" disabled={busy}
+                accessibilityLabel={`${d.callInFor} ${e.patient_name}, ${t.ticket} ${e.ticket}`} onPress={() => start(e)} />
+            : undefined))}
         </View>
       </ScrollView>
       {tabBar}
@@ -278,13 +248,7 @@ const styles = StyleSheet.create({
   queueCol: {},
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(2), marginTop: space(2) },
   seatBtn: { minHeight: minTarget, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, justifyContent: 'center' },
-  qRow: { minHeight: minTarget, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', gap: 12, alignItems: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
-  ready: { marginHorizontal: 16, marginTop: 6, marginBottom: 14, borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', gap: 12, alignItems: 'center' },
-  readyMain: { flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: minTarget },
-  readyIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  callIn: { minHeight: minTarget, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
-  pRow: { minHeight: minTarget, borderRadius: 18, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center' },
   phoneActions: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
   third: { flex: 1, paddingHorizontal: 6, minHeight: 54, borderRadius: 16 },
 });

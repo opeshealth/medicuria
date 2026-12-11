@@ -8,6 +8,7 @@ import { hydrateSession, getSession, signOut } from '../src/shell';
 import { API_CONFIG_ERROR, onUnauthorized } from '../src/api/client';
 import { initMonitoring, wrapRoot, ErrorBoundary, ConfigErrorScreen, OfflineBanner, UpdateBanners, UpdateRequiredScreen, useServerVersion, isBelowMinimum } from '../src/release';
 import { colors } from '../src/theme';
+import { deviceLanguage } from '../src/i18n/release';
 
 initMonitoring();
 
@@ -45,9 +46,21 @@ function VersionGate({ children }: { children: React.ReactNode }) {
 function RootLayout() {
   const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const [hydrated, setHydrated] = useState(false);
+  /**
+   * A stalled font download or secure-store read must never leave only the navy fallback on screen.
+   * An OTA that cannot resolve its font assets once produced exactly that dark blank screen; after
+   * this deadline the app renders with the system font and an empty session, then re-renders when
+   * the real values arrive.
+   */
+  const [bootTimedOut, setBootTimedOut] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setBootTimedOut(true), 8_000);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => { hydrateSession().finally(() => setHydrated(true)); }, []);
-  if (API_CONFIG_ERROR) return <ConfigErrorScreen detail={API_CONFIG_ERROR} />;
-  if ((!loaded && !error) || !hydrated) return <View style={{ flex: 1, backgroundColor: colors.clinicalNavy }} />;
+  // Keep the OTA updater mounted even on the config-error screen, so a bad-config build can download its own fix.
+  if (API_CONFIG_ERROR) return (<><ConfigErrorScreen detail={API_CONFIG_ERROR} /><UpdateBanners language={deviceLanguage()} server={null} /></>);
+  if (!bootTimedOut && ((!loaded && !error) || !hydrated)) return <View style={{ flex: 1, backgroundColor: colors.clinicalNavy }} />;
   return (
     <ErrorBoundary>
       <A11yProvider>

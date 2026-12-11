@@ -13,7 +13,7 @@ import {
   type LabFlag, type LabItem, type LabOrder, type LabParameter, type LabTest,
 } from './api';
 import { useRouter } from 'expo-router';
-import { hhmm, Icon, ICONS, mono, NavyHeader } from './ui';
+import { hhmm, Icon, ICONS, NavyHeader } from './ui';
 
 export function flagWord(t: G6Strings, f: LabFlag | null | undefined): { word: string; tone: BadgeTone } {
   switch (f) {
@@ -291,7 +291,7 @@ export function LabOrderPanel({ number, onChanged }: { number: string; onChanged
         )} />
       <View style={{ paddingHorizontal: compact ? space(4) : 28, paddingVertical: compact ? space(4) : 22, gap: space(5) }}>
         <AppText variant="secondary">
-          {order.ticket ? <AppText variant="secondary" style={{ fontFamily: mono }}>{order.ticket}</AppText> : null}
+          {order.ticket ? <AppText variant="secondary" style={{ fontVariant: ['tabular-nums'] }}>{order.ticket}</AppText> : null}
           {order.ticket ? ' · ' : ''}{order.patient?.medical_id ?? ''}
           {order.ordered_by ? ` · ${t.orderedBy}: ${order.ordered_by.name}` : ''}
           {order.priority !== 'routine' ? ` · ${order.priority === 'stat' ? t.stat : t.urgent}` : ''}
@@ -299,7 +299,7 @@ export function LabOrderPanel({ number, onChanged }: { number: string; onChanged
         </AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), flexWrap: 'wrap' }}>
           <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: (order.payment_status === 'paid') ? '#dcfce7' : '#fee2e2' }}>
-            <AppText variant="caption" weight="bold" color={(order.payment_status === 'paid') ? '#15803d' : '#b91c1c'}>{order.payment_status === 'paid' ? 'Paid' : 'Unpaid'}</AppText>
+            <AppText variant="caption" weight="bold" color={(order.payment_status === 'paid') ? '#15803d' : '#b91c1c'}>{order.payment_status === 'paid' ? t.paid : t.notPaid}</AppText>
           </View>
           {/* Print removed: it opened the old OPES /api/v1/lab/orders/{n}/print path, which Medicuria does not serve. */}
         </View>
