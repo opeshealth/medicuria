@@ -155,9 +155,24 @@ placement:
 m37Sweep:
   enabled: true
 
-# Local identity proofs (M01 signs, M02 checks). Both services are needed. Keep the previous public key in publicKeys while its proofs can still be presented.
+# M37 delivery provider (SMS or messaging gateway) in operations-core, read by NotificationConfig. Disabled by default: with no provider
+# address the dispatcher is fail-closed and nothing leaves the cell. To enable, set name, the https url, the host of that url in allowedHosts
+# and the provider addresses in cidrs (egress on 443), and store the bearer credential at <pathPrefix>/operations-core/m37-provider/bearer.
+# callbacks.enabled additionally accepts signed delivery receipts; their keys ("keyId=base64secret,keyId2=...", 32 bytes or more each) are read
+# from <pathPrefix>/operations-core/m37-provider/callback-keys. Off: every receipt is refused. No credential is ever written in this file.
+m37Provider:
+  enabled: false
+  name: ""
+  url: ""
+  allowedHosts: []
+  cidrs: []
+  callbacks: {enabled: false}
+
 # M31 native signing in operations-core: key-encryption keys (secret store, one entry per id under operations-core/signing-kek/<id>) and the
-# public keys of the identity attestation issuers. Off: M31 answers native_signing_not_configured and nobody signs internally.
+# public keys of the identity attestation issuers. Disabled by default: M31 answers native_signing_not_configured and nobody signs internally.
+# To enable, set enabled: true, list every key-encryption key id in kekIds, name the one that wraps new signer keys in kekId (it must be in
+# kekIds, or the chart refuses to render), store each key at <pathPrefix>/operations-core/signing-kek/<id>, and give the public key of each
+# identity attestation issuer in attestationKeys.
 nativeSigning:
   enabled: false
   # The KEK that wraps new signer keys; keep older ids listed until no key wrapped with them remains.
@@ -166,6 +181,7 @@ nativeSigning:
   # - {keyId: "", pem: "-----BEGIN PUBLIC KEY-----..."}
   attestationKeys: []
 
+# Local identity proofs (M01 signs, M02 checks). Both services are needed. Keep the previous public key in publicKeys while its proofs can still be presented.
 identityProof:
   enabled: false
   keyId: ""

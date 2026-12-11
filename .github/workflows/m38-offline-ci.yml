@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - work/claude-m38-offline-sync-2026-11-07
     paths:
       - 'services/offline-sync-core/**'
       - 'contracts/openapi/medicuria-m38-offline-v1.yaml'

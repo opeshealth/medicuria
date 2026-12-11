@@ -145,12 +145,13 @@ spec:
             {{- end }}
             {{- end }}
             {{- include "medicuria.gateEnv" (dict "root" $root "gates" $allGates) | nindent 12 }}
+          # /api/health is the web app's own unauthenticated health route (apps/web/app/api/health/route.ts); / renders a page.
           startupProbe:
-            httpGet: {path: /, port: http}
+            httpGet: {path: /api/health, port: http}
             periodSeconds: 5
             failureThreshold: 30
           readinessProbe:
-            httpGet: {path: /, port: http}
+            httpGet: {path: /api/health, port: http}
             periodSeconds: 10
             timeoutSeconds: 5
           livenessProbe:

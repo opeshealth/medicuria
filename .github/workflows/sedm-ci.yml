@@ -2,7 +2,7 @@ name: SEDM engineering verification and unsigned candidates
 
 on:
   push:
-    branches: [main, 'work/codex-sedm-*']
+    branches: [main]
     paths:
       - 'tools/deployment-manager/**'
       - 'apps/deployment-manager/**'

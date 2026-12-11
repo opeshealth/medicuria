@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - work/longitudinal-inbox-admission-v067
   pull_request:
     paths:
       - 'services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/**'
@@ -25,6 +24,6 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - name: Compile and individually execute all thirty policy test classes
         run: bash tools/check_v067_inboxops.sh

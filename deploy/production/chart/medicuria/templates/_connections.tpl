@@ -4,6 +4,7 @@ because the service would otherwise start half-configured (the M20 relay stops s
 services.yaml includes these by service name, so a service without a connection gets nothing.
 
   evidenceIssuers.<referrals|privacy|operations>: the two-person evidence issuer login (R001) and its Ed25519 signing key.
+  m37Provider: operations-core hands M37 messages to the delivery provider; bearer and callback keys come from the secret store.
   m37Roster: operations-core reads who is on duty from the M02 roster, one facility service token per facility.
   claimProgrammesRelay: M20 submitted claims to programmes-core (FIN), with its own client credentials.
   insuranceBillingLedger: M20 reads charges and posts settlements on the M19 ledger in operations-core.
@@ -55,6 +56,18 @@ operations: {service: operations-core, prefix: OPS, module: M27, db: operations,
 {{- if not (and $m02.enabled (regexMatch $host $m02.host)) }}{{ fail "m37Roster requires scheduling-core to be enabled with its ingress DNS hostname" }}{{ end -}}
 {{- if not $v.m37Roster.facilityIds }}{{ fail "m37Roster requires facilityIds" }}{{ end -}}
 {{- end -}}
+{{- if eq .name "operations-core" -}}
+{{- $n := $v.m37Provider -}}
+{{- if and $n.callbacks.enabled (not $n.enabled) }}{{ fail "m37Provider.callbacks requires m37Provider.enabled" }}{{ end -}}
+{{- if $n.enabled -}}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$" (default "" $n.name)) }}{{ fail "m37Provider.name is required" }}{{ end -}}
+{{- if not (hasPrefix "https://" (default "" $n.url)) }}{{ fail "m37Provider.url must be an https address" }}{{ end -}}
+{{- $target := (urlParse $n.url).hostname | lower -}}
+{{- if not (regexMatch $host $target) }}{{ fail "m37Provider.url must name a DNS host" }}{{ end -}}
+{{- if not (has $target $n.allowedHosts) }}{{ fail "m37Provider.allowedHosts must contain the host of m37Provider.url" }}{{ end -}}
+{{- if not $n.cidrs }}{{ fail "m37Provider.cidrs is required: the network policy allows no other way out" }}{{ end -}}
+{{- end -}}
+{{- end -}}
 {{- if eq .name "insurance-core" -}}
 {{- $r := $v.claimProgrammesRelay -}}
 {{- if $r.enabled -}}
@@ -86,6 +99,12 @@ operations: {service: operations-core, prefix: OPS, module: M27, db: operations,
 {{- if eq $e.service $.name -}}
 {{- $items = append $items (dict "key" "evidence-issuer-db-password" "remote" (printf "%s/evidence-issuer-db-password" $e.service)) -}}
 {{- $items = append $items (dict "key" "evidence-signing-key" "remote" (printf "%s/evidence-signing-key" $e.service)) -}}
+{{- end -}}
+{{- end -}}
+{{- if and (eq .name "operations-core") $root.Values.m37Provider.enabled -}}
+{{- $items = append $items (dict "key" "m37-provider-bearer" "remote" "operations-core/m37-provider/bearer") -}}
+{{- if $root.Values.m37Provider.callbacks.enabled -}}
+{{- $items = append $items (dict "key" "m37-provider-callback-keys" "remote" "operations-core/m37-provider/callback-keys") -}}
 {{- end -}}
 {{- end -}}
 {{- if and (eq .name "insurance-core") $root.Values.claimProgrammesRelay.enabled -}}
@@ -135,6 +154,20 @@ operations: {service: operations-core, prefix: OPS, module: M27, db: operations,
     secretKeyRef: {name: {{ $secretName }}, key: evidence-issuer-db-password}
 - {name: MEDICURIA_{{ $e.module }}_EVIDENCE_SIGNING_KEY_ID, value: {{ $e.signingKeyId | quote }}}
 - {name: MEDICURIA_{{ $e.module }}_EVIDENCE_SIGNING_KEY_FILE, value: /run/medicuria/evidence-signing/key.pem}
+{{- end }}
+{{- end }}
+{{- if and (eq $name "operations-core") $v.m37Provider.enabled }}
+# M37 delivery provider (NotificationConfig). Unset: the dispatcher is fail-closed and the receipt endpoint refuses everything.
+- {name: MEDICURIA_OPS_NOTIFY_PROVIDERNAME, value: {{ $v.m37Provider.name | quote }}}
+- {name: MEDICURIA_OPS_NOTIFY_PROVIDERURL, value: {{ $v.m37Provider.url | quote }}}
+- {name: MEDICURIA_OPS_NOTIFY_ALLOWEDHOSTS, value: {{ join "," $v.m37Provider.allowedHosts | quote }}}
+- name: MEDICURIA_OPS_NOTIFY_BEARER
+  valueFrom:
+    secretKeyRef: {name: {{ $secretName }}, key: m37-provider-bearer}
+{{- if $v.m37Provider.callbacks.enabled }}
+- name: MEDICURIA_OPS_NOTIFY_CALLBACKKEYS
+  valueFrom:
+    secretKeyRef: {name: {{ $secretName }}, key: m37-provider-callback-keys}
 {{- end }}
 {{- end }}
 {{- if and (eq $name "operations-core") $v.m37Roster.enabled }}

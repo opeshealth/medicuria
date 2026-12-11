@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - work/chatgpt-m32-consent-privacy-2026-11-07
   pull_request:
     paths:
       - 'services/privacy-core/**'

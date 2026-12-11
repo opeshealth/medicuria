@@ -1,7 +1,7 @@
 name: Medicuria hospital document template contracts and Next build
 on:
   push:
-    branches: [main, work/hospital-document-templates-2026-11-05]
+    branches: [main]
   pull_request:
     paths:
       - "apps/web/app/documents/**"

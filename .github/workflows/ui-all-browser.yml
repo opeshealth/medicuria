@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - work/ui-all-261-specific-2026-11-05
   pull_request:
     paths:
       - '.github/workflows/ui-all-browser.yml'

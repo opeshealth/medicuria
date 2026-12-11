@@ -1,7 +1,7 @@
 name: M16 referral Java25/27 PostgreSQL18.6 evidence lifecycle
 on:
   push:
-    branches: [main, work/chatgpt-m16-referrals-2026-11-07]
+    branches: [main]
   pull_request:
     paths: ['services/referrals-core/**','services/privacy-client/**','registers/mega600/**','tests/test_mega600_registers.py','.github/workflows/m16-referrals-pg18.yml']
 permissions:
