@@ -68,6 +68,8 @@ const TITLES: Record<string, [string, string]> = {
   'referrals/[id]': ['Referral', 'Référence'],
   'clinic-day': ['Clinic day', 'Journée de consultation'],
   'bed-board': ['Bed board', 'Tableau des lits'],
+  'emergency-access': ['Emergency access', 'Accès d’urgence'],
+  'admin-sessions': ['Sessions and access', 'Sessions et accès'],
   'admin-privacy': ['Privacy requests', 'Demandes de confidentialité'],
   'admin-setup': ['Facility setup', 'Configuration'],
   'admin-patients': ['Request a merge', 'Demander une fusion'],

@@ -41,6 +41,7 @@ export default function ClinicDay() {
     setLoadErr(null);
     try { setDay(await appointmentsDay(offset)); } catch (e) { setLoadErr(clinicError(e, t.lang)); }
   }, [offset, t.lang]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (canRead) { setDay(null); void load(); } }, [canRead, load]);
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 

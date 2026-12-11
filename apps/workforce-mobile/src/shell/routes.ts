@@ -60,6 +60,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   admin: [
     item('admin', 'dashboard', '/(staff)/admin', 'Overview', 'Vue d’ensemble'),
     item('admin-staff', 'users', '/(staff)/admin-staff', 'Staff records', 'Dossiers du personnel', [P.staffRead]),
+    item('admin-sessions', 'lock', '/(staff)/admin-sessions', 'Sessions and access', 'Sessions et accès', [P.accessRead]),
     item('verify-id', 'shieldCheck', '/(staff)/staff-id-verify', 'Verify a Staff ID', 'Vérifier un ID du personnel', [P.staffRead]),
     item('admin-incidents', 'siren', '/(staff)/admin-incidents', 'IT incidents', 'Incidents informatiques', [P.healthRead]),
     item('admin-backups', 'archive', '/(staff)/admin-backups', 'Backups', 'Sauvegardes', [P.backupRead]),
@@ -77,6 +78,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
 const COMMON: MenuItem[] = [
   item('alerts', 'bell', '/(staff)/alerts', 'Alerts', 'Alertes'),
   item('emergency', 'alert', '/(staff)/emergency', 'Emergency status', 'État d’urgence'),
+  item('emergency-access', 'shield', '/(staff)/emergency-access', 'Emergency access', 'Accès d’urgence', [P.emergencyPatientAccess]),
   item('casualties', 'users', '/(staff)/casualties', 'Casualty board', 'Tableau des victimes', [P.casualtyRecord, P.casualtyRead, P.emergencyDeclare]),
   item('shifts', 'calendar', '/(staff)/shifts', 'Shifts', 'Gardes'),
   item('attendance', 'checkIn', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),

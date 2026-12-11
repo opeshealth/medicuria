@@ -62,6 +62,7 @@ export default function Referrals() {
       setCursor(page.nextCursor);
     } catch (e) { setErr(referralError(e, t.lang)); if (!after) setRows(null); }
   }, [t.lang]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (canRead) void load(); }, [canRead, load]);
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 

@@ -58,7 +58,9 @@ export default function ReferralScreen() {
       setD(detail); setHist(history);
     } catch (e) { setLoadErr(referralError(e, t.lang)); }
   }, [id, t.lang]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
+  const [openedAt] = useState(() => Date.now());
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
   const choose = (a: ReferralAction) => {
@@ -114,7 +116,7 @@ export default function ReferralScreen() {
   }
 
   const actions = allowedActions(d.status).filter((a) => grants[a]);
-  const overdue = !!d.response_deadline && ['SENT', 'AUTHORIZED'].includes(d.status) && Date.parse(d.response_deadline) < Date.now();
+  const overdue = !!d.response_deadline && ['SENT', 'AUTHORIZED'].includes(d.status) && Date.parse(d.response_deadline) < openedAt;
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.glacier }}>

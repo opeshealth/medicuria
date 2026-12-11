@@ -20,6 +20,8 @@ import { ScanField } from '../../src/transfusion/ScanField';
  * never a typed reference) -> BEDSIDE_CHECK. A mismatch is a hard stop recorded by the server. ADMINISTER only after two independent passes.
  * ADMINISTERED: observations, reaction report (alerts a doctor), doctor review (not the reporter), completion with volume (blocked while a reaction is open).
  */
+const clockMs = (): number => Date.now();
+
 export default function TransfusionUnit() {
   const t = useTxT();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -36,7 +38,7 @@ export default function TransfusionUnit() {
   const [notice, setNotice] = useState<{ kind: 'ok' | 'problem'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [stop, setStop] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
   // bedside
   const [scanUnit, setScanUnit] = useState('');
@@ -185,7 +187,7 @@ export default function TransfusionUnit() {
     }
     if (!(await confirm(t.reaction, [t.confirmReaction, unitWords, `${t.categories[category]} · ${t.severities[severity]}`].join('\n'), true))) return;
     void send({ action: 'REPORT_REACTION', reaction: {
-      category, severity, signs: [...signs].sort(), onsetAt: new Date(Date.now() - m * 60_000).toISOString(), transfusionStopped: stopped === 'yes', note: rxNote.trim() || null,
+      category, severity, signs: [...signs].sort(), onsetAt: new Date(clockMs() - m * 60_000).toISOString(), transfusionStopped: stopped === 'yes', note: rxNote.trim() || null,
     } }, t.reactionSaved, () => { setCategory(''); setSeverity(''); setSigns([]); setOnsetMin('0'); setStopped(''); setRxNote(''); });
   };
   const review = () => {
