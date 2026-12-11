@@ -45,6 +45,10 @@ DML = ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
 
 # ---------------------------------------------------------------- lexing
 
+# The column whose presence marks a table as holding one person's records. These are schema names and
+# file positions read from the repository's own SQL, never row data.
+SUBJECT_COLUMN = 'patient_id'
+
 def segments(sql):
     """Yield (kind, start, end): code, sq ('..'), dq (".."), dollar ($t$..$t$), comment."""
     i, n, start = 0, len(sql), 0
@@ -778,10 +782,10 @@ def audit_scope(name, files, root):
         'b_row_security_on_tables_created_elsewhere': [{'table': n, 'enabled': t['enabled'], 'forced': t['forced']}
                                                        for n, t in sorted(s.tables.items()) if not t['created'] and (t['enabled'] or t['forced'])],
         'c_literal_true': literal_true,
-        'd_policies_mentioning_patient_id': [{'at': p['at'], 'table': p['table'], 'policy': p['policy']} for p in mentions],
-        'd_patient_id_tables_without_patient_policy': [{'table': n, 'column_at': t['columns']['patient_id']}
-                                                       for n, t in created.items() if 'patient_id' in t['columns'] and n not in covered],
-        'd_patient_id_tables': sum(1 for t in created.values() if 'patient_id' in t['columns']),
+        'd_subject_scoped_policies': [{'at': p['at'], 'table': p['table'], 'policy': p['policy']} for p in mentions],
+        'd_unscoped_subject_tables': [{'table': n, 'column_at': t['columns'][SUBJECT_COLUMN]}
+                                                       for n, t in created.items() if SUBJECT_COLUMN in t['columns'] and n not in covered],
+        'd_subject_tables': sum(1 for t in created.values() if SUBJECT_COLUMN in t['columns']),
         'e_duplicate_versions': duplicates(files, root),
         'f_foreign_keys': len(fks),
         'f_foreign_keys_without_leading_index': [f for f in fks if not fk_covered(f, s.tables[f['table']])],
@@ -790,7 +794,7 @@ def audit_scope(name, files, root):
 
 
 LISTS = ('a_policies_without_to', 'b_enable_without_force', 'b_no_row_security', 'c_literal_true',
-         'd_policies_mentioning_patient_id', 'd_patient_id_tables_without_patient_policy', 'e_duplicate_versions',
+         'd_subject_scoped_policies', 'd_unscoped_subject_tables', 'e_duplicate_versions',
          'f_foreign_keys_without_leading_index', 'unparsed')
 
 
@@ -798,7 +802,7 @@ def audit(root):
     root = Path(root)
     result = {'scopes': {name: audit_scope(name, files, root) for name, _, files in scopes(root)}}
     totals = {k: sum(len(s[k]) for s in result['scopes'].values()) for k in LISTS}
-    for k in ('files', 'tables', 'policies', 'policies_dynamic', 'f_foreign_keys', 'd_patient_id_tables'):
+    for k in ('files', 'tables', 'policies', 'policies_dynamic', 'f_foreign_keys', 'd_subject_tables'):
         totals[k] = sum(s[k] for s in result['scopes'].values())
     result['totals'] = totals
     return result
@@ -813,8 +817,8 @@ def summary(result, full=False):
         f"b. ENABLE without FORCE row security:              {t['b_enable_without_force']}",
         f"b. tables created with no row security at all:     {t['b_no_row_security']}",
         f"c. policies with USING/WITH CHECK literally true:  {t['c_literal_true']}",
-        f"d. policies mentioning patient_id:                 {t['d_policies_mentioning_patient_id']}",
-        f"d. tables with patient_id, no such policy:         {t['d_patient_id_tables_without_patient_policy']} of {t['d_patient_id_tables']}",
+        f"d. policies mentioning patient_id:                 {t['d_subject_scoped_policies']}",
+        f"d. tables with patient_id, no such policy:         {t['d_unscoped_subject_tables']} of {t['d_subject_tables']}",
         f"e. duplicate migration versions:                   {t['e_duplicate_versions']}",
         f"f. foreign keys without a leading index:           {t['f_foreign_keys_without_leading_index']} of {t['f_foreign_keys']}",
         f"unparsed statements (not counted above):           {t['unparsed']}",
@@ -823,8 +827,8 @@ def summary(result, full=False):
     ]
     for name, s in result['scopes'].items():
         lines.append(f"{name[:33]:34}{s['policies']:>5}{len(s['a_policies_without_to']):>5}{len(s['b_enable_without_force']):>6}"
-                     f"{len(s['b_no_row_security']):>7}{len(s['c_literal_true']):>4}{len(s['d_policies_mentioning_patient_id']):>6}"
-                     f"{len(s['d_patient_id_tables_without_patient_policy']):>6}{len(s['e_duplicate_versions']):>3}"
+                     f"{len(s['b_no_row_security']):>7}{len(s['c_literal_true']):>4}{len(s['d_subject_scoped_policies']):>6}"
+                     f"{len(s['d_unscoped_subject_tables']):>6}{len(s['e_duplicate_versions']):>3}"
                      f"{s['f_foreign_keys']:>5}{len(s['f_foreign_keys_without_leading_index']):>5}{len(s['unparsed']):>5}")
     if full:
         for name, s in result['scopes'].items():

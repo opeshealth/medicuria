@@ -142,10 +142,10 @@ class Audit(unittest.TestCase):
                 "CREATE POLICY own ON app.dropped_later TO r USING (patient_id IS NOT NULL);\n"
                 "CREATE POLICY cell ON app.bare TO r USING (id IS NOT NULL);\n",
             'migration/V002__b.sql': "DROP POLICY own ON app.dropped_later;\nALTER TABLE app.no_patient ADD COLUMN IF NOT EXISTS patient_id uuid;\n"})
-        self.assertEqual([(p['table'], p['policy']) for p in s['d_policies_mentioning_patient_id']], [('app.covered', 'own')])
-        self.assertEqual([t['table'] for t in s['d_patient_id_tables_without_patient_policy']],
+        self.assertEqual([(p['table'], p['policy']) for p in s['d_subject_scoped_policies']], [('app.covered', 'own')])
+        self.assertEqual([t['table'] for t in s['d_unscoped_subject_tables']],
                          ['app.bare', 'app.dropped_later', 'app.no_patient'])
-        self.assertEqual(s['d_patient_id_tables'], 4)
+        self.assertEqual(s['d_subject_tables'], 4)
 
     # ---- e. duplicate versions
     def test_e_duplicate_versions_per_folder(self):
