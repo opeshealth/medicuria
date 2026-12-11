@@ -4,6 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 import {DEMO_ROLES,NO_SIGN_IN} from "../apps/web/lib/demo-login.mjs";
 import {profileFromPersona,profileFromPermissions} from "../apps/web/lib/app-shell/role-profile.mjs";
 import roleNav from "../apps/web/lib/app-shell/role-nav.json" with {type:"json"};
@@ -109,4 +111,20 @@ test("grants that must stay split or narrow",()=>{
  for(const [key,aud,scope,extra] of pilot)if(aud==="clinical"&&/^(privacy|directive|audit|iomt|device|programmes|coverage|finance|surveillance)/.test(key)){
   assert.equal(scope,"care",key);assert.deepEqual(extra.split(",").filter(x=>!(key==="privacyreviewer"&&x==="attachment:withdraw-consent")).sort(),["patient:read","patient:search"],key);
  }
+});
+
+test("PERSONAS.md is exactly what persona-table.cjs writes; a clinical roster grant of a catalogue persona is read from secrets.sh",()=>{
+ // The every-screen browser job starts with this check, and that job is path-filtered: a hand edit of the generated table has to fail here first.
+ const run=spawnSync(process.execPath,[fileURLToPath(new URL("deploy/synthetic/e2e/persona-table.cjs",root)),"--check"],{encoding:"utf8"});
+ assert.equal(run.status,0,run.stderr||run.stdout);
+ const table=read("deploy/synthetic/PERSONAS.md");
+ const rowOf=key=>table.split("\n").find(l=>l.includes("| `"+key+"` |"))??"";
+ for(const [key,grant] of [["queuedisplay",92],["gateattendant",91],["orgeditor",90]]){
+  const caps=seed.match(new RegExp("^grant\\."+grant+"\\.capabilities=(.*)$","m"))[1].split(",").join(", ");
+  assert.ok(seed.includes("grant."+grant+".actor=$"+key.toUpperCase()+"\n"),key+" holds roster grant "+grant);
+  assert.ok(rowOf(key).endsWith("clinical roster grant in init/secrets.sh (no patient scope): "+caps+" |"),key+": "+rowOf(key));
+ }
+ // Hand-written notes live beside the generated table, which links them.
+ assert.ok(table.includes("](PERSONAS-NOTES.md)"));
+ assert.ok(read("deploy/synthetic/PERSONAS-NOTES.md").includes("## Directed nursing tasks"));
 });

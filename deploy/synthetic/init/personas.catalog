@@ -4,6 +4,9 @@
 #  - audience "existing": the persona is defined in init/secrets.sh (personas.txt heredoc and clinical roster), which alone holds its grants;
 #    the permissions column stays empty here, so the two files can never disagree. tests/synthetic_personas_single_source.test.mjs enforces this.
 # Otherwise a persona is minted by secrets.sh with this one audience. operations-audience personas also get a workforce_grants row from seed.sh.
+# Clinical capabilities are never written in this column: secrets.sh mints it into the token, and it leaves the clinical token audience empty for
+# every persona and writes clinical capabilities to the clinical roster instead. A catalogue persona with such a roster grant (queuedisplay,
+# gateattendant, orgeditor) therefore shows it in PERSONAS.md because persona-table.cjs reads the grant from secrets.sh, not from here.
 # Rules enforced by deploy/synthetic/e2e/persona-table.cjs: no all-capability persona; no persona holds both halves of a maker-checker pair; root/superuser grants never appear.
 M01|registrar|SYNTHETIC registration clerk|existing|
 M01|identityadmin|SYNTHETIC M01 identity administrator|existing|
@@ -11,7 +14,7 @@ M02|scheduler|SYNTHETIC scheduler|existing|
 M02|waitlistcoordinator|SYNTHETIC M02 waitlist coordinator|scheduling|m02:read,m02:read_patient,m02:waitlist,m02:waitlist_accept,m02:offer,m02:cancel,m02:no_show,m02:remind,m02:fulfil
 M02|schedulingsupervisor|SYNTHETIC M02 scheduling supervisor|scheduling|m02:read,m02:slot_block,m02:override_request,m02:link
 M03|triagenurse|SYNTHETIC triage nurse|existing|
-M03|queuedisplay|SYNTHETIC waiting-room display (called numbers and doors)|clinical|
+M03|queuedisplay|SYNTHETIC waiting-room display (called numbers and doors, no names)|clinical|
 M04|wardclerk|SYNTHETIC ward clerk|existing|
 M04|wardmanager|SYNTHETIC ward manager|existing|
 M04|admissionapprover|SYNTHETIC admission approver|existing|
