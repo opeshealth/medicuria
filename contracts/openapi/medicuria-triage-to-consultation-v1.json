@@ -1,0 +1,5022 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
+  "info": {
+    "title": "Medicuria: triage to doctor's queue to consultation",
+    "version": "1.0.0",
+    "summary": "The requests a nurse and a doctor's screens send from a patient's arrival at triage to a saved consultation.",
+    "description": "This contract is written before the code changes of the first delivery and the implementers build to it.\n\nWhat it covers: recording arrival, the triage steps (first look, queue, payment check, call, assessment, signing), sending the patient to a consultation point, the doctor's queue and its actions, the doctor's read of the triage record and of the patient, opening the visit, saving a consultation note and reading it back.\n\nNew and existing. Every element marked `x-status: planned-first-delivery` is new and not yet implemented. Everything without that mark describes the service as it behaves today, including its inconsistencies (for example a stale revision is answered 412 on a triage command and 409 on a queue ticket). Those are documented, not corrected.\n\nRules that apply to every request:\n- The caller is identified only by the bearer token. The hospital, the facility, the staff member, the time and the proof of access to the patient are never taken from the request. A request carrying any of the headers Origin, Cookie, Expect, Transfer-Encoding, X-Tenant-Id, X-Facility-Id, X-Patient-Id, X-Actor-Id, X-Clinical-Evidence or X-Forwarded-User is refused with 400.\n- A request with a body must send exactly `Content-Type: application/json` (no charset parameter).\n- Identifiers are lowercase UUIDs.\n- Every answer, success or refusal, carries the header `X-Request-ID` and is never cached.\n- Every refusal has the same two-field body: `status` (the HTTP status) and `code`. Each operation lists the codes it can answer for each status.\n- A patient who is outside the caller's care, in another facility, or whom the caller's role may not see is answered as not found, so that nothing is disclosed.\n\nExtensions used on each operation: `x-required-capabilities` (the permissions checked by the service), `x-state-transitions` (what the request changes), `x-retry` (what to do after a lost reply). Each path also carries `x-method-not-allowed`: the answer when the path is called with a method this service does not accept there."
+  },
+  "x-status-values": {
+    "planned-first-delivery": "New in the first delivery of this workflow. Not implemented yet. A service that already implements it conforms; a service that does not yet implement it also conforms."
+  },
+  "servers": [
+    {
+      "url": "https://{cellHost}/api/v1",
+      "description": "The hospital's clinical service. All paths below are under /api/v1.",
+      "variables": {
+        "cellHost": {
+          "default": "hospital.example.invalid"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Triage",
+      "description": "Arrival and the nurse's triage steps on one triage case."
+    },
+    {
+      "name": "Consultation queue",
+      "description": "Consultation points, the doctor's queue and what the doctor reads before seeing the patient."
+    },
+    {
+      "name": "Consultation record",
+      "description": "The visit (encounter) the consultation is written in, and its notes."
+    }
+  ],
+  "paths": {
+    "/triage/patients/{patientId}/cases/{caseId}/intake": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "invalid_request",
+        "description": "Any method other than POST."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PatientId"
+        },
+        {
+          "$ref": "#/components/parameters/CaseId"
+        }
+      ],
+      "post": {
+        "operationId": "recordTriageArrival",
+        "tags": [
+          "Triage"
+        ],
+        "summary": "Record that a patient has arrived at triage",
+        "description": "Creates the triage case for this visit. The screen chooses the case identifier and the command identifier. The body is limited to 8192 bytes and the request must send its Content-Length. A repeat of the same request returns the first answer with status 200. A different request for a case identifier that already exists is refused with 409. The same command identifier sent with different content is answered 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "triage:intake"
+          ],
+          "patientAccess": "The caller needs current access to this patient for triage:intake, and the patient's registration must be active in this facility."
+        },
+        "x-state-transitions": [
+          {
+            "resource": "triage case stage",
+            "from": [
+              "no case with this identifier"
+            ],
+            "to": "ARRIVED",
+            "condition": "The new case starts at revision 1."
+          }
+        ],
+        "x-retry": {
+          "strategy": "replay-by-command-id",
+          "afterLostReply": "Send the identical request again (same case identifier, command identifier and appointment); the first answer comes back with status 200 and replay true."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriageArrival"
+              },
+              "examples": {
+                "walkIn": {
+                  "summary": "A patient arriving without an appointment",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f001",
+                    "expectedRevision": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "This arrival was already recorded by the same request. The first answer is repeated.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageArrivalReplayReceipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Arrival recorded. The case is at stage ARRIVED, revision 1.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageArrivalReceipt"
+                },
+                "examples": {
+                  "recorded": {
+                    "value": {
+                      "revision": 1,
+                      "eventDigest": "5d1c0b7a9e3f24816c0d5a7b9e1f3c5d7a9b1c3e5f70819a2b4c6d8e0f1a2b3c",
+                      "replay": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "409": {
+            "description": "A triage case with this identifier already exists and this is not a repeat of the request that created it.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "state_conflict"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeInvalidRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/patients/{patientId}/cases/{caseId}/commands": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "invalid_request",
+        "description": "Any method other than POST."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PatientId"
+        },
+        {
+          "$ref": "#/components/parameters/CaseId"
+        }
+      ],
+      "post": {
+        "operationId": "sendTriageCommand",
+        "tags": [
+          "Triage"
+        ],
+        "summary": "Carry out one triage step on a case",
+        "description": "One request is one step, chosen by `action`. This contract describes only the eight actions this workflow uses: FIRST_LOOK, QUEUE_ENQUEUE, PAYMENT_CHECK, QUEUE_CALL, ASSESSMENT_BEGIN, ASSESSMENT_NARRATIVE, OBSERVATION_RECORD and ASSESSMENT_ATTEST. The service accepts other actions on this path (priority, reassessment, escalation, handover and more); they are described in medicuria-m03-triage-restricted-v1.yaml and are not part of this contract.\n\nEvery request names the case revision it was prepared against (`expectedRevision`). If the case has changed since, the request is refused with 412 and nothing is recorded. An accepted step raises the revision by one.\n\nThe body is limited to 16384 bytes, a text value to 4000 characters, and the request must send its Content-Length. Unknown members, a member an action does not take, or malformed JSON are refused with 422.\n\nCalling a routine patient (QUEUE_CALL) follows the hospital's payment rule: an emergency is always called; anyone else needs a recorded first look and a cleared payment, otherwise the call is refused with 409 and a code saying which is missing.\n\nNew in the first delivery: signing the assessment (ASSESSMENT_ATTEST) may name a consultation point in `reference`, and the answer then says in `handoff` whether the patient was queued for the doctor, is held (and why), or was not sent anywhere. The request to queue the patient is recorded together with the signature, so a signed assessment is never left without its handoff. How an unknown or inactive consultation point is refused at signing is not yet fixed by the design.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "byAction": {
+            "FIRST_LOOK": [
+              "triage:assess"
+            ],
+            "QUEUE_ENQUEUE": [
+              "triage:queue"
+            ],
+            "PAYMENT_CHECK": [
+              "triage:queue"
+            ],
+            "QUEUE_CALL": [
+              "triage:queue"
+            ],
+            "ASSESSMENT_BEGIN": [
+              "triage:assess"
+            ],
+            "ASSESSMENT_NARRATIVE": [
+              "triage:assess"
+            ],
+            "OBSERVATION_RECORD": [
+              "triage:assess"
+            ],
+            "ASSESSMENT_ATTEST": [
+              "triage:sign"
+            ]
+          },
+          "patientAccess": "The caller needs current access to this patient for the permission of the action. Without it the answer is 404."
+        },
+        "x-state-transitions": [
+          {
+            "resource": "triage case stage",
+            "action": "FIRST_LOOK",
+            "from": [
+              "ARRIVED",
+              "WAITING",
+              "CALLED"
+            ],
+            "to": "unchanged",
+            "condition": "Records the first-look outcome. It may be repeated. Recording EMERGENCY, or replacing an earlier EMERGENCY, needs a reason in rationale."
+          },
+          {
+            "resource": "triage case stage",
+            "action": "QUEUE_ENQUEUE",
+            "from": [
+              "ARRIVED"
+            ],
+            "to": "WAITING",
+            "condition": "Places the case in the queue of the triage station named in reference."
+          },
+          {
+            "resource": "triage case stage",
+            "action": "PAYMENT_CHECK",
+            "from": [
+              "ARRIVED",
+              "WAITING"
+            ],
+            "to": "unchanged",
+            "condition": "Records the payment state read from billing at this moment. It never allows a call by itself."
+          },
+          {
+            "resource": "triage case stage",
+            "action": "QUEUE_CALL",
+            "from": [
+              "WAITING"
+            ],
+            "to": "CALLED",
+            "condition": "The case must not be on a safety hold or paused. An emergency is called at once. A routine patient needs a recorded first look and a cleared payment."
+          },
+          {
+            "resource": "triage case stage",
+            "action": "ASSESSMENT_BEGIN",
+            "from": [
+              "CALLED"
+            ],
+            "to": "ASSESSING",
+            "condition": "The case must not be on a safety hold or paused. The caller becomes the assessing nurse."
+          },
+          {
+            "resource": "triage case stage",
+            "action": "ASSESSMENT_NARRATIVE",
+            "from": [
+              "ASSESSING"
+            ],
+            "to": "unchanged",
+            "condition": "Replaces the assessment text."
+          },
+          {
+            "resource": "triage case stage",
+            "action": "OBSERVATION_RECORD",
+            "from": [
+              "ASSESSING"
+            ],
+            "to": "unchanged",
+            "condition": "Adds one measurement. Its time must be between the arrival and now, and its identifier must be new on this case."
+          },
+          {
+            "resource": "triage case stage",
+            "action": "ASSESSMENT_ATTEST",
+            "from": [
+              "ASSESSING"
+            ],
+            "to": "ASSESSED",
+            "condition": "At least one measurement or an assessment text must be recorded, and the case must not be on a safety hold. Today, signing also makes the service re-check at once the requests that are held for this patient (a patient sent to a consultation point before the assessment was signed)."
+          },
+          {
+            "x-status": "planned-first-delivery",
+            "resource": "consultation ticket",
+            "action": "ASSESSMENT_ATTEST",
+            "from": [
+              "no live ticket"
+            ],
+            "to": "WAITING at the destination point (handoff QUEUED), or held (handoff HELD)",
+            "condition": "The destination is the point given in reference; otherwise the point of the patient's open arrival ticket; otherwise none (handoff NONE). The request to admit the patient is recorded with the signature and delivered at least once; admission is idempotent."
+          }
+        ],
+        "x-retry": {
+          "strategy": "replay-by-command-id",
+          "afterLostReply": "Send the identical request again (same command identifier, same expectedRevision, same content); the first answer comes back with replay true. Do not re-read the case and change expectedRevision: the same command identifier with different content is answered 404."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriageCommand"
+              },
+              "examples": {
+                "firstLook": {
+                  "summary": "First look: no emergency signs",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f002",
+                    "expectedRevision": 1,
+                    "action": "FIRST_LOOK",
+                    "text": "NO_EMERGENCY_SIGNS"
+                  }
+                },
+                "addToQueue": {
+                  "summary": "Add the patient to a triage station's queue",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f003",
+                    "expectedRevision": 2,
+                    "action": "QUEUE_ENQUEUE",
+                    "reference": "00000000-0000-4000-8000-000000005001"
+                  }
+                },
+                "recordVital": {
+                  "summary": "Record one vital sign",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f007",
+                    "expectedRevision": 6,
+                    "action": "OBSERVATION_RECORD",
+                    "observation": {
+                      "id": "00000000-0000-4000-8000-00000000b501",
+                      "code": "HEART_RATE",
+                      "value": "88",
+                      "unit": "/min",
+                      "takenAt": "2026-12-12T08:41:00Z"
+                    }
+                  }
+                },
+                "sign": {
+                  "summary": "Sign the assessment (as accepted today)",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f008",
+                    "expectedRevision": 7,
+                    "action": "ASSESSMENT_ATTEST"
+                  }
+                },
+                "signAndSend": {
+                  "x-status": "planned-first-delivery",
+                  "summary": "Sign and send to a consultation point",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f008",
+                    "expectedRevision": 7,
+                    "action": "ASSESSMENT_ATTEST",
+                    "reference": "00000000-0000-4000-8000-0000000000b1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The step was recorded, or this is the repeat of a step already recorded (replay true).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandReceipt"
+                },
+                "examples": {
+                  "recorded": {
+                    "value": {
+                      "revision": 8,
+                      "eventDigest": "a41f0c9d2e7b5a6f8091c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718",
+                      "replay": false
+                    }
+                  },
+                  "signedAndQueued": {
+                    "x-status": "planned-first-delivery",
+                    "summary": "Signed, and the patient is in the doctor's queue",
+                    "value": {
+                      "revision": 8,
+                      "eventDigest": "a41f0c9d2e7b5a6f8091c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718",
+                      "replay": false,
+                      "handoff": {
+                        "outcome": "QUEUED",
+                        "pointId": "00000000-0000-4000-8000-0000000000b1"
+                      }
+                    }
+                  },
+                  "signedAndHeld": {
+                    "x-status": "planned-first-delivery",
+                    "summary": "Signed; the patient waits for payment before entering the doctor's queue",
+                    "value": {
+                      "revision": 8,
+                      "eventDigest": "a41f0c9d2e7b5a6f8091c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718",
+                      "replay": false,
+                      "handoff": {
+                        "outcome": "HELD",
+                        "pointId": "00000000-0000-4000-8000-0000000000b1",
+                        "waitingReason": "AWAITING_PAYMENT"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "409": {
+            "description": "The step is not allowed now. state_conflict: the case is not at a stage that allows this step (or is paused, on a safety hold, or has nothing documented to sign). The other codes are answered only for QUEUE_CALL on a routine patient: first_look_required (no first look recorded), payment_not_cleared, payment_clearance_unavailable (billing could not be asked), payment_policy_not_configured (the hospital has not set which payment states allow a call), consultation_fee_not_configured (the consultation fee is not set up).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "state_conflict",
+                            "first_look_required",
+                            "payment_not_cleared",
+                            "payment_clearance_unavailable",
+                            "payment_policy_not_configured",
+                            "consultation_fee_not_configured"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The case has changed since expectedRevision. Nothing was recorded.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 412
+                        },
+                        "code": {
+                          "enum": [
+                            "stale_revision"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeInvalidRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/facility-queue": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET."
+      },
+      "get": {
+        "operationId": "listTriageQueue",
+        "tags": [
+          "Triage"
+        ],
+        "summary": "List the triage cases of the patients in the caller's care",
+        "description": "The nurse's triage board. `view` chooses the list. A patient the caller has no current access to is left out, never shown. At most 1000 cases are returned, oldest arrival first; `truncated` is true when a limit was reached, so a partial list is never presented as the whole list. A result may be up to five seconds old, and up to thirty seconds old while the service is busy.\n\nFor a routine patient who is still ARRIVED or WAITING in the FACILITY_QUEUE and STATION_QUEUE views, the payment shown is read from billing at the time of the request (`paymentCleared` is then true or false). It is for display only and never allows a call by itself.\n\nA parameter may appear only once. Unknown parameters, a missing `view`, or `stationOrClinician` and `after` sent with a view that does not take them are refused with 400.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "triage:read"
+          ],
+          "patientAccess": "Each case is listed only when the caller has current access to that patient for triage:read. A caller without triage:read is answered 404."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "description": "Which list to return. FACILITY_QUEUE is the board from arrival until the assessment is signed.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FACILITY_QUEUE",
+                "STATION_QUEUE",
+                "PENDING_HANDOVERS",
+                "MANUAL_ESCALATIONS",
+                "PENDING_REASSESSMENTS",
+                "SAFETY_HOLDS",
+                "CLINICIAN_WORKLIST",
+                "ARRIVALS_SINCE",
+                "AWAITING_PRIORITY",
+                "AWAITING_ASSIGNMENT",
+                "CONSULTATION_WAITING"
+              ]
+            }
+          },
+          {
+            "name": "stationOrClinician",
+            "in": "query",
+            "required": false,
+            "description": "The triage station (STATION_QUEUE) or the clinician (CLINICIAN_WORKLIST). Required for those two views and refused for every other view.",
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Start of the period, as a UTC instant. Required for ARRIVALS_SINCE and refused for every other view.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageQueuePage"
+                },
+                "examples": {
+                  "board": {
+                    "value": {
+                      "items": [
+                        {
+                          "patientId": "00000000-0000-4000-8000-0000000000a1",
+                          "caseId": "00000000-0000-4000-8000-0000000000c1",
+                          "stage": "WAITING",
+                          "revision": 3,
+                          "station": "00000000-0000-4000-8000-000000005001",
+                          "assignee": null,
+                          "arrivedAt": "2026-12-12T08:15:02.120394Z",
+                          "paused": false,
+                          "safetyHold": false,
+                          "manualEscalation": false,
+                          "emergency": false,
+                          "firstLook": "NO_EMERGENCY_SIGNS",
+                          "paymentState": "PAID",
+                          "paymentCheckedAt": "2026-12-12T08:31:44.501Z",
+                          "paymentCleared": true,
+                          "priorityCode": null,
+                          "consultationPoint": null
+                        }
+                      ],
+                      "truncated": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/consultation-points": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET and POST.",
+        "methodsOutsideThisContract": [
+          "POST"
+        ]
+      },
+      "get": {
+        "operationId": "listConsultationPoints",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "List the facility's consultation points and their staff",
+        "description": "A consultation point is a place where a doctor sees patients (a room or a desk); each has its own queue. The list is ordered active points first, then by English name. `mine` is true for a point the caller is assigned to. The check-in token of a point is shown only to a caller who may manage points. A query string is refused with 400.\n\nCreating and changing points uses POST on this path and its sub-paths; that is administration and is not part of this contract.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "triage:read",
+            "consultation:manage"
+          ]
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "responses": {
+          "200": {
+            "description": "The points of the caller's facility.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsultationPointList"
+                },
+                "examples": {
+                  "onePoint": {
+                    "value": {
+                      "canManage": false,
+                      "points": [
+                        {
+                          "pointId": "00000000-0000-4000-8000-0000000000b1",
+                          "code": "OPD_ROOM_1",
+                          "nameEn": "Outpatient room 1",
+                          "nameFr": "Salle de consultation 1",
+                          "department": "Outpatient",
+                          "active": true,
+                          "revision": 2,
+                          "mine": true,
+                          "qrToken": null,
+                          "staff": [
+                            {
+                              "staffId": "00000000-0000-4000-8000-00000000d0c1",
+                              "role": "DOCTOR",
+                              "displayName": "Synthetic Doctor One"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/consultation-queue": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET and POST."
+      },
+      "post": {
+        "operationId": "sendToConsultationPoint",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "Send a patient to a consultation point's queue",
+        "description": "Asks for the patient to be placed in the queue of one consultation point, named either by `pointId` or by the point's check-in token (`pointToken`); send exactly one of the two.\n\nWhether the patient enters the queue now is decided by the service, never by the caller: an emergency or a patient of the highest acuity is queued at once; anyone else is queued once the triage assessment is signed and payment is cleared. `priorityCode` and `emergency` are accepted for older screens and ignored.\n\nThe three success answers: 201, a new ticket was created; 200, the patient already had a live ticket at this point (nothing is duplicated; the ticket is refreshed with what is newly known); 202, the patient is not eligible yet, the request is held and re-checked by the service until it can be queued, and `state` says what is awaited.\n\nThe body is limited to 4096 bytes and a text value to 400 characters. Unknown members or malformed JSON are refused with 400. A query string is refused with 400.\n\nNew in the first delivery: a patient has one live ticket in the facility. If the patient is waiting or called at another point, that ticket is moved to the requested point and the answer is 200 with `moved` true. A patient who is in consultation cannot be moved (409 in_consultation). A triage case whose ticket was completed cannot be queued again (409 already_consulted).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "conditional": [
+            {
+              "when": "source is TRIAGE",
+              "anyOf": [
+                "triage:queue",
+                "triage:handover"
+              ]
+            },
+            {
+              "when": "source is REGISTRATION",
+              "allOf": [
+                "triage:queue"
+              ]
+            },
+            {
+              "when": "source is SCAN",
+              "anyOf": [
+                "triage:queue",
+                "consultation:checkin"
+              ]
+            }
+          ],
+          "patientAccess": "Staff need current access to this patient for triage:read. A check-in identity (consultation:checkin with source SCAN) is limited to the patients in its own verified scope. Otherwise the answer is 404. The patient's registration must be active."
+        },
+        "x-state-transitions": [
+          {
+            "resource": "consultation ticket",
+            "from": [
+              "no live ticket at this point"
+            ],
+            "to": "WAITING",
+            "condition": "The patient is eligible now (answer 201)."
+          },
+          {
+            "resource": "consultation ticket",
+            "from": [
+              "WAITING",
+              "CALLED",
+              "IN_CONSULTATION"
+            ],
+            "to": "unchanged",
+            "condition": "The patient already has a live ticket at this point (answer 200). The ticket's revision rises by one."
+          },
+          {
+            "resource": "held request",
+            "from": [
+              "no live ticket at this point"
+            ],
+            "to": "held: AWAITING_TRIAGE, AWAITING_VITALS or AWAITING_PAYMENT",
+            "condition": "The patient is not eligible yet (answer 202). The service queues the patient when the reason clears."
+          },
+          {
+            "x-status": "planned-first-delivery",
+            "resource": "consultation ticket",
+            "from": [
+              "WAITING at another point",
+              "CALLED at another point"
+            ],
+            "to": "the same ticket, at the requested point",
+            "condition": "Answer 200 with moved true. Whether a called ticket returns to WAITING when it is moved is not fixed by the design."
+          }
+        ],
+        "x-retry": {
+          "strategy": "idempotent-by-natural-key",
+          "afterLostReply": "Send the same request again: a patient already queued at the point is answered 200 with the existing ticket, and a held patient is answered 202 again; no second ticket is created.",
+          "planned": {
+            "x-status": "planned-first-delivery",
+            "strategy": "idempotent-by-natural-key",
+            "afterLostReply": "Send the same request again: the patient has one live ticket in the facility, so the repeat is answered 200 with that ticket."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueAdmission"
+              },
+              "examples": {
+                "fromTriage": {
+                  "summary": "The triage nurse sends a patient to a point",
+                  "value": {
+                    "patientId": "00000000-0000-4000-8000-0000000000a1",
+                    "source": "TRIAGE",
+                    "pointId": "00000000-0000-4000-8000-0000000000b1",
+                    "triageCaseId": "00000000-0000-4000-8000-0000000000c1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The patient already has a live ticket; it is returned and nothing is duplicated. New in the first delivery: `moved` is true when that ticket was at another point and has been moved to the requested one.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueAdmissionExisting"
+                },
+                "examples": {
+                  "alreadyThere": {
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "created": false,
+                      "state": "WAITING"
+                    }
+                  },
+                  "moved": {
+                    "x-status": "planned-first-delivery",
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "created": false,
+                      "state": "WAITING",
+                      "moved": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "A new ticket was created. The patient is waiting at the point.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueAdmissionCreated"
+                },
+                "examples": {
+                  "queued": {
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "created": true,
+                      "state": "WAITING"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The patient is not eligible yet. The request is held; `state` gives the reason and there is no ticket.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueAdmissionHeld"
+                },
+                "examples": {
+                  "awaitingPayment": {
+                    "value": {
+                      "entryId": null,
+                      "created": false,
+                      "state": "AWAITING_PAYMENT"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "point_inactive: the point is closed to new patients. conflict and serialization_conflict: the database refused a competing write; nothing was recorded. New in the first delivery: in_consultation (the patient is being seen and cannot be moved) and already_consulted (this triage case was already seen by a doctor).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "point_inactive",
+                            "conflict",
+                            "serialization_conflict",
+                            "in_consultation",
+                            "already_consulted"
+                          ],
+                          "x-planned-values": {
+                            "x-status": "planned-first-delivery",
+                            "values": [
+                              "in_consultation",
+                              "already_consulted"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/QueueUnprocessable"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listConsultationQueue",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "List the live tickets of the doctor's consultation points",
+        "description": "Without a parameter: the live tickets (waiting, called, in consultation) of every point the caller is assigned to. With `pointId`: the live tickets of that one point.\n\nOrder: emergencies first, then the hospital's acuity rank (1 is the most urgent; unranked last), then the longest wait. At most 100 tickets are returned and `truncated` says when there were more. A ticket whose patient is outside the caller's care is never shown; `hidden` counts them.\n\nAge, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.\n\nThe query string must be exactly one parameter in the documented form; anything else is refused with 400.\n\nNew in the first delivery: `scope=mine-in-consultation` returns only the tickets in consultation that the caller started, so that the chart can restore itself after a reload; send either `pointId` or `scope`, not both. Each ticket also carries `startedBy`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "triage:read"
+          ],
+          "conditional": [
+            {
+              "when": "pointId names a point the caller is not assigned to",
+              "anyOf": [
+                "triage:queue",
+                "consultation:manage"
+              ]
+            }
+          ],
+          "patientAccess": "A ticket is shown only when its patient is in the caller's care and the caller has current access to that patient for triage:read."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": false,
+            "description": "Limit the list to one consultation point.",
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "x-status": "planned-first-delivery",
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "mine-in-consultation: only the tickets in consultation that the caller started. Not combined with pointId.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine-in-consultation"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The live tickets the caller may see.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsultationQueuePage"
+                },
+                "examples": {
+                  "oneWaiting": {
+                    "value": {
+                      "entries": [
+                        {
+                          "entryId": "00000000-0000-4000-8000-0000000000e1",
+                          "patientId": "00000000-0000-4000-8000-0000000000a1",
+                          "pointId": "00000000-0000-4000-8000-0000000000b1",
+                          "pointCode": "OPD_ROOM_1",
+                          "pointNameEn": "Outpatient room 1",
+                          "pointNameFr": "Salle de consultation 1",
+                          "source": "TRIAGE",
+                          "state": "WAITING",
+                          "revision": 1,
+                          "triageCaseId": "00000000-0000-4000-8000-0000000000c1",
+                          "encounterId": null,
+                          "priorityCode": null,
+                          "priorityRank": null,
+                          "priorityLabelEn": null,
+                          "priorityLabelFr": null,
+                          "emergency": false,
+                          "paymentState": "PAID",
+                          "queuedAt": "2026-12-12T08:52:10.004211Z",
+                          "calledAt": null,
+                          "startedAt": null,
+                          "queueNumber": 14,
+                          "waitedMinutes": 6,
+                          "ageYears": 34,
+                          "ageEstimated": false,
+                          "administrativeSex": "FEMALE"
+                        }
+                      ],
+                      "assignedPoints": 1,
+                      "hidden": 0,
+                      "truncated": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/consultation-queue/{entryId}": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than POST."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EntryId"
+        }
+      ],
+      "post": {
+        "operationId": "actOnConsultationTicket",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "Call, record no answer, start, complete or remove a ticket",
+        "description": "One action on one ticket. `expectedRevision` is the ticket revision the screen last read; if the ticket has changed since, the request is refused with 409 stale_revision. An action that the ticket's state does not allow is refused with 409 state_conflict. REMOVE needs a `reason`. Calling a ticket that is already called is accepted and counts as calling again.\n\nThe body is limited to 4096 bytes. Unknown members or malformed JSON are refused with 400. A query string is refused with 400.\n\nNew in the first delivery:\n- START opens the correct visit in the same server action. The ticket becomes IN_CONSULTATION and is linked to an active visit (encounter) of this patient: the one already on the ticket, else the patient's open outpatient visit at this facility, else a new one. The answer carries `encounterId`, and the doctor is recorded as the one who started.\n- START and COMPLETE are for the receiving clinician only: they need triage:receive and assignment to the ticket's point. triage:queue alone still allows CALL, NO_ANSWER and REMOVE.\n- The request may carry a `commandId`. The same identifier with the same content returns the first answer with `replay` true; the same identifier with different content is refused with 409 command_id_reused. A request without it behaves as today.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "triage:queue",
+            "triage:receive"
+          ],
+          "conditional": [
+            {
+              "when": "the caller does not hold triage:queue",
+              "allOf": [
+                "triage:receive"
+              ],
+              "assignedToPoint": true
+            }
+          ],
+          "patientAccess": "The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404.",
+          "planned": {
+            "x-status": "planned-first-delivery",
+            "byAction": {
+              "START": [
+                "triage:receive"
+              ],
+              "COMPLETE": [
+                "triage:receive"
+              ]
+            },
+            "assignedToPoint": true,
+            "description": "START and COMPLETE need triage:receive and assignment to the ticket's point; triage:queue does not allow them. CALL, NO_ANSWER and REMOVE keep today's rule."
+          }
+        },
+        "x-state-transitions": [
+          {
+            "resource": "consultation ticket",
+            "action": "CALL",
+            "from": [
+              "WAITING",
+              "CALLED"
+            ],
+            "to": "CALLED",
+            "condition": "Records the call and tells the patient. Payment is not checked again."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "NO_ANSWER",
+            "from": [
+              "CALLED"
+            ],
+            "to": "WAITING",
+            "condition": "The ticket keeps its place and its last call time."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "START",
+            "from": [
+              "WAITING",
+              "CALLED"
+            ],
+            "to": "IN_CONSULTATION",
+            "condition": "Today only the ticket changes; no visit is created or linked."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "COMPLETE",
+            "from": [
+              "IN_CONSULTATION"
+            ],
+            "to": "COMPLETED",
+            "condition": "The ticket leaves the queue. The visit is not closed and no signed note is required."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "REMOVE",
+            "from": [
+              "WAITING",
+              "CALLED",
+              "IN_CONSULTATION"
+            ],
+            "to": "REMOVED",
+            "condition": "A reason is required."
+          },
+          {
+            "x-status": "planned-first-delivery",
+            "resource": "visit (encounter)",
+            "action": "START",
+            "from": [
+              "the visit on the ticket",
+              "the patient's open outpatient visit at this facility",
+              "no visit"
+            ],
+            "to": "ACTIVE and linked to the ticket",
+            "condition": "Done in the same server action as the ticket change. A repeated START with the same commandId creates nothing twice."
+          }
+        ],
+        "x-retry": {
+          "strategy": "re-read-then-retry",
+          "afterLostReply": "Read the queue again: if the ticket already shows the result of the action, the first request succeeded; if not, send the action again with the revision just read.",
+          "planned": {
+            "x-status": "planned-first-delivery",
+            "strategy": "replay-by-command-id",
+            "afterLostReply": "Send the identical request again with the same commandId; the first answer comes back with replay true."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueActionRequest"
+              },
+              "examples": {
+                "startToday": {
+                  "summary": "Start the consultation (as accepted today)",
+                  "value": {
+                    "action": "START",
+                    "expectedRevision": 2
+                  }
+                },
+                "startWithCommandId": {
+                  "x-status": "planned-first-delivery",
+                  "summary": "Start the consultation, safe to repeat",
+                  "value": {
+                    "action": "START",
+                    "expectedRevision": 2,
+                    "commandId": "00000000-0000-4000-8000-00000000f010"
+                  }
+                },
+                "remove": {
+                  "summary": "Remove a patient who left",
+                  "value": {
+                    "action": "REMOVE",
+                    "expectedRevision": 2,
+                    "reason": "Patient left before being seen"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The action was recorded. `state` and `revision` are the ticket's new state and revision.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueActionResult"
+                },
+                "examples": {
+                  "startedToday": {
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "state": "IN_CONSULTATION",
+                      "revision": 3
+                    }
+                  },
+                  "startedWithVisit": {
+                    "x-status": "planned-first-delivery",
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "state": "IN_CONSULTATION",
+                      "revision": 3,
+                      "encounterId": "00000000-0000-4000-8000-0000000000d1"
+                    }
+                  },
+                  "startRepeated": {
+                    "x-status": "planned-first-delivery",
+                    "summary": "The same START sent again after a lost reply",
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "state": "IN_CONSULTATION",
+                      "revision": 3,
+                      "encounterId": "00000000-0000-4000-8000-0000000000d1",
+                      "replay": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "stale_revision: the ticket has changed since expectedRevision. state_conflict: the ticket's state does not allow this action. conflict and serialization_conflict: the database refused a competing write. Nothing was recorded. New in the first delivery: command_id_reused (this commandId was already used with different content).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "stale_revision",
+                            "state_conflict",
+                            "conflict",
+                            "serialization_conflict",
+                            "command_id_reused"
+                          ],
+                          "x-planned-values": {
+                            "x-status": "planned-first-delivery",
+                            "values": [
+                              "command_id_reused"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/QueueUnprocessable"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/consultation-queue/{entryId}/triage": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EntryId"
+        }
+      ],
+      "get": {
+        "operationId": "readTriageForTicket",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "Read what triage recorded for a queued patient",
+        "description": "The reason for the visit, the nurse's assessment text, the measurements (latest version of each; a corrected measurement is replaced by its correction) and the priority. Every read is written to the audit record. A ticket without a triage case is answered 404. A query string is refused with 400.\n\nThe same record can be read for a visit at /triage/consultation-queue/encounter/{encounterId}/triage; that path is not part of this contract.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "triage:read"
+          ],
+          "conditional": [
+            {
+              "when": "the caller is not assigned to the ticket's point",
+              "allOf": [
+                "triage:queue"
+              ]
+            }
+          ],
+          "patientAccess": "The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again; each read adds one audit entry and changes nothing else."
+        },
+        "responses": {
+          "200": {
+            "description": "The triage record of the ticket's patient.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageRecordForDoctor"
+                },
+                "examples": {
+                  "signedAssessment": {
+                    "value": {
+                      "caseId": "00000000-0000-4000-8000-0000000000c1",
+                      "patientId": "00000000-0000-4000-8000-0000000000a1",
+                      "encounterId": null,
+                      "signed": true,
+                      "arrivalReason": null,
+                      "narrative": "Headache for two days, no fever reported.",
+                      "addenda": [],
+                      "priorityCode": null,
+                      "observations": [
+                        {
+                          "code": "HEART_RATE",
+                          "value": "88",
+                          "unit": "/min",
+                          "takenAt": "2026-12-12T08:41:00Z"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/QueueWriteConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/QueueUnprocessable"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/consultation-patients/{entryId}": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EntryId"
+        }
+      ],
+      "get": {
+        "operationId": "readPatientForTicket",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "Read the registered patient behind a ticket",
+        "description": "The doctor's view of the registered patient: identity, age, sex, language, and, when the hospital's protected attributes can be read, occupation, addresses, contacts (including emergency contact and next of kin), identity documents and other names. Every read is written to the audit record.\n\n`attributesStatus` says whether the protected attributes could be read. When it is not `available`, the five lists are null: a failure is never shown as an empty list. Allergies and insurance are separate reads and are not in this answer. A query string is refused with 400.\n\nThe same view can be read for a visit at /triage/consultation-patients/encounter/{encounterId}; that path is not part of this contract.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "triage:read"
+          ],
+          "conditional": [
+            {
+              "when": "the caller is not assigned to the ticket's point",
+              "allOf": [
+                "triage:queue"
+              ]
+            }
+          ],
+          "patientAccess": "The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again; each read adds audit entries and changes nothing else."
+        },
+        "responses": {
+          "200": {
+            "description": "The patient.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientForDoctor"
+                },
+                "examples": {
+                  "attributesNotConfigured": {
+                    "value": {
+                      "patientId": "00000000-0000-4000-8000-0000000000a1",
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "encounterId": null,
+                      "pointNameEn": "Outpatient room 1",
+                      "pointNameFr": "Salle de consultation 1",
+                      "demographics": {
+                        "identityStatus": "VERIFIED",
+                        "legalName": "Synthetic Patient A1",
+                        "dateOfBirth": "1992-03-04",
+                        "ageYears": 34,
+                        "ageEstimated": false,
+                        "birthInformation": null,
+                        "language": "fr",
+                        "administrativeSex": "FEMALE"
+                      },
+                      "attributesStatus": "not_configured",
+                      "occupations": null,
+                      "addresses": null,
+                      "contacts": null,
+                      "identifiers": null,
+                      "aliases": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "description": "The caller's role may not read this: no triage:read, or not assigned to the ticket's point and no triage:queue.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 403
+                        },
+                        "code": {
+                          "enum": [
+                            "permission_denied"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/clinical/patients/{patientId}/encounters/{encounterId}/provision": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than POST."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PatientId"
+        },
+        {
+          "$ref": "#/components/parameters/EncounterId"
+        }
+      ],
+      "post": {
+        "operationId": "provisionEncounter",
+        "tags": [
+          "Consultation record"
+        ],
+        "summary": "Create an empty planned visit for a patient",
+        "description": "Creates the visit (encounter) that later commands write into. The screen chooses the encounter identifier. The request has no body and must not send a Content-Type header. The new visit is PLANNED, at revision 0; it must then be checked in and activated before a note can be created.\n\nA second request for the same encounter identifier is refused with 409 state_conflict. As the service is written today, a storage failure while creating the visit is also answered 409 state_conflict.\n\nThis operation stays available after the first delivery, but the doctor's screen no longer needs it: starting a consultation from the queue opens the visit on the server.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "encounter.provision"
+          ],
+          "patientAccess": "The caller needs current access to this patient for encounter.provision, and the patient's registration must be active in this facility; otherwise the answer is 404."
+        },
+        "x-state-transitions": [
+          {
+            "resource": "visit (encounter) stage",
+            "from": [
+              "no visit with this identifier"
+            ],
+            "to": "PLANNED",
+            "condition": "The new visit starts at revision 0."
+          }
+        ],
+        "x-retry": {
+          "strategy": "re-read-then-retry",
+          "afterLostReply": "Read the visit summary: if it answers 200 the visit exists and the first request succeeded; if it answers 404, send the request again with the same encounter identifier."
+        },
+        "responses": {
+          "201": {
+            "description": "The visit was created.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncounterProvisioned"
+                },
+                "examples": {
+                  "created": {
+                    "value": {
+                      "provisioned": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "patient_merged: this patient record was merged into another and takes no new visits. state_conflict: a visit with this identifier already exists (or, today, the visit could not be stored).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "patient_merged",
+                            "state_conflict"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service or the patient registry is unavailable. Nothing was created. Note the code: this operation answers `unavailable`, not `service_unavailable`.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 503
+                        },
+                        "code": {
+                          "enum": [
+                            "unavailable"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clinical/patients/{patientId}/encounters/{encounterId}/commands": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "invalid_request",
+        "description": "Any method other than POST."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PatientId"
+        },
+        {
+          "$ref": "#/components/parameters/EncounterId"
+        }
+      ],
+      "post": {
+        "operationId": "sendEncounterNoteCommand",
+        "tags": [
+          "Consultation record"
+        ],
+        "summary": "Save one part of a consultation note",
+        "description": "One request is one step on the visit, chosen by `operation`. This contract describes only the four note steps the consultation screen sends when a doctor saves a note: create the draft, set its title, set one section, and mark it confidential. The screen sends them one after the other, each with the revision returned by the previous one. The sections the screen uses are `history`, `examination`, `assessment` and `plan`. The saved note stays a draft; signing is a separate step.\n\nThe service accepts many other operations on this path (visit, note review and signing, observations); they are described in medicuria-m040506-restricted-v1.json and are not part of this contract.\n\nThe body must have exactly the four members commandId, expectedRevision, operation and inputs, and `inputs` exactly the members of the operation, all as text. The body is limited to 32768 bytes and the request must send its Content-Length. Anything else is refused with 422.\n\nA step the visit or the note does not allow now is refused with 409 state_conflict: the visit has changed since expectedRevision, the visit is not active, the note is no longer a draft, or the caller is not the note's author. As the service is written today, a storage failure is also answered 409 state_conflict.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "note.write"
+          ],
+          "patientAccess": "The caller needs current access to this patient for note.write; otherwise the answer is 404."
+        },
+        "x-state-transitions": [
+          {
+            "resource": "note status",
+            "action": "note.create_draft",
+            "from": [
+              "no note with this identifier"
+            ],
+            "to": "DRAFT",
+            "condition": "The visit must be ACTIVE. The caller becomes the note's author."
+          },
+          {
+            "resource": "note status",
+            "action": "note.title_draft",
+            "from": [
+              "DRAFT"
+            ],
+            "to": "unchanged",
+            "condition": "Author only."
+          },
+          {
+            "resource": "note status",
+            "action": "note.set_section",
+            "from": [
+              "DRAFT"
+            ],
+            "to": "unchanged",
+            "condition": "Author only. Sets or replaces one section."
+          },
+          {
+            "resource": "note status",
+            "action": "note.mark_confidential",
+            "from": [
+              "DRAFT"
+            ],
+            "to": "unchanged",
+            "condition": "Author only."
+          },
+          {
+            "resource": "visit (encounter) revision",
+            "from": [
+              "expectedRevision"
+            ],
+            "to": "expectedRevision + 1",
+            "condition": "Every accepted step."
+          }
+        ],
+        "x-retry": {
+          "strategy": "replay-by-command-id",
+          "afterLostReply": "Send the identical request again (same command identifier, same expectedRevision, same content); the first answer comes back with replay true. The same command identifier with different content is answered 404."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteCommand"
+              },
+              "examples": {
+                "createDraft": {
+                  "summary": "Create the draft note",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f020",
+                    "expectedRevision": 2,
+                    "operation": "note.create_draft",
+                    "inputs": {
+                      "noteId": "00000000-0000-4000-8000-000000000a11"
+                    }
+                  }
+                },
+                "setSection": {
+                  "summary": "Save the history section",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f022",
+                    "expectedRevision": 4,
+                    "operation": "note.set_section",
+                    "inputs": {
+                      "noteId": "00000000-0000-4000-8000-000000000a11",
+                      "section": "history",
+                      "text": "Headache for two days. No fever, no vomiting."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The step was recorded, or this is the repeat of a step already recorded (replay true).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncounterCommandReceipt"
+                },
+                "examples": {
+                  "recorded": {
+                    "value": {
+                      "revision": 3,
+                      "auditDigest": "c7e2a1b0f9d8e7c6b5a493827160f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4",
+                      "replay": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "409": {
+            "$ref": "#/components/responses/EncounterStateConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeInvalidRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/clinical/patients/{patientId}/encounters/{encounterId}/summary": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "invalid_request",
+        "description": "Any method other than GET."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PatientId"
+        },
+        {
+          "$ref": "#/components/parameters/EncounterId"
+        }
+      ],
+      "get": {
+        "operationId": "readEncounterSummary",
+        "tags": [
+          "Consultation record"
+        ],
+        "summary": "Read the state of a visit",
+        "description": "The visit's stage and current revision, how many notes and observations it holds, and its admission and transfer flags. The screen reads the revision here before sending a command. No clinical text is returned.\n\nThe request must not carry a body or a Content-Type header. A query string is answered 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "encounter.read"
+          ],
+          "patientAccess": "The caller needs current access to this patient for encounter.read; otherwise the answer is 404."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "responses": {
+          "200": {
+            "description": "The visit.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncounterSummary"
+                },
+                "examples": {
+                  "activeVisit": {
+                    "value": {
+                      "encounterId": "00000000-0000-4000-8000-0000000000d1",
+                      "revision": 6,
+                      "stage": "ACTIVE",
+                      "onLeave": false,
+                      "notes": 1,
+                      "observations": 0,
+                      "auditHead": "c7e2a1b0f9d8e7c6b5a493827160f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4",
+                      "admissionRequested": false,
+                      "admissionApproved": false,
+                      "bedProposed": false,
+                      "transferRequested": false,
+                      "transferAccepted": false,
+                      "transferDestination": null,
+                      "recordedTransferWard": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "409": {
+            "$ref": "#/components/responses/EncounterStateConflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/clinical/patients/{patientId}/encounters/{encounterId}/note-index": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "invalid_request",
+        "description": "Any method other than GET."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PatientId"
+        },
+        {
+          "$ref": "#/components/parameters/EncounterId"
+        }
+      ],
+      "get": {
+        "operationId": "listEncounterNotes",
+        "tags": [
+          "Consultation record"
+        ],
+        "summary": "List the notes of a visit",
+        "description": "The notes of the visit, without their text, in order of note identifier, a page at a time. `nextId` is the value to send as `afterId` for the next page and is null on the last page. A confidential note is listed only for a caller allowed to read confidential notes.\n\nThe request must not carry a body or a Content-Type header. An unknown parameter, a repeated parameter or an empty value is answered 404; an `afterId` that is not a lowercase UUID, or a `limit` that is not a number from 1 to 100, is refused with 422.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "note.read"
+          ],
+          "conditional": [
+            {
+              "when": "to see confidential notes in the list",
+              "allOf": [
+                "note.read.confidential"
+              ]
+            }
+          ],
+          "patientAccess": "The caller needs current access to this patient for note.read; otherwise the answer is 404."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "parameters": [
+          {
+            "name": "afterId",
+            "in": "query",
+            "required": false,
+            "description": "Return the notes after this note identifier (the nextId of the previous page).",
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size. 50 when not sent.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of notes.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteIndexPage"
+                },
+                "examples": {
+                  "oneDraft": {
+                    "value": {
+                      "notes": [
+                        {
+                          "id": "00000000-0000-4000-8000-000000000a11",
+                          "status": "DRAFT",
+                          "title": "Consultation note",
+                          "confidential": false,
+                          "parent": null
+                        }
+                      ],
+                      "nextId": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "409": {
+            "$ref": "#/components/responses/EncounterStateConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/clinical/patients/{patientId}/encounters/{encounterId}/notes/{noteId}": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "invalid_request",
+        "description": "Any method other than GET."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PatientId"
+        },
+        {
+          "$ref": "#/components/parameters/EncounterId"
+        },
+        {
+          "$ref": "#/components/parameters/NoteId"
+        }
+      ],
+      "get": {
+        "operationId": "readEncounterNote",
+        "tags": [
+          "Consultation record"
+        ],
+        "summary": "Read one note with its text",
+        "description": "The whole note: status, author, title, body, sections and signature. This is how a saved consultation note is brought back when the chart is reopened. An unknown note, or a confidential note read by a caller not allowed to read confidential notes, is answered 404.\n\nThe request must not carry a body or a Content-Type header. A query string is answered 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "note.read"
+          ],
+          "conditional": [
+            {
+              "when": "the note is confidential",
+              "allOf": [
+                "note.read.confidential"
+              ]
+            }
+          ],
+          "patientAccess": "The caller needs current access to this patient for note.read; otherwise the answer is 404."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "responses": {
+          "200": {
+            "description": "The note.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                },
+                "examples": {
+                  "draft": {
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000a11",
+                      "status": "DRAFT",
+                      "author": "00000000-0000-4000-8000-00000000d0c1",
+                      "title": "Consultation note",
+                      "body": "",
+                      "confidential": false,
+                      "signer": null,
+                      "signedAt": null,
+                      "cosignPending": false,
+                      "sections": {
+                        "history": "Headache for two days. No fever, no vomiting.",
+                        "plan": "Paracetamol. Return if worse."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "409": {
+            "$ref": "#/components/responses/EncounterStateConflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The staff member's access token, verified by the service. The hospital, facility, staff member and permissions are taken from it and from the staff roster, never from the request."
+      }
+    },
+    "headers": {
+      "X-Request-ID": {
+        "description": "An identifier the service generates for this answer, for support and tracing. It is never taken from the request.",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      }
+    },
+    "parameters": {
+      "PatientId": {
+        "name": "patientId",
+        "in": "path",
+        "required": true,
+        "description": "The patient. Anything that is not a lowercase UUID is answered 404.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
+      "CaseId": {
+        "name": "caseId",
+        "in": "path",
+        "required": true,
+        "description": "The triage case of this visit. Anything that is not a lowercase UUID is answered 404.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
+      "EntryId": {
+        "name": "entryId",
+        "in": "path",
+        "required": true,
+        "description": "The consultation ticket (queue entry). Anything that is not a lowercase UUID is answered 404.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
+      "EncounterId": {
+        "name": "encounterId",
+        "in": "path",
+        "required": true,
+        "description": "The visit (encounter). Anything that is not a lowercase UUID is answered 404.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
+      "NoteId": {
+        "name": "noteId",
+        "in": "path",
+        "required": true,
+        "description": "The note. Anything that is not a lowercase UUID is answered 404.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The request is malformed or carries a header the service does not accept from callers. Nothing was recorded.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 400
+                    },
+                    "code": {
+                      "enum": [
+                        "invalid_request"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "No valid bearer token. Sign in again.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 401
+                    },
+                    "code": {
+                      "enum": [
+                        "authentication_required"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "QueueForbidden": {
+        "description": "The caller's role does not allow this. permission_denied: a required permission, or assignment to the consultation point, is missing. forbidden: the database refused the caller's access.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 403
+                    },
+                    "code": {
+                      "enum": [
+                        "permission_denied",
+                        "forbidden"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Not found, or not disclosed: the path is malformed, the record does not exist in this facility, or the caller has no current access to the patient. On triage and visit commands this is also the answer when the caller's role may not do the step, and when a command identifier is reused with different content.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 404
+                    },
+                    "code": {
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "NotAcceptable": {
+        "description": "The Accept header asks for something other than application/json.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 406
+                    },
+                    "code": {
+                      "enum": [
+                        "invalid_request"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "QueueWriteConflict": {
+        "description": "The database refused a competing write. Nothing was recorded; read again and retry.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 409
+                    },
+                    "code": {
+                      "enum": [
+                        "conflict",
+                        "serialization_conflict"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "EncounterStateConflict": {
+        "description": "The visit or the note does not allow this now, or the visit has changed since expectedRevision. As the service is written today, a storage failure on this path is also answered with this status and code.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 409
+                    },
+                    "code": {
+                      "enum": [
+                        "state_conflict"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "PayloadTooLarge": {
+        "description": "The body is larger than this operation accepts.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 413
+                    },
+                    "code": {
+                      "enum": [
+                        "invalid_request"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "UnsupportedMediaTypeInvalidRequest": {
+        "description": "The Content-Type is not exactly application/json. On triage and visit commands the code is invalid_request.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 415
+                    },
+                    "code": {
+                      "enum": [
+                        "invalid_request"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "The Content-Type is not exactly application/json. On the consultation queue the code is unsupported_media_type.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 415
+                    },
+                    "code": {
+                      "enum": [
+                        "unsupported_media_type"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Unprocessable": {
+        "description": "The request is well-formed HTTP but its content is not accepted: malformed JSON, an unknown or missing member, or a value outside its limits. Nothing was recorded.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 422
+                    },
+                    "code": {
+                      "enum": [
+                        "invalid_request"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "QueueUnprocessable": {
+        "description": "The database refused the values (constraint_violation), or the queue store refused the request as invalid (invalid_request). Not expected for a request that passed the checks of this contract. Nothing was recorded.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 422
+                    },
+                    "code": {
+                      "enum": [
+                        "constraint_violation",
+                        "invalid_request"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "The service could not complete the request. Nothing is to be assumed recorded; follow the operation's retry rule.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 503
+                    },
+                    "code": {
+                      "enum": [
+                        "service_unavailable"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "QueueUnavailable": {
+        "description": "The service could not complete the request. service_unavailable: a general failure. unavailable: the database failed. lock_timeout: another request held the record too long. Follow the operation's retry rule.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 503
+                    },
+                    "code": {
+                      "enum": [
+                        "service_unavailable",
+                        "unavailable",
+                        "lock_timeout"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Uuid": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "description": "A UUID in lowercase."
+      },
+      "Digest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "The fingerprint of the audit entry this request produced."
+      },
+      "Problem": {
+        "type": "object",
+        "description": "The body of every refusal. `status` repeats the HTTP status; `code` is a fixed word a screen can act on. There is no free text and no patient detail.",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "code"
+        ],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z_]{2,64}$"
+          }
+        }
+      },
+      "TriageStage": {
+        "type": "string",
+        "description": "Where a triage case stands. ARRIVED: arrival recorded. WAITING: in a triage station's queue. CALLED: called by the nurse. ASSESSING: being assessed. ASSESSED: assessment signed. PRIORITIZED, ASSIGNED, HANDED_OVER and CLOSED belong to later steps outside this contract.",
+        "enum": [
+          "ARRIVED",
+          "WAITING",
+          "CALLED",
+          "ASSESSING",
+          "ASSESSED",
+          "PRIORITIZED",
+          "ASSIGNED",
+          "HANDED_OVER",
+          "CLOSED"
+        ]
+      },
+      "QueueEntryState": {
+        "type": "string",
+        "description": "Where a consultation ticket stands. WAITING, CALLED and IN_CONSULTATION are live; COMPLETED and REMOVED are ended.",
+        "enum": [
+          "WAITING",
+          "CALLED",
+          "IN_CONSULTATION",
+          "COMPLETED",
+          "REMOVED"
+        ]
+      },
+      "QueueAction": {
+        "type": "string",
+        "description": "CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason.",
+        "enum": [
+          "CALL",
+          "NO_ANSWER",
+          "START",
+          "COMPLETE",
+          "REMOVE"
+        ]
+      },
+      "HeldReason": {
+        "type": "string",
+        "description": "Why a patient is not yet in the doctor's queue. AWAITING_TRIAGE: no triage case yet (or it could not be read). AWAITING_VITALS: the triage assessment is not signed. AWAITING_PAYMENT: payment is not cleared.",
+        "enum": [
+          "AWAITING_TRIAGE",
+          "AWAITING_VITALS",
+          "AWAITING_PAYMENT"
+        ]
+      },
+      "Handoff": {
+        "x-status": "planned-first-delivery",
+        "type": "object",
+        "description": "What happened to the patient when the triage assessment was signed. QUEUED: the patient is in the queue of `pointId`. HELD: the patient will enter that queue when `waitingReason` clears. NONE: no consultation point was given and the patient has no open arrival ticket, so nobody was queued.",
+        "additionalProperties": false,
+        "required": [
+          "outcome",
+          "pointId"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "HELD",
+              "NONE"
+            ]
+          },
+          "pointId": {
+            "description": "The destination consultation point; null when outcome is NONE.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waitingReason": {
+            "$ref": "#/components/schemas/HeldReason"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "outcome": {
+                  "const": "HELD"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "waitingReason"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "waitingReason"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "outcome": {
+                  "const": "NONE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "pointId": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "pointId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CommandReceipt": {
+        "type": "object",
+        "description": "The answer to an accepted triage request. `revision` is the case revision after the step; `replay` is true when this answer repeats an earlier one for the same command identifier.",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "eventDigest",
+          "replay"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "eventDigest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "replay": {
+            "type": "boolean"
+          },
+          "handoff": {
+            "x-status": "planned-first-delivery",
+            "description": "Present on the answer to ASSESSMENT_ATTEST only. A repeat of the request returns the handoff as first answered.",
+            "$ref": "#/components/schemas/Handoff"
+          }
+        }
+      },
+      "TriageArrivalReceipt": {
+        "description": "The receipt of a newly recorded arrival.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CommandReceipt"
+          },
+          {
+            "properties": {
+              "revision": {
+                "const": 1
+              },
+              "replay": {
+                "const": false
+              }
+            },
+            "not": {
+              "required": [
+                "handoff"
+              ]
+            }
+          }
+        ]
+      },
+      "TriageArrivalReplayReceipt": {
+        "description": "The receipt of an arrival that was already recorded by the same request.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CommandReceipt"
+          },
+          {
+            "properties": {
+              "revision": {
+                "const": 1
+              },
+              "replay": {
+                "const": true
+              }
+            },
+            "not": {
+              "required": [
+                "handoff"
+              ]
+            }
+          }
+        ]
+      },
+      "CommandId": {
+        "description": "Chosen by the screen, once per intended step, and sent again unchanged when the same step is retried.",
+        "$ref": "#/components/schemas/Uuid"
+      },
+      "TriageExpectedRevision": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2147483647,
+        "description": "The case revision the screen last read."
+      },
+      "Rationale": {
+        "type": "string",
+        "maxLength": 500,
+        "description": "The recorded reason for a step, where one is asked for."
+      },
+      "TriageArrival": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "const": 0,
+            "description": "Always 0: the case does not exist yet."
+          },
+          "appointment": {
+            "description": "The appointment this arrival belongs to, if any.",
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      },
+      "TriageCommand": {
+        "description": "One triage step. `action` chooses the step and decides which other members are allowed.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TriageFirstLook"
+          },
+          {
+            "$ref": "#/components/schemas/TriageQueueEnqueue"
+          },
+          {
+            "$ref": "#/components/schemas/TriagePaymentCheck"
+          },
+          {
+            "$ref": "#/components/schemas/TriageQueueCall"
+          },
+          {
+            "$ref": "#/components/schemas/TriageAssessmentBegin"
+          },
+          {
+            "$ref": "#/components/schemas/TriageAssessmentNarrative"
+          },
+          {
+            "$ref": "#/components/schemas/TriageObservationRecord"
+          },
+          {
+            "$ref": "#/components/schemas/TriageAssessmentAttest"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "action",
+          "mapping": {
+            "FIRST_LOOK": "#/components/schemas/TriageFirstLook",
+            "QUEUE_ENQUEUE": "#/components/schemas/TriageQueueEnqueue",
+            "PAYMENT_CHECK": "#/components/schemas/TriagePaymentCheck",
+            "QUEUE_CALL": "#/components/schemas/TriageQueueCall",
+            "ASSESSMENT_BEGIN": "#/components/schemas/TriageAssessmentBegin",
+            "ASSESSMENT_NARRATIVE": "#/components/schemas/TriageAssessmentNarrative",
+            "OBSERVATION_RECORD": "#/components/schemas/TriageObservationRecord",
+            "ASSESSMENT_ATTEST": "#/components/schemas/TriageAssessmentAttest"
+          }
+        }
+      },
+      "TriageFirstLook": {
+        "type": "object",
+        "description": "The nurse's first look at the patient, before any payment question. Recording EMERGENCY, or replacing an earlier EMERGENCY, needs a reason in `rationale`.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "action",
+          "text"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/TriageExpectedRevision"
+          },
+          "action": {
+            "const": "FIRST_LOOK"
+          },
+          "text": {
+            "type": "string",
+            "enum": [
+              "EMERGENCY",
+              "NO_EMERGENCY_SIGNS"
+            ]
+          },
+          "rationale": {
+            "$ref": "#/components/schemas/Rationale"
+          }
+        },
+        "if": {
+          "properties": {
+            "text": {
+              "const": "EMERGENCY"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        },
+        "then": {
+          "required": [
+            "rationale"
+          ],
+          "properties": {
+            "rationale": {
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "TriageQueueEnqueue": {
+        "type": "object",
+        "description": "Add the patient to the queue of a triage station.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "action",
+          "reference"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/TriageExpectedRevision"
+          },
+          "action": {
+            "const": "QUEUE_ENQUEUE"
+          },
+          "reference": {
+            "description": "The triage station.",
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "rationale": {
+            "$ref": "#/components/schemas/Rationale"
+          }
+        }
+      },
+      "TriagePaymentCheck": {
+        "type": "object",
+        "description": "Ask billing for the payment state of this visit and record it on the case.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "action"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/TriageExpectedRevision"
+          },
+          "action": {
+            "const": "PAYMENT_CHECK"
+          },
+          "rationale": {
+            "$ref": "#/components/schemas/Rationale"
+          }
+        }
+      },
+      "TriageQueueCall": {
+        "type": "object",
+        "description": "Call the patient to the triage station.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "action"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/TriageExpectedRevision"
+          },
+          "action": {
+            "const": "QUEUE_CALL"
+          },
+          "rationale": {
+            "$ref": "#/components/schemas/Rationale"
+          }
+        }
+      },
+      "TriageAssessmentBegin": {
+        "type": "object",
+        "description": "Start assessing the called patient.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "action"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/TriageExpectedRevision"
+          },
+          "action": {
+            "const": "ASSESSMENT_BEGIN"
+          },
+          "rationale": {
+            "$ref": "#/components/schemas/Rationale"
+          }
+        }
+      },
+      "TriageAssessmentNarrative": {
+        "type": "object",
+        "description": "Save the assessment text (the complaint and what the nurse found).",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "action",
+          "text"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/TriageExpectedRevision"
+          },
+          "action": {
+            "const": "ASSESSMENT_NARRATIVE"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "^[^\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F]*$",
+            "description": "Must not be blank. Line breaks are allowed; other control characters are not."
+          },
+          "rationale": {
+            "$ref": "#/components/schemas/Rationale"
+          }
+        }
+      },
+      "TriageObservationRecord": {
+        "type": "object",
+        "description": "Record one measurement (for example one vital sign). One request per measurement.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "action",
+          "observation"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/TriageExpectedRevision"
+          },
+          "action": {
+            "const": "OBSERVATION_RECORD"
+          },
+          "observation": {
+            "$ref": "#/components/schemas/TriageObservationInput"
+          },
+          "rationale": {
+            "$ref": "#/components/schemas/Rationale"
+          }
+        }
+      },
+      "TriageObservationInput": {
+        "type": "object",
+        "description": "One measurement as entered. All five members are text. The nurse who recorded it is taken from the bearer token. (A `replaces` member exists for corrections, which are another action; it is refused here.)",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "value",
+          "unit",
+          "takenAt"
+        ],
+        "properties": {
+          "id": {
+            "description": "Chosen by the screen; must be new on this case.",
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "What was measured, for example HEART_RATE. Must not be blank."
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The value as text. Must not be blank."
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "description": "The unit as text. Must not be blank."
+          },
+          "takenAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was measured, as a UTC instant. Not before the arrival and not in the future."
+          }
+        }
+      },
+      "TriageAssessmentAttest": {
+        "type": "object",
+        "description": "Sign the assessment. New in the first delivery: `reference` may name the consultation point to send the patient to; without it the patient goes to the point of their open arrival ticket, if they have one.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "action"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/TriageExpectedRevision"
+          },
+          "action": {
+            "const": "ASSESSMENT_ATTEST"
+          },
+          "reference": {
+            "x-status": "planned-first-delivery",
+            "description": "The consultation point to send the patient to. Today a signing request that carries this member is refused with 422.",
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "rationale": {
+            "$ref": "#/components/schemas/Rationale"
+          }
+        }
+      },
+      "PaymentState": {
+        "type": "string",
+        "pattern": "^[A-Z_]{2,40}$",
+        "description": "The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting."
+      },
+      "TriageQueueItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "patientId",
+          "caseId",
+          "stage",
+          "revision",
+          "station",
+          "assignee",
+          "arrivedAt",
+          "paused",
+          "safetyHold",
+          "manualEscalation",
+          "emergency",
+          "firstLook",
+          "paymentState",
+          "paymentCheckedAt",
+          "paymentCleared",
+          "priorityCode",
+          "consultationPoint"
+        ],
+        "properties": {
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "caseId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/TriageStage"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "station": {
+            "description": "The triage station, once the case is queued.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignee": {
+            "description": "The assessing nurse or assigned clinician, once there is one.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "arrivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "safetyHold": {
+            "type": "boolean"
+          },
+          "manualEscalation": {
+            "type": "boolean"
+          },
+          "emergency": {
+            "type": "boolean",
+            "description": "True for an emergency arrival, an EMERGENCY first look or an open escalation. An emergency is never held for payment."
+          },
+          "firstLook": {
+            "description": "The first-look outcome; null until one is recorded.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "EMERGENCY",
+              "NO_EMERGENCY_SIGNS",
+              null
+            ]
+          },
+          "paymentState": {
+            "description": "Read from billing at the time of the request when paymentCleared is not null; otherwise what the case last recorded, or null.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paymentCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "paymentCleared": {
+            "description": "Whether payment is cleared under the hospital's rule, read at the time of the request. Null when it was not read (an emergency, a later stage, another view, billing not connected, or the limit of billing reads for one request was reached).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "priorityCode": {
+            "description": "The priority a clinician set; null until then.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "consultationPoint": {
+            "description": "The destination recorded at handover (a consultation point code or free text); null until then.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "TriageQueuePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/TriageQueueItem"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when a limit was reached and the list is not complete."
+          }
+        }
+      },
+      "PointStaffRole": {
+        "type": "string",
+        "enum": [
+          "DOCTOR",
+          "NURSE",
+          "TRIAGE_OFFICER"
+        ]
+      },
+      "ConsultationPoint": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pointId",
+          "code",
+          "nameEn",
+          "nameFr",
+          "department",
+          "active",
+          "revision",
+          "mine",
+          "qrToken",
+          "staff"
+        ],
+        "properties": {
+          "pointId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,39}$"
+          },
+          "nameEn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nameFr": {
+            "type": "string",
+            "minLength": 1
+          },
+          "department": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "May be empty."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "An inactive point takes no new patients."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "True when the caller is assigned to this point."
+          },
+          "qrToken": {
+            "description": "The point's check-in token. Null unless the caller may manage points.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "staff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "staffId",
+                "role",
+                "displayName"
+              ],
+              "properties": {
+                "staffId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "role": {
+                  "$ref": "#/components/schemas/PointStaffRole"
+                },
+                "displayName": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ConsultationPointList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "canManage",
+          "points"
+        ],
+        "properties": {
+          "canManage": {
+            "type": "boolean",
+            "description": "True when the caller may create and change points."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsultationPoint"
+            }
+          }
+        }
+      },
+      "QueueAdmission": {
+        "type": "object",
+        "description": "Send exactly one of pointId and pointToken.",
+        "additionalProperties": false,
+        "required": [
+          "patientId",
+          "source"
+        ],
+        "properties": {
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "source": {
+            "type": "string",
+            "description": "Who is sending the patient: the triage nurse (TRIAGE), the registration desk (REGISTRATION) or a check-in scan (SCAN).",
+            "enum": [
+              "SCAN",
+              "TRIAGE",
+              "REGISTRATION"
+            ]
+          },
+          "pointId": {
+            "description": "The consultation point.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pointToken": {
+            "description": "The point's check-in token, as scanned.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "triageCaseId": {
+            "description": "The triage case of this visit. When absent, the patient's newest open triage case is used.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encounterId": {
+            "description": "The visit to link to the ticket, if one already exists.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priorityCode": {
+            "description": "Accepted and ignored: the priority is read from the triage case.",
+            "type": [
+              "string",
+              "integer",
+              "boolean",
+              "null"
+            ]
+          },
+          "emergency": {
+            "description": "Accepted and ignored: an emergency is read from the triage case.",
+            "type": [
+              "string",
+              "integer",
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "pointId"
+            ],
+            "properties": {
+              "pointId": {
+                "type": "string"
+              },
+              "pointToken": {
+                "type": "null"
+              }
+            }
+          },
+          {
+            "required": [
+              "pointToken"
+            ],
+            "properties": {
+              "pointToken": {
+                "type": "string"
+              },
+              "pointId": {
+                "type": "null"
+              }
+            }
+          }
+        ]
+      },
+      "QueueAdmissionCreated": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entryId",
+          "created",
+          "state"
+        ],
+        "properties": {
+          "entryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "created": {
+            "const": true
+          },
+          "state": {
+            "const": "WAITING"
+          }
+        }
+      },
+      "QueueAdmissionExisting": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entryId",
+          "created",
+          "state"
+        ],
+        "properties": {
+          "entryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "created": {
+            "const": false
+          },
+          "state": {
+            "description": "The live state of the existing ticket.",
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "CALLED",
+              "IN_CONSULTATION"
+            ]
+          },
+          "moved": {
+            "x-status": "planned-first-delivery",
+            "type": "boolean",
+            "description": "True when the ticket was at another point and has been moved to the requested one. Absent or false otherwise."
+          }
+        }
+      },
+      "QueueAdmissionHeld": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entryId",
+          "created",
+          "state"
+        ],
+        "properties": {
+          "entryId": {
+            "type": "null"
+          },
+          "created": {
+            "const": false
+          },
+          "state": {
+            "$ref": "#/components/schemas/HeldReason"
+          }
+        }
+      },
+      "ConsultationQueueEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entryId",
+          "patientId",
+          "pointId",
+          "pointCode",
+          "pointNameEn",
+          "pointNameFr",
+          "source",
+          "state",
+          "revision",
+          "triageCaseId",
+          "encounterId",
+          "priorityCode",
+          "priorityRank",
+          "priorityLabelEn",
+          "priorityLabelFr",
+          "emergency",
+          "paymentState",
+          "queuedAt",
+          "calledAt",
+          "startedAt",
+          "queueNumber",
+          "waitedMinutes"
+        ],
+        "properties": {
+          "entryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "pointId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "pointCode": {
+            "type": "string"
+          },
+          "pointNameEn": {
+            "type": "string"
+          },
+          "pointNameFr": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SCAN",
+              "TRIAGE",
+              "REGISTRATION"
+            ]
+          },
+          "state": {
+            "description": "Only live tickets are listed.",
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "CALLED",
+              "IN_CONSULTATION"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Send this as expectedRevision with an action on the ticket."
+          },
+          "triageCaseId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encounterId": {
+            "description": "The visit linked to the ticket; null when none is linked. After the first delivery a ticket in consultation always has one.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priorityCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "priorityRank": {
+            "description": "The rank of the priority in the hospital's acuity scale; 1 is the most urgent. Null when there is no priority or no active scale.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "priorityLabelEn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priorityLabelFr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency": {
+            "type": "boolean"
+          },
+          "paymentState": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "calledAt": {
+            "description": "The last call; kept when the patient did not answer.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "queueNumber": {
+            "description": "The arrival number the patient holds for today; null when there is none.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "waitedMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Whole minutes since the patient was queued."
+          },
+          "ageYears": {
+            "description": "Age in whole years. Absent when the registry could not be read; null when the registry holds no birth date or estimate.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ageEstimated": {
+            "type": "boolean",
+            "description": "True when the age is an estimate recorded at registration."
+          },
+          "administrativeSex": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedBy": {
+            "x-status": "planned-first-delivery",
+            "description": "The staff member who started the consultation; null until it is started.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ConsultationQueuePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entries",
+          "assignedPoints",
+          "hidden",
+          "truncated"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/ConsultationQueueEntry"
+            }
+          },
+          "assignedPoints": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many points the caller is assigned to. Zero explains an empty list."
+          },
+          "hidden": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Live tickets not shown because their patient is outside the caller's care."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when more than 100 tickets matched."
+          }
+        }
+      },
+      "QueueActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "expectedRevision"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/QueueAction"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "The ticket revision the screen last read."
+          },
+          "reason": {
+            "description": "Required for REMOVE. Recorded with the action. 1 to 200 characters once leading and trailing spaces are removed; no control characters and no angle brackets.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F<>]*$"
+          },
+          "commandId": {
+            "x-status": "planned-first-delivery",
+            "description": "Makes the request safe to repeat. Today a request that carries this member is refused with 400.",
+            "$ref": "#/components/schemas/CommandId"
+          }
+        },
+        "if": {
+          "properties": {
+            "action": {
+              "const": "REMOVE"
+            }
+          },
+          "required": [
+            "action"
+          ]
+        },
+        "then": {
+          "required": [
+            "reason"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "QueueActionResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entryId",
+          "state",
+          "revision"
+        ],
+        "properties": {
+          "entryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/QueueEntryState"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "encounterId": {
+            "x-status": "planned-first-delivery",
+            "description": "The active visit linked to the ticket. Always present on the answer to START after the first delivery.",
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "replay": {
+            "x-status": "planned-first-delivery",
+            "type": "boolean",
+            "description": "True when this answer repeats an earlier one for the same commandId. Absent or false otherwise."
+          }
+        }
+      },
+      "TriageRecordForDoctor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caseId",
+          "patientId",
+          "encounterId",
+          "signed",
+          "arrivalReason",
+          "narrative",
+          "addenda",
+          "priorityCode",
+          "observations"
+        ],
+        "properties": {
+          "caseId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "encounterId": {
+            "description": "The visit linked to the ticket; null when none is linked.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "True once the nurse has signed the assessment."
+          },
+          "arrivalReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "narrative": {
+            "description": "The nurse's assessment text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addenda": {
+            "description": "Texts added after signing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "priorityCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observations": {
+            "description": "The measurements, oldest first. A corrected measurement is not listed; its correction is.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "value",
+                "unit",
+                "takenAt"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "takenAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AttributeValue": {
+        "description": "A protected registration value as stored.",
+        "type": [
+          "string",
+          "integer",
+          "boolean",
+          "null"
+        ]
+      },
+      "PatientForDoctor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "patientId",
+          "entryId",
+          "encounterId",
+          "pointNameEn",
+          "pointNameFr",
+          "demographics",
+          "attributesStatus",
+          "occupations",
+          "addresses",
+          "contacts",
+          "identifiers",
+          "aliases"
+        ],
+        "properties": {
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "entryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "encounterId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pointNameEn": {
+            "type": "string"
+          },
+          "pointNameFr": {
+            "type": "string"
+          },
+          "demographics": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "identityStatus",
+              "legalName",
+              "dateOfBirth",
+              "ageYears",
+              "ageEstimated",
+              "birthInformation",
+              "language",
+              "administrativeSex"
+            ],
+            "properties": {
+              "identityStatus": {
+                "type": "string",
+                "description": "Whether the identity is verified or still provisional."
+              },
+              "legalName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "dateOfBirth": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "ageYears": {
+                "description": "From the birth date, or the estimate recorded at registration; null when neither is known.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "ageEstimated": {
+                "type": "boolean"
+              },
+              "birthInformation": {
+                "description": "How the birth information was established, as recorded at registration.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "language": {
+                "description": "Preferred language.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "administrativeSex": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "attributesStatus": {
+            "type": "string",
+            "description": "available: the five lists below are real (possibly empty). not_configured: the hospital has not set up protected attributes. outside_care_scope: the caller may not read them for this patient. unavailable: they could not be read now. In the last three cases the lists are null.",
+            "enum": [
+              "available",
+              "not_configured",
+              "outside_care_scope",
+              "unavailable"
+            ]
+          },
+          "occupations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "recordedAt"
+              ],
+              "properties": {
+                "value": {
+                  "$ref": "#/components/schemas/AttributeValue"
+                },
+                "recordedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "addresses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "description": "The address parts as the hospital records them (the member names are the hospital's own), plus recordedAt.",
+              "required": [
+                "recordedAt"
+              ],
+              "properties": {
+                "recordedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "additionalProperties": {
+                "$ref": "#/components/schemas/AttributeValue"
+              }
+            }
+          },
+          "contacts": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "use",
+                "labelEn",
+                "labelFr",
+                "value",
+                "recordedAt"
+              ],
+              "properties": {
+                "use": {
+                  "description": "What the contact is for (for example phone, emergency contact, next of kin), as a hospital code.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "labelEn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "labelFr": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "$ref": "#/components/schemas/AttributeValue"
+                },
+                "recordedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "identifiers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "labelEn",
+                "labelFr",
+                "value",
+                "issuer"
+              ],
+              "properties": {
+                "type": {
+                  "description": "The kind of identity document, as a hospital code.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "labelEn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "labelFr": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "$ref": "#/components/schemas/AttributeValue"
+                },
+                "issuer": {
+                  "$ref": "#/components/schemas/AttributeValue"
+                }
+              }
+            }
+          },
+          "aliases": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value"
+              ],
+              "properties": {
+                "value": {
+                  "$ref": "#/components/schemas/AttributeValue"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EncounterProvisioned": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provisioned"
+        ],
+        "properties": {
+          "provisioned": {
+            "const": true
+          }
+        }
+      },
+      "EncounterStage": {
+        "type": "string",
+        "description": "PLANNED: created, not yet started. ACTIVE: the patient is being seen; notes can be written. DISCHARGE_PLANNED and DISCHARGED belong to later steps outside this contract.",
+        "enum": [
+          "PLANNED",
+          "ACTIVE",
+          "DISCHARGE_PLANNED",
+          "DISCHARGED"
+        ]
+      },
+      "NoteStatus": {
+        "type": "string",
+        "description": "A note saved from the consultation screen is a DRAFT. The other values belong to review, signing and correction, outside this contract.",
+        "enum": [
+          "DRAFT",
+          "REVIEW",
+          "READY",
+          "SIGNED",
+          "AMENDED",
+          "ENTERED_IN_ERROR"
+        ]
+      },
+      "EncounterExpectedRevision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 999999999999999999,
+        "description": "The visit revision the screen last read (from the summary or from the previous receipt)."
+      },
+      "NoteText": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F]*$",
+        "description": "Must not be blank. Line breaks and tabs are allowed; other control characters are not. Leading and trailing spaces are removed."
+      },
+      "NoteCommand": {
+        "description": "One note step. `operation` chooses the step and decides the members of `inputs`. All input values are text.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/NoteCreateDraft"
+          },
+          {
+            "$ref": "#/components/schemas/NoteTitleDraft"
+          },
+          {
+            "$ref": "#/components/schemas/NoteSetSection"
+          },
+          {
+            "$ref": "#/components/schemas/NoteMarkConfidential"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "operation",
+          "mapping": {
+            "note.create_draft": "#/components/schemas/NoteCreateDraft",
+            "note.title_draft": "#/components/schemas/NoteTitleDraft",
+            "note.set_section": "#/components/schemas/NoteSetSection",
+            "note.mark_confidential": "#/components/schemas/NoteMarkConfidential"
+          }
+        }
+      },
+      "NoteCreateDraft": {
+        "type": "object",
+        "description": "Create an empty draft note. The screen chooses the note identifier.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "operation",
+          "inputs"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/EncounterExpectedRevision"
+          },
+          "operation": {
+            "const": "note.create_draft"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "noteId"
+            ],
+            "properties": {
+              "noteId": {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            }
+          }
+        }
+      },
+      "NoteTitleDraft": {
+        "type": "object",
+        "description": "Set the title of a draft note.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "operation",
+          "inputs"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/EncounterExpectedRevision"
+          },
+          "operation": {
+            "const": "note.title_draft"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "noteId",
+              "title"
+            ],
+            "properties": {
+              "noteId": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "title": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/NoteText"
+                  },
+                  {
+                    "maxLength": 160
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "NoteSetSection": {
+        "type": "object",
+        "description": "Set or replace one section of a draft note. The consultation screen uses the sections history, examination, assessment and plan.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "operation",
+          "inputs"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/EncounterExpectedRevision"
+          },
+          "operation": {
+            "const": "note.set_section"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "noteId",
+              "section",
+              "text"
+            ],
+            "properties": {
+              "noteId": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "section": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/NoteText"
+                  },
+                  {
+                    "maxLength": 80
+                  }
+                ]
+              },
+              "text": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/NoteText"
+                  },
+                  {
+                    "maxLength": 4096
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "NoteMarkConfidential": {
+        "type": "object",
+        "description": "Mark a draft note confidential, or remove the mark.",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedRevision",
+          "operation",
+          "inputs"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/CommandId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/EncounterExpectedRevision"
+          },
+          "operation": {
+            "const": "note.mark_confidential"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "noteId",
+              "confidential"
+            ],
+            "properties": {
+              "noteId": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "confidential": {
+                "type": "string",
+                "enum": [
+                  "true",
+                  "false"
+                ],
+                "description": "The word true or false, as text."
+              }
+            }
+          }
+        }
+      },
+      "EncounterCommandReceipt": {
+        "type": "object",
+        "description": "The answer to an accepted visit command. `revision` is the visit revision after the step; send it as expectedRevision with the next step. Note the member name: auditDigest here, eventDigest on triage receipts.",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "auditDigest",
+          "replay"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "auditDigest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "replay": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EncounterSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "encounterId",
+          "revision",
+          "stage",
+          "onLeave",
+          "notes",
+          "observations",
+          "auditHead",
+          "admissionRequested",
+          "admissionApproved",
+          "bedProposed",
+          "transferRequested",
+          "transferAccepted",
+          "transferDestination",
+          "recordedTransferWard"
+        ],
+        "properties": {
+          "encounterId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Send this as expectedRevision with the next command."
+          },
+          "stage": {
+            "$ref": "#/components/schemas/EncounterStage"
+          },
+          "onLeave": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many notes the visit holds."
+          },
+          "observations": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many observations the visit holds."
+          },
+          "auditHead": {
+            "description": "The fingerprint of the visit's latest audit entry; 64 zeros for a visit with no entry yet.",
+            "$ref": "#/components/schemas/Digest"
+          },
+          "admissionRequested": {
+            "type": "boolean"
+          },
+          "admissionApproved": {
+            "type": "boolean"
+          },
+          "bedProposed": {
+            "type": "boolean"
+          },
+          "transferRequested": {
+            "type": "boolean"
+          },
+          "transferAccepted": {
+            "type": "boolean"
+          },
+          "transferDestination": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recordedTransferWard": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "NoteIndexEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "title",
+          "confidential",
+          "parent"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NoteStatus"
+          },
+          "title": {
+            "type": "string",
+            "description": "\"Untitled draft\" until a title is set."
+          },
+          "confidential": {
+            "type": "boolean"
+          },
+          "parent": {
+            "description": "The note this one amends; null for an ordinary note.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "NoteIndexPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notes",
+          "nextId"
+        ],
+        "properties": {
+          "notes": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/NoteIndexEntry"
+            }
+          },
+          "nextId": {
+            "description": "Send as afterId for the next page; null on the last page.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Note": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "author",
+          "title",
+          "body",
+          "confidential",
+          "signer",
+          "signedAt",
+          "cosignPending",
+          "sections"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NoteStatus"
+          },
+          "author": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "description": "The free body of the note; empty when the note is written in sections only, as the consultation screen does."
+          },
+          "confidential": {
+            "type": "boolean"
+          },
+          "signer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cosignPending": {
+            "type": "boolean"
+          },
+          "sections": {
+            "type": "object",
+            "description": "The note's sections by name, in alphabetical order.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
