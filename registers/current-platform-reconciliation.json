@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-11T14:58:36+00:00",
-  "mainShaInspected": "d3dcf473299b1e88b6f571e35448f2b129b5bcf6",
+  "generatedAtUtc": "2026-12-11T18:23:50+00:00",
+  "mainShaInspected": "233637102a18514b218bfe08bc937fd9df2d2dff",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -333,12 +333,8 @@
     },
     {
       "id": "M05",
-      "codeSignals": 15,
+      "codeSignals": 11,
       "exampleSourcePaths": [
-        "apps/web/lib/m05/clinical-workspace-entry.ts",
-        "apps/web/lib/m05/note-editor-state.ts",
-        "apps/web/lib/m05/observation-handoff.ts",
-        "apps/web/lib/m05/task-context.ts",
         "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
         "services/clinical-core/db/migration/V045__m05_attachment_references.sql",
         "services/clinical-core/db/migration/V046__m05_professional_authority_registry.sql",
@@ -346,7 +342,10 @@
         "services/clinical-core/db/migration/V218__m05_note_signature_worklist_index.sql",
         "services/clinical-core/db/migration/V335__m05_diagnosis_onset.sql",
         "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R045__m05_attachment_references_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R045__m05_attachment_references_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R046__m05_professional_authority_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R177__m05_practitioner_registry_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R218__m05_note_signature_worklist_index_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -393,9 +392,8 @@
     },
     {
       "id": "M08",
-      "codeSignals": 17,
+      "codeSignals": 16,
       "exampleSourcePaths": [
-        "apps/web/lib/m08/task-context.ts",
         "services/clinical-core/db/migration/V060__m08_medication_governance.sql",
         "services/clinical-core/db/migration/V061__m08_medication_orders.sql",
         "services/clinical-core/db/migration/V062__m08_medication_reconciliation.sql",
@@ -406,7 +404,8 @@
         "services/clinical-core/db/migration/V471__m08_interaction_screening_m09_witness_worklist.sql",
         "services/clinical-core/db/runtime-authority/R060__m08_medication_governance_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R061__m08_medication_orders_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R062__m08_medication_reconciliation_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R062__m08_medication_reconciliation_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R063__m08_medication_release_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -525,12 +524,8 @@
     },
     {
       "id": "M14",
-      "codeSignals": 10,
+      "codeSignals": 6,
       "exampleSourcePaths": [
-        "apps/web/components/m14/M14ConfigPanel.tsx",
-        "apps/web/components/m14/M14Workbench.tsx",
-        "apps/web/components/m14/usePatientCards.ts",
-        "apps/web/lib/m14/theatre-workflow.ts",
         "services/operations-core/db/migration/V080__m14_surgery_config_and_audit.sql",
         "services/operations-core/db/migration/V081__m14_theatre_cases.sql",
         "services/operations-core/db/migration/V082__m14_readiness_checklist_emergency.sql",
@@ -546,20 +541,12 @@
     },
     {
       "id": "M15",
-      "codeSignals": 14,
+      "codeSignals": 4,
       "exampleSourcePaths": [
-        "apps/web/app/api/m15/proxy/[...segments]/route.ts",
-        "apps/web/components/m15/BloodBankWorkbench.tsx",
-        "apps/web/components/m15/BloodBankWorkbenchPrint.tsx",
-        "apps/web/components/m15/BloodPolicySettings.tsx",
-        "apps/web/lib/m15/bedside.ts",
-        "apps/web/lib/m15/client.ts",
-        "apps/web/lib/m15/print-blood.ts",
-        "apps/web/lib/m15/print-slip.ts",
-        "apps/web/lib/m15/proxy-policy.ts",
-        "apps/web/lib/m15/screens.ts",
         "services/operations-core/db/migration/V090__m15_blood_bank_transfusion.sql",
-        "services/operations-core/db/migration/V091__m15_compatibility_authority_fence.sql"
+        "services/operations-core/db/migration/V091__m15_compatibility_authority_fence.sql",
+        "services/operations-core/db/migration/V210__m15_policy_proposals.sql",
+        "services/operations-core/db/migration/V443__m15_lab_results_and_reaction_detail.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -608,20 +595,17 @@
     },
     {
       "id": "M18",
-      "codeSignals": 29,
+      "codeSignals": 9,
       "exampleSourcePaths": [
-        "apps/web/app/api/m18/patient-logout/route.ts",
-        "apps/web/app/api/m18/patient/[...segments]/route.ts",
-        "apps/web/app/api/m18/proxy/[...segments]/route.ts",
-        "apps/web/components/m18/M18DocumentView.tsx",
-        "apps/web/components/m18/PatientPortal.tsx",
-        "apps/web/components/m18/PatientPortalEntry.tsx",
-        "apps/web/components/m18/PatientPortalGate.tsx",
-        "apps/web/components/m18/PatientPortalLocaleLink.tsx",
-        "apps/web/components/m18/PortalStaffDesk.tsx",
-        "apps/web/components/m18/ProxyAccessWorkbench.tsx",
-        "apps/web/components/m18/QueueCallBanner.tsx",
-        "apps/web/components/m18/use-portal-locale.ts"
+        "services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql",
+        "services/portal-core/db/migration/V111__m18_portal_transition_guards.sql",
+        "services/portal-core/db/migration/V112__m18_portal_rls_grants.sql",
+        "services/portal-core/db/migration/V113__m18_patient_screens_tables.sql",
+        "services/portal-core/db/migration/V114__m18_patient_screens_guards.sql",
+        "services/portal-core/db/migration/V115__m18_patient_screens_rls_grants.sql",
+        "services/portal-core/db/migration/V117__m18_correction_statement_text.sql",
+        "services/portal-core/db/migration/V118__m18_policy_named_roles.sql",
+        "services/portal-core/db/migration/V119__m18_foreign_key_indexes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -631,20 +615,20 @@
     },
     {
       "id": "M19",
-      "codeSignals": 50,
+      "codeSignals": 28,
       "exampleSourcePaths": [
-        "apps/web/app/api/m19/proxy/[...segments]/route.ts",
-        "apps/web/app/api/operations/m19/print-documents/[documentId]/route.ts",
-        "apps/web/app/api/operations/m19/verify/route.ts",
-        "apps/web/components/m19/ApprovalsScreen.tsx",
-        "apps/web/components/m19/BillingWorkbench.tsx",
-        "apps/web/components/m19/ConsultationFeeQueue.tsx",
-        "apps/web/components/m19/ExpensesReconciliationScreen.tsx",
-        "apps/web/components/m19/LedgerScreen.tsx",
-        "apps/web/components/m19/PatientFoliosScreen.tsx",
-        "apps/web/components/m19/PrintPreview.tsx",
-        "apps/web/components/m19/Screens.tsx",
-        "apps/web/components/m19/VerifyPanel.tsx"
+        "apps/web/lib/synthetic-preview/m19-state.mjs",
+        "services/operations-core/db/migration/V120__m19_config_ledger_foundation.sql",
+        "services/operations-core/db/migration/V121__m19_accounts_charges_invoices.sql",
+        "services/operations-core/db/migration/V122__m19_cashier_payments_receipts.sql",
+        "services/operations-core/db/migration/V123__m19_refunds_disputes_payer_allocations.sql",
+        "services/operations-core/db/migration/V124__m19_print_templates_documents.sql",
+        "services/operations-core/db/migration/V125__m19_outbox_relay.sql",
+        "services/operations-core/db/migration/V126__m19_charge_code_system.sql",
+        "services/operations-core/db/migration/V127__m19_print_catalog_remaining_documents.sql",
+        "services/operations-core/db/migration/V128__m19_print_report_indexes.sql",
+        "services/operations-core/db/migration/V129__m19_print_digest_integrity.sql",
+        "services/operations-core/db/migration/V150__m19_cash_drawer_currency.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -691,9 +675,8 @@
     },
     {
       "id": "M22",
-      "codeSignals": 6,
+      "codeSignals": 5,
       "exampleSourcePaths": [
-        "apps/web/lib/m22-stock-class.ts",
         "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql",
         "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql",
         "services/operations-core/db/migration/V026__m22_issue_destination_return_condition.sql",
@@ -824,20 +807,15 @@
     },
     {
       "id": "M29",
-      "codeSignals": 19,
+      "codeSignals": 7,
       "exampleSourcePaths": [
-        "apps/web/components/m29/AwaitingApproval.tsx",
-        "apps/web/components/m29/HierarchySection.tsx",
-        "apps/web/components/m29/M29Hierarchy.tsx",
-        "apps/web/components/m29/M29Impact.tsx",
-        "apps/web/components/m29/M29ScreenFrame.tsx",
-        "apps/web/components/m29/ProfileSection.tsx",
-        "apps/web/components/m29/SettingsArea.tsx",
-        "apps/web/components/m29/SettingsRegister.tsx",
-        "apps/web/components/m29/text.ts",
-        "apps/web/lib/m29/api.ts",
-        "apps/web/lib/m29/facility-settings.ts",
-        "apps/web/lib/m29/hierarchy.ts"
+        "services/operations-core/db/migration/V031__m29_publication_effective_dating_immutability.sql",
+        "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql",
+        "services/operations-core/db/migration/V195__m29_facility_profile.sql",
+        "services/operations-core/db/migration/V219__m29_facility_profile_city_seal.sql",
+        "services/operations-core/db/migration/V498__m29_hospital_areas_setting.sql",
+        "services/operations-core/db/migration/V503__m29_emergency_status_setting.sql",
+        "services/operations-core/db/migration/V505__m29_mass_casualty_board.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -870,20 +848,18 @@
     },
     {
       "id": "M31",
-      "codeSignals": 25,
+      "codeSignals": 10,
       "exampleSourcePaths": [
-        "apps/web/app/api/operations/m31/documents/[itemId]/[view]/[ref]/route.ts",
-        "apps/web/components/m31/DocumentArchive.tsx",
-        "apps/web/components/m31/DocumentContentPanel.tsx",
-        "apps/web/components/m31/DocumentPrintPanel.tsx",
-        "apps/web/components/m31/DocumentSigningPanel.tsx",
-        "apps/web/components/m31/RetentionCatalogueForm.tsx",
-        "apps/web/components/m31/RetentionReviewDue.tsx",
-        "apps/web/components/m31/TemplateDesigner.tsx",
-        "apps/web/components/m31/TemplateFrame.tsx",
-        "apps/web/components/m31/TemplatePreview.tsx",
-        "apps/web/lib/m31/document-print.ts",
-        "apps/web/lib/m31/retention.ts"
+        "services/operations-core/db/migration/V040__m31_document_lineage_integrity_print_audit.sql",
+        "services/operations-core/db/migration/V070__m31_template_immutability.sql",
+        "services/operations-core/db/migration/V071__m31_retention_catalogue.sql",
+        "services/operations-core/db/migration/V072__m31_render_binding.sql",
+        "services/operations-core/db/migration/V073__m31_template_definitions.sql",
+        "services/operations-core/db/migration/V146__m31_document_renditions.sql",
+        "services/operations-core/db/migration/V181__m31_native_signatures.sql",
+        "services/operations-core/db/migration/V183__m31_signing_settings.sql",
+        "services/operations-core/db/migration/V201__m31_facility_revocation_reasons.sql",
+        "services/operations-core/db/runtime-authority/R003__m31_template_definitions_policy_named_roles.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -912,20 +888,13 @@
     },
     {
       "id": "M33",
-      "codeSignals": 17,
+      "codeSignals": 5,
       "exampleSourcePaths": [
-        "apps/web/app/api/m33/grant-admin/[...segments]/route.ts",
-        "apps/web/app/api/m33/screens/[...segments]/route.ts",
-        "apps/web/components/m33/AccessFrame.tsx",
-        "apps/web/components/m33/GrantAdminWorkbench.tsx",
-        "apps/web/components/m33/M33Workstation.tsx",
-        "apps/web/components/m33/ScreensWorkbench.tsx",
-        "apps/web/components/m33/StaffField.tsx",
-        "apps/web/lib/m33/client.ts",
-        "apps/web/lib/m33/grant-admin-http.mjs",
-        "apps/web/lib/m33/grant-admin-service.mjs",
-        "apps/web/lib/m33/screens-http.mjs",
-        "apps/web/lib/m33/screens-service.mjs"
+        "services/clinical-core/db/migration/V208__m33_revocation_closes_clinical_grants.sql",
+        "services/clinical-core/db/runtime-authority/R208__m33_clinical_grant_sync_scope.sql",
+        "services/identity/db/m33_p03_session_registry_v1.sql",
+        "services/identity/db/m33_screens_v1.sql",
+        "services/identity/sync/m33_web_check.mjs"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -976,13 +945,8 @@
     },
     {
       "id": "M36",
-      "codeSignals": 7,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "apps/web/app/api/m36/proxy/[...segments]/route.ts",
-        "apps/web/components/m36/M36Workbench.tsx",
-        "apps/web/lib/m36/client.ts",
-        "apps/web/lib/m36/proxy-policy.mjs",
-        "apps/web/lib/m36/screens.ts",
         "services/operations-core/db/migration/V140__m36_device_gateway_integration.sql",
         "services/operations-core/db/migration/V149__m36_gateway_diagnostics.sql"
       ],
