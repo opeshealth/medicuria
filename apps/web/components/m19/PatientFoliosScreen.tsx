@@ -39,8 +39,16 @@ import {
   When,
 } from "./ui";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Row = Record<string, any>;
+/** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
+type Row={
+  [key:string]:unknown;
+  accountId:string;bedCode:string;chargeCode:string;chargeId:string;code:string;createdBy:string;currency:string;depositId:string;
+  description:string;latestCareLabel:string;patientName:string;receiptNumber:string;sourceRef:string;status:string;wardCode:string;
+  amountMinor:number;appliedMinor:number;billedDueMinor:number;depositsHeldMinor:number;grossCareMinor:number;insuredMinor:number;netMinor:number;netPayableMinor:number;
+  quantity:number;taxMinor:number;totalBilledDueMinor:number;totalDepositsHeldMinor:number;totalNetOutstandingMinor:number;totalWipMinor:number;unbilledCount:number;unbilledWipMinor:number;
+  cleared:boolean;dischargeProposed:boolean;
+  bedInfo:Row;metrics:Row;
+};
 type FolioFilter = "ALL" | "INPATIENTS" | "UNCLEARED" | "OVER_CREDIT";
 
 export function PatientFoliosScreen() {
@@ -80,14 +88,14 @@ export function PatientFoliosScreen() {
       (filter !== "INPATIENTS" || Boolean(r.isAdmitted)) &&
       (filter !== "OVER_CREDIT" || Boolean(r.overCredit ?? r.overCreditLimit)) &&
       (!term || `${r.patientName ?? ""} ${r.patientRef ?? ""} ${r.wardCode ?? ""} ${r.bedCode ?? ""}`.toLowerCase().includes(term)));
-    return {...worklistRaw, data: {currency: raw.currency ?? "", summary: raw.summary ?? {}, items}};
+    return {...worklistRaw, data: {currency: raw.currency ?? "", summary: raw.summary ?? ({} as Row), items}};
   }, [worklistRaw, filter, q]);
   const tenders = useLoad<Row[]>((s) => call("GET", "config/tender-types", {signal: s}), []);
   const detail = useLoad<Row>(
     // The folio view (folios/{id}) is not served yet: when it is refused, the billing account detail (accounts/{id}) is shown instead.
     (s) => (selectedId
       ? call<Row>("GET", `folios/${selectedId}`, {signal: s}).then((r) => (!r.ok && (r.kind === "notfound" || r.kind === "forbidden") ? call<Row>("GET", `accounts/${selectedId}`, {signal: s}) : r))
-      : Promise.resolve({ok: true as const, status: 200, data: {}})),
+      : Promise.resolve({ok: true as const, status: 200, data: {} as Row})),
     [selectedId],
   );
 
@@ -102,7 +110,7 @@ export function PatientFoliosScreen() {
   useEffect(() => onQueueChanged(() => reloadAll()), [reloadAll]);
 
   const items = worklist.data?.items ?? [];
-  const summary = worklist.data?.summary ?? {};
+  const summary = worklist.data?.summary ?? ({} as Row);
   const cur = worklist.data?.currency || detail.data?.currency || "";
 
   const [urlTargetAccount, setUrlTargetAccount] = useState("");
@@ -254,8 +262,8 @@ export function PatientFoliosScreen() {
     });
   };
 
-  const d = detail.data ?? {};
-  const m = d.metrics ?? {};
+  const d = detail.data ?? ({} as Row);
+  const m = d.metrics ?? ({} as Row);
   const bedInfo = d.bedInfo ?? null;
   const charges: Row[] = Array.isArray(d.charges) ? d.charges : [];
   const deposits: Row[] = Array.isArray(d.deposits) ? d.deposits : [];

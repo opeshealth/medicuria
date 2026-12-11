@@ -109,7 +109,7 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
   // The old address has no page file of its own: the proxy redirects it to the registered address.
   assert.ok(!existsSync(join(web, `app/workforce/reliability/${dir}/page.tsx`)), dir);
   assert.equal(canonicalRedirect(`/workforce/reliability/${dir}`, ""), screenPath(id), dir);
-  assert.match(renderer, new RegExp(`import ${comp} from "\\.\\./\\.\\./\\.\\./\\.\\./components/reliability/${comp}"`));
+  assert.match(renderer, new RegExp(`(?:import ${comp} from |const ${comp}=nextDynamic\\(\\(\\)=>import\\()"\\.\\./\\.\\./\\.\\./\\.\\./components/reliability/${comp}"`)); // static or lazy import of the same module
   assert.match(renderer, new RegExp(`"${id}":${comp},`));
   assert.ok(existsSync(join(web, `components/reliability/${comp}.tsx`)));
  }

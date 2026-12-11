@@ -1,7 +1,7 @@
 .tool {
-  border: 1px solid var(--border, #d8d3c9);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--subtle, #f7f5f0);
+  background: var(--subtle);
   padding: 18px;
   margin: 16px 0 22px;
   display: grid;
@@ -20,7 +20,7 @@
   margin: 0;
   font-size: var(--type-body);
   font-weight: 650;
-  color: var(--navy, #073656);
+  color: var(--navy);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -29,9 +29,9 @@
 .badge {
   font-size: var(--type-meta);
   font-weight: 650;
-  color: var(--navy, #073656);
-  background: var(--surface, #ffffff);
-  border: 1px solid var(--border, #d8d3c9);
+  color: var(--navy);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 4px 10px;
 }
@@ -48,15 +48,15 @@
   gap: 6px;
   font-size: var(--type-helper);
   font-weight: 600;
-  color: var(--text, #16232e);
+  color: var(--text);
   min-width: 0;
 }
 
 .field input,
 .field select {
-  background: var(--surface, #ffffff);
-  color: var(--text, #16232e);
-  border: 1px solid var(--control-border, #b7c2cc);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   padding: 8px 10px;
   min-height: 44px;
@@ -83,7 +83,7 @@
   gap: 12px;
   flex-wrap: wrap;
   padding-top: 12px;
-  border-top: 1px solid var(--border, #d8d3c9);
+  border-top: 1px solid var(--border);
 }
 
 .metrics {
@@ -92,7 +92,7 @@
   gap: 14px;
   font-size: var(--type-helper);
   font-variant-numeric: tabular-nums;
-  color: var(--text, #16232e);
+  color: var(--text);
 }
 
 .alertChip {
@@ -105,9 +105,9 @@
 }
 
 .insertBtn {
-  background: var(--navy, #073656) !important;
-  color: #ffffff !important;
-  border: 1px solid var(--navy, #073656) !important;
+  background: var(--action);
+  color: var(--on-action);
+  border: 1px solid var(--action);
   border-radius: 8px;
   padding: 10px 14px;
   min-height: 44px;
@@ -119,9 +119,9 @@
 }
 
 .secondaryBtn {
-  background: var(--surface) !important;
-  color: var(--navy) !important;
-  border: 1px solid var(--control-border) !important;
+  background: var(--surface);
+  color: var(--navy);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   padding: 8px 14px;
   min-height: 44px;
@@ -152,9 +152,9 @@
 
 .builderRow input,
 .builderRow select {
-  background: var(--surface, #ffffff);
-  color: var(--text, #16232e);
-  border: 1px solid var(--control-border, #b7c2cc);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   padding: 8px 10px;
   min-height: 44px;
@@ -163,9 +163,9 @@
 }
 
 .iconBtn {
-  background: var(--surface) !important;
-  color: var(--danger) !important;
-  border: 1px solid var(--control-border) !important;
+  background: var(--surface);
+  color: var(--danger);
+  border: 1px solid var(--control-border);
   min-height: 44px;
   min-width: 44px;
   padding: 0 !important;
@@ -186,10 +186,10 @@
 .stageLink {
   padding: 9px 14px;
   min-height: 44px;
-  border: 1px solid var(--control-border, #b7c2cc);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
-  background: var(--surface, #ffffff);
-  color: var(--navy, #073656);
+  background: var(--surface);
+  color: var(--navy);
   text-decoration: none;
   font-size: var(--type-helper);
   font-weight: 600;
@@ -199,8 +199,8 @@
 }
 
 .stageLink[aria-current="page"] {
-  background: var(--selected-bg, #e7f0f7);
-  border-color: var(--navy, #073656);
+  background: var(--selected-bg);
+  border-color: var(--navy);
   font-weight: 700;
 }
 
@@ -216,17 +216,17 @@
   flex-direction: column;
   gap: 4px;
   padding: 12px 14px;
-  border: 1px solid var(--border, #d8d3c9);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--subtle, #f7f5f0);
+  background: var(--subtle);
   text-decoration: none;
-  color: var(--navy, #073656);
+  color: var(--navy);
   min-height: 44px;
 }
 
 .pkgCard:hover {
-  border-color: var(--navy, #073656);
-  background: var(--surface, #ffffff);
+  border-color: var(--navy);
+  background: var(--surface);
 }
 
 .pkgCard strong {
@@ -235,7 +235,7 @@
 
 .pkgCard span {
   font-size: var(--type-meta);
-  color: var(--muted, #556270);
+  color: var(--muted);
 }
 
 .recordText{white-space:pre-wrap;margin:0}
@@ -246,8 +246,8 @@
   gap: 8px;
   margin: 0;
   font-size: var(--type-helper);
-  color: var(--text, #16232e);
-  border-left: 3px solid var(--navy, #073656);
+  color: var(--text);
+  border-left: 3px solid var(--navy);
   padding: 4px 0 4px 10px;
 }
 
@@ -256,7 +256,7 @@
 /* Typed specialty fields (commissioned definitions only). */
 .typedFields { display: grid; gap: 12px; }
 .typedGroup {
-  border: 1px solid var(--border, #d8d3c9);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
   margin: 0;
@@ -267,9 +267,9 @@
 .typedGroup legend { font-weight: 650; padding: 0 4px; }
 .typedRow { display: grid; gap: 8px; }
 .field textarea {
-  background: var(--surface, #ffffff);
-  color: var(--text, #16232e);
-  border: 1px solid var(--control-border, #b7c2cc);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   padding: 8px 10px;
   font: inherit;

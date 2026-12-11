@@ -254,7 +254,7 @@ test("English and French hold the same keys, every key is used, and the page has
  for(const id of words.STANDARD_REASONS)for(const lang of ["en","fr"])assert.ok(records.cleanReason(words.trRec(lang,"rec.reason."+id)),`${id} ${lang}`);
  assert.ok(en.includes("rec.reason.other"));
  assert.equal(words.trRec("fr","rec.range",{from:1,to:50,total:120}).includes("120"),true);
- assert.match(page,/import \{StatRecords\} from "..\/..\/..\/..\/components\/statistics\/StatRecords";/);
+ assert.match(page,/import \{StatRecords\} from "..\/..\/..\/..\/components\/statistics\/StatRecords";|const StatRecords=nextDynamic\(\(\)=>import\("\.\.\/\.\.\/\.\.\/\.\.\/components\/statistics\/StatRecords"\)\.then\(m=>m\.StatRecords\)\);/); // static or lazy import of the same export
  assert.match(screen,/^"use client";/);
  assert.match(screen,/<h1>\{t\("rec\.title"\)\}<\/h1>/);
  assert.equal(records.RECORDS_PAGE,"/workforce/statistics/patient-records");

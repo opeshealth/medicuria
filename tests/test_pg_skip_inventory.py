@@ -6,8 +6,12 @@
   not listed in its service inventory and still runs (and fails) in the lanes that run the service's tests.
 * lane files (m03-triage.txt, ops-*.txt) may only name classes that exist.
 * the service list and the inventories are derived by tools/generate_pg_required.py (--check / --write).
-* every workflow that switches on one of the PG flags named in test_every_pg_lane_calls_the_guard must call tools/assert_surefire_ran.py, and every
-  tools/pg_required/ file it names must exist.
+* every workflow that sets any *_PG_TEST switch must call tools/assert_surefire_ran.py, every self-skipping class
+  must be named by a tools/pg_required/ file that a workflow passes to that guard, and every switch the test
+  sources read must be set by a workflow. The switches, classes and lanes are all found by scanning
+  services/*/src and .github/workflows; nothing is listed by hand. What does not yet meet this is recorded,
+  entry by entry, in tools/pg_lane_known_debt.txt, which may only shrink (LANE_DEBT_CEILING).
+* every tools/pg_required/ file a workflow names must exist.
 """
 import importlib.util
 import re
@@ -105,13 +109,87 @@ def test_generator_parks_and_restores_a_known_failing_class():
         assert text == "# head\nAPgTest\nBPgTest\n" and reasons == ["not guarded: BPgTest"]
 
 
+# ---- lanes: derived from the workflows and the sources, never from a hand-written list of switches -------------
+SWITCH = re.compile(r"\b[A-Z][A-Z0-9_]*PG_TEST\b")
+GUARD = "tools/assert_surefire_ran.py"
+LANE_DEBT_FILE = ROOT / "tools/pg_lane_known_debt.txt"
+# The debt list may only shrink. Lower this number whenever entries are removed; never raise it.
+LANE_DEBT_CEILING = 25
+
+
+def read_workflows(root=ROOT):
+    folder = root / ".github/workflows"
+    return {f.name: f.read_text(encoding="utf-8") for f in sorted(folder.iterdir()) if f.suffix in (".yml", ".yaml")}
+
+
+def lane_debt(root=ROOT, req=REQ, parked=None, workflows=None):
+    """Everything that lets a PostgreSQL class skip without a CI lane failing, as `kind:name` strings.
+
+    workflow:<file>  sets a *_PG_TEST switch but never calls the skip guard
+    class:<Name>     self-skipping class (source scan) named by no tools/pg_required file that a workflow passes to the guard
+    switch:<NAME>    switch read by a service's test sources but set by no workflow, so its classes skip in every lane
+    """
+    workflows = read_workflows(root) if workflows is None else workflows
+    parked = set(KNOWN_FAILING if parked is None else parked)
+    debt = set()
+    set_switches, referenced = set(), set()
+    for name, text in workflows.items():
+        here = {m.group(1) for m in re.finditer(r"\b([A-Z][A-Z0-9_]*PG_TEST)\s*[:=]", text)}
+        set_switches |= here
+        if here and GUARD not in text:
+            debt.add(f"workflow:{name}")
+        if GUARD in text:
+            referenced |= set(re.findall(r"tools/pg_required/([A-Za-z0-9_.-]+\.txt)", text))
+    in_a_lane = set()
+    for ref in referenced:
+        if (req / ref).is_file():
+            in_a_lane |= set(asr.read_names(req / ref))
+    for service in gen.services(root, req):
+        for cls in scan(service, root) - parked - in_a_lane:
+            debt.add(f"class:{cls}")
+        src = root / "services" / service / "src"
+        for f in src.rglob("*.java") if src.is_dir() else ():
+            for switch in set(SWITCH.findall(f.read_text(encoding="utf-8", errors="ignore"))) - set_switches:
+                debt.add(f"switch:{switch}")
+    return debt
+
+
 def test_every_pg_lane_calls_the_guard():
-    for wf in (ROOT / ".github/workflows").glob("*.yml"):
-        t = wf.read_text(encoding="utf-8")
-        if re.search(r"MEDICURIA_(CC|OPS|M02|M16|NUTRITION|HR|PHARMACY|PRIVACY)_PG_TEST:\s*'1'", t):
-            assert "tools/assert_surefire_ran.py" in t, f"{wf.name} enables PG tests without the skip guard"
+    """No new unguarded lane, unlisted class or unset switch; the recorded debt is exact and may only shrink."""
+    recorded = asr.read_allow(LANE_DEBT_FILE)
+    actual = lane_debt()
+    new = sorted(actual - set(recorded))
+    assert new == [], f"PostgreSQL classes that can skip silently (fix the lane; do not add to {LANE_DEBT_FILE.name}): {new}"
+    stale = sorted(set(recorded) - actual)
+    assert stale == [], f"fixed, so delete from {LANE_DEBT_FILE.name} and lower LANE_DEBT_CEILING: {stale}"
+    assert len(recorded) <= LANE_DEBT_CEILING, f"{LANE_DEBT_FILE.name} grew to {len(recorded)} entries (ceiling {LANE_DEBT_CEILING})"
+    for wf, t in read_workflows().items():
         for ref in re.findall(r"tools/pg_required/([A-Za-z0-9_.-]+\.txt)", t):
-            assert (REQ / ref).is_file(), f"{wf.name} references missing {ref}"
+            assert (REQ / ref).is_file(), f"{wf} references missing {ref}"
+
+
+def test_lane_debt_finder_sees_each_kind_of_hole():
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        src = tmp / "services/x/src/it/java"
+        src.mkdir(parents=True)
+        for name, switch in (("APgIT", "MEDICURIA_X_PG_TEST"), ("BPgIT", "MEDICURIA_X_PG_TEST"), ("CPgIT", "MEDICURIA_NEW_PG_TEST")):
+            (src / f"{name}.java").write_text('class %s{void s(){assumeTrue("1".equals(System.getenv("%s")));}}' % (name, switch), encoding="utf-8")
+        req = tmp / "tools/pg_required"
+        req.mkdir(parents=True)
+        (req / "x.txt").write_text("APgIT\nBPgIT\nCPgIT\n", encoding="utf-8")
+        (req / "lane.txt").write_text("APgIT\n", encoding="utf-8")
+        guarded = "env:\n  MEDICURIA_X_PG_TEST: '1'\nrun: python3 tools/assert_surefire_ran.py r --required tools/pg_required/lane.txt\n"
+        unguarded = "env:\n  MEDICURIA_X_PG_TEST: ${{ matrix.pg }}\nrun: mvn verify\n"
+        assert lane_debt(tmp, req, parked=(), workflows={"a.yml": guarded, "b.yml": unguarded}) == {
+            "workflow:b.yml", "class:BPgIT", "class:CPgIT", "switch:MEDICURIA_NEW_PG_TEST"}
+        full = guarded.replace("lane.txt", "x.txt") + "  MEDICURIA_NEW_PG_TEST: '1'\n"
+        assert lane_debt(tmp, req, parked=(), workflows={"a.yml": full}) == set()
+        # naming the inventory without calling the guard does not count as a lane
+        assert "class:APgIT" in lane_debt(tmp, req, parked=(), workflows={"a.yml": "# see tools/pg_required/x.txt\n"})
+        # a parked class still runs and fails its lane; it is not a silent skip
+        assert "class:BPgIT" not in lane_debt(tmp, req, parked={"BPgIT"}, workflows={"a.yml": guarded})
 
 
 if __name__ == "__main__":

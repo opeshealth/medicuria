@@ -84,6 +84,7 @@ jobs:
           node --test \
             tests/a11y_queue_search_drawer_semantics.test.mjs \
             tests/backup_scripts.test.mjs \
+            tests/batch3_css_token_rules.test.mjs \
             tests/brand_marks.test.mjs \
             tests/button_consistency.test.mjs \
             tests/clean_public_page_routes.test.mjs \
@@ -188,6 +189,7 @@ jobs:
             test_production_chart_release_wiring.py test_sql_policy_audit.py \
             test_shell_sources.py \
             test_sql_new_migrations.py \
+            test_batch3_db_policy_overlays.py \
             test_triage_correlated_migration_gate.py \
             test_triage_encrypted_migration_gate.py \
             test_triage_jdbc_evidence_contract.py \
@@ -238,7 +240,8 @@ jobs:
             test_gapc_force_rls_check.py \
             test_gapc_identity_manifest.py \
             test_gapc_cm_reference_loads.py \
-            test_acceptance_validators.py ; do
+            test_acceptance_validators.py \
+            test_batch3_ci_validator_holes.py ; do
             echo "::group::$f"; python3 "tests/$f"; echo "::endgroup::"
           done
   browser:
