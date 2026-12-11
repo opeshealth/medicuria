@@ -13,7 +13,7 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | M02 | `waitlistcoordinator` | M02 waitlist coordinator | scheduling | m02:read, m02:read_patient, m02:waitlist, m02:waitlist_accept, m02:offer, m02:cancel, m02:no_show, m02:remind, m02:fulfil |
 | M02 | `schedulingsupervisor` | M02 scheduling supervisor | scheduling | m02:read, m02:slot_block, m02:override_request, m02:link |
 | M03 | `triagenurse` | triage nurse | existing | see init/secrets.sh |
-| M03 | `queuedisplay` | waiting-room display (called numbers and doors) | clinical | none (session only) |
+| M03 | `queuedisplay` | waiting-room display (called numbers and doors, no names) | clinical | consultation:display, facility:view (clinical roster grant in init/secrets.sh; no patient scope) |
 | M04 | `wardclerk` | ward clerk | existing | see init/secrets.sh |
 | M04 | `wardmanager` | ward manager | existing | see init/secrets.sh |
 | M04 | `admissionapprover` | admission approver | existing | see init/secrets.sh |
@@ -200,3 +200,11 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | M26 | `dietplanner` | M26 diet planner | existing | see init/secrets.sh |
 | M26 | `dietchecker` | M26 diet order checker | existing | see init/secrets.sh |
 | M26 | `kitchen` | M26 kitchen and delivery | existing | see init/secrets.sh |
+
+## Directed nursing tasks (M10, V496/V497, pilot roles)
+
+| Persona | Permission | What it allows |
+| --- | --- | --- |
+| `wardmanager` (head of department: ward manager, nurse in charge, matron) | `nursing_task:create`, `nursing_task:assign` | Create a task for a patient or the ward and assign or reassign it to a named nurse on the roster; follow its status (Tasks I assigned) |
+| `orgeditor` (hospital administrator) | `nursing_task:ward_assign` | Ward-level tasks only: create, assign, reassign and follow the ones it assigned. No patient task, task list or patient data |
+| `wardnurse` (existing) | `nursing_task:perform`, `nursing_handover:*` | Accept the assigned task, record done or not done with a reason; hand over in SBAR with open tasks and doses due; tasks move to the receiving nurse when she acknowledges |
