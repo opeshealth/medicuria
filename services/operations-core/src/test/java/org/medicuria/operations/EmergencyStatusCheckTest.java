@@ -21,4 +21,11 @@ class EmergencyStatusCheckTest {
   assertThrows(IllegalArgumentException.class,()->EmergencyStatus.check(c("ALERT","FIRE","Fire",-1),ME,Instant.EPOCH));
   assertThrows(IllegalArgumentException.class,()->EmergencyStatus.check(null,ME,Instant.EPOCH));
  }
+ @Test void replayIntentMustMatch(){
+  var a=new java.util.LinkedHashMap<>(EmergencyStatus.check(c("MASS_CASUALTY","FIRE","Market fire",12),ME,Instant.EPOCH));
+  var b=new java.util.LinkedHashMap<>(a);b.put("expectedCasualties",12L);
+  assertTrue(EmergencyStatus.sameIntent(a,b));
+  var n=EmergencyStatus.check(c("NORMAL",null,null,null),ME,Instant.EPOCH);
+  assertFalse(EmergencyStatus.sameIntent(a,n));
+ }
 }

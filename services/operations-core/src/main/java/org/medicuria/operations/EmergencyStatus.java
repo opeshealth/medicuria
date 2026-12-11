@@ -55,6 +55,17 @@ public final class EmergencyStatus {
   return v;
  }
 
+ /** Same level, kind, incident, location, casualties and declarer; numbers compared by value (JSON reads them back as Integer or Long). */
+ static boolean sameIntent(Map<String,Object> a,Map<String,Object> b){
+  if(!a.keySet().equals(b.keySet()))return false;
+  for(var e:a.entrySet()){
+   Object x=e.getValue(),y=b.get(e.getKey());
+   if(x instanceof Number n&&y instanceof Number m){if(n.longValue()!=m.longValue())return false;}
+   else if(!Objects.equals(x,y))return false;
+  }
+  return true;
+ }
+
  private record Stored(Map<String,Object> value,long version){}
  private Stored load(OperationWorkflow.Actor a){
   var rows=jdbc.queryForList("SELECT value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",
@@ -105,10 +116,17 @@ public final class EmergencyStatus {
    throw new WorkflowViolation("invalid_setting_value");
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,200))::text","facility-settings|"+a.cell()+"|"+a.facility()+"|"+MODULE);
-   var replay=jdbc.queryForList("SELECT version FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? AND module_id=? AND setting_key=?",
-    a.cell(),a.facility(),a.actor(),c.commandId(),MODULE,KEY);
+   var replay=jdbc.queryForList("SELECT version,value::text AS value,reason FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+    a.cell(),a.facility(),a.actor(),c.commandId());
    if(!replay.isEmpty()){
-    if(((Number)replay.getFirst().get("version")).longValue()!=c.expectedVersion()+1)throw new WorkflowViolation("idempotency_collision");
+    var r=replay.getFirst();
+    Map<String,Object> asked;
+    try{asked=check(c,a.actor(),Instant.EPOCH);}catch(IllegalArgumentException e){throw new WorkflowViolation("idempotency_collision");}
+    Map<String,Object> was;
+    try{@SuppressWarnings("unchecked") Map<String,Object> m=READER.readValue((String)r.get("value"),Map.class);was=new LinkedHashMap<>(m);}catch(RuntimeException e){throw new WorkflowViolation("idempotency_collision");}
+    asked.remove("changedAt");was.remove("changedAt");
+    if(((Number)r.get("version")).longValue()!=c.expectedVersion()+1||!reason.equals(r.get("reason"))||!sameIntent(asked,was))
+     throw new WorkflowViolation("idempotency_collision");
     return view(load(a),true);
    }
    var now=jdbc.queryForList("SELECT value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=? FOR UPDATE",
