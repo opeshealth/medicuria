@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-11T10:28:34+00:00",
-  "mainShaInspected": "330f82790ace5593f20b552dcd1fcbdbcbc68c76",
+  "generatedAtUtc": "2026-12-11T14:02:07+00:00",
+  "mainShaInspected": "8644d2075f2b9cee904e1b596dd8a375a740be01",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -233,6 +233,14 @@
       "branch": "claude/main-ci-fixes",
       "base": "main",
       "draft": true
+    },
+    {
+      "number": 611,
+      "title": "feat: missing scheduling and billing server routes",
+      "head": "2228a1e546041b52d12d18d7e79035123324ec2c",
+      "branch": "claude/missing-server-routes",
+      "base": "main",
+      "draft": false
     }
   ],
   "modules": [
