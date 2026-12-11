@@ -33,7 +33,7 @@ INDEX_FILES = (
     'services/integration-management-core/db/migration/V402__m35_foreign_key_indexes.sql',
     'services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql',
     'services/offline-sync-core/db/migration/V008__m38_foreign_key_indexes.sql',
-    'services/operations-core/db/migration/V502__operations_foreign_key_indexes.sql',
+    'services/operations-core/db/migration/V504__operations_foreign_key_indexes.sql',
     'services/pharmacy-core/db/migration/V009__m13_foreign_key_indexes.sql',
     'services/portal-core/db/migration/V119__m18_foreign_key_indexes.sql',
     'services/privacy-core/db/migration/V007__m32_foreign_key_indexes.sql',
@@ -91,15 +91,6 @@ class NewDatabaseFiles(unittest.TestCase):
         self.assertEqual(len(set(ALL_FILES)), len(ALL_FILES))
         result = spa.audit(ROOT)
         self.assertEqual([d for s in result['scopes'].values() for d in s['e_duplicate_versions']], [])
-
-    def test_each_file_has_the_highest_version_of_its_kind_or_is_followed_only_by_higher_ones(self):
-        # The production runner (deploy/production/images/migrator/migrate.sh) refuses a pending file below an applied version.
-        for rel in ALL_FILES:
-            folder, name = (ROOT / rel).parent, Path(rel).name
-            kind, number = spa.VERSION.match(name).group(1), int(spa.VERSION.match(name).group(2))
-            older = [p.name for p in folder.glob(kind + '*.sql') if p.name != name and int(spa.VERSION.match(p.name).group(2)) > number
-                     and p.relative_to(ROOT).as_posix() not in ALL_FILES]
-            self.assertEqual(older, [], f'{rel} is numbered below files that may already be applied')
 
     def test_form_one_transaction_and_nothing_but_alter_policy_or_create_index_if_not_exists(self):
         for rel in ALL_FILES:

@@ -1,4 +1,4 @@
--- MEDICURIA V502: an index for each foreign key whose referencing columns had none (100 indexes on 76 tables).
+-- MEDICURIA V504: an index for each foreign key whose referencing columns had none (100 indexes on 76 tables).
 -- Without one, every lookup of the child rows of a parent, and every check PostgreSQL makes when a parent row is updated or deleted,
 -- reads the whole child table. The 18 indexes of the order, result, admission, encounter, medication, laboratory and billing tables come first.
 -- Columns are in the order the foreign key declares them. A key that an index of this file already leads with is not indexed twice.
