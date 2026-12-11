@@ -1,0 +1,148 @@
+package org.medicuria.operations;
+
+import java.time.Instant;
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The hospital's emergency status (M29): normal, major-incident alert (standby) or mass casualty declared. Every member of the facility
+ * reads it, so every staff screen can show one banner and the emergency desk can switch to mass-casualty triage. Declaring, changing and
+ * standing down need m29:emergency_declare (hospital director, medical director or the person the hospital names as incident commander).
+ *
+ * Stored as one versioned facility setting (V200 facility_settings, module M29, key emergency_status) with the same permanent history,
+ * optimistic version, reason and command id as every other facility setting, so every declaration and stand-down stays on record with who
+ * and why. The status holds no patient data.
+ */
+@Service
+public final class EmergencyStatus {
+ static final String MODULE="M29",KEY="emergency_status";
+ public static final List<String> LEVELS=List.of("NORMAL","ALERT","MASS_CASUALTY");
+ public static final List<String> KINDS=List.of("ROAD_TRAFFIC","FIRE","BUILDING_COLLAPSE","VIOLENCE","OUTBREAK","CHEMICAL","FLOOD","OTHER");
+ private static final JsonMapper READER=JsonMapper.builder().build();
+
+ public record Change(String level,String kind,String incident,Integer expectedCasualties,String location,Long expectedVersion,String reason,UUID commandId){}
+
+ private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;
+ public EmergencyStatus(OperationsStore store,JdbcTemplate jdbc,JsonMapper json){this.store=store;this.jdbc=jdbc;this.json=json;}
+
+ private static String text(String s,int max,boolean required){
+  String v=s==null?"":s.strip();
+  if(required&&v.isEmpty())throw new IllegalArgumentException("text");
+  if(v.length()>max||v.chars().anyMatch(c->c<32||c==127||c=='<'||c=='>'))throw new IllegalArgumentException("text");
+  return v;
+ }
+
+ /** The stored value for a change, or IllegalArgumentException. Pure, so it is unit tested without a database. */
+ public static Map<String,Object> check(Change c,UUID actor,Instant at){
+  if(c==null||c.level()==null||!LEVELS.contains(c.level()))throw new IllegalArgumentException("level");
+  Map<String,Object> v=new LinkedHashMap<>();
+  v.put("level",c.level());
+  if(!"NORMAL".equals(c.level())){
+   if(c.kind()==null||!KINDS.contains(c.kind()))throw new IllegalArgumentException("kind");
+   v.put("kind",c.kind());
+   v.put("incident",text(c.incident(),120,true));
+   v.put("location",text(c.location(),120,false));
+   Integer n=c.expectedCasualties();
+   if(n!=null&&(n<0||n>5000))throw new IllegalArgumentException("casualties");
+   v.put("expectedCasualties",n);
+  }
+  v.put("changedAt",at.toString());
+  v.put("changedBy",actor.toString());
+  return v;
+ }
+
+ /** Same level, kind, incident, location, casualties and declarer; numbers compared by value (JSON reads them back as Integer or Long). */
+ static boolean sameIntent(Map<String,Object> a,Map<String,Object> b){
+  if(!a.keySet().equals(b.keySet()))return false;
+  for(var e:a.entrySet()){
+   Object x=e.getValue(),y=b.get(e.getKey());
+   if(x instanceof Number n&&y instanceof Number m){if(n.longValue()!=m.longValue())return false;}
+   else if(!Objects.equals(x,y))return false;
+  }
+  return true;
+ }
+
+ private record Stored(Map<String,Object> value,long version){}
+ private Stored load(OperationWorkflow.Actor a){
+  var rows=jdbc.queryForList("SELECT value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",
+   a.cell(),a.facility(),MODULE,KEY);
+  if(rows.isEmpty())return new Stored(Map.of("level","NORMAL"),0);
+  Map<String,Object> v;
+  try{
+   @SuppressWarnings("unchecked") Map<String,Object> m=READER.readValue((String)rows.getFirst().get("value"),Map.class);
+   v=m!=null&&LEVELS.contains(m.get("level"))?m:Map.of("level","NORMAL");
+  }catch(RuntimeException e){v=Map.of("level","NORMAL");}
+  return new Stored(v,((Number)rows.getFirst().get("version")).longValue());
+ }
+
+ private Map<String,Object> view(Stored s,boolean canDeclare){
+  Map<String,Object> m=new LinkedHashMap<>(s.value());
+  m.put("version",s.version());m.put("levels",LEVELS);m.put("kinds",KINDS);m.put("canDeclare",canDeclare);
+  return m;
+ }
+
+ /** Current status for any signed-in member of the facility. canDeclare is computed by the caller from the workforce grant, if any. */
+ public Map<String,Object> current(OperationWorkflow.Actor member,boolean canDeclare){
+  return view(store.scoped(member,()->load(member)),canDeclare);
+ }
+
+ /** The last 20 changes, newest first: level, incident, reason, who and when. Needs m29:emergency_declare or m29:read. */
+ public Map<String,Object> history(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("m29:emergency_declare"))a.require("m29:read");
+  return store.scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT version,value::text AS value,reason,actor_id::text AS actor,occurred_at FROM medicuria_operations.facility_setting_history "+
+    "WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=? ORDER BY version DESC LIMIT 20",a.cell(),a.facility(),MODULE,KEY);
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(var r:rows){
+    Map<String,Object> e=new LinkedHashMap<>();
+    try{@SuppressWarnings("unchecked") Map<String,Object> v=READER.readValue((String)r.get("value"),Map.class);e.putAll(v);}catch(RuntimeException ex){e.put("level","NORMAL");}
+    e.put("version",r.get("version"));e.put("reason",r.get("reason"));e.put("actorId",r.get("actor"));e.put("recordedAt",String.valueOf(r.get("occurred_at")));
+    out.add(e);
+   }
+   return Map.of("changes",out);
+  });
+ }
+
+ /** Declares, changes or stands down. Optimistic version, a reason of 5 to 300 characters and one command id per intent. */
+ public Map<String,Object> change(OperationWorkflow.Actor a,Change c){
+  a.require("m29:emergency_declare");
+  if(c==null||c.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  String reason=c.reason()==null?"":c.reason().strip();
+  if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))
+   throw new WorkflowViolation("invalid_setting_value");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,200))::text","facility-settings|"+a.cell()+"|"+a.facility()+"|"+MODULE);
+   var replay=jdbc.queryForList("SELECT version,value::text AS value,reason FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+    a.cell(),a.facility(),a.actor(),c.commandId());
+   if(!replay.isEmpty()){
+    var r=replay.getFirst();
+    Map<String,Object> asked;
+    try{asked=check(c,a.actor(),Instant.EPOCH);}catch(IllegalArgumentException e){throw new WorkflowViolation("idempotency_collision");}
+    Map<String,Object> was;
+    try{@SuppressWarnings("unchecked") Map<String,Object> m=READER.readValue((String)r.get("value"),Map.class);was=new LinkedHashMap<>(m);}catch(RuntimeException e){throw new WorkflowViolation("idempotency_collision");}
+    asked.remove("changedAt");was.remove("changedAt");
+    if(((Number)r.get("version")).longValue()!=c.expectedVersion()+1||!reason.equals(r.get("reason"))||!sameIntent(asked,was))
+     throw new WorkflowViolation("idempotency_collision");
+    return view(load(a),true);
+   }
+   var now=jdbc.queryForList("SELECT value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=? FOR UPDATE",
+    a.cell(),a.facility(),MODULE,KEY);
+   long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
+   if(version!=c.expectedVersion())throw new WorkflowViolation("stale_version");
+   Map<String,Object> value;
+   try{value=check(c,a.actor(),Instant.now());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_setting_value");}
+   String encoded=json.writeValueAsString(value);
+   if(now.isEmpty())jdbc.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,?::jsonb,?)",
+     a.cell(),a.facility(),MODULE,KEY,encoded,a.actor());
+   else jdbc.update("UPDATE medicuria_operations.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() "+
+     "WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",encoded,a.actor(),a.cell(),a.facility(),MODULE,KEY);
+   jdbc.update("INSERT INTO medicuria_operations.facility_setting_history(change_id,cell_id,facility_id,module_id,setting_key,version,previous_value,value,reason,actor_id,command_id) "+
+    "VALUES(?,?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),MODULE,KEY,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,reason,a.actor(),c.commandId());
+   return view(load(a),true);
+  });
+ }
+}

@@ -297,6 +297,7 @@
   "m28:stat_submit",
   "m28:stat_template_manage",
   "m29:create",
+  "m29:emergency_declare",
   "m29:evidence_issue",
   "m29:evidence_request",
   "m29:publish",

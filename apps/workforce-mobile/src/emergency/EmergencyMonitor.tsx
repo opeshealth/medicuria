@@ -25,6 +25,8 @@ export default function EmergencyMonitor() {
   const { language, haptic } = useA11y();
   const session = useSession();
   const [incident, setIncident] = useState<EmergencyIncident | null>(null);
+  // The shown incident, read by the poll without making it a dependency (a new object per poll must not restart polling).
+  const incidentRef = useRef<EmergencyIncident | null>(null);
   const ackedRef = useRef<string | null>(null);
   const speakingRef = useRef(false);
 
@@ -56,14 +58,15 @@ export default function EmergencyMonitor() {
 
   const load = useCallback(async () => {
     try {
-      const active = await getEmergencyStatus();
+      const active = await getEmergencyStatus(language === 'fr' ? 'fr' : 'en');
       // The declarer's own device does not alarm at itself (they know; they are on the incident board).
       const mine = !!active && active.declared_by != null && String(active.declared_by) === String(session.id);
       const inc = active && !mine && String(active.id) !== ackedRef.current ? active : null;
-      if (inc && !incident) { haptic('called'); alarm(inc); }
-      setIncident(inc);
+      const prev = incidentRef.current;
+      if (inc && !prev) { haptic('called'); alarm(inc); }
+      if (String(prev?.id ?? '') !== String(inc?.id ?? '')) { incidentRef.current = inc; setIncident(inc); }
     } catch { /* offline: keep whatever we know; next poll retries */ }
-  }, [alarm, haptic, incident, session.id]);
+  }, [alarm, haptic, language, session.id]);
 
   useEffect(() => {
     let id: ReturnType<typeof setInterval> | undefined;
@@ -81,7 +84,7 @@ export default function EmergencyMonitor() {
     ackedRef.current = String(incident.id);
     stopAlarm();
     await writeKey(ACK_KEY, String(incident.id)).catch(() => undefined);
-    setIncident(null);
+    incidentRef.current = null; setIncident(null);
   }
 
   return (
