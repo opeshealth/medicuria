@@ -59,7 +59,7 @@ public class Platform {
   @Bean SecurityFilterChain nutritionChain(HttpSecurity http)throws Exception{
    http.csrf(AbstractHttpConfigurer::disable)
     .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-    .authorizeHttpRequests(a->a.requestMatchers("/actuator/health/**").permitAll().anyRequest().authenticated())
+    .authorizeHttpRequests(a->a.anyRequest().authenticated())
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }

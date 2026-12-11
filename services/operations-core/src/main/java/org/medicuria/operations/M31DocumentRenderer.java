@@ -77,7 +77,7 @@ final class M31DocumentRenderer {
   boolean fr=language.equals("fr");
   Object columns=definition.get("layout")==null?null:map(definition.get("layout")).get("columns");
   var h=new StringBuilder("<article lang=\"").append(language).append("\" data-document=\"").append(document)
-   .append("\" data-columns=\"").append(columns==null?1:columns).append("\"><h1>").append(esc(title)).append("</h1><p>")
+   .append("\" data-columns=\"").append(esc(columns==null?1:columns)).append("\"><h1>").append(esc(title)).append("</h1><p>")
    .append(esc(templateTitle)).append(fr?" – version du modèle ":" – template version ").append(esc(schemaVersion)).append("</p>");
   for(var section:list(definition.get("sections"))){
    h.append("<section><h2>").append(esc(label(section.get("title"),language))).append("</h2><dl>");
