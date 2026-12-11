@@ -11,13 +11,14 @@ import { acuityWord } from '../../src/staff/AcuityBadge';
 import { useT } from '../../src/i18n/g8';
 import { useSession } from '../../src/shell';
 import { getVisit, type ConsultVisit } from '../../src/g8/api';
+import { useConsultText } from '../../src/consult/text';
 import { AcuityChip, ActionButton, ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole } from '../../src/g8/console';
 import {
   FigurePanelDark, FigureVitalsLight, PatientHeaderDark, PatientHeaderLight, PreConsultDark, PreConsultLight,
 } from '../../src/g8/patientView';
 import type { DoctorQueueResponse, QueueEntry } from '../../src/staff/types';
 
-type Focus = 'lab' | 'rx' | undefined;
+type Focus = 'lab' | 'img' | 'rx' | undefined;
 
 export default function DoctorQueue() {
   const { width } = useWindowDimensions();
@@ -27,6 +28,7 @@ export default function DoctorQueue() {
   const t8 = useT();
   const t = t8.dq;
   const d = t8.dr;
+  const ct = useConsultText();
   const session = useSession();
   const { onTouchStart } = usePresenceHeartbeat(true);
   const [data, setData] = useState<DoctorQueueResponse | null>(null);
@@ -172,6 +174,7 @@ export default function DoctorQueue() {
                 <PreConsultLight visit={visit} t={t8} />
                 <View style={styles.actions}>
                   <ActionButton label={d.orderLab} d={ICON.lab} disabled={busy} a11yLabel={`${d.orderLab}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'lab')} />
+                  <ActionButton label={ct.orderImaging} d={ICON.lab} disabled={busy} a11yLabel={`${ct.orderImaging}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'img')} />
                   <ActionButton label={d.prescribe} d={ICON.pill} disabled={busy} a11yLabel={`${d.prescribe}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'rx')} />
                   {visit.patient?.id != null ? (
                     <ActionButton label={d.openChart} d={ICON.note} a11yLabel={`${d.openChart}, ${visit.patient.full_name ?? ''}`}
@@ -213,6 +216,7 @@ export default function DoctorQueue() {
         </ScrollView>
         <View style={styles.phoneActions}>
           <ActionButton kind="dark" label={d.orderLab} disabled={busy} style={styles.third} a11yLabel={`${d.orderLab}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'lab')} />
+          <ActionButton kind="dark" label={ct.orderImaging} disabled={busy} style={styles.third} a11yLabel={`${ct.orderImaging}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'img')} />
           <ActionButton kind="dark" label={d.prescribe} disabled={busy} style={styles.third} a11yLabel={`${d.prescribe}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'rx')} />
           <ActionButton kind="primary" label={d.startConsult} disabled={busy} style={styles.third} a11yLabel={`${t.startFor} ${entry.ticket}`} onPress={() => start(entry)} />
         </View>

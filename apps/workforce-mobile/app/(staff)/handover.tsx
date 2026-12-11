@@ -3,79 +3,68 @@ import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { AppText, Badge, Button, Card, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Choices, Field } from '../../src/g5/ui';
-import { newIdempotencyKey } from '../../src/g5/api';
-import { acknowledgeHandover, addHandover, getHandovers, type Handover } from '../../src/ward/api';
-import { useWardT } from '../../src/ward/i18n';
+import { Choices } from '../../src/g5/ui';
+import { idempotencyKey } from '../../src/medicuria/gateway';
+import { acknowledgeHandover, getHandovers, NURSING_REASONS, rejectHandover, type Handover } from '../../src/ward/api';
+import { useWardT, wardError } from '../../src/ward/i18n';
 
-type Priority = Handover['priority'];
-
-/** Shift handover for nurses: read and acknowledge notes (patient-linked or general), leave a note. */
+/**
+ * Handovers addressed to me (GET clinical/nursing/my-handovers): read the SBAR, accept or reject with a reason.
+ * A new handover is written per patient from the ward patient screen (SBAR to a named receiving nurse).
+ */
 export default function HandoverScreen() {
   const t = useWardT();
-  const { palette, haptic, speak } = useA11y();
-  const [unread, setUnread] = useState(true);
+  const { palette, haptic, speak, language } = useA11y();
   const [notes, setNotes] = useState<Handover[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [body, setBody] = useState('');
-  const [priority, setPriority] = useState<Priority[]>(['normal']);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
-  const key = useRef(newIdempotencyKey());
+  const keys = useRef<Record<string, string>>({});
+  const keyFor = (k: string) => (keys.current[k] ??= idempotencyKey());
 
   const load = useCallback(async () => {
-    try { setNotes(await getHandovers(unread)); setError(null); } catch { setError(t.loadError); }
-  }, [unread, t.loadError]);
-// eslint-disable-next-line react-hooks/set-state-in-effect
+    try { setNotes(await getHandovers()); setError(null); } catch (e) { setError(wardError(t, e)); }
+  }, [t]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
-  const say = (text: string) => { AccessibilityInfo.announceForAccessibility(text); speak(text); };
-
-  async function ack(n: Handover) {
-    try { await acknowledgeHandover(n.id); haptic('tap'); say(t.acknowledged); load(); } catch (e) { say(e instanceof Error ? e.message : t.loadError); }
-  }
-
-  async function send() {
-    if (!body.trim()) return;
+  const say = (text: string) => { setMsg(text); AccessibilityInfo.announceForAccessibility(text); speak(text); };
+  async function act(k: string, fn: (key: string) => Promise<void>, done: string) {
     setBusy(true);
-    try {
-      await addHandover({ body: body.trim(), priority: priority[0] ?? 'normal' }, key.current);
-      key.current = newIdempotencyKey();
-      setBody('');
-      haptic('tap');
-      load();
-    } catch (e) { say(e instanceof Error ? e.message : t.loadError); } finally { setBusy(false); }
+    try { await fn(keyFor(k)); delete keys.current[k]; haptic('tap'); say(done); load(); } catch (e) { say(wardError(t, e)); } finally { setBusy(false); }
   }
 
   return (
     <Screen scroll={false}>
       <ScrollView contentContainerStyle={{ gap: space(3), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
         <AppText variant="title" accessibilityRole="header">{t.handover}</AppText>
-        <View style={{ flexDirection: 'row', gap: space(2) }}>
-          <Button label={t.unreadOnly} variant={unread ? 'primary' : 'secondary'} accessibilityState={{ selected: unread }} onPress={() => setUnread(true)} />
-          <Button label={t.all} variant={unread ? 'secondary' : 'primary'} accessibilityState={{ selected: !unread }} onPress={() => setUnread(false)} />
-        </View>
+        {msg ? <AppText accessibilityLiveRegion="polite" weight="semibold">{msg}</AppText> : null}
         {error ? <><AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText><Button label={t.retry} onPress={load} /></> : null}
         {!notes && !error ? <AppText>{t.loading}</AppText> : null}
         {notes?.length === 0 ? <AppText>{t.handoverEmpty}</AppText> : null}
-        {notes?.map((n) => (
-          <Card key={n.id}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-              <Badge tone={n.priority === 'urgent' ? 'danger' : n.priority === 'high' ? 'warning' : 'neutral'} label={t.priorities[n.priority]} />
-              {n.acknowledged_by_me ? <Badge tone="success" label={t.acknowledged} /> : null}
-            </View>
-            {n.patient ? <AppText weight="bold">{n.patient.full_name}</AppText> : null}
-            <AppText>{n.body}</AppText>
-            <AppText variant="secondary">{n.author} · {n.created_at ? new Date(n.created_at).toLocaleString() : ''}</AppText>
-            {!n.acknowledged_by_me ? <Button label={t.acknowledge} onPress={() => ack(n)} /> : null}
-          </Card>
-        ))}
-        <Card>
-          <AppText variant="headline" accessibilityRole="header">{t.newNote}</AppText>
-          <Field label={t.newNote} value={body} onChange={setBody} multiline />
-          <Choices<Priority> label={t.priority} value={priority} onChange={setPriority}
-            options={(['normal', 'high', 'urgent'] as Priority[]).map((p) => ({ value: p, label: t.priorities[p] }))} />
-          <Button label={t.send} onPress={send} loading={busy} disabled={busy || !body.trim()} />
-        </Card>
+        {notes?.map((n) => {
+          const open = n.status !== 'ACKNOWLEDGED' && n.status !== 'REJECTED' && n.status !== 'WITHDRAWN';
+          return (
+            <Card key={n.id}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+                <Badge tone={open ? 'warning' : 'success'} label={n.status} />
+                <AppText variant="secondary">{n.submittedAt ? new Date(n.submittedAt).toLocaleString() : ''}</AppText>
+              </View>
+              <AppText><AppText weight="bold">{t.situation}: </AppText>{n.situation}</AppText>
+              <AppText><AppText weight="bold">{t.background}: </AppText>{n.background}</AppText>
+              <AppText><AppText weight="bold">{t.assessment}: </AppText>{n.assessment}</AppText>
+              <AppText><AppText weight="bold">{t.recommendation}: </AppText>{n.recommendation}</AppText>
+              {open ? <>
+                <Button label={t.acknowledge} onPress={() => act(`ack-${n.id}`, (k) => acknowledgeHandover(n.id, k), t.acknowledged)} disabled={busy} />
+                <Choices<string> label={t.reason} value={reasons[n.id] ?? []} onChange={(v) => setReasons({ ...reasons, [n.id]: v })}
+                  options={NURSING_REASONS.handover.map((r) => ({ value: r.code, label: language === 'fr' ? r.fr : r.en }))} />
+                <Button label={t.reject} variant="secondary" disabled={busy || !reasons[n.id]?.[0]}
+                  onPress={() => act(`rej-${n.id}`, (k) => rejectHandover(n.id, reasons[n.id][0], k), t.rejected)} />
+              </> : null}
+            </Card>
+          );
+        })}
       </ScrollView>
     </Screen>
   );

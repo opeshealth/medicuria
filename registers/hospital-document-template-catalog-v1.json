@@ -4032,24 +4032,24 @@
       "code": "DOC-M11-01",
       "module": "M11",
       "title": "Laboratory test request",
-      "titleFr": "Laboratory test request",
+      "titleFr": "Demande d'examens de laboratoire",
       "en": "Laboratory test request",
-      "fr": "Laboratory test request",
+      "fr": "Demande d'examens de laboratoire",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
       "groupKeys": [
         "document",
         "patient",
-        "labOrder",
-        "labResults",
+        "encounter",
+        "labRequest",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
-        "labOrder",
-        "labResults",
+        "encounter",
+        "labRequest",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -4687,9 +4687,9 @@
       "code": "DOC-M12-01",
       "module": "M12",
       "title": "Diagnostic imaging request",
-      "titleFr": "Diagnostic imaging request",
+      "titleFr": "Demande d'imagerie diagnostique",
       "en": "Diagnostic imaging request",
-      "fr": "Diagnostic imaging request",
+      "fr": "Demande d'imagerie diagnostique",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
@@ -4697,14 +4697,14 @@
         "document",
         "patient",
         "encounter",
-        "imagingReport",
+        "imagingRequest",
         "signature"
       ],
       "fieldGroups": [
         "document",
         "patient",
         "encounter",
-        "imagingReport",
+        "imagingRequest",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -21113,29 +21113,35 @@
     {
       "id": "DOC-M11-01",
       "code": "DOC-M11-01",
-      "module": "M05",
+      "module": "M11",
       "title": "Laboratory test request",
-      "titleFr": "Laboratory test request",
+      "titleFr": "Demande d'examens de laboratoire",
       "en": "Laboratory test request",
-      "fr": "Laboratory test request",
+      "fr": "Demande d'examens de laboratoire",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
       "groupKeys": [
-        "header",
-        "patient"
+        "document",
+        "patient",
+        "encounter",
+        "labRequest",
+        "signature"
       ],
       "fieldGroups": [
-        "header",
-        "patient"
+        "document",
+        "patient",
+        "encounter",
+        "labRequest",
+        "signature"
       ],
       "audience": "Clinical staff",
-      "department": "Clinical",
-      "departmentFr": "Clinique",
+      "department": "Laboratory",
+      "departmentFr": "Laboratoire",
       "kind": "clinical",
       "category": "CLI",
       "context": "patient",
-      "canonical": true,
+      "canonical": false,
       "status": "prototype",
       "release": {
         "mode": "SAMPLE_ONLY",
@@ -21143,8 +21149,8 @@
         "legal": "NOT_AUTHORIZED",
         "signatures": "NOT_LEGALLY_VALID",
         "retention": "POLICY_PENDING",
-        "authorization": "PENDING",
-        "dataSource": "NONE"
+        "authorization": "SERVER_REQUIRED",
+        "dataSource": "NO_LIVE_DATA"
       },
       "language": {
         "primary": "en",
@@ -21153,7 +21159,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Laboratory test request"
+      "summary": "Laboratory test request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-04",
@@ -21608,29 +21622,35 @@
     {
       "id": "DOC-M12-01",
       "code": "DOC-M12-01",
-      "module": "M05",
+      "module": "M12",
       "title": "Diagnostic imaging request",
-      "titleFr": "Diagnostic imaging request",
+      "titleFr": "Demande d'imagerie diagnostique",
       "en": "Diagnostic imaging request",
-      "fr": "Diagnostic imaging request",
+      "fr": "Demande d'imagerie diagnostique",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
       "groupKeys": [
-        "header",
-        "patient"
+        "document",
+        "patient",
+        "encounter",
+        "imagingRequest",
+        "signature"
       ],
       "fieldGroups": [
-        "header",
-        "patient"
+        "document",
+        "patient",
+        "encounter",
+        "imagingRequest",
+        "signature"
       ],
       "audience": "Clinical staff",
-      "department": "Clinical",
-      "departmentFr": "Clinique",
+      "department": "Medical Imaging",
+      "departmentFr": "Imagerie médicale",
       "kind": "clinical",
       "category": "CLI",
       "context": "patient",
-      "canonical": true,
+      "canonical": false,
       "status": "prototype",
       "release": {
         "mode": "SAMPLE_ONLY",
@@ -21638,8 +21658,8 @@
         "legal": "NOT_AUTHORIZED",
         "signatures": "NOT_LEGALLY_VALID",
         "retention": "POLICY_PENDING",
-        "authorization": "PENDING",
-        "dataSource": "NONE"
+        "authorization": "SERVER_REQUIRED",
+        "dataSource": "NO_LIVE_DATA"
       },
       "language": {
         "primary": "en",
@@ -21648,7 +21668,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Diagnostic imaging request"
+      "summary": "Diagnostic imaging request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M12-03",
@@ -34942,29 +34970,35 @@
     {
       "id": "DOC-M11-01",
       "code": "DOC-M11-01",
-      "module": "M05",
+      "module": "M11",
       "title": "Laboratory test request",
-      "titleFr": "Laboratory test request",
+      "titleFr": "Demande d'examens de laboratoire",
       "en": "Laboratory test request",
-      "fr": "Laboratory test request",
+      "fr": "Demande d'examens de laboratoire",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
       "groupKeys": [
-        "header",
-        "patient"
+        "document",
+        "patient",
+        "encounter",
+        "labRequest",
+        "signature"
       ],
       "fieldGroups": [
-        "header",
-        "patient"
+        "document",
+        "patient",
+        "encounter",
+        "labRequest",
+        "signature"
       ],
       "audience": "Clinical staff",
-      "department": "Clinical",
-      "departmentFr": "Clinique",
+      "department": "Laboratory",
+      "departmentFr": "Laboratoire",
       "kind": "clinical",
       "category": "CLI",
       "context": "patient",
-      "canonical": true,
+      "canonical": false,
       "status": "prototype",
       "release": {
         "mode": "SAMPLE_ONLY",
@@ -34972,8 +35006,8 @@
         "legal": "NOT_AUTHORIZED",
         "signatures": "NOT_LEGALLY_VALID",
         "retention": "POLICY_PENDING",
-        "authorization": "PENDING",
-        "dataSource": "NONE"
+        "authorization": "SERVER_REQUIRED",
+        "dataSource": "NO_LIVE_DATA"
       },
       "language": {
         "primary": "en",
@@ -34982,7 +35016,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Laboratory test request"
+      "summary": "Laboratory test request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M11-04",
@@ -35437,29 +35479,35 @@
     {
       "id": "DOC-M12-01",
       "code": "DOC-M12-01",
-      "module": "M05",
+      "module": "M12",
       "title": "Diagnostic imaging request",
-      "titleFr": "Diagnostic imaging request",
+      "titleFr": "Demande d'imagerie diagnostique",
       "en": "Diagnostic imaging request",
-      "fr": "Diagnostic imaging request",
+      "fr": "Demande d'imagerie diagnostique",
       "media": "a4",
       "mediaPolicy": "A4 portrait blank specimen",
       "canonicalPrintCode": null,
       "groupKeys": [
-        "header",
-        "patient"
+        "document",
+        "patient",
+        "encounter",
+        "imagingRequest",
+        "signature"
       ],
       "fieldGroups": [
-        "header",
-        "patient"
+        "document",
+        "patient",
+        "encounter",
+        "imagingRequest",
+        "signature"
       ],
       "audience": "Clinical staff",
-      "department": "Clinical",
-      "departmentFr": "Clinique",
+      "department": "Medical Imaging",
+      "departmentFr": "Imagerie médicale",
       "kind": "clinical",
       "category": "CLI",
       "context": "patient",
-      "canonical": true,
+      "canonical": false,
       "status": "prototype",
       "release": {
         "mode": "SAMPLE_ONLY",
@@ -35467,8 +35515,8 @@
         "legal": "NOT_AUTHORIZED",
         "signatures": "NOT_LEGALLY_VALID",
         "retention": "POLICY_PENDING",
-        "authorization": "PENDING",
-        "dataSource": "NONE"
+        "authorization": "SERVER_REQUIRED",
+        "dataSource": "NO_LIVE_DATA"
       },
       "language": {
         "primary": "en",
@@ -35477,7 +35525,15 @@
       },
       "sections": [],
       "pages": 1,
-      "summary": "Diagnostic imaging request"
+      "summary": "Diagnostic imaging request",
+      "integrity": {
+        "requiresVersion": true,
+        "requiresIssuer": true,
+        "requiresTimestamp": true,
+        "requiresSignerWhenApplicable": true,
+        "requiresAudit": true,
+        "allowBlankPreview": true
+      }
     },
     {
       "id": "DOC-M12-03",

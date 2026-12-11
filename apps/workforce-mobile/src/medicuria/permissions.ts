@@ -19,6 +19,12 @@ export const P = {
   bedRead: 'bed:read', // clinical-core facility/BedOccupancyJdbc, WardBoardJdbc
   triageQueue: 'triage:queue', // clinical-core triage worklist
   triageRead: 'triage:read',
+  triageIntake: 'triage:intake', // ConsultationArrivalHttpHandler register/identify
+  triageAssess: 'triage:assess', // TriageAuthenticatedCommandGateway FIRST_LOOK, ASSESSMENT_BEGIN, OBSERVATION_RECORD
+  triageSign: 'triage:sign', // ASSESSMENT_ATTEST
+  triageHandover: 'triage:handover', // HANDOVER_REQUEST
+  emergencyIntake: 'triage:emergency-intake', // EmergencyIntakeHttpHandler
+  patientSearch: 'patient:search', // PatientAttributeService.SEARCH (POST /clinical/patients/search)
   labRead: 'lab:read', // clinical-core laboratory/LabOrderService
   labSpecimen: 'lab:specimen',
   labResultEnter: 'lab:result_enter',
@@ -33,6 +39,18 @@ export const P = {
   claimsRead: 'm20:read', // insurance claims (M20)
   gateRecord: 'm24:gate_record', // hr-core M24 gate
   visitorRead: 'm24:visitor_read', // hr-core M24 visitors
+  medicationRead: 'medication:read', // clinical-core doseadministration (M09): MAR, worklist, pick lists
+  medicationCheck: 'medication:check', // M09 bedside dose check
+  medicationAdminister: 'medication:administer', // M09 record given
+  medicationOutcome: 'medication:dose:outcome', // M09 held / refused / omitted
+  medicationWitness: 'medication:witness', // M09 independent double-check (witness inbox)
+  allergyRead: 'allergy:read', // clinical-core allergy (M07)
+  nursingTaskRead: 'nursing_task:read', // clinical-core nursing (M10)
+  nursingTaskPerform: 'nursing_task:perform',
+  nursingPlanRead: 'nursing_plan:read',
+  handoverRead: 'nursing_handover:read',
+  handoverSubmit: 'nursing_handover:submit',
+  handoverAcknowledge: 'nursing_handover:acknowledge',
 } as const;
 
 const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead];
@@ -43,8 +61,11 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
   doctor: DOCTOR,
   pediatrician: DOCTOR,
   obstetrician: DOCTOR,
-  nurse: [P.triageQueue, P.triageRead],
-  ward_nurse: [P.bedRead, P.triageRead],
+  nurse: [P.triageQueue, P.triageRead, P.triageIntake, P.triageAssess, P.triageSign, P.triageHandover, P.emergencyIntake, P.patientSearch],
+  ward_nurse: [
+    P.bedRead, P.triageRead, P.medicationRead, P.medicationCheck, P.medicationAdminister, P.medicationOutcome, P.medicationWitness, P.allergyRead,
+    P.nursingTaskRead, P.nursingTaskPerform, P.nursingPlanRead, P.handoverRead, P.handoverSubmit, P.handoverAcknowledge,
+  ],
   lab: LAB,
   radiologist: [P.imagingRead],
   sonographer: [P.imagingRead],

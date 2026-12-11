@@ -22,6 +22,28 @@ export const FEATURE_READY = {
   dutyToggle: false,
   /** nurse-rooms overview card. */
   roomOverview: false,
+  /** g8 getNote / saveNote: consultation note draft on the encounter (clinical-core longitudinal commands). */
+  consultNote: true,
+  /** g8 searchIcd + diagnosis recording (content terminology concepts, clinical-core encounter diagnoses). */
+  consultDiagnosis: true,
+  /** g8 getWards + complete: admit request or discharge, then the queue entry is completed. */
+  consultDisposition: true,
+  /** g8 getChart: read-only visit history with diagnoses. */
+  patientChart: true,
+  /** g8 reviewIntake: correcting the patient's intake answers. No Medicuria server path; no screen offers it while false. */
+  intakeReview: false,
+  /** g5 triage nurse: arrivals list, walk-in arrival + identify, patient search, emergency intake, assessment (first look, begin, observations, sign), handover request. */
+  triageArrivals: true,
+  walkInArrival: true,
+  emergencyIntake: true,
+  triageAssessment: true,
+  triageHandover: true,
+  /** ward/api observation entry (M06 encounter observation commands; NEWS2 shown as a client preview). */
+  wardObservations: true,
+  /** ward/api MAR actions: bedside check, witness, administration, not-given outcomes (M09). */
+  wardMar: true,
+  /** ward/api per-patient SBAR handover to a named receiving nurse (M10). */
+  wardHandoverSubmit: true,
 } as const;
 
 export type Feature = keyof typeof FEATURE_READY;
