@@ -66,7 +66,7 @@ export default function Maintenance() {
   const set = (k: string, v: string) => setForm((f) => ({ ...(f ?? {}), [k]: v }));
 
   const load = useCallback(async () => {
-    try { setItems(await listItems('M23', 200)); setError(null); } catch (e) { setError(errorText(t.lang, e)); }
+    try { setItems(await listItems('M23', 100)); setError(null); } catch (e) { setError(errorText(t.lang, e)); }
     settingCodes('M23', 'facility_categories').then(setCats, () => setCats([]));
   }, [t.lang]);
   useEffect(() => {

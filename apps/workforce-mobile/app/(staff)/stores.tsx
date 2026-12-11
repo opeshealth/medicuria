@@ -110,8 +110,8 @@ export default function Stores() {
   const load = useCallback(async () => {
     try {
       const [a, b, c] = await Promise.all([
-        can.read ? listItems('M22', 200) : Promise.resolve([] as OpsItem[]),
-        can.procRead || can.receive || can.procApprove ? listItems('M21', 200) : Promise.resolve([] as OpsItem[]),
+        can.read ? listItems('M22', 100) : Promise.resolve([] as OpsItem[]),
+        can.procRead || can.receive || can.procApprove ? listItems('M21', 100) : Promise.resolve([] as OpsItem[]),
         can.read && (can.count || can.adjust) ? openCounts() : Promise.resolve([] as OpenCount[]),
       ]);
       setM22(a); setM21(b); setCounts(c); setError(null);

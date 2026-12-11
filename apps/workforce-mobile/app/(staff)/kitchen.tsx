@@ -8,6 +8,7 @@ import { P, useCan } from '../../src/medicuria/permissions';
 import { deliverTray, getTrays, getWorklist, IDENTITY_METHODS, type Tray, type WorkRow } from '../../src/nutrition/api';
 import { nutError, useNutT, word } from '../../src/nutrition/i18n';
 import { ScanField } from '../../src/transfusion/ScanField';
+import { readWristband } from '../../src/transfusion/api';
 
 /**
  * Meal trays on the way (GET nutrition/trays?status=IN_TRANSIT) per ward, with diet and allergy flags from GET nutrition/worklist.
@@ -47,10 +48,11 @@ export default function Kitchen() {
   const choose = (id: string) => { setOpen(open === id ? null : id); setScan(''); setMsg(null); key.current = idempotencyKey(); };
   const deliver = async (tray: Tray) => {
     if (busy) return;
-    if (!scan.trim()) { setMsg({ ok: false, text: t.scanRequired }); return; }
+    const band = readWristband(scan);
+    if (band.kind !== 'patient') { setMsg({ ok: false, text: t.scanRequired }); return; }
     setBusy(true); setMsg(null);
     try {
-      await deliverTray(tray, scan.trim(), method, key.current);
+      await deliverTray(tray, band.patientId, method, key.current);
       setMsg({ ok: true, text: t.delivered }); setOpen(null); setScan('');
     } catch (e) { setMsg({ ok: false, text: nutError(t, e) }); }
     key.current = idempotencyKey();

@@ -69,7 +69,7 @@ export default function Transport() {
 
   const load = useCallback(async () => {
     try {
-      const items = await listItems('M25', 200);
+      const items = await listItems('M25', 100);
       setTrips(items.filter((x) => x.recordType === 'TRIP')); setError(null);
     } catch (e) { setError(errorText(t.lang, e)); }
     board().then((b) => setBoardRows(new Map(b.trips.map((r) => [r.trip_id, r]))), () => setBoardRows(new Map()));
