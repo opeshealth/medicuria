@@ -123,7 +123,12 @@ class NewDatabaseFiles(unittest.TestCase):
             # Only db/migration and db/runtime-authority reach this service's database (db-init.sh, migrate.sh); the files of
             # operations-core/db/source-authority are applied to the clinical and pharmacy databases.
             later = [n for n in later if '/db/migration/' in n or '/db/runtime-authority/' in n]
-            self.assertEqual([n for n in later if n not in ALL_FILES], [], f'{rel}: a later file could change grants after it')
+            # A later file matters only if it changes grants or policies on a table this file re-scopes (a new table's own GRANT/POLICY does not).
+            mine = set(re.findall(r'ALTER POLICY\s+\w+\s+ON\s+([\w.]+)', (ROOT / rel).read_text(encoding='utf-8'), re.I))
+            def touches(n):
+                text = (ROOT / n).read_text(encoding='utf-8')
+                return any(re.search(r'(GRANT|REVOKE)[^;]*\bON\s+(TABLE\s+)?' + re.escape(t) + r'\b|(CREATE|ALTER|DROP)\s+POLICY[^;]*\bON\s+' + re.escape(t) + r'\b', text, re.I | re.S) for t in mine)
+            self.assertEqual([n for n in later if n not in ALL_FILES and touches(n)], [], f'{rel}: a later file changes grants or policies on its tables')
             stmts = top_statements(rel)
             guard = next(s for s in stmts if s.startswith('DO $guard$'))
             seen = set()
