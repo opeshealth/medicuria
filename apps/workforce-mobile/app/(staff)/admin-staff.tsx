@@ -4,7 +4,7 @@
  * Medicuria identity/HR approval flows and are not offered here.
  */
 import React, { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { AppText } from '../../src/components';
 import { space } from '../../src/theme';
 import { KButton, KField, KMessage, KScreen, useKit } from '../../src/g7/kit';
@@ -18,12 +18,14 @@ const S = {
     total: (n: number) => `${n} staff`, back: 'Back to list', open: 'Opens the staff record',
     staffId: 'Staff ID', status: 'Status', dept: 'Department', position: 'Position', hired: 'Hired', changes: 'Changes', history: 'History',
     issue: 'Issue badge', revoke: 'Revoke badge', issued: 'Badge issued.', revoked: 'Badge revoked.', readOnly: 'Read only: badge changes need HR staff management.',
+    confirmTitle: 'Revoke badge?', confirmBody: (n: string) => `${n}'s badge will stop opening doors and gates.`, cancel: 'Cancel',
   },
   fr: {
     eyebrow: 'RH', title: 'Dossiers du personnel', search: 'Rechercher par nom ou ID', go: 'Rechercher', loading: 'Chargement…', empty: 'Aucun membre trouvé.',
     total: (n: number) => `${n} membres`, back: 'Retour à la liste', open: 'Ouvre le dossier',
     staffId: 'ID du personnel', status: 'Statut', dept: 'Service', position: 'Poste', hired: 'Embauche', changes: 'Changements', history: 'Historique',
     issue: 'Émettre le badge', revoke: 'Révoquer le badge', issued: 'Badge émis.', revoked: 'Badge révoqué.', readOnly: 'Lecture seule : les badges relèvent de la gestion RH.',
+    confirmTitle: 'Révoquer le badge ?', confirmBody: (n: string) => `Le badge de ${n} n’ouvrira plus les portes ni les accès.`, cancel: 'Annuler',
   },
 };
 
@@ -50,18 +52,23 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
     } finally { setBusy(false); }
   }
 
+  const confirmRevoke = (who: string) => Alert.alert(s.confirmTitle, s.confirmBody(who), [
+    { text: s.cancel, style: 'cancel' },
+    { text: s.revoke, style: 'destructive', onPress: () => void badge('revoke') },
+  ]);
+
   return (
     <View style={{ gap: space(3) }}>
       <KButton k={k} kind="ghost" label={s.back} onPress={onBack} height={48} />
-      <LoadView k={k} state={state} loading={s.loading}>
+      <LoadView k={k} state={state} loading={s.loading} onRetry={reload}>
         {(d) => (
           <View style={{ gap: space(2) }}>
             <AppText variant="headline" weight="bold" color={k.text}>{nameOf(d)}</AppText>
             <Row k={k} title={`${s.staffId}: ${d.staffId ?? d.staffNumber ?? '—'}`} lines={[`${s.status}: ${d.status}`, `${s.dept}: ${d.departmentCode ?? '—'}`, `${s.position}: ${d.positionTitle ?? '—'}`, `${s.hired}: ${d.hireDate ?? '—'}`]} />
             {d.canManageBadge ? (
               <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
-                <KButton k={k} label={s.issue} onPress={() => void badge('issue')} loading={busy} height={48} />
-                <KButton k={k} kind="alarm" label={s.revoke} onPress={() => void badge('revoke')} disabled={busy} height={48} />
+                <KButton k={k} label={s.issue} onPress={() => void badge('issue')} loading={busy} disabled={busy} height={48} />
+                <KButton k={k} kind="alarm" label={s.revoke} onPress={() => confirmRevoke(nameOf(d))} disabled={busy} height={48} />
               </View>
             ) : <AppText variant="secondary" color={k.muted}>{s.readOnly}</AppText>}
             {msg ? <KMessage k={k} text={msg.text} error={!msg.ok} /> : null}
@@ -84,7 +91,7 @@ export default function AdminStaff() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(() => staffList(q, 0, 50), [q]);
-  const [state] = useLoad(load, lang);
+  const [state, reload] = useLoad(load, lang);
 
   return (
     <KScreen dark label={s.title}>
@@ -95,7 +102,7 @@ export default function AdminStaff() {
             <KField k={k} label={s.search} value={text} onChangeText={setText} maxLength={80} returnKeyType="search" onSubmitEditing={() => setQ(text.trim())} autoCapitalize="none" />
             <KButton k={k} label={s.go} onPress={() => setQ(text.trim())} height={48} />
           </View>
-          <LoadView k={k} state={state} loading={s.loading} empty={s.empty} isEmpty={(p) => p.items.length === 0}>
+          <LoadView k={k} state={state} loading={s.loading} empty={s.empty} isEmpty={(p) => p.items.length === 0} onRetry={reload}>
             {(p) => (
               <View style={{ gap: space(2) }}>
                 <AppText variant="secondary" color={k.muted}>{s.total(p.total)}</AppText>

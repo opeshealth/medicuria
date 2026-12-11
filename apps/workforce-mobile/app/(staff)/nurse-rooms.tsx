@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { AppText, Button, PresencePill, Watermark } from '../../src/components';
+import { AppText, Button, PresencePill, StateView, Watermark } from '../../src/components';
+import { errorText } from '../../src/consult/text';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { errorMessage, getRooms, transfer, USE_MOCKS } from '../../src/staff/api';
@@ -24,7 +25,7 @@ export default function NurseRooms() {
   const t = useT();
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
-  const { palette, speak, haptic, readAloud, highContrast, textScale } = useA11y();
+  const { palette, speak, haptic, readAloud, highContrast, textScale, language } = useA11y();
   const session = useSession();
   const params = useLocalSearchParams<{ department_id?: string }>();
   const [depts, setDepts] = useState<Department[]>([]);
@@ -39,7 +40,9 @@ export default function NurseRooms() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { getDepartments().then(setDepts).catch(() => undefined); }, []);
+  const [deptError, setDeptError] = useState<string | null>(null);
+  const loadDepts = useCallback(() => getDepartments().then((d) => { setDepts(d); setDeptError(null); }, (e) => setDeptError(errorText(e, language))), [language]);
+  useEffect(() => { void loadDepts(); }, [loadDepts]);
   useEffect(() => {
     // getOverview ends in notYet(): no polling and no overview card until FEATURE_READY.roomOverview is on.
     if (!FEATURE_READY.roomOverview) return;
@@ -206,6 +209,9 @@ export default function NurseRooms() {
         <AppText accessibilityLiveRegion="polite" color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>
           {picked ? `${t.ticketWord} ${picked.ticket}: ${t.roomsHintPick}` : t.roomsHint}
         </AppText>
+        {!params.department_id && deptError ? (
+          <StateView kind="error" message={language === 'fr' ? `Impossible de charger les services : ${deptError}` : `Could not load departments: ${deptError}`} onRetry={() => { setDeptError(null); void loadDepts(); }} />
+        ) : null}
         {!params.department_id && depts.length ? (
           <Choices label={t.department} value={chosen} onChange={(v) => { setChosen(v); setPicked(null); setRooms(null); }}
             options={depts.map((d) => ({ value: d.id, label: d.name }))} />

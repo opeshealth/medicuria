@@ -56,6 +56,8 @@ export const P = {
   claimsRead: 'm20:read', // insurance claims (M20)
   gateRecord: 'm24:gate_record', // hr-core M24 gate
   visitorRead: 'm24:visitor_read', // hr-core M24 visitors
+  visitorIssue: 'm24:visitor_issue', // hr-payroll-core VisitorService.issuePass / revokePass
+  visitorBlock: 'm24:visitor_block', // hr-payroll-core VisitorService.block / unblock
   medicationRead: 'medication:read', // clinical-core doseadministration (M09): MAR, worklist, pick lists
   medicationCheck: 'medication:check', // M09 bedside dose check
   medicationAdminister: 'medication:administer', // M09 record given
@@ -154,7 +156,7 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
   // The server still checks every grant and the two-person rule for quarantine release; these are fallback defaults only.
   pharmacist: [P.pharmacyRead, P.pharmacyDispense, P.pharmacyReserve, P.releaseRequest, P.releaseConsume, P.releaseRead, P.releaseConfirm, P.allergyRead, P.storesRead, P.pharmacyStockPropose, P.pharmacyStockApprove],
   cashier: [P.billingRead, P.billingCashier, P.claimsRead, P.billingCapture, P.billingPrint, P.billingRefundRequest],
-  security: [P.gateRecord, P.visitorRead],
+  security: [P.gateRecord, P.visitorRead, P.visitorIssue, P.visitorBlock],
   // IT administrator job: the reads and commands its member personas hold (orgeditor, itadmin, fleetoperator). bed:read, m19:read and
   // m20:read do come with orgeditor; the M24 gate/visitor grants do not and are removed.
   admin: [

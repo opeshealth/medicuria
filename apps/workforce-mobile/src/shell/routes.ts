@@ -83,7 +83,6 @@ const COMMON: MenuItem[] = [
   item('shifts', 'calendar', '/(staff)/shifts', 'Shifts', 'Gardes'),
   item('attendance', 'checkIn', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),
   item('offline', 'refresh', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
-  item('registration', 'edit', '/(staff)/registration-preview', 'Patient registration', 'Enregistrement du patient'),
 ];
 
 const allowed = (role: StaffRole | null, permissions?: readonly string[]) => (i: MenuItem) =>

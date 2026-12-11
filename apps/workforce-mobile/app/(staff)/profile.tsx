@@ -6,7 +6,7 @@ import { AppText, Screen, Watermark } from '../../src/components';
 import { getVersionLabel } from '../../src/release';
 import { TextSize, useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
-import { getMe, getSecurity, getStaffProfile, Me, Security } from '../../src/g9/api';
+import { getMe, getStaffProfile, Me } from '../../src/g9/api';
 import { getMyAttendance, type AttendanceToday } from '../../src/g8/adminApi';
 import { setLockMinutes as shellSetLockMinutes, signOut as shellSignOut } from '../../src/shell';
 import { getLockMinutes, LOCK_CHOICES, setLockMinutes } from '../../src/g9/prefs';
@@ -27,7 +27,6 @@ export default function StaffProfile() {
   const a = useA11y();
   const [me, setMe] = useState<Me | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [sec, setSec] = useState<Security | null>(null);
   const [lock, setLock] = useState<number>(2);
   const [hasPin, setHasPin] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +35,6 @@ export default function StaffProfile() {
   useEffect(() => {
     getMe().then(setMe).catch(() => {});
     getStaffProfile().then((p) => setPhoto(p.photo)).catch(() => {});
-    getSecurity().then(setSec).catch(() => {});
     getLockMinutes().then(setLock);
     getLockPin().then((p) => setHasPin(!!p)).catch(() => setHasPin(null));
     getMyAttendance().then(setAttendance).catch(() => setAttendance(null));
@@ -60,7 +58,6 @@ export default function StaffProfile() {
     router.replace('/');
   }
 
-  const tf = sec?.two_factor;
   const sizes: TextSize[] = ['standard', 'large', 'xlarge'];
   const onOff = (v: boolean) => (v ? t.on : t.off);
 
@@ -80,11 +77,11 @@ export default function StaffProfile() {
     {
       title: t.security,
       rows: [
-        ...(tf ? [{
-          key: '2fa', label: t.twoStepRow, icon: G9_ICONS.shield,
-          value: tf.enabled ? `${t.authenticator} · ${tf.recovery_codes_left} ${t.codesLeft}` : `${t.off}${tf.required ? ` (${t.required})` : ''}`,
+        {
+          key: '2fa', label: t.twoStepRow, icon: G9_ICONS.shield, role: 'link',
+          value: a.language === 'fr' ? 'Géré sur la page de connexion' : 'Managed on the sign-in page',
           onPress: () => router.push('/(staff)/two-factor' as never),
-        }] : [{ key: '2fa', label: t.twoStepRow, icon: G9_ICONS.shield, value: t.off, onPress: () => router.push('/(staff)/two-factor' as never) }]),
+        },
         ...(hasPin !== null ? [{ key: 'pin', label: t.quickPin, icon: G9_ICONS.lock, value: onOff(hasPin) }] : []),
       ],
     },
