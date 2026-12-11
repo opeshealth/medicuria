@@ -26,14 +26,20 @@ const BED_BOARD = item('bed-board', 'bed', '/(staff)/bed-board', 'Bed board', 'T
 
 const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   doctor: [
+    item('ward-round', 'bed', '/(staff)/ward-round', 'Ward round', 'Visite en service', [P.encounterWorklist]),
+    item('periop', 'clipboard', '/(staff)/periop', 'In theatre now', 'Au bloc maintenant', [P.theatreAnaesthesia, P.theatreIntraop]),
     QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION,
   ],
   nurse: [
+    item('reception-book', 'calendar', '/(staff)/reception-book', 'Book an appointment', 'Prendre un rendez-vous', [P.apptBook]),
     item('triage', 'pulse', '/(staff)/triage', 'Triage worklist', 'Liste de triage', [P.triageQueue]),
     item('walk-in', 'plus', '/(staff)/walk-in', 'Walk-in', 'Patient sans rendez-vous', [P.triageIntake, P.emergencyIntake]),
     item('rooms', 'mapPin', '/(staff)/nurse-rooms', 'Room balance', 'Équilibre des salles'),
   ],
   ward_nurse: [
+    item('manager-approvals', 'tick', '/(staff)/manager-approvals', 'Approvals', 'Approbations', [P.leaveRead, P.rosterRead]),
+    item('diet', 'clipboard', '/(staff)/diet', 'Diet orders', 'Régimes', [P.nutritionWorklistRead]),
+    item('kitchen', 'box', '/(staff)/kitchen', 'Meal delivery', 'Distribution des repas', [P.nutritionDeliveryRead]),
     item('mar-worklist', 'syringe', '/(staff)/mar-worklist', 'Doses due', 'Doses prévues', [P.medicationRead]),
     WARDS, WARD_PATIENTS, BED_BOARD, TRANSFUSION,
     item('witness-inbox', 'eye', '/(staff)/witness-inbox', 'Awaiting my witness', 'En attente de mon témoignage', [P.medicationWitness]),
@@ -43,11 +49,11 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     // Antenatal removed for ward nurses: it is a doctor/obstetrician screen.
     item('timetable', 'clock', '/(staff)/timetable', 'Duty timetable', 'Planning des gardes'),
   ],
-  lab: [item('lab', 'flask', '/(staff)/lab', 'Lab board', 'Tableau du labo', [P.labRead]), item('lab-critical', 'alert', '/(staff)/lab-critical', 'Critical results', 'Résultats critiques', [P.labRead])],
+  lab: [item('blood-bank', 'drop', '/(staff)/blood-bank', 'Blood bank', 'Banque de sang', [P.bloodRead]), item('blood-bank-lab', 'flask', '/(staff)/blood-bank-lab', 'Grouping and crossmatch', 'Groupage et épreuve de compatibilité', [P.bloodIntake, P.bloodScreenReview]), item('lab', 'flask', '/(staff)/lab', 'Lab board', 'Tableau du labo', [P.labRead]), item('lab-critical', 'alert', '/(staff)/lab-critical', 'Critical results', 'Résultats critiques', [P.labRead])],
   radiologist: [item('imaging', 'scan', '/(staff)/imaging', 'Imaging board', 'Tableau imagerie', [P.imagingRead])],
   sonographer: [item('echo', 'wave', '/(staff)/imaging', 'Echography board', 'Tableau échographie', [P.imagingRead])],
-  pediatrician: [QUEUE, MY_RESULTS, WARDS, WARD_PATIENTS],
-  obstetrician: [QUEUE, MY_RESULTS, ANTENATAL, WARDS, WARD_PATIENTS],
+  pediatrician: [QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, WARDS, WARD_PATIENTS, TRANSFUSION],
+  obstetrician: [QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION],
   pharmacist: [
     item('pharmacy', 'pill', '/(staff)/pharmacy', 'Pharmacy', 'Pharmacie', [P.pharmacyRead]),
     item('pharmacy-stock', 'box', '/(staff)/pharmacy-stock', 'Stock', 'Stock', [P.pharmacyRead, P.storesRead]),
@@ -59,6 +65,12 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   // IT administrator: only screens with a Medicuria backend the job can reach. Questionnaires, visit types, kiosk devices, patient merge,
   // facility settings and go-live readiness have no service function for this role and are not listed.
   admin: [
+    item('director', 'dashboard', '/(staff)/director', 'Hospital today', 'L’hôpital aujourd’hui', [P.clinicalStatRead, P.opsStatRead]),
+    item('billing-office', 'cash', '/(staff)/billing-office', 'Insurance claims', 'Demandes de remboursement', [P.claimsRead]),
+    item('mortuary', 'archive', '/(staff)/mortuary', 'Mortuary', 'Morgue', [P.mortuaryRead]),
+    item('maintenance', 'settings', '/(staff)/maintenance', 'Maintenance', 'Maintenance', [P.maintRead]),
+    item('stores', 'box', '/(staff)/stores', 'Stores', 'Magasin', [P.storesRead, P.procReceive, P.procApprove, P.storesCount]),
+    item('transport', 'send', '/(staff)/transport', 'Transport', 'Transport', [P.transportRead]),
     item('admin', 'dashboard', '/(staff)/admin', 'Overview', 'Vue d’ensemble'),
     item('admin-staff', 'users', '/(staff)/admin-staff', 'Staff records', 'Dossiers du personnel', [P.staffRead]),
     item('admin-sessions', 'lock', '/(staff)/admin-sessions', 'Sessions and access', 'Sessions et accès', [P.accessRead]),
@@ -82,6 +94,8 @@ const COMMON: MenuItem[] = [
   item('emergency-access', 'shield', '/(staff)/emergency-access', 'Emergency access', 'Accès d’urgence', [P.emergencyPatientAccess]),
   item('casualties', 'users', '/(staff)/casualties', 'Casualty board', 'Tableau des victimes', [P.casualtyRecord, P.casualtyRead, P.emergencyDeclare]),
   item('shifts', 'calendar', '/(staff)/shifts', 'Shifts', 'Gardes'),
+  item('my-leave', 'calendar', '/(staff)/my-leave', 'My leave', 'Mes congés'),
+  item('directory', 'users', '/(staff)/directory', 'Staff directory', 'Annuaire du personnel'),
   item('attendance', 'checkIn', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),
   item('offline', 'refresh', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
 ];
@@ -91,7 +105,18 @@ const allowed = (role: StaffRole | null, permissions?: readonly string[]) => (i:
 
 /** Role items the person may open (filtered by permissions when given). */
 export function roleItems(role: StaffRole | null, permissions?: readonly string[]): MenuItem[] {
-  return (role ? ROLE_ITEMS[role] : []).filter(allowed(role, permissions));
+  const own = (role ? ROLE_ITEMS[role] : []).filter(allowed(role, permissions));
+  // Every job sees every screen its own permissions open, whichever desk it signed in at: the desk only sets the
+  // home screen and the order. Items with no required permission stay with their desk, so nothing opens by default.
+  if (permissions === undefined) return own;
+  const seen = new Set(own.map((i) => i.href.split('?')[0]));
+  const extra: MenuItem[] = [];
+  for (const list of Object.values(ROLE_ITEMS)) for (const i of list) {
+    const path = i.href.split('?')[0];
+    if (seen.has(path) || !i.requires?.length || i.roles || !hasAny(permissions, i.requires)) continue;
+    seen.add(path); extra.push(i);
+  }
+  return [...own, ...extra];
 }
 
 /** Role menu: only that role's screens the person may open, then alerts / shifts / profile. */

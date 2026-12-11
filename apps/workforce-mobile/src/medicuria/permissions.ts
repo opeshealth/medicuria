@@ -136,6 +136,8 @@ export const P = {
   theatreSign: 'm14:sign', // M14OperativeSummaryService.sign (responsible surgeon, signing-key attestation)
   theatreEmergencyRecord: 'm14:emergency_record', // M14Service.recordException
   theatreEmergencyApprove: 'm14:emergency_approve', // M14Service.approveException (never the recorder)
+  theatreAnaesthesia: 'm14:anaesthesia', // M14Service.recordAnaesthesia (anaesthetic record entries)
+  theatreIntraop: 'm14:intraop', // M14Service.recordIntraop (swab / needle / instrument counts, team, specimens, events)
   apptReschedule: 'm02:book', // scheduling-core SchedulingStore.reschedule (move to another free slot of the same resource)
   offlineConflictResolve: 'm38:conflict_resolve', // offline-sync-core SyncService.resolve (never the change's author)
   noteRead: 'note.read', // clinical-core LongitudinalHttpHandler note-index / notes/{id}
@@ -147,9 +149,61 @@ export const P = {
   observationVerify: 'observation.verify', // ObservationActions verify_correction (never the author)
   observationInvalidate: 'observation.invalidate', // ObservationActions invalidate (entered in error)
   labAmend: 'lab:amend', // clinical-core LabResultService.amend + LabReportService.amend (verified by a second person)
+  leaveRead: 'm24:leave_read', // hr-payroll-core TimeService.listLeave
+  leaveDecide: 'm24:leave_decide', // TimeService.decideLeave (never the requester)
+  rosterRead: 'm24:roster_read', // TimeService.listRosters / getRoster / check
+  rosterReview: 'm24:roster_review', // TimeService.review (never the roster's creator)
+  apptBook: 'm02:book', // scheduling-core SchedulingStore.book and redeem(BOOK)
+  identityProofIssue: 'patient:identity-proof', // clinical-core PatientIdentityProofService.issue
+  nutritionWorklistRead: 'm26:worklist_read', // nutrition-core WorklistService.list/detail
+  nutritionOrderRead: 'm26:order_read', // OrderService.get/list/history
+  nutritionOrderAmend: 'm26:order_amend', // OrderService.amend (clinical only; approval by an independent person)
+  nutritionDeliveryRead: 'm26:delivery_read', // DeliveryService.listTrays/get
+  nutritionDeliveryRecord: 'm26:delivery_record', // DeliveryService.deliver (scanned patient identity checked server-side)
+  selfProfile: 'staff:self_profile', // hr-payroll-core TimeService.myLeave/requestMyLeave, ProfileService.directory (every staff member)
+  bloodIntake: 'm15:intake', // BloodStore.recordLab (grouping / crossmatch maker), RECEIVE, RECORD_SCREENING
+  bloodScreenReview: 'm15:screen_review', // BloodStore.decideLab VERIFY/REJECT/REVOKE (never the recorder), SCREEN_REVIEW
+  bloodReserve: 'm15:reserve', // RESERVE / RELEASE_RESERVATION (verified grouping, compatibility rule, crossmatch checked by the server)
+  bloodIssue: 'm15:issue', // ISSUE + custody-receivers (receiver on shift, never the issuer)
+  bloodReturn: 'm15:return', // RETURN
+  bloodReturnReview: 'm15:return_review', // RETURN_REVIEW (never the returner)
+  encounterWorklist: 'encounter.worklist', // clinical-core EncounterWorklistHttpHandler (assigned=me: my patients / ward round)
+  clinicalStatRead: 'statistics:read', // clinical-core StatisticsHttpHandler.READ (facility aggregates, director dashboard)
+  opsStatRead: 'ops:statistics_read', // operations-core StatisticsAdmission.PERMISSION (surgery / blood / finance aggregates)
+  // Support services (operations-core). Item steps: domain/ModuleCatalog.java; the server re-checks grant, two-person rule and evidence.
+  procRead: 'm21:read', // ProcurementService.read, M21 items list
+  procReceive: 'm21:receive', // ProcurementService.recordReceipt (goods received note), REQUISITION RECEIVE
+  procApprove: 'm21:approve', // REQUISITION APPROVE / REJECT (maker-checker: never the requester)
+  storesCreate: 'm22:create', // M22 STOCK_REQUEST create (ward request)
+  storesApprove: 'm22:approve', // STOCK_REQUEST APPROVE_REQUEST (maker-checker)
+  storesIssue: 'm22:issue', // STOCK_REQUEST FULFIL_REQUEST (issue to ward)
+  storesReserve: 'm22:reserve', // STOCK_REQUEST CANCEL_REQUEST
+  storesCount: 'm22:count', // OperationsIntegrationService.captureCount
+  storesAdjust: 'm22:adjust', // OperationsIntegrationService.reviewCount (never the counter)
+  maintRead: 'm23:read', // M23 items list
+  maintCreate: 'm23:create', // M23 FACILITY_REQUEST / WORK_ORDER create (fault report)
+  maintWork: 'm23:maintenance', // WORK_ORDER OPEN/ASSIGN/COMPLETE, FACILITY_REQUEST TRIAGE/ASSIGN/RESOLVE/CLOSE/REOPEN/CANCEL
+  maintVerify: 'm23:return', // WORK_ORDER VERIFY_WORK (maker-checker, calibration evidence)
+  transportRead: 'm25:read', // M25 items list, integrations/M25/available-vehicles
+  transportCreate: 'm25:create', // M25 TRIP create (trip request)
+  transportAssign: 'm25:assign', // TRIP ASSIGN (qualified vehicle and driver evidence)
+  transportDispatch: 'm25:dispatch', // TRIP DISPATCH
+  transportArrive: 'm25:arrive', // TRIP ARRIVE
+  transportHandover: 'm25:handover', // TRIP HANDOVER (handover evidence)
+  transportComplete: 'm25:complete', // TRIP COMPLETE
+  transportCancel: 'm25:cancel', // TRIP CANCEL
+  transportRespond: 'm25:respond', // TransportService dispatch-response (assigned driver accepts or declines)
+  mortuaryRead: 'm27:read', // mortuary/MortuaryStore list/one/custody
+  mortuaryIntake: 'm27:intake', // POST M27/cases (body intake)
+  mortuaryIdentify: 'm27:identify', // IDENTIFY
+  mortuaryStore: 'm27:store', // STORE
+  mortuaryTransfer: 'm27:transfer', // TRANSFER (location move)
+  mortuaryReview: 'm27:review', // REVIEW_RELEASE
+  mortuaryAuthorize: 'm27:authorize', // AUTHORIZE_RELEASE (independent of the reviewer)
+  mortuaryHandover: 'm27:handover', // HANDOVER (release, independent witness)
 } as const;
 
-const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord, P.referralRead, P.referralCreate, P.referralAuthorize, P.referralSend, P.referralReview, P.apptRead, P.apptReadPatient, P.apptArrive, P.apptFulfil, P.apptNoShow, P.bloodRead, P.bloodReactionReview, P.allergyRead, P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.medicationRead, P.medicationLifecycle, P.emergencyPatientAccess, P.theatreRead, P.theatreReadiness, P.theatreChecklist, P.theatreSign, P.theatreEmergencyRecord, P.theatreEmergencyApprove, P.noteRead, P.noteWrite, P.noteSign, P.noteErrorFlag, P.observationRead];
+const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord, P.referralRead, P.referralCreate, P.referralAuthorize, P.referralSend, P.referralReview, P.apptRead, P.apptReadPatient, P.apptArrive, P.apptFulfil, P.apptNoShow, P.bloodRead, P.bloodReactionReview, P.allergyRead, P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.medicationRead, P.medicationLifecycle, P.emergencyPatientAccess, P.theatreRead, P.theatreReadiness, P.theatreChecklist, P.theatreSign, P.theatreEmergencyRecord, P.theatreEmergencyApprove, P.noteRead, P.noteWrite, P.noteSign, P.noteErrorFlag, P.observationRead, P.encounterWorklist];
 const IMAGING = [P.imagingRead, P.imagingSchedule, P.imagingAcquire, P.imagingReport, P.imagingVerify, P.imagingPacsLaunch, P.imagingScreeningReview];
 const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease, P.labCriticalAck, P.labAmend];
 
@@ -166,7 +220,7 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
     P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.bedAssign, P.emergencyPatientAccess,
     P.noteRead, P.noteWrite, P.noteSign, P.observationRead, P.observationWrite, P.observationVerify, P.observationInvalidate,
   ],
-  lab: LAB,
+  lab: [...LAB, P.bloodRead, P.bloodIntake, P.bloodScreenReview, P.bloodReserve, P.bloodIssue, P.bloodReturn, P.bloodReturnReview],
   // Both sign in as jobradiologist; the service still refuses self-verification and self-review.
   radiologist: IMAGING,
   sonographer: IMAGING,
