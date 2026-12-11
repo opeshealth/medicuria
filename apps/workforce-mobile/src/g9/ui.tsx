@@ -3,7 +3,6 @@ import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
-import { minTarget } from '../theme';
 
 /** Stroke icon paths from the shared-staff designs (24x24). */
 export const G9_ICONS = {
@@ -28,6 +27,7 @@ export const G9_ICONS = {
   plus: 'M12 5v14M5 12h14',
   fingerprint: 'M12 11v3a8 8 0 0 1-1.5 4.7M8 12a4 4 0 0 1 8 0v1.5M5 10a7 7 0 0 1 14 0v3M17.5 17.5c.3-1 .5-2 .5-3.5M8 16c-.4 1.3-1 2.4-1.8 3.3',
   award: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 15v7M9 19h6',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
 } as const;
 
 export function StrokeIcon({ d, size = 24, color, strokeWidth = 1.8 }: { d: string; size?: number; color: string; strokeWidth?: number }) {
@@ -70,16 +70,18 @@ export function PinDots({ n, of, label }: { n: number; of: number; label: string
   );
 }
 
-/** Round 72px number pad from the phone screen saver. `bio` shows the fingerprint key bottom-left. */
-export function Keypad({ onDigit, onDelete, onBio, deleteLabel, bioLabel }: {
-  onDigit: (d: string) => void; onDelete: () => void; onBio?: () => void; deleteLabel: string; bioLabel: string;
+/** Round number pad from the phone screen saver. `bio` shows the fingerprint key bottom-left. `size` lets a short screen shrink it. */
+export function Keypad({ onDigit, onDelete, onBio, deleteLabel, bioLabel, size = 72 }: {
+  onDigit: (d: string) => void; onDelete: () => void; onBio?: () => void; deleteLabel: string; bioLabel: string; size?: number;
 }) {
   const c = useConsole();
   const { haptic, textScale } = useA11y();
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'del'];
-  const size = Math.max(72, minTarget);
+  const colGap = Math.round(size * 0.36);
+  const rowGap = Math.round(size * 0.19);
+  const digitSize = Math.round(size * 0.39 * textScale);
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: size * 3 + 26 * 2, columnGap: 26, rowGap: 14, alignSelf: 'center' }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: size * 3 + colGap * 2, columnGap: colGap, rowGap, alignSelf: 'center' }}>
       {keys.map((k) => {
         if (k === 'bio' && !onBio) return <View key={k} style={{ width: size, height: size }} />;
         const label = k === 'bio' ? bioLabel : k === 'del' ? deleteLabel : k;
@@ -97,8 +99,8 @@ export function Keypad({ onDigit, onDelete, onBio, deleteLabel, bioLabel }: {
               borderWidth: 1, borderColor: filled ? c.imperial : 'transparent',
             })}
           >
-            {k === 'bio' ? <StrokeIcon d={G9_ICONS.fingerprint} size={30} color={c.text} />
-              : <AppText color={c.text} style={{ fontSize: 28 * textScale, fontWeight: '400' }}>{k === 'del' ? '⌫' : k}</AppText>}
+            {k === 'bio' ? <StrokeIcon d={G9_ICONS.fingerprint} size={Math.round(size * 0.42)} color={c.text} />
+              : <AppText color={c.text} style={{ fontSize: digitSize, fontWeight: '400' }}>{k === 'del' ? '⌫' : k}</AppText>}
           </Pressable>
         );
       })}

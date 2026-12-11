@@ -33,8 +33,11 @@ export default function LockScreen() {
   const { textScale, language, speak } = useA11y();
   const g = useG9();
   const c = useConsole();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const tablet = width >= 768;
+  /** Short phones (and split-screen) get a smaller seal, clock and keypad so the PIN buttons stay on screen. */
+  const compact = !tablet && height < 780;
+  const tiny = !tablet && height < 620;
   const [revealed, setRevealed] = useState(false);
   const now = useClock();
   const [bio, setBio] = useState(false);
@@ -105,7 +108,7 @@ export default function LockScreen() {
     else if (res.remaining <= 0) await doSignOut(bt.tooMany);
     else fail(`${t.wrongPin} ${bt.attemptsLeft(res.remaining)}`);
   }
-  const pinLabel = savedPin ? t.pin : firstPin === null ? t.setPin : bt.pinAgain;
+  const pinLabel = savedPin || firstPin === null ? g.enterPin : bt.pinAgain;
 
   const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
   const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
@@ -113,6 +116,10 @@ export default function LockScreen() {
   // Saved PIN length is known, so the dots match it and the PIN submits itself when complete.
   const pinLen = savedPin ? savedPin.length : Math.max(4, pin.length);
   const showPad = !tablet || revealed || setupMode;
+  const seal = tablet ? (showPad ? 220 : 360) : tiny ? 54 : compact ? 72 : 132;
+  const clockSize = tablet ? 88 : tiny ? 30 : compact ? 36 : 56;
+  const dateSize = tablet ? 20 : tiny ? 12 : compact ? 13 : 16;
+  const keySize = tablet ? 72 : tiny ? 44 : compact ? 50 : 60;
 
   function press(d: string) {
     setError(null);
@@ -126,31 +133,35 @@ export default function LockScreen() {
       <Screen dark style={{ alignItems: 'center', justifyContent: 'center', gap: 0 }}>
         <Image
           source={require('../assets/medicuria-seal-white.png')}
-          style={{ width: tablet && !showPad ? 360 : tablet ? 220 : 190, height: tablet && !showPad ? 360 : tablet ? 220 : 190, marginTop: tablet ? 0 : space(6) }}
+          style={{ width: seal, height: seal, marginTop: compact ? space(1) : tablet ? 0 : space(4) }}
           resizeMode="contain"
           accessible
           accessibilityLabel="Medicuria"
         />
         <AppText color={c.text} center accessibilityLabel={`${time}, ${date}`}
-          style={{ marginTop: 18, fontSize: (tablet ? 88 : 64) * textScale, lineHeight: (tablet ? 92 : 68) * textScale, fontWeight: '300', letterSpacing: -2 }}>{time}</AppText>
-        <AppText color={c.muted} center style={{ marginTop: 6, fontSize: (tablet ? 20 : 16) * textScale }}>{date}</AppText>
+          style={{ marginTop: compact ? 6 : 14, fontSize: clockSize * textScale, lineHeight: clockSize * 1.06 * textScale, fontWeight: '300', letterSpacing: -2 }}>{time}</AppText>
+        <AppText color={c.muted} center style={{ marginTop: compact ? 2 : 4, fontSize: dateSize * textScale }}>{date}</AppText>
 
         {showPad && savedPin !== undefined ? (
-          <View style={{ marginTop: 22, gap: 12, alignItems: 'center', width: '100%', maxWidth: 380 }}>
-            <AppText weight="semibold" color={c.text} center accessibilityRole="header">{savedPin ? g.enterPin : pinLabel}</AppText>
-            <View accessible accessibilityLabel={g.pinProgress(pin.length, pinLen)} style={{ flexDirection: 'row', gap: 14, justifyContent: 'center' }}>
+          <View style={{ marginTop: compact ? 8 : 18, gap: compact ? 6 : 12, alignItems: 'center', width: '100%', maxWidth: 380 }}>
+            <AppText weight="semibold" color={c.text} center accessibilityRole="header">{pinLabel}</AppText>
+            {!savedPin ? (
+              <AppText color={c.muted} center style={{ fontSize: (tiny ? 12 : 13) * Math.min(textScale, 1.2), maxWidth: 360, lineHeight: (tiny ? 16 : 18) * Math.min(textScale, 1.2) }}>{g.pinSetupHint}</AppText>
+            ) : null}
+            <View accessible accessibilityLabel={g.pinProgress(pin.length, pinLen)} style={{ flexDirection: 'row', gap: compact ? 8 : 14, justifyContent: 'center' }}>
               {Array.from({ length: pinLen }, (_, i) => (
-                <View key={i} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: i < pin.length ? c.text : 'transparent', borderWidth: i < pin.length ? 0 : 1.5, borderColor: c.muted }} />
+                <View key={i} style={{ width: tiny ? 10 : compact ? 11 : 14, height: tiny ? 10 : compact ? 11 : 14, borderRadius: tiny ? 5 : compact ? 5.5 : 7, backgroundColor: i < pin.length ? c.text : 'transparent', borderWidth: i < pin.length ? 0 : 1.5, borderColor: c.muted }} />
               ))}
             </View>
             {error ? <AppText accessibilityRole="alert" color={c.highContrast ? '#FFFFFF' : '#FECDCA'} center>{error}</AppText> : null}
-            <View style={{ marginTop: 10 }}>
+            <View style={{ marginTop: compact ? 2 : 10 }}>
               <Keypad
                 onDigit={press}
                 onDelete={() => { setError(null); setPin((p) => p.slice(0, -1)); }}
                 onBio={bio && !setupMode ? tryBio : undefined}
                 deleteLabel={g.del}
                 bioLabel={t.unlockBio}
+                size={keySize}
               />
             </View>
             {!savedPin ? (
@@ -170,7 +181,7 @@ export default function LockScreen() {
             <StrokeIcon d={G9_ICONS.lock} size={18} color={c.body} />
             <AppText variant="secondary" color={c.body} style={{ fontSize: 15 * textScale }}>{g.lockedProtect} · {g.tapUnlock}</AppText>
           </Pressable>
-        ) : (
+        ) : compact ? null : (
           <AppText variant="secondary" color={c.muted} center style={{ marginTop: space(6) }}>{g.lockedProtect}</AppText>
         )}
       </Screen>
