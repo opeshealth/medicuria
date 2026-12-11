@@ -2,7 +2,8 @@ import { ApiError } from '../api/client';
 import { mx, notYet } from '../medicuria/gateway';
 import type { Acuity, QueueItem } from '../staff/types';
 
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- types ----------

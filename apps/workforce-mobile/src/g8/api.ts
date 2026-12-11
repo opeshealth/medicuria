@@ -6,7 +6,8 @@ import { getWardBoard } from '../ward/board';
 import * as orders from '../consult/orders';
 import * as labResults from '../consult/results';
 
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 export type Id = string | number;
 

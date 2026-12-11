@@ -2,7 +2,8 @@ import { ApiError } from '../api/client';
 import { mx, notYet, seg, idempotencyKey } from '../medicuria/gateway';
 import { order as rxOrder, queue as rxQueue, reorderReport } from '../pharmacy/api';
 
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- types (server shapes: LabOrderResource / LabItemResource / Pharmacy Transform) ----------

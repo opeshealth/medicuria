@@ -1,7 +1,8 @@
 import { mx, seg, notYet } from '../medicuria/gateway';
 import { getSession } from '../shell/session';
 
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 
 export type StaffAlert = {
   id: string;

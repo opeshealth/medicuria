@@ -1,6 +1,7 @@
 import { mx, notYet, seg } from '../medicuria/gateway';
 
-export const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+import { USE_MOCKS } from '../medicuria/flags';
+export { USE_MOCKS };
 
 // ---------- types (server: InvoiceResource, PaymentResource, VisitorPassResource, VisitorResource) ----------
 export type InvoiceStatus = 'unpaid' | 'part_paid' | 'paid' | 'waived' | 'deferred' | 'void';
