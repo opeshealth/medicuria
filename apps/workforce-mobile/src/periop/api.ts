@@ -1,6 +1,6 @@
 /**
  * Theatre nursing during an operation (M14-S04 anaesthetic record, M14-S05 intra-operative counts), the same calls the web makes
- * (apps/web/components/m14/M14Workbench.tsx). Server: services/operations-core/.../M14Api.java, M14Service.recordAnaesthesia / recordIntraop.
+ * (apps/web/components/surgery-and-theatre/M14Workbench.tsx). Server: services/operations-core/.../M14Api.java, M14Service.recordAnaesthesia / recordIntraop.
  *
  *  GET  operations/M14/cases/{id}               (m14:read)        includes anaesthesia[] and intraop[] rows
  *  GET  operations/M14/config                   (m14:read)        MONITORING_FIELD and COUNT_ITEM codes approved by the facility

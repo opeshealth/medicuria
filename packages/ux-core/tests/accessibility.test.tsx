@@ -58,7 +58,7 @@ import { KeyboardShortcutsModal } from '../../../apps/web/components/app-shell/K
 import { LoginRolePicker } from '../../../apps/web/app/login/LoginRolePicker';
 import { PatientPicker, EncounterPicker } from '../../../apps/web/components/shared-pickers/pickers';
 import { CheckIn } from '../../../apps/web/components/check-in/CheckIn';
-import { PatientPortalEntry } from '../../../apps/web/components/m18/PatientPortalEntry';
+import { PatientPortalEntry } from '../../../apps/web/components/patient-portal/PatientPortalEntry';
 
 beforeAll(() => {
   vi.stubGlobal(

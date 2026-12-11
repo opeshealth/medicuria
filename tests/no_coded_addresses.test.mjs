@@ -126,7 +126,7 @@ test("every public preview, document and printable slug is a unique, readable, c
  // The two mapping files never share an address either.
  assert.deepEqual(addressProblems([...catalogueEntries(catalog),...entries]),[]);
  // Each coded identifier that a page renders for has a readable address.
- for(const [file,constant,kind] of [["apps/web/lib/print-bound/bindings.ts","BOUND_CODES","boundPrintables"],["apps/web/lib/m18/documents.ts","M18_DOC_IDS","portalDocuments"]]){
+ for(const [file,constant,kind] of [["apps/web/lib/print-bound/bindings.ts","BOUND_CODES","boundPrintables"],["apps/web/lib/patient-portal/documents.ts","M18_DOC_IDS","portalDocuments"]]){
   const ids=JSON.parse(read(file).match(new RegExp("export const "+constant+"\\s*=\\s*(\\[[^\\]]+\\])\\s*as const"))[1]);
   assert.deepEqual(Object.keys(publicRoutes[kind]).sort(),[...ids].sort(),kind);
  }

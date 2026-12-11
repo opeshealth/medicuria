@@ -5,23 +5,23 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {errorText,label} from "../apps/web/components/allergies/allergy-i18n.ts";
 import {failureText} from "../apps/web/lib/privacy/strings.ts";
-import {reason,STRINGS as PRINT} from "../apps/web/lib/m31/document-print.ts";
+import {reason,STRINGS as PRINT} from "../apps/web/lib/forms-and-documents/document-print.ts";
 import {say,refusal,STRINGS as SIGN} from "../apps/web/lib/signing/strings.ts";
-import {statusWord} from "../apps/web/lib/m18/words.ts";
+import {statusWord} from "../apps/web/lib/patient-portal/words.ts";
 import {plainCode} from "../apps/web/lib/dashboards/plain-code.ts";
 
 const FIXED=[
  "components/allergies/allergy-i18n.ts","components/allergies/AllergyWorkbench.tsx","components/clinical/GovernedConfigPanel.tsx",
- "components/EvidencePanel.tsx","components/evidence/EvidencePanel.tsx","components/m19/ui.tsx",
- "components/m31/DocumentArchive.tsx","components/m31/DocumentContentPanel.tsx","components/m31/DocumentPrintPanel.tsx",
- "components/m31/DocumentSigningPanel.tsx","components/m31/RetentionCatalogueForm.tsx","components/m31/TemplateFrame.tsx",
+ "components/EvidencePanel.tsx","components/evidence/EvidencePanel.tsx","components/billing-and-cashier/ui.tsx",
+ "components/forms-and-documents/DocumentArchive.tsx","components/forms-and-documents/DocumentContentPanel.tsx","components/forms-and-documents/DocumentPrintPanel.tsx",
+ "components/forms-and-documents/DocumentSigningPanel.tsx","components/forms-and-documents/RetentionCatalogueForm.tsx","components/forms-and-documents/TemplateFrame.tsx",
  "components/maintenance/AssetDetailScreens.tsx","components/maintenance/MaintenancePanel.tsx","components/maintenance/MaintenancePolicyForm.tsx",
  "components/MortuaryWorkbench.tsx","components/notifications/NotificationWorkbench.tsx","components/notifications/ProviderShare.tsx",
  "components/nutrition/Delivery.tsx","components/nutrition/Orders.tsx","components/OpsLang.tsx",
  "components/ProcurementExtPanel.tsx","components/ProcurementPanel.tsx","components/ProcurementGovernancePanel.tsx",
  "components/referrals/ReferralWorkbench.tsx","components/registry/MergeReversal.tsx","components/scheduling/SchedulingWorkbench.tsx",
  "components/transport/TransportActionsPanel.tsx","components/transport/TransportBoardPanel.tsx",
- "lib/m31/document-print.ts","lib/privacy/strings.ts","lib/signing/strings.ts","lib/dashboards/plain-code.ts",
+ "lib/forms-and-documents/document-print.ts","lib/privacy/strings.ts","lib/signing/strings.ts","lib/dashboards/plain-code.ts",
 ];
 const ENGLISH_WORDS=/\.replaceAll\("_"," "\)|\.replace\(\/_\/g, ?" "\)/;
 
@@ -30,7 +30,7 @@ test("fixed screens no longer turn server codes into English words",()=>{
   const src=readFileSync(new URL("../apps/web/"+f,import.meta.url),"utf8");
   assert.ok(!ENGLISH_WORDS.test(src),f+" still turns a code into English words");
  }
- const portal=readFileSync(new URL("../apps/web/components/m18/PatientPortal.tsx",import.meta.url),"utf8");
+ const portal=readFileSync(new URL("../apps/web/components/patient-portal/PatientPortal.tsx",import.meta.url),"utf8");
  assert.ok(!/\.code\.replaceAll\("_"," "\)/.test(portal),"patient portal refusals use serverMessage");
  const roleRoutes=readFileSync(new URL("../apps/web/components/notifications/RoleRoutes.tsx",import.meta.url),"utf8");
  assert.match(roleRoutes,/t\.refused\+serverMessage\(e,lang\)/);

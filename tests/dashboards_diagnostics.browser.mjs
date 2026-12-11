@@ -49,13 +49,13 @@ const MOCKS={
  "/api/imaging/proxy/worklists/acquisition":{items:[{requestId:"q2",accessionNumber:"IMG-5502",procedureDisplay:"Chest X-ray PA",modalityCode:"XR",priority:"ROUTINE",createdAt:at(-120)}]},
  "/api/imaging/proxy/worklists/verification":{items:[{versionId:"v1",requestId:"q9",accessionNumber:"IMG-5490",versionNo:1,kind:"ORIGINAL",submittedAt:at(-25),criticalFinding:true},
   {versionId:"v2",requestId:"q8",accessionNumber:"IMG-5488",versionNo:2,kind:"AMENDMENT",submittedAt:at(-80),criticalFinding:false}]},
- "/api/m15/proxy/units?state=AVAILABLE&limit=200":[{unitId:"u1",unitRef:"BU-0001",productCode:"RBC",groupCode:"O_NEG",state:"AVAILABLE",storageCode:"FRIDGE-B1",expiresAt:at(-60*24),expired:true},
+ "/api/blood-bank/proxy/units?state=AVAILABLE&limit=200":[{unitId:"u1",unitRef:"BU-0001",productCode:"RBC",groupCode:"O_NEG",state:"AVAILABLE",storageCode:"FRIDGE-B1",expiresAt:at(-60*24),expired:true},
   {unitId:"u2",unitRef:"BU-0002",productCode:"RBC",groupCode:"A_POS",state:"AVAILABLE",storageCode:"FRIDGE-B1",expiresAt:at(60*24*9),expired:false},
   {unitId:"u3",unitRef:"BU-0003",productCode:"FFP",groupCode:"AB_POS",state:"AVAILABLE",storageCode:"FREEZER-2",expiresAt:at(60*24*200),expired:false}],
- "/api/m15/proxy/units?state=RESERVED&limit=200":[{unitId:"u4",unitRef:"BU-0004",productCode:"RBC",groupCode:"B_POS",state:"RESERVED",expiresAt:at(60*24*6),expired:false,reservation:{requestRef:"TXR-118",status:"ACTIVE",reactionOpen:false,bedsideChecksPassed:0}}],
- "/api/m15/proxy/units?state=QUARANTINED&limit=200":[{unitId:"u5",unitRef:"BU-0005",productCode:"PLT",groupCode:"O_POS",state:"QUARANTINED",receivedAt:at(-600),expiresAt:at(60*24*3),expired:false}],
- "/api/m15/proxy/units?state=RECEIVED&limit=200":[],
- "/api/m15/proxy/units?state=ISSUED&limit=200":[{unitId:"u6",unitRef:"BU-0006",productCode:"RBC",groupCode:"A_NEG",state:"ISSUED",expiresAt:at(60*24*4),expired:false,reservation:{reactionOpen:true}}],
+ "/api/blood-bank/proxy/units?state=RESERVED&limit=200":[{unitId:"u4",unitRef:"BU-0004",productCode:"RBC",groupCode:"B_POS",state:"RESERVED",expiresAt:at(60*24*6),expired:false,reservation:{requestRef:"TXR-118",status:"ACTIVE",reactionOpen:false,bedsideChecksPassed:0}}],
+ "/api/blood-bank/proxy/units?state=QUARANTINED&limit=200":[{unitId:"u5",unitRef:"BU-0005",productCode:"PLT",groupCode:"O_POS",state:"QUARANTINED",receivedAt:at(-600),expiresAt:at(60*24*3),expired:false}],
+ "/api/blood-bank/proxy/units?state=RECEIVED&limit=200":[],
+ "/api/blood-bank/proxy/units?state=ISSUED&limit=200":[{unitId:"u6",unitRef:"BU-0006",productCode:"RBC",groupCode:"A_NEG",state:"ISSUED",expiresAt:at(60*24*4),expired:false,reservation:{reactionOpen:true}}],
 };
 let context,checks=0;const saved=[];
 try{

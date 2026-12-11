@@ -15,7 +15,7 @@ test("the same request reuses its key until a definite answer, then a new intent
 });
 
 test("module clients use the shared per-intent keys when the caller gives none",()=>{
- for(const f of ["scheduling/client.ts","m18/client.ts","m18/patient-client.ts","privacy/client.ts","audit/client.ts","integrations/client.ts"]){
+ for(const f of ["scheduling/client.ts","patient-portal/client.ts","patient-portal/patient-client.ts","privacy/client.ts","audit/client.ts","integrations/client.ts"]){
   const src=readFileSync(new URL("../apps/web/lib/"+f,import.meta.url),"utf8");
   assert.match(src,/clientIntents\.id\(requestIntent\(method,/,f);
   assert.match(src,/clientIntents\.settle\(requestIntent\(method,/,f);

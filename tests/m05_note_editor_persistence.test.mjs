@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {noteDraftChanged,reconcileNoteDraft,savedNotePart} from "../apps/web/lib/m05/note-editor-state.ts";
+import {noteDraftChanged,reconcileNoteDraft,savedNotePart} from "../apps/web/lib/clinical-notes-and-diagnoses/note-editor-state.ts";
 
 const stored={id:"synthetic-note",title:"Stored title",body:"Stored body",sections:{history:"Stored history",assessment:"Stored assessment"}};
 const draft=()=>({title:"Unsent title",body:"Unsent body",sections:{history:"Unsent history",assessment:"Unsent assessment"},amendmentBody:"Unsent amendment"});

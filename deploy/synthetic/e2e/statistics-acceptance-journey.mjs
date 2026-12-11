@@ -115,7 +115,7 @@ say({step: "3 triage queue", result: "DONE"});
 // ---- 3. the registration payment, as the real roles: the cashier opens the account, adds and posts the charge and takes the payment; the billing officer
 // drafts the invoice and the cashier issues it (the service refuses an issue by the person who drafted it).
 const cashier = await signIn("cashier"), billing = await signIn("billing");
-const M19 = "/api/m19/proxy/";
+const M19 = "/api/billing-and-cashier/proxy/";
 const key = (...p) => { const h = createHash("sha256").update(p.join("|")).digest("hex"); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`; };
 const pay = (name, who, session, path, body) => must("3 payment: " + name, who, session.post(M19 + path, body, {"idempotency-key": key(name, session.persona, caseId)}));
 const shifts = await must("3 payment: cash shift", "cashier", cashier.get(M19 + "shifts?status=OPEN"));

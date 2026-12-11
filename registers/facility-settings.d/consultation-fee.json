@@ -17,7 +17,7 @@
   "clinical": false,
   "basis": "Owner patient-arrival flow (2026-12-09): the cashier takes the consultation fee before triage. Only the list window is a setting; the fee itself is the governed TRIAGE_ARRIVAL service mapping and tariff.",
   "web": {
-   "read": "/api/m19/proxy/settings",
+   "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=consultation_fee_worklist_hours.value"
   },
   "min": 1,

@@ -10,7 +10,7 @@ const ROLES={
  doctor:["/api/clinical/triage/facility-queue?view=AWAITING_ASSIGNMENT","/api/beds/proxy/census"],
  nurse:["/api/beds/proxy/census","/api/beds/proxy/encounter-worklist"],
  pharmacist:["/api/pharmacy/proxy/queue","/api/pharmacy/proxy/stock","/api/pharmacy/proxy/exceptions"],
- accountant:["/api/m19/proxy/invoices?status=ISSUED&limit=100","/api/m19/proxy/payments","/api/insurance/proxy/claims?limit=100"],
+ accountant:["/api/billing-and-cashier/proxy/invoices?status=ISSUED&limit=100","/api/billing-and-cashier/proxy/payments","/api/insurance/proxy/claims?limit=100"],
  "lab-technician":["/api/lab/proxy/orders"],
 };
 function http(method,path,{cookies="",body,headers={}}={}){

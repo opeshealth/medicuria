@@ -21,7 +21,7 @@ test("every print frame built in the browser is sandboxed the same way and can n
  const frames={
   "components/consultation/print-document.ts":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
   "components/lab/specimen-label.ts":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
-  "components/m15/BloodBankWorkbenchPrint.tsx":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
+  "components/blood-bank/BloodBankWorkbenchPrint.tsx":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
   "components/consultation/ConsultationPoints.tsx":/f\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);[^\n]*\s*document\.body\.appendChild\(f\)/
  };
  for(const [file,sandboxedBeforeContent] of Object.entries(frames)){
@@ -32,7 +32,7 @@ test("every print frame built in the browser is sandboxed the same way and can n
  const rule=read("components/consultation/print-document.ts").match(/export const PRINT_FRAME_SANDBOX="([^"]*)";/)[1];
  // The page calls print() on the frame, which needs the same origin and the print dialog; nothing else is granted.
  assert.equal(rule,"allow-same-origin allow-modals");
- for(const file of ["components/dashboards/office/OfficeDashboard.tsx","components/m19/PrintPreview.tsx","components/m31/DocumentPrintPanel.tsx"])
+ for(const file of ["components/dashboards/office/OfficeDashboard.tsx","components/billing-and-cashier/PrintPreview.tsx","components/forms-and-documents/DocumentPrintPanel.tsx"])
   assert.ok(read(file).includes('sandbox="'+rule+'"'),file);
 });
 test("the skip link's target shows where keyboard focus landed",()=>{
@@ -43,7 +43,7 @@ test("the skip link's target shows where keyboard focus landed",()=>{
  assert.ok(!/main\.main\[tabindex="-1"\]:focus-visible\{[^}]*box-shadow/.test(css),"flat: no shadow ring");
 });
 test("billing controls are named in the reader's language",()=>{
- const verify=read("components/m19/VerifyPanel.tsx"),ledger=read("components/m19/LedgerScreen.tsx");
+ const verify=read("components/billing-and-cashier/VerifyPanel.tsx"),ledger=read("components/billing-and-cashier/LedgerScreen.tsx");
  assert.ok(!verify.includes('aria-label="Language"'));
  assert.ok(verify.includes("aria-label={tx.languageLabel}"));
  assert.match(verify,/languageLabel: "Language",/);assert.match(verify,/languageLabel: "Langue",/);

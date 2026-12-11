@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(p,"utf8");
-const ui=read("apps/web/components/m33/ScreensWorkbench.tsx");
-const route=read("apps/web/app/api/m33/screens/[...segments]/route.ts");
-const page=read("apps/web/components/m33/M33Workstation.tsx");
+const ui=read("apps/web/components/identity-and-access/ScreensWorkbench.tsx");
+const route=read("apps/web/app/api/identity-and-access/screens/[...segments]/route.ts");
+const page=read("apps/web/components/identity-and-access/M33Workstation.tsx");
 test("M33-S01/S02/S04/S06/S07 and G-S09 are in the canonical register and routed",()=>{
  const reg=JSON.parse(read("registers/canonical-screens.json")).screen_register.map(x=>x.id);
  for(const id of ["M33-S01","M33-S02","M33-S04","M33-S06","M33-S07","G-S09"])assert.ok(reg.includes(id),id);

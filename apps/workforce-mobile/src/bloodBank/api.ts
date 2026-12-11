@@ -1,5 +1,5 @@
 /**
- * Blood bank laboratory side (M15), the same calls the web makes (apps/web/lib/m15/client.ts via /api/m15/proxy).
+ * Blood bank laboratory side (M15), the same calls the web makes (apps/web/lib/blood-bank/client.ts via /api/blood-bank/proxy).
  * Server: services/operations-core/.../blood/BloodApi.java, BloodStore.java, BloodWorkflow.java.
  *
  *  GET  operations/M15/units?state=&limit=              (m15:read)

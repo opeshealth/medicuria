@@ -6,7 +6,7 @@ const projectRoot = __dirname;
 const monorepoRoot = path.resolve(projectRoot, '../..');
 const config = getDefaultConfig(projectRoot);
 
-config.watchFolders = [...new Set([...(config.watchFolders || []), path.join(monorepoRoot, 'packages'), path.join(monorepoRoot, 'apps/web/lib/m18'), path.join(monorepoRoot, 'node_modules')])];
+config.watchFolders = [...new Set([...(config.watchFolders || []), path.join(monorepoRoot, 'packages'), path.join(monorepoRoot, 'apps/web/lib/patient-portal'), path.join(monorepoRoot, 'node_modules')])];
 config.resolver.nodeModulesPaths = [path.join(projectRoot, 'node_modules'), path.join(monorepoRoot, 'node_modules')];
 config.resolver.extraNodeModules = { ...(config.resolver.extraNodeModules || {}), '@medicuria/ux-core': path.join(monorepoRoot, 'packages/ux-core/src') };
 const upstream = config.resolver.resolveRequest;

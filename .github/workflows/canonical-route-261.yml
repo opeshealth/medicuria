@@ -6,7 +6,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/canonical-route-261.yml'
-      - 'apps/web/components/m33/M33Workstation.tsx'
+      - 'apps/web/components/identity-and-access/M33Workstation.tsx'
       - 'apps/web/next.config.ts'
       - 'tests/canonical_operations_workstations.browser.cjs'
       - 'tests/module_alias_redirects.test.mjs'

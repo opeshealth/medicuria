@@ -2,7 +2,7 @@ import { ApiError } from '../api/client';
 import { NotInMedicuria } from '../medicuria/gateway';
 import { useA11y } from '../a11y/A11yProvider';
 
-/** Theatre (M14) words. Error codes are the server's (M14Service / database) with the web's wording (apps/web/lib/m14/theatre-workflow.ts). */
+/** Theatre (M14) words. Error codes are the server's (M14Service / database) with the web's wording (apps/web/lib/surgery-and-theatre/theatre-workflow.ts). */
 const en = {
   title: 'Theatre today', loading: 'Loading…', retry: 'Retry', refused: 'Not recorded', loadError: 'Could not load.', notYet: 'Not available yet',
   today: 'Scheduled today', noneToday: 'No theatre case is scheduled today.', unbooked: 'Waiting for a room and time', noneUnbooked: 'No case is waiting to be booked.',

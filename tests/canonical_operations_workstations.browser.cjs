@@ -6,7 +6,7 @@ const origin = new URL(process.env.MEDICURIA_UI_BASE_URL || "http://127.0.0.1:30
 assert.equal(origin.hostname, "127.0.0.1");
 const screens = catalog.groups.flatMap(group => group.modules.flatMap(module => module.screens)).filter(screen => screen.legacyRoute);
 assert.equal(screens.length, 44);
-const api = ["/api/m15/proxy/units", "/api/specialty/proxy/list", "/api/insurance/proxy/claims", "/api/m36/proxy/devices", "/api/m33/screens/audit", "/api/offline/proxy/status", "/api/fleet/proxy/cells", "/api/reliability/proxy/health-board"];
+const api = ["/api/blood-bank/proxy/units", "/api/specialty/proxy/list", "/api/insurance/proxy/claims", "/api/devices-and-gateways/proxy/devices", "/api/identity-and-access/screens/audit", "/api/offline/proxy/status", "/api/fleet/proxy/cells", "/api/reliability/proxy/health-board"];
 
 async function run() {
   const executablePath = process.env.MEDICURIA_CHROMIUM_EXECUTABLE;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {storedView} from "../apps/web/lib/m31/stored-view.mjs";
+import {storedView} from "../apps/web/lib/forms-and-documents/stored-view.mjs";
 
 const itemId="11111111-1111-4111-8111-111111111111",printId="22222222-2222-4222-8222-222222222222",digest="a".repeat(64);
 const request=(site="same-origin")=>new Request("https://hospital.test/x",{headers:site?{"sec-fetch-site":site}:{}});

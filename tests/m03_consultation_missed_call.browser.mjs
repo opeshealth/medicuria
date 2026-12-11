@@ -19,7 +19,7 @@ try{
  const loader=path.join(temp,"tsx.cjs"),css=path.join(temp,"css.cjs"),entry=path.join(temp,"entry.jsx");
  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(text){return ts.transpileModule(text,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText}`);
  await writeFile(css,'module.exports=()=> "export default {}"');
- const workspaceEntry=path.join(root,"apps/web/lib/m05/clinical-workspace-entry.ts");
+ const workspaceEntry=path.join(root,"apps/web/lib/clinical-notes-and-diagnoses/clinical-workspace-entry.ts");
  await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";
  import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
  import {ConsultationQueue} from ${JSON.stringify(source)};

@@ -7,7 +7,7 @@
 import {signIn} from "./demo-session.mjs";
 
 const BASIS = "SYNTHETIC-DEMO invented tariff - not a hospital price";
-const BASE = "/api/m19/proxy/config/";
+const BASE = "/api/billing-and-cashier/proxy/config/";
 let failed = 0;
 function must(r, what) {
   if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`);

@@ -5,10 +5,10 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const read=file=>readFileSync(path.join(root,file),"utf8");
-const route=read("apps/web/app/api/m18/patient-logout/route.ts");
-const ui=read("apps/web/components/m18/PatientPortal.tsx");
-const words=read("apps/web/lib/m18/patient-i18n.ts");
-const css=read("apps/web/components/m18/patient-portal.module.css");
+const route=read("apps/web/app/api/patient-portal/patient-logout/route.ts");
+const ui=read("apps/web/components/patient-portal/PatientPortal.tsx");
+const words=read("apps/web/lib/patient-portal/patient-i18n.ts");
+const css=read("apps/web/components/patient-portal/patient-portal.module.css");
 
 test("patient sign-out is a POST from this site only and expires only the patient cookie",()=>{
  assert.match(route,/export async function POST\(/);
@@ -25,7 +25,7 @@ test("patient sign-out is a POST from this site only and expires only the patien
  // The cookie is expired with the same attributes it was set with.
  assert.match(read("apps/web/app/api/operations/auth/callback/route.ts"),/landing\.cookies\.set\(cookieName,portal\.token,opsCookieOptions\(\{maxAge\}\)\)/);
  // The same header the patient routes demand for every change.
- assert.match(read("apps/web/app/api/m18/patient/[...segments]/route.ts"),/"x-requested-with"\)!=="synq-m18-patient"/);
+ assert.match(read("apps/web/app/api/patient-portal/patient/[...segments]/route.ts"),/"x-requested-with"\)!=="synq-m18-patient"/);
 });
 
 test("the portal brand bar has a Sign out button in both languages",()=>{
@@ -33,7 +33,7 @@ test("the portal brand bar has a Sign out button in both languages",()=>{
  assert.match(words,/signOut:"Se déconnecter"/);
  assert.equal(words.match(/signOutFailed:"/g).length,2);
  assert.match(ui,/<button type="button" data-action="patient-sign-out" disabled=\{busy\|\|leaving\} onClick=\{signOut\}><LogOut aria-hidden="true"\/>\{t\.signOut\}<\/button>\s*<\/div>\s*<\/div>/,"last control of the brand bar, after the language list, with its icon");
- assert.match(ui,/fetch\("\/api\/m18\/patient-logout",\{method:"POST",cache:"no-store",credentials:"same-origin",\s*headers:\{"Accept":"application\/json","X-Requested-With":"synq-m18-patient"\}\}\)/);
+ assert.match(ui,/fetch\("\/api\/patient-portal\/patient-logout",\{method:"POST",cache:"no-store",credentials:"same-origin",\s*headers:\{"Accept":"application\/json","X-Requested-With":"synq-m18-patient"\}\}\)/);
  // Unsent work is asked about before signing out; the page leaves only after the server confirmed.
  const body=ui.slice(ui.indexOf("const executeSignOut=async"),ui.indexOf("const contextTicket"));
  assert.match(body,/const signOut=\(\)=>\{if\(!leaving\)guardLeave\(\(\)=>\{void executeSignOut\(\);\}\);\};/);

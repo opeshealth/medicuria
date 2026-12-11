@@ -109,13 +109,13 @@ export default function PatientCareChart(){
    setMed(rows?{phase:"ready",partial:false,entries:rows as Entry[]}:failed(r));
   })();
   void (async()=>{
-   const [given,issued]=await Promise.all([getJson("/api/m15/proxy/units?state=ADMINISTERED&limit=200",signal),getJson("/api/m15/proxy/units?state=ISSUED&limit=200",signal)]);
+   const [given,issued]=await Promise.all([getJson("/api/blood-bank/proxy/units?state=ADMINISTERED&limit=200",signal),getJson("/api/blood-bank/proxy/units?state=ISSUED&limit=200",signal)]);
    if(signal.aborted)return;
    if(!given.ok||!Array.isArray(given.body)){setBlood(failed(given));return;}
    const units=[...given.body,...(issued.ok&&Array.isArray(issued.body)?issued.body:[])];
    const mine=patientUnits(units,p).slice(0,MAX_UNIT_TRACES);
    const traces:Record<string,unknown[]>={};
-   const reads=await Promise.allSettled(mine.map(async u=>{const tr=await getJson("/api/m15/proxy/trace/"+u.unitId,signal);if(tr.ok&&Array.isArray(tr.body))traces[u.unitId]=tr.body;return tr.ok;}));
+   const reads=await Promise.allSettled(mine.map(async u=>{const tr=await getJson("/api/blood-bank/proxy/trace/"+u.unitId,signal);if(tr.ok&&Array.isArray(tr.body))traces[u.unitId]=tr.body;return tr.ok;}));
    if(signal.aborted)return;
    const partial=!issued.ok||reads.some(x=>x.status!=="fulfilled"||!x.value);
    setBlood({phase:"ready",partial,entries:transfusionEntries(units,traces,p) as Entry[]});

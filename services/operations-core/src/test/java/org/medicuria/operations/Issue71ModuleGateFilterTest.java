@@ -10,7 +10,10 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.stereotype.Component;
 
-/** Issue #71 modules are dark by default: 503 module_not_authorized unless both settings are present and valid. */
+/**
+ * Issue #71 modules are dark by default: 503 module_not_authorized unless both settings are present and valid. The modules the
+ * hospital owner switched on (11 December 2026) are the exception: on unless MEDICURIA_&lt;M&gt;_ENABLED is exactly "false".
+ */
 final class Issue71ModuleGateFilterTest {
  private static final String REF="ISSUE-71/test-only-ref";
  private static MockHttpServletResponse call(Map<String,String> env,String uri)throws Exception{
@@ -26,11 +29,28 @@ final class Issue71ModuleGateFilterTest {
   assertEquals(503,r.getStatus(),uri);
   assertTrue(r.getContentAsString().contains("module_not_authorized"),uri);
  }
- @Test void everyGatedPrefixIsDarkByDefault()throws Exception{
-  for(String prefix:Issue71ModuleGateFilter.GATED.keySet()){assertDark(Map.of(),prefix);assertDark(Map.of(),prefix+"/anything");}
+ private static boolean ownerEnabled(String module){return Issue71ModuleGateFilter.OWNER_ENABLED.contains(module);}
+ @Test void everyGatedPrefixIsDarkByDefaultUnlessTheOwnerSwitchedItOn()throws Exception{
+  for(var e:Issue71ModuleGateFilter.GATED.entrySet()){
+   String prefix=e.getKey();
+   if(ownerEnabled(e.getValue())){
+    assertEquals(299,call(Map.of(),prefix).getStatus(),prefix);
+    assertEquals(299,call(Map.of(),prefix+"/anything").getStatus(),prefix);
+   }else{assertDark(Map.of(),prefix);assertDark(Map.of(),prefix+"/anything");}
+  }
+ }
+ @Test void ownerEnabledModulesAreOffOnlyWhenSwitchedOff()throws Exception{
+  for(var e:Issue71ModuleGateFilter.GATED.entrySet()){
+   if(!ownerEnabled(e.getValue()))continue;
+   String on="MEDICURIA_"+e.getValue()+"_ENABLED";
+   assertDark(Map.of(on,"false"),e.getKey()+"/x");
+   assertEquals(299,call(Map.of(on,"true"),e.getKey()+"/x").getStatus(),e.getKey());
+   assertEquals(299,call(Map.of(on,"FALSE"),e.getKey()+"/x").getStatus(),e.getKey());
+  }
  }
  @Test void bothSettingsAreRequiredAndValidated(){
   Issue71ModuleGateFilter.GATED.forEach((prefix,m)->{try{
+   if(ownerEnabled(m))return;
    String on="MEDICURIA_"+m+"_ENABLED",ref="MEDICURIA_"+m+"_AUTHORIZATION_REF";
    assertDark(Map.of(on,"true"),prefix);
    assertDark(Map.of(ref,REF),prefix);
@@ -51,10 +71,12 @@ final class Issue71ModuleGateFilterTest {
   assertDark(env,entry.getKey());
  }
  @Test void pathTricksDoNotReachAGatedRoute()throws Exception{
-  for(String prefix:Issue71ModuleGateFilter.GATED.keySet()){
-   assertDark(Map.of(),"/"+prefix);
-   assertDark(Map.of(),prefix+";v=1/x");
-   assertDark(Map.of(),prefix.replaceFirst("/api","/%61pi")+"/x");
+  for(var e:Issue71ModuleGateFilter.GATED.entrySet()){
+   String prefix=e.getKey();
+   var off=Map.of("MEDICURIA_"+e.getValue()+"_ENABLED","false");
+   assertDark(off,"/"+prefix);
+   assertDark(off,prefix+";v=1/x");
+   assertDark(off,prefix.replaceFirst("/api","/%61pi")+"/x");
   }
   assertDark(Map.of(),"/%zz");
  }

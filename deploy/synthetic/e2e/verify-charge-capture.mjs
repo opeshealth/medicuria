@@ -3,7 +3,7 @@
 import {signIn} from "./demo-session.mjs";
 const acct = await signIn("billing");
 async function show(title, path) {
-  const r = await acct.get("/api/m19/proxy" + path);
+  const r = await acct.get("/api/billing-and-cashier/proxy" + path);
   const rows = Array.isArray(r.data) ? r.data : (r.data?.items ?? r.data?.rows ?? r.data);
   console.log(`${title}: HTTP ${r.status}`, JSON.stringify(rows).slice(0, 900));
 }

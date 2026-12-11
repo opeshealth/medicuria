@@ -1,6 +1,6 @@
-import {PatientPortalGate} from "../../../components/m18/PatientPortalGate";
+import {PatientPortalGate} from "../../../components/patient-portal/PatientPortalGate";
 import {requestLanguage} from "../../../lib/app-shell/request-language";
-import type {Screen} from "../../../components/m18/PatientPortal";
+import type {Screen} from "../../../components/patient-portal/PatientPortal";
 import {notFound} from "next/navigation";
 
 export const dynamic = "force-dynamic";

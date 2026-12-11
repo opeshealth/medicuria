@@ -5,21 +5,21 @@ const read=p=>readFileSync(p,"utf8");
 const root="apps/web/";
 
 test("M18 patient route fails closed without a configured P03 session cookie and checks origin, csrf header, idempotency",()=>{
- const p=read(root+"app/api/m18/patient/[...segments]/route.ts");
+ const p=read(root+"app/api/patient-portal/patient/[...segments]/route.ts");
  for(const x of ["patientCookieName()","patient_identity_unverified","sameOrigin","x-requested-with","Idempotency-Key",
    'redirect:"error"',"Cache-Control","MEDICURIA_PORTAL_API_ORIGIN","/api/v1/portal/me/"])assert.ok(p.includes(x),x);
  assert.ok(!p.includes("OPS_COOKIE"),"patients must not reuse the staff session cookie");
 });
 
 test("M18 patient policy exposes only /me patient routes and never staff, evaluate or config routes",()=>{
- const s=read(root+"lib/m18/patient-policy.ts");
+ const s=read(root+"lib/patient-portal/patient-policy.ts");
  for(const x of ["check-in","cancel","bills\\/pay","preferences","corrections","record\\/open"])assert.ok(s.includes(x),x);
  for(const bad of ["decide","reply","evaluate","accounts","proxy-grants","releases"])assert.ok(!s.includes(bad),bad);
  assert.ok(s.includes("MEDICURIA_PATIENT_SESSION_COOKIE"));
 });
 
 test("M18 patient policy behaviour",async()=>{
- const src=read(root+"lib/m18/patient-policy.ts").replace(/export /g,"exports.");
+ const src=read(root+"lib/patient-portal/patient-policy.ts").replace(/export /g,"exports.");
  const ts=await import("node:module");
  // compile-free evaluation: strip type annotations used in the file
  const js=src
@@ -45,8 +45,8 @@ test("M18 patient policy behaviour",async()=>{
 });
 
 test("M18 patient screens S01-S06,S08,S09 are bilingual, have all states, confirm cancellation, no mock data",()=>{
- const ui=read(root+"components/m18/PatientPortal.tsx");
- const i18n=read(root+"lib/m18/patient-i18n.ts");
+ const ui=read(root+"components/patient-portal/PatientPortal.tsx");
+ const i18n=read(root+"lib/patient-portal/patient-i18n.ts");
  for(const x of ["en:{","fr:{","emergency","signin","forbidden","unavailable","external","offline","empty"])assert.ok(i18n.includes(x),x);
  for(const x of ["function S01","function S02","function S03","function S04","function S05","function S06","function S08","function S09",
    "ConfirmDialog","StateView",'role="alert"','role="status"',"lang={lang}","aria-current","actingBanner"])assert.ok(ui.includes(x),x);
@@ -56,7 +56,7 @@ test("M18 patient screens S01-S06,S08,S09 are bilingual, have all states, confir
 });
 
 test("M18-S05 reply is addressed from the loaded conversation and names its care team",()=>{
- const ui=read(root+"components/m18/PatientPortal.tsx"),i18n=read(root+"lib/m18/patient-i18n.ts");
+ const ui=read(root+"components/patient-portal/PatientPortal.tsx"),i18n=read(root+"lib/patient-portal/patient-i18n.ts");
  assert.ok(ui.includes('"threads/"+detail.data!.id+"/messages",{teamCode:detail.data!.teamCode,'));
  assert.ok(!ui.includes('"threads/"+sel+"/messages"'));
  assert.ok(ui.includes('f.code==="thread_team_mismatch"?t.teamMismatch'));

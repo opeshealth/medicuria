@@ -19,7 +19,7 @@ try{
  await writeFile(entry,`
    import React from "react";
    import {createRoot} from "react-dom/client";
-   import {PatientPortalEntry} from ${JSON.stringify(path.join(root,"apps/web/components/m18/PatientPortalEntry.tsx"))};
+   import {PatientPortalEntry} from ${JSON.stringify(path.join(root,"apps/web/components/patient-portal/PatientPortalEntry.tsx"))};
    import Triage from ${JSON.stringify(path.join(root,"apps/web/app/workforce/clinical/TriageReassessmentReview.tsx"))};
    import {LoginLanguagePreference} from ${JSON.stringify(path.join(root,"apps/web/app/login/LoginLanguagePreference.ts"))};
    import {setShellLang} from ${JSON.stringify(path.join(root,"apps/web/lib/app-shell/lang-sync.ts"))};

@@ -13,7 +13,7 @@ on:
       - 'apps/web/components/maintenance/**'
       - 'apps/web/components/triage/**'
       - 'apps/web/components/notes/**'
-      - 'apps/web/components/m18/**'
+      - 'apps/web/components/patient-portal/**'
       - 'packages/ux-core/**'
       - '.github/workflows/real-clinical-screens.yml'
   pull_request:
@@ -28,7 +28,7 @@ on:
       - 'apps/web/components/maintenance/**'
       - 'apps/web/components/triage/**'
       - 'apps/web/components/notes/**'
-      - 'apps/web/components/m18/**'
+      - 'apps/web/components/patient-portal/**'
       - 'packages/ux-core/**'
       - '.github/workflows/real-clinical-screens.yml'
 concurrency:

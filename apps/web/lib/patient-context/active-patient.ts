@@ -4,12 +4,12 @@
  * never in browser storage, read once, valid for a short time. The next screen still re-reads and re-authorises through its own BFF;
  * a stale or foreign identifier only produces that screen's own refusal. A reload or new tab asks for the patient again.
  *
- * Built on the existing hand-overs (components/encounters/encounter-context and patient-handoff, lib/m05/observation-handoff),
+ * Built on the existing hand-overs (components/encounters/encounter-context and patient-handoff, lib/clinical-notes-and-diagnoses/observation-handoff),
  * which stay valid for older callers. New code uses only handOffActivePatient / takeActivePatient / useActivePatient / PatientTaskLink.
  */
 import {setEncounterContext,takeEncounterContext} from "../../components/encounters/encounter-context.ts";
 import {setPatientHandoff,takePatientHandoff} from "../../components/encounters/patient-handoff.ts";
-import {handoffToObservationCapture} from "../m05/observation-handoff.ts";
+import {handoffToObservationCapture} from "../clinical-notes-and-diagnoses/observation-handoff.ts";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const isRecordId=(value:unknown):value is string=>typeof value==="string"&&UUID.test(value);

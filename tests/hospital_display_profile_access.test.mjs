@@ -234,11 +234,11 @@ test("the session token itself is never sent to the service",()=>{
 
 // ---------- web: screens and prints read the display route, the settings screen keeps the full one ----------
 test("screens read the display route; only the settings screen reads version and history",async()=>{
- const lib=await import(pathToFileURL(resolve("apps/web/lib/m29/facility-settings.ts")).href);
+ const lib=await import(pathToFileURL(resolve("apps/web/lib/facility-configuration/facility-settings.ts")).href);
  assert.equal(lib.DISPLAY_PROFILE_PATH,"/api/operations/proxy/"+DISPLAY);
  const shared=readFileSync("apps/web/lib/facility-profile.ts","utf8");
  assert.ok(shared.includes("readFacilityProfile()")&&!shared.includes("/api/"),"the shared reader holds no address of its own");
- const reader=readFileSync("apps/web/lib/m29/facility-settings.ts","utf8");
+ const reader=readFileSync("apps/web/lib/facility-configuration/facility-settings.ts","utf8");
  assert.equal(reader.split("/api/operations/proxy/M29/facility-profile").length-1,1,"one address, the display one");
  // a nurse or pharmacist answer: no name is invented when the profile is not saved yet
  const empty=await lib.readFacilityProfile(async()=>({ok:true,json:async()=>({configured:false,values:{hospitalName:null,defaultCurrency:null,defaultLanguage:"en",dateFormat:"DD/MM/YYYY",timeFormat:"24H"},timeZone:null})}));

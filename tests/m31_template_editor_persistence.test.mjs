@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-const {DefinitionRequests,editorValueKey,isStoredDefinition,isTemplateItem,languageLinesComplete}=await import(pathToFileURL(resolve('apps/web/lib/m31/template-editor-state.ts')));
+const {DefinitionRequests,editorValueKey,isStoredDefinition,isTemplateItem,languageLinesComplete}=await import(pathToFileURL(resolve('apps/web/lib/forms-and-documents/template-editor-state.ts')));
 const item={id:'synthetic-a',recordType:'TEMPLATE',status:'DRAFT',version:3,fields:{title:'Synthetic'}};
 const definition={schemaVersion:'1',sections:[{key:'s',title:{en:'S',fr:'S'},fields:[{key:'f',type:'text',label:{en:'F',fr:'F'}}]}]};
 const receipt={itemId:item.id,definitionVersion:3,definition,contentDigest:'a'.repeat(64),fieldSchemaDigest:'b'.repeat(64),renderVersion:'1',storageRef:'m31-template-definition:synthetic-a:3'};

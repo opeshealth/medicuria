@@ -86,7 +86,7 @@ test("all existing coded alias families preserve query context and refuse foreig
 });
 test("every governed setting retains its canonical or supplemental page without a code label",async()=>{
  const {programmePageReference,programmeDisplayText}=await import("../apps/web/lib/programmes/pages.ts");
- const settings=JSON.parse(read("apps/web/lib/m29/facility-settings.json"));
+ const settings=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json"));
  // Main added hospital city and custom seal settings; the statistician added 15 report settings; a211e72fa moved six billing values
  // out of the code into settings (statistics payer categories and ageing days, cash denominations, currency names, charge overlap, name refresh).
  // A floor, not an exact count: settings are still being added as hard-coded values move to the admin panel. Losing one fails;

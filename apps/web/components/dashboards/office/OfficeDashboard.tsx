@@ -13,16 +13,16 @@ import {showTime as hospitalTime,useFacilityProfile} from "../../../lib/facility
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeActions,officeRoleFor,plannedSources,readSource,visible,
  type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficeVisual,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
-import {formatMinor} from "../../../lib/m19/format";
-import {onQueueChanged,announceQueueChanged} from "../../../lib/m19/queue-events";
-import {call} from "../../../lib/m19/client";
-import {printDocumentSrc} from "../../../lib/m19/stored-print.mjs";
-import type {PrintedDoc} from "../../m19/PrintPreview";
+import {formatMinor} from "../../../lib/billing-and-cashier/format";
+import {onQueueChanged,announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
+import {call} from "../../../lib/billing-and-cashier/client";
+import {printDocumentSrc} from "../../../lib/billing-and-cashier/stored-print.mjs";
+import type {PrintedDoc} from "../../billing-and-cashier/PrintPreview";
 import dynamic from "next/dynamic";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
 /** The embedded billing workbench is large and only the finance home shows it: load it on demand, in the browser, after the home has painted. */
-const BillingWorkbench=dynamic(()=>import("../../m19/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
+const BillingWorkbench=dynamic(()=>import("../../billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
 import {MODULE_ICONS} from "../../app-shell/module-icons.mjs";
 import {HomeFailed,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 

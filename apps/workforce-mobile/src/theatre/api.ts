@@ -1,5 +1,5 @@
 /**
- * Theatre / caesarean section (M14), the same calls the web makes (apps/web/components/m14/M14Workbench.tsx, apps/web/lib/m14/theatre-workflow.ts).
+ * Theatre / caesarean section (M14), the same calls the web makes (apps/web/components/surgery-and-theatre/M14Workbench.tsx, apps/web/lib/surgery-and-theatre/theatre-workflow.ts).
  * Server: services/operations-core/.../M14Api.java, M14Service.java, M14OperativeSummaryApi.java, M14OperativeSummaryService.java.
  *
  *  GET  operations/M14/config                       (m14:read)   approved facility configuration (checklist items, emergency reasons...)

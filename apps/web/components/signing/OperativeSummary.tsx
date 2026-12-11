@@ -2,7 +2,7 @@
 import {FilePen,FilePlus2,PenLine} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {sha256Hex} from "../../lib/m31/document-print";
+import {sha256Hex} from "../../lib/forms-and-documents/document-print";
 import {attest,operations} from "../../lib/signing/client";
 import type {SignatureRow} from "../../lib/signing/strings";
 import {SignatureTable,SignerKeys,useSigning,useStaffNames} from "./Signatures";

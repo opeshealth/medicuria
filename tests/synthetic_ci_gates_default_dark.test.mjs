@@ -6,7 +6,10 @@ import {readFileSync,readdirSync,statSync} from "node:fs";
 import {moduleAuthorized,operationsSegmentAuthorized} from "../apps/web/lib/issue71-module-gate.mjs";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const GATED=["M07","M08","M09","M10","M11","M12","M13","M14","M15","M17","M18","M19","M20","M36"];
+// Blood bank, patient portal, billing and cashier, and devices and gateways were switched on by the hospital owner's order of
+// 11 December 2026 (apps/web/lib/issue71-module-gate.mjs): on unless explicitly switched off. The rest stay dark by default.
+const OWNER_ON=["M15","M18","M19","M36"];
+const GATED=["M07","M08","M09","M10","M11","M12","M13","M14","M17","M20"];
 const GOVERNED=["MEDICURIA_HR_MIN_REST_HOURS","MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS","MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES"];
 const CI_REF="SYNTHETIC-CI-NOT-AUTHORIZED";
 // The environment a container of the default stack receives: every "${VAR:-}" interpolates to the empty string.
@@ -23,7 +26,11 @@ test("the default synthetic compose and up.sh leave every gated module dark, so 
   assert.equal(moduleAuthorized(m,env),false,m+" BFF gate must refuse (503) on the default stack");
   assert.doesNotMatch(up,new RegExp(`MEDICURIA_${m}_ENABLED=`),m);
  }
- for(const m of ["M14","M15","M19","M36"])assert.equal(operationsSegmentAuthorized(m,env),false,m);
+ assert.equal(operationsSegmentAuthorized("M14",env),false,"M14");
+ for(const m of OWNER_ON){
+  assert.notEqual(env[`MEDICURIA_${m}_ENABLED`],"false",m+" is not switched off on the default stack");
+  assert.equal(moduleAuthorized(m,env),true,m+" is on by the owner's order");
+ }
  assert.ok(!compose.includes(CI_REF),"the CI reference never appears in the default stack");
  for(const k of GOVERNED){assert.equal(env[k]??"","",k+" has no default");assert.doesNotMatch(up,new RegExp(k+"="),k);}
  assert.match(compose,/x-gated: &gated\r?\n\s+profiles: \[needs-governed-config\]/,"HR and nutrition stay behind their profile by default");

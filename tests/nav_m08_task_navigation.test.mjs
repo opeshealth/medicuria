@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {parseContext,TTL_MS,M08_ROUTE} from "../apps/web/lib/m08/task-context.ts";
+import {parseContext,TTL_MS,M08_ROUTE} from "../apps/web/lib/medication-prescribing/task-context.ts";
 
 const O="55555555-5555-4555-8555-555555555555",P="44444444-4444-4444-8444-444444444444";
 const now=1_800_000_000_000;
@@ -50,7 +50,7 @@ test("unsaved editor or reconciliation input guards refresh/close and in-app tas
  assert.match(s,/if\(dirty\)\{e\.preventDefault\(\);setPendingLeave\(\{href,ctx\}\);return;\}/);
 });
 test("hand-off storage is session-scoped and one-use",()=>{
- const c=src("apps/web/lib/m08/task-context.ts");
+ const c=src("apps/web/lib/medication-prescribing/task-context.ts");
  assert.match(c,/sessionStorage\.removeItem\(M08_CONTEXT_KEY\)/);
  assert.doesNotMatch(c,/localStorage|location\.|URLSearchParams/);
 });

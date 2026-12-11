@@ -1,4 +1,4 @@
-import {IntentKeys,intentOf} from "../m19/intent-key.ts";
+import {IntentKeys,intentOf} from "../billing-and-cashier/intent-key.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const hex=/^[0-9a-f]{64}$/;
 export const ident=/^[A-Za-z0-9_.-]{1,64}$/;

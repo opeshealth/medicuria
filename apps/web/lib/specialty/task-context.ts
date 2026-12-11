@@ -1,4 +1,4 @@
-/** M17 task-to-task hand-off (navigation only, no authority), following lib/m08/task-context.ts.
+/** M17 task-to-task hand-off (navigation only, no authority), following lib/medication-prescribing/task-context.ts.
  * The worklist passes an opaque episode UUID to the longitudinal view through a one-use, 15-minute sessionStorage entry instead of the URL.
  * The destination still reads the episode through /api/specialty/proxy, which re-checks session, role, cell scope and the Issue #71 gate.
  */

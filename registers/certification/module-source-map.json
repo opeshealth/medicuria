@@ -286,7 +286,7 @@
    "workflows": [],
    "web": [
     "apps/web/components/StoresControlPanel.tsx",
-    "apps/web/lib/m22-*"
+    "apps/web/lib/stores-stock-*"
    ]
   },
   "M23": {

@@ -1,6 +1,6 @@
 "use client";
 /**
- * One invoice and one payment, read through /api/m19/proxy. Amounts are whole minor units from the billing service and are shown
+ * One invoice and one payment, read through /api/billing-and-cashier/proxy. Amounts are whole minor units from the billing service and are shown
  * with the decimal places of the hospital's own currency list; when those are not known the amount is shown in minor units with
  * the currency code, never rounded or guessed. Issuing, cancelling, refunds and printing stay on the existing billing screens.
  */
@@ -8,8 +8,8 @@ import {useCallback,useMemo} from "react";
 import {Badge,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {decimalsFor,decimalsFromCurrencyList} from "../../lib/m19/amount";
-import {formatMinor} from "../../lib/m19/format";
+import {decimalsFor,decimalsFromCurrencyList} from "../../lib/billing-and-cashier/amount";
+import {formatMinor} from "../../lib/billing-and-cashier/format";
 import {recordPath} from "./detail-routes.mjs";
 import {Facts,RecordLink,RecordPage,RecordPatient,Related,readJson,rows,s,useDetailText,usePart,useRecord,useWhen,useWho,type Row} from "./RecordDetail";
 
@@ -27,7 +27,7 @@ const TEXT={
   openPayment:"Ouvrir le paiement",received:"Reçu",change:"Monnaie rendue",balanceAfter:"Solde après paiement",receiptIssued:"Reçu émis",receiptBy:"Reçu émis par",recorded:"Enregistré",
   failure:"Motif de l’échec",openInvoice:"Ouvrir la facture",receiptTitle:"Reçu"},
 };
-const billing=(route:string)=>"/api/m19/proxy/"+route;
+const billing=(route:string)=>"/api/billing-and-cashier/proxy/"+route;
 
 /** Money in the currency's own decimal places from the hospital's currency list. */
 function useMoney(currency:unknown){

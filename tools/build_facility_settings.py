@@ -8,15 +8,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = "apps/web/lib/m29/facility-settings.json"
+OUT = "apps/web/lib/facility-configuration/facility-settings.json"
 REQUIRED = ("key", "module", "labelEn", "labelFr", "type", "scope", "ownerService", "readApi", "writeApi", "screenId", "permission", "effect", "basis")
 STATES = {"working", "form_here", "gap"}
 # Service API prefix -> browser proxy. Longest first.
 PROXIES = [
-    ("/api/v1/operations/M19/billing/", "/api/m19/proxy/"), ("/api/v1/operations/M36/", "/api/m36/proxy/"),
-    ("/api/v1/operations/M15/", "/api/m15/proxy/"), ("/api/v1/operations/", "/api/operations/proxy/"),
+    ("/api/v1/operations/M19/billing/", "/api/billing-and-cashier/proxy/"), ("/api/v1/operations/M36/", "/api/devices-and-gateways/proxy/"),
+    ("/api/v1/operations/M15/", "/api/blood-bank/proxy/"), ("/api/v1/operations/", "/api/operations/proxy/"),
     ("/api/v1/clinical/lab/", "/api/lab/proxy/"), ("/api/v1/clinical/nursing/", "/api/nursing/proxy/"),
-    ("/api/v1/imaging/", "/api/imaging/proxy/"), ("/api/v1/portal/", "/api/m18/proxy/"),
+    ("/api/v1/imaging/", "/api/imaging/proxy/"), ("/api/v1/portal/", "/api/patient-portal/proxy/"),
     *[(f"/api/v1/{name}/", f"/api/{name}/proxy/") for name in
       ("scheduling", "hr", "privacy", "reliability", "analytics", "insurance", "specialty", "nutrition", "offline", "fleet", "content", "referrals")],
 ]

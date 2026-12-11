@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(p,"utf8");
-const ui=read("apps/web/components/m33/GrantAdminWorkbench.tsx");
-const route=read("apps/web/app/api/m33/grant-admin/[...segments]/route.ts");
+const ui=read("apps/web/components/identity-and-access/GrantAdminWorkbench.tsx");
+const route=read("apps/web/app/api/identity-and-access/grant-admin/[...segments]/route.ts");
 test("M33 screens exist in the canonical register and the workbench handles every state, EN/FR",()=>{
  const reg=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(x=>x.module==="M33").map(x=>x.id);
  for(const id of ["M33-S03","M33-S05"]){assert.ok(reg.includes(id));assert.ok(ui.includes(id));}
  for(const s of ["loading","signin","forbidden","error","none:","fr:{","useConfirmDialog","<AccessFrame","confirmRevoke","confirmApprove"])
   assert.ok(ui.includes(s),s);
- const frame=read("apps/web/components/m33/AccessFrame.tsx");
+ const frame=read("apps/web/components/identity-and-access/AccessFrame.tsx");
  for(const s of ["aria-live",'role="status"','kind="loading"','kind="login"','kind="denied"','kind="error"',"screenLabel(screen,lang)","Name not available","Nom non disponible"])assert.ok(frame.includes(s),s);
  assert.ok(!/<nav|aria-current|slice\(0,8\)/.test(ui+frame),"no in-page menu and no identifier fragments");
 });
@@ -24,7 +24,7 @@ test("the role profile picker fills the permissions and never submits a profile 
  assert.ok(submit.includes("f.perms.split")&&!submit.includes("profile"));
 });
 test("SY-12: a retried M33 action reuses its key until a success or a definite refusal",async()=>{
- const {call}=await import("../apps/web/lib/m33/client.ts");
+ const {call}=await import("../apps/web/lib/identity-and-access/client.ts");
  const keys=[];let answer=[];
  globalThis.fetch=async(_url,init)=>{keys.push(init.headers["Idempotency-Key"]);const [status,body]=answer.shift();
   return {ok:status<300,status,json:async()=>body};};

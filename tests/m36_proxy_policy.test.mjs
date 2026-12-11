@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {allowed,safeSegments,query,commandIdOk} from "../apps/web/lib/m36/proxy-policy.mjs";
+import {allowed,safeSegments,query,commandIdOk} from "../apps/web/lib/devices-and-gateways/proxy-policy.mjs";
 const id="0b6c8e42-6a53-4c9e-9d3b-5d3b2f1a7c10";
 test("browser can read and act on fleet, mapping, association and review routes",()=>{
  for(const p of ["models","policy","devices","associations","readings","gateways","devices/"+id,"devices/"+id+"/mappings","gateways/"+id+"/reports","entities/"+id+"/audit"])
@@ -54,7 +54,7 @@ test("every write must carry a UUID commandId",()=>{
  assert.equal(commandIdOk(null),false);
 });
 test("M36-S05 offers the diagnostic action and tells every outcome apart in English and French",()=>{
- const ui=readFileSync("apps/web/components/m36/M36Workbench.tsx","utf8");
+ const ui=readFileSync("apps/web/components/devices-and-gateways/M36Workbench.tsx","utf8");
  for(const k of ["runDiagnostic","stREQUESTED","stPICKED_UP","stOBSERVED","stFAILED","stTIMED_OUT","errKey","errOpen","errRole"]){
   const texts=[...ui.matchAll(new RegExp("[ ,]"+k+':"([^"]+)"',"g"))].map(m=>m[1]);
   assert.equal(texts.length,2,k);assert.notEqual(texts[0],texts[1],k);

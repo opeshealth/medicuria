@@ -5,8 +5,8 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import {handleGrantAdmin,resolveAdminIdentity} from "../apps/web/lib/m33/grant-admin-http.mjs";
-import {createGrantAdminService} from "../apps/web/lib/m33/grant-admin-service.mjs";
+import {handleGrantAdmin,resolveAdminIdentity} from "../apps/web/lib/identity-and-access/grant-admin-http.mjs";
+import {createGrantAdminService} from "../apps/web/lib/identity-and-access/grant-admin-service.mjs";
 import {syntheticGrantAdminService} from "../apps/web/lib/synthetic-preview/identity-and-access.mjs";
 
 const cell="11111111-1111-4111-8111-111111111111",facility="22222222-2222-4222-8222-222222222222";

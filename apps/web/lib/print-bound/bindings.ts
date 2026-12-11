@@ -4,7 +4,7 @@
 import {loadP03,presentP03} from "../lab/specimen-collection-label.ts";
 import {loadP04,presentP04} from "../lab/laboratory-result-report.ts";
 import {loadP05,presentP05} from "../imaging/radiology-report.ts";
-import {bloodCode,loadBlood,presentBlood} from "../m15/print-blood.ts";
+import {bloodCode,loadBlood,presentBlood} from "../blood-bank/print-blood.ts";
 export type Locale="en"|"fr";
 export type Json=Record<string,unknown>;
 export const BOUND_CODES=["P01","P02","P03","P04","P05","P08","P09","P13","P14","HT-BLO-005","HT-BLO-006","HT-BLO-008"] as const;
@@ -117,7 +117,7 @@ export async function load(code:BoundCode,reference:string|null,read:Read):Promi
    const [person,signing]=await Promise.all([patient(c.patientRef),maybe("/api/operations/proxy/M14/cases/"+ref+"/operative-summary")]);
    return {records:{details,signing,patient:person}};
   }
-  return {records:{unit:await must("/api/m15/proxy/unit/"+ref),events:await must("/api/m15/proxy/transfusion/"+ref)}};
+  return {records:{unit:await must("/api/blood-bank/proxy/unit/"+ref),events:await must("/api/blood-bank/proxy/transfusion/"+ref)}};
  }catch(e){return {reason:e instanceof Refusal?e.reason:"unavailable"};}
 }
 

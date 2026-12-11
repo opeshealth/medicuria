@@ -1,4 +1,4 @@
-// Mobile-only strings, EN and FR. Patient portal wording is reused from the web dictionary (apps/web/lib/m18/patient-i18n.ts), not duplicated.
+// Mobile-only strings, EN and FR. Patient portal wording is reused from the web dictionary (apps/web/lib/patient-portal/patient-i18n.ts), not duplicated.
 export type Locale = "en" | "fr";
 
 export const dict = {

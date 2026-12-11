@@ -83,7 +83,7 @@ test("every document that is not validly issued carries the shared repeating pag
  const shared=read("apps/web/components/print-marks/print-marks.css"),mark=read("apps/web/components/print-marks/PrintMark.tsx");
  for(const token of ["display:table-header-group","break-inside:avoid",'counter(page) " / " counter(pages)',"color:#000"])assert.ok(shared.includes(token),token);
  for(const token of ["SAMPLE · NOT VALID","MODÈLE · NON VALIDE","PREVIEW · NOT VALID","APERÇU · NON VALIDE"])assert.ok(mark.includes(token),token);
- for(const file of ["app/ui/printables/PrintablePreview.tsx","app/documents/DocumentRenderer.tsx","components/print-bound/BoundDocument.tsx","components/m18/M18DocumentView.tsx","components/MortuaryWorkbench.tsx","components/m31/TemplatePreview.tsx"]){
+ for(const file of ["app/ui/printables/PrintablePreview.tsx","app/documents/DocumentRenderer.tsx","components/print-bound/BoundDocument.tsx","components/patient-portal/M18DocumentView.tsx","components/MortuaryWorkbench.tsx","components/forms-and-documents/TemplatePreview.tsx"]){
   assert.match(read("apps/web/"+file),/print-marked"[^\n]*>\r?\n\s*<PrintMark /,file+" must start with the repeating mark");
  }
  const pages=[...printCss.matchAll(/@page syn-doc-\w+\{.*/g)].map(m=>m[0]);

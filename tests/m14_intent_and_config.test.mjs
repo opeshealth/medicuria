@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {intentKeys,stableJson,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,REQUIRES} from '../apps/web/lib/m14/theatre-workflow.ts';
+import {intentKeys,stableJson,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,REQUIRES} from '../apps/web/lib/surgery-and-theatre/theatre-workflow.ts';
 test('W3-08: one command id per intent, reused on retry, new after success or changed inputs',()=>{
  let n=0;const k=intentKeys(()=>'id-'+(++n));
  const a=k.key('cases/x/checklist',{phase:'SIGN_IN',itemCode:'A'});
@@ -20,7 +20,7 @@ test('W3-03: config kinds match M14Service and every required kind has an EN/FR 
  for(const k of [...kinds,...Object.values(REQUIRES).flat()])for(const l of ['en','fr'])assert.notEqual(configKindLabel(k,l),k,k);
 });
 test('W3-05 and R-W1-01: theatre banner and identity confirmations',()=>{
- const src=readFileSync(new URL('../apps/web/components/m14/M14Workbench.tsx',import.meta.url),'utf8');
+ const src=readFileSync(new URL('../apps/web/components/surgery-and-theatre/M14Workbench.tsx',import.meta.url),'utf8');
  assert.match(src,/usePatientAllergyStatus\(/);assert.match(src,/allergy=\{caseAllergy\}/);assert.match(src,/recordNumber\(caseRef\)/);
  assert.ok(!src.includes('crypto.randomUUID()'),'no fresh id per submit');
  // Identity ticks only render, and their actions only enable, when name, birth date or age and record number are shown.
@@ -30,24 +30,24 @@ test('W3-05 and R-W1-01: theatre banner and identity confirmations',()=>{
  assert.match(src,/disabled=\{busy\|\|!idOk\(caseRow\.patientRef\)\}/);
 });
 test('SY-03: an older theatre read is fenced out and aborted; only the selected case is shown',async()=>{
- const {LoadFence,detailMatches}=await import('../apps/web/lib/m14/theatre-workflow.ts');
+ const {LoadFence,detailMatches}=await import('../apps/web/lib/surgery-and-theatre/theatre-workflow.ts');
  const f=new LoadFence();const a=f.begin();assert.equal(a.current(),true);
  const b=f.begin();assert.equal(a.current(),false);assert.equal(a.signal.aborted,true);assert.equal(b.current(),true);
  f.cancel();assert.equal(b.current(),false);assert.equal(b.signal.aborted,true);
  const A='14000000-0000-4000-8000-00000000000a',B='14000000-0000-4000-8000-00000000000b';
  assert.equal(detailMatches({case:{caseId:A}},A),true);assert.equal(detailMatches({case:{caseId:A}},B),false);
  assert.equal(detailMatches(null,A),false);assert.equal(detailMatches({case:{caseId:A}},''),false);
- const src=readFileSync(new URL('../apps/web/components/m14/M14Workbench.tsx',import.meta.url),'utf8');
+ const src=readFileSync(new URL('../apps/web/components/surgery-and-theatre/M14Workbench.tsx',import.meta.url),'utf8');
  assert.match(src,/detailFence\.current\.begin\(\)/);assert.match(src,/loadDetails\(selectedRef\.current\)/);assert.match(src,/detailFence\.current\.cancel\(\);setDetails\(null\)/);
- assert.match(readFileSync(new URL('../apps/web/components/m14/M14ConfigPanel.tsx',import.meta.url),'utf8'),/reads\.current\.begin\(\)/);
+ assert.match(readFileSync(new URL('../apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx',import.meta.url),'utf8'),/reads\.current\.begin\(\)/);
 });
 test('menu anchor #theatre-configuration opens the configuration section',()=>{
- const src=readFileSync(new URL('../apps/web/components/m14/M14Workbench.tsx',import.meta.url),'utf8');
+ const src=readFileSync(new URL('../apps/web/components/surgery-and-theatre/M14Workbench.tsx',import.meta.url),'utf8');
  assert.equal((src.match(/id="theatre-configuration"/g)||[]).length,2,'both placements carry the anchor');
  assert.match(src,/window\.location\.hash==="#theatre-configuration"/);assert.match(src,/<InFrontDialog open=\{configOpen\}/,'the configuration opens in front of the page, not inline');
 });
 test('AC-03 and R-W3-08: one-page checklist per phase, and auto-refresh reloads the open case',()=>{
- const src=readFileSync(new URL('../apps/web/components/m14/M14Workbench.tsx',import.meta.url),'utf8');
+ const src=readFileSync(new URL('../apps/web/components/surgery-and-theatre/M14Workbench.tsx',import.meta.url),'utf8');
  assert.match(src,/void recordMany\("cases\/"\+selected\+"\/checklist",bodies,reset\)/);
  assert.match(src,/name=\{"r-"\+c\.code\}/);assert.ok(!src.includes('{todo.map(c=><option'),'no item-by-item picker');
  assert.match(src,/b\.result==="NOT_APPLICABLE"&&!b\.note/);
@@ -55,7 +55,7 @@ test('AC-03 and R-W3-08: one-page checklist per phase, and auto-refresh reloads 
 });
 
 test("R-W3-06: the emergency step lists exceptions still waiting for a second person", () => {
-  const src = readFileSync(new URL("../apps/web/components/m14/M14Workbench.tsx", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../apps/web/components/surgery-and-theatre/M14Workbench.tsx", import.meta.url), "utf8");
   assert.match(src, /priority==="EMERGENCY"&&\["BOOKED","PRE_OP_VERIFIED"\]/);
   assert.match(src, /filter\(e=>!e\.approvedBy\)/);
   assert.match(src, /waitingTitle:"Emergency exceptions waiting for a second person"/);

@@ -2,9 +2,9 @@ import {portalDocumentPath} from "../../../lib/app-shell/public-page-routes.mjs"
 import {PrintText} from "../../../components/print-marks/PrintMark";
 import Link from "next/link";
 import {ArrowLeft,FileText} from "lucide-react";
-import styles from "../../../components/m18/portal-entry.module.css";
+import styles from "../../../components/patient-portal/portal-entry.module.css";
 import documentCatalog from "../../../../../registers/hospital-document-template-catalog-v1.json";
-import {DOC_STRINGS,M18_DOC_IDS} from "../../../lib/m18/documents";
+import {DOC_STRINGS,M18_DOC_IDS} from "../../../lib/patient-portal/documents";
 import {requestLanguage} from "../../../lib/app-shell/request-language";
 
 export default async function PortalDocuments({searchParams}:{searchParams:Promise<{lang?:string|string[]}>}){

@@ -1,8 +1,8 @@
 import {notFound,redirect} from "next/navigation";
 import {screenLabel,screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
-import {translate} from "../../../../lib/m19/i18n";
-import {BillingWorkbench,type Tab} from "../../../../components/m19/BillingWorkbench";
+import {translate} from "../../../../lib/billing-and-cashier/i18n";
+import {BillingWorkbench,type Tab} from "../../../../components/billing-and-cashier/BillingWorkbench";
 
 type Search={searchParams:Promise<{screen?:string|string[]}>};
 const known=(value:unknown):value is string=>typeof value==="string"&&/^M19-(S0[1-7]|setup)$/.test(value);

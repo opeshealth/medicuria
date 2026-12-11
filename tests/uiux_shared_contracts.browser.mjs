@@ -19,7 +19,7 @@ try{
  await writeFile(at('entry.tsx'),`import ${web('app/globals.css')};import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
  import {Panel,TileList,StatTile,WorklistTable} from ${web('components/dashboards/kit/Kit.tsx')};
  import {FormSection,Field,FormActions} from ${web('components/dashboards/kit/Form.tsx')};
- import {Confirm} from ${web('components/m19/ui.tsx')};
+ import {Confirm} from ${web('components/billing-and-cashier/ui.tsx')};
  function Fixture(){const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);window.__busy=setBusy;return <main style={{padding:16,maxWidth:1200,margin:'auto'}}>
  <h1>Consultations — références synthétiques</h1><p><em>Une interface lisible et accessible</em></p>
  <TileList><StatTile label='Consultations en attente de prise en charge' value={18} hint='Dernière lecture réussie à 08:15' href='#queue' linkLabel='Ouvrir la file de consultations'/></TileList>

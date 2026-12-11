@@ -30,7 +30,7 @@ import {ProcurementCodeDatalists,ProcurementContractsPanel,ProcurementGovernance
 // ===== import slot M22 begin =====
 import {StoresControlPanel} from "./StoresControlPanel";
 import {ModuleSettingsPanel} from "./settings/ModuleSettingsPanel";
-import {STOCK_CLASSES,m22RefusalMessage} from "../lib/m22-stock-class";
+import {STOCK_CLASSES,m22RefusalMessage} from "../lib/stores-stock-class";
 // ===== import slot M22 end =====
 // ===== import slot M23 begin =====
 import {M23DetailScreens,m23PanelActions} from "./maintenance/AssetDetailScreens";

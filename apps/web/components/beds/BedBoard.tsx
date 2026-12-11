@@ -1,6 +1,6 @@
 "use client";
-import {announceQueueChanged} from "../../lib/m19/queue-events";
-import {useCurrencyName} from "../../lib/m19/currency-name";
+import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
+import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {uuidV4} from "../../lib/uuid";
 import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Check,ClipboardCheck,Clock,FileText,HeartPulse,LayoutGrid,List,LogOut,Pill,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";

@@ -11,7 +11,7 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,StateMessage,TabList,TabPanel,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,useInFrontClose,useInFrontConfirm,type AvpuLevel} from "../dashboards/kit";
 import "./observation-governance.css";
-import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
+import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {handoffText,interpretationText,observationReason} from "../../lib/observations/source-reasons.mjs";

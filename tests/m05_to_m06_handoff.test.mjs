@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
-import {handoffToObservationCapture,takeObservationCaptureHandoff,clearObservationCaptureHandoff,OBSERVATION_CAPTURE_ROUTE} from "../apps/web/lib/m05/observation-handoff.ts";
+import {handoffToObservationCapture,takeObservationCaptureHandoff,clearObservationCaptureHandoff,OBSERVATION_CAPTURE_ROUTE} from "../apps/web/lib/clinical-notes-and-diagnoses/observation-handoff.ts";
 const patient="11111111-1111-4111-8111-111111111111",encounter="22222222-2222-4222-8222-222222222222";
 let cookie="";Object.defineProperty(globalThis,"document",{configurable:true,value:{get cookie(){return cookie;}}});
 const session=()=>{cookie="__Host-synq_ops_csrf=synthetic-session-a";clearObservationCaptureHandoff();};

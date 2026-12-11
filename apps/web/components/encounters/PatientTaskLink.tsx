@@ -4,8 +4,8 @@ import type {MouseEvent as ReactMouseEvent,ReactNode} from "react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {handOffActivePatient,isRecordId} from "../../lib/patient-context/active-patient";
-import {handOff as handOffM05} from "../../lib/m05/task-context";
-import {handOff as handOffM08} from "../../lib/m08/task-context";
+import {handOff as handOffM05} from "../../lib/clinical-notes-and-diagnoses/task-context";
+import {handOff as handOffM08} from "../../lib/medication-prescribing/task-context";
 import {handoffLabTask,type LabTask} from "../lab/lab-workflow";
 import {isEncounterNavigation} from "./encounter-context";
 

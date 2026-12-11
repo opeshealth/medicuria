@@ -5,7 +5,7 @@ on:
     paths:
       - 'apps/web/components/notes/**'
       - 'apps/web/components/diagnoses/**'
-      - 'apps/web/lib/m05/**'
+      - 'apps/web/lib/clinical-notes-and-diagnoses/**'
       - 'apps/web/app/workforce/clinical/**'
       - 'apps/web/components/app-shell/**'
       - 'apps/web/lib/app-shell/**'

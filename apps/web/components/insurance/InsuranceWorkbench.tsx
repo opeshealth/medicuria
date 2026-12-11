@@ -17,7 +17,7 @@ import {ListNote,useInsuranceList} from "./InsuranceShared";
 import {InsuranceRecord} from "./InsuranceRecord";
 import {AdjudicationForm,AppealDecisionForm,AppealForm,AuthorizationDecisionForm,AuthorizationForm,ClaimForm,ConfirmAdjudicationForm,CoverageForm,EligibilityForm,EndCoverageForm,ReviseClaimForm,SettlementForm,StepButtons,type FormContext,type Run,type Step} from "./InsuranceForms";
 import {insuranceCodeLabel,insuranceRefusal} from "../../lib/insurance/settings";
-import {formatMinor} from "../../lib/m19/format";
+import {formatMinor} from "../../lib/billing-and-cashier/format";
 export type Screen="M20-S01"|"M20-S02"|"M20-S03"|"M20-S04"|"M20-S05"|"M20-S06";
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[

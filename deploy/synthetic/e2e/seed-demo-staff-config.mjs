@@ -105,7 +105,7 @@ const printTemplates = [["P11", "en", "Payment receipt"], ["P11", "fr", "Reçu d
   ["DOC-M19-03", "en", "Cashier shift reconciliation"], ["DOC-M19-03", "fr", "Rapprochement de caisse"], ["DOC-M19-06", "en", "Refund and credit note"], ["DOC-M19-06", "fr", "Remboursement et avoir"],
   ["DOC-M19-09", "en", "Daily cashier report"], ["DOC-M19-09", "fr", "Rapport quotidien de caisse"]];
 async function printing() {
-  const maker = await signIn("cashier"), checker = await signIn("billingapprover"), base = "/api/m19/proxy/print/templates";
+  const maker = await signIn("cashier"), checker = await signIn("billingapprover"), base = "/api/billing-and-cashier/proxy/print/templates";
   for (const [docCode, locale] of printTemplates) {
     await step(`M19 print template ${docCode} ${locale}`, async () => {
       const list = must(await maker.get(base), "list");

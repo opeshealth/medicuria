@@ -106,7 +106,7 @@ async function pharmacy() {
   return {maker, checker, controls};
 }
 
-const BILL = "/api/m19/proxy/config/";
+const BILL = "/api/billing-and-cashier/proxy/config/";
 async function billing() {
   const maker = await signIn(persona("BILLING_MAKER", "billingconfigmaker")), checker = await signIn(persona("BILLING_CHECKER", "billingconfigchecker"));
   const rows = {};

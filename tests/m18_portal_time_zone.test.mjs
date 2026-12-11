@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
-const t=await import(pathToFileURL(path.join(root,"apps/web/lib/m18/portal-time.mjs")).href);
+const t=await import(pathToFileURL(path.join(root,"apps/web/lib/patient-portal/portal-time.mjs")).href);
 
 test("M18 shows times in the facility zone from settings, never the browser's or a fixed zone",()=>{
  assert.equal(t.portalZone({configured:true,timeZone:"Africa/Douala"}),"Africa/Douala");
@@ -23,11 +23,11 @@ test("M18 shows times in the facility zone from settings, never the browser's or
  assert.equal(t.wallToInstant("05/12/2026 08:00","UTC"),null);
 });
 test("the portal screens and BFF use the facility zone route, not toLocaleString or a hard-coded zone",()=>{
- const ui=readFileSync(path.join(root,"apps/web/components/m18/PatientPortal.tsx"),"utf8");
+ const ui=readFileSync(path.join(root,"apps/web/components/patient-portal/PatientPortal.tsx"),"utf8");
  assert.ok(!/toLocaleString\(/.test(ui),"no browser-zone formatting");
  assert.ok(!/timeZone:"UTC"/.test(ui),"no fixed zone");
  assert.match(ui,/useLoad<unknown>\("time-zone"/);
- assert.match(readFileSync(path.join(root,"apps/web/lib/m18/patient-policy.ts"),"utf8"),/\^time-zone\$/);
+ assert.match(readFileSync(path.join(root,"apps/web/lib/patient-portal/patient-policy.ts"),"utf8"),/\^time-zone\$/);
  const api=readFileSync(path.join(root,"services/portal-core/src/main/java/org/medicuria/portal/PortalTimeZoneApi.java"),"utf8");
  assert.match(api,/@GetMapping\("\/me\/time-zone"\)/);
 });

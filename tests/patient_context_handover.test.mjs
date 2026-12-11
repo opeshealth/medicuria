@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {handOffActivePatient,takeActivePatient,clearActivePatient,isRecordId} from "../apps/web/lib/patient-context/active-patient.ts";
-import {takeObservationCaptureHandoff} from "../apps/web/lib/m05/observation-handoff.ts";
+import {takeObservationCaptureHandoff} from "../apps/web/lib/clinical-notes-and-diagnoses/observation-handoff.ts";
 
 const patient="11111111-1111-4111-8111-111111111111",encounter="22222222-2222-4222-8222-222222222222",other="33333333-3333-4333-8333-333333333333",kase="44444444-4444-4444-8444-444444444444";
 
