@@ -21,8 +21,8 @@ describe('ux-core localization & workspace helpers', () => {
   });
 
   it('translates known keys in EN/FR and falls back to the key for unknown strings', () => {
-    expect(translate('en', 'workforce')).toBe('Workforce');
-    expect(translate('fr', 'workforce')).toBe('Personnel');
+    expect(translate('en', 'workforce')).toBe('Clinical workforce');
+    expect(translate('fr', 'workforce')).toBe('Équipe soignante');
     expect(translate('fr', 'nonexistent_key')).toBe('nonexistent_key');
   });
 
@@ -48,7 +48,7 @@ describe('ux-core localization & workspace helpers', () => {
 
 describe('ux-core patient registration drafts & submission gates', () => {
   it('creates an unverified blank registration draft', () => {
-    expect(blankRegistrationDraft()).toEqual({
+    expect(blankRegistrationDraft('en')).toEqual({
       name: '',
       birthInformation: 'unknown',
       dateOfBirth: '',
@@ -60,14 +60,25 @@ describe('ux-core patient registration drafts & submission gates', () => {
   });
 
   it('reports duplicate verification status clearly in EN and FR', () => {
-    expect(duplicateStatus('CLEAR', 'en').status).toBe('No duplicate found');
-    expect(duplicateStatus('CLEAR', 'fr').status).toBe('Aucun doublon détecté');
-    expect(duplicateStatus('NOT_CHECKED', 'en').status).toBe('Not checked');
-    expect(duplicateStatus('POSSIBLE_MATCH', 'fr').status).toBe('Non vérifié');
+    // Only the existence of a review is disclosed, never candidates; no state ever allows submission from the browser.
+    expect(duplicateStatus('NOT_CHECKED', 'en')).toEqual({
+      status: 'Check not completed',
+      instruction: 'Ask an authorized reviewer to check the record',
+      action: 'REQUEST_REVIEW',
+      canSubmit: false,
+    });
+    expect(duplicateStatus('NOT_CHECKED', 'fr').status).toBe('Vérification non effectuée');
+    expect(duplicateStatus('REVIEW_PENDING', 'en').action).toBe('WAIT');
+    expect(duplicateStatus('RESOLVED_SERVER_SIDE', 'fr').status).toBe('Révision enregistrée');
+    for (const state of ['NOT_CHECKED', 'REVIEW_REQUIRED', 'REVIEW_PENDING', 'RESOLVED_SERVER_SIDE', 'UNKNOWN'] as const) {
+      expect(duplicateStatus(state, 'en').canSubmit).toBe(false);
+      expect(duplicateStatus(state, 'fr').canSubmit).toBe(false);
+    }
   });
 
-  it('enforces every submission gate in priority order before unlocking', () => {
-    const unlocked = {
+  it('never unlocks submission from local UI conditions and names why it stays locked', () => {
+    // P02-B0035: local UI conditions NEVER authorize a patient submission; only the server decides.
+    const verified = {
       authenticated: true,
       online: true,
       facilityScoped: true,
@@ -76,30 +87,13 @@ describe('ux-core patient registration drafts & submission gates', () => {
       clinicalSignoff: true,
     };
 
-    expect(registrationSubmissionLocked(unlocked)).toEqual({ locked: false, reason: 'ok' });
-    expect(registrationSubmissionLocked({ ...unlocked, authenticated: false })).toEqual({
+    expect(registrationSubmissionLocked(verified)).toEqual({ locked: true, reason: 'CLINICAL_RELEASE_NOT_APPROVED' });
+    for (const key of ['authenticated', 'online', 'facilityScoped', 'reviewCurrent', 'serverReleaseVerified'] as const) {
+      expect(registrationSubmissionLocked({ ...verified, [key]: false })).toEqual({ locked: true, reason: 'ACCESS_NOT_VERIFIED' });
+    }
+    expect(registrationSubmissionLocked({ ...verified, clinicalSignoff: false })).toEqual({
       locked: true,
-      reason: 'authentication_required',
-    });
-    expect(registrationSubmissionLocked({ ...unlocked, online: false })).toEqual({
-      locked: true,
-      reason: 'offline',
-    });
-    expect(registrationSubmissionLocked({ ...unlocked, facilityScoped: false })).toEqual({
-      locked: true,
-      reason: 'facility_scope_required',
-    });
-    expect(registrationSubmissionLocked({ ...unlocked, reviewCurrent: false })).toEqual({
-      locked: true,
-      reason: 'duplicate_review_required',
-    });
-    expect(registrationSubmissionLocked({ ...unlocked, serverReleaseVerified: false })).toEqual({
-      locked: true,
-      reason: 'server_release_unverified',
-    });
-    expect(registrationSubmissionLocked({ ...unlocked, clinicalSignoff: false })).toEqual({
-      locked: true,
-      reason: 'clinical_signoff_required',
+      reason: 'CLINICAL_RELEASE_NOT_APPROVED',
     });
   });
 
@@ -132,7 +126,7 @@ describe('ux-core patient registration drafts & submission gates', () => {
         },
         today,
       ),
-    ).toEqual(['name_too_long', 'conflicting_birth_fields', 'future_birth', 'review_required']);
+    ).toEqual(['name_too_long', 'future_birth', 'conflicting_birth_fields', 'review_required']);
 
     expect(
       validateRegistrationDraft(

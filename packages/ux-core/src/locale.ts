@@ -31,7 +31,8 @@ const fr: Record<UiMessageKey,string> = {
 };
 export const messages: Readonly<Record<Locale,Readonly<Record<UiMessageKey,string>>>> = Object.freeze({en:Object.freeze(en),fr:Object.freeze(fr)});
 export function selectLocale(input: unknown):Locale { return input === 'fr' ? 'fr' : 'en'; }
-export function translate(locale:Locale, key:UiMessageKey):string { return messages[locale][key]; }
+/** An unknown key (for example from older stored state) shows as itself rather than as an empty label. */
+export function translate(locale:Locale, key:UiMessageKey):string { return messages[locale][key] ?? key; }
 export function workspaceLabel(locale:Locale, item:{labelEn:string;labelFr:string}):string {
   return locale === 'fr' ? item.labelFr : item.labelEn;
 }

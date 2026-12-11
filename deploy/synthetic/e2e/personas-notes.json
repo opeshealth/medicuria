@@ -1,0 +1,9 @@
+{
+ "_about": "Hand-written additions to PERSONAS.md that e2e/persona-table.cjs keeps on every regeneration. rows: module/key -> replacement Role and/or Permissions text for the table (documentation only; grants come from init/personas.catalog and init/secrets.sh). Sections are appended from e2e/personas-extra.md.",
+ "rows": {
+  "M03/queuedisplay": {
+   "role": "waiting-room display (called numbers and doors, no names)",
+   "permissions": "consultation:display, facility:view (clinical roster grant in init/secrets.sh; no patient scope)"
+  }
+ }
+}

@@ -51,7 +51,15 @@ const selfPerms = selfMatch[1].split(",");
 if (selfPerms.some(p => /(approve|manage|record|decide|authorize|verify)/.test(p) || !/^(staff:self_|m24:self_)/.test(p))) { console.error("PERSONA ERROR: staff self-service grants must be self-service only"); process.exit(1); }
 const selfNote = `Every staff account (not patient portal accounts) also holds the HR audience self-service grants ${selfPerms.join(", ")} from \`init/staff-self-profile.sh\`: own record only, no approve or manage permission.\n`;
 let md = `# Synthetic personas by module\n\nGenerated from \`init/personas.catalog\` by \`e2e/persona-table.cjs\`. SYNTHETIC identities only; no real staff, patient or clinical value.\nThe first persona listed for each module is the one \`tests/e2e_every_screen.cjs\` signs in as. Modules M07-M15, M17-M20 and M36 are dark gated builds (Issue #71); their personas exist so the gate refusal is observed, not bypassed.\nM24 and M26 need governed values and stay off without them. "existing" personas take their grants from \`init/secrets.sh\`.\n${selfNote}\n| Module | Persona | Role | Audience | Permissions |\n|---|---|---|---|---|\n`;
-for (const r of rows) md += `| ${r.module} | \`${r.key}\` | ${r.label.replace(/^SYNTHETIC /, "")} | ${r.audience} | ${r.perms.length ? r.perms.join(", ") : (r.audience === "existing" ? "see init/secrets.sh" : "none (session only)")} |\n`;
+// Hand-written notes (e2e/personas-notes.json) and sections (e2e/personas-extra.md) are part of the generated file, so regenerating keeps them.
+const notes = JSON.parse(fs.readFileSync(path.join(__dirname, "personas-notes.json"), "utf8")).rows;
+for (const id of Object.keys(notes)) if (!keys.includes(id)) { console.error(`PERSONA ERROR: personas-notes.json names ${id}, which is not in the catalog`); process.exit(1); }
+for (const r of rows) {
+  const note = notes[r.module + "/" + r.key] || {};
+  md += `| ${r.module} | \`${r.key}\` | ${note.role ?? r.label.replace(/^SYNTHETIC /, "")} | ${r.audience} | ${note.permissions ?? (r.perms.length ? r.perms.join(", ") : (r.audience === "existing" ? "see init/secrets.sh" : "none (session only)"))} |\n`;
+}
+const extra = path.join(__dirname, "personas-extra.md");
+if (fs.existsSync(extra)) md += "\n" + fs.readFileSync(extra, "utf8").replace(/\r\n/g, "\n");
 const file = path.join(root, "PERSONAS.md");
 if (process.argv.includes("--check")) {
   if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== md) { console.error("PERSONA ERROR: deploy/synthetic/PERSONAS.md is stale; run node deploy/synthetic/e2e/persona-table.cjs"); process.exit(1); }

@@ -949,7 +949,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 6,
+   "count": 7,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility); software timing, not a hospital choice."
   },
@@ -1261,7 +1261,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 4,
+   "count": 5,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility); software timing, not a hospital choice."
   },
@@ -2570,7 +2570,7 @@
    "file": "apps/web/components/scheduling/pickers.tsx",
    "kind": "duration",
    "text": "31*86400000",
-   "count": 1,
+   "count": 2,
    "category": "validation_bound",
    "reason": "31-day ceiling of one scheduling-core availability read (SchedulingStore refuses wider windows); an API limit, not a hospital choice."
   },
@@ -3509,6 +3509,262 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Upper bound of the governed setting m04.wardRoundFrequencyHours (V482 CHECK 1 to 24); the hospital proposes and a second person confirms the actual value, which has no default."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/AddressLimiter.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Length of the per-address sign-in attempt window; the per-minute attempt limit itself is configured. A fixed one-minute window keeps that limit's meaning."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/SignInServer.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(10)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Longest life of an unfinished sign-in flow (OIDC state); a security ceiling, not a hospital choice."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/SignInServer.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Life of a one-use OIDC authorisation code handed back to the issuer; protocol-short by design."
+  },
+  {
+   "file": "apps/web/components/beds/NurseAssignmentsPanel.tsx",
+   "kind": "duration",
+   "text": "12*3600000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Initial value of the end-time field (now + 12 h) in the shift assignment form; the nurse edits it before saving, and the server enforces its own bounds."
+  },
+  {
+   "file": "apps/web/components/check-in/SelfRegistration.tsx",
+   "kind": "phone",
+   "text": "+237 6 99 00 00 00",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example phone format shown as a hint to patients (EN and FR); not stored or used."
+  },
+  {
+   "file": "apps/web/components/consultation/ConsultationDrawers.tsx",
+   "kind": "hospital_name",
+   "text": "Official Sealed Hospital",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Fixed caption of the printed sealed-document preview, not a hospital name; the hospital name and seal come from the facility profile."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/NurseShiftAssignmentJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(14)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Server bound on nurse shift assignments (a shift is at most 24 h; assignments at most 14 days ahead) that rejects mistyped dates."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/NurseShiftAssignmentJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Server bound on nurse shift assignments (a shift is at most 24 h; assignments at most 14 days ahead) that rejects mistyped dates."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/ClinicalQualityArea.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(48)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/ImagingArea.java",
+   "kind": "duration",
+   "text": "interval '7 days'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/InpatientArea.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(60)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/LaboratoryArea.java",
+   "kind": "duration",
+   "text": "interval '7 days'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/OutpatientArea.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/StatRecordsSources.java",
+   "kind": "duration",
+   "text": "interval '1440 hours'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/StatRecordsSources.java",
+   "kind": "duration",
+   "text": "interval '24 hours'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/StatRecordsSources.java",
+   "kind": "duration",
+   "text": "interval '48 hours'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/StatRecordsSources.java",
+   "kind": "duration",
+   "text": "interval '7 days'",
+   "count": 2,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationJdbc.java",
+   "kind": "duration",
+   "text": "interval '1 day'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Joins a queue entry to the arrival recorded at most one day before it (the same visit); a data-matching bound, not a hospital rule."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCallRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry delay and lease of the queue-call relay; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCallRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry delay and lease of the queue-call relay; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Queue-call matching: a call is displayed for 15 minutes and matched to an arrival recorded within the previous day; display and data-matching bounds of the queue screen."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
+   "kind": "duration",
+   "text": "interval '1 day'",
+   "count": 2,
+   "category": "validation_bound",
+   "reason": "Queue-call matching: a call is displayed for 15 minutes and matched to an arrival recorded within the previous day; display and data-matching bounds of the queue screen."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/VisitorService.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Visitor pass start must lie between 24 h ago and 30 days ahead; rejects mistyped dates."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/VisitorService.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 2,
+   "category": "validation_bound",
+   "reason": "Visitor pass start must lie between 24 h ago and 30 days ahead; rejects mistyped dates."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/BedDays.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic counting bed days one day at a time; not a duration setting."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/BedDays.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic counting bed days one day at a time; not a duration setting."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/FolioService.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Look-back for released folios still shown on the billing desk list; a list paging bound."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/ProgrammeStatistics.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStatistics.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStatistics.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStatistics.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
   }
  ]
 }

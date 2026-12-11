@@ -131,7 +131,14 @@ test("operations-core admits a permission-less member on the display route only"
  walk(JAVA);
  // 2026-12-09: the hospital areas list (names and references only) is also readable by any facility member, on one GET;
  // its settings read and its change still require an authoritative grant.
- assert.deepEqual(users.sort(),["FacilityDisplayApi.java","HospitalAreas.java","HospitalAreasApi.java"]);
+ // 2026-12-11: the M29 emergency status (is a mass-casualty status declared?) is readable by any facility member, on one GET;
+ // its history and its change still require an authoritative grant.
+ assert.deepEqual(users.sort(),["EmergencyStatusApi.java","FacilityDisplayApi.java","HospitalAreas.java","HospitalAreasApi.java"]);
+ const emergencyApi=java("EmergencyStatusApi.java");
+ assert.equal((emergencyApi.match(/FacilityMembership\.fromVerifiedJwt/g)||[]).length,1);
+ assert.match(emergencyApi,/@GetMapping\s*public ResponseEntity<Map<String,Object>> current\(@AuthenticationPrincipal Jwt jwt\)\{[\s\S]*?status\.current\(FacilityMembership\.fromVerifiedJwt\(jwt\)/);
+ assert.equal((emergencyApi.match(/status\.(?:history|change)\(admission\.requireAuthoritativeGrant\(jwt\)/g)||[]).length,2,"history and change need a grant");
+ assert.ok(!/@RequestParam|@PathVariable|@RequestHeader/.test(emergencyApi),"nothing in the request can name a facility");
  const areasApi=java("HospitalAreasApi.java");
  assert.equal((areasApi.match(/FacilityMembership\.fromVerifiedJwt/g)||[]).length,1);
  assert.match(areasApi,/@GetMapping\s*public ResponseEntity<Map<String,Object>> display\(@AuthenticationPrincipal Jwt jwt\)\{\s*return [^;]*areas\.display\(FacilityMembership\.fromVerifiedJwt\(jwt\)\)/);

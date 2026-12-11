@@ -5,7 +5,9 @@ for app in ('staff-mobile','patient-mobile'):
  for token in ('NativePrivacyCurtain','nativePrivacyAnnouncement','nativeAccessStatus','curtain.background()','curtain.resume()','setPrivacyCovered(true)','accessibilityLiveRegion','disabled={!nativeMoreCanOpen(tab.id,false)}'):
   assert token in s,(app,token)
  assert 'curtain.confirm(' not in s,app # no untrusted client unlock
- assert "#F7F5F0" in s and "#073656" in s
+ # v0.22.0 hard-coded #F7F5F0/#073656; since the v2.2 design (6a4a45a99) both apps take every colour from the shared kit tokens.
+ assert "import { colors } from '../../packages/mobile-runtime/ui/kit'" in s and "colors.canvas" in s,app
+ import re; assert not re.search(r"#[0-9A-Fa-f]{6}\b",s),(app,"no hard-coded colour")
  if app=='staff-mobile':assert 'nativeStaffScope' in s
  else:assert 'nativeProxyGrantStatus' in s
 for app in ('staff-mobile','patient-mobile','web'):
