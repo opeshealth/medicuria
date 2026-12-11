@@ -1,0 +1,95 @@
+package org.medicuria.operations.billing;
+
+import java.util.*;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.medicuria.operations.domain.OperationWorkflow;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Vendor bills and operating expenses on real PostgreSQL (restricted runtime role, FORCE RLS; V506). Synthetic fixtures only, created by the test
+ * through maker-checker. Runs when MEDICURIA_OPS_PG_TEST=1 (as the other M19 database tests).
+ */
+final class ExpensePgTest {
+ private final BillingPgTest host=new BillingPgTest();
+ private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
+ private static void code(String expected,org.junit.jupiter.api.function.Executable e){assertEquals(expected,assertThrows(RuntimeException.class,e).getMessage());}
+
+ private final class Office {
+  final BillingPgTest.Fx f=host.new Fx(false).configured();
+  final ExpenseService expenses=new ExpenseService(f.core);
+  final OperationWorkflow.Actor clerk=f.actor("m19:post","m19:read"),approver=f.actor("m19:refund_approve","m19:read"),
+   cashier=f.actor("m19:cashier","m19:read"),reader=f.actor("m19:read");
+  Office(){f.cfg("ledger-accounts",f.m("code","A_EXP","name","Test supplies","accountType","EXPENSE","normalSide","DEBIT"));}
+  Map<String,Object> body(String billNo){
+   return f.m("vendorName","Test Vendor","billNumber",billNo,"categoryCode","A_EXP","billDate","2026-04-01T08:00:00Z","dueDate","2026-05-01T17:00:00Z",
+    "description","Test consumables","netMinor",1000,"taxMinor",193,"currency","XTS");
+  }
+  UUID record(String billNo){
+   return UUID.fromString(String.valueOf(((Map<?,?>)expenses.record(f.c(clerk),body(billNo)).get("expense")).get("expenseId")));
+  }
+  long journalSum(String account,String side){
+   return f.core.scoped(reader,()->f.core.jdbc.queryForObject("SELECT COALESCE(sum("+side+"_minor),0) FROM medicuria_operations.m19_journal_lines WHERE cell_id=? AND facility_id=? AND account_code=?",
+    Long.class,f.cell,f.fac,account));
+  }
+ }
+
+ @Test void aBillIsRecordedApprovedByAnotherPersonAndPaidWithABalancedJournal(){
+  ready();var o=new Office();var f=o.f;
+  UUID id=o.record("INV-1");
+  @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)o.expenses.list(o.reader,"DRAFT",200).get("items");
+  assertEquals(1,items.size());assertEquals("INV-1",items.getFirst().get("billNumber"));assertEquals(1193L,((Number)items.getFirst().get("totalMinor")).longValue());
+  assertEquals("XTS",o.expenses.list(o.reader,null,200).get("currency"));
+  var approved=(Map<?,?>)o.expenses.approve(f.c(o.approver),id,f.m("expectedVersion",1)).get("expense");
+  assertEquals("APPROVED",approved.get("status"));
+  var paid=(Map<?,?>)o.expenses.pay(f.c(o.cashier),id,f.m("tenderCode","BANK","paymentRef","VIR-TEST")).get("expense");
+  assertEquals("PAID",paid.get("status"));assertEquals("BANK",paid.get("paidTenderCode"));assertEquals(o.cashier.actor().toString(),String.valueOf(paid.get("paidBy")));
+  assertEquals(1193L,o.journalSum("A_EXP","debit"));assertEquals(1193L,o.journalSum("A_BANK","credit"));
+  f.balancedLedger();
+  assertEquals(1,((List<?>)o.expenses.list(o.reader,"PAID",200).get("items")).size());
+ }
+
+ @Test void theRecorderNeverApprovesTheirOwnBill(){
+  ready();var o=new Office();var f=o.f;
+  var both=f.actor("m19:post","m19:refund_approve","m19:read");
+  UUID id=UUID.fromString(String.valueOf(((Map<?,?>)o.expenses.record(f.c(both),o.body("INV-2")).get("expense")).get("expenseId")));
+  code("self_approval_refused",()->o.expenses.approve(f.c(both),id,f.m()));
+  code("stale_version",()->o.expenses.approve(f.c(o.approver),id,f.m("expectedVersion",7)));
+ }
+
+ @Test void aBillIsNeverPaidBeforeApprovalAndNeedsAnExpenseAccount(){
+  ready();var o=new Office();var f=o.f;
+  UUID id=o.record("INV-3");
+  code("not_approved",()->o.expenses.pay(f.c(o.cashier),id,f.m("tenderCode","BANK","paymentRef","VIR-TEST")));
+  var wrong=o.body("INV-4");wrong.put("categoryCode","A_BANK");
+  code("not_an_expense_account",()->o.expenses.record(f.c(o.clerk),wrong));
+  code("duplicate_vendor_bill",()->o.record("INV-3"));
+  assertEquals(0L,o.journalSum("A_EXP","debit"));
+ }
+
+ @Test void permissionsAreChecked(){
+  ready();var o=new Office();var f=o.f;
+  code("capability_denied",()->o.expenses.record(f.c(o.reader),o.body("INV-5")));
+  UUID id=o.record("INV-5");
+  code("capability_denied",()->o.expenses.approve(f.c(o.cashier),id,f.m()));
+  o.expenses.approve(f.c(o.approver),id,f.m());
+  code("capability_denied",()->o.expenses.pay(f.c(o.approver),id,f.m("tenderCode","BANK","paymentRef","VIR-TEST")));
+ }
+
+ @Test void aRetryWithTheSameKeyRecordsOneBill(){
+  ready();var o=new Office();var f=o.f;
+  var cmd=f.c(o.clerk);
+  var first=o.expenses.record(cmd,o.body("INV-6"));
+  assertEquals(first,o.expenses.record(cmd,o.body("INV-6")));
+  assertEquals(1,((List<?>)o.expenses.list(o.reader,null,200).get("items")).size());
+  code("idempotency_collision",()->o.expenses.record(cmd,o.body("INV-7")));
+ }
+
+ @Test void eachHospitalSeesOnlyItsOwnBills(){
+  ready();var a=new Office();var b=new Office();
+  UUID id=a.record("INV-8");
+  code("not_found",()->b.expenses.detail(b.reader,id));
+  code("not_found",()->b.expenses.approve(b.f.c(b.approver),id,b.f.m()));
+  assertEquals(0,((List<?>)b.expenses.list(b.reader,null,200).get("items")).size());
+ }
+}

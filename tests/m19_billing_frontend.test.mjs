@@ -150,29 +150,29 @@ test("the proxy forwards only to routes the M19 service really serves", () => {
  for (const [m, p] of mapped.filter(x => !browserFacing.includes(x))) assert.ok(!policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} must not be browser reachable`);
 });
 
-test("every proxy route is served by BillingApi or PrintApi (no screen can call a route without a handler)", () => {
+test("every proxy route is served by a billing controller (no screen can call a route without a handler)", () => {
  const dir = join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing");
  const mapped = [];
- for (const [file, base] of [["BillingApi.java", ""], ["PrintApi.java", "print"]]) {
+ for (const [file, base] of [["BillingApi.java", ""], ["PrintApi.java", "print"], ["ExpenseApi.java", ""], ["LedgerReportApi.java", ""], ["InvoiceAdjustmentApi.java", ""]]) {
   const src = readFileSync(join(dir, file), "utf8");
   for (const m of src.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)) mapped.push([m[1].toUpperCase(), (base ? base : "") + m[2]]);
  }
  const matches = (method, path) => mapped.some(([m, p]) => m === method && new RegExp("^" + p.replace(/^\//, "").replace(/\{[^}]+\}/g, "[^/]+") + "$").test(path));
  const samples = {
   GET: ["config/currencies", "print/templates", "verify", "accounts", `accounts/${U}`, `accounts/${U}/clearance`, "invoices", `invoices/${U}`, "disputes", "shifts", "payments", `payments/${U}`,
-   "worklists/unpaid", "worklists/uninvoiced", "worklists/unpriced", "worklists/patient-debt", "worklists/consultation-fees", `folios/${U}`, "deposits", `payments/${U}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals"],
+   "worklists/unpaid", "worklists/uninvoiced", "worklists/unpriced", "worklists/patient-debt", "worklists/consultation-fees", `folios/${U}`, "deposits", `payments/${U}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals",
+   "ledger/statements", "ledger/aging", "expenses", `expenses/${U}`, "reconciliations"],
   POST: ["config/currencies", "config/currencies/CC1/approve", "print/templates", `print/templates/${U}/approve`, "accounts", `accounts/${U}/invoices`, `accounts/${U}/close`, `accounts/${U}/visit`, `accounts/${U}/coverages`,
    `coverages/${U}/decision`, `coverages/${U}/revoke`, "charges", `charges/${U}/post`, `charges/${U}/discount`, `charges/${U}/reverse`, `invoices/${U}/issue`, `invoices/${U}/cancel`, `invoices/${U}/disputes`, `disputes/${U}/resolve`,
    "shifts", `shifts/${U}/submit`, `shifts/${U}/close`, "payments", "payments/batch", `payments/${U}/lookup`, `payments/${U}/refunds`, `payments/${U}/receipt/print`, `payments/${U}/verification`,
    `print/invoices/${U}`, `print/shifts/${U}`, `print/credit-notes/${U}`, "print/statements", `refunds/${U}/decision`, `refunds/${U}/settle`, `consultation-fees/${U}/collect`,
-   "folios/census-accrue", `folios/${U}/bed-accrual`, `folios/${U}/deposits`, `folios/${U}/interim-bill`]
+   "folios/census-accrue", `folios/${U}/bed-accrual`, `folios/${U}/deposits`, `folios/${U}/interim-bill`,
+   `invoices/${U}/allocations`, "ledger/journals", "expenses", `expenses/${U}/approve`, `expenses/${U}/pay`, "reconciliations", `reconciliations/${U}/close`,
+   `print/deposits/${U}`, `print/refunds/${U}`, `print/accounts/${U}/statement`, `print/accounts/${U}/preview-summary`, `print/accounts/${U}/discharge-receipt`, "print/ledger/statements", `print/expenses/${U}`]
  };
  for (const [m, list] of Object.entries(samples)) for (const p of list) { assert.ok(policy.isAllowed(m, p), `${m} ${p} allowed`); assert.ok(matches(m, p), `${m} ${p} has a Java handler`); }
- // Routes the screens used to call with no handler behind them are no longer reachable.
- for (const p of ["payments/manual", `print/deposits/${U}`, `invoices/${U}/credit-note`, `invoices/${U}/allocations`,
-   `print/refunds/${U}`, `print/accounts/${U}/statement`, `print/accounts/${U}/preview-summary`, `print/accounts/${U}/discharge-receipt`, "print/ledger/statements", "ledger/journals", "expenses", "reconciliations", "expenses/E1/approve", "reconciliations/R1/close"])
-  assert.ok(!policy.isAllowed("POST", p), "POST " + p);
- for (const p of ["ledger/statements", "ledger/aging", "expenses", "reconciliations"]) assert.ok(!policy.isAllowed("GET", p), "GET " + p);
+ // The two routes still waiting on a business decision stay unreachable.
+ for (const p of ["payments/manual", `invoices/${U}/credit-note`]) assert.ok(!policy.isAllowed("POST", p), "POST " + p);
  // Updated 2026-12-09: the owner's 8 December billing design (restored after a211e72fa) keeps its folio, deposit, credit-note,
  // allocation, manual-payment, ledger-statement and expense screens. Their routes have no handler yet, so the proxy above still
  // refuses every one of them (route_denied, shown to the cashier as a failure, nothing is sent upstream). Each route a screen names
@@ -184,9 +184,7 @@ test("every proxy route is served by BillingApi or PrintApi (no screen can call 
   const [m, route] = entry.split(" ");
   assert.ok(!policy.isAllowed(m, route.replace(/\{id\}/g, U).replace(/\{key\}/g, "K1")), entry + " stays refused until it is served");
  }
- for (const [dead, entry] of [["payments/manual", "POST payments/manual"], ["print/deposits", "POST print/deposits/{id}"], ["credit-note\"", "POST invoices/{id}/credit-note"],
-   ["/allocations\"", "POST invoices/{id}/allocations"], ["print/refunds", "POST print/refunds/{id}"], ["print/accounts", "POST print/accounts/{id}/statement"], ["print/ledger", "POST print/ledger/statements"],
-   ["ledger/statements", "GET ledger/statements"], ["ledger/aging", "GET ledger/aging"], ["\"expenses\"", "POST expenses"], ["\"reconciliations\"", "POST reconciliations"]])
+ for (const [dead, entry] of [["payments/manual", "POST payments/manual"], ["credit-note\"", "POST invoices/{id}/credit-note"]])
   if (screens.includes(dead)) assert.ok(awaiting.includes(entry), "a screen calls " + dead + " but it is not in AWAITING_SERVER_ROUTES");
  assert.ok(!screens.includes("depositToBank"), "shift close sends only the fields the service accepts");
 });

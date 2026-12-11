@@ -53,3 +53,7 @@ NotificationRoleRecipientPgTest
 MortuaryEvidenceIssuancePgTest
 ConsultationFeePgTest
 OperationsStatisticsPgTest
+BillingPrintBillingDocsPgTest
+ExpensePgTest
+InvoiceAdjustmentPgTest
+LedgerReportPgTest

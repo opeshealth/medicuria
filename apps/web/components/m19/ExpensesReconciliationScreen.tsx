@@ -88,6 +88,7 @@ const L = {
     diff: "Difference",
     closeRec: "Close reconciliation",
     closeRecBody: "Confirm that this treasury period matches the external statement?",
+    closeNote: "Explanation of the difference (required when the balances differ)",
     saved: "Saved.",
   },
   fr: {
@@ -155,6 +156,7 @@ const L = {
     diff: "Écart",
     closeRec: "Clôturer le rapprochement",
     closeRecBody: "Confirmer la validation définitive de ce rapprochement de trésorerie ?",
+    closeNote: "Explication de l’écart (obligatoire si les soldes diffèrent)",
     saved: "Enregistré.",
   },
 } as const;
@@ -201,6 +203,7 @@ export function ExpensesReconciliationScreen() {
   const [stmtStr, setStmtStr] = useState("");
   const [clearedIds, setClearedIds] = useState<string[]>([]);
   const [closeDlg, setCloseDlg] = useState<Row | null>(null);
+  const [closeNote, setCloseNote] = useState("");
 
   const aging = useLoad<Row>((s) => call("GET", "ledger/aging", {signal: s}), [savedMsg]);
   const expenses = useLoad<Row>(
@@ -248,7 +251,9 @@ export function ExpensesReconciliationScreen() {
   const recAccounts = useMemo(() => (reconciliations.data?.ledgerAccounts as Row[]) ?? [], [reconciliations.data]);
 
   const recEntries = useMemo<Row[]>(() => {
-    const items = (recJournals.data?.items as Row[]) ?? [];
+    // GET ledger/journals answers a plain list; an {items} wrapper is accepted too.
+    const raw = recJournals.data as unknown;
+    const items = (Array.isArray(raw) ? raw : ((raw as Row | null)?.items as Row[] | undefined)) ?? [];
     return items.map((je): Row => {
       const accountLines = (je.lines as Row[] | undefined)?.filter((l) => l.accountCode === recAccount) ?? [];
       const netMinor = accountLines.reduce((s, l) => s + Number(l.debitMinor || 0) - Number(l.creditMinor || 0), 0);
@@ -282,7 +287,7 @@ export function ExpensesReconciliationScreen() {
     if (busy) return;
     setBusy(true);
     setFailure(null);
-    const r = await call<PrintedDoc>("POST", `print/expenses/${encodeURIComponent(expenseId)}`, {body: {}});
+    const r = await call<PrintedDoc>("POST", `print/expenses/${encodeURIComponent(expenseId)}`, {body: {locale: lang}});
     setBusy(false);
     if (!r.ok) {
       setFailure(r);
@@ -790,12 +795,18 @@ export function ExpensesReconciliationScreen() {
         body={tx.closeRecBody}
         confirmLabel={tx.closeRec}
         busy={busy}
-        onCancel={() => setCloseDlg(null)}
+        disabled={Number(closeDlg?.differenceMinor ?? 0) !== 0 && closeNote.trim() === ""}
+        onCancel={() => { setCloseDlg(null); setCloseNote(""); }}
         onConfirm={() => {
           if (!closeDlg) return;
-          void runAction(`reconciliations/${closeDlg.reconciliationId}/close`, {}, () => setCloseDlg(null));
+          const note = closeNote.trim();
+          void runAction(`reconciliations/${closeDlg.reconciliationId}/close`, note ? {note} : {}, () => { setCloseDlg(null); setCloseNote(""); });
         }}
-      />
+      >
+        <Field id="rec-close-note" label={tx.closeNote}>
+          <textarea id="rec-close-note" className={styles.input} rows={3} maxLength={500} value={closeNote} onChange={(e) => setCloseNote(e.target.value)} />
+        </Field>
+      </Confirm>
     </div>
   );
 }

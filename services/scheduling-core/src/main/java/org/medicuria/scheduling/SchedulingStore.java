@@ -237,6 +237,16 @@ public class SchedulingStore {
    " WHERE cell_id=? AND facility_id=? ORDER BY "+order+" DESC,id LIMIT ?",
    a.cell(),a.facility(),limit)));
  }
+ /** One slot, waitlist entry or resource by id, in the caller's cell and facility; patient fields are shown only with m02:read_patient. */
+ public Map<String,Object> record(Actor a,String table,UUID id){
+  a.require("m02:read");
+  if(!Set.of("resources","slots","waitlist").contains(table)||id==null)throw new Denied("invalid_collection");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT * FROM medicuria_schedule."+table+" WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Denied("not_found");
+   return project(a,rows.get(0));
+  });
+ }
  /** Keyset (cursor) page over the same scoped collections; ordered like list(): newest first, id ascending as the tie-break. */
  public Map<String,Object> page(Actor a,String table,int limit,String cursor){
   a.require("m02:read");
@@ -671,6 +681,21 @@ public class SchedulingStore {
     a.id(),a.cell(),a.facility(),id);
    audit(a,key,"waitlist",id,"OFFER_EXPIRED",req.expectedVersion()+1);
    return result(200,id,"WAITING",req.expectedVersion()+1);
+  });
+ }
+ /** Takes a patient off the waitlist with a coded reason. A WAITING or OFFERED entry may be cancelled; an open offer is withdrawn with it. */
+ public Reply cancelWaitlist(Actor a,UUID key,UUID id,Closure req){
+  a.require("m02:waitlist");
+  if(req==null||req.reasonCode()==null)throw new Denied("reason_required");
+  code(req.reasonCode());
+  return command(a,key,"CANCEL_WAITLIST",List.of(id,req),()->{
+   var w=row(a,"waitlist",id);v(w,req.expectedVersion());
+   if(!Set.of("WAITING","OFFERED").contains(str(w.get("status"))))throw new Denied("invalid_transition");
+   jdbc.update("UPDATE medicuria_schedule.waitlist SET status='CANCELLED',cancel_reason=?,offered_slot_id=NULL,offer_expires_at=NULL,"+
+    "updated_by=?,version=version+1,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    req.reasonCode(),a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"waitlist",id,"CANCELLED",req.expectedVersion()+1);
+   return result(200,id,"CANCELLED",req.expectedVersion()+1);
   });
  }
  /** Availability exception: a coded reason blocks an unbooked, unoffered slot; unblock reopens it. */

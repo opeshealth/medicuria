@@ -122,4 +122,42 @@ class SchedulingWaitlistExpiryBlockIntegrationTest{
   code("permission_denied",()->store.history(actor("m02:book"),appt,50));
   code("invalid_limit",()->store.history(actor("m02:read"),appt,0));
  }
+ @Test void slotsWaitlistAndResourcesReadByIdInScopeAndPatientFieldsNeedReadPatient(){
+  UUID res=resource(),s=slot(res,7200);UUID w=wait(res,3,null,null);
+  assertEquals(res,store.record(actor("m02:read"),"resources",res).get("id"));
+  assertEquals("OPEN",store.record(actor("m02:read"),"slots",s).get("status"));
+  var plain=store.record(actor("m02:read"),"waitlist",w);
+  assertEquals("WAITING",plain.get("status"));
+  assertFalse(plain.containsKey("patient_ref"),"patient reference is hidden without m02:read_patient");
+  assertEquals(PATIENT,store.record(actor("m02:read","m02:read_patient"),"waitlist",w).get("patient_ref"));
+  code("not_found",()->store.record(stranger("m02:read"),"waitlist",w));
+  code("not_found",()->store.record(actor("m02:read"),"slots",UUID.randomUUID()));
+  code("permission_denied",()->store.record(actor("m02:book"),"slots",s));
+  code("invalid_collection",()->store.record(actor("m02:read"),"appointment_extra_slots",s));
+ }
+
+ @Test void waitingOrOfferedEntryIsCancelledWithAReasonOnceAndTheOfferIsWithdrawn(){
+  UUID res=resource(),s=slot(res,10800);
+  UUID waiting=wait(res,4,null,null),offered=wait(res,4,null,null);
+  var c=actor("m02:waitlist");
+  code("reason_required",()->store.cancelWaitlist(c,key(),waiting,new Closure(1,null)));
+  code("invalid_code",()->store.cancelWaitlist(c,key(),waiting,new Closure(1,"not a code")));
+  code("permission_denied",()->store.cancelWaitlist(actor("m02:read"),key(),waiting,new Closure(1,"PATIENT_REQUEST")));
+  code("not_found",()->store.cancelWaitlist(stranger("m02:waitlist"),key(),waiting,new Closure(1,"PATIENT_REQUEST")));
+  code("stale_version",()->store.cancelWaitlist(c,key(),waiting,new Closure(2,"PATIENT_REQUEST")));
+  UUID k=key();
+  var r=store.cancelWaitlist(c,k,waiting,new Closure(1,"PATIENT_REQUEST"));
+  assertEquals("CANCELLED",body(r).get("status"));
+  assertEquals(200,store.cancelWaitlist(c,k,waiting,new Closure(1,"PATIENT_REQUEST")).status(),"same key and body replays the answer");
+  assertEquals("PATIENT_REQUEST",admin.queryForObject("SELECT cancel_reason FROM medicuria_schedule.waitlist WHERE id=?",String.class,waiting));
+  code("invalid_transition",()->store.cancelWaitlist(c,key(),waiting,new Closure(2,"PATIENT_REQUEST")));
+  assertEquals(200,store.offer(actor("m02:offer"),key(),offered,new Offer(1,s,future(3600))).status());
+  assertEquals(200,store.cancelWaitlist(c,key(),offered,new Closure(2,"PATIENT_DECLINED")).status());
+  assertNull(admin.queryForObject("SELECT offered_slot_id FROM medicuria_schedule.waitlist WHERE id=?",UUID.class,offered));
+  assertNull(admin.queryForObject("SELECT offer_expires_at FROM medicuria_schedule.waitlist WHERE id=?",Timestamp.class,offered));
+  code("invalid_transition",()->store.accept(actor("m02:waitlist_accept"),key(),offered,new Version(3)));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.audit_events WHERE aggregate_id IN (?,?) AND action='CANCELLED'",Long.class,waiting,offered));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_schedule.waitlist SET status='WAITING',cancel_reason=NULL,version=version+1 WHERE id=?",waiting),
+   "the database refuses to reopen a cancelled entry");
+ }
 }
