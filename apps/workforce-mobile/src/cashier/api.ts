@@ -74,10 +74,15 @@ export async function shareDocument(doc: PrintedDocument): Promise<boolean> {
   return true;
 }
 /** Plain text of the printed HTML, for showing on screen when it cannot be shared. */
-export const htmlText = (html: string) =>
-  html.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<(br|\/p|\/div|\/tr|\/h\d|\/li)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
-    .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+export const htmlText = (html: string) => {
+  // Shown only in a React Native <Text>, never rendered as HTML. Strip until stable so nested fragments cannot survive,
+  // then decode entities in one pass so "&amp;lt;" becomes "&lt;" and not "<".
+  let s = html.replace(/<(br|\/p|\/div|\/tr|\/h\d|\/li)[^>]*>/gi, '\n');
+  for (let prev = ''; prev !== s; ) { prev = s; s = s.replace(/<style[\s\S]*?<\/style\s*>/gi, '').replace(/<[^<>]*>/g, ' '); }
+  s = s.replace(/[<>]/g, ' ');
+  const ent: Record<string, string> = { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&#39;': "'", '&apos;': "'", '&quot;': '"' };
+  return s.replace(/&(nbsp|amp|lt|gt|#39|apos|quot);/g, (m) => ent[m] ?? m).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+};
 
 // ---------- discount request (BillingService.requestDiscount; decision by a second person on the web) ----------
 /** POST charges/{id}/discount {discountMinor, basisRef} (m19:capture). Only CALCULATED charges; 409 discount_exceeds_charge / invalid_state. */
