@@ -69,6 +69,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
 // (no Medicuria server function yet). Re-add them when a later batch wires the real calls. The duty toggle is hidden for the same reason.
 const COMMON: MenuItem[] = [
   item('alerts', 'bell', '/(staff)/alerts', 'Alerts', 'Alertes'),
+  item('emergency', 'alert', '/(staff)/emergency', 'Emergency status', 'État d’urgence'),
   item('shifts', 'calendar', '/(staff)/shifts', 'Shifts', 'Gardes'),
   item('attendance', 'checkIn', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),
   item('offline', 'refresh', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
