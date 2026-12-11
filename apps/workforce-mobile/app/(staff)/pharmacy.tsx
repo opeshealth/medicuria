@@ -12,6 +12,7 @@ import { minTarget, space } from '../../src/theme';
 import { useT } from '../../src/i18n/g6';
 import { listPrescriptions, type Prescription } from '../../src/g6/api';
 import { RxPanel } from '../../src/g6/RxPanel';
+import { pharmacyError } from '../../src/pharmacy/text';
 import { ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole, type Tab } from '../../src/g8/console';
 
 const ICONS_SCAN = 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10';
@@ -21,15 +22,15 @@ export default function Pharmacy() {
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
   const c = useConsole();
-  const { highContrast, palette } = useA11y();
+  const { highContrast, palette, language } = useA11y();
   const [rx, setRx] = useState<Prescription[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'pending' | 'dispensed'>('all');
 
   const load = useCallback(async () => {
-    try { setRx(await listPrescriptions()); setError(null); } catch { setError(t.loadError); }
-  }, [t.loadError]);
+    try { setRx(await listPrescriptions()); setError(null); } catch (e) { setError(`${t.loadError} ${pharmacyError(e, language === 'fr' ? 'fr' : 'en')}`); }
+  }, [t.loadError, language]);
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); const i = setInterval(load, 30_000); return () => clearInterval(i); }, [load]);
 

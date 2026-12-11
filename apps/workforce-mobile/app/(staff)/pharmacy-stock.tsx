@@ -11,9 +11,11 @@ import { FEATURE_READY } from '../../src/medicuria/features';
 import { useSession } from '../../src/shell';
 import { ApiError } from '../../src/api/client';
 import { mmYYYY, mono, num, Pill, Seal } from '../../src/g6/ui';
+import { BatchActions, useCanHoldBatches } from '../../src/pharmacy/BatchActions';
+import { pharmacyError, usePharmacyText } from '../../src/pharmacy/text';
 
 type Status = 'ok' | 'low' | 'exp';
-type Row = { key: string; name: string; batch: string; exp: string; qty: number; status: Status; expired?: boolean; fid?: number };
+type Row = { key: string; name: string; batch: string; exp: string; qty: number; status: Status; expired?: boolean; fid?: number; batchId?: string; batchStatus?: string };
 
 const ES = {
   en: {
@@ -58,6 +60,10 @@ export default function PharmacyStock() {
   const [low, setLow] = useState<FormularyItem[]>([]);
   const [expiry, setExpiry] = useState<ExpiryBatch[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [lowError, setLowError] = useState<string | null>(null);
+  const [held, setHeld] = useState<{ id: string; label: string; status: string } | null>(null);
+  const canHold = useCanHoldBatches();
+  const pt = usePharmacyText();
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<FormularyItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,9 +77,12 @@ export default function PharmacyStock() {
       setAll(a.status === 'fulfilled' ? a.value : []);
       setLow(b.status === 'fulfilled' ? b.value : []);
       setExpiry(c.status === 'fulfilled' ? c.value : []);
-      setError(a.status === 'rejected' ? t.loadError : null);
-    } catch { setError(t.loadError); }
-  }, [t.loadError]);
+      const lang = language === 'fr' ? 'fr' : 'en';
+      setError(a.status === 'rejected' ? `${t.loadError} ${pharmacyError(a.reason, lang)}` : null);
+      // The reorder report is the stores service (m22:read); a refusal is shown, not hidden behind an empty list.
+      setLowError(b.status === 'rejected' ? (b.reason instanceof ApiError && b.reason.status === 403 ? pt.lowNoGrant : pharmacyError(b.reason, lang)) : null);
+    } catch (e) { setError(`${t.loadError} ${pharmacyError(e, language === 'fr' ? 'fr' : 'en')}`); }
+  }, [t.loadError, language, pt.lowNoGrant]);
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
@@ -85,14 +94,14 @@ export default function PharmacyStock() {
   const rows: Row[] = [];
   const seen = new Set<string>();
   for (const b of expiry) {
-    rows.push({ key: `b${b.id}`, name: label(b.item), batch: b.batch_no, exp: mmYYYY(b.expiry_date), qty: b.quantity, status: 'exp', expired: b.expired, fid: b.item.id });
+    rows.push({ key: `b${b.id}`, name: label(b.item), batch: b.batch_no, exp: mmYYYY(b.expiry_date), qty: b.quantity, status: 'exp', expired: b.expired, fid: b.item.id, batchId: b.batch_id, batchStatus: b.batch_status });
     seen.add(`b${b.id}`);
   }
   for (const i of [...low, ...all.filter((x) => !lowIds.has(x.id))]) {
     const first = (i.batches ?? []).slice().sort((a, b) => a.expiry_date.localeCompare(b.expiry_date))[0];
     if (first && seen.has(`b${first.id}`)) continue;
     rows.push({ key: `i${i.id}`, name: label(i), batch: first?.batch_no ?? '—', exp: first ? mmYYYY(first.expiry_date) : '—', qty: i.on_hand,
-      status: lowIds.has(i.id) ? 'low' : first && expBatchIds.has(first.id) ? 'exp' : 'ok', fid: i.id });
+      status: lowIds.has(i.id) ? 'low' : first && expBatchIds.has(first.id) ? 'exp' : 'ok', fid: i.id, batchId: first?.batch_id, batchStatus: first?.batch_status });
   }
 
   const st = (r: Row) => ({
@@ -130,6 +139,7 @@ export default function PharmacyStock() {
       ) : null}
       {flash ? <View accessibilityRole="status" style={{ backgroundColor: palette.successBg, borderColor: '#A6F4C5', borderWidth: 1, borderRadius: 12, padding: 12 }}><AppText variant="secondary">{flash}</AppText></View> : null}
       {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
+      {lowError ? <AppText accessibilityRole="alert" color={palette.danger}>{lowError}</AppText> : null}
 
       <View style={styles.kpis}>
         {kpis.map((k) => (
@@ -155,7 +165,7 @@ export default function PharmacyStock() {
           const onPress = canManage && r.fid ? () => {
             const item = all.find((x) => x.id === r.fid);
             if (item) setEditing(item);
-          } : undefined;
+          } : canHold && r.batchId ? () => setHeld({ id: r.batchId as string, label: `${r.name} · ${r.batch}`, status: r.batchStatus ?? '' }) : undefined;
           return tablet ? (
             <Pressable key={r.key} style={[...rowStyle, { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, opacity: onPress ? 1 : 0.9 }]} accessible accessibilityLabel={a11y} accessibilityRole={onPress ? 'button' : 'listitem'} onPress={onPress} disabled={!onPress}>
               <AppText weight="semibold" style={{ flex: 2.4, fontSize: 15 * textScale }}>{r.name}</AppText>
@@ -174,6 +184,7 @@ export default function PharmacyStock() {
         })}
       </View>
 
+      <BatchActions batch={held} onClose={() => setHeld(null)} onDone={() => { setHeld(null); setFlash(pt.holdDone); void load(); }} />
       {/* Add / edit medicine */}
       <Modal visible={addOpen || (!!editing && !flash)} animationType="slide" onRequestClose={() => { setAddOpen(false); setEditing(null); }}>
         <View style={{ flex: 1, backgroundColor: palette.glacier, paddingTop: 60, paddingHorizontal: 20, gap: space(3) }}>

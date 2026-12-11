@@ -36,7 +36,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     // Antenatal removed for ward nurses: it is a doctor/obstetrician screen.
     item('timetable', '/(staff)/timetable', 'Duty timetable', 'Planning des gardes'),
   ],
-  lab: [item('lab', '/(staff)/lab', 'Lab board', 'Tableau du labo', [P.labRead])],
+  lab: [item('lab', '/(staff)/lab', 'Lab board', 'Tableau du labo', [P.labRead]), item('lab-critical', '/(staff)/lab-critical', 'Critical results', 'Résultats critiques', [P.labRead])],
   radiologist: [item('imaging', '/(staff)/lab', 'Imaging board', 'Tableau imagerie', [P.imagingRead])],
   sonographer: [item('echo', '/(staff)/lab', 'Echography board', 'Tableau échographie', [P.imagingRead])],
   pediatrician: [QUEUE, MY_RESULTS, WARDS, WARD_PATIENTS],

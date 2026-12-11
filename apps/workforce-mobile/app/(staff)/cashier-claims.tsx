@@ -6,8 +6,9 @@ import { AppText } from '../../src/components';
 import { radius, space } from '../../src/theme';
 import { Claim, closeShift, listClaims, listWaiting, money, shiftReport, ShiftReport } from '../../src/g7/api';
 import { useAnnounce } from '../../src/g7/ui';
-import { amount, KBar, KButton, KField, KI, KIcon, KMessage, KPanel, KPill, KScreen, Tone, useKit , usePoll } from '../../src/g7/kit';
+import { amount, KBar, KButton, KI, KIcon, KMessage, KPanel, KPill, KScreen, Tone, useKit , usePoll } from '../../src/g7/kit';
 import { useT } from '../../src/i18n/g7';
+import { useCashierT } from '../../src/cashier/i18n';
 
 const claimTone: Record<string, Tone> = { draft: 'neutral', submitted: 'primary', partially_paid: 'warning', paid: 'success', rejected: 'danger' };
 const dmy = (d: string) => { const x = new Date(d); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
@@ -24,23 +25,22 @@ export default function CashierClaims() {
   const [claims, setClaims] = useState<Claim[] | null>(null);
   const [report, setReport] = useState<ShiftReport | null>(null);
   const [deferred, setDeferred] = useState(0);
-  const [counted, setCounted] = useState('');
+  const cs = useCashierT();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [cl, r, w] = await Promise.all([listClaims(), shiftReport().catch(() => null), listWaiting().catch(() => [])]);
+      const [cl, r, w] = await Promise.all([listClaims(), shiftReport(), listWaiting()]);
       setClaims(cl); setReport(r); setDeferred(w.filter((i) => i.status === 'deferred').length);
     } catch (e) { setMsg({ text: e instanceof Error ? e.message : t.error, error: true }); }
   }, [t.error]);
   usePoll(load);
 
+  // Hand-over only: the cashier cannot send a count or close their own drawer (CashierService.submitShift / closeShift maker-checker).
   const close = async () => {
-    const n = Number(counted.replace(/[\s  ]/g, ''));
-    if (!counted.trim() || !Number.isFinite(n) || n < 0) { const m = t.badAmount; setMsg({ text: m, error: true }); announce(m); return; }
     setBusy(true);
-    try { await closeShift(Math.round(n * 100)); setCounted(''); setMsg({ text: c.shiftClosed }); announce(c.shiftClosed); load(); }
+    try { const r = await closeShift(); const m = `${cs.handedOver}: ${money(r.expectedCashMinor, report?.totals[0]?.currency ?? 'XAF')}`; setMsg({ text: m }); announce(m); load(); }
     catch (e) { const m = e instanceof Error ? e.message : t.error; setMsg({ text: m, error: true }); announce(m); }
     finally { setBusy(false); }
   };
@@ -96,8 +96,8 @@ export default function CashierClaims() {
       ))}
       <AppText variant="caption" weight="regular" color={navy ? k.p.softSteel : fg}>{tot?.count ?? 0} {c.paymentsLower} · {deferred} {c.deferredLower}</AppText>
       <View style={{ marginTop: 'auto', gap: space(3) }}>
-        <KField k={{ ...k, dark: navy }} label={c.countedCash} keyboardType="number-pad" value={counted} onChangeText={setCounted} />
-        <KButton k={k} kind="light" label={c.closeShift} onPress={close} loading={busy} disabled={busy} />
+        <AppText variant="caption" weight="regular" color={navy ? k.p.softSteel : fg}>{cs.handOverHint}</AppText>
+        <KButton k={k} kind="light" label={cs.handOver} onPress={close} loading={busy} disabled={busy} />
       </View>
     </View>
   );

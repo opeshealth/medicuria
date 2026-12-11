@@ -31,11 +31,22 @@ export const P = {
   labResultSubmit: 'lab:result_submit',
   labVerify: 'lab:verify', // laboratory result verification
   labRelease: 'lab:release', // laboratory/LabReportService
+  labCriticalAck: 'lab:critical_ack', // laboratory/LabCriticalService contact attempts
   imagingRead: 'imaging:read', // clinical-core imaging
   pharmacyRead: 'pharmacy.read', // pharmacy service
   pharmacyDispense: 'pharmacy.dispense',
+  pharmacyReserve: 'pharmacy.reserve', // pharmacy-core DispenseService.reserve / releaseReservation
+  releaseRequest: 'medication:release:request', // DispenseService.requestRelease
+  releaseConsume: 'medication:release:consume', // DispenseService.consume
+  releaseRead: 'medication:release:read', // DispenseService.statusLookup
+  releaseConfirm: 'medication:release:confirm', // DispenseService.retryConfirmation
+  pharmacyStockPropose: 'pharmacy.stock.propose', // StockService.quarantine / recall
+  pharmacyStockApprove: 'pharmacy.stock.approve', // StockService.releaseQuarantine (independent of the quarantiner)
+  storesRead: 'm22:read', // operations-core StockControlService.reorderReport
   billingRead: 'm19:read', // billing (M19)
   billingCashier: 'm19:cashier',
+  billingCapture: 'm19:capture', // charges/{id}/discount request (BillingService.requestDiscount)
+  billingPrint: 'm19:print', // print/daily-reports (BillingPrintService.printDailyReport)
   claimsRead: 'm20:read', // insurance claims (M20)
   gateRecord: 'm24:gate_record', // hr-core M24 gate
   visitorRead: 'm24:visitor_read', // hr-core M24 visitors
@@ -54,7 +65,7 @@ export const P = {
 } as const;
 
 const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead];
-const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease];
+const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease, P.labCriticalAck];
 
 /** Fallback grants per app role, used only when the token does not list the person's own grants. */
 export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
@@ -69,8 +80,9 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
   lab: LAB,
   radiologist: [P.imagingRead],
   sonographer: [P.imagingRead],
-  pharmacist: [P.pharmacyRead, P.pharmacyDispense],
-  cashier: [P.billingRead, P.billingCashier, P.claimsRead],
+  // Same as the synthetic pharmacist persona (deploy/synthetic/init/secrets.sh): no reserve, stock hold, allergy or stores grant.
+  pharmacist: [P.pharmacyRead, P.pharmacyDispense, P.releaseRequest, P.releaseConsume, P.releaseRead, P.releaseConfirm],
+  cashier: [P.billingRead, P.billingCashier, P.claimsRead, P.billingCapture, P.billingPrint],
   security: [P.gateRecord, P.visitorRead],
   admin: [P.bedRead, P.billingRead, P.claimsRead, P.gateRecord, P.visitorRead],
 };

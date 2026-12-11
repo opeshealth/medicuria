@@ -16,6 +16,7 @@ import { ApiError } from '../../src/api/client';
 import { useAnnounce } from '../../src/g6/LabOrderPanel';
 import { P, usePermissions } from '../../src/medicuria/permissions';
 import { hhmm, Pill } from '../../src/g6/ui';
+import { BenchSection } from '../../src/lab/BenchLists';
 import { ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole, useStatusText, type Tab } from '../../src/g8/console';
 
 type Col = 'ordered' | 'sample' | 'resulted' | 'verified';
@@ -177,6 +178,7 @@ export default function LabBoard() {
 
   const tabs: Tab[] = [
     { label: L.railLab, icon: ICON.lab, on: true, go: () => undefined },
+    ...(imaging ? [] : [{ label: t.critical, icon: ICON.bell, on: false, go: () => router.push('/(staff)/lab-critical' as never) }]),
     { label: t.rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
     { label: t.rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
   ];
@@ -200,6 +202,7 @@ export default function LabBoard() {
           {bar}
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24, gap: 12 }}>
             {error ? <T size={14} weight="semibold" accessibilityRole="alert" color={st.danger}>{error}</T> : null}
+            {imaging ? null : <BenchSection />}
             <View style={{ gap: 12 }}>{cards[col].length ? cards[col].map(renderCard) : <T size={15} color={c.sub}>{term ? t.noMatch : t.none}</T>}</View>
             <View style={[styles.tabs, { width: '100%' }]}>
               {COLS.map((colId) => (
@@ -240,6 +243,7 @@ export default function LabBoard() {
             ))}
           </View>
           {bar}
+          {imaging ? null : <BenchSection />}
           {cards[col].length ? cards[col].map(renderCard) : <T size={15} color={c.sub}>{term ? t.noMatch : t.none}</T>}
         </View>
       </ScrollView>

@@ -1,0 +1,109 @@
+/**
+ * Cashier desk calls to Medicuria M19 billing (services/operations-core billing/BillingApi.java, PrintApi.java).
+ * Paths go through the mobile gateway: mx('operations', rest) -> operations/api/v1/<rest>. Every command carries a fresh
+ * Idempotency-Key (mx.command). Refusals (403/409/503) are not caught here: screens show the service's message.
+ */
+import { Directory, File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { mx, seg } from '../medicuria/gateway';
+
+const B = 'operations/M19/billing';
+const cur = (c: string | undefined | null) => (c ?? 'XAF').trim();
+
+// ---------- shift (CashierService.openShift / shifts / submitShift) ----------
+export type Shift = {
+  shiftId: string; cashierId: string; currency: string; openingFloatMinor: number; status: 'OPEN' | 'SUBMITTED' | 'CLOSED';
+  openedAt: string; submittedAt?: string | null; closedAt?: string | null; expectedCashMinor?: number | null; countedCashMinor?: number | null;
+  varianceMinor?: number | null; version: number; mine: boolean; canSubmit: boolean; canClose: boolean;
+};
+/** GET shifts (m19:read): the caller's own drawer that is not closed yet (OPEN or SUBMITTED), or null. */
+export async function myShift(): Promise<Shift | null> {
+  const rows = await mx.get<Shift[]>('operations', `${B}/shifts`);
+  return rows.find((s) => s.mine && s.status !== 'CLOSED') ?? null;
+}
+/** POST shifts {currency, openingFloatMinor} (m19:cashier). 409 shift_already_open when a drawer is already open. */
+export async function openShift(currency: string, openingFloatMinor: number): Promise<{ shiftId: string; status: string }> {
+  return mx.command('operations', 'POST', `${B}/shifts`, { currency: cur(currency), openingFloatMinor });
+}
+/**
+ * POST shifts/{id}/submit {expectedVersion} (m19:cashier, owner only). The service accepts no other field (Body.of rejects unknown keys),
+ * so the cashier's own count cannot be sent: the independent approver (m19:shift_approve, a different person) counts and closes.
+ */
+export async function submitShift(s: Shift): Promise<{ status: string; expectedCashMinor: number }> {
+  return mx.command('operations', 'POST', `${B}/shifts/${seg(s.shiftId)}/submit`, { expectedVersion: s.version });
+}
+
+// ---------- shift totals by payment method (GET payments?status=CONFIRMED, filtered to the shift) ----------
+export type MxPaymentRow = { paymentId: string; invoiceId: string; shiftId?: string | null; tenderCode: string; amountMinor: number; currency: string; status: string; receiptNumber?: string | null; createdAt?: string };
+export async function shiftPayments(shiftId: string): Promise<MxPaymentRow[]> {
+  const rows = await mx.get<MxPaymentRow[]>('operations', `${B}/payments`, { status: 'CONFIRMED' });
+  return rows.filter((p) => p.shiftId === shiftId);
+}
+
+// ---------- receipts (CashierService.receipt, BillingPrintService.printReceipt) ----------
+export type Receipt = {
+  receiptNumber: string; paymentId: string; invoiceId: string; invoiceNumber?: string | null; amountMinor: number; currency: string; tenderCode: string;
+  receivedMinor?: number | null; changeMinor?: number | null; balanceAfterMinor?: number | null; issuedBy?: string; issuedAt?: string;
+};
+/** GET payments/{id}/receipt (m19:read). */
+export async function getReceipt(paymentId: string): Promise<Receipt> {
+  const r = await mx.get<Receipt>('operations', `${B}/payments/${seg(paymentId)}/receipt`);
+  return { ...r, currency: cur(r.currency) };
+}
+export type PrintedDocument = { documentId: string; docCode: string; locale: string; copyNo: number; duplicate: boolean; official: boolean; contentDigest: string; html: string };
+/** POST payments/{id}/receipt/print {locale} (m19:cashier or m19:print). Returns the rendered HTML; 409 payment_not_printable unless CONFIRMED. */
+export async function printReceipt(paymentId: string, locale: 'en' | 'fr'): Promise<PrintedDocument> {
+  return mx.command('operations', 'POST', `${B}/payments/${seg(paymentId)}/receipt/print`, { locale });
+}
+/** POST print/daily-reports {locale, from, until} (m19:print). */
+export async function printDailyReport(locale: 'en' | 'fr', from: Date, until: Date): Promise<PrintedDocument> {
+  return mx.command('operations', 'POST', `${B}/print/daily-reports`, { locale, from: from.toISOString(), until: until.toISOString() });
+}
+/**
+ * Hands the printed HTML to the phone's share sheet (print / save / send to a printer app). Returns false when sharing is not available,
+ * in which case the screen shows the document text instead.
+ */
+export async function shareDocument(doc: PrintedDocument): Promise<boolean> {
+  if (!(await Sharing.isAvailableAsync())) return false;
+  const dir = new Directory(Paths.cache, 'medicuria-print');
+  if (!dir.exists) dir.create();
+  const f = new File(dir, `${doc.docCode}-${doc.documentId}.html`);
+  if (!f.exists) f.create();
+  f.write(doc.html);
+  await Sharing.shareAsync(f.uri, { mimeType: 'text/html', dialogTitle: doc.docCode, UTI: 'public.html' });
+  return true;
+}
+/** Plain text of the printed HTML, for showing on screen when it cannot be shared. */
+export const htmlText = (html: string) =>
+  html.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<(br|\/p|\/div|\/tr|\/h\d|\/li)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+    .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+
+// ---------- discount request (BillingService.requestDiscount; decision by a second person on the web) ----------
+/** POST charges/{id}/discount {discountMinor, basisRef} (m19:capture). Only CALCULATED charges; 409 discount_exceeds_charge / invalid_state. */
+export async function requestDiscount(chargeId: string, discountMinor: number, basisRef: string): Promise<unknown> {
+  return mx.command('operations', 'POST', `${B}/charges/${seg(chargeId)}/discount`, { discountMinor, basisRef });
+}
+
+// ---------- invoice lookup + coverage split (BillingService.invoices / invoiceDetail) ----------
+export type InvoiceHit = { invoiceId: string; invoiceNumber?: string | null; status: string; patientRef?: string | null; patientDueMinor: number; totalMinor: number; currency: string };
+/**
+ * The service has no patient search on invoices (GET invoices takes only status and limit), so this reads the latest 200 and matches
+ * the invoice number or the patient reference / Health ID the patient gives.
+ */
+export async function findInvoices(query: string): Promise<InvoiceHit[]> {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const rows = await mx.get<InvoiceHit[]>('operations', `${B}/invoices`, { limit: 200 });
+  return rows.filter((r) => (r.invoiceNumber ?? '').toLowerCase().includes(q) || (r.patientRef ?? '').toLowerCase().includes(q) || r.invoiceId.toLowerCase() === q);
+}
+export type Allocation = { allocationId: string; payerRef: string; claimRef?: string | null; amountMinor: number; status: string };
+export type InvoiceDetail = {
+  invoiceId: string; invoiceNumber?: string | null; currency: string; totalMinor: number; patientDueMinor: number;
+  lines?: { chargeId?: string | null; description?: string; discountMinor?: number | null }[]; allocations?: Allocation[];
+};
+/** GET invoices/{id}: payer allocations (insurer share) next to the patient share. Read-only. */
+export async function invoiceDetail(invoiceId: string): Promise<InvoiceDetail> {
+  const d = await mx.get<InvoiceDetail>('operations', `${B}/invoices/${seg(invoiceId)}`);
+  return { ...d, currency: cur(d.currency) };
+}
