@@ -112,3 +112,53 @@ export async function invoiceDetail(invoiceId: string): Promise<InvoiceDetail> {
   const d = await mx.get<InvoiceDetail>('operations', `${B}/invoices/${seg(invoiceId)}`);
   return { ...d, currency: cur(d.currency) };
 }
+
+// ---------- refunds (CashierService.requestRefund / refunds / settleRefund; decision by a second person) ----------
+export type RefundStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'SETTLED';
+export type Refund = {
+  refundId: string; paymentId: string; invoiceId: string; amountMinor: number; currency: string; reason: string; status: RefundStatus;
+  requestedBy: string; requestedAt: string; decidedBy?: string | null; decisionNote?: string | null; settledAt?: string | null; settlementRef?: string | null; version: number;
+};
+/** GET refunds (m19:read): the facility's latest 200 refunds, newest first. */
+export async function listRefunds(): Promise<Refund[]> {
+  const rows = await mx.get<Refund[]>('operations', `${B}/refunds`);
+  return rows.map((r) => ({ ...r, currency: cur(r.currency) }));
+}
+/** GET payments?status=CONFIRMED (m19:read): confirmed payments a refund may be requested against. */
+export async function confirmedPayments(): Promise<MxPaymentRow[]> {
+  const rows = await mx.get<MxPaymentRow[]>('operations', `${B}/payments`, { status: 'CONFIRMED' });
+  return rows.map((p) => ({ ...p, currency: cur(p.currency) }));
+}
+/** What is still refundable on a payment: paid amount less refunds that are not REJECTED (requested, approved or settled). */
+export function refundableMinor(p: MxPaymentRow, refunds: Refund[]): number {
+  const held = refunds.filter((r) => r.paymentId === p.paymentId && r.status !== 'REJECTED').reduce((a, r) => a + r.amountMinor, 0);
+  return Math.max(0, p.amountMinor - held);
+}
+/**
+ * POST payments/{id}/refunds {amountMinor, reason} (m19:refund_request). The service accepts only these two fields and amountMinor > 0;
+ * the screen also refuses more than refundableMinor. A different person decides (m19:refund_approve, maker-checker on the service).
+ */
+export async function requestRefund(paymentId: string, amountMinor: number, reason: string): Promise<{ refundId: string; status: RefundStatus }> {
+  return mx.command('operations', 'POST', `${B}/payments/${seg(paymentId)}/refunds`, { amountMinor, reason: reason.trim() });
+}
+/** POST refunds/{id}/settle {settlementRef} (m19:cashier): pays out an APPROVED refund; cash comes from the caller's open drawer. */
+export async function settleRefund(refundId: string, settlementRef: string): Promise<{ refundId: string; status: RefundStatus }> {
+  return mx.command('operations', 'POST', `${B}/refunds/${seg(refundId)}/settle`, { settlementRef: settlementRef.trim() });
+}
+
+// ---------- end-of-shift cash-up (CashierService.shifts / closeShift) ----------
+/** GET shifts (m19:read) with the variance reason the list returns. */
+export type ShiftRow = Shift & { varianceReason?: string | null };
+export async function listShifts(status?: 'OPEN' | 'SUBMITTED' | 'CLOSED'): Promise<ShiftRow[]> {
+  const rows = await mx.get<ShiftRow[]>('operations', `${B}/shifts`, { status });
+  return rows.map((s) => ({ ...s, currency: cur(s.currency) }));
+}
+/**
+ * POST shifts/{id}/close {countedCashMinor, varianceReason?, expectedVersion} (m19:shift_approve). The service refuses the drawer's own
+ * cashier (maker_checker_violation), a stale version, and a non-zero variance without a reason (variance_reason_required).
+ */
+export async function closeShiftCount(s: ShiftRow, countedCashMinor: number, varianceReason?: string): Promise<{ status: string; expectedCashMinor: number; countedCashMinor: number; varianceMinor: number }> {
+  const body: Record<string, unknown> = { countedCashMinor, expectedVersion: s.version };
+  if (varianceReason && varianceReason.trim()) body.varianceReason = varianceReason.trim();
+  return mx.command('operations', 'POST', `${B}/shifts/${seg(s.shiftId)}/close`, body);
+}

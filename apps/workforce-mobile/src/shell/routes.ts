@@ -51,7 +51,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     item('pharmacy', 'pill', '/(staff)/pharmacy', 'Pharmacy', 'Pharmacie', [P.pharmacyRead]),
     item('pharmacy-stock', 'box', '/(staff)/pharmacy-stock', 'Stock', 'Stock', [P.pharmacyRead, P.storesRead]),
   ],
-  cashier: [CASHIER, item('cashier-claims', 'card', '/(staff)/cashier-claims', 'Claims & shift report', 'Réclamations et rapport', [P.claimsRead])],
+  cashier: [CASHIER, item('cashier-refunds', 'refresh', '/(staff)/cashier-refunds', 'Refunds', 'Remboursements', [P.billingRead]), item('cashier-cashup', 'cash', '/(staff)/cashier-cashup', 'Cash-up', 'Arrêté de caisse', [P.billingCashier, P.billingShiftApprove]), item('cashier-claims', 'card', '/(staff)/cashier-claims', 'Claims & shift report', 'Réclamations et rapport', [P.claimsRead])],
   security: [
     GATE, VISITORS, BADGE,
   ],
