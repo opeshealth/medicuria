@@ -35,3 +35,24 @@ export function allowedAppt(status: ApptStatus): ApptAction[] {
   if (status === 'ARRIVED') return ['fulfil'];
   return [];
 }
+
+/** GET /scheduling/appointments/{id}: one appointment, including resourceId and slotId (needed to offer other slots of the same resource). */
+export interface ApptDetail { appointmentId: string; status: ApptStatus; version: number; slotId: string; resourceId: string; resourceCode: string; startsAt: string; endsAt: string }
+export function appointmentDetail(id: string): Promise<ApptDetail> {
+  return mx.get<ApptDetail>('scheduling', `scheduling/appointments/${seg(id)}`);
+}
+export interface FreeSlot { slotId: string; startsAt: string; endsAt: string }
+/**
+ * GET /scheduling/resources/{id}/availability?from&to&limit: open, future, unbooked slots of one ACTIVE resource, earliest first.
+ * The service caps the window at 31 days and 100 rows; this asks for the next `days` days from now.
+ */
+export async function freeSlots(resourceId: string, nowMs: number, days = 7): Promise<FreeSlot[]> {
+  const from = new Date(nowMs).toISOString(), to = new Date(nowMs + days * 86_400_000).toISOString();
+  const r = await mx.get<{ slots?: FreeSlot[] }>('scheduling', `scheduling/resources/${seg(resourceId)}/availability`, { from, to, limit: 100 });
+  return r.slots ?? [];
+}
+/** POST /scheduling/appointments/{id}/reschedule {expectedVersion, slotId}; only REQUESTED/CONFIRMED move, the service needs m02:book. */
+export function rescheduleAppointment(id: string, expectedVersion: number, slotId: string, key: string = idempotencyKey()) {
+  return mx.command<{ id: string; status: ApptStatus; version: number }>('scheduling', 'POST', `scheduling/appointments/${seg(id)}/reschedule`, { expectedVersion, slotId }, key);
+}
+export const canReschedule = (status: ApptStatus) => status === 'REQUESTED' || status === 'CONFIRMED';

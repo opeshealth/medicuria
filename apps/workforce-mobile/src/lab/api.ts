@@ -40,7 +40,7 @@ export async function orderDetail(orderId: string): Promise<OrderDetail> {
   return { ...o, tests: o.tests ?? [], panels: o.panels ?? [], specimens: o.specimens ?? [] };
 }
 
-export interface LabResultRow { resultId: string; specimenId: string | null; testCode: string; analyteCode: string; valueKind?: string; valueNumeric: number | string | null; valueText: string | null; unit?: string | null; interpretation: string | null; status: string }
+export interface LabResultRow { resultId: string; specimenId: string | null; testCode: string; analyteCode: string; valueKind?: string; valueNumeric: number | string | null; valueText: string | null; unit?: string | null; interpretation: string | null; status: string; methodCode?: string | null; observedAt?: string | null; amendsResultId?: string | null }
 /** GET /orders/{id}/results. */
 export async function orderResults(orderId: string): Promise<LabResultRow[]> {
   return (await mx.get<{ results?: LabResultRow[] }>('clinical', `${L}/orders/${seg(orderId)}/results`)).results ?? [];

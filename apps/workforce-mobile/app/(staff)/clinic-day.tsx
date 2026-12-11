@@ -12,13 +12,15 @@ import { space } from '../../src/theme';
 import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
-import { allowedAppt, appointmentAction, appointmentsDay, type ApptAction, type DayAppointment, type DayList } from '../../src/clinic/api';
+import { allowedAppt, appointmentAction, appointmentDetail, appointmentsDay, canReschedule, freeSlots, rescheduleAppointment, type ApptAction, type DayAppointment, type DayList, type FreeSlot } from '../../src/clinic/api';
 import { clinicError, useClinicText } from '../../src/clinic/text';
 import { serviceCode } from '../../src/referrals/text';
 
 const CODE_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
 const short = (id: string) => id.slice(0, 8).toUpperCase();
 const hm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const dayTime = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const clockNow = () => Date.now();
 const ICON: Record<ApptAction, 'checkIn' | 'tick' | 'noEntry'> = { arrive: 'checkIn', fulfil: 'tick', 'no-show': 'noEntry' };
 
 export default function ClinicDay() {
@@ -36,6 +38,42 @@ export default function ClinicDay() {
   const [noShowFor, setNoShowFor] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const attempt = useRef<{ sig: string; key: string } | null>(null);
+  const canMove = useCan(P.apptReschedule);
+  const [moveFor, setMoveFor] = useState<string | null>(null);
+  const [slots, setSlots] = useState<FreeSlot[] | null>(null);
+  const [slotErr, setSlotErr] = useState<string | null>(null);
+
+  const openMove = async (a: DayAppointment) => {
+    if (moveFor === a.appointmentId) { setMoveFor(null); return; }
+    setMoveFor(a.appointmentId); setSlots(null); setSlotErr(null); setNoShowFor(null);
+    try {
+      const d = await appointmentDetail(a.appointmentId);
+      const free = await freeSlots(d.resourceId, clockNow());
+      setSlots(free.filter((f) => f.slotId !== d.slotId));
+    } catch (e) { setSlotErr(clinicError(e, t.lang)); }
+  };
+  const move = (a: DayAppointment, s: FreeSlot) => {
+    const sig = JSON.stringify([a.appointmentId, 'reschedule', a.version, s.slotId]);
+    if (attempt.current?.sig !== sig) attempt.current = { sig, key: idempotencyKey() };
+    const key = attempt.current.key;
+    Alert.alert(t.reschedule, `${dayTime(a.startsAt, t.lang)} → ${dayTime(s.startsAt, t.lang)}`, [
+      { text: t.back, style: 'cancel' },
+      {
+        text: t.confirm, onPress: () => {
+          setBusy(a.appointmentId); setRowErr(null);
+          rescheduleAppointment(a.appointmentId, a.version, s.slotId, key)
+            .then(() => { attempt.current = null; setMoveFor(null); announce(t.done); return load(); })
+            .catch((e) => {
+              const m = clinicError(e, t.lang); setRowErr({ id: a.appointmentId, message: m }); announce(m);
+              const c = serviceCode(e);
+              if (c === 'stale_version') { attempt.current = null; setMoveFor(null); void load(); }
+              if (c === 'slot_not_open' || c === 'invalid_slot') { attempt.current = null; setSlots((l) => l?.filter((x) => x.slotId !== s.slotId) ?? null); }
+            })
+            .finally(() => setBusy(null));
+        },
+      },
+    ]);
+  };
 
   const load = useCallback(async () => {
     setLoadErr(null);
@@ -106,6 +144,7 @@ export default function ClinicDay() {
                             <RowAction key={s} label={t[s]} icon={ICON[s]} tone={s === 'no-show' ? 'danger' : 'primary'} disabled={!!busy}
                               onPress={() => (s === 'no-show' && noShowFor !== a.appointmentId ? (setNoShowFor(a.appointmentId), setReason('')) : run(a, s))} />
                           ))}
+                          {canMove && canReschedule(a.status) ? <RowAction label={t.reschedule} icon="calendar" disabled={!!busy} onPress={() => void openMove(a)} /> : null}
                         </>
                       )}>
                       <Badge tone={tone(a.status)} label={(t as Record<string, string>)[a.status] ?? a.status} />
@@ -113,6 +152,18 @@ export default function ClinicDay() {
                         <View style={{ gap: space(2) }}>
                           <Field label={t.noShowReason} value={reason} autoCapitalize="characters" autoCorrect={false} maxLength={64} onChangeText={(v) => setReason(v.toUpperCase().trim())} />
                           {reason && !CODE_RE.test(reason) ? <AppText color={palette.danger}>{t.badCode}</AppText> : null}
+                        </View>
+                      ) : null}
+                      {moveFor === a.appointmentId ? (
+                        <View style={{ gap: space(2) }}>
+                          <SectionTitle>{t.pickSlot}</SectionTitle>
+                          {slotErr ? <StateView kind="error" message={slotErr} onRetry={() => { setMoveFor(null); void openMove(a); }} retryLabel={t.retry} />
+                            : !slots ? <StateView kind="loading" message={t.loadingSlots} />
+                            : slots.length === 0 ? <StateView kind="empty" message={t.noSlots} />
+                            : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+                              {slots.map((f) => <Chip key={f.slotId} label={dayTime(f.startsAt, t.lang)} selected={false} onPress={() => move(a, f)} />)}
+                            </View>}
+                          <RowAction label={t.cancelMove} icon="close" onPress={() => setMoveFor(null)} />
                         </View>
                       ) : null}
                       {rowErr?.id === a.appointmentId ? <AppText accessibilityRole="alert" weight="semibold" color={palette.danger}>{rowErr.message}</AppText> : null}

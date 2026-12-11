@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { NotesPanel } from '../../../src/notes/NotesPanel';
+import { VitalsCorrectionPanel } from '../../../src/vitalsFix/VitalsCorrectionPanel';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { AppText, Badge, Button, Card, Screen } from '../../../src/components';
@@ -157,6 +159,7 @@ export default function WardPatient() {
 
         {featureReady('wardHandoverSubmit') ? <HandoverForm encounterId={rec.encounterId} patientId={rec.patientId} dueDoseIds={pending.map((d) => d.doseId)} onDone={(text) => { haptic('tap'); announce(text); }} onError={(e) => announce(wardError(t, e))} /> : null}
         <WardPatientPanels patientId={rec.patientId} encounterId={rec.encounterId} />
+        <NotesPanel patientId={rec.patientId} encounterId={rec.encounterId} /><VitalsCorrectionPanel patientId={rec.patientId} encounterId={rec.encounterId} />
       </ScrollView>
     </Screen>
   );
