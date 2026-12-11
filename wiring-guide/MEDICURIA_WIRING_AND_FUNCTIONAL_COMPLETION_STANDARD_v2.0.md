@@ -116,7 +116,7 @@ export CHROME_PATH="/usr/bin/google-chrome"  # replace with installed Chrome/Chr
 node tests/e2e_synthetic_browser.cjs --lang both --steps M01
 
 # This gate catches BLOCKED even if the Node test runner exits 0.
-python3 "wiring guide/tools/medicuria_wiring_gate.py" e2e-summary \
+python3 "wiring-guide/tools/medicuria_wiring_gate.py" e2e-summary \
   --file e2e-synthetic-results/summary.json --required M01
 ```
 
@@ -181,15 +181,15 @@ For every module, read source-attributed full specification, all module screens 
 - exact BFF route + method, OpenAPI operation, Java controller/service, transaction/migration, read model and downstream consumer;
 - tests proving success + each critical denial, with actual artifacts.
 
-**Use a machine-readable manifest rather than prose handoffs.** This package contains `"wiring guide/tools/medicuria_wiring_gate.py"` and `wiring guide/manifests/patient-registration.template.json`. Keep the script and template in this folder on the reviewed P03 tooling branch; run the checker against a local repository clone, never against patient data. Generate **module-specific** screen inventory from *live* `main`:
+**Use a machine-readable manifest rather than prose handoffs.** This package contains `"wiring-guide/tools/medicuria_wiring_gate.py"` and `wiring-guide/manifests/patient-registration.template.json`. Keep the script and template in this folder on the reviewed P03 tooling branch; run the checker against a local repository clone, never against patient data. Generate **module-specific** screen inventory from *live* `main`:
 
 ```bash
-python3 "wiring guide/tools/medicuria_wiring_gate.py" scaffold --module M01 \
-  --out "wiring guide/manifests/patient-registration.json"
+python3 "wiring-guide/tools/medicuria_wiring_gate.py" scaffold --module M01 \
+  --out "wiring-guide/manifests/patient-registration.json"
 # Fill in every actual UI action, exact existing code path, endpoint,
 # service, DB transaction, tests and evidence. Do not invent values.
-python3 "wiring guide/tools/medicuria_wiring_gate.py" check --module M01 \
-  --manifest "wiring guide/manifests/patient-registration.json"
+python3 "wiring-guide/tools/medicuria_wiring_gate.py" check --module M01 \
+  --manifest "wiring-guide/manifests/patient-registration.json"
 ```
 
 **Gate behavior:** scaffold always outputs `NOT_VERIFIED`. Check returns nonzero until required action-level metadata, source files and test/evidence fields are supplied; even a passing static manifest reports only `EVIDENCE_METADATA_PRESENT_NEEDS_INDEPENDENT_REVIEW`. It does **not** run your app or certify a feature. Run separate actual runtime tests and independently inspect artifacts. `e2e-summary` rejects `BLOCKED` and `FAIL` results for named EN/FR steps.

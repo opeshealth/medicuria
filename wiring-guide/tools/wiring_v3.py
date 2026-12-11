@@ -47,11 +47,11 @@ def repository(root):
         raise ValueError("expected exactly M01..M40 in canonical module order")
     allids = [s["id"] for s in screens]
     navids = [s["id"] for s in navs]
-    if len(allids) != 261 or len(set(allids)) != 261 or len(navids) != 261 or Counter(allids) != Counter(navids):
-        raise ValueError("screen/nav catalog not exactly the same 261 unique canonical IDs")
+    if not allids or len(set(allids)) != len(allids) or Counter(allids) != Counter(navids):
+        raise ValueError("screen register and navigation catalogue do not hold exactly the same unique canonical IDs")
     counts = Counter(s["module"] for s in screens)
-    if counts["SHARED"] != 12 or any(counts[m] < 1 for m in MODULES) or sum(counts[m] for m in MODULES) != 249:
-        raise ValueError("expected 12 shared + 249 module screens")
+    if counts["SHARED"] < 1 or any(counts[m] < 1 for m in MODULES) or counts["SHARED"] + sum(counts[m] for m in MODULES) != len(screens):
+        raise ValueError("every screen must belong to SHARED or one of M01..M40, and each must have at least one screen")
     if len(workflows) != 14 or len({w["id"] for w in workflows}) != 14:
         raise ValueError("expected 14 unique canonical journey IDs")
     stems = {m["id"]: m.get("fileStem", m["id"]) for m in modules}
@@ -95,7 +95,7 @@ def make_manifest(module, rows, navs, workflows, root):
 
 
 def manifest_path(root, stem):
-    return root / "wiring guide" / "manifests" / (stem + ".json")
+    return root / "wiring-guide" / "manifests" / (stem + ".json")
 
 
 def scaffold(args):

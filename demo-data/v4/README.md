@@ -135,10 +135,10 @@ Do not run `deploy/synthetic/e2e/up-e2e.sh` merely to import this package into a
 From the repository root, using Python 3.10+:
 
 ```sh
-python3 "demo data/v4/generate.py"
-python3 "demo data/v4/test_dataset.py"
-python3 "demo data/v4/test_postgres.py" --pg-bin /path/to/postgresql/bin
-python3 "demo data/v4/package.py"
+python3 "demo-data/v4/generate.py"
+python3 "demo-data/v4/test_dataset.py"
+python3 "demo-data/v4/test_postgres.py" --pg-bin /path/to/postgresql/bin
+python3 "demo-data/v4/package.py"
 ```
 
 The generator itself requires only the Python standard library. The real database test additionally requires PostgreSQL binaries and `psycopg` 3. It starts a temporary local cluster, runs tests and removes that cluster; it does not contact the installed hospital database. Verified with **PostgreSQL 18.6**. The report records 154 database checks plus 42 generator/negative-data regression tests. This is synthetic data engineering evidence, not clinical or production certification.

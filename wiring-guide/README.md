@@ -12,12 +12,12 @@
 ### Run from canonical repository root
 
 ```bash
-python3 'wiring guide/tools/wiring_v3.py' audit --mode structure
-python3 -m unittest discover -s 'wiring guide/tests' -p 'test_*.py'
+python3 'wiring-guide/tools/wiring_v3.py' audit --mode structure
+python3 -m unittest discover -s 'wiring-guide/tests' -p 'test_*.py'
 # Not-yet-reviewed manifest: evidence gate must FAIL, not claim completion:
-python3 'wiring guide/tools/wiring_v3.py' audit --mode proof --module M01
+python3 'wiring-guide/tools/wiring_v3.py' audit --mode proof --module M01
 # Browser step verification only, if actual synthetic E2E output exists:
-python3 'wiring guide/tools/wiring_v3.py' e2e-gate --summary e2e-synthetic-results/summary.json --required M01
+python3 'wiring-guide/tools/wiring_v3.py' e2e-gate --summary e2e-synthetic-results/summary.json --required M01
 ```
 
 **Safety:** `bash deploy/synthetic/e2e/up-e2e.sh` runs `down -v` on the disposable `medicuria-synthetic` Compose project. Never run it on production/valuable local volumes or real patient data. Testing requires actual services, authorization, PostgreSQL, browser, and evidence at an exact SHA. A static checker pass is not clinical acceptance.

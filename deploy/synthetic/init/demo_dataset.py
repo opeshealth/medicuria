@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SYNTHETIC-DEMO only. Extracts the owner's fictional demo baseline (demo data/MEDICURIA_Demo_Dataset_v3.zip) for the synthetic seed.
+"""SYNTHETIC-DEMO only. Extracts the owner's fictional demo baseline (demo-data/MEDICURIA_Demo_Dataset_v3.zip) for the synthetic seed.
 
 Run on the CI host by deploy/synthetic/e2e/up-e2e.sh, never inside a production deployment. It reads only medicuria-demo-v3.json from the
 archive (the generator scripts in the archive are never executed) and writes into OUT_DIR:

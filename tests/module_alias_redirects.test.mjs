@@ -78,7 +78,7 @@ test("the runtime navigation map and wiring manifests use the canonical address"
  for(const {id,module,legacy,canonical} of aliases){
   const row=map.find(r=>r.screenId===id);
   assert.deepEqual([row.href,row.pathname,row.legacyHref,row.status],[canonical,canonical,legacy,"NOT_VERIFIED"],id);
-  assert.equal(JSON.parse(read("wiring guide/manifests/"+stems.get(module)+".json")).screens.find(s=>s.id===id).route,canonical,id);
+  assert.equal(JSON.parse(read("wiring-guide/manifests/"+stems.get(module)+".json")).screens.find(s=>s.id===id).route,canonical,id);
  }
 });
 

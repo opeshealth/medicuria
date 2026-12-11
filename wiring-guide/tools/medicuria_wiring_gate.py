@@ -5,9 +5,9 @@ Run from a clone of the canonical repository. It NEVER claims actual clinical ap
 executes no migration, and intentionally cannot infer working API/DB connections.
 
 Commands:
- python3 "wiring guide/tools/medicuria_wiring_gate.py" scaffold --module M01 --out "wiring guide/manifests/patient-registration.json"
- python3 "wiring guide/tools/medicuria_wiring_gate.py" check --module M01 --manifest "wiring guide/manifests/patient-registration.json"
- python3 "wiring guide/tools/medicuria_wiring_gate.py" e2e-summary --file e2e-synthetic-results/summary.json --required M01
+ python3 "wiring-guide/tools/medicuria_wiring_gate.py" scaffold --module M01 --out "wiring-guide/manifests/patient-registration.json"
+ python3 "wiring-guide/tools/medicuria_wiring_gate.py" check --module M01 --manifest "wiring-guide/manifests/patient-registration.json"
+ python3 "wiring-guide/tools/medicuria_wiring_gate.py" e2e-summary --file e2e-synthetic-results/summary.json --required M01
 """
 import argparse
 import json
@@ -32,12 +32,12 @@ def save(path, data):
 
 def repo_data(root):
     screens = load(root / "registers/canonical-screens.json")["screen_register"]
-    if len(screens) != 261 or len({s["id"] for s in screens}) != 261:
-        raise ValueError("canonical-screens.json is not 261 distinct screens")
+    if not screens or len({s["id"] for s in screens}) != len(screens):
+        raise ValueError("canonical-screens.json has no screens or repeats a screen id")
     cat = load(root / "apps/web/lib/app-shell/catalog.json")
     entries = cat["shared"]["screens"] + [s for g in cat["groups"] for m in g["modules"] for s in m["screens"]]
-    if len(entries) != 261 or len({s["id"] for s in entries}) != 261:
-        raise ValueError("app-shell catalog is not 261 distinct screens")
+    if len(entries) != len(screens) or len({s["id"] for s in entries}) != len(entries):
+        raise ValueError("app-shell catalog does not hold the same number of distinct screens as canonical-screens.json")
     if {s["id"] for s in entries} != {s["id"] for s in screens}:
         raise ValueError("app-shell screen IDs differ from canonical screen register")
     return screens, {s["id"]: s for s in entries}

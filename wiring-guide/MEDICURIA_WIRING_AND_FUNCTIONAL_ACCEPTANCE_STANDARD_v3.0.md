@@ -71,20 +71,20 @@ Current runner `tests/e2e_synthetic_browser.cjs` is source-implemented for **M01
 export PLAYWRIGHT_CORE_PATH="$PWD/node_modules/playwright-core"
 export CHROME_PATH="/usr/bin/google-chrome"   # replace with actual browser path
 node tests/e2e_synthetic_browser.cjs --lang both --steps M01
-python3 'wiring guide/tools/wiring_v3.py' e2e-gate --summary e2e-synthetic-results/summary.json --required M01
+python3 'wiring-guide/tools/wiring_v3.py' e2e-gate --summary e2e-synthetic-results/summary.json --required M01
 ```
 
 **Critical:** existing E2E script may exit **0 even when `BLOCKED` > 0**. v3 `e2e-gate` fails any `FAIL`, `BLOCKED`, non-PASS row, count mismatch, or missing EN/FR pass for requested implemented steps. E2E step PASS is still **not all-screen or module acceptance**.
 
 ## 4. Full inventory: source-derive 40 manifests + shared screens (zero false progress)
 
-Version 3 adds `wiring guide/tools/wiring_v3.py`, *41 initial manifests* under `wiring guide/manifests/` (SHARED and M01–M40), and `wiring guide/dependencies.v3.json`. These are **UNVERIFIED work inventories, not implementation**. If any manifests are absent, generate strictly from current source:
+Version 3 adds `wiring-guide/tools/wiring_v3.py`, *41 initial manifests* under `wiring-guide/manifests/` (SHARED and M01–M40), and `wiring-guide/dependencies.v3.json`. These are **UNVERIFIED work inventories, not implementation**. If any manifests are absent, generate strictly from current source:
 
 ```bash
-python3 'wiring guide/tools/wiring_v3.py' scaffold
-python3 'wiring guide/tools/wiring_v3.py' audit --mode structure
+python3 'wiring-guide/tools/wiring_v3.py' scaffold
+python3 'wiring-guide/tools/wiring_v3.py' audit --mode structure
 # After a module owner fills actions and supplies real artifacts:
-python3 'wiring guide/tools/wiring_v3.py' audit --mode proof --module M01
+python3 'wiring-guide/tools/wiring_v3.py' audit --mode proof --module M01
 ```
 
 `scaffold` will never overwrite an existing manifest with evidence. `audit --mode structure` checks 40 modules + 12 shared, all 261 IDs exactly once, existing navigation catalog mapping, primary action inventory and 14 applicable journey IDs. It intentionally permits `NOT_VERIFIED` states. `audit --mode proof` instead rejects unresolved actions, missing source/test details and failing or blocked E2E summaries; a passing static proof audit means **metadata is ready for independent review**, NOT clinical certification or runtime acceptance. Future CI can enforce actual full test matrix separately.
@@ -106,7 +106,7 @@ M01's existing browser test currently proves **registration + a PostgreSQL patie
 
 ## 5. Dependency contracts are explicit, versioned and owned
 
-**Initial planning graph:** `wiring guide/dependencies.v3.json`. The dependencies are design-derived and marked `PENDING_SOURCE_CONTRACT_REVIEW`, not verified interface implementations. Every dependency must be converted by its *owning* agent into a contract containing producer/consumer, event or endpoint, payload/schema version, authorization scope, failure behavior, idempotency/correlation, acceptance test and exact source paths. Do not create a second patient, encounter, medication or claim authority in a downstream module.
+**Initial planning graph:** `wiring-guide/dependencies.v3.json`. The dependencies are design-derived and marked `PENDING_SOURCE_CONTRACT_REVIEW`, not verified interface implementations. Every dependency must be converted by its *owning* agent into a contract containing producer/consumer, event or endpoint, payload/schema version, authorization scope, failure behavior, idempotency/correlation, acceptance test and exact source paths. Do not create a second patient, encounter, medication or claim authority in a downstream module.
 
 Minimum shared foundation:
 
@@ -169,7 +169,7 @@ A repair ticket must give module/screen/action ID, source SHA, actual failing UR
 
 **Three separate levels of proof:**
 
-1. **STRUCTURE:** `wiring_v3.py audit --mode structure` validates 41 manifests against the true 261 screen IDs, routes and 14 journey mappings. It passes with honest UNVERIFIED starter manifests. It must be mandatory for changes to `wiring guide/**`.
+1. **STRUCTURE:** `wiring_v3.py audit --mode structure` validates 41 manifests against the true 261 screen IDs, routes and 14 journey mappings. It passes with honest UNVERIFIED starter manifests. It must be mandatory for changes to `wiring-guide/**`.
 2. **PER-MODULE PROOF REVIEW:** `wiring_v3.py audit --mode proof --module MXX` rejects unknown actions, missing source chain/artefacts, absent EN/FR, negative-permission or RLS evidence and unresolved journeys. Its success means evidence **submitted**, not proven to be true; the reviewer still verifies attached tests and artifacts.
 3. **RUNTIME:** real Java/PG/browser/native tests with exact-head workflow check runs and artifacts; `e2e-gate` fails on BLOCKED unlike the legacy runner. Run actual `.github/workflows` module-specific checks, migration uniqueness, acceptance crosswalk and specs. **Never declare a module complete on static proof alone.**
 

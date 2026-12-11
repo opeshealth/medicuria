@@ -47,7 +47,7 @@ if [ "${PIPESTATUS[0]}" != 0 ]; then
   for s in $(awk '$2=="NOT-READY"{print $1}' /tmp/e2e-readiness.txt); do echo "--- $s"; "${DC[@]}" logs --tail 15 --no-log-prefix "$s" 2>&1 | cut -c1-240; done
 fi
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432): extracted on the host, mapped by the seed, encounters through the API.
-DEMO_ZIP="../../demo data/MEDICURIA_Demo_Dataset_v3.zip"
+DEMO_ZIP="../../demo-data/MEDICURIA_Demo_Dataset_v3.zip"
 if [ -f "$DEMO_ZIP" ]; then
   export MEDICURIA_DEMO_DATA_DIR; MEDICURIA_DEMO_DATA_DIR=$(mktemp -d)
   # Docker Desktop on Windows (Git Bash) cannot bind a POSIX /tmp path; hand it the Windows form of the same folder.

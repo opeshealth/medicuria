@@ -61,7 +61,7 @@ class WiringV3Tests(unittest.TestCase):
 
     def test_route_drift_is_rejected(self):
         self.call('scaffold')
-        p=self.root/'wiring guide/manifests/patient-portal.json'
+        p=self.root/'wiring-guide/manifests/patient-portal.json'
         d=json.loads(p.read_text());d['screens'][0]['route']='/workforce/clinical/M18-S01'
         write(p,d)
         res=self.call('audit','--mode','structure','--module','M18')
