@@ -173,12 +173,12 @@ export default function AdminQuestionnaires() {
         <ScrollView style={{ marginTop: 8, backgroundColor: k.hc ? '#FFFFFF' : k.p.clinicalNavy, borderRadius: 16, padding: 16, maxHeight: 600 }}>
           <AppText variant="caption" color={k.muted} style={{ fontSize: 12, marginBottom: 6 }}>{s.code}: {selected.code}</AppText>
           <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.titleField}</AppText>
-          <TextInput value={title} onChangeText={setTitle} style={inputStyle} placeholderTextColor={k.muted} />
+          <TextInput value={title} onChangeText={setTitle} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.titleField} />
           <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 4 }}>{s.titleFr}</AppText>
-          <TextInput value={titleFr} onChangeText={setTitleFr} style={inputStyle} placeholderTextColor={k.muted} />
+          <TextInput value={titleFr} onChangeText={setTitleFr} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.titleFr} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <AppText color={k.text}>{s.active}</AppText>
-            <Switch value={active} onValueChange={setActive} />
+            <Switch value={active} onValueChange={setActive} accessibilityLabel={s.active} />
           </View>
 
           <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13, marginBottom: 6 }}>{s.questions} ({questions.length})</AppText>
@@ -188,10 +188,10 @@ export default function AdminQuestionnaires() {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <AppText weight="semibold" color={k.text} style={{ flex: 1, fontSize: 13 }}>{q.key} · {q.type}</AppText>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <Pressable onPress={() => move(idx, -1)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: k.p.slate }}><AppText variant="caption" color={k.p.glacier}>{s.moveUp}</AppText></Pressable>
-                  <Pressable onPress={() => move(idx, 1)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: k.p.slate }}><AppText variant="caption" color={k.p.glacier}>{s.moveDown}</AppText></Pressable>
-                  <Pressable onPress={() => startEdit(idx)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: k.p.techBlue ?? k.p.signalBlue }}><AppText variant="caption" color={k.p.glacier}>{s.editQ}</AppText></Pressable>
-                  <Pressable onPress={() => removeQ(idx)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: k.p.danger }}><AppText variant="caption" color={k.p.glacier}>{s.removeQ}</AppText></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={s.moveUp} onPress={() => move(idx, -1)} style={{ paddingHorizontal: 8, minHeight: 44, justifyContent: 'center', borderRadius: 6, backgroundColor: k.p.slate }}><AppText variant="caption" color={k.p.glacier}>{s.moveUp}</AppText></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={s.moveDown} onPress={() => move(idx, 1)} style={{ paddingHorizontal: 8, minHeight: 44, justifyContent: 'center', borderRadius: 6, backgroundColor: k.p.slate }}><AppText variant="caption" color={k.p.glacier}>{s.moveDown}</AppText></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={s.editQ} onPress={() => startEdit(idx)} style={{ paddingHorizontal: 8, minHeight: 44, justifyContent: 'center', borderRadius: 6, backgroundColor: k.p.techBlue ?? k.p.signalBlue }}><AppText variant="caption" color={k.p.glacier}>{s.editQ}</AppText></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={s.removeQ} onPress={() => removeQ(idx)} style={{ paddingHorizontal: 8, minHeight: 44, justifyContent: 'center', borderRadius: 6, backgroundColor: k.p.danger }}><AppText variant="caption" color={k.p.glacier}>{s.removeQ}</AppText></Pressable>
                 </View>
               </View>
               <AppText variant="caption" color={k.muted} style={{ fontSize: 12, marginTop: 4 }}>{q.label}</AppText>
@@ -201,31 +201,31 @@ export default function AdminQuestionnaires() {
           {editingIdx !== null ? (
             <View style={{ backgroundColor: k.hc ? '#F3F7F9' : k.p.imperial, borderRadius: 12, padding: 12, marginBottom: 10, gap: 8 }}>
               <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13 }}>{s.qKey}</AppText>
-              <TextInput value={draft.key} onChangeText={(v) => setDraft({ ...draft, key: v })} style={inputStyle} placeholderTextColor={k.muted} />
+              <TextInput value={draft.key} onChangeText={(v) => setDraft({ ...draft, key: v })} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.qKey} />
               <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13 }}>{s.qType}</AppText>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                 {Q_TYPES.map((tp) => (
-                  <Pressable key={tp} onPress={() => setDraft({ ...draft, type: tp })}
-                    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: draft.type === tp ? k.p.techBlue : k.p.slate }}>
+                  <Pressable key={tp} accessibilityRole="button" accessibilityLabel={tp} accessibilityState={{ selected: draft.type === tp }} onPress={() => setDraft({ ...draft, type: tp })}
+                    style={{ paddingHorizontal: 10, minHeight: 44, justifyContent: 'center', borderRadius: 8, backgroundColor: draft.type === tp ? k.p.techBlue : k.p.slate }}>
                     <AppText variant="caption" color={k.p.glacier}>{tp}</AppText>
                   </Pressable>
                 ))}
               </View>
               <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13 }}>{s.qLabel}</AppText>
-              <TextInput value={draft.label} onChangeText={(v) => setDraft({ ...draft, label: v })} style={inputStyle} placeholderTextColor={k.muted} />
+              <TextInput value={draft.label} onChangeText={(v) => setDraft({ ...draft, label: v })} style={inputStyle} placeholderTextColor={k.muted} accessibilityLabel={s.qLabel} />
               {['single', 'multi'].includes(draft.type) ? (
                 <>
                   <AppText variant="caption" weight="semibold" color={k.text} style={{ fontSize: 13 }}>{s.qOptions}</AppText>
-                  <TextInput value={optionsToText(draft.options)} onChangeText={(v) => setDraft({ ...draft, options: textToOptions(v) })} style={[inputStyle, { minHeight: 80, textAlignVertical: 'top' }]} multiline placeholderTextColor={k.muted} />
+                  <TextInput value={optionsToText(draft.options)} onChangeText={(v) => setDraft({ ...draft, options: textToOptions(v) })} style={[inputStyle, { minHeight: 80, textAlignVertical: 'top' }]} multiline placeholderTextColor={k.muted} accessibilityLabel={s.qOptions} />
                 </>
               ) : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <Switch value={!!draft.required} onValueChange={(v) => setDraft({ ...draft, required: v })} />
+                <Switch value={!!draft.required} onValueChange={(v) => setDraft({ ...draft, required: v })} accessibilityLabel={s.qRequired} />
                 <AppText color={k.text}>{s.qRequired}</AppText>
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <Switch value={!!draft.show_if} onValueChange={(v) => setDraft({ ...draft, show_if: v ? { key: '', in: [] } : undefined })} />
+                <Switch value={!!draft.show_if} onValueChange={(v) => setDraft({ ...draft, show_if: v ? { key: '', in: [] } : undefined })} accessibilityLabel={s.showIf} />
                 <AppText color={k.text}>{s.showIf}</AppText>
               </View>
               {draft.show_if ? (
@@ -235,8 +235,8 @@ export default function AdminQuestionnaires() {
                     {questions.filter((q) => q.key !== draft.key).map((q) => {
                       const on = draft.show_if?.key === q.key;
                       return (
-                        <Pressable key={q.key} onPress={() => setDraft({ ...draft, show_if: { ...(draft.show_if ?? { key: '', in: [] }), key: q.key } })}
-                          style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: on ? k.p.techBlue : k.p.slate }}>
+                        <Pressable key={q.key} accessibilityRole="button" accessibilityLabel={q.key} accessibilityState={{ selected: on }} onPress={() => setDraft({ ...draft, show_if: { ...(draft.show_if ?? { key: '', in: [] }), key: q.key } })}
+                          style={{ paddingHorizontal: 10, minHeight: 44, justifyContent: 'center', borderRadius: 8, backgroundColor: on ? k.p.techBlue : k.p.slate }}>
                           <AppText variant="caption" color={k.p.glacier}>{q.key}</AppText>
                         </Pressable>
                       );
@@ -254,8 +254,8 @@ export default function AdminQuestionnaires() {
                 {['any', 'male', 'female'].map((sex) => {
                   const on = (sex === 'any' && !draft.applies_to?.sex) || draft.applies_to?.sex === sex;
                   return (
-                    <Pressable key={sex} onPress={() => setDraft({ ...draft, applies_to: { ...(draft.applies_to ?? {}), sex: sex === 'any' ? undefined : (sex as 'male' | 'female') } })}
-                      style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: on ? k.p.techBlue : k.p.slate }}>
+                    <Pressable key={sex} accessibilityRole="button" accessibilityLabel={sex === 'any' ? s.any : (sex === 'male' ? s.male : s.female)} accessibilityState={{ selected: on }} onPress={() => setDraft({ ...draft, applies_to: { ...(draft.applies_to ?? {}), sex: sex === 'any' ? undefined : (sex as 'male' | 'female') } })}
+                      style={{ paddingHorizontal: 10, minHeight: 44, justifyContent: 'center', borderRadius: 8, backgroundColor: on ? k.p.techBlue : k.p.slate }}>
                       <AppText variant="caption" color={k.p.glacier}>{sex === 'any' ? s.any : (sex === 'male' ? s.male : s.female)}</AppText>
                     </Pressable>
                   );
@@ -285,11 +285,11 @@ export default function AdminQuestionnaires() {
                       const currentLevel = draft.escalate ? Object.keys(draft.escalate)[0] : '';
                       const on = currentLevel === lvl;
                       return (
-                        <Pressable key={lvl} onPress={() => {
+                        <Pressable key={lvl} accessibilityRole="button" accessibilityLabel={lvl === 'emergency' ? s.emergency : (lvl === 'very_urgent' ? s.veryUrgent : s.urgent)} accessibilityState={{ selected: on }} onPress={() => {
                           const val = draft.escalate && currentLevel ? (draft.escalate[currentLevel]?.[0] ?? '') : '';
                           setDraft({ ...draft, escalate: { [lvl]: val ? [val] : [] } });
                         }}
-                          style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: on ? k.p.techBlue : k.p.slate }}>
+                          style={{ paddingHorizontal: 10, minHeight: 44, justifyContent: 'center', borderRadius: 8, backgroundColor: on ? k.p.techBlue : k.p.slate }}>
                           <AppText variant="caption" color={k.p.glacier}>{lvl === 'emergency' ? s.emergency : (lvl === 'very_urgent' ? s.veryUrgent : s.urgent)}</AppText>
                         </Pressable>
                       );

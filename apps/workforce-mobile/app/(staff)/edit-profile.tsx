@@ -168,7 +168,7 @@ export default function StaffEditProfile() {
               <AppText weight="semibold" color={highContrast ? '#000' : palette.clinicalNavy}>{photo ? t.changePhoto : t.addPhoto}</AppText>
               <View style={{ flex: 1 }} />
               {photo && (
-                <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => setPhoto(null)} hitSlop={6} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: highContrast ? '#000' : palette.silverMist }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t.removePhoto} onPress={() => setPhoto(null)} hitSlop={6} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: highContrast ? '#000' : palette.silverMist }}>
                   <Icon name="close" size={18} color={highContrast ? '#000' : palette.danger} />
                 </Pressable>
               )}

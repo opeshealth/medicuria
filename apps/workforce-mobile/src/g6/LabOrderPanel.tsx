@@ -299,7 +299,7 @@ export function LabOrderPanel({ number, onChanged }: { number: string; onChanged
         </AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), flexWrap: 'wrap' }}>
           <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: (order.payment_status === 'paid') ? '#dcfce7' : '#fee2e2' }}>
-            <AppText variant="caption" weight="bold" color={(order.payment_status === 'paid') ? '#15803d' : '#b91c1c'}>{order.payment_status === 'paid' ? 'Paid' : 'Unpaid'}</AppText>
+            <AppText variant="caption" weight="bold" color={(order.payment_status === 'paid') ? '#15803d' : '#b91c1c'}>{order.payment_status === 'paid' ? t.paid : t.notPaid}</AppText>
           </View>
           {/* Print removed: it opened the old OPES /api/v1/lab/orders/{n}/print path, which Medicuria does not serve. */}
         </View>

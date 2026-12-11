@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+
 import { Stack } from 'expo-router';
 import { Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
@@ -33,6 +33,8 @@ const TITLES: Record<string, [string, string]> = {
   'access-card': ['Scan access card', 'Scanner une carte d’accès'],
   lab: ['Lab board', 'Tableau du labo'],
   'lab/[id]': ['Lab result', 'Résultat de labo'],
+  'lab-critical': ['Critical results', 'Résultats critiques'],
+  'my-results': ['My results', 'Mes résultats'],
   pharmacy: ['Pharmacy', 'Pharmacie'],
   'pharmacy/[id]': ['Prescription', 'Ordonnance'],
   cashier: ['Cashier', 'Caisse'],

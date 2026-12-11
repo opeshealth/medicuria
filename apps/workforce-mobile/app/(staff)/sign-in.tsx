@@ -8,7 +8,7 @@ import { setToken } from '../../src/api/client';
 import { medicuriaSignIn, SignInError } from '../../src/medicuria/signIn';
 import { nativeSignInDeps } from '../../src/medicuria/native';
 import { setOfflineToken } from '../../src/offline/runtime';
-import { DEMO_LABELS } from '../../src/medicuria/demoAccounts';
+import { DEMO_LABELS, DEMO_LABELS_FR } from '../../src/medicuria/demoAccounts';
 import { setStaffSession, staffHome, type StaffRole } from '../../src/shell';
 import { useT as useG9 } from '../../src/i18n/g9';
 import { useDemo } from '../../src/demo/useDemo';
@@ -81,7 +81,7 @@ export default function StaffSignIn() {
     if (!pending) return;
     await setToken(pending.token);
     await setOfflineToken(pending.offlineToken);
-    setStaffSession(role, DEMO_LABELS[role], pending.sub);
+    setStaffSession(role, staffId.trim() || pending.sub, pending.sub);
     router.replace({ pathname: '/lock', params: { setup: '1', next: staffHome(role) } } as never);
   }
 
@@ -110,7 +110,7 @@ export default function StaffSignIn() {
       ) : (
         <View style={{ gap: space(2) }}>
           {(Object.keys(DEMO_LABELS) as StaffRole[]).map((r) => (
-            <Button key={r} label={DEMO_LABELS[r]} variant="secondary" onPress={() => void chooseDesk(r)} />
+            <Button key={r} label={fr ? DEMO_LABELS_FR[r] : DEMO_LABELS[r]} variant="secondary" onPress={() => void chooseDesk(r)} />
           ))}
         </View>
       )}

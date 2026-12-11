@@ -80,8 +80,9 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
   lab: LAB,
   radiologist: [P.imagingRead],
   sonographer: [P.imagingRead],
-  // Same as the synthetic pharmacist persona (deploy/synthetic/init/secrets.sh): no reserve, stock hold, allergy or stores grant.
-  pharmacist: [P.pharmacyRead, P.pharmacyDispense, P.releaseRequest, P.releaseConsume, P.releaseRead, P.releaseConfirm],
+  // Dispense flow (reserve -> release -> handover), allergy read, low-stock and batch hold grants.
+  // The server still checks every grant and the two-person rule for quarantine release; these are fallback defaults only.
+  pharmacist: [P.pharmacyRead, P.pharmacyDispense, P.pharmacyReserve, P.releaseRequest, P.releaseConsume, P.releaseRead, P.releaseConfirm, P.allergyRead, P.storesRead, P.pharmacyStockPropose, P.pharmacyStockApprove],
   cashier: [P.billingRead, P.billingCashier, P.claimsRead, P.billingCapture, P.billingPrint],
   security: [P.gateRecord, P.visitorRead],
   admin: [P.bedRead, P.billingRead, P.claimsRead, P.gateRecord, P.visitorRead],
