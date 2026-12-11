@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Linking, Pressable, StyleSheet, useWindowDimensions, View , Image } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View , Image } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { AppText, Screen, Watermark } from '../../src/components';
 import { getVersionLabel } from '../../src/release';
 import { TextSize, useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
-import { API_URL } from '../../src/api/client';
 import { getMe, getSecurity, getStaffProfile, Me, Security } from '../../src/g9/api';
 import { getMyAttendance, type AttendanceToday } from '../../src/g8/adminApi';
 import { setLockMinutes as shellSetLockMinutes, signOut as shellSignOut } from '../../src/shell';
@@ -16,11 +15,9 @@ import { useT } from '../../src/i18n/g9';
 import { initials } from '../../src/timetable/ui';
 import { G9_ICONS, StrokeIcon, useConsole } from '../../src/g9/ui';
 
-const HELP_URL = API_URL.replace(/\/api\/v1$/, '') + '/manual'; // routes/web.php: staff user manual (no /help route)
-
 type Row = { key: string; label: string; value?: string; icon: string; onPress?: () => void; role?: 'button' | 'switch' | 'link'; checked?: boolean; hint?: string };
 
-/** StaffProfile design: Night Navy, initials avatar, grouped rows (Security, Preferences, Help), outline sign out. */
+/** StaffProfile design: Night Navy, initials avatar, grouped rows (Security, Preferences, Profile), outline sign out. */
 export default function StaffProfile() {
   const t = useT();
   const c = useConsole();
@@ -110,8 +107,12 @@ export default function StaffProfile() {
       ],
     },
     {
-      title: t.help,
-      rows: [{ key: 'manual', label: t.manual, icon: G9_ICONS.book, role: 'link', hint: t.helpOpen, onPress: () => router.push('/(staff)/manual' as never) }],
+      title: t.profile,
+      rows: [
+        { key: 'cert', label: t.certTitle, icon: G9_ICONS.award, role: 'link', onPress: () => router.push('/(staff)/certifications' as never) },
+        { key: 'manual', label: t.manual, icon: G9_ICONS.book, role: 'link', onPress: () => router.push('/(staff)/manual' as never) },
+        { key: 'edit', label: t.editProfile, icon: G9_ICONS.user, role: 'link', onPress: () => router.push('/(staff)/edit-profile' as never) },
+      ],
     },
   ];
 
@@ -161,13 +162,11 @@ export default function StaffProfile() {
           {me ? <AppText color={c.muted} style={{ fontSize: 15 * a.textScale }}>{[me.role, me.email].filter(Boolean).join(' · ')}</AppText> : null}
         </View>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t.certTitle} onPress={() => router.push('/(staff)/certifications' as never)} style={({ pressed }) => [styles.signOut, { borderColor: c.highContrast ? '#FFFFFF' : c.imperial, backgroundColor: pressed ? c.imperial : 'transparent' }]}><AppText weight="semibold" color={c.text}>{t.certTitle}</AppText></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={t.manual} onPress={() => router.push('/(staff)/manual' as never)} style={({ pressed }) => [styles.signOut, { borderColor: c.highContrast ? '#FFFFFF' : c.imperial, backgroundColor: pressed ? c.imperial : 'transparent' }]}><AppText weight="semibold" color={c.text}>{t.manual}</AppText></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={t.editProfile} onPress={() => router.push('/(staff)/edit-profile' as never)} style={({ pressed }) => [styles.signOut, { borderColor: c.highContrast ? '#FFFFFF' : c.imperial, backgroundColor: pressed ? c.imperial : 'transparent' }]}><AppText weight="semibold" color={c.text}>{t.editProfile}</AppText></Pressable>
       <View style={tablet ? styles.split : { gap: 14 }}>
         <View style={{ flex: tablet ? 1 : undefined, gap: 14 }}>{section(groups[0])}{section(groups[2])}</View>
         <View style={{ flex: tablet ? 1 : undefined, gap: 14 }}>{section(groups[1])}</View>
       </View>
+      <View style={{ gap: 14 }}>{section(groups[3])}</View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t.signOutDevice}
