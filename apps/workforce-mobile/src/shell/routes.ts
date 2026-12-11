@@ -26,6 +26,8 @@ const BED_BOARD = item('bed-board', 'bed', '/(staff)/bed-board', 'Bed board', 'T
 
 const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   doctor: [
+    item('ward-round', 'bed', '/(staff)/ward-round', 'Ward round', 'Visite en service', [P.encounterWorklist]),
+    item('periop', 'clipboard', '/(staff)/periop', 'In theatre now', 'Au bloc maintenant', [P.theatreAnaesthesia, P.theatreIntraop]),
     QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION,
   ],
   nurse: [
@@ -63,6 +65,12 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   // IT administrator: only screens with a Medicuria backend the job can reach. Questionnaires, visit types, kiosk devices, patient merge,
   // facility settings and go-live readiness have no service function for this role and are not listed.
   admin: [
+    item('director', 'dashboard', '/(staff)/director', 'Hospital today', 'L’hôpital aujourd’hui', [P.clinicalStatRead, P.opsStatRead]),
+    item('billing-office', 'cash', '/(staff)/billing-office', 'Insurance claims', 'Demandes de remboursement', [P.claimsRead]),
+    item('mortuary', 'archive', '/(staff)/mortuary', 'Mortuary', 'Morgue', [P.mortuaryRead]),
+    item('maintenance', 'settings', '/(staff)/maintenance', 'Maintenance', 'Maintenance', [P.maintRead]),
+    item('stores', 'box', '/(staff)/stores', 'Stores', 'Magasin', [P.storesRead, P.procReceive, P.procApprove, P.storesCount]),
+    item('transport', 'send', '/(staff)/transport', 'Transport', 'Transport', [P.transportRead]),
     item('admin', 'dashboard', '/(staff)/admin', 'Overview', 'Vue d’ensemble'),
     item('admin-staff', 'users', '/(staff)/admin-staff', 'Staff records', 'Dossiers du personnel', [P.staffRead]),
     item('admin-sessions', 'lock', '/(staff)/admin-sessions', 'Sessions and access', 'Sessions et accès', [P.accessRead]),
