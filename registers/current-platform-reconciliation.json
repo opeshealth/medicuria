@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-10T23:59:51+00:00",
-  "mainShaInspected": "97996e6ec5dbed25bbf47fa0582d105d128e3379",
+  "generatedAtUtc": "2026-12-11T00:03:15+00:00",
+  "mainShaInspected": "30968594cbc86513e7cafcfa1e12bfcf310ae475",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -227,10 +227,10 @@
   },
   "openPullRequests": [
     {
-      "number": 594,
-      "title": "Staff app batch 2: doctor consultation wired to Medicuria",
-      "head": "0e424fef7f08115146611d8e727665589c66e37d",
-      "branch": "claude/workforce-doctor-consult",
+      "number": 596,
+      "title": "fix(gap-register): batch 2 - web security headers, service hardening, migrator guards",
+      "head": "777a6125e8adcc3a103a2f7bb832d5c02ed8be91",
+      "branch": "claude/gap-register-b",
       "base": "main",
       "draft": false
     }
