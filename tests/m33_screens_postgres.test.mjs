@@ -322,6 +322,38 @@ test("S07 audit reader: hash-chain verified in DB, reviewer-only, facility/cell 
  assert.equal((await rd(bgRev)).body.chainOk,true,"restored chain verifies again");
 });
 
+test("every list read needs a fitting authority of the signed-in person, read from the real authority tables",async()=>{
+ const denied=async(who,route,why)=>{const r=await call(id(who),"GET",[route]);assert.deepEqual([r.status,r.body],[403,{error:"authority_denied"}],why||route);};
+ for(const route of ["accounts","roles","privileges","procedures","sessions","audit","break-glass","break-glass-eligible","break-glass-audit"])
+  await denied(nobody,route);
+ await denied(sessAdm,"accounts","session administration does not open the accounts");
+ assert.equal((await call(id(sessAdm),"GET",["audit"])).status,200);
+ await denied(verifier,"privileges","account verification does not open the privileges");
+ assert.deepEqual((await call(id(verifier),"GET",["roles"])).body.items,["nurse.ward"]);
+ await denied(verifier,"break-glass","a screens authority opens no emergency access");
+ await denied(bgRev,"accounts","an emergency access reviewer reads no accounts");
+ // An authority that has lapsed or is switched off opens nothing.
+ const lapsed=randomUUID(),off=randomUUID(),requester=randomUUID();
+ run(owner+`INSERT INTO medicuria_identity.m33_authorities VALUES
+   ('${cell}','${fac}','${lapsed}',true,true,true,true,true,true,now()-interval '1 minute'),
+   ('${cell}','${fac}','${off}',true,true,true,true,true,false,now()+interval '1 day');
+  INSERT INTO medicuria_identity.bg_authorities VALUES
+   ('${cell}','${fac}','${lapsed}',true,true,true,now()-interval '1 minute'),
+   ('${cell}','${fac}','${off}',true,true,false,now()+interval '1 day'),
+   ('${cell}','${fac}','${requester}',true,false,true,now()+interval '1 day');`);
+ for(const who of [lapsed,off])for(const route of ["accounts","audit","break-glass","break-glass-eligible"])await denied(who,route);
+ // A person who may only request emergency access reads their own grants, never the queue of others.
+ assert.deepEqual((await call(id(requester),"GET",["break-glass"])).body.items,[],"the nurse's grant is not theirs to read");
+ const g=randomUUID();
+ assert.equal((await call(id(requester),"POST",["break-glass"],{key:g,
+  body:{permissions:["patient.summary.read"],reason:"synthetic emergency, own grant only",acknowledged:true}})).status,201);
+ const own=(await call(id(requester),"GET",["break-glass"])).body.items;
+ assert.deepEqual(own.map(x=>[x.grant_id,x.actor_id]),[[g,requester]]);
+ assert.equal((await call(id(bgRev),"GET",["break-glass"])).body.items.length,2,"the reviewer still reads the whole queue");
+ await denied(requester,"break-glass-audit","only a reviewer reads the emergency access record");
+ assert.equal((await call(id(requester),"POST",["break-glass",g,"revoke"],{body:{}})).status,200,"a person can end their own emergency access");
+});
+
 test("S01 list + audit chain integrity; facility isolation of audit",async()=>{
  const audit=(await call(id(verifier),"GET",["audit"])).body.items;
  assert.ok(audit.length>=6);
@@ -329,6 +361,11 @@ test("S01 list + audit chain integrity; facility isolation of audit",async()=>{
  let prev="0".repeat(64);
  for(const [seq,p,h] of rows){assert.equal(p,prev,"chain link "+seq);prev=h;}
  assert.match(run(owner+`UPDATE medicuria_identity.m33_screens_audit SET kind='SESSION_REVOKED'`,{fail:true}),/append-only/);
- assert.equal((await call(id(verifier,fac2),"GET",["audit"])).body.items.length,0);
+ const other=await call(id(verifier,fac2),"GET",["audit"]);
+ assert.deepEqual([other.status,other.body],[403,{error:"authority_denied"}],"no authority in the other facility: its history is not read");
+ // With an authority there, the other facility still shows none of this facility's accounts or history.
+ run(owner+`INSERT INTO medicuria_identity.m33_authorities VALUES('${cell}','${fac2}','${verifier}',false,true,false,false,false,true,now()+interval '1 day');`);
+ assert.deepEqual((await call(id(verifier,fac2),"GET",["audit"])).body.items,[]);
+ assert.deepEqual((await call(id(verifier,fac2),"GET",["accounts"])).body.items,[]);
  await pool.end();
 });
