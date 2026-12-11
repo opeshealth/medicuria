@@ -66,6 +66,16 @@ public final class EmergencyStatus {
   return true;
  }
 
+ /** The incident id of a stored non-NORMAL status, if any. */
+ static Optional<Long> previousIncident(String stored){
+  if(stored==null)return Optional.empty();
+  try{
+   @SuppressWarnings("unchecked") Map<String,Object> m=READER.readValue(stored,Map.class);
+   if(m==null||"NORMAL".equals(m.get("level"))||!(m.get("incidentId") instanceof Number n))return Optional.empty();
+   return Optional.of(n.longValue());
+  }catch(RuntimeException e){return Optional.empty();}
+ }
+
  private record Stored(Map<String,Object> value,long version){}
  private Stored load(OperationWorkflow.Actor a){
   var rows=jdbc.queryForList("SELECT value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",
@@ -124,7 +134,7 @@ public final class EmergencyStatus {
     try{asked=check(c,a.actor(),Instant.EPOCH);}catch(IllegalArgumentException e){throw new WorkflowViolation("idempotency_collision");}
     Map<String,Object> was;
     try{@SuppressWarnings("unchecked") Map<String,Object> m=READER.readValue((String)r.get("value"),Map.class);was=new LinkedHashMap<>(m);}catch(RuntimeException e){throw new WorkflowViolation("idempotency_collision");}
-    asked.remove("changedAt");was.remove("changedAt");
+    asked.remove("changedAt");was.remove("changedAt");was.remove("incidentId");
     if(((Number)r.get("version")).longValue()!=c.expectedVersion()+1||!reason.equals(r.get("reason"))||!sameIntent(asked,was))
      throw new WorkflowViolation("idempotency_collision");
     return view(load(a),true);
@@ -135,6 +145,9 @@ public final class EmergencyStatus {
    if(version!=c.expectedVersion())throw new WorkflowViolation("stale_version");
    Map<String,Object> value;
    try{value=check(c,a.actor(),Instant.now());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_setting_value");}
+   // The incident keeps one id from declaration to stand-down: escalating ALERT to MASS_CASUALTY or updating the details keeps it, so the
+   // casualty board (CasualtyBoard) keeps its casualties and tag numbers. A new declaration after NORMAL gets the new version as its id.
+   if(!"NORMAL".equals(value.get("level")))value.put("incidentId",previousIncident(now.isEmpty()?null:(String)now.getFirst().get("value")).orElse(version+1));
    String encoded=json.writeValueAsString(value);
    if(now.isEmpty())jdbc.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,?::jsonb,?)",
      a.cell(),a.facility(),MODULE,KEY,encoded,a.actor());

@@ -134,6 +134,9 @@ function CasualtyActions({ c, reload }: { c: Casualty; reload: () => void }) {
   const lang = useLang();
   const s = S[lang];
   const k = useKit(true);
+  // The disposition draft keeps the casualty as it was when the draft started: saving it sends that version, so a change someone else
+  // made meanwhile is refused (stale_version) instead of being overwritten.
+  const [base, setBase] = useState<Casualty>(c);
   const [disp, setDisp] = useState<Disposition>(c.disposition);
   const [detail, setDetail] = useState(c.dispositionDetail ?? '');
   const [name, setName] = useState('');
@@ -142,9 +145,12 @@ function CasualtyActions({ c, reload }: { c: Casualty; reload: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  async function run(cmd: CasualtyCommand) {
+  async function run(cmd: CasualtyCommand, against: Casualty = c) {
     setBusy(true); setMsg(null);
-    try { await casualtyCommand(c, cmd, idempotencyKey()); setMsg({ ok: true, text: s.done }); reload(); }
+    try {
+      const out = await casualtyCommand(against, cmd, idempotencyKey());
+      setBase(out); setDisp(out.disposition); setDetail(out.dispositionDetail ?? ''); setMsg({ ok: true, text: s.done }); reload();
+    }
     catch (e) { setMsg({ ok: false, text: failText(e, lang) }); } finally { setBusy(false); }
   }
   async function find() {
@@ -160,7 +166,7 @@ function CasualtyActions({ c, reload }: { c: Casualty; reload: () => void }) {
       <AppText weight="bold" color={k.text}>{s.moved}</AppText>
       <Choice values={DISPOSITIONS} value={disp} text={DISPOSITION_TEXT[lang]} onPick={setDisp} />
       <KField k={k} label={s.detail} value={detail} onChangeText={setDetail} maxLength={120} />
-      <KButton k={k} label={s.save} onPress={() => void run({ action: 'DISPOSITION', disposition: disp, dispositionDetail: detail.trim() })} loading={busy} height={44} />
+      <KButton k={k} label={s.save} onPress={() => void run({ action: 'DISPOSITION', disposition: disp, dispositionDetail: detail.trim() }, base)} loading={busy} height={44} />
       {!c.patientId ? (
         <View style={{ gap: space(2) }}>
           <AppText weight="bold" color={k.text}>{s.identify}</AppText>

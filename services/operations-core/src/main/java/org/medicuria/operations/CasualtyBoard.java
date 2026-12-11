@@ -58,12 +58,14 @@ public final class CasualtyBoard {
   var p=a.permissions();
   if(!p.contains("m29:casualty_read")&&!p.contains("m29:casualty_record")&&!p.contains("m29:emergency_declare"))throw new WorkflowViolation("capability_denied");
  }
- /** The current declaration: the emergency_status version when its level is not NORMAL, else 0. */
+ /** The current declaration: the incident id of emergency_status (the version that declared it) when its level is not NORMAL, else 0. */
  private long activeIncident(OperationWorkflow.Actor a){
-  var rows=jdbc.queryForList("SELECT value->>'level' AS level,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id='M29' AND setting_key='emergency_status'",
+  var rows=jdbc.queryForList("SELECT value->>'level' AS level,value->>'incidentId' AS incident,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id='M29' AND setting_key='emergency_status'",
    a.cell(),a.facility());
   if(rows.isEmpty()||"NORMAL".equals(rows.getFirst().get("level")))return 0;
-  return ((Number)rows.getFirst().get("version")).longValue();
+  // EmergencyStatus keeps incidentId from declaration to stand-down; a status stored before it existed falls back to its version.
+  Object id=rows.getFirst().get("incident");
+  return id!=null?Long.parseLong((String)id):((Number)rows.getFirst().get("version")).longValue();
  }
  private static Map<String,Object> row(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>();
@@ -109,13 +111,14 @@ public final class CasualtyBoard {
    long incident=activeIncident(a);
    if(incident==0)throw new WorkflowViolation("no_active_incident");
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,504))::text","m29-casualty|"+a.cell()+"|"+a.facility()+"|"+incident);
-   var replay=jdbc.queryForList("SELECT casualty_id,action,snapshot::text AS snapshot FROM "+E+" WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
-    a.cell(),a.facility(),a.actor(),r.commandId());
+   var replay=jdbc.queryForList("SELECT casualty_id,action,snapshot->>'triageTag' AS tag,snapshot->>'sex' AS sex,snapshot->>'estimatedAge' AS age,snapshot->>'description' AS description FROM "+E+
+    " WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",a.cell(),a.facility(),a.actor(),r.commandId());
    if(!replay.isEmpty()){
     var ev=replay.getFirst();
-    var c=one(a,(UUID)ev.get("casualty_id"));
-    if(!"REGISTER".equals(ev.get("action")))throw new WorkflowViolation("idempotency_collision");
-    return c;
+    if(!"REGISTER".equals(ev.get("action"))||!r.triageTag().equals(ev.get("tag"))||!r.sex().equals(ev.get("sex"))
+       ||!Objects.equals(r.estimatedAge()==null?null:String.valueOf(r.estimatedAge()),ev.get("age"))||!Objects.equals(text(r.description(),200),ev.get("description")))
+     throw new WorkflowViolation("idempotency_collision");
+    return one(a,(UUID)ev.get("casualty_id"));
    }
    Integer next=jdbc.queryForObject("SELECT coalesce(max(tag_number),0)+1 FROM "+T+" WHERE cell_id=? AND facility_id=? AND incident_version=?",Integer.class,a.cell(),a.facility(),incident);
    UUID id=UUID.randomUUID();
@@ -133,11 +136,12 @@ public final class CasualtyBoard {
   if(id==null)throw new WorkflowViolation("not_found");
   try{checkCommand(c);}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_casualty");}
   return store.scoped(a,()->{
-   var replay=jdbc.queryForList("SELECT casualty_id,action,version FROM "+E+" WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+   var replay=jdbc.queryForList("SELECT casualty_id,action,version,snapshot->>'triageTag' AS tag,snapshot->>'patientId' AS patient,snapshot->>'disposition' AS disposition,"+
+    "snapshot->>'dispositionDetail' AS detail,snapshot->>'description' AS description FROM "+E+" WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
     a.cell(),a.facility(),a.actor(),c.commandId());
    if(!replay.isEmpty()){
     var ev=replay.getFirst();
-    if(!id.equals(ev.get("casualty_id"))||!c.action().equals(ev.get("action"))||((Number)ev.get("version")).longValue()!=c.expectedVersion()+1)
+    if(!id.equals(ev.get("casualty_id"))||!c.action().equals(ev.get("action"))||((Number)ev.get("version")).longValue()!=c.expectedVersion()+1||!sameRequest(c,ev))
      throw new WorkflowViolation("idempotency_collision");
     return one(a,id);
    }
@@ -164,6 +168,16 @@ public final class CasualtyBoard {
    event(a,id,c.expectedVersion()+1,c.action(),out,c.commandId());
    return out;
   });
+ }
+
+ /** The event's snapshot carries what the command set; a replay must ask for the same values. */
+ static boolean sameRequest(Command c,Map<String,Object> ev){
+  return switch(c.action()){
+   case "TRIAGE"->c.triageTag().equals(ev.get("tag"));
+   case "IDENTIFY"->c.patientId().toString().equals(ev.get("patient"));
+   case "DISPOSITION"->c.disposition().equals(ev.get("disposition"))&&Objects.equals(text(c.dispositionDetail(),120),ev.get("detail"));
+   default->Objects.equals(text(c.description(),200),ev.get("description"));
+  };
  }
 
  private void event(OperationWorkflow.Actor a,UUID id,long version,String action,Map<String,Object> snapshot,UUID command){

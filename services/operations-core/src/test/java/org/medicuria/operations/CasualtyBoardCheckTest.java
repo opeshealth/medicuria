@@ -25,4 +25,17 @@ class CasualtyBoardCheckTest {
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkCommand(new CasualtyBoard.Command("DESCRIBE",1L,null,null,null,null,"  ",C)));
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkCommand(new CasualtyBoard.Command("DELETE",1L,null,null,null,null,null,C)));
  }
+ @Test void replayMustAskTheSame(){
+  var ev=new java.util.HashMap<String,Object>();ev.put("tag","DELAYED");
+  assertTrue(CasualtyBoard.sameRequest(new CasualtyBoard.Command("TRIAGE",1L,"DELAYED",null,null,null,null,C),ev));
+  assertFalse(CasualtyBoard.sameRequest(new CasualtyBoard.Command("TRIAGE",1L,"IMMEDIATE",null,null,null,null,C),ev));
+  ev.put("disposition","THEATRE");ev.put("detail","Theatre 1");
+  assertTrue(CasualtyBoard.sameRequest(new CasualtyBoard.Command("DISPOSITION",1L,null,null,"THEATRE"," Theatre 1 ",null,C),ev));
+  assertFalse(CasualtyBoard.sameRequest(new CasualtyBoard.Command("DISPOSITION",1L,null,null,"WARD","Theatre 1",null,C),ev));
+ }
+ @Test void incidentIdSurvivesEscalation(){
+  assertEquals(java.util.Optional.of(3L),EmergencyStatus.previousIncident("{\"level\":\"ALERT\",\"incidentId\":3}"));
+  assertTrue(EmergencyStatus.previousIncident("{\"level\":\"NORMAL\"}").isEmpty());
+  assertTrue(EmergencyStatus.previousIncident(null).isEmpty());
+ }
 }
