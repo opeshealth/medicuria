@@ -89,6 +89,9 @@ export function InFrontDialog({
  const openRef=useRef(open);
  const pressedOnBackdrop=useRef(false);
  const [typed,setTyped]=useState(false);
+ // Typed input is noted here at once, without rendering, and becomes state in the bubble phase (see onInput below).
+ const typedNow=useRef(false);
+ const forgetTyped=useCallback(()=>{typedNow.current=false;setTyped(false);},[]);
  const [asking,setAsking]=useState(false);
  const [question,setQuestion]=useState<(InFrontQuestion&{resolve:(ok:boolean)=>void})|null>(null);
  const titleId=useId(),descId=useId(),patientId=useId(),askId=useId();
@@ -108,7 +111,7 @@ export function InFrontDialog({
   if(!dialog)return;
   if(open&&!dialog.open){
    trigger.current=document.activeElement instanceof HTMLElement&&document.activeElement!==document.body?document.activeElement:null;
-   setTyped(false);setAsking(false);
+   forgetTyped();setAsking(false);
    if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
    const scope=host?dialog:bodyRef.current;
    const first=initialFocus==="first-field"?scope?.querySelector<HTMLElement>(FIELD):initialFocus==="close"?null:initialFocus.current;
@@ -123,21 +126,21 @@ export function InFrontDialog({
  useEffect(()=>()=>{if(ref.current?.open){ref.current.close();restoreRef.current();}},[]);
 
  useEffect(()=>{if(asking||question)keepRef.current?.focus();},[asking,question]);
- useEffect(()=>{if(saved)setTyped(false);},[saved]);
+ useEffect(()=>{if(saved)forgetTyped();},[saved,forgetTyped]);
  // A question still open when the dialog closes is answered "no".
  useEffect(()=>{if(!open&&question){question.resolve(false);setQuestion(null);}},[open,question]);
 
  const request=useCallback((reason:CloseReason)=>{
   if(question)return;
-  const decision=decideClose({reason,dirty:isDirty,busy,dismissible});
-  if(decision==="close"){setAsking(false);setTyped(false);onClose(reason);}
+  const decision=decideClose({reason,dirty:isDirty||(dirty===undefined&&typedNow.current),busy,dismissible});
+  if(decision==="close"){setAsking(false);forgetTyped();onClose(reason);}
   else if(decision==="ask")setAsking(true);
- },[isDirty,busy,dismissible,onClose,question]);
+ },[isDirty,dirty,busy,dismissible,onClose,question,forgetTyped]);
 
  const answer=(ok:boolean)=>{if(!question)return;question.resolve(ok);setQuestion(null);};
  const ctx:Ctx={
-  close:()=>{setTyped(false);setAsking(false);onClose("done");},
-  markSaved:()=>setTyped(false),
+  close:()=>{forgetTyped();setAsking(false);onClose("done");},
+  markSaved:forgetTyped,
   confirm:q=>new Promise<boolean>(resolve=>{setAsking(false);setQuestion({...q,resolve});}),
  };
 
@@ -159,7 +162,7 @@ export function InFrontDialog({
  function onNativeClose(){
   // A close the component did not ask for (Android back, form method="dialog"): put it back if input would be lost.
   if(!openRef.current)return;
-  const decision=decideClose({reason:"escape",dirty:isDirty||question!==null,busy,dismissible});
+  const decision=decideClose({reason:"escape",dirty:isDirty||(dirty===undefined&&typedNow.current)||question!==null,busy,dismissible});
   if(decision==="close"){onClose("escape");restoreFocus();return;}
   ref.current?.showModal();
   if(decision==="ask"&&!question)setAsking(true);
@@ -189,7 +192,11 @@ export function InFrontDialog({
   onClose:onNativeClose,
   onMouseDown,
   onClick,
-  onInputCapture:()=>{if(dirty===undefined)setTyped(true);},
+  // Capture: a note only, no render. A render here would put the old value back into a controlled field before that field's own change
+  // handler has run; React would then see no change and drop the first key press (or a whole pasted text).
+  onInputCapture:()=>{typedNow.current=true;},
+  // Bubble: the same pass as the field's own change, so both land in one render.
+  onInput:()=>{if(dirty===undefined)setTyped(true);},
  };
 
  if(host)return <dialog {...common} {...hostProps} className={styles.host} aria-label={title}>
