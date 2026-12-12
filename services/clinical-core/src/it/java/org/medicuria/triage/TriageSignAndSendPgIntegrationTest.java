@@ -91,12 +91,42 @@ final class TriageSignAndSendPgIntegrationTest {
     .reportingHandoff((a,p,caseId)->{var h=eligibility.handoff(a,p,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   // On the runtime chosen for this run (JDK server by default, Spring Boot with -Dmedicuria.test.runtime=spring): the same handlers either way.
   // Reads and commands share the path prefix, told apart as the composition root tells them apart.
-  server=ClinicalTestServer.start("/api/v1/triage/patients",x->{if(TriageReadHttpHandler.route(x.getRequestURI())!=null)reads.handle(x);else handler.handle(x);});
+  // The triage board the nurse works from, as the composition root wires it.
+  org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource boardEvidence=evidence::resolve;
+  com.sun.net.httpserver.HttpHandler board=new TriageFacilityQueueHttpHandler(new BearerAdmission(auth),boardEvidence,port::caseIdsByPatient,new TriageAuthenticatedReadGateway(port),Clock.systemUTC());
+  server=ClinicalTestServer.start(Map.of(
+    "/api/v1/triage/patients",x->{if(TriageReadHttpHandler.route(x.getRequestURI())!=null)reads.handle(x);else handler.handle(x);},
+    "/api/v1/triage/facility-queue",board));
   base=server.baseUrl();
  }
  @AfterEach void stop(){if(server!=null)server.close();}
 
  // ---- the triage steps before the signature, through the same gateway
+ /**
+  * Found by the signed-in journey. The board keeps each user's answer for a moment, so that a burst of writes cannot force one read per
+  * request. The user who has just recorded a step must still see it at once: otherwise her row keeps offering the step she has just taken.
+  * A colleague's copy may be up to the settle time old, never longer.
+  */
+ @Test void theBoardShowsAUserHerOwnStepAtOnce()throws Exception{
+  UUID caseId=UUID.randomUUID();
+  int r=coordinator.arrive(nurse,proof(nurse),scope(caseId),command(0),null).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",station));
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("FIRST_LOOK","NO_EMERGENCY_SIGNS"));
+  payments.put(caseId,PAID);
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL"));
+  // Both read the board: each now has a copy that is less than a second old.
+  assertTrue(boardRow(NURSE,caseId).contains("\"stage\":\"CALLED\""),boardRow(NURSE,caseId));
+  assertTrue(boardRow(SIGNER,caseId).contains("\"stage\":\"CALLED\""));
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("ASSESSMENT_BEGIN"));
+  String own=boardRow(NURSE,caseId);
+  assertTrue(own.contains("\"stage\":\"ASSESSING\"")&&own.contains("\"revision\":"+r),"the nurse who started the assessment still reads: "+own);
+  // And again after her next step, read at once.
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.observation("OBSERVATION_RECORD",
+    new TriageCase.Observation(UUID.randomUUID(),"pulse","72","/min",Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS),nurse.actorId(),null)));
+  assertTrue(boardRow(NURSE,caseId).contains("\"revision\":"+r),"her next step is on the board at once");
+  Thread.sleep(1100);
+  assertTrue(boardRow(SIGNER,caseId).contains("\"revision\":"+r),"a colleague sees it within the settle time");
+ }
  private TrustedClinicalAccessEvidence proof(TrustedAccessContext a){
   Instant n=Instant.now();
   return new TrustedClinicalAccessEvidence(a.tenantId(),a.facilityId(),a.actorId(),patient,n.minusSeconds(600),n.plusSeconds(600),true,true,true,true,true,true,true,a.capabilities());
@@ -137,6 +167,13 @@ final class TriageSignAndSendPgIntegrationTest {
   return client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/triage/patients/"+patient+"/cases/"+caseId+part)).header("Authorization","Bearer "+token).GET().build(),HttpResponse.BodyHandlers.ofString());
  }
  /** The whole answer of the handoff read: the handoff member as a signature answers it, and the live ticket's state when queued. */
+ /** This case's row on the triage board as the session sees it, or "" when the board does not list it. */
+ private String boardRow(String token,UUID caseId)throws Exception{
+  var r=client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/triage/facility-queue?view=FACILITY_QUEUE")).header("Authorization","Bearer "+token).header("Accept","application/json").GET().build(),HttpResponse.BodyHandlers.ofString());
+  assertEquals(200,r.statusCode(),r.body());
+  int at=r.body().indexOf("\"caseId\":\""+caseId+"\"");
+  return at<0?"":r.body().substring(r.body().lastIndexOf('{',at),r.body().indexOf('}',at)+1);
+ }
  private static String standing(String handoff,String ticketState){return "{"+handoff+",\"ticketState\":"+(ticketState==null?"null":"\""+ticketState+"\"")+"}";}
  private static String sign(UUID commandId,int revision,UUID point){
   return "{\"commandId\":\""+commandId+"\",\"expectedRevision\":"+revision+",\"action\":\"ASSESSMENT_ATTEST\""+(point==null?"":",\"reference\":\""+point+"\"")+"}";

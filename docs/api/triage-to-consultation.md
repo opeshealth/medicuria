@@ -897,7 +897,7 @@ The nurse's triage board. `view` chooses the list. A patient the caller has no c
 
 For a routine patient who is still ARRIVED or WAITING in the FACILITY_QUEUE and STATION_QUEUE views, the payment shown is read from billing at the time of the request (`paymentCleared` is then true or false). It is for display only and never allows a call by itself.
 
-A parameter may appear only once. Unknown parameters, a missing `view`, or `stationOrClinician` and `after` sent with a view that does not take them are refused with 400.
+A parameter may appear only once. Unknown parameters, a missing `view`, or `stationOrClinician` and `after` sent with a view that does not take them are refused with 400. Freshness. The answer may be a copy up to one second older than the latest triage write by another user (and is never kept longer than five seconds), so a burst of writes cannot force one read per request. It is never older than the caller's own latest committed triage command: after a 200 from `sendTriageCommand`, the caller's next read of this list shows that step (its stage and revision).
 
 #### Who may call it
 

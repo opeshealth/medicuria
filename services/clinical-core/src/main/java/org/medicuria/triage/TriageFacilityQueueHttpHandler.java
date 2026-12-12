@@ -113,6 +113,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  }
 
  /** A result is kept for a few seconds per user and query and dropped when a triage case is written (after a one-second settle, so a burst of writes cannot force a re-read per request).
+  * The settle never applies to the user who wrote: a copy older than their own committed write is not shown back to them, so the step they have just recorded is on their board at once.
   * Identical concurrent requests share one read, and at most RECOMPUTE reads run at once. When all are busy a request that already has an earlier result for the same user and query
   * is answered with it (at most STALE_NANOS old) instead of queuing; one with none waits its turn. Each user keeps their own key, so nobody is ever shown another user's board. */
  private static final long KEEP_NANOS=5_000_000_000L,SETTLE_NANOS=1_000_000_000L,STALE_NANOS=30_000_000_000L,WAIT_NANOS=25_000_000_000L;
@@ -120,33 +121,39 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  private record Kept(String body,long gen,long at){}
  private final java.util.concurrent.ConcurrentHashMap<String,Kept> kept=new java.util.concurrent.ConcurrentHashMap<>();
  private final java.util.concurrent.ConcurrentHashMap<String,Object> locks=new java.util.concurrent.ConcurrentHashMap<>();
- private String cached(String key,java.util.function.Supplier<String> compute){
+ private String cached(String key,TrustedAccessContext reader,java.util.function.Supplier<String> compute){
   Kept k=kept.get(key);
-  if(fresh(k))return k.body();
+  if(fresh(k,reader))return k.body();
   Object lock=locks.computeIfAbsent(key,z->new Object());
   synchronized(lock){
    k=kept.get(key);
-   if(fresh(k))return k.body();
+   if(fresh(k,reader))return k.body();
+   // A copy from before this user's own write is as good as none: they wait their turn for a new read rather than see it.
+   boolean usable=k!=null&&!ownWriteSince(k,reader);
    boolean held=false;
    try{
-    held=RECOMPUTE.tryAcquire(k==null?WAIT_NANOS:2_000_000_000L,java.util.concurrent.TimeUnit.NANOSECONDS);
+    held=RECOMPUTE.tryAcquire(usable?2_000_000_000L:WAIT_NANOS,java.util.concurrent.TimeUnit.NANOSECONDS);
     if(!held){
-     if(k!=null&&System.nanoTime()-k.at()<STALE_NANOS)return k.body();
+     if(usable&&System.nanoTime()-k.at()<STALE_NANOS)return k.body();
      throw new IllegalStateException("triage_busy");
     }
-    long gen=TriageJdbcPersistence.writes();
+    // The moment is taken before the read, so a write committed while it runs counts as later than this copy.
+    long gen=TriageJdbcPersistence.writes(),at=System.nanoTime();
     String body=compute.get();
     if(kept.size()>2000){kept.clear();locks.clear();}
-    kept.put(key,new Kept(body,gen,System.nanoTime()));
+    kept.put(key,new Kept(body,gen,at));
     return body;
    }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException("triage_unavailable",e);}
    finally{if(held)RECOMPUTE.release();}
   }
  }
- private static boolean fresh(Kept k){
+ private static boolean ownWriteSince(Kept k,TrustedAccessContext reader){return TriageJdbcPersistence.wroteSince(reader.tenantId(),reader.facilityId(),reader.actorId(),k.at());}
+ private static boolean fresh(Kept k,TrustedAccessContext reader){
   if(k==null)return false;
   long age=System.nanoTime()-k.at();
-  return age<KEEP_NANOS&&(k.gen()==TriageJdbcPersistence.writes()||age<SETTLE_NANOS);
+  if(age>=KEEP_NANOS)return false;
+  if(k.gen()==TriageJdbcPersistence.writes())return true;
+  return age<SETTLE_NANOS&&!ownWriteSince(k,reader);
  }
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
@@ -183,7 +190,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    if(!actor.capabilities().contains("triage:read")){fail(x,404,"not_found",rid);return;}
    final UUID fStation0=station;final Instant fAfter0=after;
    String key=actor.tenantId()+"|"+actor.facilityId()+"|"+actor.actorId()+"|"+q;
-   ClinicalResponse.send(x,200,cached(key,()->build(actor,kind,fStation0,fAfter0,now)),rid);
+   ClinicalResponse.send(x,200,cached(key,actor,()->build(actor,kind,fStation0,fAfter0,now)),rid);
   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){fail(x,400,"invalid_request",rid);}
    catch(RuntimeException e){fail(x,503,"service_unavailable",rid);}
  }
