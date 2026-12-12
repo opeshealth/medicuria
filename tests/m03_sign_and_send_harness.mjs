@@ -399,6 +399,41 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      });
     }
    },
+   // The assessment form at the six widths the owner checks, in both languages. Seen on the demo on 2026-12-12: from 1024px up the
+   // complaint and vital-sign cards were narrower than, and indented from, every other card, because the form took the page's own
+   // centred maximum width and so shrank to its longest hint line inside the page.
+   async "the assessment form fits every width and its cards line up with the rest of the screen"(view){
+    if(view.width<768)return;
+    for(const lang of ["en","fr"])for(const width of [320,375,768,1024,1280,1440]){
+     await visit(syntheticHospital({}),{lang,width},async c=>{
+      const where="["+lang+" "+width+"]";
+      await c.until("!!document.querySelector('#m03-s03-sign button')&&!!document.querySelector('section[data-m03-assessment] form')&&!!document.querySelector('[data-m03-recorded]')","the assessment form");
+      await c.fits("on the assessment form");
+      const cards=await c.ask("(()=>{const e=s=>{const r=document.querySelector(s).getBoundingClientRect();return [Math.round(r.left),Math.round(r.right)];};"+
+       "return {queue:e('#m03-s03-queue'),complaint:e('section[data-m03-assessment] form>div:nth-of-type(1)'),vitals:e('section[data-m03-assessment] form>div:nth-of-type(2)'),recorded:e('[data-m03-recorded]'),sign:e('#m03-s03-sign')};})()");
+      for(const [name,edges] of Object.entries(cards))assert.deepEqual(edges,cards.queue,"the "+name+" card has the same edges as the queue card "+where);
+      // The acuity policy card at the foot of the screen is a card like the others: same edges, same inner padding, same space above it,
+      // and a heading with its icon. It had its own larger padding and an extra margin, so it sat apart from the rest.
+      await c.until("!!document.querySelector('section[aria-labelledby=acuity-policy-title]')","the acuity policy card");
+      const policy=await c.ask("(()=>{const p=document.querySelector('section[aria-labelledby=acuity-policy-title]'),q=document.getElementById('m03-s03-queue'),move=document.querySelector('[data-m03-move]');"+
+       "const r=e=>e.getBoundingClientRect(),pad=e=>getComputedStyle(e).paddingLeft+' '+getComputedStyle(e).paddingTop,above=e=>Math.round(r(e).top-r(e.previousElementSibling).bottom);"+
+       "return {edges:[Math.round(r(p).left),Math.round(r(p).right)],pad:pad(p),cardPad:pad(q),gap:above(p),cardGap:above(move),icon:!!p.querySelector('h2 svg'),border:getComputedStyle(p).borderColor===getComputedStyle(q).borderColor&&getComputedStyle(p).borderRadius===getComputedStyle(q).borderRadius};})()");
+      assert.deepEqual(policy.edges,cards.queue,"the acuity policy card has the same edges as the queue card "+where);
+      assert.equal(policy.pad,policy.cardPad,"the acuity policy card has the same inner padding as the other cards "+where);
+      assert.equal(policy.gap,policy.cardGap,"the space above the acuity policy card is the space between the other cards "+where);
+      assert.equal(policy.border,true,"the acuity policy card has the same border and corners as the other cards "+where);
+      assert.equal(policy.icon,true,"the acuity policy heading has its icon like the other card headings "+where);
+      // Every control is inside the window, and on a phone none is smaller than a 44px touch target.
+      const controls=await c.ask("[...document.querySelectorAll('section[data-m03-assessment] :is(input,select,textarea,button,a,summary)')].filter(e=>__t.shown(e)&&!e.closest('dialog'))"+
+       ".map(e=>{const r=e.getBoundingClientRect();return {id:e.id||__t.norm(e.textContent).slice(0,40),left:r.left,right:r.right,width:r.width,height:r.height};})");
+      assert.ok(controls.length>20,"the form's controls are shown "+where);
+      for(const x of controls){
+       assert.ok(x.left>=-0.5&&x.right<=width+0.5,x.id+" is inside the window "+where);
+       if(width<768)assert.ok(x.height>=44&&x.width>=44,x.id+" is at least 44px by 44px on a phone, is "+Math.round(x.width)+"x"+Math.round(x.height)+" "+where);
+      }
+     });
+    }
+   },
    // D. The queue: one worded next step per row; where a signed patient is, is a state, not a button.
    async "the triage queue shows one next step per patient and where a signed patient is"(view,t){
     await visit(syntheticHospital({}),{...view,pathname:"/queue"},async c=>{
