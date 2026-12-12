@@ -980,6 +980,8 @@ async function ensureDirective(patientId) {
             await page.goto(`${WEB}${ROUTES.assessment}?patient=${D.id}&case=${D.caseId}`, { waitUntil: "domcontentloaded" });
             await ensureLang(page, lang);
             await el(page, "assessment").waitFor({ state: "visible", timeout: 30000 });
+            // A new window starts with no patient chosen (by design, see step 02): the nurse picks the patient from her own list.
+            if (await el(page, "assessCase").inputValue() !== D.caseId) await el(page, "assessCase").selectOption(D.caseId, { timeout: 30000 });
             const button = el(el(page, "signCard"), "signSend").first();
             await reachable(button, `nurse ${tag}: Sign and send to the doctor`);
             must((await button.innerText()).trim() === (lang === "fr" ? "Signer et envoyer au médecin" : "Sign and send to the doctor"), `nurse ${tag}: the main action is not in ${lang}`);
@@ -1026,6 +1028,9 @@ async function ensureDirective(patientId) {
       must(doctor, "the doctor never signed in");
       const { ctx, page } = doctor;
       await page.goto(WEB + ROUTES.doctor, { waitUntil: "domcontentloaded" });
+      // The queue is drawn by the running page: once it is there, the page's buttons answer. A press on the sign-out button before that
+      // does nothing (run 48929340442: no sign-out request left the browser).
+      await el(page, "doctorQueue").waitFor({ state: "visible", timeout: 30000 });
       const [out] = await Promise.all([
         page.waitForResponse(r => isPost(r, "/api/operations/auth/logout"), { timeout: 30000 }),
         el(page, "shellSignOut").first().click()]);
