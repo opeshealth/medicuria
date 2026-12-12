@@ -1,0 +1,110 @@
+name: M03 triage to consultation, end to end (synthetic stack, staff sign-in)
+# First delivery proof: triage -> doctor's queue -> consultation, in a signed-in browser against the real API and PostgreSQL of the
+# synthetic e2e stack. Sign-in goes through the platform's own staff sign-in form (services/staff-signin); the accounts are the ones the
+# stack's staff-signin-seed creates and no credential is written in this file. Synthetic data only.
+# Locally: python tools/local_ci.py --only m03-triage-to-consultation
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/m03_triage_to_consultation.browser.cjs'
+      - '.github/workflows/m03-triage-to-consultation.yml'
+      - 'contracts/openapi/medicuria-triage-to-consultation-v1.json'
+      - 'tools/validate_recorded_http.py'
+      - 'apps/web/app/workforce/clinical/Triage*.tsx'
+      - 'apps/web/components/triage/**'
+      - 'apps/web/components/encounters/**'
+      - 'apps/web/components/consultation/**'
+      - 'apps/web/app/api/clinical/triage/**'
+      - 'apps/web/lib/consultation-bff.mjs'
+      - 'apps/web/lib/triage-connected.mjs'
+      - 'apps/web/lib/clinical-cell.mjs'
+      - 'apps/web/app/login/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
+      - 'services/staff-signin/**'
+      - 'deploy/synthetic/compose.staff-signin.yaml'
+      - 'deploy/synthetic/init/staff-signin-init.sh'
+      - 'deploy/synthetic/e2e/seed-demo-consultation-points.mjs'
+      - 'deploy/synthetic/e2e/seed-demo-registration-payments.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+jobs:
+  journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # The job roles of the pilot (registrar, doctor at a point, ...) and patients in scope once registered at the facility.
+      MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
+      MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
+      # Staff sign-in (staff ID with password or PIN) in front of the stack's issuer. The issuer is not served under /oidc here,
+      # so the public address of the sign-in pages is named (deploy/synthetic/init/staff-signin-init.sh).
+      MEDICURIA_SYNTHETIC_EXTRA_COMPOSE: compose.staff-signin.yaml
+      MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: https://web-synthetic.test:13443/staff-signin
+      # The two demo seeds reach the stack by its own names with ordinary name resolution, so the issuer answers on 443.
+      MEDICURIA_SYNTHETIC_OIDC_PORT: '443'
+      DEMO_WEB_ORIGIN: https://web-synthetic.test:13443
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install the contract checker's one dependency
+        run: python -m pip install --quiet 'jsonschema==4.26.0'
+      - name: Check the journey's own tables and helpers (no browser, no stack)
+        run: |
+          set -euo pipefail
+          python tools/validate_recorded_http.py --self-test
+          node tests/m03_triage_to_consultation.browser.cjs --self-check
+      - name: Name the stack's two hosts on this machine (the demo seeds use ordinary name resolution)
+        run: |
+          set -euo pipefail
+          for host in web-synthetic.test oidc-synthetic.test; do
+            grep -q "[[:space:]]$host\$" /etc/hosts || echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - name: Build and boot synthetic stack with the e2e overlay and the staff sign-in overlay
+        run: bash deploy/synthetic/e2e/up-e2e.sh
+      - name: Build and start the staff sign-in service, then give every persona a staff account (first-use state)
+        run: |
+          set -euo pipefail
+          dc=(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml -f deploy/synthetic/compose.staff-signin.yaml)
+          "${dc[@]}" build staff-signin > /tmp/e2e-build-staff-signin.log 2>&1 || { echo "build failed: staff-signin"; tail -30 /tmp/e2e-build-staff-signin.log | cut -c1-200; exit 1; }
+          "${dc[@]}" up -d --no-build --no-deps --wait --wait-timeout 180 staff-signin
+          # The seed prints only how many accounts it made. The handout (staff IDs and one-time passwords) stays in the stack's secrets volume.
+          "${dc[@]}" run --rm --no-deps -T staff-signin-seed
+      - name: Seed the consultation points and who works at them
+        run: node deploy/synthetic/e2e/seed-demo-consultation-points.mjs
+      - name: Seed the billing base a registration payment needs (no visit is paid here; the journey's cashier does that)
+        run: node deploy/synthetic/e2e/seed-demo-registration-payments.mjs
+      - name: Install browser driver
+        run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Find a browser (Chrome of the hosted runner; the driver's own Chromium where there is none)
+        run: |
+          set -euo pipefail
+          if [ -x /usr/bin/google-chrome ]; then echo "CHROME_PATH=/usr/bin/google-chrome" >> "$GITHUB_ENV"; exit 0; fi
+          npx --no-install playwright-core install --with-deps chromium
+          chromium_path="$(node -e 'console.log(require("playwright-core").chromium.executablePath())')"
+          test -x "$chromium_path"
+          echo "CHROME_PATH=$chromium_path" >> "$GITHUB_ENV"
+      - name: Run the journey (fails on any failed, blocked or not-run step and when a recorded exchange breaks the contract)
+        env:
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/m03-triage-to-consultation-results
+          MEDICURIA_T2C_FRESH_STACK: '1'
+        run: node tests/m03_triage_to_consultation.browser.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: m03-triage-to-consultation-results
+          path: m03-triage-to-consultation-results
+      - name: Tear down
+        if: always()
+        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml -f deploy/synthetic/compose.staff-signin.yaml --profile tools --profile needs-governed-config --profile handout down -v --remove-orphans
+      - name: Explicit denial
+        if: always()
+        run: echo "Synthetic data only. This journey is engineering evidence, not clinical, security or production acceptance."
