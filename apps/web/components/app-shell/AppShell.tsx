@@ -2,9 +2,10 @@
 import {useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
-import {useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
+import {createElement,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
 import roleNav from "../../lib/app-shell/role-nav.mjs";
+import {IconCircleCheck,IconCoins,IconFileDescription,IconHome,IconListDetails,IconSettings,IconShieldCheck,IconTestPipe} from "@tabler/icons-react";
 import {homePath as roleHomePath,homeArea,roleHomes,ROLE_HINT_COOKIE,roleHintValue} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -51,6 +52,9 @@ type MenuLink={href:string;en:string;fr:string};
 /** Work area of a menu link outside the screen catalogue (a section of a screen); a link of an unknown area is never offered. */
 const LINK_AREAS:[string,string][]=[["/workforce/surgery/","M14"],["/workforce/laboratory/","M11"],["/workforce/radiology/","M12"],["/workforce/nurse?","M10"],["/workforce/ward-manager?","M04"]];
 const linkArea=(href:string)=>LINK_AREAS.find(([prefix])=>href.startsWith(prefix))?.[1];
+// Laboratory jobs use the icons of the owner's approved laboratory drawing.
+const LAB_MENU_ICONS:Record<string,typeof IconHome>={"Laboratory orders & specimens":IconTestPipe,"Bench worklist & results":IconListDetails,"Verification and release":IconCircleCheck,
+ "Laboratory settings":IconSettings,"Laboratory and imaging settings":IconSettings,"Theatre configuration":IconSettings,"Settings to approve":IconShieldCheck,"Prices and payers":IconCoins,"Document templates":IconFileDescription};
 const ROLE_MENUS=roleNav.roles as unknown as Record<string,{groups:{en:string;fr:string;ids:string[];links?:MenuLink[]}[]}>;
 // Menu entries that need a permission, by screen id or address prefix. The server says which of them this session cannot use (state.hiddenMenu).
 const MENU_PERMISSION_KEYS=Object.keys(roleNav.permissions);
@@ -275,6 +279,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   if(value)try{document.cookie=ROLE_HINT_COOKIE+"="+value+"; Path=/; Max-Age=43200; SameSite=Strict"+(window.location.protocol==="https:"?"; Secure":"");}catch{/* cookies unavailable: the role is kept for this page session only */}
  },[shell,roleArea,kept,tag]);
  const effectiveRoleKey=confirmedProfile??(roleArea?ROLE_AREAS[roleArea]??null:null);
+ const labRole=!!effectiveRoleKey?.startsWith("JOB-LABORATORY");
  const hiddenMenu=useMemo(()=>new Set(state.signedIn?state.hiddenMenu??[]:[]),[state.signedIn,state.hiddenMenu]);
  const usable=(id:string,href:string)=>{const key=entryKey(id,href);return !key||!hiddenMenu.has(key);};
  const here=new URL(currentHref,"https://medicuria.invalid");
@@ -449,10 +454,10 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     <div className={styles.sideBrand} aria-hidden="true"><Logo height={34} reversed/></div>
     {state.signedIn&&<button type="button" className={styles.railToggle} aria-expanded={railExpanded} aria-label={railExpanded?t.collapseRail:t.expandRail} title={railExpanded?t.collapseRail:t.expandRail} onClick={()=>setRailExpanded(v=>!v)}>{railExpanded?<ChevronLeft size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}<span>{railExpanded?t.collapseRail:t.expandRail}</span></button>}
     {state.signedIn&&<nav aria-label={t.nav}>
-     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={onHome?"page":undefined}><Home size={20} aria-hidden="true"/><span>{homeLabel}</span></Link>
+     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={onHome?"page":undefined}>{labRole?<IconHome size={25} aria-hidden="true"/>:<Home size={20} aria-hidden="true"/>}<span>{homeLabel}</span></Link>
      {/* Flat single-level role menu: workflow pages render as top-level horizontal tabs in the workspace pane. */}
      {useRoleMenu&&<div data-role-menu={effectiveRoleKey}><p className={styles.sideLabel}>{t.workspace}</p>
-      <ul>{roleMenu.map(item=><li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>)}</ul>
+      <ul>{roleMenu.map(item=><li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}>{labRole&&LAB_MENU_ICONS[item.key]?createElement(LAB_MENU_ICONS[item.key],{size:25,"aria-hidden":true}):<item.icon size={20} aria-hidden="true"/>}<span>{item.label}</span></Link></li>)}</ul>
       {roleArea==="programmes"&&programmesLink}</div>}
      {useRoleMenu&&(workAreas.length>0||programmes&&roleArea!=="programmes")&&<button type="button" className={styles.allAreasToggle} aria-expanded={allAreasOpen} title={allAreasOpen?t.hideAreas:t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={20} aria-hidden="true"/><span>{allAreasOpen?t.hideAreas:t.allAreas}</span></button>}
      {showAreas&&workAreas.map(group=>{
