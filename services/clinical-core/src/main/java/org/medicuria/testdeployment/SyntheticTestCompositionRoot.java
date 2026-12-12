@@ -181,7 +181,13 @@ public final class SyntheticTestCompositionRoot {
   var eligibility=new org.medicuria.triage.ConsultationEligibility(a->()->scoped.forActor(a).open(),triagePort,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),clearance,acuity,clock,
     org.medicuria.triage.ConsultationEligibility.holdPeriod(optionalSetting(env,"MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS")));
+  // The hospital's workflow rules (V504), as in production.
+  var workflowRules=org.medicuria.workflowrules.WorkflowRules.reader(scoped);
+  eligibility.workflowRules(workflowRules);
   var triageCommands=new org.medicuria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.medicuria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity,clearance)
+    .workflowRules(workflowRules)
+    // The hospital's second-clinician setting for the triage priority (V503, off by default), as in production.
+    .prioritySecondCheck(a->{try(var c=scoped.forActor(a).open()){return org.medicuria.orderflow.OrderFlowSettings.current(c).triageSecondCheck();}})
     .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at))
     .onTriageSigned((a,c,at)->eligibility.releaseAfterTriageSigned(a,c))
     // First delivery: a signature that names a consultation point sends the patient there (the request is written in the signature's own
@@ -232,6 +238,7 @@ public final class SyntheticTestCompositionRoot {
   var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock),projection);
   // V494 nurse shift assignments, as ProductionCompositionRoot wires them (ward manager assigns; "my patients" reads the assigned beds' occupants).
   var nurseAssignments=new org.medicuria.facility.NurseShiftAssignmentHttpHandler(bearer,scoped,clock);
+  var workflowRulesHandler=new org.medicuria.workflowrules.WorkflowRulesHttpHandler(bearer,scoped,clock);
   // M05 diagnoses: the production handler on the same scoped connections, dispatched on its own route test as ProductionRouter does.
   var diagnoses=new DiagnosisHttpHandler(bearer,scoped::forActor,clock);
   // M05 practitioner register, credentials and authority grants: the production handlers on the same scoped connections, so the staff pickers (note reviewer,
@@ -245,7 +252,7 @@ public final class SyntheticTestCompositionRoot {
   // M06 alert worklist and facility alert settings: the production handler on the same scoped connections, as ProductionCompositionRoot wires it.
   // Policy and quarantine governance need sealing keys this test stack does not hold: no governance service is given, so those routes fail closed (503).
   var observationGovernance=new org.medicuria.observation.ObservationGovernanceHttpHandler(bearer,a->null,clock,null,a->new org.medicuria.observation.ObservationAlertJdbc(scoped.forActor(a)));
-  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(PractitionerRegistryHttpHandler.handles(p))practitioners.handle(x);else if(AttachmentAuthorityHttpHandler.handles(p))attachments.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(p))nurseAssignments.handle(x);else beds.handle(x);}));
+  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(PractitionerRegistryHttpHandler.handles(p))practitioners.handle(x);else if(AttachmentAuthorityHttpHandler.handles(p))attachments.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(p))nurseAssignments.handle(x);else if(org.medicuria.workflowrules.WorkflowRulesHttpHandler.handles(p))workflowRulesHandler.handle(x);else beds.handle(x);}));
   // The dispatcher role is separate from the runtime role. Without its settings events stay pending in the outbox, and the banner says so.
   org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,laboratoryProgrammes=null;List<String> lines=new ArrayList<>(banner(cfg));lines.addAll(attestationWarnings);lines.addAll(arrivalWarnings);
   if(noteSigningCodes.isEmpty())lines.add("MEDICURIA_NOTE_SIGNING_CODES is not configured: every clinical note signature is refused.");

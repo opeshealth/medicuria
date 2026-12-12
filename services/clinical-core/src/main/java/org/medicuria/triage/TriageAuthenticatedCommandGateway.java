@@ -67,12 +67,15 @@ public final class TriageAuthenticatedCommandGateway {
    return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.recordPaymentCheck(actor,proof,c,command,answer));
   }
   if(input.action().equals("QUEUE_CALL")&&clearance!=null){
-   try{return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.call(actor,proof,c,command,null));}
+   // The hospital's workflow rules (V504), read before the case is locked; a rule that cannot be read keeps its check.
+   boolean firstLook=org.medicuria.workflowrules.WorkflowRules.enforced(rules,actor,org.medicuria.workflowrules.WorkflowRule.TRIAGE_FIRST_LOOK_BEFORE_CALL);
+   boolean pay=org.medicuria.workflowrules.WorkflowRules.enforced(rules,actor,org.medicuria.workflowrules.WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION);
+   try{return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.call(actor,proof,c,command,null,firstLook,pay));}
    catch(TriageRoutineCallRefused first){
     if(!first.code().equals(TriageRoutineCallRefused.ASK))throw first;
     // the first attempt rolled back, so no case lock is held while M19 is read
     var answer=clearance.current(actor,scope.patient(),scope.caseId());
-    return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.call(actor,proof,c,command,answer));
+    return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.call(actor,proof,c,command,answer,firstLook,pay));
    }
   }
   UnaryOperator<TriageCase> action=switch(input.action()) {
@@ -177,6 +180,9 @@ public final class TriageAuthenticatedCommandGateway {
   * The hospital's second-clinician setting (V503), read for the caller's facility when a priority is set. Without a reader (tests and older
   * compositions) the check stays on; a reader that fails also keeps it on, so an unreadable setting never removes a safeguard.
   */
+ /** The hospital's workflow rules (V504). Without them the catalogue defaults apply; both composition roots wire the facility's own rules. */
+ private volatile org.medicuria.workflowrules.WorkflowRules.Reader rules=org.medicuria.workflowrules.WorkflowRules.DEFAULTS;
+ public TriageAuthenticatedCommandGateway workflowRules(org.medicuria.workflowrules.WorkflowRules.Reader reader){this.rules=java.util.Objects.requireNonNull(reader);return this;}
  public interface SecondCheckSetting { boolean on(TrustedAccessContext actor) throws Exception; }
  private volatile SecondCheckSetting secondCheck;
  public TriageAuthenticatedCommandGateway prioritySecondCheck(SecondCheckSetting setting){this.secondCheck=setting;return this;}

@@ -44,11 +44,12 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-62 other contract files are in `contracts/openapi`: 62 written as OpenAPI 3.1.0.
+63 other contract files are in `contracts/openapi`: 63 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
 | [`medicuria-appointments-quarantine.yaml`](../../contracts/openapi/medicuria-appointments-quarantine.yaml) | 3.1.0 | 0.30.0-quarantine |
+| [`medicuria-clinical-workflow-rules-v1.json`](../../contracts/openapi/medicuria-clinical-workflow-rules-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-foundation.yaml`](../../contracts/openapi/medicuria-foundation.yaml) | 3.1.0 | 0.2.0-draft |
 | [`medicuria-loopback-read-boundary.yaml`](../../contracts/openapi/medicuria-loopback-read-boundary.yaml) | 3.1.0 | 0.8.0-preintegration |
 | [`medicuria-m01-identity-extensions-fail-closed-v1.json`](../../contracts/openapi/medicuria-m01-identity-extensions-fail-closed-v1.json) | 3.1.0 | 0.2.0 |

@@ -321,6 +321,30 @@ final class TriageSignAndSendPgIntegrationTest {
   assertEquals(0,audited("queue.refreshed"));
  }
 
+ @Test void aHospitalThatDoesNotRequirePaymentFirstSendsTheSignedPatientStraightToTheDoctor()throws Exception{
+  // The hospital's administrator switches the workflow rule triage.payment_before_consultation off (V504).
+  var admin=f.who(Set.of(org.medicuria.workflowrules.WorkflowRules.CHANGE));
+  try(var c=f.scoped(admin).open()){
+   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),org.medicuria.workflowrules.WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION.key(),0L,false,"HOSPITAL_CHOICE",Instant.now());
+   c.commit();
+  }
+  eligibility.workflowRules(org.medicuria.workflowrules.WorkflowRules.reader(a->f.scoped(a)));
+  UUID caseId=UUID.randomUUID();int revision=readyToSign(caseId,false);
+  // M19 does not clear the visit, and is not needed: the patient is queued at signing, recorded as payment not required.
+  var signed=post(NURSE,caseId,sign(UUID.randomUUID(),revision,roomA));
+  expect(signed,200,"\"replay\":false",queuedAt(roomA));
+  assertEquals(1,tickets());
+  assertEquals(1,waitingAt(roomA,caseId));
+  assertEquals(0,openHolds());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE patient_id=? AND payment_state='NOT_REQUIRED' AND emergency=false",patient));
+  // Switched back on, the next routine patient waits for payment again: the rule applies to the next action at once.
+  try(var c=f.scoped(admin).open()){
+   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),org.medicuria.workflowrules.WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION.key(),1L,true,"HOSPITAL_CHOICE",Instant.now());
+   c.commit();
+  }
+  assertTrue(org.medicuria.workflowrules.WorkflowRules.enforced(org.medicuria.workflowrules.WorkflowRules.reader(a->f.scoped(a)),nurse,org.medicuria.workflowrules.WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION));
+ }
+
  @Test void anEmergencyIsQueuedAtOnceWithoutWaitingForPayment()throws Exception{
   UUID caseId=UUID.randomUUID();int revision=readyToSign(caseId,true);
   // M19 was never asked and does not clear the visit.

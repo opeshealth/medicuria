@@ -266,7 +266,11 @@ public final class ProductionCompositionRoot {
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),payment,acuity,clock,
     // How long a patient who is not yet eligible stays held for a consultation point before the request is closed as expired.
     org.medicuria.triage.ConsultationEligibility.holdPeriod(env.get("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS")));
+  // The hospital's workflow rules (V504): which triage blockers apply at this facility, read in the caller's facility scope at every decision.
+  var workflowRules=org.medicuria.workflowrules.WorkflowRules.reader(beds);
+  eligibility.workflowRules(workflowRules);
   var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
+    .workflowRules(workflowRules)
     // The hospital's second-clinician setting for the triage priority (V503, off by default), read in the caller's facility scope.
     .prioritySecondCheck(a->{try(var c=scoped.open(a)){return org.medicuria.orderflow.OrderFlowSettings.current(c).triageSecondCheck();}})
     .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at))
@@ -374,6 +378,7 @@ public final class ProductionCompositionRoot {
     route("identity-extension-stubs",u->org.medicuria.registration.IdentityExtensionStubHttpHandler.handles(u.getRawPath()),new org.medicuria.registration.IdentityExtensionStubHttpHandler(bearer,clock)),
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
     route("nurse-assignments",u->org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(u.getRawPath()),nurseAssignments),
+    route("workflow-rules",u->org.medicuria.workflowrules.WorkflowRulesHttpHandler.handles(u.getRawPath()),new org.medicuria.workflowrules.WorkflowRulesHttpHandler(bearer,beds,clock)),
     route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),
     route("attachments",u->AttachmentAuthorityHttpHandler.handles(u.getRawPath()),attachments),
     route("practitioners",u->PractitionerRegistryHttpHandler.handles(u.getRawPath()),practitioners),

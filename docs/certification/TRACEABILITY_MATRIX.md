@@ -12,7 +12,7 @@ Rows: **1274**; by status: blocked=0, engineering_verified=101, not_applicable=0
 |---|---|---|---|---|---|---|
 | M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 79/45/3/12/2/12 |  |
 | M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 92/92/2/21/3/11 |  |
-| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 49/59/4/7/5/20 |  |
+| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 49/60/4/7/5/20 |  |
 | M04 Encounters, admission, transfers, discharge and  | 80 | 53 | 17 | 10 | 68/77/3/9/1/11 |  |
 | M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/16/5/4/1/8 |  |
 | M06 Observations, vitals and longitudinal clinical m | 71 | 42 | 15 | 14 | 11/15/2/1/1/15 |  |
@@ -65,7 +65,7 @@ Rows: **1274**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 ## Migrations
 
-394 service migrations; 99 attributed to one of the 20 modules; 295 belong to other modules or shared foundations (not listed here).
+396 service migrations; 99 attributed to one of the 20 modules; 297 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 

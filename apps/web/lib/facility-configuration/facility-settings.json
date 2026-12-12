@@ -306,6 +306,218 @@
   }
  },
  {
+  "key": "workflowRules.triage.first_look_before_call",
+  "module": "M03",
+  "labelEn": "First look before a routine patient is called",
+  "labelFr": "Premier regard avant d'appeler un patient non urgent",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/triage.first_look_before_call",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-12 (every blocker is a hospital setting, chosen at installation and changed by administrators): On: a routine patient is called from the triage queue only after the nurse's first look. Off: the patient can be called without one. An emergency is never held.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On: a routine patient is called from the triage queue only after the nurse's first look. Off: the patient can be called without one. An emergency is never held.",
+  "helpFr": "Activé : un patient non urgent n'est appelé qu'après le premier regard de l'infirmier. Désactivé : il peut être appelé sans. Une urgence n'est jamais retenue.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "triage_first_look_before_call",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "triage.first_look_before_call"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.triage.payment_before_consultation",
+  "module": "M03",
+  "labelEn": "Payment cleared before a routine patient is called and sees the doctor",
+  "labelFr": "Paiement réglé avant qu'un patient non urgent soit appelé et voie le médecin",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/triage.payment_before_consultation",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-12 (every blocker is a hospital setting, chosen at installation and changed by administrators): On: a routine patient is called, and reaches the doctor's queue, only once billing clears the visit. Off: payment is not checked first and is recorded as not required. An emergency never waits for payment.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On: a routine patient is called, and reaches the doctor's queue, only once billing clears the visit. Off: payment is not checked first and is recorded as not required. An emergency never waits for payment.",
+  "helpFr": "Activé : un patient non urgent n'est appelé et n'arrive dans la file du médecin qu'une fois la visite réglée. Désactivé : le paiement n'est pas vérifié avant et est noté comme non requis. Une urgence n'attend jamais le paiement.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "triage_payment_before_consultation",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "triage.payment_before_consultation"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.triage.triage_before_consultation",
+  "module": "M03",
+  "labelEn": "Triage before the doctor's queue",
+  "labelFr": "Triage avant la file du médecin",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/triage.triage_before_consultation",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-12 (every blocker is a hospital setting, chosen at installation and changed by administrators): On: a routine patient reaches the doctor's queue only through triage. Off: staff may send a patient straight to the doctor; this also needs payment-before-consultation off, because payment is checked per visit and a visit is opened at triage.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On: a routine patient reaches the doctor's queue only through triage. Off: staff may send a patient straight to the doctor; this also needs payment-before-consultation off, because payment is checked per visit and a visit is opened at triage.",
+  "helpFr": "Activé : un patient non urgent n'arrive dans la file du médecin qu'en passant par le triage. Désactivé : le personnel peut l'envoyer directement au médecin ; il faut aussi désactiver le paiement préalable, car le paiement est vérifié par visite et la visite s'ouvre au triage.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "triage_triage_before_consultation",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "triage.triage_before_consultation"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.triage.signed_assessment_before_consultation",
+  "module": "M03",
+  "labelEn": "Signed triage assessment before the doctor's queue",
+  "labelFr": "Évaluation de triage signée avant la file du médecin",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/triage.signed_assessment_before_consultation",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-12 (every blocker is a hospital setting, chosen at installation and changed by administrators): On: a routine patient reaches the doctor's queue only once the nurse has signed the triage assessment. Off: the patient can go to the doctor before it is signed.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On: a routine patient reaches the doctor's queue only once the nurse has signed the triage assessment. Off: the patient can go to the doctor before it is signed.",
+  "helpFr": "Activé : un patient non urgent n'arrive dans la file du médecin qu'une fois l'évaluation de triage signée par l'infirmier. Désactivé : il peut aller chez le médecin avant la signature.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "triage_signed_assessment_before_consultation",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "triage.signed_assessment_before_consultation"
+    }
+   }
+  }
+ },
+ {
   "key": "m04.wardRoundFrequencyHours",
   "module": "M04",
   "labelEn": "Hours between nursing rounds, per ward",

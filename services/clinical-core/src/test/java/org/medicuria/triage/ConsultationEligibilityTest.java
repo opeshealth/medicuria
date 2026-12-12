@@ -31,6 +31,30 @@ public final class ConsultationEligibilityTest {
     ConsultationEligibility.decide(false,routine,true,ConsultationEligibilityTest::never),
     ConsultationEligibility.decide(false,TriagePaymentPolicyTest.emergency(),false,ConsultationEligibilityTest::never)))
    ok(bypass.waiting()==null&&bypass.emergency()&&ConsultationEligibility.EMERGENCY_BYPASS.equals(bypass.paymentState()),"emergency never waits");
+  // Hospital workflow rules (V504). Each blocker is a setting; an emergency never waits whatever they say.
+  var unpaid=(java.util.function.Supplier<TriagePaymentClearance.Answer>)()->new TriagePaymentClearance.Answer("UNPAID",false,"acc:3");
+  var noPayment=new ConsultationEligibility.Rules(true,true,false);
+  d=ConsultationEligibility.decide(false,measured,false,ConsultationEligibilityTest::never,noPayment);
+  ok(d.waiting()==null&&TriageQueueService.PAYMENT_NOT_REQUIRED.equals(d.paymentState())&&!d.emergency(),"payment rule off: queued without asking billing, recorded as not required");
+  d=ConsultationEligibility.decide(false,measuring,false,ConsultationEligibilityTest::never,noPayment);
+  ok(ConsultationEligibility.AWAITING_VITALS.equals(d.waiting()),"payment rule off: the signed assessment is still required");
+  var noSignature=new ConsultationEligibility.Rules(true,false,true);
+  d=ConsultationEligibility.decide(false,measuring,false,unpaid,noSignature);
+  ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting()),"signature rule off: an unsigned assessment goes on to the payment check");
+  d=ConsultationEligibility.decide(false,routine,false,()->new TriagePaymentClearance.Answer("PAID",true,"acc:4"),noSignature);
+  ok(d.waiting()==null&&"PAID".equals(d.paymentState()),"signature rule off: paid and unsigned is queued");
+  d=ConsultationEligibility.decide(false,routine,false,ConsultationEligibilityTest::never,new ConsultationEligibility.Rules(true,false,false));
+  ok(d.waiting()==null&&TriageQueueService.PAYMENT_NOT_REQUIRED.equals(d.paymentState()),"signature and payment rules off: queued at once");
+  d=ConsultationEligibility.decide(false,null,false,ConsultationEligibilityTest::never,new ConsultationEligibility.Rules(false,true,false));
+  ok(d.waiting()==null&&TriageQueueService.PAYMENT_NOT_REQUIRED.equals(d.paymentState()),"triage and payment rules off: sent straight to the doctor without a triage case");
+  d=ConsultationEligibility.decide(false,null,false,ConsultationEligibilityTest::never,new ConsultationEligibility.Rules(false,true,true));
+  ok(ConsultationEligibility.AWAITING_TRIAGE.equals(d.waiting()),"triage rule off but payment on: payment is per visit, opened at triage, so the patient waits for triage");
+  d=ConsultationEligibility.decide(false,measured,false,unpaid,ConsultationEligibility.Rules.ALL);
+  ok(ConsultationEligibility.AWAITING_PAYMENT.equals(d.waiting()),"all rules on behave as before");
+  var none=new ConsultationEligibility.Rules(false,false,false);
+  for(var bypass:List.of(ConsultationEligibility.decide(true,null,false,ConsultationEligibilityTest::never,none),
+    ConsultationEligibility.decide(false,TriagePaymentPolicyTest.emergency(),false,ConsultationEligibilityTest::never,ConsultationEligibility.Rules.ALL)))
+   ok(bypass.waiting()==null&&bypass.emergency()&&ConsultationEligibility.EMERGENCY_BYPASS.equals(bypass.paymentState()),"emergency never waits, with any rules");
   // The hold period is a hospital setting (MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS): whole hours from 1 to 720, 24 when it is not set.
   ok(java.time.Duration.ofHours(24).equals(ConsultationEligibility.holdPeriod(null)),"hold period default");
   ok(java.time.Duration.ofHours(24).equals(ConsultationEligibility.holdPeriod("  ")),"a blank hold period is the default");

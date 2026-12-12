@@ -154,7 +154,8 @@ analyticschecker|specialty||m17:statistics_read
 # Hospital director (hospitaldirector): facility aggregates only. Never statistics:detail (the patient records behind a figure stay with the
 # statistician), never an approval, export or settings grant.
 # The director also decides the hospital order-flow switches (laboratory auto-accept, imaging without an appointment) in the settings panel: a policy choice, not a patient record.
-hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings
+# Likewise the hospital workflow rules (V504: first look, payment, triage and signed assessment before the doctor's queue), each on or off in the settings panel.
+hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules
 hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
