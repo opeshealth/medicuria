@@ -3,7 +3,7 @@ import {createContext,useContext,useEffect,useMemo,useRef,useState,type MouseEve
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {plainCode} from "../../../lib/dashboards/plain-code";
-import {AlertTriangle,CalendarDays,Printer,ArrowRight,CheckCircle2,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,FileCheck2,FlaskConical,Microscope,PackageX,Pill,ScanLine,Search,ShieldAlert,Siren,TestTubes,Warehouse,X} from "lucide-react";
+import {AlertTriangle,ArrowRight,CheckCircle2,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,FileCheck2,FlaskConical,Microscope,PackageX,Pill,ScanLine,Search,ShieldAlert,Siren,TestTubes,Warehouse,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {handoffLabTask,handoffCriticalNotification} from "../../lab/lab-workflow";
@@ -18,6 +18,7 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {IconAlertTriangle,IconBarcode,IconCalendar,IconChartLine,IconCheckbox,IconCircleCheck,IconClock,IconFileText,IconFlask,IconListDetails,IconPrinter,IconQrcode,IconSearch,IconTestPipe,type Icon} from "@tabler/icons-react";
 import styles from "./diagnostics.module.css";
 import lab from "./lab-home.module.css";
 import {PatientBanner} from "../kit";
@@ -512,12 +513,12 @@ function LabHome({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
  const viewAll=(screen:string)=>link(screen,w("View All","Tout voir"),lab.lhLink);
  const benchPhase=combinedPhase(reads,["bench"]);
  const kpis=[
-  {title:w("Samples on bench","Échantillons reçus"),sub:w("Received","Reçus"),n:known(benchPhase)?v.bench.length:null,icon:FileCheck2,tone:lab.lhInfo,to:g.bench},
-  {title:w("Tests in progress","Examens en cours"),sub:w("Active","Actifs"),n:count(["RECEIVED","PROCESSED"]),icon:FlaskConical,tone:lab.lhOk,to:g.bench},
-  {title:w("Results validated","Résultats validés"),sub:w("Validated","Validés"),n:count(["VERIFIED"]),icon:ClipboardCheck,tone:lab.lhViolet,to:"M11-S09"},
-  {title:w("Pending","En attente"),sub:w("Before receipt","Avant réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED"]),icon:Clock,tone:lab.lhWarn,to:g.orders}];
- const quick:[typeof Clock,string,string|null][]=[[ScanLine,w("Register Sample","Enregistrer"),"M11-S03"],[ScanLine,w("Scan Barcode","Scanner"),null],[Microscope,w("View Worklist","File de travail"),g.bench],
-  [FileCheck2,w("Enter Results","Saisir"),"M11-S06"],[CheckCircle2,w("Validate Results","Valider"),"M11-S07"],[Printer,w("Print Report","Imprimer"),"M11-S09"],[FlaskConical,w("Manage QC","Contrôle qualité"),null],[Search,w("Patient Search","Patients"),"M05-S01"]];
+  {title:w("Samples on bench","Échantillons reçus"),sub:w("Received","Reçus"),n:known(benchPhase)?v.bench.length:null,icon:IconFileText,tone:lab.lhInfo,to:g.bench},
+  {title:w("Tests in progress","Examens en cours"),sub:w("Active","Actifs"),n:count(["RECEIVED","PROCESSED"]),icon:IconFlask,tone:lab.lhOk,to:g.bench},
+  {title:w("Results validated","Résultats validés"),sub:w("Validated","Validés"),n:count(["VERIFIED"]),icon:IconCheckbox,tone:lab.lhViolet,to:"M11-S09"},
+  {title:w("Pending","En attente"),sub:w("Before receipt","Avant réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED"]),icon:IconClock,tone:lab.lhWarn,to:g.orders}];
+ const quick:[Icon,string,string|null][]=[[IconBarcode,w("Register Sample","Enregistrer"),"M11-S03"],[IconQrcode,w("Scan Barcode","Scanner"),null],[IconListDetails,w("View Worklist","File de travail"),g.bench],
+  [IconFileText,w("Enter Results","Saisir"),"M11-S06"],[IconCircleCheck,w("Validate Results","Valider"),"M11-S07"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Contrôle qualité"),null],[IconSearch,w("Patient Search","Patients"),"M05-S01"]];
  const retry=useContext(Retry);
  const alerts=urgentItems("laboratory",reads,now);
  const notConnected=(what:string)=><p className={lab.lhEmpty}>{what}</p>;
@@ -525,8 +526,13 @@ function LabHome({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
 
  return <div className={lab.lhHome} lang={lang} data-diagnostics-home="laboratory">
   <h1 className="visually-hidden">{l.title}</h1>
+  {v.critical.length>0&&<section id="diag-lab-critical" className={lab.lhCritical}><h2><IconAlertTriangle aria-hidden="true"/>{l.critical}</h2><ul>
+   {v.critical.map(r=><li key={String(r.notificationId)}><strong>{plainCode(r.interpretation,lang)}</strong><span>{w("due","échéance")} {when(lang,r.dueAt)}{r.overdue?" · "+l.overdue:""}</span>
+    <RowChip screen={g.critical} onNavigate={()=>handoffCriticalNotification(String(r.notificationId??""))} variant="urgent">{w("Acknowledge","Acquitter")}</RowChip></li>)}
+  </ul></section>}
+  <div className={lab.lhCanvas}>
   <section className={lab.lhWelcome}><span>{w("Welcome back,","Bienvenue,")}</span><strong>{l.title}</strong><small>{facility.name??""}</small>
-   <small suppressHydrationWarning><CalendarDays aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</small></section>
+   <small suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</small></section>
   {kpis.map((k,i)=>{const I=k.icon;return <section key={i} className={lab.lhKpi}>
    <span className={lab.lhKpiIcon+" "+k.tone}><I aria-hidden="true"/></span><span className={lab.lhKpiText}><span>{k.title}</span><strong>{k.n===null?"—":k.n}</strong><small>{k.sub}</small></span></section>;})}
 
@@ -535,10 +541,6 @@ function LabHome({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
     :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not built yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>)}
   </div></section>
 
-  {v.critical.length>0&&<section id="diag-lab-critical" className={lab.lhCritical}><h2><AlertTriangle aria-hidden="true"/>{l.critical}</h2><ul>
-   {v.critical.map(r=><li key={String(r.notificationId)}><strong>{plainCode(r.interpretation,lang)}</strong><span>{w("due","échéance")} {when(lang,r.dueAt)}{r.overdue?" · "+l.overdue:""}</span>
-    <RowChip screen={g.critical} onNavigate={()=>handoffCriticalNotification(String(r.notificationId??""))} variant="urgent">{w("Acknowledge","Acquitter")}</RowChip></li>)}
-  </ul></section>}
 
   <section id="diag-lab-bench" className={lab.lhQueue}><header><h2>{w("Today’s sample queue","File des échantillons")} <span>({queue.length})</span></h2>{viewAll(g.bench)}</header>
    <div className={lab.lhChips} role="group" aria-label={w("Filter the queue","Filtrer la file")}>
@@ -570,10 +572,11 @@ function LabHome({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
   <section id="diag-urgent" className={lab.lhAlerts} data-urgent-strip><header><h2>{w("Alerts & notifications","Alertes")}</h2></header><h3 className="visually-hidden">{t.urgentTitle}</h3>
    {failedReads("laboratory",reads)>0&&<HomeFailed lang={lang} onRetry={retry.refresh}/>}
    {alerts.length===0?notConnected(w("Nothing needs attention now.","Rien à traiter.")):<ul>{alerts.map(a=>{const red=a.id.startsWith("critical"),to=href(a.target);
-    const body=<><span className={red?lab.lhRed:lab.lhBlue}><AlertTriangle aria-hidden="true"/></span><span>{(a.capped?fill(t.atLeast,{n:a.count}):a.count)+" "+(t.urgent as Record<string,string>)[a.id]}</span></>;
+    const body=<><span className={red?lab.lhRed:lab.lhBlue}>{a.id==="recollect"?<IconTestPipe aria-hidden="true"/>:<IconAlertTriangle aria-hidden="true"/>}</span><span>{(a.capped?fill(t.atLeast,{n:a.count}):a.count)+" "+(t.urgent as Record<string,string>)[a.id]}</span></>;
     return <li key={a.id}>{to?<Link href={to} className={lab.lhAlert} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span className={lab.lhAlert}>{body}</span>}</li>;})}</ul>}
   </section>
 
+  </div>
   {opened&&<div className={lab.lhPatient}><PatientTests patient={opened} name={patientName(opened)} t={t} lang={lang} onClose={()=>setOpened("")}/></div>}
  </div>;
 }
