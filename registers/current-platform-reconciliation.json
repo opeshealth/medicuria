@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T00:24:39+00:00",
-  "mainShaInspected": "6c79570087425e1befe86b2af3f899e5f44cbcd9",
+  "generatedAtUtc": "2026-12-12T00:24:59+00:00",
+  "mainShaInspected": "87854efb9e19bfe5c0716cb1b40200dc58a68640",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -233,14 +233,6 @@
       "branch": "claude/main-ci-fixes",
       "base": "main",
       "draft": true
-    },
-    {
-      "number": 616,
-      "title": "fix(deploy): start scripts keep a stack's data; backups encrypted and checked",
-      "head": "9f82aa2c3317e6b2af61eff8d94c26918e4474c2",
-      "branch": "claude/fix-data-loss-guards",
-      "base": "main",
-      "draft": false
     }
   ],
   "modules": [
