@@ -65,7 +65,7 @@ Rows: **1274**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 ## Migrations
 
-393 service migrations; 99 attributed to one of the 20 modules; 294 belong to other modules or shared foundations (not listed here).
+394 service migrations; 99 attributed to one of the 20 modules; 295 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 

@@ -45,7 +45,7 @@ final class NutritionContextDeliveryPgIntegrationTest {
    assertEquals(2L,count("SELECT count(*) FROM m04_nutrition_context_events WHERE patient_id=?",patient),"one event per placement, none for the release of a move");
    release(c,patient,"DISCHARGED");
    assertEquals(3L,count("SELECT count(*) FROM m04_nutrition_context_events WHERE patient_id=?",patient));
-   assertEquals("f",str("SELECT admitted::text FROM m04_nutrition_context_events WHERE patient_id=? ORDER BY context_version DESC LIMIT 1",patient),"discharge sets admitted false");
+   assertEquals("false",str("SELECT admitted::text FROM m04_nutrition_context_events WHERE patient_id=? ORDER BY context_version DESC LIMIT 1",patient),"discharge sets admitted false");
    assertEquals("B2",str("SELECT bed_code FROM m04_nutrition_context_events WHERE patient_id=? ORDER BY context_version DESC LIMIT 1",patient),"the last location stays: M26 requires one");
    assertThrows(SQLException.class,()->exec(c,"UPDATE m04_nutrition_context_events SET admitted=true WHERE patient_id=?",patient),"events are immutable");
   }
