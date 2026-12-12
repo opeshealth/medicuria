@@ -22,7 +22,8 @@ export const TRIAGE_ACTIONS=Object.freeze({
  OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03"],shape:"observation"},
  ASSESSMENT_NARRATIVE:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
  MEASUREMENT_DECLINED:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
- ASSESSMENT_ATTEST:{cap:"triage:sign",screens:["M03-S03"],shape:"none"},
+ // Sign and send (first delivery): signing may name the consultation point in `reference`; the sender must then also hold one of sendTo.
+ ASSESSMENT_ATTEST:{cap:"triage:sign",screens:["M03-S03"],shape:"none",sendTo:["triage:queue","triage:handover"]},
  CLINICIAN_PRIORITY_SET:{cap:"triage:prioritize",screens:["M03-S03"],shape:"text"},
  REASSESSMENT_REQUESTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none",rationale:true},
  REASSESSMENT_STARTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none"},
@@ -74,12 +75,13 @@ export function parseTriageCommand(v){
  if(spec.shape==="reference")allowed.add("reference");
  if(spec.shape==="observation")allowed.add("observation");
  if(spec.rationale)allowed.add("rationale");
+ if(spec.sendTo)allowed.add("reference");
  if(Object.keys(v).some(k=>!allowed.has(k)))return null;
  if(!validUuid(v.commandId)||v.commandId!==v.commandId.toLowerCase())return null;
  if(!Number.isSafeInteger(v.expectedRevision)||v.expectedRevision<1||v.expectedRevision>2147483647)return null;
  const out={commandId:v.commandId,expectedRevision:v.expectedRevision,action:v.action};
  if(spec.shape==="text"){if(!text(v.text,spec.cap==="triage:prioritize"&&v.action.startsWith("CLINICIAN_PRIORITY")?64:2000))return null;out.text=v.text;}
- if(spec.shape==="reference"){if(!validUuid(v.reference)||v.reference!==v.reference.toLowerCase())return null;out.reference=v.reference;}
+ if(spec.shape==="reference"||(spec.sendTo&&v.reference!==undefined)){if(!validUuid(v.reference)||v.reference!==v.reference.toLowerCase())return null;out.reference=v.reference;}
  if(v.action==="FIRST_LOOK"&&!["EMERGENCY","NO_EMERGENCY_SIGNS"].includes(v.text))return null;
  // a first look needs a reason only when it finds an emergency; the server asks for one again when an emergency is withdrawn
  if(spec.rationale&&!(spec.rationale==="emergency"&&v.text!=="EMERGENCY"&&v.rationale===undefined)){if(!text(v.rationale,500))return null;out.rationale=v.rationale;}
@@ -91,6 +93,21 @@ export function parseTriageCommand(v){
  }
  return Object.freeze(out);
 }
+const HELD_REASONS=["AWAITING_TRIAGE","AWAITING_VITALS","AWAITING_PAYMENT"];
+/**
+ * The handoff of a signed assessment exactly as the contract describes it, or null. QUEUED and HELD name the point, HELD says what is
+ * awaited, NONE names nothing. Anything else is left out of the answer: the assessment is signed all the same, and the screen then reads
+ * the queue instead of being told the patient was sent.
+ */
+export function verifiedHandoff(h){
+ if(!h||typeof h!=="object"||Array.isArray(h))return null;
+ const keys=Object.keys(h).sort().join(",");
+ if(h.outcome==="NONE")return keys==="outcome,pointId"&&h.pointId===null?{outcome:"NONE",pointId:null}:null;
+ if(!validUuid(h.pointId))return null;
+ if(h.outcome==="QUEUED")return keys==="outcome,pointId"?{outcome:"QUEUED",pointId:h.pointId}:null;
+ if(h.outcome==="HELD")return keys==="outcome,pointId,waitingReason"&&HELD_REASONS.includes(h.waitingReason)?{outcome:"HELD",pointId:h.pointId,waitingReason:h.waitingReason}:null;
+ return null;
+}
 export async function writeTriageCommand(request,patientId,caseId,options={}){
  if(!validUuid(patientId)||!validUuid(caseId))return reject(400,"invalid_request");
  const bad=originOk(request,options);if(bad)return bad;
@@ -100,14 +117,18 @@ export async function writeTriageCommand(request,patientId,caseId,options={}){
  if(!cmd)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:TRIAGE_ACTIONS[cmd.action].cap,additionalCapabilities:["triage:read"]});
  if(scope.error)return scope.error;
+ // Sending needs triage:queue or triage:handover as well as the right to sign; clinical-core checks the same and answers alike.
+ const sendTo=TRIAGE_ACTIONS[cmd.action].sendTo;
+ if(sendTo&&cmd.reference!==undefined&&!sendTo.some(c=>scope.staff.capabilities.includes(c)))return reject(404,"not_found");
  const r=await safeFetch(scope.origin,"/api/v1/triage/patients/"+encodeURIComponent(patientId)+"/cases/"+encodeURIComponent(caseId)+"/commands",scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:1024,passthroughStatuses:[409,412,422],refusalCodes:ROUTINE_CALL_REFUSALS});
  if(r.status===409)return reject(409,r.code??"state_conflict");
  if(r.status===412)return reject(412,"stale_revision");
  if(r.status===422)return reject(422,"invalid_request");
  if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"triage_command_unavailable");
  const b=r.body;
- if(Object.keys(b).sort().join(",")!=="eventDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||typeof b.replay!=="boolean"||typeof b.eventDigest!=="string"||!/^[0-9a-f]{64}$/.test(b.eventDigest))return reject(503,"invalid_source_record");
- return ok({revision:b.revision,replay:b.replay,eventDigest:b.eventDigest});
+ if(Object.keys(b).filter(k=>k!=="handoff").sort().join(",")!=="eventDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||typeof b.replay!=="boolean"||typeof b.eventDigest!=="string"||!/^[0-9a-f]{64}$/.test(b.eventDigest))return reject(503,"invalid_source_record");
+ const handoff=sendTo?verifiedHandoff(b.handoff):null;
+ return ok({revision:b.revision,replay:b.replay,eventDigest:b.eventDigest,...(handoff?{handoff}:{})});
 }
 const STAGES=new Set(["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"]);
 const nullableText=v=>v===null||(typeof v==="string"&&v.length<=200);

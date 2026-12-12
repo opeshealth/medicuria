@@ -10,6 +10,8 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {PatientSearch} from "../../../components/registry/PatientSearch";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
+import {SignedPatients} from "../../../components/triage/SignedPatients";
+import {triageNextStep} from "../../../lib/triage-handoff.mjs";
 import {Badge,InFrontDisclosure,PatientBanner,StatTile,StateMessage,TileList} from "../../../components/dashboards/kit";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff,takePatientHandoff} from "../../../components/encounters/patient-handoff";
@@ -22,7 +24,7 @@ type Row={patientId:string;caseId:string;stage:string;revision:number;station:st
  paymentCleared?:boolean|null};
 type Ann={caseId:string;waitSeconds:number|null;priority:null|{code:string;labelEn:string|null;labelFr:string|null};overdue:boolean;reassessmentDueAt:string|null};
 const REFRESH_MS=30_000,STALE_MS=90_000;
-const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",notAnnotated:"Unavailable",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case.",unassessed:"Not yet assessed",sWaiting:"Waiting",sEmergency:"Emergency",sOverdue:"Reassessment overdue",sHeld:"Held or paused",sLongest:"Longest wait"},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",notAnnotated:"Indisponible",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier.",unassessed:"Pas encore évalué",sWaiting:"En attente",sEmergency:"Urgence",sOverdue:"Réévaluation en retard",sHeld:"Bloqué ou suspendu",sLongest:"Attente la plus longue"}} as const;
+const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",resume:"Continue assessment",lost:"No answer arrived. The list has been refreshed: check the patient's row, then repeat the step if it is still offered.",notAnnotated:"Unavailable",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case.",unassessed:"Not yet assessed",sWaiting:"Waiting",sEmergency:"Emergency",sOverdue:"Reassessment overdue",sHeld:"Held or paused",sLongest:"Longest wait"},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",resume:"Poursuivre l'évaluation",lost:"Aucune réponse n'est arrivée. La liste a été actualisée : vérifiez la ligne du patient, puis répétez l'étape si elle est encore proposée.",notAnnotated:"Indisponible",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier.",unassessed:"Pas encore évalué",sWaiting:"En attente",sEmergency:"Urgence",sOverdue:"Réévaluation en retard",sHeld:"Bloqué ou suspendu",sLongest:"Attente la plus longue"}} as const;
 /** Routine call rules (decision 1): first look, then payment. An emergency skips both and its debt stays with billing. */
 const routine={
  en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason for the emergency",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",
@@ -68,7 +70,7 @@ export default function TriageQueueWorkspace(){
  useFacilityProfile();
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
- const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null);
+ const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null),[canSend,setCanSend]=useState(false);
  const [arriving,setArriving]=useState<string|null>(null),[arrivalOpen,setArrivalOpen]=useState(false);
  const [note,setNote]=useState(""),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState("");
  const [stationList,setStationList]=useState<{id:string;nameEn:string;nameFr:string;active:boolean}[]>([]),[stationsState,setStationsState]=useState<"loading"|"ready"|"none"|"error">("loading");
@@ -126,11 +128,11 @@ export default function TriageQueueWorkspace(){
    if(controller.signal.aborted)return;
    if(r.status===401||r.status===403||r.status===404){setRows([]);setPhase(r.status===401?"login":"denied");return;}
    if(r.status!==200||!r.headers.get("content-type")?.includes("application/json")){setFailed(true);setPhase(p=>p==="ready"?p:"unavailable");return;}
-   const raw=await r.json() as {items?:unknown;truncated?:unknown};
+   const raw=await r.json() as {items?:unknown;truncated?:unknown;canSendToConsultation?:unknown};
    if(controller.signal.aborted)return;
    const result=Array.isArray(raw.items)?raw.items as Row[]:null;
    if(!result||result.some(row=>!uuid.test(row.caseId)||!uuid.test(row.patientId)||!Number.isInteger(row.revision))){setFailed(true);setPhase(p=>p==="ready"?p:"unavailable");return;}
-   setRows(result);setTruncated(raw.truncated===true);setPhase("ready");setFailed(false);setLastOk(Date.now());
+   setRows(result);setTruncated(raw.truncated===true);setCanSend(raw.canSendToConsultation===true);setPhase("ready");setFailed(false);setLastOk(Date.now());
    if(!deepLinkApplied.current&&typeof window!=="undefined"){
     deepLinkApplied.current=true;
     const params=new URLSearchParams(window.location.search);
@@ -174,7 +176,15 @@ export default function TriageQueueWorkspace(){
   const path="/api/clinical/triage/commands/"+encodeURIComponent(row.patientId)+"/"+encodeURIComponent(row.caseId);
   const plain={screen:"M03-S01",expectedRevision:row.revision,action,...extraBody},intent=requestIntent("POST",path,plain);
   try{
-   const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({...plain,commandId:clientIntents.id(intent)}),...fetchOpts});
+   // A lost reply (no answer, or a gateway answering for the service) is repeated once, unchanged: the service then returns its first answer.
+   const text=JSON.stringify({...plain,commandId:clientIntents.id(intent)});
+   let r:Response|null=null;
+   for(let attempt=0;attempt<2&&!r;attempt++){
+    try{const reply=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:text,...fetchOpts});if(reply.status<500)r=reply;}
+    catch{/* sent again unchanged */}
+   }
+   // Still no answer: the list is read again so the row shows whether the step was recorded. The command id is kept for an unchanged repeat.
+   if(!r){await load(true);announce(x2.lost);return;}
    clientIntents.settle(intent,r.status);
    if(r.status===200){await load(true);announce(action==="ASSESSMENT_BEGIN"?x2.started:c.done);return;}
    if(r.status===412){await load(true);announce(t.changed);return;}
@@ -245,10 +255,14 @@ export default function TriageQueueWorkspace(){
   if(early&&canAssess&&r.firstLook===null){list.push({key:"look",label:c.look,run:()=>void send(r,"FIRST_LOOK",{text:"NO_EMERGENCY_SIGNS"})});list.push({key:"lookE",label:c.lookEmergency,run:()=>ask(r,"lookE")});}
   if(r.stage==="ARRIVED")list.push({key:"enq",label:c.enqueue,run:()=>ask(r,"enq")});
   if(early&&!r.emergency)list.push({key:"pay",label:c.check,run:()=>void send(r,"PAYMENT_CHECK")});
-  if(r.stage==="ARRIVED"&&r.firstLook===null&&canAssess){const i=list.findIndex(a=>a.key==="look");if(i>0)list.unshift(...list.splice(i,1));}
+  // One next step per row, filled and first: the first look, the queue, the call, the start of the assessment, then its continuation.
+  const next=triageNextStep(r,canAssess);
+  const main=next==="firstLook"?"look":next==="enqueue"?"enq":next==="call"?"call":next==="start"?"start":"";
+  const i=list.findIndex(a=>a.key===main);if(i>0)list.unshift(...list.splice(i,1));
   return <div className={q.actions} role="group" aria-label={t.actions}>
-   {list.map(a=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} className="button-secondary" onClick={a.run}><Icon aria-hidden="true"/>{a.label}</button>;})}
-   <Link className="button-quiet" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>
+   {next==="continue"&&<Link className="button-primary" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{x2.resume}</Link>}
+   {list.map(a=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} className={a.key===main?"button-primary":"button-secondary"} onClick={a.run}><Icon aria-hidden="true"/>{a.label}</button>;})}
+   {next!=="continue"&&<Link className="button-quiet" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>}
    <Link className="button-quiet" href={`${screenPath("M03-S04")}?${caseQs(r)}`} onClick={handoff(r.patientId)}><RotateCcw aria-hidden="true"/>{t.toReassess}</Link>
    <Link className="button-quiet" href={`${screenPath("M03-S05")}?${caseQs(r)}`} onClick={handoff(r.patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
    {/* Chart and bed board were reachable only after a mouse click on the row; each row now carries them as links. */}
@@ -326,6 +340,7 @@ export default function TriageQueueWorkspace(){
     <div className={"list-rows-wrap "+q.rows}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{x2.wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th><th scope="col">{t.actions}</th></tr></thead>
      <tbody>{visible.map(r=><tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-time="" data-label={t.arrived}><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></td><td data-label={t.firstLook}>{look(r)}</td><td data-label={c.column}>{payment(r)}</td><td data-label={t.acuity}>{priorityOf(r)??x2.notAnnotated}</td><td data-label={x2.wait}>{wait(ann[r.caseId])}</td><td data-label={t.reassess}>{due(ann[r.caseId])}</td><td data-label={t.stage}>{stateLabel(r.stage,locale)}</td><td data-label={t.station}>{stationName(r.station)}</td><td data-label={t.assigned}>{r.assignee?t.yes:t.noneAssigned}</td><td data-label={t.actions}>{rowActions(r)}</td></tr>)}</tbody></table></div>
    </>}
+   <SignedPatients lang={locale==="fr"?"fr":"en"} canSend={canSend}/>
   </>}
   <dialog ref={dialogRef} aria-labelledby="triage-row-dialog" onClose={()=>setPending(null)}>
    {pending&&<form method="dialog" className="form-stack" onSubmit={e=>{e.preventDefault();confirmPending();}}>

@@ -5,6 +5,8 @@ import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const priority=read("apps/web/components/triage/TriagePriorityPanel.tsx");
 const assign=read("apps/web/components/triage/ConsultationAssignStep.tsx");
+// The signed assessments of the move form and of the triage queue come from one reader.
+const signedCases=read("apps/web/components/triage/signed-cases.ts");
 const queue=read("apps/web/components/triage/ConsultationQueue.tsx");
 const workspace=read("apps/web/components/triage/TriageAssessmentWorkspace.tsx");
 const bff=read("apps/web/lib/clinical-cell.mjs");
@@ -13,8 +15,9 @@ const handler=read("services/clinical-core/src/main/java/org/medicuria/triage/Tr
 test("signed cases are listed from views without a time window, and both steps are mounted",()=>{
  assert.match(priority,/view=AWAITING_PRIORITY/);
  assert.doesNotMatch(priority,/ARRIVALS_SINCE&after/);
- assert.match(assign,/view=AWAITING_ASSIGNMENT/);
- assert.match(assign,/view=AWAITING_PRIORITY/);
+ assert.match(signedCases,/view=AWAITING_ASSIGNMENT/);
+ assert.match(signedCases,/view=AWAITING_PRIORITY/);
+ assert.match(assign,/loadSignedCases\(\)/);
  assert.match(workspace,/<SecondClinicianStep /);
  assert.match(workspace,/<ConsultationAssignStep /);
 });

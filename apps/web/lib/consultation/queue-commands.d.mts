@@ -1,0 +1,13 @@
+export type QueueAction="CALL"|"NO_ANSWER"|"START"|"COMPLETE"|"REMOVE";
+export type QueueCommand={entryId:string;body:{action:QueueAction;expectedRevision:number;commandId:string;reason?:string}};
+export type QueueReceipt={entryId:string;state:string;revision:number;encounterId:string|null;replay:boolean};
+export type QueueOutcome={kind:"done";receipt:QueueReceipt}|{kind:"stale"}|{kind:"refused";status:number;code:string|null}|{kind:"unreachable"};
+export type QueueReply={status:number;json():Promise<unknown>};
+export function queueCommand(entry:{entryId:string;revision:number},action:QueueAction,commandId:string,reason?:string):QueueCommand;
+export function sameCommand(command:QueueCommand|null|undefined,entry:{entryId:string;revision:number},action:QueueAction,reason?:string):boolean;
+export function sendQueueCommand(command:QueueCommand,post:(body:QueueCommand["body"])=>Promise<QueueReply>,options?:{attempts?:number}):Promise<QueueOutcome>;
+export type RowAction="call"|"start"|"resume"|"with-other"|null;
+export function rowAction(entry:{state:string;startedBy?:string|null},me:string|null|undefined):RowAction;
+export type OwnConsultation={entryId:string;patientId:string;encounterId:string;hasTriage:boolean;startedAt:string|null;pointNameEn:string;pointNameFr:string};
+export function ownConsultations(body:unknown):OwnConsultation[]|null;
+export function ticketForVisit(own:readonly OwnConsultation[]|null|undefined,patient:string,encounter:string):OwnConsultation|null;

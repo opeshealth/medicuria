@@ -25,3 +25,16 @@ test("queue navigation preserves the ticket's exact visit or explicit missing vi
  boundary("synthetic-session-b");
  assert.equal(api.takeClinicalWorkspaceEntry(101),null);
 });
+
+test("a queue hand-off may name the ticket of a consultation in progress, so the chart can finish it",()=>{
+ const {api}=fixture();
+ assert.equal(api.handoffQueueWorkspace({patient:P,encounter:E,ticketId:E.toUpperCase()},"synthetic-session-a",100),true);
+ assert.deepEqual(JSON.parse(JSON.stringify(api.takeClinicalWorkspaceEntry(101))),{patient:P,encounter:E,ticketId:E});
+ assert.equal(api.handoffQueueWorkspace({patient:P,encounter:"",ticketId:E,triageEntryId:E},"synthetic-session-a",100),true);
+ assert.deepEqual(JSON.parse(JSON.stringify(api.takeClinicalWorkspaceEntry(101))),{patient:P,encounter:"",triageEntryId:E,ticketId:E});
+ // Only the queue names a ticket, and only a UUID is carried.
+ api.handoffClinicalWorkspace({patient:P,encounter:E,ticketId:E},"synthetic-session-a",100);
+ assert.deepEqual(JSON.parse(JSON.stringify(api.takeClinicalWorkspaceEntry(101))),{patient:P,encounter:E});
+ api.handoffQueueWorkspace({patient:P,encounter:E,ticketId:"not-a-uuid"},"synthetic-session-a",100);
+ assert.deepEqual(JSON.parse(JSON.stringify(api.takeClinicalWorkspaceEntry(101))),{patient:P,encounter:E});
+});

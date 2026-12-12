@@ -2,7 +2,12 @@
    columns; each action shows its word. Below 768px every row is a labelled card. Flat; tokens only. */
 .table td{vertical-align:middle;overflow-wrap:normal}
 @media(min-width:768px){.table :is(td,th){padding-inline:var(--space-2)}.table td[data-primary]{min-inline-size:9rem}.table td[data-primary] .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-inline-size:16rem}.table .rowActions{gap:var(--space-1)}.table .rowActions>a,.table .rowActions>button:not(.iconBtn){padding-inline:var(--space-2)}}
-@media(min-width:768px){.table .rowActions{flex-wrap:nowrap}.table td[data-action]{inline-size:auto}}
+/* The actions stay on one line where the row has room for the full words ("Start consultation"); on a tablet they wrap inside the cell,
+   so the list never scrolls sideways. */
+@media(min-width:768px){.table td[data-action]{inline-size:auto}}
+@media(min-width:1200px){.table .rowActions{flex-wrap:nowrap}}
+/* Phone: the actions take the full width of the card under their label; the main action is first and spans the line. */
+@media(max-width:767px){table.table tbody td[data-action]{grid-template-columns:minmax(0,1fr)}.table .rowActions>a,.table .rowActions>button:not(.iconBtn){flex:1 1 auto;justify-content:center;white-space:normal;text-align:center}.table .rowActions>:is(a,button):first-child{flex-basis:100%}.table .rowActions>.iconBtn{width:var(--control-height-touch);height:var(--control-height-touch)}}
 table.table tr.emergencyRow td{background:var(--danger-bg);border-color:var(--danger-border)}
 .sub{display:block;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400}
 .wait{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:600;white-space:nowrap}
@@ -32,4 +37,9 @@ table.table tr.emergencyRow td{background:var(--danger-bg);border-color:var(--da
 .rowActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .rowActions>a,.rowActions>button:not(.iconBtn){padding:0 var(--space-3);min-height:var(--control-height);white-space:nowrap}
 .rowActions a{text-decoration:none}
+/* A colleague's consultation in progress: words and an icon, not a control. */
+.state{display:inline-flex;align-items:center;gap:var(--space-2);min-width:0;white-space:normal;min-height:var(--control-height);color:var(--text);font-size:var(--type-label);font-weight:600}
+.state svg{width:var(--icon-md);height:var(--icon-md);flex:none;color:var(--muted)}
+/* The lost-reply message with its "Try again". */
+.lost{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);min-width:0}
 @media(forced-colors:active){.iconBtn{border-color:ButtonText}}

@@ -4,12 +4,14 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {ArrowLeft,CheckCheck,FileText,RefreshCw} from "lucide-react";
 import {roleHomes,screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {finishConfirmed,ticketToFinish} from "../../lib/consultation/consultation-progress.mjs";
+import {ticketToFinish} from "../../lib/consultation/consultation-progress.mjs";
+import {postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
+import {queueCommand,sendQueueCommand,ticketForVisit,type OwnConsultation,type QueueCommand} from "../../lib/consultation/queue-commands.mjs";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {csrfHeader,uuid} from "../../lib/clinical-bff";
+import {newIntentKey,uuid} from "../../lib/clinical-bff";
 import {takeContext as takeTaskContext} from "../../lib/clinical-notes-and-diagnoses/task-context";
 import {takeClinicalWorkspaceEntry} from "../../lib/clinical-notes-and-diagnoses/clinical-workspace-entry";
 import {Badge,ConfirmDialog,StateMessage} from "../dashboards/kit";
@@ -22,6 +24,7 @@ import {PatientTaskLink} from "./PatientTaskLink";
 import {EncounterStatePanel} from "./EncounterCommands";
 import {QueueTriageRecord} from "../triage/QueueTriageRecord";
 import {PatientContextBar,takeHandedPatient,type PatientVisit} from "./PatientContext";
+import {OwnConsultations,useOwnConsultations} from "./OwnConsultations";
 import workspace from "./encounter-workspace.module.css";
 
 /**
@@ -30,24 +33,25 @@ import workspace from "./encounter-workspace.module.css";
  * Every step of the consultation starts from here and carries the patient and the visit with it.
  */
 type Phase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
-type Finish="idle"|"busy"|"gone"|"not-started"|"refused";
+type Finish="idle"|"busy"|"gone"|"not-started"|"refused"|"no-reply";
 const READ_TIMEOUT_MS=20000;
 /** The consultation queue lives on the doctor's home; the chart returns there when the consultation is finished. */
 const QUEUE_HOME=roleHomes.M05;
-const QUEUE_API="/api/clinical/triage/consultation/queue";
 const finishText={
  en:{back:"Back to the consultation queue",finish:"Finish consultation",finishTitle:"Finish this consultation?",
   finishMessage:"The patient leaves your consultation queue. Notes, diagnoses and orders already saved stay on the chart; anything not saved is lost.",
   finishConfirm:"Finish and return to the queue",finishing:"Finishing the consultation.",
   finishGone:"This patient is no longer in your consultation queue: the consultation was already finished or the patient was removed.",
   finishNotStarted:"The consultation has not been started from the queue, so it cannot be finished here. Start it from the queue first.",
-  finishRefused:"The consultation could not be confirmed as finished. Check the queue before trying again."},
+  finishRefused:"The consultation could not be confirmed as finished. Check the queue before trying again.",
+  finishNoReply:"The server did not answer, so it is not known whether the consultation was finished. Try again: it will not be recorded twice."},
  fr:{back:"Retour à la file de consultation",finish:"Terminer la consultation",finishTitle:"Terminer cette consultation ?",
   finishMessage:"Le patient quitte votre file de consultation. Les notes, diagnostics et prescriptions déjà enregistrés restent au dossier ; ce qui n’est pas enregistré est perdu.",
   finishConfirm:"Terminer et revenir à la file",finishing:"Clôture de la consultation.",
   finishGone:"Ce patient n’est plus dans votre file de consultation : la consultation était déjà terminée ou le patient a été retiré.",
   finishNotStarted:"La consultation n’a pas été commencée depuis la file ; elle ne peut pas être terminée ici. Commencez-la d’abord depuis la file.",
-  finishRefused:"La fin de la consultation n’a pas pu être confirmée. Vérifiez la file avant de réessayer."}
+  finishRefused:"La fin de la consultation n’a pas pu être confirmée. Vérifiez la file avant de réessayer.",
+  finishNoReply:"Le serveur n’a pas répondu : on ne sait pas si la consultation a été terminée. Réessayez : elle ne sera pas enregistrée deux fois."}
 } as const;
 const text={
  en:{intro:"History, vitals, notes, diagnoses, orders and follow-up for one visit.",loading:"Opening the visit.",login:"Your session has ended. Sign in again to continue.",
@@ -65,14 +69,36 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const [noVisits,setNoVisits]=useState(false),[visitListKey,setVisitListKey]=useState(0);
  const opened=useRef("");
  const [unlinkedTicket,setUnlinkedTicket]=useState(""),[triage,setTriage]=useState<{patient:string;entry:string}|null>(null);
+ // The queue ticket of the consultation in progress: handed over by the queue, or found again on the server (see below).
+ const [ticket,setTicket]=useState<{patient:string;entry:string}|null>(null);
+ // The hand-over from the queue lives in memory for the next screen only. After a reload, or when the screen is opened from the menu,
+ // the consultation workspace asks the server for the clinician's own consultations in progress and restores itself from the answer.
+ const own=useOwnConsultations(screen==="M05-S01");
+ const restoreAtLoad=useRef(true);
  useEffect(()=>{
   // Every one-use hand-over is consumed here, so an older one can never reach a later screen.
   const entry=takeClinicalWorkspaceEntry(),task=takeTaskContext(),handed=takeHandedPatient(),chosen=entry??task??handed;
   if(entry&&!entry.encounter)setUnlinkedTicket(entry.patient);
   if(entry?.triageEntryId)setTriage({patient:entry.patient,entry:entry.triageEntryId});
-  if(chosen)setVisit({patient:chosen.patient,encounter:chosen.encounter});
+  if(entry?.ticketId)setTicket({patient:entry.patient,entry:entry.ticketId});
+  if(chosen){restoreAtLoad.current=false;setVisit({patient:chosen.patient,encounter:chosen.encounter});}
   setSeeded(true);
  },[]);
+ const openOwn=useCallback((e:OwnConsultation)=>{
+  restoreAtLoad.current=false;
+  // A ticket without a visit (the service could not open one) asks for the visit explicitly, as a queue ticket always did.
+  setUnlinkedTicket(e.encounterId?"":e.patientId);
+  setTriage(e.hasTriage?{patient:e.patientId,entry:e.entryId}:null);
+  setTicket({patient:e.patientId,entry:e.entryId});
+  setNoVisits(false);
+  setVisit({patient:e.patientId,encounter:e.encounterId});
+ },[]);
+ useEffect(()=>{
+  // Opened with no patient in hand: exactly one consultation in progress opens directly; several are listed; none leaves the patient picker.
+  if(!seeded||own.phase!=="ready"||!restoreAtLoad.current)return;
+  restoreAtLoad.current=false;
+  if(own.own?.length===1)openOwn(own.own[0]);
+ },[seeded,own.phase,own.own,openOwn]);
  useEffect(()=>{
   if(!uuid.test(visit.patient)||!uuid.test(visit.encounter)){setPhase("idle");setStage("");return;}
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),READ_TIMEOUT_MS);
@@ -105,25 +131,37 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const who=usePatientIdentities(visit.patient?[visit.patient]:[]);
  const patientName=patientLabel(who[visit.patient],lang);
  const [confirmFinish,setConfirmFinish]=useState(false),[finish,setFinish]=useState<Finish>("idle");
- const fromQueue=screen==="M05-S01"&&triage!==null&&triage.patient===visit.patient;
+ // "Finish consultation" is offered whenever the open visit belongs to a ticket in consultation that this clinician started:
+ // the ticket the queue handed over, or (after a reload, or when the visit was opened from a list) the one the server returned.
+ const ticketId=screen!=="M05-S01"?null:ticket&&ticket.patient===visit.patient?ticket.entry:ticketForVisit(own.own,visit.patient,visit.encounter)?.entryId??null;
+ const fromQueue=ticketId!==null;
+ /** The COMPLETE whose reply was lost, kept exactly as sent: trying again repeats it with the same command id and is not recorded twice. */
+ const keptFinish=useRef<QueueCommand|null>(null);
  useEffect(()=>{setFinish("idle");setConfirmFinish(false);},[visit.patient,visit.encounter]);
+ const forgetOwn=own.forget;
  const finishConsultation=useCallback(async()=>{
-  if(!triage||finish==="busy")return;
+  if(!ticketId||finish==="busy")return;
   setFinish("busy");
-  const accept={Accept:"application/json"};
   try{
-   const r=await fetch(QUEUE_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:accept});
-   const ticket=ticketToFinish(r.status===200?await r.json():null,triage.entry);
-   if(ticket.kind!=="ready"){setConfirmFinish(false);setFinish(ticket.kind==="gone"?"gone":ticket.kind==="not-started"?"not-started":"refused");return;}
-   const p=await fetch(QUEUE_API+"/"+ticket.entryId,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{...accept,"Content-Type":"application/json",...csrfHeader()},
-    body:JSON.stringify({action:"COMPLETE",expectedRevision:ticket.revision})});
-   const receipt=p.status===200?await p.json():null;
+   let command=keptFinish.current?.entryId===ticketId?keptFinish.current:null;
+   if(!command){
+    const r=await fetch(QUEUE_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    const ticket=ticketToFinish(r.status===200?await r.json():null,ticketId);
+    if(ticket.kind!=="ready"){setConfirmFinish(false);setFinish(ticket.kind==="gone"?"gone":ticket.kind==="not-started"?"not-started":"refused");return;}
+    command=queueCommand(ticket,"COMPLETE",newIntentKey());
+   }
+   keptFinish.current=command;
+   const sent=command;
+   // Only a receipt for this ticket at the next revision counts (same rule as the queue); a lost reply is repeated once, unchanged.
+   const outcome=await sendQueueCommand(sent,body=>postQueueAction(sent.entryId,body));
    setConfirmFinish(false);
-   if(!finishConfirmed(ticket,receipt)){setFinish("refused");return;}
-   setFinish("idle");setTriage(null);
+   if(outcome.kind==="unreachable"){setFinish("no-reply");return;}
+   keptFinish.current=null;
+   if(outcome.kind!=="done"){setFinish("refused");return;}
+   setFinish("idle");setTriage(null);setTicket(null);forgetOwn(ticketId);
    router.push(QUEUE_HOME);
   }catch{setConfirmFinish(false);setFinish("refused");}
- },[triage,finish,router]);
+ },[ticketId,finish,router,forgetOwn]);
  return <section className={baseStyles.root+" "+workspace.root+" "+workspace.stack} lang={lang} data-real-screen-id={screen}>
   <header className={workspace.stack}><h1>{screenLabel(screen,lang)}</h1><p className="form-note">{t.intro}</p>
    {screen==="M05-S01"&&<div className={workspace.context}>
@@ -135,11 +173,13 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     {finish==="gone"&&<StateMessage kind="unavailable" message={f.finishGone}/>}
     {finish==="not-started"&&<StateMessage kind="unavailable" message={f.finishNotStarted}/>}
     {finish==="refused"&&<StateMessage kind="error" message={f.finishRefused}/>}
+    {finish==="no-reply"&&<StateMessage kind="error" message={f.finishNoReply} onRetry={()=>void finishConsultation()} lang={lang}/>}
    </div>
   </header>
   <ConfirmDialog open={confirmFinish} lang={lang} title={f.finishTitle} message={f.finishMessage} patientName={patientName} confirmLabel={f.finishConfirm} busy={finish==="busy"}
    onConfirm={()=>void finishConsultation()} onCancel={()=>setConfirmFinish(false)}/>
-  {seeded&&<PatientContextBar idPrefix="cw" lang={lang} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{if(visit.patient!==next.patient){setTriage(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
+  {seeded&&screen==="M05-S01"&&!uuid.test(visit.patient)&&<OwnConsultations phase={own.phase} own={own.own} lang={lang} onResume={openOwn} onRetry={own.retry}/>}
+  {seeded&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&<PatientContextBar idPrefix="cw" lang={lang} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}
   <div data-visit-status={phase}>

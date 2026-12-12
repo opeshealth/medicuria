@@ -6,6 +6,9 @@ on:
       - 'tests/nav_m03_triage_browser.cjs'
       - 'tests/m03_emergency_arrival_recovery.browser.mjs'
       - 'tests/m03_consultation_missed_call.browser.mjs'
+      - 'tests/m03_sign_and_send.browser.mjs'
+      - 'tests/m03_sign_and_send_harness.mjs'
+      - 'apps/web/lib/triage-handoff.mjs'
       - '.github/workflows/nav-m03-triage-browser.yml'
       - 'apps/web/app/workforce/clinical/Triage*.tsx'
       - 'apps/web/components/triage/**'
@@ -70,3 +73,23 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node tests/m03_consultation_missed_call.browser.mjs
+  sign-and-send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install the web harness dependencies at the repository lockfile versions
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/sign-and-send-browser"
+          mkdir -p "$dir"
+          mapfile -t packages < <(node -e 'const lock=require("./package-lock.json").packages; for(const name of ["next","react","react-dom","lucide-react","typescript"]) console.log(name+"@"+lock["node_modules/"+name].version)')
+          npm install --prefix "$dir" --no-save --package-lock=false --no-audit --no-fund "${packages[@]}" playwright-core@1.48.2
+          ln -s "$dir/node_modules" node_modules
+      - name: Sign and send to the doctor, lost reply and triage queue next step in English and French
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tests/m03_sign_and_send.browser.mjs

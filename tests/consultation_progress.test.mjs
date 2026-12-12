@@ -49,6 +49,8 @@ test("the consultation workspace returns to the queue, and finishing asks first 
  assert.match(ov,/roleHomes\.M05/);
  assert.match(ov,/<ConfirmDialog[^>]*patientName=/);
  assert.match(ov,/ticketToFinish\(/);
- assert.match(ov,/finishConfirmed\(/);
- assert.match(ov,/action:"COMPLETE"/);
+ // First delivery: the finish is one repeatable command (a command id kept for the retry); sendQueueCommand applies the receipt rule.
+ assert.match(ov,/queueCommand\(ticket,"COMPLETE",newIntentKey\(\)\)/);
+ assert.match(ov,/sendQueueCommand\(/);
+ assert.doesNotMatch(ov,/expectedRevision:/,"the chart never builds a queue action by hand");
 });
