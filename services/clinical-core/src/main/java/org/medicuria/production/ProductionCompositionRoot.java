@@ -269,9 +269,16 @@ public final class ProductionCompositionRoot {
   var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
     .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at))
     .onTriageSigned((a,c,at)->eligibility.releaseAfterTriageSigned(a,c))
+    // First delivery: a signature that names a consultation point sends the patient there, and the answer says where the patient is.
+    .sendingSignedTo(eligibility::intend)
     // V490: a committed triage call, call again or no answer is recorded with the number and the door, and a call tells the patient.
-    .announcedBy((a,command,triageCase,patient,outcome,at)->new org.medicuria.triage.QueueCalls(()->scoped.open(a)).triage(a,command,triageCase,patient,outcome,at)),clock);
-  var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence,triageGate,acuity,clock).reading(triagePort);
+    .announcedBy((a,command,triageCase,patient,outcome,at)->new org.medicuria.triage.QueueCalls(()->scoped.open(a)).triage(a,command,triageCase,patient,outcome,at)),clock)
+    .reportingHandoff((a,patient,caseId)->{var h=eligibility.handoffAfterSign(a,patient,caseId);return new TriageCommandHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason());});
+  // First delivery: starting a consultation opens the visit it is written in (the ticket's, the patient's open one, or a new one).
+  var consultationVisits=new ConsultationVisitOpener(new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),longitudinal,evidence,patientGate,a->()->scoped.open(a),
+    ConsultationVisitOpener.reuseWindow(env.get("MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS")));
+  var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence,triageGate,acuity,clock).reading(triagePort)
+    .opening((a,ticket,at)->consultationVisits.open(a,ticket.entryId(),ticket.patient(),ticket.encounterId(),at));
   // Calling patients (V490): the waiting-room display, the patient's live call, the call history and each point's door.
   var queueCalls=new org.medicuria.triage.QueueCallHttpHandler(bearer,a->new org.medicuria.triage.QueueCalls(()->scoped.open(a)),evidence,clock);
   // Patient arrivals and the day's queue numbers (V484): QR self-registration, gate and triage registration, all into the same gated queue.

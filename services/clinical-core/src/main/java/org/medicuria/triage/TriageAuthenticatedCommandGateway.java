@@ -128,6 +128,16 @@ public final class TriageAuthenticatedCommandGateway {
    case "HANDOVER_DESTINATION" -> c->handover.recordDestination(actor,proof,c,command,input.text());
    default -> throw new IllegalArgumentException("unsupported triage operation");
   };
+  // First delivery, sign and send: the consultation point given with the signature is recorded as a durable request before the signature,
+  // so a failure after the signature commits cannot lose the handoff (the outbox relay still finds the request). Sending needs the same
+  // permission as sending by hand. The routine payment rule and the emergency bypass decide when the patient appears, as before.
+  if(input.action().equals("ASSESSMENT_ATTEST")&&input.reference()!=null){
+   var to=destination;
+   if(to==null)throw new IllegalArgumentException("triage command argument shape invalid");
+   TriageAuthorization.require(actor,proof,scope.tenant(),scope.facility(),scope.patient(),cap,command.trustedNow());
+   if(!actor.capabilities().contains("triage:queue")&&!actor.capabilities().contains("triage:handover"))throw new SecurityException("clinical resource unavailable");
+   to.intend(actor,scope.patient(),scope.caseId(),input.reference());
+  }
   // Owner flow 2026-12-09, step 4: signing the triage assessment releases the patient to the doctor's queue they were held for, at once.
   if(input.action().equals("ASSESSMENT_ATTEST")&&signedFollower!=null){
    var signed=new TriageCase[1];
@@ -156,7 +166,16 @@ public final class TriageAuthenticatedCommandGateway {
  @FunctionalInterface public interface SignedFollower { void signed(TrustedAccessContext actor,TriageCase after,java.time.Instant now); }
  private volatile SignedFollower signedFollower;
  public TriageAuthenticatedCommandGateway onTriageSigned(SignedFollower follower){this.signedFollower=follower;return this;}
+ /** Records, before the signature, the consultation point a signed triage is sent to (ConsultationEligibility.intend). An unknown or inactive point throws IllegalArgumentException. */
+ @FunctionalInterface public interface SignDestination { void intend(TrustedAccessContext actor,UUID patient,UUID caseId,UUID pointId); }
+ private volatile SignDestination destination;
+ public TriageAuthenticatedCommandGateway sendingSignedTo(SignDestination signDestination){this.destination=signDestination;return this;}
  private static void validateInput(Input input){
+  // ASSESSMENT_ATTEST may carry the consultation point the patient is sent to; without one it signs only, as before.
+  if(input.action().equals("ASSESSMENT_ATTEST")){
+   if(input.observation()!=null||input.text()!=null)throw new IllegalArgumentException("triage command argument shape invalid");
+   return;
+  }
   boolean needsRef=switch(input.action()){
    case "QUEUE_ENQUEUE","QUEUE_MOVE_STATION","CLINICIAN_ASSIGNMENT","CLINICIAN_REASSIGNMENT" -> true;
    default -> false;

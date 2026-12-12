@@ -8,3 +8,4 @@ TriageAcuityPolicyPgIntegrationTest
 EmergencyIntakePgIntegrationTest
 EmergencyIntakeHttpPgIntegrationTest
 ConsultationQueueOrderingPgIntegrationTest
+ConsultationOneTicketPgIntegrationTest

@@ -93,12 +93,30 @@ public final class TriageCommandHttpHandler implements HttpHandler {
    var scope=new TriagePersistencePort.Scope(actor.get().tenantId(),actor.get().facilityId(),r.patient(),r.caseId());
    var command=new TriageCommand(commandId,actor.get().actorId(),clock.instant(),rev,body.containsKey("rationale")?requireText(body.get("rationale")):null);
    var result=gateway.execute(actor.get(),proof.get(),scope,command,input);
-   ClinicalResponse.send(x,200,"{\"revision\":"+result.revision()+",\"eventDigest\":\""+result.auditDigest()+"\",\"replay\":"+result.replay()+"}",requestId);
+   ClinicalResponse.send(x,200,"{\"revision\":"+result.revision()+",\"eventDigest\":\""+result.auditDigest()+"\",\"replay\":"+result.replay()
+     +(input.action().equals("ASSESSMENT_ATTEST")?handoff(actor.get(),r.patient(),r.caseId()):"")+"}",requestId);
   }catch(IllegalArgumentException ex){reply(x,422,"invalid_request",requestId);}
    catch(SecurityException ex){reply(x,404,"not_found",requestId);}
    catch(TriageRoutineCallRefused ex){reply(x,409,ex.code(),requestId);}
    catch(TriageCommandConflict ex){reply(x,ex.staleRevision()?412:409,ex.staleRevision()?"stale_revision":"state_conflict",requestId);}
    catch(RuntimeException ex){reply(x,503,"service_unavailable",requestId);}
+ }
+ /** What became of the patient once the assessment is signed: QUEUED at a consultation point, HELD with the reason, or NONE (ConsultationEligibility.handoffAfterSign). */
+ public record Handoff(String outcome,UUID pointId,String waitingReason){}
+ @FunctionalInterface public interface HandoffSource { Handoff after(TrustedAccessContext actor,UUID patient,UUID caseId); }
+ private volatile HandoffSource handoffs;
+ /** Without it a signed assessment answers as before the first delivery, with no handoff member. */
+ public TriageCommandHttpHandler reportingHandoff(HandoffSource source){this.handoffs=source;return this;}
+ /** The signature is already committed: a queue that cannot be read leaves the member out, and the screen reads the queue instead. */
+ private String handoff(TrustedAccessContext actor,UUID patient,UUID caseId){
+  var source=handoffs;
+  if(source==null)return "";
+  try{
+   Handoff h=source.after(actor,patient,caseId);
+   if(h==null||!Set.of("QUEUED","HELD","NONE").contains(h.outcome()))return "";
+   return ",\"handoff\":{\"outcome\":\""+h.outcome()+"\",\"pointId\":"+(h.pointId()==null?"null":"\""+h.pointId()+"\"")
+     +("HELD".equals(h.outcome())&&h.waitingReason()!=null&&h.waitingReason().matches("[A-Z_]{2,40}")?",\"waitingReason\":\""+h.waitingReason()+"\"":"")+"}";
+  }catch(RuntimeException e){System.err.println("triage handoff not reported: "+e.getClass().getSimpleName());return "";}
  }
  private static void reply(HttpExchange x,int status,String code,UUID requestId)throws IOException{
   ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),requestId);

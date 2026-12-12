@@ -186,8 +186,15 @@ public final class SyntheticTestCompositionRoot {
   var triageCommands=new org.medicuria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.medicuria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity,clearance)
     .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at))
     .onTriageSigned((a,c,at)->eligibility.releaseAfterTriageSigned(a,c))
-    .announcedBy((a,command,triageCase,patient,outcome,at)->new org.medicuria.triage.QueueCalls(()->scoped.forActor(a).open()).triage(a,command,triageCase,patient,outcome,at)),clock);
-  var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence::resolve,triageGate,acuity,clock).reading(triagePort);
+    // First delivery: a signature that names a consultation point sends the patient there, and the answer says where the patient is.
+    .sendingSignedTo(eligibility::intend)
+    .announcedBy((a,command,triageCase,patient,outcome,at)->new org.medicuria.triage.QueueCalls(()->scoped.forActor(a).open()).triage(a,command,triageCase,patient,outcome,at)),clock)
+    .reportingHandoff((a,patient,caseId)->{var h=eligibility.handoffAfterSign(a,patient,caseId);return new org.medicuria.triage.TriageCommandHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason());});
+  // First delivery: starting a consultation opens the visit it is written in (the ticket's, the patient's open one, or a new one).
+  var consultationVisits=new ConsultationVisitOpener(new LongitudinalJdbcProvisioning(ds,keys),new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(ds,keys),signing),
+    evidence::resolve,patients,a->()->scoped.forActor(a).open(),ConsultationVisitOpener.reuseWindow(optionalSetting(env,"MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS")));
+  var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence::resolve,triageGate,acuity,clock).reading(triagePort)
+    .opening((a,ticket,at)->consultationVisits.open(a,ticket.entryId(),ticket.patient(),ticket.encounterId(),at));
   var queueCalls=new org.medicuria.triage.QueueCallHttpHandler(bearer,a->new org.medicuria.triage.QueueCalls(()->scoped.forActor(a).open()),evidence::resolve,clock);
   var arrivalWarnings=new ArrayList<String>();
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.forActor(a).open(),eligibility::store,evidence::resolve,triageGate,
