@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T13:00:42+00:00",
-  "mainShaInspected": "1a4bd2970ee6ef922484218390269a5e129d2b78",
+  "generatedAtUtc": "2026-12-12T13:01:11+00:00",
+  "mainShaInspected": "decadcc0f3661bc4cfb2c41ab29132079bfc8da5",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -226,14 +226,6 @@
     }
   },
   "openPullRequests": [
-    {
-      "number": 624,
-      "title": "feat(clinical-core): Spring Boot is the only web server; JDK HTTP server start-up removed",
-      "head": "55b4f8c031c973fc89c9b21b615ac2bff166193e",
-      "branch": "claude/clinical-core-spring-only",
-      "base": "main",
-      "draft": false
-    },
     {
       "number": 625,
       "title": "fix(triage): assessment form cards full width at 1024px+, acuity policy card matches the others",
