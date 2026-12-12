@@ -525,6 +525,11 @@ function LabHome({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
 
  return <div className={lab.lhHome} lang={lang} data-diagnostics-home="laboratory">
   <h1 className="visually-hidden">{l.title}</h1>
+  {v.critical.length>0&&<section id="diag-lab-critical" className={lab.lhCritical}><h2><AlertTriangle aria-hidden="true"/>{l.critical}</h2><ul>
+   {v.critical.map(r=><li key={String(r.notificationId)}><strong>{plainCode(r.interpretation,lang)}</strong><span>{w("due","échéance")} {when(lang,r.dueAt)}{r.overdue?" · "+l.overdue:""}</span>
+    <RowChip screen={g.critical} onNavigate={()=>handoffCriticalNotification(String(r.notificationId??""))} variant="urgent">{w("Acknowledge","Acquitter")}</RowChip></li>)}
+  </ul></section>}
+  <div className={lab.lhCanvas}>
   <section className={lab.lhWelcome}><span>{w("Welcome back,","Bienvenue,")}</span><strong>{l.title}</strong><small>{facility.name??""}</small>
    <small suppressHydrationWarning><CalendarDays aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</small></section>
   {kpis.map((k,i)=>{const I=k.icon;return <section key={i} className={lab.lhKpi}>
@@ -535,10 +540,6 @@ function LabHome({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
     :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not built yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>)}
   </div></section>
 
-  {v.critical.length>0&&<section id="diag-lab-critical" className={lab.lhCritical}><h2><AlertTriangle aria-hidden="true"/>{l.critical}</h2><ul>
-   {v.critical.map(r=><li key={String(r.notificationId)}><strong>{plainCode(r.interpretation,lang)}</strong><span>{w("due","échéance")} {when(lang,r.dueAt)}{r.overdue?" · "+l.overdue:""}</span>
-    <RowChip screen={g.critical} onNavigate={()=>handoffCriticalNotification(String(r.notificationId??""))} variant="urgent">{w("Acknowledge","Acquitter")}</RowChip></li>)}
-  </ul></section>}
 
   <section id="diag-lab-bench" className={lab.lhQueue}><header><h2>{w("Today’s sample queue","File des échantillons")} <span>({queue.length})</span></h2>{viewAll(g.bench)}</header>
    <div className={lab.lhChips} role="group" aria-label={w("Filter the queue","Filtrer la file")}>
@@ -574,6 +575,7 @@ function LabHome({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
     return <li key={a.id}>{to?<Link href={to} className={lab.lhAlert} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span className={lab.lhAlert}>{body}</span>}</li>;})}</ul>}
   </section>
 
+  </div>
   {opened&&<div className={lab.lhPatient}><PatientTests patient={opened} name={patientName(opened)} t={t} lang={lang} onClose={()=>setOpened("")}/></div>}
  </div>;
 }
