@@ -101,7 +101,9 @@ public class PaymentClearance {
    // an account of another patient is never an answer for this one
    if(r.isEmpty()||!patientRef.equals(r.getFirst().get("patient_ref"))){
     // The arrival was captured but the hospital has not set up its consultation fee (V486): said plainly, so the administrator can act. Never cleared.
-    boolean feeMissing=r.isEmpty()&&!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? AND patient_ref=? AND status='UNPRICED'",
+    // Only after the pricing worker has tried it: before its first try the fee is being prepared, which is NO_ACCOUNT (not cleared) like any visit
+    // whose account is not open yet.
+    boolean feeMissing=r.isEmpty()&&!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? AND patient_ref=? AND status='UNPRICED' AND tried_at IS NOT NULL",
      Integer.class,a.cell(),a.facility(),ConsultationFeeService.KIND,visitRef,patientRef).isEmpty();
     return Map.of("visitRef",visitRef.toString(),"state",feeMissing?"FEE_NOT_CONFIGURED":"NO_ACCOUNT","cleared",false);
    }
