@@ -121,8 +121,10 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  /** Reads the lists. A quiet read (auto refresh, or after an action) keeps the rows and what the user typed on screen. */
  const refresh=useCallback(async(quiet=false)=>{
   if(!quiet)setState("loading");
-  const reqs=[call<{items:Row[]}>("GET",PATHS[screen],{base:SCREENS}),
-   call<{items:Row[]}>("GET","audit",{base:SCREENS})];
+  // The history of account changes is not shown on the emergency access page, and the people who use that page may not read it.
+  const withAudit=screen!=="M33-S07";
+  const reqs=[call<{items:Row[]}>("GET",PATHS[screen],{base:SCREENS})];
+  if(withAudit)reqs.push(call<{items:Row[]}>("GET","audit",{base:SCREENS}));
   if(screen==="M33-S02")reqs.push(call<{items:string[]}>("GET","roles",{base:SCREENS}) as never);
   if(screen==="M33-S04")reqs.push(call<{items:string[]}>("GET","procedures",{base:SCREENS}) as never);
   if(screen==="M33-S07")reqs.push(call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}) as never);
@@ -137,9 +139,10 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   const bad=res.find(r=>!r.ok);
   if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setCode(bad.code);return;}
   const ok=(i:number)=>{const r=res[i];return r&&r.ok?(r.data as {items:never[]}).items:[];};
-  setRows(ok(0) as Row[]);setAudit(ok(1) as Row[]);
-  if(screen==="M33-S02")setRoleCatalog(ok(2) as unknown as string[]);
-  if(screen==="M33-S04"||screen==="M33-S07")setOptions(ok(2) as unknown as string[]);
+  const extra=withAudit?2:1;
+  setRows(ok(0) as Row[]);setAudit(withAudit?ok(1) as Row[]:[]);
+  if(screen==="M33-S02")setRoleCatalog(ok(extra) as unknown as string[]);
+  if(screen==="M33-S04"||screen==="M33-S07")setOptions(ok(extra) as unknown as string[]);
   setState("ready");
  },[screen]);
  useEffect(()=>{void refresh();},[refresh]);

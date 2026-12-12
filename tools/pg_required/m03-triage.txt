@@ -1,5 +1,6 @@
 # Classes that must EXECUTE (tests>0, skipped=0) in the CI lanes that run them; see tools/assert_surefire_ran.py
 # m03-triage-pg18.yml runs exactly these with -Dtest
+# ConsultationMissedCallPgIntegrationTest is not listed: the same workflow runs and guards it in its own job (consultation-missed-call-postgres)
 TriagePgIntegrationTest
 TriageArrivalGatePgIntegrationTest
 TriageEvidenceGatePgIntegrationTest
@@ -8,6 +9,9 @@ TriageAcuityPolicyPgIntegrationTest
 EmergencyIntakePgIntegrationTest
 EmergencyIntakeHttpPgIntegrationTest
 ConsultationQueueOrderingPgIntegrationTest
+ConsultationEncounterTriagePgIntegrationTest
+QueueCallsPgIntegrationTest
+TriageOpenPatientIndexPgIntegrationTest
 ConsultationOneTicketPgIntegrationTest
 TriageSignAndSendPgIntegrationTest
 ConsultationVisitOpenerPgIntegrationTest

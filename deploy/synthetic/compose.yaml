@@ -121,6 +121,10 @@ services:
     logging: *logs
     build: { context: ./oidc-issuer, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/oidc-issuer
+    # The server process is the container's first process and does not collect finished child processes. Each health check leaves one
+    # behind; after about a day there are thousands and Docker can no longer run the check (seen on the live server, 2026-12-12).
+    # A small init process in front collects them.
+    init: true
     restart: *recovery
     networks:
       backend:

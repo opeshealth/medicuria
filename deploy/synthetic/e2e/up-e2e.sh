@@ -3,6 +3,7 @@
 # HR and nutrition start with the SYNTHETIC-DEMO values in compose.e2e.yaml (not real policy); compose.yaml has no default for them. Nothing is approved by running this.
 #   up-e2e.sh           build, boot, seed; leave running
 #   up-e2e.sh --nobuild reuse already built images
+# A stack that already exists keeps its data. MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything deletes it first and starts from nothing.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1
@@ -26,13 +27,19 @@ fi
 CORE+=(hr-payroll-core nutrition-core m07-nutrition-delivery pharmacy-core specialty-core insurance-core portal-core m13-feed-relay)
 PROFILES+=(--profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
 TIMEOUT=${MEDICURIA_SYNTHETIC_TIMEOUT:-420}
-# A stack that people are using holds data they entered. The file .pilot-keep (made by hand: touch deploy/synthetic/.pilot-keep) stops this
-# script, because it starts by deleting the database, the backups and the backup key. Use upgrade.sh to update such a stack.
-if [ -f ./.pilot-keep ] && [ "${MEDICURIA_SYNTHETIC_WIPE:-}" != yes-delete-everything ]; then
-  echo "refused: .pilot-keep is present, so this stack keeps its data. Use upgrade.sh, or set MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything to wipe it."; exit 2
+# This script never deletes a stack's data by itself (data-guards.sh). A stack that already exists is kept and refreshed. Only
+# MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything deletes the database, the secrets, the backups and the backup key first, and the live
+# hospital stack also needs MEDICURIA_LIVE_WIPE=yes-delete-the-live-hospital-data. The hand-made file .pilot-keep still stops this
+# script altogether. Use upgrade.sh to update a stack that people are using.
+. ./data-guards.sh
+medicuria_decide_wipe
+medicuria_refuse_unmoved_pgdata
+# The database lives in the named volume "pgdata" once that volume exists (compose.pgdata.yaml): then every compose call must name it.
+if medicuria_uses_pgdata; then DC+=(-f compose.pgdata.yaml); fi
+if [ "$MEDICURIA_WIPE" = 1 ]; then
+  # Every profile is named, workers included: a worker left running keeps the old secrets volume, and new databases would then start with old secrets.
+  "${DC[@]}" --profile tools --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
 fi
-# Every profile is named, workers included: a worker left running keeps the old secrets volume, and new databases would then start with old secrets.
-"${DC[@]}" --profile tools --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
 if [ "${1:-}" != "--nobuild" ]; then
   for s in "${CORE[@]}"; do
     { [ "$s" = tls-edge ] || [ "$s" = m07-nutrition-delivery ] || [ "$s" = m13-feed-relay ]; } && continue # they use an image built above

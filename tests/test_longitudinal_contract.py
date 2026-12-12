@@ -34,7 +34,7 @@ class TestObservationCursorAndGenerator(unittest.TestCase):
   self.assertEqual(after['in'],'query');self.assertEqual(after['schema']['format'],'uuid');self.assertFalse(after.get('required'))
   schema=g['responses']['200']['content']['application/json']['schema']
   self.assertEqual(set(schema['required']),{'observations','nextCursor'});self.assertFalse(schema['additionalProperties'])
-  self.assertTrue(schema['properties']['nextCursor']['nullable']);self.assertEqual(schema['properties']['observations']['maxItems'],100)
+  self.assertEqual(schema['properties']['nextCursor'],{'type':['string','null'],'format':'uuid'});self.assertEqual(schema['properties']['observations']['maxItems'],100)
   self.assertIn('afterId',JAVA);self.assertIn('nextCursor',JAVA)
  def test_generator_reproduces_the_committed_contract(self):
   import subprocess,sys,tempfile,shutil

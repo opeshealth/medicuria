@@ -10,8 +10,9 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const views="apps/web/app/workforce/clinical/SharedOps001Workspace.tsx";
 const route="apps/web/app/workforce/clinical/[screenId]/page.tsx";
 const css="apps/web/app/workforce/clinical/ops001-workspace.css";
-const ids=["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"];
-test("OPS001 eight exact canonical IDs mount distinct source-backed screen flows",()=>{
+// M01-S02 (patient registration) left this shared workspace for its own registry screen; the route sends it there.
+const ids=["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09"];
+test("OPS001 seven exact canonical IDs mount distinct source-backed screen flows",()=>{
  const src=read(views),routing=read(route);
  for(const id of ids){
   assert.ok(src.includes(id),id);
@@ -21,16 +22,20 @@ test("OPS001 eight exact canonical IDs mount distinct source-backed screen flows
  assert.match(routing,/SharedOps001Workspace/);
  assert.match(src,/data-acceptance="partial-not-certified"/);
  assert.match(src,/EmergencyAccess/);
- assert.match(src,/RegistrationGate/);
+ assert.ok(!src.includes('screenId==="M01-S02"'));
+ assert.match(read(route),/const registryScreens=new Set\(\["M01-S02"/);
  assert.match(src,/PatientLookup/);
  assert.match(src,/RoleHub/);
  assert.match(src,/SessionLock/);
  assert.ok(!src.includes("localStorage"));
  assert.ok(!src.includes("sessionStorage"));
- assert.ok(src.includes('ctrl.current?.abort();setId('));
- assert.ok(src.includes('if(scope!=="verified")erase()'));
- assert.ok(src.includes('r.headers.get("cache-control")'));
- assert.ok(src.includes('r.headers.get("content-type")'));
+ // Patient search: editing aborts the request in flight, a session reset erases every typed value and result, and the search text
+ // goes to the registry proxy in the body (never the URL), uncached and without following redirects.
+ assert.ok(src.includes('onChange={e=>{ctrl.current?.abort();setQuery('));
+ assert.ok(src.includes('window.addEventListener("medicuria:session-reset",erase)'));
+ assert.ok(src.includes('const erase=useCallback(()=>{ctrl.current?.abort();setMatches([]);setQuery("");setDob("");setPhone("");'));
+ assert.ok(src.includes('fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:ctl.signal,'));
+ assert.ok(src.includes('body:JSON.stringify({...(q?{legalName:q}:{})'));
 });
 test("OPS001 auth, lookup and logout Next routes are source wired to the same verified provider",()=>{
  const expected=[
@@ -68,9 +73,13 @@ test("OPS001 TypeScript compiler parses all new workspaces and route files",()=>
  }
 });
 test("OPS001 design uses responsive flat colors, accessible focus and no glow",()=>{
- const s=read(css).toLowerCase();
- for(const value of ["#073656","#1664d4","#f7f5f0",":focus-visible","max-width:767px","max-width:375px",
-  "prefers-reduced-motion","forced-colors"])assert.ok(s.includes(value),value);
+ // Since the v2.2 design the workspace stylesheet is layout only: colours, focus, reduced motion and forced colours come from the
+ // shared tokens in globals.css and the kit, so the workspace holds no colour of its own.
+ const s=read(css).toLowerCase(),global=read("apps/web/app/globals.css").toLowerCase();
+ assert.ok(s.includes("max-width:767px"),"max-width:767px");
+ assert.ok(s.includes("var(--space-"),"spacing tokens");
+ assert.ok(!/#[0-9a-f]{3,8}\b/.test(s),"no hard-coded colour");
+ for(const value of ["#073656",":focus-visible","prefers-reduced-motion","forced-colors"])assert.ok(global.includes(value),value);
  for(const forbidden of ["linear-gradient(", "radial-gradient(", "box-shadow:", "text-shadow:", "filter:drop-shadow(",
   "transform:scale("])assert.ok(!s.includes(forbidden),forbidden);
 });
@@ -86,8 +95,12 @@ function mountSessionLock(sessions,answer){
  const jsx=(type,props)=>({type,props}),module={exports:{}};
  const modules={react,"react/jsx-runtime":{jsx,jsxs:jsx,Fragment:"fragment"},"next/link":{__esModule:true,default:"a"},
   "lucide-react":new Proxy({},{get:()=>()=>null})};
+ // The kit components, reduced to the text and the controls they render.
+ const kit={Panel:({title,children})=>({type:"section",props:{children:[title,children]}}),
+  StateMessage:({message,action})=>({type:"div",props:{children:[message,action]}}),
+  Button:({variant,onClick,href,children})=>({type:href?"a":"button",props:{className:variant==="primary"?"ops001-primary":"ops001-secondary",onClick,href,children}})};
  new Function("require","module","exports","fetch",compiled)(name=>modules[name]||
-  (name.endsWith("workforce-routes.mjs")?require("../apps/web/lib/app-shell/workforce-routes.mjs"):name.endsWith("lang-sync")?{useShellLanguage:()=>["en",()=>{}]}:name.endsWith("clinical-bff")?{csrfHeader:()=>({})}:{}),
+  (name.endsWith("workforce-routes.mjs")?require("../apps/web/lib/app-shell/workforce-routes.mjs"):name.endsWith("lang-sync")?{useShellLanguage:()=>["en",()=>{}]}:name.endsWith("clinical-bff")?{csrfHeader:()=>({})}:name.endsWith("components/dashboards/kit")?kit:{}),
   module,module.exports,async url=>{calls.push(url);return answer(url,calls.length);});
  const walk=(node,path)=>{
   if(node===null||node===undefined||typeof node==="boolean")return [];
@@ -104,17 +117,18 @@ function mountSessionLock(sessions,answer){
  return {calls,settle,text:()=>render().map(n=>n.text).join(" "),
   retry:()=>render().find(n=>n.type==="button"&&n.props.className==="ops001-primary")};
 }
-const staffLogout="/api/auth/logout",uncertain=/Server revocation could not be confirmed/;
+const staffLogout="/api/auth/logout",uncertain=/The sign-out could not be confirmed/;
 test("G-S07 retries staff revocation that never reached a decision",async()=>{
  for(const first of [()=>{throw new TypeError("network");},()=>({status:403})]){
   const screen=mountSessionLock({staff:true,operations:false},(_url,n)=>n===1?first():{status:204});
-  assert.match(screen.text(),/other open tabs are not secure until revocation is confirmed/);
+  assert.match(screen.text(),/Other open tabs stay signed in until this is confirmed/);
   await screen.settle();
   assert.match(screen.text(),uncertain);
   const retry=screen.retry();assert.ok(retry,"staff revocation must be retryable");
   retry.props.onClick();await screen.settle();
   assert.deepEqual(screen.calls,[staffLogout,staffLogout]);
-  assert.match(screen.text(),/staff identity service confirmed sign-out/);
+  assert.match(screen.text(),/You are signed out\./);
+  assert.doesNotMatch(screen.text(),uncertain);
   assert.equal(screen.retry(),undefined);
  }
 });

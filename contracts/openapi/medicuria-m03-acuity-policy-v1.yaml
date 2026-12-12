@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
   title: Medicuria M03 acuity policy governance contract
   version: 0.1.0
@@ -97,7 +97,7 @@ components:
         rank: {type: integer, minimum: 1}
         labelEn: {type: string, minLength: 1, maxLength: 80}
         labelFr: {type: string, minLength: 1, maxLength: 80}
-        reassessAfterSeconds: {type: integer, minimum: 1, maximum: 604800, nullable: true}
+        reassessAfterSeconds: {type: [integer, 'null'], minimum: 1, maximum: 604800}
     AcuityPolicyProposal:
       type: object
       additionalProperties: false
@@ -121,8 +121,7 @@ components:
       required: [active, versions]
       properties:
         active:
-          nullable: true
-          type: object
+          type: [object, 'null']
           required: [policyId, version, labels]
           properties:
             policyId: {type: string, format: uuid}
@@ -136,7 +135,7 @@ components:
                   rank: {type: integer}
                   labelEn: {type: string}
                   labelFr: {type: string}
-                  reassessAfterSeconds: {type: integer, nullable: true}
+                  reassessAfterSeconds: {type: [integer, 'null']}
         versions:
           type: array
           items:

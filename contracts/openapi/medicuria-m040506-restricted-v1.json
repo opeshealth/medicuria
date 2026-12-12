@@ -1,5 +1,5 @@
 {
-  "openapi": "3.0.3",
+  "openapi": "3.1.0",
   "info": {
     "title": "Medicuria M04–M06 restricted clinical HTTP",
     "version": "0.62.0",
@@ -408,9 +408,11 @@
                             ]
                           },
                           "replaces": {
-                            "type": "string",
-                            "format": "uuid",
-                            "nullable": true
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
                           },
                           "sourceType": {
                             "type": "string",
@@ -435,9 +437,11 @@
                       }
                     },
                     "nextCursor": {
-                      "type": "string",
-                      "format": "uuid",
-                      "nullable": true
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
                     }
                   }
                 }
@@ -563,18 +567,22 @@
                             "type": "boolean"
                           },
                           "parent": {
-                            "type": "string",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "uuid",
-                            "nullable": true,
                             "description": "The note this one amends, or null"
                           }
                         }
                       }
                     },
                     "nextId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "nullable": true
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
                     }
                   }
                 }
@@ -704,9 +712,11 @@
                             ]
                           },
                           "replaces": {
-                            "type": "string",
-                            "format": "uuid",
-                            "nullable": true
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
                           },
                           "sourceType": {
                             "type": "string",
@@ -728,14 +738,18 @@
                             ]
                           },
                           "verifier": {
-                            "type": "string",
-                            "format": "uuid",
-                            "nullable": true
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
                           },
                           "device": {
-                            "type": "string",
-                            "maxLength": 128,
-                            "nullable": true
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 128
                           }
                         }
                       }

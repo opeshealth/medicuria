@@ -1,5 +1,7 @@
 # Nightly database backup and restore drill (local stack, go-live blocker S6)
 
+> **Changed on 12 December 2026.** This note describes the scripts as they were on 5 December. Since then `backup-nightly.sh` needs `MEDICURIA_BACKUP_PASSPHRASE_FILE`, writes an encrypted set (`*.dump.enc`, `globals.sql.enc`, `secrets.tar.gz.enc`) that includes the secrets volume, and reads its own output back; `restore-drill.sh` needs the same passphrase file for such a set; `backup-schedule.sh` installs the nightly crontab line on Linux. The current description is `deploy/recovery/RECOVERY_INVENTORY.md`. The Task Scheduler command below still applies on Windows once the passphrase setting is added to it.
+
 **Status: written and statically tested, never run.** Not a production backup. The production design is `deploy/production/BACKUP_RESTORE_RUNBOOK.md` (WAL + base backups, KMS, object lock, `tools/m40_*`). These scripts only give the local `medicuria-synthetic` stack a nightly logical copy and a way to prove it restores.
 
 ## backup-nightly.sh

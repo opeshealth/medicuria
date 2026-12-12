@@ -1,11 +1,26 @@
 #!/usr/bin/env bash
-# SYNTHETIC/LOCAL STACK. Nightly logical backup of every Medicuria database on the running compose project.
+# SYNTHETIC/LOCAL STACK. Nightly backup of every Medicuria database on the running compose project, AND of the secrets needed to read them.
 # Read-only: runs pg_dump as the stack's own medicuria_backup_reader role (pg_read_all_data, created by init/db-init.sh)
-# over the container's local socket, so no password is read, passed or logged.
-# Writes medicuria-<UTCSTAMP>-<db>.dump, medicuria-<UTCSTAMP>-globals.sql (roles, no passwords), medicuria-<UTCSTAMP>-databases.txt
-# plus medicuria-<UTCSTAMP>.sha256 into $MEDICURIA_BACKUP_DIR.
+# over the container's local socket, so no database password is read, passed or logged. The secrets volume is read through a
+# short-lived helper container that mounts it read-only and has no network.
+#
+# Why the secrets are part of the set: clinical-core seals patient registry data, emergency intake and the patient search index with a key
+# that exists only in the secrets volume (clinical-core/service.env). Database dumps without that key cannot be read again.
+#
+# Everything is encrypted before it reaches the disk (openssl, AES-256, key derived from a passphrase with PBKDF2). The passphrase is the
+# first line of the file named by MEDICURIA_BACKUP_PASSPHRASE_FILE. Keep a copy of it AWAY from this server (password manager, sealed
+# envelope in the safe): a set cannot be opened without it, and it must never sit in the backup folder.
+#
+# Writes into $MEDICURIA_BACKUP_DIR:
+#   medicuria-<UTCSTAMP>-<db>.dump.enc        one per database (pg_dump custom format)
+#   medicuria-<UTCSTAMP>-globals.sql.enc      roles and memberships, no passwords
+#   medicuria-<UTCSTAMP>-secrets.tar.gz.enc   the whole secrets volume
+#   medicuria-<UTCSTAMP>-databases.txt        the names of the databases (not secret)
+#   medicuria-<UTCSTAMP>.sha256               checksums; written only when the whole set was made AND read back
+# The script checks its own work: every file is decrypted and read again, the number of dumps must equal the number of databases, and the
+# secrets archive must hold the patient-data key. Any failure gives a FAIL line, no checksum file and a non-zero exit code.
 # Deletes only its own files (exact name pattern) older than $MEDICURIA_BACKUP_KEEP_DAYS (default 14).
-# See docs/program/handoffs/ui-v24-2026-12-05/backup-restore.md.
+# Schedule it with backup-schedule.sh. What a set holds and how to restore it: deploy/recovery/RECOVERY_INVENTORY.md.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
@@ -13,7 +28,11 @@ PROJECT="${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}"
 KEEP_DAYS="${MEDICURIA_BACKUP_KEEP_DAYS:-14}"
 READER="medicuria_backup_reader"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump|globals\.sql|databases\.txt)$'
+DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump(\.enc)?|globals\.sql(\.enc)?|databases\.txt|secrets\.tar\.gz\.enc)$'
+# A real secrets volume holds well over a hundred files. Fewer than this means the archive is hollow, whatever its size.
+MIN_SECRET_FILES=20
+# Files a restore cannot do without. The first is the marker that secrets.sh finished; the second holds the patient-data key.
+NEEDED_SECRETS=(secrets/.done secrets/clinical-core/service.env secrets/db/postgres_password secrets/db/role_passwords)
 SUM_RE='^medicuria-[0-9]{8}T[0-9]{6}Z\.sha256$'
 LOG=""
 
@@ -38,6 +57,31 @@ case "$KEEP_DAYS" in ''|*[!0-9]*) fail "MEDICURIA_BACKUP_KEEP_DAYS must be a who
 [ "$KEEP_DAYS" -ge 1 ] || fail "MEDICURIA_BACKUP_KEEP_DAYS must be at least 1"
 LOG="$OUT/medicuria-backup.log"
 log "start stamp=$STAMP out=$OUT keep_days=$KEEP_DAYS"
+
+# --- passphrase: required, so an unencrypted set is never written; never kept beside the backups ---
+PASSFILE="${MEDICURIA_BACKUP_PASSPHRASE_FILE:-}"
+PASSFILE="${PASSFILE//\\//}"
+[ -n "$PASSFILE" ] || fail "MEDICURIA_BACKUP_PASSPHRASE_FILE is not set; refusing to write an unencrypted backup"
+[ -f "$PASSFILE" ] && [ -r "$PASSFILE" ] || fail "MEDICURIA_BACKUP_PASSPHRASE_FILE cannot be read: $PASSFILE"
+PASSDIR="$(cd "$(dirname -- "$PASSFILE")" && pwd -P)" || fail "cannot resolve the folder of MEDICURIA_BACKUP_PASSPHRASE_FILE"
+case "$(printf '%s/' "$PASSDIR" | tr '[:upper:]' '[:lower:]')" in
+  "$OUT_LC"*) fail "the passphrase file is inside the backup folder; a key kept beside the backups protects nothing" ;;
+  "$REPO_LC"*) fail "the passphrase file is inside the git worktree ($REPO); refusing" ;;
+esac
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) ;; # Windows file permissions are not shown here; protect the file with its Windows permissions
+  *) case "$(stat -c %a -- "$PASSFILE" 2>/dev/null)" in
+       *00) ;;
+       *) fail "the passphrase file can be read by other users of this server; run: chmod 600 $PASSFILE" ;;
+     esac ;;
+esac
+PASS="$(head -n 1 -- "$PASSFILE" | tr -d '\r\n')"
+[ "${#PASS}" -ge 20 ] || fail "the passphrase (first line of the file) must be at least 20 characters"
+for tool in openssl gzip tar sha256sum; do command -v "$tool" >/dev/null 2>&1 || fail "$tool is not installed on this machine"; done
+# seal: stdin in clear, stdout encrypted. unseal FILE: the file in clear on stdout. The passphrase travels in the environment of the
+# openssl process only, never on a command line. Restoring by hand uses the same command (RECOVERY_INVENTORY.md).
+seal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:MEDICURIA_BACKUP_PASSPHRASE; }
+unseal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:MEDICURIA_BACKUP_PASSPHRASE <"$1"; }
 
 # --- compose access ---
 FILES=(-f "$HERE/compose.yaml")
@@ -76,18 +120,27 @@ MANIFEST="$OUT/medicuria-$STAMP.sha256"
 rc=0; n=0; made=()
 for db in $DBS; do
   [[ "$db" =~ ^[a-z0-9_]+$ ]] || { log "FAIL: unexpected database name skipped: $db"; rc=1; continue; }
-  final="medicuria-$STAMP-$db.dump"; part="$OUT/$final.part"
-  if dc exec -T "$PRIMARY" pg_dump -U "$READER" -d "$db" -Fc --no-password >"$part" && [ -s "$part" ]; then
-    mv -f -- "$part" "$OUT/$final"; made+=("$final"); n=$((n+1))
-    log "ok db=$db bytes=$(wc -c <"$OUT/$final" | tr -d ' ')"
-  else
-    rm -f -- "$part"; log "FAIL: pg_dump db=$db"; rc=1
+  final="medicuria-$STAMP-$db.dump.enc"; part="$OUT/$final.part"
+  if ! dc exec -T "$PRIMARY" pg_dump -U "$READER" -d "$db" -Fc --no-password | seal >"$part"; then
+    rm -f -- "$part"; log "FAIL: pg_dump db=$db"; rc=1; continue
   fi
+  # Read the encrypted file back from start to end (decrypt, then let PostgreSQL turn the whole archive into SQL that is thrown away).
+  # An empty, cut-short or damaged dump fails here, tonight, and not on the day somebody needs it.
+  if ! unseal "$part" | dc exec -T "$PRIMARY" pg_restore -f - >/dev/null 2>&1; then
+    rm -f -- "$part"; log "FAIL: the dump of db=$db cannot be read back (empty, cut short or damaged)"; rc=1; continue
+  fi
+  mv -f -- "$part" "$OUT/$final"; made+=("$final"); n=$((n+1))
+  log "ok db=$db bytes=$(wc -c <"$OUT/$final" | tr -d ' ')"
 done
+want="$(printf '%s\n' $DBS | grep -c .)"
+[ "$n" -eq "$want" ] || { log "FAIL: only $n of $want databases were backed up"; rc=1; }
 # --- cluster globals and the database list: a per-database pg_dump never holds roles, memberships or role settings, and the restore
 # drill needs to know which databases the set should contain. No role passwords are exported. ---
-gfile="medicuria-$STAMP-globals.sql"
-if dc exec -T "$PRIMARY" pg_dumpall -U "$READER" --globals-only --no-role-passwords >"$OUT/$gfile.part" && [ -s "$OUT/$gfile.part" ]; then
+gfile="medicuria-$STAMP-globals.sql.enc"
+# The read-back counts matching lines (grep -c) and so reads to the end. A reader that stops at the first match (grep -q) would cut the
+# pipe while openssl is still writing, and the whole step would be reported as failed.
+if dc exec -T "$PRIMARY" pg_dumpall -U "$READER" --globals-only --no-role-passwords | seal >"$OUT/$gfile.part" \
+   && unseal "$OUT/$gfile.part" | grep -c 'ROLE' >/dev/null; then
   mv -f -- "$OUT/$gfile.part" "$OUT/$gfile"; made+=("$gfile"); log "ok globals"
 else
   rm -f -- "$OUT/$gfile.part"; log "FAIL: globals export"; rc=1
@@ -95,10 +148,53 @@ fi
 lfile="medicuria-$STAMP-databases.txt"
 printf '%s\n' $DBS >"$OUT/$lfile" && made+=("$lfile") || { log "FAIL: database list"; rc=1; }
 
-if [ "${#made[@]}" -gt 0 ]; then
+# --- the secrets volume: without it the dumps above cannot be read (patient-data key) and the stack cannot be rebuilt as it was ---
+# A helper container from the database's own image (already on this machine, nothing is downloaded) mounts the volume read-only, has no
+# network and no write access anywhere, and sends the volume as a compressed tar stream. It is encrypted before it touches the disk.
+# Owners are stored as numbers (--numeric-owner): each service reads only the files of its own user id, and a restore must keep that.
+sfile="medicuria-$STAMP-secrets.tar.gz.enc"; part="$OUT/$sfile.part"; secret_files=0
+secrets_volume="${PROJECT}_secrets"
+secrets_problem=""
+if ! docker volume inspect "$secrets_volume" >/dev/null 2>&1; then
+  secrets_problem="the secrets volume $secrets_volume does not exist"
+else
+  image="$(docker inspect -f '{{.Image}}' "$(dc ps -q "$PRIMARY" | head -n 1)" 2>/dev/null)"
+  if [ -z "$image" ]; then
+    secrets_problem="cannot find the image of $PRIMARY for the secrets helper"
+  elif ! MSYS_NO_PATHCONV=1 docker run --rm --network none --read-only --user 0:0 --cap-drop ALL --cap-add DAC_READ_SEARCH \
+         --security-opt no-new-privileges -v "$secrets_volume:/vol/secrets:ro" --entrypoint tar "$image" --numeric-owner -C /vol -czf - secrets | seal >"$part"; then
+    secrets_problem="the secrets volume could not be read"
+  elif ! unseal "$part" | gzip -t 2>/dev/null; then
+    secrets_problem="the secrets archive is not a readable gzip file"
+  else
+    listing="$(unseal "$part" | tar -tzf - 2>/dev/null)" || listing=""
+    secret_files="$(grep -c '[^/]$' <<<"$listing")"
+    for needed in "${NEEDED_SECRETS[@]}"; do
+      grep -qxF -- "$needed" <<<"$listing" || secrets_problem="the secrets archive has no ${needed#secrets/}"
+    done
+    if [ -z "$secrets_problem" ] && [ "$secret_files" -lt "$MIN_SECRET_FILES" ]; then
+      secrets_problem="the secrets archive holds only $secret_files files (a real secrets volume holds far more)"
+    fi
+    if [ -z "$secrets_problem" ] && ! unseal "$part" | tar -xzOf - secrets/clinical-core/service.env 2>/dev/null | grep -c "^export MEDICURIA_TEST_DATA_KEY_B64='..*'" >/dev/null; then
+      secrets_problem="the secrets archive does not hold the patient-data key (clinical-core/service.env)"
+    fi
+  fi
+fi
+if [ -z "$secrets_problem" ]; then
+  mv -f -- "$part" "$OUT/$sfile"; made+=("$sfile"); log "ok secrets files=$secret_files bytes=$(wc -c <"$OUT/$sfile" | tr -d ' ')"
+else
+  rm -f -- "$part"; log "FAIL: secrets backup: $secrets_problem"; rc=1
+fi
+
+# --- checksums: written only for a complete set, then checked against the files on disk ---
+if [ "$rc" -eq 0 ]; then
   (cd "$OUT" && sha256sum -- "${made[@]}") >"$MANIFEST.part" && mv -f -- "$MANIFEST.part" "$MANIFEST" \
     || { rm -f -- "$MANIFEST.part"; log "FAIL: manifest"; rc=1; }
 fi
+if [ "$rc" -eq 0 ]; then
+  (cd "$OUT" && sha256sum --strict -c -- "$(basename -- "$MANIFEST")" >/dev/null 2>&1) || { log "FAIL: the files on disk do not match their checksums"; rc=1; }
+fi
+if [ "$rc" -eq 0 ]; then log "verified: $n of $want databases, roles, secrets ($secret_files files)"; fi
 
 # --- retention: only this script's own files, only after a fully successful run ---
 if [ "$rc" -eq 0 ]; then

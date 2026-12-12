@@ -2,7 +2,9 @@
  * M33 screens data service (server-only): workforce accounts (S01/S02), clinical privileges (S04),
  * staff sessions (S06) and break-glass review (S07 / G-S09). Talks to SECURITY DEFINER functions in
  * medicuria_identity (m33_screens_v1.sql, break_glass_v1.sql). Cell/facility/actor come ONLY from a
- * verified session identity object. Authority and maker-checker are enforced by the database.
+ * verified session identity object. Authority and maker-checker for every action are enforced by the
+ * database. The lists themselves check nothing (sessions excepted): the HTTP core asks screensAuthority /
+ * breakGlassAuthority first and refuses the read without a fitting authority.
  */
 import {GrantAdminError} from "./grant-admin-service.mjs";
 
@@ -57,7 +59,24 @@ export function createScreensService({pool}){
  }
  const S=(id,fn)=>tx(id,SCREENS_ROLE,fn);
  const B=(id,fn)=>tx(id,BG_ROLE,fn);
+ const names=(row,pairs)=>row?pairs.filter(([,column])=>row[column]===true).map(([name])=>name):[];
  return Object.freeze({
+  /**
+   * Which screens authorities this person holds now, by the names m33s_authority checks. Reads the same
+   * active, unexpired m33_authorities row the write functions check. No row: no authority.
+   */
+  screensAuthority:identity=>S(identity,async c=>names((await c.query(
+   `SELECT a.can_onboard,a.can_verify,a.can_request_privilege,a.can_approve_privilege,a.can_revoke_session
+     FROM medicuria_identity.m33_authorities a
+     WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.admin_id=$3 AND a.active AND a.valid_until>clock_timestamp() LIMIT 1`,
+   [identity.cell,identity.facility,identity.adminId])).rows[0],
+   [["ONBOARD","can_onboard"],["VERIFY","can_verify"],["PRIV_REQUEST","can_request_privilege"],
+    ["PRIV_APPROVE","can_approve_privilege"],["SESSION_REVOKE","can_revoke_session"]])),
+  /** Which emergency access authorities this person holds now, by the names bg_assert_authority checks (same bg_authorities row). */
+  breakGlassAuthority:identity=>B(identity,async c=>names((await c.query(
+   `SELECT a.can_request,a.can_review FROM medicuria_identity.bg_authorities a
+     WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.actor_id=$3 AND a.active AND a.valid_until>clock_timestamp() LIMIT 1`,
+   [identity.cell,identity.facility,identity.adminId])).rows[0],[["REQUEST","can_request"],["REVIEW","can_review"]])),
   listAccounts:identity=>S(identity,async c=>(await c.query(
    `SELECT account_id,subject_id,organization,evidence_ref,contact_ref,employment_ref,roles,status,expires_at,submitted_by,
      created_at,verified_by,verified_at FROM medicuria_identity.workforce_accounts WHERE facility_id=$1
@@ -113,11 +132,12 @@ export function createScreensService({pool}){
    `SELECT seq::text AS seq,kind,subject_ref,actor_id,occurred_at,prev_hash,entry_hash
      FROM medicuria_identity.m33_screens_audit WHERE facility_id=$1 ORDER BY seq DESC LIMIT 200`,[identity.facility])).rows
    .map(x=>dates(x,["occurred_at"]))),
-  listBreakGlass:identity=>B(identity,async c=>(await c.query(
+  // The person's own grants only, unless the whole queue is asked for (the HTTP core asks for it for a reviewer only).
+  listBreakGlass:(identity,{everyone}={})=>B(identity,async c=>(await c.query(
    `SELECT grant_id,actor_id,permissions,resource_ref,reason,granted_at,expires_at,revoked_at,review_status,reviewed_by,
      reviewed_at,review_note,review_deadline,overdue,no_review_shift_configured,currently_active
-     FROM medicuria_identity.break_glass_review_queue WHERE facility_id=$1
-     ORDER BY overdue DESC,granted_at DESC LIMIT 200`,[identity.facility])).rows
+     FROM medicuria_identity.break_glass_review_queue WHERE facility_id=$1 AND ($2::boolean OR actor_id=$3)
+     ORDER BY overdue DESC,granted_at DESC LIMIT 200`,[identity.facility,everyone===true,identity.adminId])).rows
    .map(x=>dates(x,["granted_at","expires_at","revoked_at","reviewed_at","review_deadline"]))),
   readBreakGlassAudit:identity=>B(identity,async c=>{
    const rows=(await c.query(

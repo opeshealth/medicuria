@@ -1,0 +1,21 @@
+# Keeps the database of the single-PostgreSQL stack in a named volume, "pgdata", instead of a nameless one.
+# Why: compose.yaml gives the postgres service no data volume, so Docker stores the database in a nameless ("anonymous") volume that
+# belongs to the container. Removing the container ("docker compose down") and starting again then gives a NEW, EMPTY database, even
+# without "-v". A named volume survives that.
+#
+# The path: the postgres:18 image keeps its data under /var/lib/postgresql (it declares VOLUME /var/lib/postgresql and writes to
+# /var/lib/postgresql/18/docker). It is NOT /var/lib/postgresql/data, the path of version 17 and older: a volume mounted there would stay
+# empty while the real data went to a nameless volume again. compose.ha.yaml mounts its node volumes at the same path.
+#
+# DO NOT add this file to a stack that already holds data without moving the data first: the new volume starts empty, and so would the
+# database. Follow deploy/recovery/NAMED_DATABASE_VOLUME.md. After that the scripts (up.sh, e2e/up-e2e.sh, upgrade.sh) add this file by
+# themselves whenever the volume exists; a command typed by hand must name it too:  -f compose.yaml ... -f compose.pgdata.yaml
+# A new stack gets the named volume from its first start with MEDICURIA_SYNTHETIC_PGDATA=1.
+# Not for the failover set (compose.ha.yaml): there "postgres" is the router and pg-a / pg-b have their own named volumes.
+services:
+  postgres:
+    volumes:
+      - { type: volume, source: pgdata, target: /var/lib/postgresql }
+
+volumes:
+  pgdata: {}

@@ -73,7 +73,8 @@ class BackupTargetsContextTest {
   while(m.find())out.put(m.group(1),m.group(2));
   // Databases created by the stack's other init scripts (for example staff sign-in) count too: a database the guard cannot see is never backed up.
   for(var e:ADDON_INIT.entrySet()){
-   Matcher a=Pattern.compile("CREATE DATABASE ([a-z0-9_]+_synthetic_test)").matcher(Files.readString(SYNTHETIC.resolve("init").resolve(e.getKey())));
+   // Literal names (CREATE DATABASE x_synthetic_test) and the DB=x_synthetic_test variable the script then creates.
+   Matcher a=Pattern.compile("(?m)(?:CREATE DATABASE |^DB=)([a-z0-9_]+_synthetic_test)\\b").matcher(Files.readString(SYNTHETIC.resolve("init").resolve(e.getKey())));
    while(a.find())out.put(a.group(1),e.getValue());
   }
   return out;

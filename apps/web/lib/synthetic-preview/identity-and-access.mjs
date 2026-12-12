@@ -217,6 +217,10 @@ export function syntheticGrantAdminService() {
 export function syntheticScreensService() {
   const st = getM33State();
   return {
+    // Preview only (never on a live system): this in-memory service has no authority tables,
+    // and already lets the preview user do every action below.
+    async screensAuthority() { return ["ONBOARD", "VERIFY", "PRIV_REQUEST", "PRIV_APPROVE", "SESSION_REVOKE"]; },
+    async breakGlassAuthority() { return ["REQUEST", "REVIEW"]; },
     async listAccounts() { return st.accounts; },
     async listPrivileges() { return st.privileges; },
     async listSessions() { return st.sessions; },
