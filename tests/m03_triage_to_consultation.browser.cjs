@@ -139,6 +139,7 @@ const SELECTORS = {
   chart: { owner: F.chart, css: "section.cvw" },
   chartWriteNote: { owner: F.chart, css: 'button[data-open-drawer="note"]' },
   chartNoteTitles: { owner: F.chart, css: ".cvw-note-title" },
+  chartNotesTab: { owner: F.chart, role: "tab", name: /^(Notes and diagnoses|Notes et diagnostics)/ },
   noteTitle: { owner: F.drawers, role: "textbox", name: /^(Note title|Titre de la note)/ },
   noteSubjective: { owner: F.drawers, role: "textbox", name: /^(Subjective|Subjectif)\b/ },
   noteSave: { owner: F.drawers, role: "button", name: /^(Save SOAP Note|Enregistrer la note SOAP)$/ },
@@ -922,6 +923,11 @@ async function ensureDirective(patientId) {
       }, { timeout: 45000, interval: 1000 });
       await el(fresh, "visitReady").first().waitFor({ state: "attached", timeout: 45000 });
       await seenName(fresh, A.name);
+      // The chart opens on its first tab; the notes of the visit are under "Notes and diagnoses", whose count already says one is there.
+      const notesTab = el(fresh, "chartNotesTab").first();
+      await notesTab.waitFor({ state: "visible", timeout: 30000 });
+      must(/\b1\b/.test(await notesTab.innerText()), `the "Notes and diagnoses" tab does not count the saved note: ${await notesTab.innerText()}`);
+      await notesTab.click();
       await el(fresh, "chartNoteTitles").filter({ hasText: title }).first().waitFor({ state: "visible", timeout: 30000 });
       await el(fresh, "visitFinish").first().waitFor({ state: "visible", timeout: 20000 });
       const index = (await get(fresh, `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/note-index`, "note index")).data.notes;
