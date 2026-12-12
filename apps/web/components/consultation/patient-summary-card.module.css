@@ -24,7 +24,7 @@
 .grid dt{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--text-muted)}
 .grid dd{margin:var(--space-1) 0 0;font-weight:var(--weight-title);color:var(--text);font-size:var(--type-small);line-height:var(--lh-small)}
 .warn{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--warning-fg)}
-.danger{color:var(--danger-fg)}
+.urgent{color:var(--danger-fg)}
 
 .tags{list-style:none;margin:var(--space-2) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .tag{display:inline-flex;align-items:center;gap:var(--space-1);padding:var(--space-1) var(--space-2);border-radius:var(--radius-tag);

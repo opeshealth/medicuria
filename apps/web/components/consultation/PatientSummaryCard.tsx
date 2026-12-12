@@ -152,7 +152,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
     <div><dt>{t.payer}</dt><dd>{payer}</dd></div>
     <div><dt>{t.thisVisit}</dt><dd>{visitPlace}</dd></div>
     <div><dt>{t.arrived}</dt><dd>{arrived}</dd></div>
-    <div><dt>{t.priority}</dt><dd className={v?.emergency?styles.danger:undefined}>{priority}</dd></div>
+    <div><dt>{t.priority}</dt><dd className={v?.emergency?styles.urgent:undefined}>{priority}</dd></div>
     <div><dt>{t.doctor}</dt><dd>{doctor}</dd></div>
    </dl>
    <ul className={styles.tags} aria-label={t.allergy+", "+t.problem}>
