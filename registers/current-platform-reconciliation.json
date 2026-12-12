@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T00:25:17+00:00",
-  "mainShaInspected": "0af5365e2f94c374d08376d8d46cf75981adaa08",
+  "generatedAtUtc": "2026-12-12T00:34:01+00:00",
+  "mainShaInspected": "afe3373b83e1d8c01604a5fef125076a26411b8e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -225,16 +225,7 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 606,
-      "title": "fix(ci): repair failing checks on main",
-      "head": "9001308ae8334f38d5f4fcd8d4b0fbcad98da35f",
-      "branch": "claude/main-ci-fixes",
-      "base": "main",
-      "draft": true
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
