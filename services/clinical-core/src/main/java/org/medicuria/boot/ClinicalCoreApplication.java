@@ -90,7 +90,7 @@ public class ClinicalCoreApplication {
   *
   * <p>The address, port, thread count and shutdown mode are the values the calling start-up class validated; they are placed ahead of every other settings
   * source, so no environment variable, system property or file can move the bind address away from the validated one. Everything else is pinned in
-  * application.yml. Command-line arguments are not read.
+  * this method. Command-line arguments are not read.
   *
   * @param application the class carrying {@link SpringBootApplication}
   * @param router the one handler that answers every request
@@ -107,11 +107,26 @@ public class ClinicalCoreApplication {
   // Forwarded headers stay request headers for the handlers to judge; without this Spring Boot rewrites them when it detects a cloud platform.
   fixed.put("server.forward-headers-strategy","none");
   fixed.put("server.servlet.context-path","");
+  // The settings below keep Tomcat behaving as the JDK server does for the handlers. They are set here, not in an application.yml at the root of the
+  // classpath: this jar is put on the classpath of other Spring applications in tests, and a root application.yml would be read by them.
+  // A valid bearer token may be 8,192 characters (BearerAdmission); Tomcat's default of 8 KB for the request line and all headers would refuse it.
+  fixed.put("server.max-http-request-header-size","16KB");
+  // Accept queue, as HttpServer.create(address, 128) in ProductionCompositionRoot.
+  fixed.put("server.tomcat.accept-count",128);
+  // The JDK server keeps an idle connection for 30 seconds and does not limit the number of requests on one connection.
+  fixed.put("server.tomcat.keep-alive-timeout","30s");
+  fixed.put("server.tomcat.max-keep-alive-requests",-1);
+  fixed.put("spring.application.name","medicuria-clinical-core");
+  // No Spring error page exists in this service; Tomcat's own page for a request it refuses carries no report or stack trace.
+  fixed.put("spring.web.error.include-stacktrace","never");
+  fixed.put("spring.web.error.include-message","never");
   fixed.put("spring.autoconfigure.exclude",EXCLUDED);
   SpringApplication spring=new SpringApplication(application);
   spring.setWebApplicationType(WebApplicationType.SERVLET);
   spring.setBannerMode(Banner.Mode.OFF);
   spring.setAddCommandLineProperties(false);
+  // Read when the logging system starts, which is before the initializer below runs.
+  spring.setDefaultProperties(Map.of("logging.config","classpath:"+org.medicuria.persistence.PooledDataSource.LOGGING_RESOURCE));
   spring.addInitializers(context->{
    context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("medicuria-clinical-host",fixed));
    GenericApplicationContext beans=(GenericApplicationContext)context;

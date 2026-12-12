@@ -36,7 +36,7 @@ import org.medicuria.boot.PrefixRouter;
  *
  * <ul>
  * <li>JDK: {@code HttpServer} with one context per prefix, exactly what the tests created by hand until now.</li>
- * <li>Spring: the service's own host, {@link ClinicalCoreApplication#serve}, with the same servlet, application.yml and Tomcat settings as the real
+ * <li>Spring: the service's own host, {@link ClinicalCoreApplication#serve}, with the same servlet and Tomcat settings as the real
  *     process; the prefixes are dispatched by {@link PrefixRouter}.</li>
  * </ul>
  * Both listen on 127.0.0.1 on a free port.

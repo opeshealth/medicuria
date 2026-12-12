@@ -15,6 +15,15 @@ import javax.sql.DataSource;
  * after a leader change stale connections are replaced instead of reused.
  */
 public final class PooledDataSource {
+ /**
+  * Logback settings for this service (console, INFO, pool warnings only). Not named logback.xml: this jar is put on the classpath of other applications
+  * in tests, and a root logback.xml would configure their logging too.
+  */
+ public static final String LOGGING_RESOURCE="clinical-core-logback.xml";
+ static{
+  // The pool is the first code of the JDK runtime to log through SLF4J. Without a configuration Logback prints every DEBUG line of the pool.
+  if(System.getProperty("logback.configurationFile")==null)System.setProperty("logback.configurationFile",LOGGING_RESOURCE);
+ }
  private PooledDataSource(){}
  /** MEDICURIA_DB_POOL_SIZE (default 16) bounds the connections this process holds. */
  public static DataSource create(String name,String url,Properties connect,Map<String,String> env){

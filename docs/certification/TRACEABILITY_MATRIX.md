@@ -10,12 +10,12 @@ Rows: **1274**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 | Module | Rows | unverified | partial | engineering_verified | candidate src/test/contract/migration/workflow/web | Note |
 |---|---|---|---|---|---|---|
-| M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 71/37/3/12/2/4 |  |
-| M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 85/86/2/13/3/5 |  |
-| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 35/27/4/7/3/10 |  |
-| M04 Encounters, admission, transfers, discharge and  | 80 | 53 | 17 | 10 | 65/68/3/9/1/4 |  |
-| M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/5/3/4/1/4 |  |
-| M06 Observations, vitals and longitudinal clinical m | 71 | 42 | 15 | 14 | 6/9/2/1/1/11 |  |
+| M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 79/45/3/12/2/12 |  |
+| M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 92/92/2/21/3/11 |  |
+| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 48/50/4/7/4/18 |  |
+| M04 Encounters, admission, transfers, discharge and  | 80 | 53 | 17 | 10 | 67/76/3/9/1/11 |  |
+| M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/14/5/4/1/8 |  |
+| M06 Observations, vitals and longitudinal clinical m | 71 | 42 | 15 | 14 | 11/15/2/1/1/15 |  |
 | M07 Allergies, intolerances and reconciliation | 72 | 50 | 19 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
 | M08 Medication prescribing and reconciliation | 81 | 77 | 1 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
 | M09 Medication administration and dose records | 74 | 70 | 1 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
@@ -24,46 +24,48 @@ Rows: **1274**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | M12 Imaging, radiology workflow and PACS references | 79 | 75 | 1 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
 | M13 Pharmacy dispensing and medication inventory | 80 | 76 | 1 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
 | M21 Procurement and supplier management | 45 | 45 | 0 | 0 | 9/9/4/2/0/3 |  |
-| M22 General stores and non-medication inventory | 41 | 41 | 0 | 0 | 4/4/1/4/0/3 |  |
-| M23 Assets, biomedical maintenance and facilities | 40 | 40 | 0 | 0 | 4/7/1/3/1/2 |  |
-| M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 8/5/1/3/1/17 |  |
-| M25 Transport and ambulance coordination | 40 | 40 | 0 | 0 | 8/8/1/4/0/1 |  |
-| M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 13/9/1/2/1/13 |  |
-| M27 Mortuary and decedent release | 41 | 41 | 0 | 0 | 7/11/1/6/4/3 |  |
+| M22 General stores and non-medication inventory | 41 | 41 | 0 | 0 | 4/5/1/4/0/3 |  |
+| M23 Assets, biomedical maintenance and facilities | 40 | 40 | 0 | 0 | 4/8/1/3/1/4 |  |
+| M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 18/9/1/14/1/26 |  |
+| M25 Transport and ambulance coordination | 40 | 40 | 0 | 0 | 8/9/1/4/0/1 |  |
+| M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 18/10/1/8/1/14 |  |
+| M27 Mortuary and decedent release | 41 | 41 | 0 | 0 | 7/11/1/6/4/4 |  |
 
 ## Contracts -> operations -> referencing tests
 
 | Contract | Module | Operations | Parity/contract test names it |
 |---|---|---|---|
 | `contracts/openapi/medicuria-appointments-quarantine.yaml` | M02 | 1 | yes (1) |
-| `contracts/openapi/medicuria-m01-identity-extensions-fail-closed-v1.json` | M01 | 4 | yes (1) |
-| `contracts/openapi/medicuria-m01-patient-attributes-v1.json` | M01 | 9 | yes (1) |
-| `contracts/openapi/medicuria-m01-patient-registry-v1.json` | M01 | 8 | yes (1) |
-| `contracts/openapi/medicuria-m02-scheduling-v1.yaml` | M02 | 26 | yes (1) |
-| `contracts/openapi/medicuria-m03-acuity-policy-v1.yaml` | M03 | 4 | yes (1) |
-| `contracts/openapi/medicuria-m03-emergency-intake-v1.yaml` | M03 | 1 | yes (1) |
-| `contracts/openapi/medicuria-m03-queue-annotations-v1.yaml` | M03 | 2 | yes (1) |
-| `contracts/openapi/medicuria-m03-triage-restricted-v1.yaml` | M03 | 5 | yes (4) |
-| `contracts/openapi/medicuria-m04-adt-workflow-v1.json` | M04 | 12 | yes (1) |
-| `contracts/openapi/medicuria-m04-bed-occupancy-v1.json` | M04 | 9 | yes (1) |
-| `contracts/openapi/medicuria-m040506-restricted-v1.json` | M06 | 7 | yes (2) |
-| `contracts/openapi/medicuria-m05-attachments-authority-v1.json` | M05 | 7 | yes (1) |
-| `contracts/openapi/medicuria-m05-diagnoses-v1.json` | M05 | 4 | yes (1) |
-| `contracts/openapi/medicuria-m06-observation-governance-v1.json` | M06 | 8 | yes (1) |
+| `contracts/openapi/medicuria-m01-identity-extensions-fail-closed-v1.json` | M01 | 3 | yes (2) |
+| `contracts/openapi/medicuria-m01-patient-attributes-v1.json` | M01 | 9 | yes (2) |
+| `contracts/openapi/medicuria-m01-patient-registry-v1.json` | M01 | 21 | yes (2) |
+| `contracts/openapi/medicuria-m02-scheduling-v1.yaml` | M02 | 33 | yes (2) |
+| `contracts/openapi/medicuria-m03-acuity-policy-v1.yaml` | M03 | 4 | yes (2) |
+| `contracts/openapi/medicuria-m03-emergency-intake-v1.yaml` | M03 | 1 | yes (2) |
+| `contracts/openapi/medicuria-m03-queue-annotations-v1.yaml` | M03 | 2 | yes (2) |
+| `contracts/openapi/medicuria-m03-triage-restricted-v1.yaml` | M03 | 5 | yes (5) |
+| `contracts/openapi/medicuria-m04-adt-workflow-v1.json` | M04 | 13 | yes (2) |
+| `contracts/openapi/medicuria-m04-bed-occupancy-v1.json` | M04 | 17 | yes (2) |
+| `contracts/openapi/medicuria-m040506-restricted-v1.json` | M06 | 7 | yes (4) |
+| `contracts/openapi/medicuria-m05-attachments-authority-v1.json` | M05 | 7 | yes (2) |
+| `contracts/openapi/medicuria-m05-diagnoses-v1.json` | M05 | 4 | yes (2) |
+| `contracts/openapi/medicuria-m05-note-signature-worklist-v1.json` | M05 | 1 | yes (2) |
+| `contracts/openapi/medicuria-m05-practitioner-registry-v1.json` | M05 | 7 | yes (2) |
+| `contracts/openapi/medicuria-m06-observation-governance-v1.json` | M06 | 14 | yes (1) |
 | `contracts/openapi/medicuria-m21-procurement-code-governance-routes-v1.json` | M21 | 3 | yes (1) |
 | `contracts/openapi/medicuria-m21-procurement-ext-routes-v1.json` | M21 | 9 | yes (1) |
 | `contracts/openapi/medicuria-m21-procurement-governance-routes-v1.json` | M21 | 10 | yes (1) |
 | `contracts/openapi/medicuria-m21-procurement-routes-v1.json` | M21 | 6 | yes (1) |
 | `contracts/openapi/medicuria-m23-maintenance-v1.yaml` | M23 | 25 | yes (1) |
-| `contracts/openapi/medicuria-m24-hr-v1.yaml` | M24 | 61 | yes (1) |
-| `contracts/openapi/medicuria-m26-nutrition-v1.yaml` | M26 | 37 | yes (4) |
-| `contracts/openapi/medicuria-m27-mortuary-v1.yaml` | M27 | 11 | yes (3) |
-| `contracts/openapi/medicuria-operations-m22-stores-v1.json` | M22 | 14 | yes (1) |
+| `contracts/openapi/medicuria-m24-hr-v1.yaml` | M24 | 93 | yes (2) |
+| `contracts/openapi/medicuria-m26-nutrition-v1.yaml` | M26 | 40 | yes (5) |
+| `contracts/openapi/medicuria-m27-mortuary-v1.yaml` | M27 | 15 | yes (3) |
+| `contracts/openapi/medicuria-operations-m22-stores-v1.json` | M22 | 16 | yes (1) |
 | `contracts/openapi/medicuria-operations-m25-transport-v1.json` | M25 | 12 | yes (1) |
 
 ## Migrations
 
-183 service migrations; 74 attributed to one of the 20 modules; 109 belong to other modules or shared foundations (not listed here).
+391 service migrations; 99 attributed to one of the 20 modules; 292 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 
