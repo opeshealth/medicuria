@@ -74,7 +74,7 @@ module.exports=function(text){
  * doctors' queues; `record` "unreadable" makes the saved assessment unreadable; `saved` is what is already on the record.
  */
 export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send,queuedAt=null,stage="ASSESSING",held=null,handoffRead=true,queueRead=true,record="live",saved=null,safetyHold=false,ticket="WAITING",arrivedAt="2026-12-12T08:15:00Z"}={}){
- const state={escalated:false,stage,revision:7,queuedAt,held,narrative:saved?.narrative??null,observations:[...(saved?.observations??[])],signs:[],sends:[],commands:[],reads:{handoff:0,assessment:0}};
+ const state={escalated:false,declined:[],stage,revision:7,queuedAt,held,narrative:saved?.narrative??null,observations:[...(saved?.observations??[])],signs:[],sends:[],commands:[],reads:{handoff:0,assessment:0}};
  const row=()=>({patientId:PATIENT,caseId:CASE,stage:state.stage,revision:state.revision,station:null,assignee:null,arrivedAt,paused:false,safetyHold,manualEscalation:state.escalated,
   emergency:false,firstLook:"NO_EMERGENCY_SIGNS",paymentState:"PAID",paymentCheckedAt:"2026-12-12T08:20:00Z",paymentCleared:null,priorityCode:null,consultationPoint:null});
  const json=(res,status,body)=>{res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});res.end(JSON.stringify(body));};
@@ -105,7 +105,7 @@ export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send
    if(p==="/api/clinical/triage/"+PATIENT+"/"+CASE+"/assessment"){
     state.reads.assessment++;
     if(record==="unreadable")return json(res,503,{status:503,code:"assessment_unavailable"});
-    return json(res,200,{caseId:CASE,patientId:PATIENT,stage:state.stage,revision:state.revision,signed:state.stage==="ASSESSED",arrivalReason:null,narrative:state.narrative,addenda:[],declinedMeasurements:[],observations:state.observations});
+    return json(res,200,{caseId:CASE,patientId:PATIENT,stage:state.stage,revision:state.revision,signed:state.stage==="ASSESSED",arrivalReason:null,narrative:state.narrative,addenda:[],declinedMeasurements:state.declined,observations:state.observations});
    }
    if(p==="/api/clinical/triage/arrivals")return json(res,200,{serviceDay:"2026-12-12",arrivals,truncated:false,points:[],canRegister:false,canIdentify:false});
    if(p==="/api/registry/proxy/read/"+PATIENT)return json(res,200,{patientId:PATIENT,legalName:NAME,identityStatus:"VERIFIED",dateOfBirth:"1990-01-01",administrativeSex:"F"});
@@ -117,6 +117,7 @@ export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send
    if(body.action!=="ASSESSMENT_ATTEST"){
     if(body.action==="ASSESSMENT_NARRATIVE")state.narrative=body.text;
     if(body.action==="ESCALATION_RAISED")state.escalated=true;
+    if(body.action==="MEASUREMENT_DECLINED")state.declined.push({code:body.text,reason:body.rationale});
     if(body.action==="OBSERVATION_RECORD")state.observations.push({...body.observation,replaces:null,replacedBy:null});
     state.revision++;return json(res,200,{revision:state.revision,eventDigest:DIGEST,replay:false});
    }
@@ -185,7 +186,7 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
   };
   const receipt=(handoff,replay=false)=>({status:200,body:{revision:8,eventDigest:DIGEST,replay,...(handoff?{handoff}:{})}});
   const T={
-   en:{escButton:"Escalate now",escDone:"Escalated. The patient is marked urgent in every queue, and the priority can be set now.",escTitle:"Escalate this patient",signSend:"Sign and send to the doctor",sign:"Sign assessment",back:"Back to the triage queue",sendToDoctor:"Send to the doctor",retry:"Try again",room1:"Outpatient room 1",room2:"Outpatient room 2",
+   en:{declHeading:"A measurement could not be taken",declRecord:"Record as not taken",declRefused:"The patient refused",declDone:"Recorded as not taken. The doctor sees it with the reason.",declMissing:"Choose the measurement and give the reason.",escButton:"Escalate now",escDone:"Escalated. The patient is marked urgent in every queue, and the priority can be set now.",escTitle:"Escalate this patient",signSend:"Sign and send to the doctor",sign:"Sign assessment",back:"Back to the triage queue",sendToDoctor:"Send to the doctor",retry:"Try again",room1:"Outpatient room 1",room2:"Outpatient room 2",
     queued:`Signed. ${NAME} is now waiting for Outpatient room 1.`,heldPayment:`Signed. ${NAME} will appear in Outpatient room 1's queue when payment is confirmed.`,
     heldVitals:`Signed. ${NAME} will appear in Outpatient room 1's queue once the triage record has been checked. Nothing more is needed from you.`,
     heldTriage:`Signed. ${NAME} will appear in Outpatient room 1's queue once the triage record has been read. Nothing more is needed from you.`,
@@ -201,7 +202,7 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
     save:"Save complaint and vital signs",saved:"Saved to the patient's triage record.",recHeading:"Recorded for this visit",recEmpty:"Nothing is recorded for this visit yet. Save the complaint and vital signs first.",
     recFailed:"What is recorded could not be read. This does not mean nothing is recorded.",holdSign:"This patient is on a safety hold. The assessment cannot be signed until the hold is cleared.",
     temp:n=>n+" °C",movedQueued:`${NAME} is now waiting for Outpatient room 1.`,filters:"More filters"},
-   fr:{escButton:"Escalader maintenant",escDone:"Escalade enregistrée. Le patient est marqué urgent dans toutes les files et la priorité peut être définie maintenant.",escTitle:"Escalader ce patient",signSend:"Signer et envoyer au médecin",sign:"Signer l'évaluation",back:"Retour à la file de triage",sendToDoctor:"Envoyer au médecin",retry:"Réessayer",room1:"Salle de consultation 1",room2:"Salle de consultation 2",
+   fr:{declHeading:"Une mesure n'a pas pu être prise",declRecord:"Enregistrer comme non prise",declRefused:"Le patient a refusé",declDone:"Enregistrée comme non prise. Le médecin la voit avec le motif.",declMissing:"Choisissez la mesure et indiquez le motif.",escButton:"Escalader maintenant",escDone:"Escalade enregistrée. Le patient est marqué urgent dans toutes les files et la priorité peut être définie maintenant.",escTitle:"Escalader ce patient",signSend:"Signer et envoyer au médecin",sign:"Signer l'évaluation",back:"Retour à la file de triage",sendToDoctor:"Envoyer au médecin",retry:"Réessayer",room1:"Salle de consultation 1",room2:"Salle de consultation 2",
     queued:`Signé. ${NAME} est maintenant en attente pour Salle de consultation 1.`,heldPayment:`Signé. ${NAME} apparaîtra dans la file de Salle de consultation 1 dès que le paiement sera confirmé.`,
     heldVitals:`Signé. ${NAME} apparaîtra dans la file de Salle de consultation 1 dès que le dossier de triage aura été vérifié. Vous n'avez rien d'autre à faire.`,
     heldTriage:`Signé. ${NAME} apparaîtra dans la file de Salle de consultation 1 dès que le dossier de triage aura été lu. Vous n'avez rien d'autre à faire.`,
@@ -529,6 +530,29 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      await c.reopen();
      await c.until("document.querySelector('[data-m03-recorded-sign]')!==null","the same patient after reopening");
      await c.sees(t.escDone);
+    });
+   },
+   // Owner request 2026-12-12 (borrowed workflow): a measurement not taken is recorded with its reason, never left as a silent gap.
+   async "a measurement not taken is recorded with its reason and listed above the sign button"(view,t){
+    const hospital=syntheticHospital({saved:{narrative:"Headache",observations:[]},sign:()=>receipt({outcome:"QUEUED",pointId:ROOM1})});
+    await visit(hospital,view,async c=>{
+     await c.until("!!document.querySelector('[data-m03-decline] summary')","the not-measured section");
+     assert.equal(await c.ask("(d=>{d.open=true;return d.open})(document.querySelector('[data-m03-decline]'))"),true);
+     // Nothing chosen: refused beside the button, nothing sent.
+     await c.press("[data-m03-decline] button",t.declRecord);
+     await c.sees(t.declMissing);
+     assert.equal(c.state.commands.length,0,"nothing is sent without a measurement and a reason");
+     assert.equal(await c.ask("__t.choose('m03-s03-decl-what','BODY_TEMPERATURE')"),"ok");
+     assert.equal(await c.ask("__t.choose('m03-s03-decl-why','declRefused')"),"ok");
+     await c.press("[data-m03-decline] button",t.declRecord);
+     await c.sees(t.declDone);
+     const sent=c.state.commands.map(x=>JSON.parse(x)).filter(x=>x.action==="MEASUREMENT_DECLINED");
+     assert.equal(sent.length,1);
+     assert.equal(sent[0].text,"BODY_TEMPERATURE");
+     assert.equal(sent[0].rationale,t.declRefused,"the reason in the nurse's words");
+     await c.until("__t.has("+JSON.stringify(t.declRefused)+")&&!!document.querySelector('[data-m03-recorded]')&&document.querySelector('[data-m03-recorded]').innerText.includes("+JSON.stringify(t.declRefused)+")","listed in what is recorded");
+     await c.fits("with the not-measured section open");
+     await c.shot("nurse-not-measured");
     });
    },
    async "a safety hold says beside the sign button why it cannot be pressed"(view,t){

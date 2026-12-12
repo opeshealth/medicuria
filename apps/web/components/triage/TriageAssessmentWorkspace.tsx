@@ -13,7 +13,7 @@ import {setPatientHandoff} from "../encounters/patient-handoff";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {isEncounterNavigation} from "../encounters/encounter-context";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
-import {Activity,BedDouble,CircleAlert,CircleCheck,ClipboardCheck,ClipboardList,CreditCard,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Send,Siren,Stethoscope,TriangleAlert,Users} from "lucide-react";
+import {Activity,Ban,BedDouble,CircleAlert,CircleCheck,ClipboardCheck,ClipboardList,CreditCard,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Send,Siren,Stethoscope,TriangleAlert,Users} from "lucide-react";
 import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
 import {arrivalPoint,commandLedger,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
@@ -60,6 +60,7 @@ export const ASSESSMENT_TEXT={
   pain:"Pain score (0 none, 10 worst)",glucose:"Blood glucose",weight:"Weight",height:"Height",oxygenFlow:"Oxygen flow rate",range:"Accepted range: {range}",
   redFlags:"Red flags observed",redFlagsHint:"Danger signs you saw or were told about. Up to 500 characters. Saving again replaces the earlier complaint and red flags.",redFlagsPrefix:"Red flags: ",
   groupCirculation:"Circulation and breathing",groupNeuro:"Temperature, consciousness and pain",groupBody:"Glucose and body measurements",bmi:"Body mass index (calculated, not saved)",bmiNone:"Enter weight and height",
+  declHeading:"A measurement could not be taken",declWhat:"Measurement",declWhy:"Reason",declChoose:"Choose",declRefused:"The patient refused",declEquipment:"Equipment not available",declUnable:"The patient could not cooperate",declNotIndicated:"Not appropriate for this patient",declOtherReason:"Another reason",declOtherText:"Reason in your words",declRecord:"Record as not taken",declDone:"Recorded as not taken. The doctor sees it with the reason.",declFailed:"It could not be recorded. Nothing was saved. Try again.",declMissing:"Choose the measurement and give the reason.",
   newsScore:"NEWS2: {total} · {band}",newsHeading:"NEWS2 early-warning score, shown as a guide only. A clinician sets the priority.",escSaveFirst:"Save the vital signs, then escalate from the record below.",escTitle:"Escalate this patient",escButton:"Escalate now",escDone:"Escalated. The patient is marked urgent in every queue, and the priority can be set now.",escReasonLabel:"Why you are escalating",escReasonHint:"Danger signs, the NEWS2 score, or what worries you. Up to 500 characters.",escReasonAuto:"NEWS2 {total}: {response}",escOther:"Escalate for another reason",escFailed:"The escalation was not recorded. Try again; if it fails, call the doctor directly.",escalatedNow:"Escalated",escNeedReason:"Say why you are escalating.",newsExtreme:"Single parameter score ≥ 3",newsBands:{low:"Low risk",["low-medium"]:"Low-medium risk",medium:"Medium risk",high:"High risk"} as Record<string,string>,
   handoffLabel:"Next steps for this patient",toHandover:"Handover",toChart:"Consultation chart",toBeds:"Bed board",stageUnknown:"In triage",
   errFlow:"A flow rate applies only when the patient is on oxygen.",errArrival:"The time is before the patient arrived.",errComplaint:"Enter the presenting complaint with the red flags (2000 characters in total at most).",
@@ -115,6 +116,7 @@ export const ASSESSMENT_TEXT={
   pain:"Score de douleur (0 aucune, 10 maximale)",glucose:"Glycémie",weight:"Poids",height:"Taille",oxygenFlow:"Débit d'oxygène",range:"Plage acceptée\u00a0: {range}",
   redFlags:"Signes d'alarme observés",redFlagsHint:"Signes de danger observés ou rapportés. 500 caractères maximum. Un nouvel enregistrement remplace le motif et les signes d'alarme précédents.",redFlagsPrefix:"Signes d'alarme : ",
   groupCirculation:"Circulation et respiration",groupNeuro:"Température, conscience et douleur",groupBody:"Glycémie et mesures corporelles",bmi:"Indice de masse corporelle (calculé, non enregistré)",bmiNone:"Saisissez le poids et la taille",
+  declHeading:"Une mesure n'a pas pu être prise",declWhat:"Mesure",declWhy:"Motif",declChoose:"Choisir",declRefused:"Le patient a refusé",declEquipment:"Matériel indisponible",declUnable:"Le patient n'a pas pu coopérer",declNotIndicated:"Non adaptée à ce patient",declOtherReason:"Autre motif",declOtherText:"Motif, avec vos mots",declRecord:"Enregistrer comme non prise",declDone:"Enregistrée comme non prise. Le médecin la voit avec le motif.",declFailed:"L'enregistrement a échoué. Rien n'a été enregistré. Réessayez.",declMissing:"Choisissez la mesure et indiquez le motif.",
   newsScore:"NEWS2\u00a0: {total} · {band}",newsHeading:"Score d'alerte précoce NEWS2, affiché à titre indicatif. Un clinicien définit la priorité.",escSaveFirst:"Enregistrez les signes vitaux, puis escaladez depuis le dossier ci-dessous.",escTitle:"Escalader ce patient",escButton:"Escalader maintenant",escDone:"Escalade enregistrée. Le patient est marqué urgent dans toutes les files et la priorité peut être définie maintenant.",escReasonLabel:"Pourquoi vous escaladez",escReasonHint:"Signes de danger, score NEWS2 ou ce qui vous inquiète. 500 caractères au plus.",escReasonAuto:"NEWS2 {total}\u00a0: {response}",escOther:"Escalader pour une autre raison",escFailed:"L’escalade n’a pas été enregistrée. Réessayez\u00a0; en cas d’échec, appelez directement le médecin.",escalatedNow:"Escaladé",escNeedReason:"Indiquez pourquoi vous escaladez.",newsExtreme:"Paramètre isolé ≥ 3",newsBands:{low:"Risque faible",["low-medium"]:"Risque faible-modéré",medium:"Risque modéré",high:"Risque élevé"} as Record<string,string>,
   handoffLabel:"Étapes suivantes pour ce patient",toHandover:"Transmission",toChart:"Dossier consultation",toBeds:"Tableau des lits",stageUnknown:"Au triage",
   errFlow:"Un débit ne s'applique que si le patient est sous oxygène.",errArrival:"L'heure précède l'arrivée du patient.",errComplaint:"Saisissez le motif de consultation avec les signes d'alarme (2000 caractères au total au maximum).",
@@ -227,7 +229,9 @@ export function TriageAssessmentWorkspace(){
  const [caseId,setCaseId]=useState("");
  const [form,setForm]=useState<Form>(blank);
  const [errors,setErrors]=useState<Record<string,string>>({});
- const [busy,setBusy]=useState<""|"begin"|"save"|"sign"|"escalate">("");
+ const [busy,setBusy]=useState<""|"begin"|"save"|"sign"|"escalate"|"decline">("");
+ // A measurement recorded as not taken (MEASUREMENT_DECLINED, the reason required by the service); the doctor sees it with the reason.
+ const [decline,setDecline]=useState<{caseId:string;code:string;why:string;other:string;missing:boolean;state:""|"done"|"failed"}|null>(null);
  const [escalation,setEscalation]=useState<{caseId:string;state:"done"|"failed"}|null>(null);
  const [notice,setNotice]=useState<Notice|null>(null);
  const noticeRef=useRef<HTMLParagraphElement>(null);
@@ -388,6 +392,19 @@ export function TriageAssessmentWorkspace(){
     if(result.sent)void loadRecorded(row.patientId,row.caseId);
    }
   }finally{holdRecorded.current=false;setBusy("");}
+ }
+ /** Records that a measurement was not taken, with the reason (owner request 2026-12-12, borrowed workflow: a missing value is never read as normal). */
+ async function recordDeclined(){
+  if(busy||!row)return;
+  const d=decline&&decline.caseId===row.caseId?decline:null;
+  const reason=d?(d.why==="other"?d.other.trim():d.why?(t as unknown as Record<string,string>)[d.why]??"":""):"";
+  if(!d||!d.code||!reason){setDecline({caseId:row.caseId,code:d?.code??"",why:d?.why??"",other:d?.other??"",missing:true,state:""});return;}
+  setBusy("decline");
+  try{
+   const {result}=await run(row,[{action:"MEASUREMENT_DECLINED",extra:{text:d.code,rationale:reason.slice(0,500)}}]);
+   if(result.kind==="done"){setDecline({caseId:row.caseId,code:"",why:"",other:"",missing:false,state:"done"});await loadRecorded(row.patientId,row.caseId);}
+   else setDecline({...d,missing:false,state:"failed"});
+  }finally{setBusy("");}
  }
  /** Raises an escalation on the case (owner decision 2026-12-12): an urgent or emergency NEWS2 prompts it, and the nurse may escalate for any reason. */
  async function escalate(reason:string){
@@ -600,6 +617,29 @@ export function TriageAssessmentWorkspace(){
        <div className={styles.field}><span id="m03-s03-bmi-label">{t.bmi}</span>
         <output className={styles.derived} aria-labelledby="m03-s03-bmi-label">{bmi===null?t.bmiNone:fmt(bmi,locale)+" kg/m²"}</output></div>
       </div></fieldset>
+      {(()=>{const d=decline&&decline.caseId===row.caseId?decline:null,setD=(patch:Partial<NonNullable<typeof decline>>)=>setDecline({caseId:row.caseId,code:d?.code??"",why:d?.why??"",other:d?.other??"",missing:false,state:"",...patch});
+       const labels=t as unknown as Record<string,string>;
+       return <details className={styles.group} data-m03-decline open={!!d&&(!!d.code||!!d.why||d.state!=="")||undefined}>
+        <summary><Ban aria-hidden="true"/>{t.declHeading}</summary>
+        <div className={styles.grid}>
+         <div className={styles.field}><label htmlFor="m03-s03-decl-what">{t.declWhat}</label>
+          <select id="m03-s03-decl-what" value={d?.code??""} onChange={e=>setD({code:e.target.value})} aria-invalid={d?.missing&&!d.code?true:undefined}>
+           <option value="">{t.declChoose}</option>
+           {VITAL_FIELDS.filter(f=>f.key!=="oxygenFlow").map(f=><option key={f.code} value={f.code}>{labels[f.key]??f.code}</option>)}
+           <option value="AVPU">{t.avpu}</option></select></div>
+         <div className={styles.field}><label htmlFor="m03-s03-decl-why">{t.declWhy}</label>
+          <select id="m03-s03-decl-why" value={d?.why??""} onChange={e=>setD({why:e.target.value})} aria-invalid={d?.missing&&!d.why?true:undefined}>
+           <option value="">{t.declChoose}</option>
+           {(["declRefused","declEquipment","declUnable","declNotIndicated"] as const).map(k=><option key={k} value={k}>{t[k]}</option>)}
+           <option value="other">{t.declOtherReason}</option></select></div>
+         {d?.why==="other"&&<div className={styles.field}><label htmlFor="m03-s03-decl-other">{t.declOtherText}</label>
+          <input id="m03-s03-decl-other" type="text" maxLength={500} value={d.other} onChange={e=>setD({why:"other",other:e.target.value})} aria-invalid={d.missing&&!d.other.trim()?true:undefined}/></div>}
+        </div>
+        <div className={styles.actions}><button type="button" className={styles.secondary} disabled={!!busy} aria-busy={busy==="decline"||undefined} onClick={()=>void recordDeclined()}><Ban aria-hidden="true"/>{t.declRecord}</button></div>
+        {d?.missing&&<p className={styles.error} role="alert">{t.declMissing}</p>}
+        {d?.state==="done"&&<p className={styles.hint} role="status">{t.declDone}</p>}
+        {d?.state==="failed"&&<p className={styles.error} role="alert">{t.declFailed}</p>}
+       </details>;})()}
       <div className={styles.actions}><button type="submit" className={dirty?styles.primary:styles.secondary} disabled={!!busy} aria-busy={busy==="save"||undefined}><Save aria-hidden="true"/>{busy==="save"?t.saving:t.save}</button></div>
       {noticeLine("save")}
      </div>
@@ -639,6 +679,29 @@ export function TriageAssessmentWorkspace(){
  * signs a record she can see. The latest value of each vital sign with its unit and the hospital time it was taken, earlier and corrected
  * values behind a disclosure, and the same NEWS2 guide the form shows, flagged in words. Read only.
  */
+/**
+ * A short two-tone alert, once, when the urgent escalation prompt appears (owner request 2026-12-12, borrowed workflow: red and orange alerts
+ * are heard, not only seen). Made in the browser, no sound file. The section is keyed on the case, so it sounds once per patient. A browser
+ * that refuses sound stays silent; the alert line is still shown and read out.
+ */
+function AlertTone(){
+ useEffect(()=>{
+  try{
+   const Ctx=window.AudioContext??(window as unknown as {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
+   if(!Ctx)return;
+   const ctx=new Ctx(),start=ctx.currentTime;
+   for(const [i,hz] of [880,660].entries()){
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type="sine";osc.frequency.value=hz;
+    gain.gain.setValueAtTime(0.0001,start+i*0.22);gain.gain.exponentialRampToValueAtTime(0.2,start+i*0.22+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,start+i*0.22+0.2);
+    osc.connect(gain).connect(ctx.destination);osc.start(start+i*0.22);osc.stop(start+i*0.22+0.21);
+   }
+   const done=window.setTimeout(()=>void ctx.close().catch(()=>{}),800);
+   return ()=>window.clearTimeout(done);
+  }catch{/* no sound available: the visible alert stands alone */}
+ },[]);
+ return null;
+}
 type Escalation={escalated:boolean;failed:boolean;busy:boolean;disabled:boolean;onEscalate:(reason:string)=>void};
 function RecordedForVisit({t,locale,recorded,onRetry,escalation}:{t:T;locale:Locale;recorded:Recorded|null;onRetry:()=>void;escalation:Escalation}){
  const [other,setOther]=useState(false),[reason,setReason]=useState(""),[reasonMissing,setReasonMissing]=useState(false);
@@ -679,7 +742,7 @@ function RecordedForVisit({t,locale,recorded,onRetry,escalation}:{t:T;locale:Loc
    {/* Owner decision 2026-12-12: an urgent or emergency score asks the nurse to escalate at once; any other worry can be escalated with a reason. */}
    <div className={styles.escalate} data-escalate-prompt={urgent?"urgent":"offer"}>
     {escalation.escalated?<p className={styles.ok} role="status"><Siren aria-hidden="true"/>{t.escDone}</p>:<>
-     {urgent&&news&&<p className={styles.escalateCue} role="alert"><Siren aria-hidden="true"/><strong>{t.escTitle}</strong></p>}
+     {urgent&&news&&<><AlertTone/><p className={styles.escalateCue} role="alert"><Siren aria-hidden="true"/><strong>{t.escTitle}</strong></p></>}
      {urgent&&news&&!other?<div className={styles.actions}>
        <button type="button" className={styles.primary} disabled={escalation.disabled} aria-busy={escalation.busy||undefined}
         onClick={()=>escalation.onEscalate(fill(t.escReasonAuto,{total:String(news.total),response:news.clinicalResponse[locale]}))}><Siren aria-hidden="true"/>{t.escButton}</button>

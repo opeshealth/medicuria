@@ -363,9 +363,15 @@ components:
         rationale:
           type: string
           maxLength: 500
+          description: >-
+            Why, in the clinician's words. Required, among others, for MEASUREMENT_DECLINED (why the measurement was not taken) and
+            ESCALATION_RAISED (why the patient is escalated); a command that needs it and lacks it is refused with 422 invalid_request.
         text:
           type: string
           maxLength: 4000
+          description: >-
+            The command's value. For MEASUREMENT_DECLINED, the code of the measurement not taken (for example BODY_TEMPERATURE or SPO2);
+            the doctor's triage record lists it with its reason under declinedMeasurements.
         reference:
           type: string
           format: uuid

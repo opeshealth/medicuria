@@ -76,3 +76,13 @@ test("the escalation form starts empty for each patient", () => {
  const src=readFileSync("apps/web/components/triage/TriageAssessmentWorkspace.tsx","utf8");
  assert.match(src,/<RecordedForVisit key=\{row\.caseId\}/,"the recorded section, which holds the escalation form, is keyed on the case");
 });
+
+// Owner request 2026-12-12 (borrowed workflow): the urgent prompt is heard once per patient; a measurement not taken is recorded with its reason.
+test("the urgent prompt sounds once and a measurement not taken carries its reason", () => {
+ const src=readFileSync("apps/web/components/triage/TriageAssessmentWorkspace.tsx","utf8");
+ assert.match(src,/\{urgent&&news&&<><AlertTone\/>/,"the tone plays with the urgent alert line only");
+ assert.match(src,/function AlertTone\(\)\{\s*useEffect\(\(\)=>\{[\s\S]*?\},\[\]\);/,"once per mount, and the section is keyed on the case");
+ assert.match(src,/action:"MEASUREMENT_DECLINED",extra:\{text:d\.code,rationale:/);
+ const proxy=readFileSync("apps/web/lib/triage-connected.mjs","utf8");
+ assert.match(proxy,/MEASUREMENT_DECLINED:\{cap:"triage:assess",screens:\["M03-S03"\],shape:"text",rationale:true\}/,"the reason reaches the service");
+});
