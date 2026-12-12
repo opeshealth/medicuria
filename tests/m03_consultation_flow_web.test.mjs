@@ -31,7 +31,8 @@ test("the BFF and the service both accept the two views",()=>{
 
 test("assignment passes on only the recorded priority and is never blocked on it",()=>{
  assert.match(assign,/row\.priorityCode\?\{priorityCode:row\.priorityCode\}/);
- assert.match(assign,/if\(!row\|\|!point\)\{setMissing\(true\);return;\}/);
+ // Nothing is sent without a patient and a point; focus goes to the first one that is missing.
+ assert.match(assign,/if\(!row\|\|!point\)\{setMissing\(true\);requestAnimationFrame\(\(\)=>\(!row\?patientRef:pointRef\)\.current\?\.focus\(\)\);return;\}/);
  assert.match(assign,/disabled=\{busy\}/);
 });
 

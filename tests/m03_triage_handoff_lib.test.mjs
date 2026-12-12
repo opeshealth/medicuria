@@ -3,7 +3,8 @@
 // offered first, the answers to "send to a consultation point", and the one next step of a triage queue row.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {commandLedger,sendTriageSteps,lostReply,readHandoff,defaultPoint,arrivalPoint,sendToPoint,sendRefusal,signRefusal,staleChange,triageNextStep,signedPlacement,fill} from "../apps/web/lib/triage-handoff.mjs";
+import {commandLedger,sendTriageSteps,lostReply,readHandoff,defaultPoint,arrivalPoint,sendToPoint,sendRefusal,signRefusal,staleChange,triageNextStep,signedPlacement,fill,
+ readOrder,readHandoffState,signedStanding,signedRowStep,signedCounts,outcomeTone,moveAction,bringStep,recordedVitals,countText} from "../apps/web/lib/triage-handoff.mjs";
 
 const CASE="55555555-5555-4555-8555-555555555555",POINT="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",OTHER="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",PATIENT="44444444-4444-4444-8444-444444444444";
 const ids=()=>{let n=0;return ()=>"00000000-0000-4000-8000-"+String(++n).padStart(12,"0");};
@@ -187,4 +188,103 @@ test("a signed case is shown where it is: sent to a point, with the doctor, or n
 test("sentences name the patient and the point",()=>{
  assert.equal(fill("Signed. {patient} is now waiting for {point}.",{patient:"Awa N.",point:"Room 1"}),"Signed. Awa N. is now waiting for Room 1.");
  assert.equal(fill("{point}: {point}",{point:"A"}),"A: A");
+});
+
+test("only the newest read started may be shown: an older answer that arrives late is dropped",()=>{
+ const order=readOrder();
+ const first=order.start(),second=order.start();
+ assert.equal(order.newest(first),false,"the older read lost its turn when the newer one started");
+ assert.equal(order.newest(second),true);
+ const third=order.start();
+ assert.equal(order.newest(second),false);
+ assert.equal(order.newest(third),true);
+ assert.notEqual(readOrder().start(),undefined,"each list numbers its own reads");
+});
+
+test("the handoff read says queued with the ticket's state, held with what is awaited, or none; anything else is not read",()=>{
+ assert.deepEqual(readHandoffState({handoff:{outcome:"QUEUED",pointId:POINT},ticketState:"WAITING"}),{kind:"queued",pointId:POINT,ticket:"WAITING"});
+ assert.deepEqual(readHandoffState({handoff:{outcome:"QUEUED",pointId:POINT},ticketState:"IN_CONSULTATION"}),{kind:"queued",pointId:POINT,ticket:"IN_CONSULTATION"});
+ assert.deepEqual(readHandoffState({handoff:{outcome:"HELD",pointId:POINT,waitingReason:"AWAITING_PAYMENT"},ticketState:null}),{kind:"heldPayment",pointId:POINT});
+ assert.deepEqual(readHandoffState({handoff:{outcome:"HELD",pointId:POINT,waitingReason:"AWAITING_VITALS"},ticketState:null}),{kind:"heldVitals",pointId:POINT});
+ assert.deepEqual(readHandoffState({handoff:{outcome:"NONE",pointId:null},ticketState:null}),{kind:"none"});
+ for(const bad of [null,{},{handoff:{outcome:"QUEUED",pointId:POINT}},{handoff:{outcome:"QUEUED",pointId:POINT},ticketState:null},{handoff:{outcome:"QUEUED",pointId:POINT},ticketState:"DONE"},
+  {handoff:{outcome:"HELD",pointId:POINT,waitingReason:"AWAITING_PAYMENT"},ticketState:"WAITING"},{handoff:{outcome:"NONE",pointId:null},ticketState:"WAITING"},{handoff:{outcome:"HELD",pointId:POINT},ticketState:null}])
+  assert.equal(readHandoffState(bad),null,JSON.stringify(bad));
+});
+
+test("where a signed patient stands: a live ticket first, then the handoff read; held for payment is never shown as not sent",()=>{
+ const points=[{pointId:POINT,nameEn:"Room 1",nameFr:"Salle 1"},{pointId:OTHER,nameEn:"Room 2",nameFr:"Salle 2"}];
+ const ticket={kind:"sent",pointId:POINT,nameEn:"Room 1",nameFr:"Salle 1"};
+ assert.deepEqual(signedStanding(ticket,null,points),{kind:"waiting",pointId:POINT,nameEn:"Room 1",nameFr:"Salle 1"});
+ assert.equal(signedStanding({...ticket,kind:"withDoctor"},{kind:"none"},points).kind,"withDoctor","a live ticket found for the case is where the patient is");
+ // The patient's one live ticket may have been opened for another case (an arrival ticket): only the handoff read finds it.
+ assert.deepEqual(signedStanding({kind:"notSent"},{kind:"queued",pointId:OTHER,ticket:"CALLED"},points),{kind:"waiting",pointId:OTHER,nameEn:"Room 2",nameFr:"Salle 2"});
+ assert.equal(signedStanding({kind:"notSent"},{kind:"queued",pointId:OTHER,ticket:"IN_CONSULTATION"},points).kind,"withDoctor");
+ assert.deepEqual(signedStanding({kind:"notSent"},{kind:"heldPayment",pointId:POINT},points),{kind:"heldPayment",pointId:POINT,nameEn:"Room 1",nameFr:"Salle 1"});
+ assert.deepEqual(signedStanding(undefined,{kind:"heldPayment",pointId:POINT},points),{kind:"heldPayment",pointId:POINT,nameEn:"Room 1",nameFr:"Salle 1"},"the handoff read alone is enough");
+ assert.deepEqual(signedStanding({kind:"notSent"},{kind:"none"},points),{kind:"notSent"});
+ // No live ticket and no handoff read: never sent and held cannot be told apart, and the screen must not choose one.
+ assert.deepEqual(signedStanding({kind:"notSent"},null,points),{kind:"notInQueue"});
+ assert.equal(signedStanding(undefined,null,points),undefined,"nothing read: nothing is said");
+ assert.deepEqual(signedStanding({kind:"notSent"},{kind:"heldTriage",pointId:PATIENT},points),{kind:"heldTriage",pointId:PATIENT,nameEn:"",nameFr:""},"a point that is not in the list has no name to show");
+});
+
+test("the next step of a signed patient's row: send only when it is known to be needed, check again when the place is not known",()=>{
+ assert.equal(signedRowStep(undefined,true),"check","an unread place offers the read again, never 'nothing to do'");
+ assert.equal(signedRowStep(undefined,false),"check");
+ assert.equal(signedRowStep("notSent",true),"send");
+ assert.equal(signedRowStep("notInQueue",true),"sendUnsure","without the handoff read the action stays, but is not the filled one");
+ assert.equal(signedRowStep("notSent",false),"noRight","a role that may not send is not told there is nothing to do");
+ assert.equal(signedRowStep("notInQueue",false),"noRight");
+ for(const kind of ["waiting","withDoctor","heldPayment","heldVitals","heldTriage"])assert.equal(signedRowStep(kind,true),"none",kind);
+});
+
+test("the count above the triage queue: signed patients in no doctor's queue, and those whose place could not be checked",()=>{
+ const rows=[{caseId:"a"},{caseId:"b"},{caseId:"c"},{caseId:"d"},{caseId:"e"}];
+ assert.deepEqual(signedCounts(rows,{a:{kind:"notSent"},b:{kind:"notInQueue"},c:{kind:"heldPayment"},d:{kind:"waiting"}}),{notInQueue:2,unchecked:1});
+ assert.deepEqual(signedCounts([],{}),{notInQueue:0,unchecked:0});
+ assert.equal(countText(1,"{n} patient waits.","{n} patients wait."),"1 patient waits.");
+ assert.equal(countText(3,"{n} patient waits.","{n} patients wait."),"3 patients wait.");
+});
+
+test("green after signing only when the patient is in a doctor's queue",()=>{
+ assert.equal(outcomeTone("queued",undefined),"ok");
+ assert.equal(outcomeTone("unknown","waiting"),"ok","found in a queue by reading it");
+ assert.equal(outcomeTone("unknown","withDoctor"),"ok");
+ for(const kind of ["none","heldPayment","heldVitals","heldTriage"])assert.equal(outcomeTone(kind,undefined),"warning",kind);
+ for(const standing of [undefined,"notSent","notInQueue","heldPayment"])assert.equal(outcomeTone("unknown",standing),"warning",String(standing));
+});
+
+test("the move form's button says what it will do, and nothing specific before a patient is chosen",()=>{
+ assert.equal(moveAction(false,undefined),"choose");
+ assert.equal(moveAction(true,"waiting"),"move");
+ for(const kind of [undefined,"notSent","notInQueue","heldPayment"])assert.equal(moveAction(true,kind),"send",String(kind));
+});
+
+test("bringing a signed patient into the move form: read the list again, then say so when the patient is not in it",()=>{
+ const wanted={caseId:CASE,token:5};
+ assert.equal(bringStep({wanted:null,appliedToken:0,inList:false,ready:true,loads:3,askedAt:null}),"none");
+ assert.equal(bringStep({wanted,appliedToken:5,inList:true,ready:true,loads:3,askedAt:null}),"none","brought in once per press");
+ assert.equal(bringStep({wanted,appliedToken:0,inList:true,ready:true,loads:3,askedAt:null}),"apply");
+ assert.equal(bringStep({wanted,appliedToken:0,inList:false,ready:true,loads:3,askedAt:null}),"read","the list on screen may be older than the signature");
+ assert.equal(bringStep({wanted,appliedToken:0,inList:false,ready:true,loads:3,askedAt:3}),"wait");
+ assert.equal(bringStep({wanted,appliedToken:0,inList:false,ready:false,loads:4,askedAt:3}),"wait","a list that could not be read is not proof the patient is missing");
+ assert.equal(bringStep({wanted,appliedToken:0,inList:false,ready:true,loads:4,askedAt:3}),"absent","read again and still not there: the nurse is told");
+});
+
+test("recorded vital signs: the latest value of each sign, with earlier and corrected values kept behind it",()=>{
+ const o=(id,code,value,takenAt,links={})=>({id,code,value,unit:"/min",takenAt,replaces:null,replacedBy:null,...links});
+ const list=[o("1","HEART_RATE","188","2026-12-12T08:41:00Z",{replacedBy:"2"}),o("2","HEART_RATE","88","2026-12-12T08:41:00Z",{replaces:"1"}),o("3","SPO2_ROOM_AIR","97","2026-12-12T08:41:00Z"),
+  o("4","HEART_RATE","92","2026-12-12T09:10:00Z"),o("5","SPO2_ON_OXYGEN","99","2026-12-12T09:10:00Z")];
+ const signs=recordedVitals(list);
+ assert.deepEqual(signs.map(s=>s.sign),["HEART_RATE","SPO2"],"saturation on room air and on oxygen are one sign");
+ const hr=signs[0];
+ assert.equal(hr.latest.id,"4");
+ assert.deepEqual(hr.earlier.map(e=>[e.id,e.corrected]),[["2",false],["1",true]],"newest first; a corrected value is marked");
+ assert.equal(signs[1].latest.code,"SPO2_ON_OXYGEN");
+ assert.deepEqual(signs[1].earlier.map(e=>e.id),["3"]);
+ // Two values taken at the same minute: the later entry is the latest.
+ assert.equal(recordedVitals([o("a","HEART_RATE","80","2026-12-12T08:00:00Z"),o("b","HEART_RATE","84","2026-12-12T08:00:00Z")])[0].latest.id,"b");
+ assert.deepEqual(recordedVitals([]),[]);
+ assert.deepEqual(recordedVitals(null),[]);
 });

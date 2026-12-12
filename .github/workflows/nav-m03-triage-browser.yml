@@ -7,6 +7,7 @@ on:
       - 'tests/m03_emergency_arrival_recovery.browser.mjs'
       - 'tests/m03_consultation_missed_call.browser.mjs'
       - 'tests/m03_sign_and_send.browser.mjs'
+      - 'tests/m05_consultation_restore.browser.mjs'
       - 'tests/m03_sign_and_send_harness.mjs'
       - 'apps/web/lib/triage-handoff.mjs'
       - '.github/workflows/nav-m03-triage-browser.yml'
@@ -73,6 +74,10 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node tests/m03_consultation_missed_call.browser.mjs
+      - name: Reopen a consultation in progress and finish it, English and French
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tests/m05_consultation_restore.browser.mjs
   sign-and-send:
     runs-on: ubuntu-latest
     timeout-minutes: 30

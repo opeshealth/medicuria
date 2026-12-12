@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
 import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
-import {parseTriageCommand,writeTriageCommand} from "../apps/web/lib/triage-connected.mjs";
+import {parseTriageCommand,writeTriageCommand,readTriageHandoff,readTriageAssessment} from "../apps/web/lib/triage-connected.mjs";
 import {readFacilityTriageQueue} from "../apps/web/lib/clinical-cell.mjs";
 
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",facility="33333333-3333-4333-8333-333333333333",
@@ -95,4 +95,82 @@ test("the triage queue read says whether this session may send a patient to a co
  const signer=await read(["patient:view","triage:read","triage:assess","triage:sign"]);
  assert.equal(signer.canSendToConsultation,false);
  assert.equal(signer.items[0].caseId,kase,"the list itself is unchanged");
+});
+
+// The two reads of a triage case added to the contract: readTriageHandoff (where the patient stands for the doctor's queue) and
+// readTriageAssessment (what the nurse saved). Same session and rights as the case read beside them; the answer is checked member by member.
+const READER=["patient:view","triage:read"];
+const get=(part,caps=READER,query="")=>new Request(WEB+"/api/clinical/triage/"+patient+"/"+kase+"/"+part+query,{headers:{cookie:STAFF_COOKIE+"="+cookie(caps)}});
+/** The clinical service as the web service sees it: facility context, the patient, then the read under test. */
+const service=(calls,answer)=>async url=>{
+ const u=new URL(url);calls.push(u.pathname+u.search);
+ if(u.pathname==="/api/v1/facility/context")return json({facilityId:facility,revision:2});
+ if(u.pathname==="/api/v1/patients/"+patient)return json({patientId:patient,identityStatus:"verified",revision:3});
+ return answer.clone();
+};
+const readOf=async(fn,part,answer,caps=READER,query="")=>{const calls=[];const r=await fn(get(part,caps,query),patient,kase,{env,fetcher:service(calls,answer)});return {r,calls,body:await r.json()};};
+const STEM="/api/v1/triage/patients/"+patient+"/cases/"+kase;
+
+test("the handoff read is forwarded to the contract's path and answers exactly what the service said",async()=>{
+ for(const state of [{handoff:{outcome:"HELD",pointId:point,waitingReason:"AWAITING_PAYMENT"},ticketState:null},{handoff:{outcome:"QUEUED",pointId:point},ticketState:"WAITING"},
+  {handoff:{outcome:"QUEUED",pointId:point},ticketState:"CALLED"},{handoff:{outcome:"QUEUED",pointId:point},ticketState:"IN_CONSULTATION"},{handoff:{outcome:"NONE",pointId:null},ticketState:null}]){
+  const a=await readOf(readTriageHandoff,"handoff",json(state));
+  assert.equal(a.r.status,200,JSON.stringify(state));
+  assert.deepEqual(a.body,state);
+  assert.equal(a.calls.at(-1),STEM+"/handoff","no query string, no other path");
+  assert.equal(a.r.headers.get("cache-control"),"no-store, private");
+ }
+});
+
+test("a handoff the contract does not describe is refused, never guessed",async()=>{
+ for(const bad of [{handoff:{outcome:"QUEUED",pointId:point}},{handoff:{outcome:"QUEUED",pointId:point},ticketState:null},{handoff:{outcome:"QUEUED",pointId:point},ticketState:"DONE"},
+  {handoff:{outcome:"HELD",pointId:point,waitingReason:"AWAITING_PAYMENT"},ticketState:"WAITING"},{handoff:{outcome:"HELD",pointId:point},ticketState:null},{handoff:{outcome:"NONE",pointId:point},ticketState:null},
+  {handoff:{outcome:"NONE",pointId:null},ticketState:null,doctor:actor},{handoff:{outcome:"SENT",pointId:point},ticketState:null},{ticketState:null}]){
+  const a=await readOf(readTriageHandoff,"handoff",json(bad));
+  assert.equal(a.r.status,503,JSON.stringify(bad));assert.equal(a.body.code,"invalid_source_record");
+ }
+});
+
+test("the two case reads need the rights of the case read, take no query, and keep the service's refusals",async()=>{
+ for(const [fn,part] of [[readTriageHandoff,"handoff"],[readTriageAssessment,"assessment"]]){
+  for(const caps of [["patient:view"],["triage:read"],["triage:assess","triage:sign"]]){
+   const a=await readOf(fn,part,json({}),caps);
+   assert.equal(a.r.status,404,part+" "+caps.join(" "));
+   assert.deepEqual(a.calls,[],"nothing reaches the service without the rights");
+  }
+  const query=await readOf(fn,part,json({}),READER,"?pointId="+point);
+  assert.equal(query.r.status,400);assert.deepEqual(query.calls,[]);
+  assert.equal((await fn(get(part),"not-a-patient",kase,{env,fetcher:service([],json({}))})).status,400);
+  assert.equal((await fn(get(part),patient,"not-a-case",{env,fetcher:service([],json({}))})).status,400);
+  for(const [up,want] of [[404,404],[401,401],[403,404],[500,503]]){
+   const a=await readOf(fn,part,json({status:up,code:"x"},up));
+   assert.equal(a.r.status,want,part+" "+up);assert.equal(a.body.code,part==="handoff"?"handoff_unavailable":"assessment_unavailable");
+  }
+ }
+});
+
+const obs=(o={})=>({id:"00000000-0000-4000-8000-0000000000f1",code:"HEART_RATE",value:"88",unit:"/min",takenAt:"2026-12-12T08:41:00Z",recordedBy:actor,replaces:null,replacedBy:null,...o});
+const record=(o={})=>({caseId:kase,patientId:patient,stage:"ASSESSING",revision:9,signed:false,arrivalReason:"Headache",narrative:"Headache for two days.",addenda:[],
+ declinedMeasurements:[{code:"WEIGHT",reason:"Patient unable to stand"}],priorityCode:null,observations:[obs({value:"188",replacedBy:"00000000-0000-4000-8000-0000000000f2"}),obs({id:"00000000-0000-4000-8000-0000000000f2",replaces:"00000000-0000-4000-8000-0000000000f1"})],...o});
+
+test("the assessment read returns what was saved, with every version of a measurement, and only the members the screen shows",async()=>{
+ const a=await readOf(readTriageAssessment,"assessment",json(record()));
+ assert.equal(a.r.status,200);
+ assert.equal(a.calls.at(-1),STEM+"/assessment");
+ assert.deepEqual(Object.keys(a.body).sort(),["addenda","arrivalReason","caseId","declinedMeasurements","narrative","observations","patientId","revision","signed","stage"]);
+ assert.equal(a.body.narrative,"Headache for two days.");
+ assert.deepEqual(a.body.observations.map(o=>[o.value,o.replaces,o.replacedBy]),[["188",null,"00000000-0000-4000-8000-0000000000f2"],["88","00000000-0000-4000-8000-0000000000f1",null]]);
+ assert.deepEqual(Object.keys(a.body.observations[0]).sort(),["code","id","replacedBy","replaces","takenAt","unit","value"],"the staff identifier stays on the server: the screen has no name to show for it");
+ assert.deepEqual(a.body.declinedMeasurements,[{code:"WEIGHT",reason:"Patient unable to stand"}]);
+ const empty=await readOf(readTriageAssessment,"assessment",json(record({arrivalReason:null,narrative:null,declinedMeasurements:[],observations:[]})));
+ assert.equal(empty.r.status,200);assert.deepEqual(empty.body.observations,[]);assert.equal(empty.body.narrative,null);
+});
+
+test("an assessment record of another case, or one the contract does not describe, is refused",async()=>{
+ for(const bad of [record({caseId:patient}),record({patientId:kase}),record({stage:"SOMEWHERE"}),record({revision:0}),record({signed:"no"}),record({narrative:7}),record({addenda:"x"}),record({tenantId:tenant}),
+  record({observations:[obs({note:"x"})]}),record({observations:[obs({id:"1"})]}),record({observations:[obs({takenAt:"yesterday"})]}),record({observations:[obs({replacedBy:"later"})]}),
+  record({observations:[obs({recordedBy:null})]}),record({declinedMeasurements:[{code:"WEIGHT"}]}),(()=>{const r=record();delete r.priorityCode;return r;})()]){
+  const a=await readOf(readTriageAssessment,"assessment",json(bad));
+  assert.equal(a.r.status,503,JSON.stringify(bad).slice(0,90));assert.equal(a.body.code,"invalid_source_record");
+ }
 });

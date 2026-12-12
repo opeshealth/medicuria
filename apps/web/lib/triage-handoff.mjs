@@ -176,3 +176,115 @@ export function signedPlacement(caseId,entries){
 export function fill(template,values){
  return template.replace(/\{([a-z]+)\}/g,(whole,key)=>Object.hasOwn(values,key)?String(values[key]):whole);
 }
+
+/** A sentence with a count: `one` when the count is 1, otherwise `many`; {n} is the count. */
+export function countText(n,one,many){
+ return fill(n===1?one:many,{n:String(n)});
+}
+
+/** Numbers the reads of one list. Only the newest read started may be shown: an older answer that arrives late is dropped. */
+export function readOrder(){
+ let started=0;
+ return {start:()=>++started,newest:n=>n===started};
+}
+
+const TICKETS=["WAITING","CALLED","IN_CONSULTATION"];
+/**
+ * The answer of the handoff read (where the patient of a triage case stands at this moment), or null when it is not the contract's shape:
+ * queued with the state of the live ticket, held with what is awaited, or none.
+ */
+export function readHandoffState(body){
+ if(!body||typeof body!=="object")return null;
+ const h=readHandoff(body);
+ if(h.kind==="unknown")return null;
+ if(h.kind==="queued")return TICKETS.includes(body.ticketState)?{kind:"queued",pointId:h.pointId,ticket:body.ticketState}:null;
+ if(body.ticketState!==null)return null;
+ return h.kind==="none"?{kind:"none"}:{kind:h.kind,pointId:h.pointId};
+}
+
+/**
+ * Where a signed case stands, for the signed list, the move form and the sentence after signing. `placement` is what the live tickets say
+ * (signedPlacement, or undefined when they could not all be read); `state` is the handoff read (readHandoffState, or null when it could
+ * not be read); `points` name the consultation points.
+ * waiting / withDoctor: the patient has a live ticket. heldPayment / heldVitals / heldTriage: the patient joins the point's queue when
+ * that clears. notSent: in no queue and nothing held. notInQueue: no live ticket was found and the handoff could not be read, so "never
+ * sent" and "held until payment" cannot be told apart. undefined: nothing could be read, and nothing is said.
+ */
+export function signedStanding(placement,state,points){
+ const named=pointId=>{const p=(Array.isArray(points)?points:[]).find(x=>x&&x.pointId===pointId);return {pointId,nameEn:p?p.nameEn:"",nameFr:p?p.nameFr:""};};
+ if(placement&&placement.kind!=="notSent")return {kind:placement.kind==="withDoctor"?"withDoctor":"waiting",pointId:placement.pointId,nameEn:placement.nameEn,nameFr:placement.nameFr};
+ if(state){
+  if(state.kind==="none")return {kind:"notSent"};
+  if(state.kind==="queued")return {kind:state.ticket==="IN_CONSULTATION"?"withDoctor":"waiting",...named(state.pointId)};
+  return {kind:state.kind,...named(state.pointId)};
+ }
+ return placement?{kind:"notInQueue"}:undefined;
+}
+
+/**
+ * What the "next step" cell of a signed patient's row offers: send (known to be in no queue), sendUnsure (no live ticket, handoff not
+ * read: the action is offered but is not the filled one), check (the place is not known: read again), noRight (the patient is in no
+ * queue and this session may not send), none (waiting, with the doctor or held: nothing to do here).
+ */
+export function signedRowStep(kind,canSend){
+ if(!kind)return "check";
+ if(kind==="notSent")return canSend?"send":"noRight";
+ if(kind==="notInQueue")return canSend?"sendUnsure":"noRight";
+ return "none";
+}
+
+/** How many signed patients are in no doctor's queue (and not held), and how many could not be checked. */
+export function signedCounts(rows,standings){
+ let notInQueue=0,unchecked=0;
+ for(const r of Array.isArray(rows)?rows:[]){
+  const kind=standings?.[r.caseId]?.kind;
+  if(!kind)unchecked++;else if(kind==="notSent"||kind==="notInQueue")notInQueue++;
+ }
+ return {notInQueue,unchecked};
+}
+
+/** The tone of the sentence shown after signing: ok only once the patient is in a doctor's queue (the answer said QUEUED, or a read found the ticket). */
+export function outcomeTone(kind,standingKind){
+ return kind==="queued"||(kind==="unknown"&&(standingKind==="waiting"||standingKind==="withDoctor"))?"ok":"warning";
+}
+
+/** What the move form's button does: nothing specific until a patient is chosen, move a patient who is waiting, otherwise send. */
+export function moveAction(chosen,standingKind){
+ return !chosen?"choose":standingKind==="waiting"?"move":"send";
+}
+
+/**
+ * Bringing one signed case into the move form ("Send to the doctor" after signing). apply: the list holds the case. read: the list on
+ * screen may be older than the signature, so it is read again first. absent: read again since the request and still not there, which the
+ * nurse must be told. wait: a read is under way or failed. none: nothing asked, or already brought in.
+ * `loads` counts completed reads; `askedAt` is that count when the fresh read was started for this request, or null.
+ */
+export function bringStep({wanted,appliedToken,inList,ready,loads,askedAt}){
+ if(!wanted||appliedToken===wanted.token)return "none";
+ if(inList)return "apply";
+ if(askedAt===null||askedAt===undefined)return "read";
+ return ready&&loads>askedAt?"absent":"wait";
+}
+
+const SIGN_OF={SPO2_ROOM_AIR:"SPO2",SPO2_ON_OXYGEN:"SPO2"};
+/**
+ * The measurements saved on a case, one entry per vital sign in the order first recorded: `latest` is the newest value that no later
+ * entry corrects (of two taken at the same time, the one recorded last), `earlier` the other values newest first, each with `corrected`
+ * true when a later entry replaced it. Saturation on room air and on oxygen are one sign.
+ */
+export function recordedVitals(observations){
+ const bySign=new Map();
+ (Array.isArray(observations)?observations:[]).forEach((o,index)=>{
+  if(!o||typeof o.code!=="string")return;
+  const sign=SIGN_OF[o.code]??o.code;
+  if(!bySign.has(sign))bySign.set(sign,[]);
+  bySign.get(sign).push({...o,index});
+ });
+ const newestFirst=(a,b)=>String(b.takenAt).localeCompare(String(a.takenAt))||b.index-a.index;
+ return [...bySign].map(([sign,list])=>{
+  const sorted=[...list].sort(newestFirst);
+  const latest=sorted.find(o=>o.replacedBy===null||o.replacedBy===undefined)??null;
+  const strip=({index,...o})=>o;
+  return {sign,latest:latest?strip(latest):null,earlier:sorted.filter(o=>o!==latest).map(o=>({...strip(o),corrected:!(o.replacedBy===null||o.replacedBy===undefined)}))};
+ });
+}

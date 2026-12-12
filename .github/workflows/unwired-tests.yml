@@ -75,6 +75,7 @@ jobs:
             tests/demo_login.test.mjs \
             tests/synthetic_ci_gates_default_dark.test.mjs \
             tests/facility_zone_screens.test.mjs \
+            tests/facility_time_helper.test.mjs \
             tests/m31_retention_settings.test.mjs \
             tests/m19_stored_print.test.mjs \
             tests/m33_grant_sync_clinical_lane.test.mjs \
@@ -97,6 +98,9 @@ jobs:
             tests/consultation_lab_test_names.test.mjs \
             tests/consultation_patient_summary.test.mjs \
             tests/consultation_progress.test.mjs \
+            tests/consultation_doctor_screens_web.test.mjs \
+            tests/consultation_queue_commands.test.mjs \
+            tests/consultation_queue_commands_bff.test.mjs \
             tests/control_height_mobile.test.mjs \
             tests/dashboard_visuals.test.mjs \
             tests/detail_pages.test.mjs \
@@ -115,6 +119,9 @@ jobs:
             tests/m02_appointment_status_tabs.test.mjs \
             tests/m03_ed_board.test.mjs \
             tests/m03_triage_assessment_web.test.mjs \
+            tests/m03_triage_handoff_lib.test.mjs \
+            tests/m03_sign_and_send_bff.test.mjs \
+            tests/m03_sign_and_send_web.test.mjs \
             tests/m04_ward_page.test.mjs \
             tests/m05_attachments_web.test.mjs \
             tests/m05_note_start_visit.test.mjs \
@@ -240,6 +247,8 @@ jobs:
             test_gapc_force_rls_check.py \
             test_gapc_identity_manifest.py \
             test_gapc_cm_reference_loads.py \
+            test_api_reference_current.py \
+            test_triage_to_consultation_contract.py \
             test_acceptance_validators.py \
             test_batch3_ci_validator_holes.py ; do
             echo "::group::$f"; python3 "tests/$f"; echo "::endgroup::"

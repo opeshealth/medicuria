@@ -43,3 +43,24 @@ export function triageNextStep(row:{stage:string;firstLook:string|null;emergency
 export type SignedPlacement={kind:"notSent"}|{kind:"sent"|"withDoctor";pointId:string;nameEn:string;nameFr:string};
 export function signedPlacement(caseId:string,entries:readonly {triageCaseId?:string|null;pointId:string;pointNameEn:string;pointNameFr:string;state:string}[]):SignedPlacement;
 export function fill(template:string,values:Record<string,string>):string;
+export function countText(n:number,one:string,many:string):string;
+export function readOrder():{start():number;newest(n:number):boolean};
+
+export type TicketState="WAITING"|"CALLED"|"IN_CONSULTATION";
+export type HeldKind="heldPayment"|"heldVitals"|"heldTriage";
+/** The handoff read: where the patient of a triage case stands at this moment. */
+export type HandoffState={kind:"queued";pointId:string;ticket:TicketState}|{kind:HeldKind;pointId:string}|{kind:"none"};
+export function readHandoffState(body:unknown):HandoffState|null;
+/** `nameEn`/`nameFr` are empty when the point is not in the list of points that was read. */
+export type SignedStanding={kind:"waiting"|"withDoctor"|HeldKind;pointId:string;nameEn:string;nameFr:string}|{kind:"notSent"|"notInQueue"};
+export function signedStanding(placement:SignedPlacement|undefined,state:HandoffState|null|undefined,points:readonly {pointId:string;nameEn:string;nameFr:string}[]):SignedStanding|undefined;
+export type SignedRowStep="send"|"sendUnsure"|"check"|"noRight"|"none";
+export function signedRowStep(kind:SignedStanding["kind"]|undefined,canSend:boolean):SignedRowStep;
+export function signedCounts(rows:readonly {caseId:string}[],standings:Partial<Record<string,SignedStanding>>):{notInQueue:number;unchecked:number};
+export function outcomeTone(kind:HandoffKind,standingKind:SignedStanding["kind"]|undefined):"ok"|"warning";
+export function moveAction(chosen:boolean,standingKind:SignedStanding["kind"]|undefined):"choose"|"move"|"send";
+export function bringStep(state:{wanted:{caseId:string;token:number}|null|undefined;appliedToken:number;inList:boolean;ready:boolean;loads:number;askedAt:number|null|undefined}):"none"|"apply"|"read"|"absent"|"wait";
+
+export type RecordedObservation={id:string;code:string;value:string;unit:string;takenAt:string;replaces:string|null;replacedBy:string|null};
+export type RecordedVital<O extends RecordedObservation=RecordedObservation>={sign:string;latest:O|null;earlier:(O&{corrected:boolean})[]};
+export function recordedVitals<O extends RecordedObservation>(observations:readonly O[]|null|undefined):RecordedVital<O>[];
