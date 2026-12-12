@@ -1162,6 +1162,120 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SelfLeaveIn'
+  /me/leave-requests/{id}/cancel:
+    post:
+      operationId: cancelMyLeaveRequest
+      summary: Cancel my own leave request while it is still pending
+      description: Requires `staff:self_profile`. Only the person who filed the request, only while SUBMITTED; audited.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion]
+              properties:
+                expectedVersion:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                reason:
+                  type: string
+                  maxLength: 300
+  /me/roster:
+    get:
+      operationId: myRoster
+      summary: My published roster shifts (at most 31 days)
+      description: Requires `staff:self_profile`. Own staff record only; PUBLISHED rosters only.
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /me/payslips:
+    get:
+      operationId: myPayslips
+      summary: My payslips from approved or reconciled payroll runs
+      description: Requires `staff:self_profile`. Own staff record only; never another person's pay.
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /me/payslips/{id}:
+    get:
+      operationId: myPayslip
+      summary: One of my payslips with its breakdown
+      description: Requires `staff:self_profile`. Another person's payslip answers 404.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /shift-templates:
     get:
       operationId: templates

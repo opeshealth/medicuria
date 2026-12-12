@@ -249,11 +249,13 @@ public class ProfileService {
    return m("employment",employment(s),"profile",contacts(staffId),"credentials",credentials(staffId));
   });
  }
- /** Names for screens that otherwise show a short reference: id, account reference, display name, position and department. Nothing else. */
+ /** Names for screens that otherwise show a short reference: id, account reference, display name, position, department and the work phone the person set. Nothing else (never the private phone). */
  public Map<String,Object> directory(Actor a){
   if(!a.has(Perm.STAFF_READ))a.require(Perm.SELF_PROFILE);
-  return db.scoped(a,()->m("items",db.rows("SELECT s.id,s.user_ref,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.title AS role,d.name AS department "+
+  return db.scoped(a,()->m("items",db.rows("SELECT s.id,s.user_ref,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.title AS role,d.name AS department,pr.work_phone "+
    "FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id "+
+   // work phone/extension only, as set by the person on their own profile; the private phone is never returned here
+   "LEFT JOIN medicuria_hr.staff_profiles pr ON pr.staff_id=s.id "+
    "ORDER BY s.family_name,s.given_name,s.id LIMIT 2000")));
  }
 }
