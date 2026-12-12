@@ -14,9 +14,9 @@ assert 'CREATE TABLE patient_registration_review_decisions' in sql
 for required in ['candidate_revision','command_id uuid NOT NULL','patient_id uuid NOT NULL','reviewer_id <> registrar_id','fingerprint_hmac','revoked_at','FORCE ROW LEVEL SECURITY','REVOKE ALL ON patient_registration_review_decisions FROM PUBLIC']:
  assert required in sql,required
 assert 'CREATE POLICY' not in sql and 'GRANT SELECT' not in sql
+# The locked intake preview at this address was replaced by the working registration screen (M01-S02); the old address only redirects.
 web=(p/'apps/web/app/workforce/patients/new/page.tsx').read_text()
-assert 'registrationFieldStructure' in web and 'registrationIssueSummary' in web
-assert 'aria-live="polite"' in web and 'disabled aria-describedby="intake-unavailable"' in web
+assert 'redirect(screenPath("M01-S02"))' in web
 assert 'fetch(' not in web and 'localStorage' not in web and '<input' not in web
 mobile=(p/'apps/staff-mobile/App.tsx').read_text()
 assert "import {RegistrationPreview} from './RegistrationPreview'" in mobile
@@ -24,5 +24,5 @@ assert '<RegistrationPreview locale={locale}/>' in mobile
 preview=(p/'apps/staff-mobile/RegistrationPreview.tsx').read_text(encoding='utf-8')
 assert 'disabled={true}' in preview and 'onPress' not in preview and '<TextInput' not in preview
 screen=json.loads((p/'registers/canonical-screens.json').read_text())['screen_register']
-assert len(screen)==261 and next(x for x in screen if x['id']=='M01-S02')['code_status']=='not_implemented'
+assert len(screen)>=261 and next(x for x in screen if x['id']=='M01-S02')['path']=='/workforce/patients/new-patient-registration'
 print('PASS P01-B0030/P02-B0033-36: unexposed contract, RLS quarantine, read-only UI sources, intact canonical inventory')
