@@ -1,6 +1,6 @@
 # First delivery: triage → doctor's queue → consultation
 
-Status: design, 12 December 2026. Base: main `9b9c04956`. Branch: `claude/triage-to-consultation`.
+Status: built and run end to end on the synthetic stack, 12 December 2026 (section 9). Not a statement of production readiness. Base: main `9b9c04956`. Branch: `claude/triage-to-consultation`.
 Owner direction: one complete, tested workflow before expanding; API-first; Spring Boot + PostgreSQL as the backend standard; Issue #71 and release gates stay.
 
 This document fixes the behaviour. The contract (`contracts/openapi/medicuria-triage-to-consultation-v1.json`, OpenAPI 3.1) is written from it before any handler or screen changes.
@@ -94,3 +94,33 @@ Nothing about one hospital is written in the code of this path. The full list, w
 - **Visit reuse.** `MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS`, 0 to 720, default 24.
 - **Hold period.** `MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS`, 1 to 720, default 24: how long a patient who is not yet eligible stays held for a consultation point before the request is closed as expired. A deployment setting for the same reason as visit reuse.
 - **Still deployment settings or constants, not in the administration panel:** visit reuse hours, cleared payment states, queue-call channels, how long a call stays on the display. clinical-core has no settings table for the consultation flow yet; the pattern to follow is the order-flow settings (V498).
+
+## 9. Result of the signed-in run
+Run [48930440604](https://github.com/opeshealth/medicuria/actions/runs/48930440604), head `2a3e98be7`, workflow `m03-triage-to-consultation.yml`: staff sign-in form, the real web service, clinical-core and PostgreSQL 18.6, synthetic data. 15 of 15 steps pass.
+
+| Step | What was proven |
+|---|---|
+| 00, 12, 13 | Sign-in with staff ID and password; wrong password refused; first use sets own password and PIN; after sign-out the queue page and the API ask for sign-in again. |
+| 01 | Payment rule kept: unpaid routine call refused (`409 payment_not_cleared`), paid call goes through, emergency queued with no payment, unpaid signed patient held and in no queue. |
+| 02 | The nurse's complaint and six measurements are saved and shown again after a reload. She chooses the patient again after a reload: by design nothing about a patient is kept in the address or in browser storage. |
+| 03, 04 | Sign and send: queued at the named point. The same command again after a lost reply: `replay: true`, exactly one ticket. |
+| 05, 06 | The receiving doctor sees one row with the vital signs as entered. Another doctor, a prescriber, the triage nurse and a cashier are refused; the ticket does not change. |
+| 07 | Call, then Start: the chart opens on the right patient and visit. Start again after a lost reply: same visit, one ticket. |
+| 08 | A note saved in the consultation reopens in a new tab with the patient, the visit and the note. |
+| 09 | Finish: out of every queue; the nurse's screen is told a doctor has seen the patient; the same triage visit cannot be sent again (`409 already_consulted`). |
+| 10 | The main action is inside the window in French at 375 px and in English at 1280 px, nurse and doctor, no sideways scroll. |
+| 14 | 159 recorded exchanges validate against the contract. |
+
+Faults the run found in the application, each fixed test first:
+- The triage board showed a user a copy older than her own step (on main since `6c6ffa8f9`).
+- The first thing a doctor entered in a consultation drawer was thrown away: typing "Fever" left "ever" (on main since 9 December; note, diagnosis, prescription, laboratory and imaging forms).
+- After Finish the web service refused the service's `CONSULTED` answer, so the nurse's screen could not say a doctor had seen the patient.
+
+## 10. Not proven, and what remains blocked
+- **Same-day patients and consent.** A chart read needs an active consent directive for the patient (privacy service, three different members of staff: create, check, activate). A patient registered today has none: the doctor can call, start and finish, but the chart is refused (step 11: visit summary 404, the screen says the visit is not in the doctor's care). The rule is unchanged by this delivery. How consent for care is recorded at registration is the owner's decision; until then the path is complete only for patients who hold a directive.
+- Denial for another facility is proven in the PostgreSQL integration tests, not in the browser: the stack has one facility.
+- Wrong-role answers through the web service are 404 or 401; the contract documents 403 for the clinical service itself.
+- The acuity policy routes are wired in the production composition root only; on the synthetic stack the nurse's page says the policy could not be read.
+- Screen-reader, real-device and native French review; the native phone app.
+- Keycloak is not part of this delivery (owner decision of 12 December: the staff ID and PIN sign-in stays).
+- Issue #71 and the hospital release gates are unchanged. A passing run is not a release decision.
