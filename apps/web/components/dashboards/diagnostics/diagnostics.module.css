@@ -145,3 +145,17 @@
 .qcRowMain{display:flex;align-items:center;gap:8px}
 .qcShift{color:var(--muted);font-size:.75rem}
 .qcSummary{margin:4px 0 0;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Pharmacist home: the work list beside the chosen prescription; one column when narrow. */
+.pharmacy{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9) * 6)),1fr));gap:var(--card-gap);align-items:start;min-width:0}
+.pharmacy>*{min-width:0}
+.pick{min-height:var(--control-height);padding:0 var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--link);font:inherit;font-weight:600;text-align:start;cursor:pointer}
+.pick[aria-pressed="true"]{border-color:var(--navy);background:var(--selected-bg)}
+.pick:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.detail{display:grid;gap:var(--space-3)}
+.detail dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
+.detail dt{color:var(--muted);font-size:var(--type-helper)}
+.detail dd{margin:0}
+.pharmacy a,.pharmacy button,.pharmacy+div a,.pharmacy+div button{min-height:var(--control-height)}
+.pharmacy a,.pharmacy h4,.pharmacy span,.pharmacy strong,.pharmacy button,.pharmacy+div a,.pharmacy+div span,.pharmacy+div button,.pharmacy+div h4{font-size:max(1em,var(--type-helper))}
+.pharmacy table td>span{white-space:nowrap}

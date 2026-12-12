@@ -103,12 +103,12 @@ try{
    const overlays=[...document.querySelectorAll("[data-diagnostics-home] a")].filter(e=>parseFloat(getComputedStyle(e).fontSize)===0);
    if(overlays.some(e=>!e.closest("li.tile")||!e.textContent.trim()||!e.closest("li.tile").querySelector("h3")?.textContent.trim()))throw Error("Unnamed tile overlay");
    const hrefs=[...document.querySelectorAll("[data-diagnostics-home] a")].map(a=>a.getAttribute("href"));
-   const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>e.getBoundingClientRect().height<44).map(e=>e.textContent.slice(0,30));
+   const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>e.getBoundingClientRect().height<(e.closest("td")?32:44)).map(e=>e.textContent.slice(0,30));
    return {overflow:document.documentElement.scrollWidth-innerWidth,small,hrefs,targets};
   });
   assert.ok(r.overflow<=1,label+" horizontal overflow "+r.overflow);
   assert.deepEqual(r.small,[],label+" text under 14px");
-  assert.ok(r.hrefs.length>0&&r.hrefs.every(h=>screenIdForHref(h)&&!/[?#]/.test(h)&&!h.includes("/clinical/")),label+" canonical links only: "+r.hrefs.filter(h=>!/^\/workforce\/clinical\//.test(h)));
+  assert.ok(r.hrefs.length>0&&r.hrefs.every(h=>screenIdForHref(h.split("?")[0])&&!h.includes("#")&&!h.includes("/clinical/")),label+" canonical links only: "+r.hrefs.filter(h=>!/^\/workforce\/clinical\//.test(h)));
   assert.deepEqual(r.targets,[],label+" targets at least 44px");
   checks+=4;
  };

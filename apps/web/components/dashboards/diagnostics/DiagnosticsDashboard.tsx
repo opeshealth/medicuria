@@ -12,11 +12,13 @@ import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import styles from "./diagnostics.module.css";
+import {PatientBanner} from "../kit";
 import {HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 type Lang="en"|"fr";
@@ -276,31 +278,27 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
  const qPhase=combinedPhase(reads,["queue"]);
  const stage=(s:string)=>(p.stage as Record<string,string>)[s]??s;
 
- const [qSearch,setQSearch]=useState("");
- const [stageFilter,setStageFilter]=useState("");
- const [statOnly,setStatOnly]=useState(false);
+ const [search,setSearch]=useState("");
+ const [filter,setFilter]=useState<""|"urgent"|"routine">("");
+ const [picked,setPicked]=useState("");
  const [regSearch,setRegSearch]=useState("");
-
- const stageItems=(["verify","release","handover","denied"] as const)
-  .map(s=>({value:s,label:stage(s),count:v.queue.filter(r=>r.stage===s).length}))
-  .filter(x=>x.count>0);
-
- const filteredQueue=useMemo(()=>{
-  const term=qSearch.trim().toLowerCase();
-  return v.queue.filter(r=>{
-   if(stageFilter&&r.stage!==stageFilter)return false;
-   if(statOnly&&priorityRank(r.priority)>1)return false;
-   if(!term)return true;
-   const hay=[show(r.patientLabel),medicine(r.productCode),show(r.orderRef),stage(r.stage),show(r.priority)].join(" ").toLowerCase();
-   return hay.includes(term);
-  });
- },[v.queue,stageFilter,statOnly,qSearch,medicine]);
-
  const filteredRegister=useMemo(()=>{
   const term=regSearch.trim().toLowerCase();
   if(!term)return v.registerChecks;
   return v.registerChecks.filter(r=>[show(r.movementType),show(r.locationCode),show(r.reasonCode)].join(" ").toLowerCase().includes(term));
  },[v.registerChecks,regSearch]);
+ const isUrgent=(r:Row)=>priorityRank(r.priority)<=1;
+ const rows=useMemo(()=>{
+  const term=search.trim().toLowerCase();
+  return v.queue.filter(r=>{
+   if(filter&&isUrgent(r)!==(filter==="urgent"))return false;
+   return !term||[show(r.patientLabel),medicine(r.productCode),stage(r.stage),show(r.priority)].join(" ").toLowerCase().includes(term);
+  });
+ },[v.queue,filter,search,medicine]);
+ const chosen=rows.find(r=>show(r.orderRef)===picked)??rows[0];
+ const allergy=usePatientAllergyStatus(typeof chosen?.patientRef==="string"?chosen.patientRef:null,lang);
+ const stageBadge=(r:Row)=><Badge tone={r.stage==="denied"?"urgent":r.stage==="handover"?"good":r.stage==="release"?"warning":"info"}>{stage(r.stage)}</Badge>;
+ const quantity=(r:Row)=>show(r.quantity)+(r.unit?" "+r.unit:"");
 
  const stockTile=(label:string,list:Row[],src:string,screen:string,tone:Tone)=>{const ph=combinedPhase(reads,[src]);
   return ph==="ready"||ph==="empty"?<StatTile label={label} value={countText(t,list.length,!!(reads[src] as Read)?.capped)} tone={list.length?tone:undefined}
@@ -317,44 +315,46 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
   return <RowChip screen={g.workbench} onNavigate={()=>stashOrder(r)} variant={priorityRank(r.priority)<=1?"urgent":"primary"}>{fr?"Ouvrir l’ordonnance":"Open prescription"}<ArrowRight aria-hidden="true"/></RowChip>;
  };
 
+ const figure=(label:string,src:string,count:number,screen:string,tone:Tone)=>{const ph=combinedPhase(reads,[src]);
+  if(ph==="denied")return null;
+  return ph==="ready"||ph==="empty"?<StatTile label={label} value={countText(t,count,!!(reads[src] as Read)?.capped)} tone={count?tone:undefined} href={href(screen)} linkLabel={t.open}/>:<StatTile label={label} state={stateFor(ph,t)}/>;};
+
  return <>
-  <Board t={t} tabs={[
-   {id:"queue",label:p.queue,phase:qPhase,count:v.queue.length,capped:!!(reads.queue as Read)?.capped,node:
-    <Panel id="diag-queue" span={8} icon={Pill} title={p.queue} description={p.queueDesc} action={<Open screen={g.queue} t={t}/>}>
-     {qPhase==="ready"&&v.queue.length>0&&<>
-      <FilterChips label={p.stageCounts} items={stageItems} active={stageFilter} onSelect={setStageFilter} lang={lang}/>
-      <WorklistToolbar query={qSearch} onQuery={setQSearch} lang={lang} placeholder={fr?"Rechercher patient, médicament ou étape…":"Search patient, medicine, or stage…"}>
-       <button type="button" className={statOnly?styles.toggleChipActive:styles.toggleChip} aria-pressed={statOnly} onClick={()=>setStatOnly(s=>!s)}>
-        <Siren aria-hidden="true"/>{fr?`STAT / Urgent (${v.stat.length})`:`STAT / ASAP (${v.stat.length})`}
-       </button>
-      </WorklistToolbar>
-     </>}
-     <Rows t={t} lang={lang} screen={g.queue} phase={qPhase} capped={(reads.queue as Read)?.capped} caption={p.queue} rows={filteredQueue}
-      filteredEmpty={v.queue.length>0&&filteredQueue.length===0} rowKey={r=>show(r.orderRef)}
-      rowTone={r=>priorityRank(r.priority)<=1?"urgent":undefined} columns={[
-      {key:"priority",label:c.priority,render:r=><Priority value={r.priority} t={t}/>},
-      {key:"patient",label:c.patient,render:r=><strong>{show(r.patientLabel)}</strong>},
-      {key:"product",label:c.product,render:r=>medicine(r.productCode)},
-      {key:"qty",label:c.qty,numeric:true,render:r=>show(r.quantity)+(r.unit?" "+r.unit:"")},
-      {key:"stage",label:c.stage,render:r=><Badge tone={r.stage==="denied"?"urgent":r.stage==="handover"?"good":r.stage==="release"?"warning":"info"}>{stage(r.stage)}</Badge>},
-      {key:"act",label:fr?"Action":"Action",render:pharmacyAction}]}/>
-    </Panel>},
-   {id:"register",label:p.register,phase:combinedPhase(reads,["movements"]),count:v.registerChecks.length,capped:!!(reads.movements as Read)?.capped,node:
-    <Panel id="diag-register" span={6} icon={ClipboardCheck} title={p.register} description={p.registerDesc} action={<Open screen={g.register} t={t}/>}>
-     {v.registerChecks.length>0&&<WorklistToolbar query={regSearch} onQuery={setRegSearch} lang={lang} placeholder={fr?"Rechercher mouvement, emplacement ou motif…":"Search movement, location, or reason…"}/>}
-     <Rows t={t} lang={lang} screen={g.register} phase={combinedPhase(reads,["movements"])} capped={(reads.movements as Read)?.capped} caption={p.register} rows={filteredRegister}
-      filteredEmpty={v.registerChecks.length>0&&filteredRegister.length===0} rowKey={r=>show(r.movementId)} columns={[
-      {key:"type",label:c.type,render:r=>show(r.movementType)},
-      {key:"location",label:c.location,render:r=>show(r.locationCode)},
-      {key:"qty",label:c.qty,numeric:true,render:r=>show(r.quantity)},
-      {key:"reason",label:c.reason,render:r=>show(r.reasonCode)},
-      {key:"proposed",label:c.proposed,render:r=>when(lang,r.proposedAt)},
-      {key:"act",label:fr?"Contrôle":"Sign-off",render:r=><RowChip screen={g.register} params={{movement:r.movementId?String(r.movementId):undefined}} variant="primary">{fr?"Contre-signer":"Witness"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
-     {/* These movements do not say which products are controlled, so they are not presented as a controlled-drug register. */}
-     <Gap t={t}>{p.registerGap}</Gap>
-    </Panel>},
-   {id:"stock",label:p.stockAlerts,phase:"ready",node:
-    <Panel id="diag-stock" span={6} icon={PackageX} title={p.stockAlerts} description={p.stockDesc} action={<Open screen={g.stock} t={t}/>}>
+  <div data-span={12} data-kpi-row><TileList label={p.kpis}>
+   {figure(p.inQueue,"queue",v.queue.length,g.queue,"info" as Tone)}
+   {figure(stage("handover"),"queue",v.toHandOver.length,g.queue,"good" as Tone)}
+   {figure(p.low,"reorder",v.lowStock.length,g.stock,"warning")}
+   {figure(p.interventions,"exceptions",v.exceptions.length,g.exceptions,"urgent")}
+  </TileList></div>
+  <div className={styles.pharmacy} data-span={12}>
+   <Panel id="diag-queue" icon={Pill} title={p.queue} description={p.queueDesc} action={<Open screen={g.queue} t={t}/>}>
+    {qPhase==="ready"&&v.queue.length>0&&<>
+     <FilterChips label={p.stageCounts} lang={lang} active={filter} onSelect={x=>setFilter(x as typeof filter)} items={[
+      {value:"urgent",label:fr?"Urgent":"Urgent",count:v.queue.filter(isUrgent).length},
+      {value:"routine",label:fr?"Normal":"Normal",count:v.queue.filter(r=>!isUrgent(r)).length}].filter(x=>x.count>0)}/>
+     <WorklistToolbar query={search} onQuery={setSearch} lang={lang} placeholder={fr?"Rechercher patient, médicament ou étape…":"Search patient, medicine, or stage…"}/>
+    </>}
+    {qPhase!=="ready"||!rows.length?<Rows t={t} lang={lang} screen={g.queue} phase={qPhase} caption={p.queue} rows={[]} filteredEmpty={qPhase==="ready"&&v.queue.length>0} rowKey={r=>show(r.orderRef)} columns={[]}/>
+    :<div className="list-rows-wrap"><table className="list-rows" aria-label={p.queue}>
+      <thead><tr><th scope="col">{c.patient}</th><th scope="col">{c.product}</th><th scope="col">{c.priority}</th><th scope="col">{c.stage}</th></tr></thead>
+      <tbody>{rows.map(r=>{const key=show(r.orderRef),on=r===chosen;return <tr key={key} data-handed={on||undefined}>
+       <td data-primary="" data-label={c.patient}><button type="button" className={styles.pick} aria-pressed={on} data-pick="" onClick={()=>setPicked(key)}>{show(r.patientLabel)}</button></td>
+       <td data-label={c.product}>{medicine(r.productCode)} · {quantity(r)}</td>
+       <td data-label={c.priority}><Priority value={r.priority} t={t}/></td>
+       <td data-label={c.stage}>{stageBadge(r)}</td></tr>;})}</tbody></table></div>}
+   </Panel>
+   <Panel id="diag-detail" icon={ClipboardCheck} title={fr?"Patient et ordonnance":"Patient and prescription"}>
+    {!chosen?<StateMessage kind={qPhase==="ready"||qPhase==="empty"?"empty":"unavailable"} message={fr?"Aucune ordonnance à afficher.":"No prescription to show."}/>
+    :<div className={styles.detail}>
+      <PatientBanner name={show(chosen.patientLabel)} demographics={medicine(chosen.productCode)+" · "+quantity(chosen)} location={stage(chosen.stage)} allergy={allergy} lang={lang}/>
+      <dl><div><dt>{c.product}</dt><dd>{medicine(chosen.productCode)}</dd></div><div><dt>{c.qty}</dt><dd>{quantity(chosen)}</dd></div>
+       <div><dt>{c.priority}</dt><dd><Priority value={chosen.priority} t={t}/></dd></div><div><dt>{c.stage}</dt><dd>{stageBadge(chosen)}</dd></div></dl>
+      <div className={styles.moreActions}>{pharmacyAction(chosen)}</div>
+     </div>}
+   </Panel>
+  </div>
+  <div className={styles.pharmacy} data-span={12}>
+    <Panel id="diag-stock" icon={PackageX} title={p.stockAlerts} description={p.stockDesc} action={<Open screen={g.stock} t={t}/>}>
      <TileList label={p.stockAlerts}>
       {stockTile(p.expired,v.expired,"stock",g.stock,"urgent")}
       {stockTile(p.blocked,v.blocked,"stock",g.stock,"warning")}
@@ -380,19 +380,30 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
       {key:"expiry",label:c.expiry,render:r=>when(lang,r.expiryDate,true)},
       {key:"onHand",label:c.onHand,numeric:true,render:r=>show(r.onHand)},
       {key:"act",label:fr?"Action":"Action",render:()=><RowChip screen={g.stock} variant="urgent">{fr?"Quarantaine":"Quarantine"}<ArrowRight aria-hidden="true"/></RowChip>}]}/></div>}
-    </Panel>},
-  ]} side={
-   <Panel id="diag-interventions" span={4} icon={ShieldAlert} title={p.interventions} description={p.interventionsDesc} action={<Open screen={g.exceptions} t={t}/>}>
+    </Panel>
+   <Panel id="diag-interventions" icon={ShieldAlert} title={p.interventions} description={p.interventionsDesc} action={<Open screen={g.exceptions} t={t}/>}>
     <Rows t={t} lang={lang} screen={g.exceptions} phase={combinedPhase(reads,["exceptions"])} capped={(reads.exceptions as Read)?.capped} caption={p.interventions} rows={v.exceptions}
      rowKey={r=>show(r.exceptionId)} rowTone={r=>r.kind==="STOP_REQUESTED"?"urgent":undefined} columns={[
      {key:"kind",label:c.kind,render:r=><Badge tone={r.kind==="STOP_REQUESTED"?"urgent":"warning"}>{(p.kind as Record<string,string>)[r.kind]??show(r.kind)}</Badge>},
      {key:"opened",label:c.opened,render:r=>when(lang,r.openedAt)},
      {key:"act",label:fr?"Action":"Action",render:r=><RowChip screen={g.exceptions} params={{exception:r.exceptionId?String(r.exceptionId):undefined}} variant={r.kind==="STOP_REQUESTED"?"urgent":"primary"}>{r.kind==="STOP_REQUESTED"?(fr?"Confirmer arrêt":"Confirm stop"):(fr?"Traiter":"Resolve")}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
-   </Panel>}/>
-  <Panel id="diag-stages" icon={Pill} title={p.kpis}>
-   <div data-kpi-row><StatusRows label={p.kpis} t={t} rows={([["verify",v.toVerify.length],["release",v.inRelease.length],["handover",v.toHandOver.length]] as const).map(([k,n])=>(
-    {key:k,label:stage(k),phase:qPhase,count:n,capped:!!(reads.queue as Read)?.capped,target:href(g.queue)}))}/></div>
-  </Panel>
+   </Panel>
+  </div>
+  <div data-span={12}>
+    <Panel id="diag-register" icon={ClipboardCheck} title={p.register} description={p.registerDesc} action={<Open screen={g.register} t={t}/>}>
+     {v.registerChecks.length>0&&<WorklistToolbar query={regSearch} onQuery={setRegSearch} lang={lang} placeholder={fr?"Rechercher mouvement, emplacement ou motif…":"Search movement, location, or reason…"}/>}
+     <Rows t={t} lang={lang} screen={g.register} phase={combinedPhase(reads,["movements"])} capped={(reads.movements as Read)?.capped} caption={p.register} rows={filteredRegister}
+      filteredEmpty={v.registerChecks.length>0&&filteredRegister.length===0} rowKey={r=>show(r.movementId)} columns={[
+      {key:"type",label:c.type,render:r=>show(r.movementType)},
+      {key:"location",label:c.location,render:r=>show(r.locationCode)},
+      {key:"qty",label:c.qty,numeric:true,render:r=>show(r.quantity)},
+      {key:"reason",label:c.reason,render:r=>show(r.reasonCode)},
+      {key:"proposed",label:c.proposed,render:r=>when(lang,r.proposedAt)},
+      {key:"act",label:fr?"Contrôle":"Sign-off",render:r=><RowChip screen={g.register} params={{movement:r.movementId?String(r.movementId):undefined}} variant="primary">{fr?"Contre-signer":"Witness"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
+     {/* These movements do not say which products are controlled, so they are not presented as a controlled-drug register. */}
+     <Gap t={t}>{p.registerGap}</Gap>
+    </Panel>
+  </div>
  </>;
 }
 
