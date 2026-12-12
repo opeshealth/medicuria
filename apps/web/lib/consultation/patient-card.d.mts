@@ -7,4 +7,5 @@ export function healthIdOf(identifiers:{type:string|null;labelEn:string|null;lab
 export function phoneOf(contacts:{use:string|null;labelEn:string|null;labelFr:string|null;value:string|null}[]|null|undefined):string|null;
 export function maskPhone(phone:string|null|undefined):string|null;
 export function bloodGroupOf(rows:unknown,patientId:string):BloodGroup|null;
+export function sinceText(iso:string|null|undefined,now:number|string,lang:"en"|"fr"):string|null;
 export function visitFromQueue(body:unknown,ids?:{entryId?:string|null;patientId?:string|null;encounterId?:string|null}):QueueVisit|null;

@@ -74,20 +74,38 @@
 .cvw-side-facts dd{margin:0;display:grid;gap:var(--space-1);justify-items:start}
 .cvw-side-facts [data-critical] dt{color:var(--danger-fg);font-weight:var(--weight-title)}
 .cvw-side-more{justify-self:start}
-/* Overview: the six facts a doctor checks first, three across on a desktop, two on a tablet, one on a phone. */
-.cvw-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4);align-items:start}
-.cvw-overview .cvw-card{gap:var(--space-3);height:100%;align-content:start}
-.cvw-overview .cvw-card section{display:grid;gap:var(--space-2)}
-.cvw-overview .cvw-card h3:not(.cvw-h){font-size:var(--type-small);margin:0;font-weight:var(--weight-title)}
-/* A vital on one line: value and unit together, the time beneath in small type. */
-.cvw-overview .cvw-side-facts dd{display:block}
-.cvw-overview .cvw-side-facts dd .cvw-tile-meta{display:block}
-.cvw-todo{display:grid;gap:var(--space-2)}
-.cvw-todo li{display:flex;align-items:center;gap:var(--space-2)}
+/* Overview: the six things a doctor checks first. Cards stack in columns at their own height, so no card is stretched into empty space:
+   three columns on a desktop, two on a tablet, one on a phone. */
+.cvw-overview{columns:3;column-gap:var(--space-4)}
+.cvw-overview>.cvw-card{break-inside:avoid;margin:0 0 var(--space-4);gap:var(--space-3);align-content:start}
+.cvw-overview .cvw-h>svg{box-sizing:content-box;padding:var(--space-1);border-radius:var(--radius-control);background:var(--info-bg);color:var(--info-fg)}
+.cvw-overview [data-critical] .cvw-vital-name{color:var(--danger-fg);font-weight:var(--weight-title)}
+/* One grid for all rows (subgrid), so every value starts in the same column. */
+.cvw-vitals{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:var(--space-3)}
+.cvw-vitals li{grid-column:1/-1;display:grid;grid-template-columns:subgrid;gap:var(--space-2);align-items:baseline;padding:var(--space-2) 0;border-bottom:1px solid var(--divider)}
+.cvw-vitals li:last-child{border-bottom:0}
+.cvw-vital-name{color:var(--text-muted);font-size:var(--type-small)}
+.cvw-vital-value{white-space:nowrap}
+.cvw-vital-value strong{font-size:var(--type-card-title)}
+.cvw-vital-trend{display:inline-flex;align-items:center;gap:var(--space-1);justify-self:end;color:var(--text-muted);font-size:var(--type-helper);text-align:right}
+.cvw-vital-trend svg{width:var(--icon-sm);height:var(--icon-sm)}
+.cvw-reason>*{margin:0}
+.cvw-reason p{margin:0 0 var(--space-2)}
+.cvw-reason p:last-child{margin-bottom:0}
+.cvw-progress{height:var(--space-2);border-radius:var(--radius-status);background:var(--surface-subtle);overflow:hidden}
+.cvw-progress span{display:block;height:100%;background:var(--success-fg);border-radius:inherit}
+.cvw-todo{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-1)}
+.cvw-todo-item{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--control-height-small);padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-control);background:none;color:var(--text);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.cvw-todo-item:hover{background:var(--surface-subtle)}
 .cvw-todo li[data-state="saved"] svg{color:var(--success-fg)}
+.cvw-todo li[data-state="saved"] .cvw-todo-item>span:first-of-type{color:var(--text-muted)}
 .cvw-todo li[data-state="todo"] svg{color:var(--text-muted)}
-@media(max-width:1199px){.cvw-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:767px){.cvw-overview{grid-template-columns:minmax(0,1fr)}.cvw-actions :is(.cvw-primary,.cvw-secondary){min-height:var(--control-height-touch)}.cvw-step-end{margin-inline-start:0}}
+.cvw-stages{display:inline-flex;align-items:center;gap:var(--space-1)}
+.cvw-stage-dot{width:var(--space-3);height:var(--space-2);border-radius:var(--radius-status);background:var(--surface-subtle);border:1px solid var(--divider)}
+.cvw-stage-dot[data-done]{background:var(--info-fg);border-color:var(--info-fg)}
+.cvw-stages .cvw-tile-meta{margin-inline-start:var(--space-1)}
+@media(max-width:1199px){.cvw-overview{columns:2}}
+@media(max-width:767px){.cvw-overview{columns:1}.cvw-actions :is(.cvw-primary,.cvw-secondary){min-height:var(--control-height-touch)}.cvw-step-end{margin-inline-start:0}.cvw-todo-item{min-height:var(--control-height-touch)}}
 @media(max-width:767px){
  .cvw-primary,.cvw-secondary{min-height:var(--control-height-touch)}
 }

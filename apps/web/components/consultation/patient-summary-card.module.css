@@ -13,6 +13,10 @@
 .name{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0;font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);color:var(--text)}
 .chip{display:inline-flex;align-items:center;padding:0 var(--space-2);border:1px solid var(--divider);border-radius:var(--radius-tag);
  font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400;color:var(--text-muted);text-transform:uppercase}
+.stage{display:inline-flex;align-items:center;gap:var(--space-1);padding:0 var(--space-2);border-radius:var(--radius-status);background:var(--success-bg);color:var(--success-fg);
+ font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:var(--weight-title)}
+.stage:not([data-stage="ACTIVE"]){background:var(--surface-subtle);color:var(--text-muted)}
+.dot{width:var(--space-2);height:var(--space-2);border-radius:50%;background:currentColor}
 .facts{margin:0;color:var(--text-muted);font-size:var(--type-small);line-height:var(--lh-small)}
 .note{margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--surface-subtle);font-size:var(--type-small)}
 

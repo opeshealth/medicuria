@@ -3,13 +3,14 @@ import {useEffect,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
 import {Activity,AlertTriangle,Camera,ClipboardList,ShieldAlert,ShieldCheck} from "lucide-react";
 import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
-import {bloodGroupOf,healthIdOf,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
+import {bloodGroupOf,sinceText,healthIdOf,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
 import {sexLabel} from "../../lib/registry/patient-search";
 import {api as insuranceApi} from "../../lib/insurance/client";
 import {api as bloodBankApi} from "../../lib/blood-bank/client";
 import {showTime} from "../../lib/facility-profile";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {stateLabel} from "../../lib/clinical/server-message";
 import styles from "./patient-summary-card.module.css";
 
 /**
@@ -46,7 +47,7 @@ async function getJson(url:string):Promise<{status:number;body:unknown}>{
 const birthDate=(iso:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso);return m?`${m[3]}/${m[2]}/${m[1]}`:iso;};
 const phaseOf=(status:number):SummaryPhase=>failedPhase(status)==="none"?"unavailable":failedPhase(status);
 
-export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,allergies,allergyState,problems,nameHint}:{
+export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,allergies,allergyState,problems,nameHint,stage}:{
  patientId:string;encounterId:string;entryId?:string|null;lang:Lang;
  /** Where the patient is when the queue does not say: ward and bed, or "outpatient". */
  place?:string;
@@ -58,6 +59,8 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  problems:string[];
  /** The name the identity list already holds, used while the summary is read. */
  nameHint?:string;
+ /** The visit's stage from the encounter service (for example ACTIVE), shown beside the name. */
+ stage?:string;
 }){
  const t=T[lang];
  const staff=useStaffNames();
@@ -66,6 +69,9 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  const [blood,setBlood]=useState<Read<BloodGroup>>({phase:"loading"});
  const [visit,setVisit]=useState<Read<QueueVisit|null>>({phase:"loading"});
  const [photoNote,setPhotoNote]=useState(false);
+ // The clock for "arrived … ago": moves on every minute while the page is open.
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60_000);return()=>clearInterval(id);},[]);
 
  useEffect(()=>{let live=true;setSummary({phase:"loading"});(async()=>{
   const url=summaryUrl({entryId,encounterId});
@@ -120,7 +126,8 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  const payer=cover.phase!=="ready"?pending(cover):active.length?active.map(c=>c.payer??c.policyRef??"—").join(", "):t.selfPay;
  const v=visit.phase==="ready"?visit.value:null;
  const visitPlace=v?(lang==="fr"?v.pointFr??v.pointEn:v.pointEn??v.pointFr)??place??t.notRecorded:visit.phase==="loading"?t.loading:place??t.notRead;
- const arrived=v?.queuedAt?showTime(v.queuedAt):visit.phase==="loading"?t.loading:t.notRecorded;
+ const ago=v?.queuedAt?sinceText(v.queuedAt,now,lang):null;
+ const arrived=v?.queuedAt?showTime(v.queuedAt)+(ago?" · "+ago:""):visit.phase==="loading"?t.loading:t.notRecorded;
  const priority=v?(v.emergency?t.emergency:(lang==="fr"?v.priorityFr??v.priorityEn:v.priorityEn??v.priorityFr)??t.noPriority):visit.phase==="loading"?t.loading:t.notRecorded;
  const doctor=v?.startedBy?staffName(staff,v.startedBy,lang):visit.phase==="loading"?t.loading:t.notRecorded;
 
@@ -135,7 +142,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
    <button type="button" className={"button-secondary "+styles.photoButton} aria-expanded={photoNote} aria-label={t.addPhoto} onClick={()=>setPhotoNote(x=>!x)}><Camera aria-hidden="true"/>{t.addPhotoShort}</button>
   </div>
   <div className={styles.main}>
-   <h2 className={styles.name}>{name}{/^synthetic/i.test(name)&&<span className={styles.chip}>{t.synthetic}</span>}</h2>
+   <h2 className={styles.name}>{name}{/^synthetic/i.test(name)&&<span className={styles.chip}>{t.synthetic}</span>}{stage&&<span className={styles.stage} data-stage={stage}><span className={styles.dot} aria-hidden="true"/>{stateLabel(stage,lang)}</span>}</h2>
    {facts&&<p className={styles.facts}>{facts}</p>}
    {photoNote&&<p className={styles.note} role="status">{t.photoLater}</p>}
    <dl className={styles.grid}>

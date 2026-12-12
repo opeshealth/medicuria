@@ -65,6 +65,15 @@ export function bloodGroupOf(rows,patientId){
  return {kind:"typed",group:[...groups][0]};
 }
 
+/** How long ago, in words: "12 min ago", "1 h 20 min ago", "2 d ago" (French: "il y a …"). null for a missing, unreadable or future time. */
+export function sinceText(iso,now,lang){
+ const at=Date.parse(iso??""),n=typeof now==="number"?now:Date.parse(now??"");
+ if(!Number.isFinite(at)||!Number.isFinite(n)||at>n+60000)return null;
+ const min=Math.max(0,Math.floor((n-at)/60000)),fr=lang==="fr";
+ const text=min<1?(fr?"à l’instant":"just now"):min<60?min+" min":min<1440?Math.floor(min/60)+" h"+(min%60?" "+min%60+" min":""):Math.floor(min/1440)+(fr?" j":" d");
+ return min<1?text:fr?"il y a "+text:text+" ago";
+}
+
 /**
  * This visit's place in the consultation queue: consultation point, when the patient was queued, the priority triage gave and who started
  * the consultation. Matched on the queue entry when known, otherwise on the patient and visit. null when no entry matches or the answer is unreadable.

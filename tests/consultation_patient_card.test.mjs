@@ -86,3 +86,15 @@ test("the summary card reads each fact from its own service and never shows a fa
  const css=read("components/consultation/patient-summary-card.module.css");
  assert.ok(!/box-shadow|#[0-9a-f]{3,6}\b/i.test(css),"flat, tokens only");
 });
+
+test("arrival time reads as how long ago, in both languages, and never for a future or missing time",async()=>{
+ const {sinceText}=await import("../apps/web/lib/consultation/patient-card.mjs");
+ const now=Date.parse("2026-12-12T09:10:00Z");
+ assert.equal(sinceText("2026-12-12T09:10:00Z",now,"en"),"just now");
+ assert.equal(sinceText("2026-12-12T08:58:00Z",now,"en"),"12 min ago");
+ assert.equal(sinceText("2026-12-12T07:50:00Z",now,"en"),"1 h 20 min ago");
+ assert.equal(sinceText("2026-12-12T07:10:00Z",now,"fr"),"il y a 2 h");
+ assert.equal(sinceText("2026-12-10T09:10:00Z",now,"fr"),"il y a 2 j");
+ assert.equal(sinceText("2026-12-12T10:10:00Z",now,"en"),null);
+ assert.equal(sinceText(null,now,"en"),null);
+});

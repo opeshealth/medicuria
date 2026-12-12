@@ -10,7 +10,7 @@ import {Fragment,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} f
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {
  AlertTriangle,BedDouble,DoorOpen,CalendarPlus,CheckCircle2,Circle,ClipboardList,FilePlus2,FileText,FlaskConical,
- HeartPulse,History,LayoutDashboard,ListChecks,Lock,LogOut,MessageSquareText,Pill,Printer,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2
+ ArrowDownRight,ArrowRight,ArrowUpRight,HeartPulse,History,ListChecks,Lock,LogOut,MessageSquareText,Pill,Printer,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2
 } from "lucide-react";
 import {countForVisit,progressSummary,stepState,type CountedStep} from "../../lib/consultation/consultation-progress.mjs";
 import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consultation/lab-test-names.mjs";
@@ -87,7 +87,7 @@ const T={
   a_allergy:"Allergies",a_followup:"Book follow-up",a_refer:"Refer",a_discharge:"Finish visit",
   tabsLabel:"Chart sections",
   tab_overview:"Overview",tab_vitals:"Vitals",tab_notes:"Notes and diagnoses",tab_meds:"Medicines",tab_diagnostics:"Lab and imaging",tab_history:"Allergies and history",tab_visits:"Visits",tab_followup:"Referrals and follow-up",
-  actions:"Actions for this patient",a_admit:"Admit",reason:"Reason for visit",noReason:"No reason recorded by triage for this visit.",todo:"To do this visit",waiting:"Results waiting",noWaiting:"No result waiting.",
+  actions:"Actions for this patient",a_admit:"Admit",a_discharge_plan:"Plan discharge",takenAt:"Taken",upFrom:"up from",downFrom:"down from",sameAs:"same as before",stepOf:"step",of:"of",dispensedNot:"Not yet dispensed",dispensedGiven:"Given to patient",atPharmacy:"At pharmacy",reason:"Reason for visit",noReason:"No reason recorded by triage for this visit.",todo:"To do this visit",waiting:"Results waiting",noWaiting:"No result waiting.",
   lastVisits:"Last visits",visitsTitle:"Visits of this patient",noVisits:"No other visit could be found in the loaded lists.",seeAll:"See all",problems:"Active problems",
   visitsNote:"Visits are listed from the lab, imaging, referral and appointment records read for this patient. Open the encounter worklist for the full history.",
   vitals:"Latest vitals for this visit",noVitals:"No vitals recorded for this visit yet.",trend:"Trend",chartFor:"Show trend for",systolic:"Systolic",diastolic:"Diastolic",
@@ -121,7 +121,7 @@ const T={
   a_allergy:"Allergies",a_followup:"Programmer le suivi",a_refer:"Orienter",a_discharge:"Terminer la consultation",
   tabsLabel:"Sections du dossier",
   tab_overview:"Vue d’ensemble",tab_vitals:"Constantes",tab_notes:"Notes et diagnostics",tab_meds:"Médicaments",tab_diagnostics:"Laboratoire et imagerie",tab_history:"Allergies et antécédents",tab_visits:"Consultations",tab_followup:"Orientations et suivi",
-  actions:"Actions pour ce patient",a_admit:"Hospitaliser",reason:"Motif de la consultation",noReason:"Aucun motif enregistré par le triage pour cette consultation.",todo:"À faire pour cette consultation",waiting:"Résultats en attente",noWaiting:"Aucun résultat en attente.",
+  actions:"Actions pour ce patient",a_admit:"Hospitaliser",a_discharge_plan:"Planifier la sortie",takenAt:"Mesuré",upFrom:"en hausse depuis",downFrom:"en baisse depuis",sameAs:"inchangé",stepOf:"étape",of:"sur",dispensedNot:"Pas encore dispensé",dispensedGiven:"Remis au patient",atPharmacy:"En pharmacie",reason:"Motif de la consultation",noReason:"Aucun motif enregistré par le triage pour cette consultation.",todo:"À faire pour cette consultation",waiting:"Résultats en attente",noWaiting:"Aucun résultat en attente.",
   lastVisits:"Dernières consultations",visitsTitle:"Consultations de ce patient",noVisits:"Aucune autre consultation trouvée dans les listes chargées.",seeAll:"Tout voir",problems:"Problèmes actifs",
   visitsNote:"Les consultations sont reprises des dossiers de laboratoire, d’imagerie, d’orientation et de rendez-vous lus pour ce patient. Ouvrez la liste des consultations pour l’historique complet.",
   vitals:"Dernières constantes de cette consultation",noVitals:"Aucune constante enregistrée pour cette consultation.",trend:"Tendance",chartFor:"Afficher la tendance de",systolic:"Systolique",diastolic:"Diastolique",
@@ -160,6 +160,19 @@ const STEPS=[
  ["discharge","M04-S06",LogOut,"a_discharge"],
 ] as const;
 
+/** The reading before this one (same code, earlier, not withdrawn), to show which way a vital moved; null when there is none. */
+function previous(rows:Obs[],current:Obs):Obs|null{
+ const time=(o:Obs)=>Date.parse(o.measuredAt)||0;
+ return rows.filter(o=>o!==current&&o.id!==current.id&&time(o)<time(current)&&!/^(REJECTED|INVALIDATED|CORRECTED|SUPERSEDED)/.test(o.status))
+  .sort((a,b)=>time(b)-time(a))[0]??null;
+}
+/** Up, down or the same, from two numeric readings; null when either is not a number. A direction only: never good or bad. */
+function trend(now:string,before:string):"up"|"down"|"same"|null{
+ const a=Number(now),b=Number(before);
+ if(!Number.isFinite(a)||!Number.isFinite(b))return null;
+ return a>b?"up":a<b?"down":"same";
+}
+const latestTime=(tiles:{found:{row:Obs|null}[]}[])=>tiles.flatMap(x=>x.found.map(f=>f.row?.measuredAt??"")).filter(Boolean).sort().at(-1)??"";
 const isCritical=(o?:Obs)=>o?.interpretation==="CRITICAL_LOW"||o?.interpretation==="CRITICAL_HIGH";
 const str=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():"";
 
@@ -245,13 +258,21 @@ const INTERP_WORDS:Record<string,{en:string;fr:string}>={
 const interpWord=(code:string,lang:Lang)=>INTERP_WORDS[code.toUpperCase()]?.[lang]??stateLabel(code,lang);
 
 export default function ConsultationOverview({
- patientId,encounterId,locale,onWriteNote,triageSummary,triageEntryId
+ patientId,encounterId,locale,onWriteNote,triageSummary,triageEntryId,triageReason,visitStage,extraActions,finishAction
 }:{
  patientId:string;encounterId:string;locale:Lang;onWriteNote?:()=>void;
  /** The consultation queue entry the patient came from, when known; the registered details are read through it, otherwise through the visit. */
  triageEntryId?:string|null;
  /** What triage recorded for this visit (reason, assessment, addenda, vitals), shown at the top of the vitals tab. */
  triageSummary?:ReactNode;
+ /** Why the patient came (reason, assessment), for the Overview; the full triage record stays in the Vitals tab. */
+ triageReason?:ReactNode;
+ /** The visit's stage from the encounter service, shown on the summary card. */
+ visitStage?:string;
+ /** More ways into this visit (care chart, clinical documents), as list items placed before the finish action. */
+ extraActions?:ReactNode;
+ /** Ends the consultation (from the queue): placed last in the action row. Discharge planning then keeps its own name. */
+ finishAction?:ReactNode;
 }){
  const t=T[locale];
  // Lab, imaging and pharmacy lists are linked only when the role's own menu holds them; the server still decides what opens.
@@ -672,7 +693,7 @@ export default function ConsultationOverview({
   <PatientSummaryCard patientId={patientId} encounterId={encounterId} entryId={triageEntryId??null} lang={locale}
    nameHint={identity?.loading?undefined:patientLabel(identity,locale)} place={admission||undefined}
    allergies={allergyState===null?null:liveAllergies.map(e=>({label:e.substance.display||e.substance.text||"—",high:String(e.criticality).toLowerCase()==="high"}))}
-   allergyState={allergyState} problems={activeDx.map(d=>d.display||d.code).filter(Boolean)}/>
+   allergyState={allergyState} problems={activeDx.map(d=>d.display||d.code).filter(Boolean)} stage={visitStage}/>
   <p className="visually-hidden" data-admission={placement&&typeof placement==="object"?"admitted":placement??"loading"} aria-live="polite">{admission}</p>
 
   {criticals.length>0&&<div className="cvw-alert" role="alert"><AlertTriangle aria-hidden="true"/><div><strong>{t.alerts}</strong><p>{criticals.map(c=>c.def[locale]).join(", ")}: {t.critNote}</p></div></div>}
@@ -683,16 +704,25 @@ export default function ConsultationOverview({
     const inlineKind=INLINE_DRAWER_KEYS[key];
     const state=stepStates[i];
     const mark=state==="saved"?<><CheckCircle2 className="cvw-step-check" aria-hidden="true"/><span className="visually-hidden">{t.stepSaved}</span></>:null;
-    const extra=key==="discharge"?<>
+    const extra=key==="discharge"&&!finishAction?<>
      <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></PatientTaskLink></li>
      <li className="cvw-step"><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/><span className="cvw-step-label">{t.print}</span></button></li>
     </>:null;
-    const end=key==="discharge"?" cvw-step-end":"";
+    const end=key==="discharge"&&!finishAction?" cvw-step-end":"";
+    const stepLabel=key==="discharge"&&finishAction?t.a_discharge_plan:t[label];
     if(inlineKind){
-     return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><button type="button" data-open-drawer={inlineKind} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>setDrawer(inlineKind)}><Icon aria-hidden="true"/><span className="cvw-step-label">{t[label]}</span>{mark}</button></li></Fragment>;
+     return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><button type="button" data-open-drawer={inlineKind} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>setDrawer(inlineKind)}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</button></li></Fragment>;
     }
-    return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(key==="allergy",key==="note")}><Icon aria-hidden="true"/><span className="cvw-step-label">{t[label]}</span>{mark}</PatientTaskLink></li></Fragment>;
-   })}</ol>
+    return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(key==="allergy",key==="note")}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</PatientTaskLink></li></Fragment>;
+   })}
+   {finishAction&&<>
+    <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></PatientTaskLink></li>
+    <li className="cvw-step"><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/><span className="cvw-step-label">{t.print}</span></button></li>
+    {extraActions}
+    <li className="cvw-step cvw-step-end">{finishAction}</li>
+   </>}
+   {!finishAction&&extraActions}
+   </ol>
   </nav>
 
   <div className="cvw-layout">
@@ -700,39 +730,54 @@ export default function ConsultationOverview({
   <TabList tabs={tabItems} active={activeTab} onChange={key=>setActiveTab(key as TabKey)} label={t.tabsLabel} idPrefix="chart" className="cvw-tabs"/>
 
   <TabPanel idPrefix="chart" tabKey="overview" active={activeTab==="overview"} className="cvw-panel">
+   {/* Owner design 2026-12-12: the six things a doctor checks first. Cards keep their own height (no stretched empty boxes). */}
    <div className="cvw-overview">
     <section className="cvw-card" aria-labelledby="cvw-ov-vitals">
      <div className="cvw-card-head"><h3 className="cvw-h" id="cvw-ov-vitals"><HeartPulse aria-hidden="true"/>{t.sideVitals}</h3>
       {tiles.length>0&&<button type="button" className="button-quiet cvw-noprint" onClick={()=>setActiveTab("vitals")}>{t.seeAll}</button>}</div>
-     {tiles.length===0?(done?<p className="cvw-muted">{t.noVitals}</p>:<StateMessage kind="loading" message={t.loading}/>):
-      <dl className="cvw-side-facts">{tiles.map(({def,found})=>{
-      const first=found.map(f=>f.row).find(Boolean) as Obs;
-      const crit=found.some(f=>isCritical(f.row??undefined));
-      const value=def.key==="bp"?found.map(f=>f.row?.value??"—").join("/"):first.value;
-      return <div key={def.key} data-critical={crit||undefined}>
-       <dt>{def[locale]}</dt>
-       <dd><strong>{value}</strong>{first.unit?" "+first.unit:""}{crit&&<> <Badge tone="urgent">{t.critical}</Badge></>}<span className="cvw-tile-meta">{showTime(first.measuredAt)}</span></dd>
-      </div>;})}</dl>}
+     {tiles.length===0?(done?<p className="cvw-muted">{t.noVitals}</p>:<StateMessage kind="loading" message={t.loading}/>):<>
+      <ul className="cvw-vitals">{tiles.map(({def,found})=>{
+       const first=found.map(f=>f.row).find(Boolean) as Obs;
+       const crit=found.some(f=>isCritical(f.row??undefined));
+       const value=def.key==="bp"?found.map(f=>f.row?.value??"—").join("/"):first.value;
+       const before=previous(obs[found.find(f=>f.row)?.code??""]??[],first);
+       const move=before?trend(first.value,before.value):null;
+       const Arrow=move==="up"?ArrowUpRight:move==="down"?ArrowDownRight:ArrowRight;
+       return <li key={def.key} data-critical={crit||undefined}>
+        <span className="cvw-vital-name">{def[locale]}</span>
+        <span className="cvw-vital-value"><strong>{value}</strong> {first.unit}</span>
+        <span className="cvw-vital-trend">{crit?<Badge tone="urgent">{t.critical}</Badge>:move&&before?<><Arrow aria-hidden="true"/><span>{move==="same"?t.sameAs:(move==="up"?t.upFrom:t.downFrom)+" "+before.value}</span></>:null}</span>
+       </li>;})}</ul>
+      <p className="cvw-muted">{t.takenAt} {showTime(latestTime(tiles))}</p>
+     </>}
     </section>
     <section className="cvw-card" aria-labelledby="cvw-ov-reason">
      <h3 className="cvw-h" id="cvw-ov-reason"><MessageSquareText aria-hidden="true"/>{t.reason}</h3>
-     {triageSummary??<p className="cvw-muted">{t.noReason}</p>}
+     <div className="cvw-reason">{triageReason??triageSummary??<p className="cvw-muted">{t.noReason}</p>}</div>
     </section>
     <section className="cvw-card" aria-labelledby="cvw-ov-todo">
      <h3 className="cvw-h" id="cvw-ov-todo"><ListChecks aria-hidden="true"/>{t.todo}</h3>
-     <ul className="cvw-side-list cvw-todo">{steps.map(({key,label},i)=>{const state=stepStates[i];if(!state)return null;
-      return <li key={key} data-state={state}>{state==="saved"?<CheckCircle2 aria-hidden="true"/>:<Circle aria-hidden="true"/>}<span>{t[label]}</span><span className="visually-hidden">: {state==="saved"?t.stepSaved:t.stepTodo}</span></li>;})}</ul>
+     {progress.known>0&&<div className="cvw-progress" aria-hidden="true"><span style={{width:Math.round(progress.saved/progress.known*100)+"%"}}/></div>}
+     <ul className="cvw-todo">{steps.map(({key,screen,label},i)=>{const state=stepStates[i];if(!state)return null;
+      const inner=<>{state==="saved"?<CheckCircle2 aria-hidden="true"/>:<Circle aria-hidden="true"/>}<span>{t[label]}</span><span className="visually-hidden">: {state==="saved"?t.stepSaved:t.stepTodo}</span></>;
+      const kind=INLINE_DRAWER_KEYS[key];
+      return <li key={key} data-state={state}>{kind
+       ?<button type="button" className="cvw-todo-item" onClick={()=>setDrawer(kind)}>{inner}</button>
+       :<PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-todo-item">{inner}</PatientTaskLink>}</li>;})}</ul>
      {progress.known>0&&<p className="cvw-muted" aria-live="polite">{progress.saved}/{progress.known} {t.progress}</p>}
     </section>
     <section className="cvw-card" aria-labelledby="cvw-ov-meds">
      <div className="cvw-card-head"><h3 className="cvw-h" id="cvw-ov-meds"><Pill aria-hidden="true"/>{t.sideMeds}</h3>
       {medStatus==="ready"&&medOrders.length>0&&<button type="button" className="button-quiet cvw-noprint" onClick={()=>setActiveTab("meds")}>{t.seeAll}{medOrders.length>SIDE_MEDS?` (${medOrders.length-SIDE_MEDS} ${t.moreMeds})`:""}</button>}</div>
      {medStatus!=="ready"?notReady(medStatus):medOrders.length===0?<p className="cvw-muted">{t.noMeds}</p>:
-      <ul className="cvw-side-list cvw-side-rows">{medOrders.slice(0,SIDE_MEDS).map(o=><li key={o.orderId}>
-       <strong>{o.medication}</strong>
-       <span className="cvw-tile-meta">{o.doseLine}</span>
-       <span className="cvw-tags"><Badge>{stateLabel(o.status,locale)}</Badge>{o.openStop&&<Badge tone="urgent">{t.openStop}</Badge>}{o.reviewRequired&&<Badge tone="warning">{t.reviewReq}</Badge>}</span>
-      </li>)}</ul>}
+      <ul className="cvw-side-list cvw-side-rows">{medOrders.slice(0,SIDE_MEDS).map(o=>{const d=dispenses[o.orderId];
+       const given=Array.isArray(d)&&d.some(x=>x.handedOverAt);
+       return <li key={o.orderId}>
+        <strong>{o.medication}</strong>
+        <span className="cvw-tile-meta">{o.doseLine}</span>
+        <span className="cvw-tags"><Badge>{stateLabel(o.status,locale)}</Badge>{o.openStop&&<Badge tone="urgent">{t.openStop}</Badge>}{o.reviewRequired&&<Badge tone="warning">{t.reviewReq}</Badge>}
+         {Array.isArray(d)&&<Badge tone={given?"good":undefined}>{given?t.dispensedGiven:d.length?t.atPharmacy+": "+stateLabel(d[0].status,locale):t.dispensedNot}</Badge>}</span>
+       </li>;})}</ul>}
     </section>
     <section className="cvw-card" aria-labelledby="cvw-ov-waiting">
      <div className="cvw-card-head"><h3 className="cvw-h" id="cvw-ov-waiting"><FlaskConical aria-hidden="true"/>{t.waiting}</h3>
@@ -740,7 +785,10 @@ export default function ConsultationOverview({
      {labStatus!=="ready"&&imgStatus!=="ready"?notReady(labStatus==="loading"||imgStatus==="loading"?"loading":labStatus):
       waitingLab.length+waitingImg.length===0?<p className="cvw-muted">{t.noWaiting}</p>:
       <ul className="cvw-side-list cvw-side-rows">
-       {waitingLab.map(o=><li key={o.orderId}><strong>{o.tests.map(x=>testLabel(x,testNames)).join(", ")||t.colTests}</strong><span className="cvw-tags"><Badge>{stateLabel(o.status,locale)}</Badge></span></li>)}
+       {waitingLab.map(o=>{const at=labStageIndex(o.status);return <li key={o.orderId}><strong>{o.tests.map(x=>testLabel(x,testNames)).join(", ")||t.colTests}</strong>
+        {at>=0?<span className="cvw-stages" aria-label={`${stateLabel(o.status,locale)}: ${t.stepOf} ${at+1} ${t.of} ${LAB_STAGES.length}`}>
+         {LAB_STAGES.map((st,k)=><span key={st} className="cvw-stage-dot" data-done={k<=at||undefined} aria-hidden="true"/>)}<span className="cvw-tile-meta" aria-hidden="true">{t[`stage_${LAB_STAGES[at]}`]}</span></span>
+         :<span className="cvw-tags"><Badge>{stateLabel(o.status,locale)}</Badge></span>}</li>;})}
        {waitingImg.map(r=><li key={r.requestId}><strong>{r.procedureDisplay||r.accessionNumber}</strong><span className="cvw-tags"><Badge>{stateLabel(r.lifecycleState,locale)}</Badge></span></li>)}
       </ul>}
     </section>
@@ -757,6 +805,8 @@ export default function ConsultationOverview({
   </TabPanel>
 
   <TabPanel idPrefix="chart" tabKey="vitals" active={activeTab==="vitals"} className="cvw-panel">
+   {/* What the triage nurse recorded (reason, assessment and her observations), next to the visit's own vitals. */}
+   {triageSummary}
    <h3 className="cvw-h"><HeartPulse aria-hidden="true"/>{t.vitals}</h3>
    {tiles.length===0?(done?nothing(t.noVitals):notReady("loading")):
     <ul className="cvw-tiles">{tiles.map(({def,found})=>{
