@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T05:18:51+00:00",
-  "mainShaInspected": "5f139ff0661cc7f2854abda7187ab9fdd268fc32",
+  "generatedAtUtc": "2026-12-12T05:19:45+00:00",
+  "mainShaInspected": "67936115b62738dbef4f894a379977e492f2ab3f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -225,16 +225,7 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 619,
-      "title": "feat(clinical-core): Spring Boot can host the unchanged handlers (default stays the JDK server)",
-      "head": "65b28fda32967c5a207cc69b9c5e8a82de59716c",
-      "branch": "claude/clinical-core-spring-host",
-      "base": "main",
-      "draft": false
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
