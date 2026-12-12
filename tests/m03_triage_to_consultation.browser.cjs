@@ -906,7 +906,11 @@ async function ensureDirective(patientId) {
       must(inProgress.length === 0, `the doctor still has ${inProgress.length} consultation(s) in progress`);
       const after = await send(point.general.pointId);
       must(after.status === 409 && codeOf(after) === "already_consulted", `sending the same triage visit again answered ${after.status} ${codeOf(after)}, expected 409 already_consulted`);
-      return "during: 409 in_consultation; after Finish: no row, no ticket in any queue, nothing in progress; same triage visit again: 409 already_consulted";
+      // The nurse's read of where this patient stands says a doctor has seen them: not "sent nowhere", which would offer to send them again.
+      const stands = await api(nurse.page, "GET", `/api/clinical/triage/${A.id}/${A.caseId}/handoff`);
+      must(stands.status === 200 && stands.json?.handoff?.outcome === "CONSULTED" && stands.json.handoff.pointId === point.general.pointId && stands.json.ticketState === null,
+        `after Finish the handoff read answered ${stands.status} ${JSON.stringify(stands.json)}, expected CONSULTED at ${POINTS.general}`);
+      return "during: 409 in_consultation; after Finish: no row, no ticket in any queue, nothing in progress; same triage visit again: 409 already_consulted; the nurse's read says CONSULTED";
     });
 
     // ---- Step 10 -----------------------------------------------------------------------------------------------------------------------

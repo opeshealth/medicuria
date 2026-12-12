@@ -87,9 +87,9 @@ export const ASSESSMENT_TEXT={
   outHeading:"Assessment signed",outQueued:"Signed. {patient} is now waiting for {point}.",outHeldPayment:"Signed. {patient} will appear in {point}'s queue when payment is confirmed.",
   outHeldVitals:"Signed. {patient} will appear in {point}'s queue once the triage record has been checked. Nothing more is needed from you.",
   outHeldTriage:"Signed. {patient} will appear in {point}'s queue once the triage record has been read. Nothing more is needed from you.",
-  outNone:"Signed. Not sent to a doctor yet.",outUnknown:"Signed.",outElsewhere:"Signed. {patient} already has a ticket at {point} and stays there.",
+  outNone:"Signed. Not sent to a doctor yet.",outConsulted:"Signed. A doctor has already finished this patient's consultation; there is nothing to send.",outUnknown:"Signed.",outElsewhere:"Signed. {patient} already has a ticket at {point} and stays there.",
   outCashier:"Waiting for payment at the cashier.",
-  whereChecking:"Checking where the patient is…",whereSent:"{patient} is waiting for {point}.",whereDoctor:"{patient} is with the doctor at {point}.",whereNot:"{patient} is not in a doctor's queue yet.",
+  whereChecking:"Checking where the patient is…",whereSent:"{patient} is waiting for {point}.",whereDoctor:"{patient} is with the doctor at {point}.",whereConsulted:"{patient} has been seen by the doctor. Nothing more is needed here.",whereNot:"{patient} is not in a doctor's queue yet.",
   whereHeldPayment:"{patient} will appear in {point}'s queue when payment is confirmed at the cashier.",whereHeldVitals:"{patient} will appear in {point}'s queue once the triage record has been checked.",whereHeldTriage:"{patient} will appear in {point}'s queue once the triage record has been read.",
   whereNotSure:"{patient} is not in a doctor's queue: not sent yet, or waiting for payment.",
   whereUnread:"Where the patient is could not be checked. Check again, or look at the signed assessments on the triage queue.",checkAgain:"Check again",
@@ -142,9 +142,9 @@ export const ASSESSMENT_TEXT={
   outHeading:"Évaluation signée",outQueued:"Signé. {patient} est maintenant en attente pour {point}.",outHeldPayment:"Signé. {patient} apparaîtra dans la file de {point} dès que le paiement sera confirmé.",
   outHeldVitals:"Signé. {patient} apparaîtra dans la file de {point} dès que le dossier de triage aura été vérifié. Vous n'avez rien d'autre à faire.",
   outHeldTriage:"Signé. {patient} apparaîtra dans la file de {point} dès que le dossier de triage aura été lu. Vous n'avez rien d'autre à faire.",
-  outNone:"Signé. Pas encore envoyé à un médecin.",outUnknown:"Signé.",outElsewhere:"Signé. {patient} a déjà un ticket à {point} et y reste.",
+  outNone:"Signé. Pas encore envoyé à un médecin.",outConsulted:"Signé. Un médecin a déjà terminé la consultation de ce patient\u00a0; il n'y a rien à envoyer.",outUnknown:"Signé.",outElsewhere:"Signé. {patient} a déjà un ticket à {point} et y reste.",
   outCashier:"En attente de paiement à la caisse.",
-  whereChecking:"Vérification de l'emplacement du patient…",whereSent:"{patient} est en attente pour {point}.",whereDoctor:"{patient} est avec le médecin à {point}.",whereNot:"{patient} n'est pas encore dans la file d'un médecin.",
+  whereChecking:"Vérification de l'emplacement du patient…",whereSent:"{patient} est en attente pour {point}.",whereDoctor:"{patient} est avec le médecin à {point}.",whereConsulted:"{patient} a été vu par le médecin. Vous n'avez rien d'autre à faire ici.",whereNot:"{patient} n'est pas encore dans la file d'un médecin.",
   whereHeldPayment:"{patient} apparaîtra dans la file de {point} dès que le paiement sera confirmé à la caisse.",whereHeldVitals:"{patient} apparaîtra dans la file de {point} dès que le dossier de triage aura été vérifié.",whereHeldTriage:"{patient} apparaîtra dans la file de {point} dès que le dossier de triage aura été lu.",
   whereNotSure:"{patient} n'est dans la file d'aucun médecin\u00a0: pas encore envoyé, ou en attente de paiement.",
   whereUnread:"L'emplacement du patient n'a pas pu être vérifié. Vérifiez de nouveau, ou consultez les évaluations signées dans la file de triage.",checkAgain:"Vérifier de nouveau",
@@ -158,7 +158,7 @@ export const ASSESSMENT_TEXT={
 
 type T=typeof ASSESSMENT_TEXT.en|typeof ASSESSMENT_TEXT.fr;
 const errText=(t:T,code?:string)=>!code?null:code==="range"?t.errRange:code==="integer"?t.errInteger:code==="pair"?t.errPair:code==="oxygen"?t.errOxygen:code==="time"?t.errTime:code==="flow"?t.errFlow:code==="arrival"?t.errArrival:code==="complaint"?t.errComplaint:code==="empty"?t.errEmpty:t.errNumber;
-const outcomeText=(t:T,kind:HandoffKind)=>kind==="queued"?t.outQueued:kind==="heldPayment"?t.outHeldPayment:kind==="heldVitals"?t.outHeldVitals:kind==="heldTriage"?t.outHeldTriage:kind==="none"?t.outNone:t.outUnknown;
+const outcomeText=(t:T,kind:HandoffKind)=>kind==="queued"?t.outQueued:kind==="heldPayment"?t.outHeldPayment:kind==="heldVitals"?t.outHeldVitals:kind==="heldTriage"?t.outHeldTriage:kind==="consulted"?t.outConsulted:kind==="none"?t.outNone:t.outUnknown;
 const fmt=(n:number,lang:Locale)=>lang==="fr"?String(n).replace(".",","):String(n);
 const OPEN=["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED"];
 type Point={pointId:string;nameEn:string;nameFr:string;active:boolean;staff?:{role:string;displayName:string}[]};
@@ -459,7 +459,7 @@ export function TriageAssessmentWorkspace(){
  const tone=outcome?outcomeTone(outcome.kind,standingNow?.kind):"warning";
  /** The patient's name for a sentence, or null while it is being read or when the registry has none: the sentence then says "this patient". */
  const nameOf=(id:string)=>who[id]?.name??null;
- const whereText=(s:SignedStanding)=>s.kind==="waiting"?t.whereSent:s.kind==="withDoctor"?t.whereDoctor:s.kind==="heldPayment"?t.whereHeldPayment:s.kind==="heldVitals"?t.whereHeldVitals:s.kind==="heldTriage"?t.whereHeldTriage:s.kind==="notSent"?t.whereNot:t.whereNotSure;
+ const whereText=(s:SignedStanding)=>s.kind==="waiting"?t.whereSent:s.kind==="withDoctor"?t.whereDoctor:s.kind==="heldPayment"?t.whereHeldPayment:s.kind==="heldVitals"?t.whereHeldVitals:s.kind==="heldTriage"?t.whereHeldTriage:s.kind==="consulted"?t.whereConsulted:s.kind==="notSent"?t.whereNot:t.whereNotSure;
  const standingPoint=standingNow&&"pointId" in standingNow?((locale==="fr"?standingNow.nameFr:standingNow.nameEn)||pointName(standingNow.pointId)):t.thePoint;
  const signCardShown=!!row&&row.stage==="ASSESSING"&&!lostSigns.some(x=>x.caseId===row.caseId);
  /** Where the message is shown: beside its action while that part of the screen is there, otherwise above the cards. */

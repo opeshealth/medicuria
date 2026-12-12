@@ -152,6 +152,10 @@ public final class ConsultationJdbc {
  public Optional<Entry> liveFor(UUID patient){
   return tx(c->SafetySql.one(c,ENTRY+"WHERE e.patient_id=? AND e.state IN "+LIVE,ConsultationJdbc::entry,patient));
  }
+ /** The consultation a doctor finished for this triage case, the latest if there were several. */
+ public Optional<Entry> consultedFor(UUID patient,UUID triageCase){
+  return tx(c->SafetySql.one(c,ENTRY+"WHERE e.patient_id=? AND e.triage_case_id=? AND e.state='COMPLETED' ORDER BY e.ended_at DESC,e.entry_id LIMIT 1",ConsultationJdbc::entry,patient,triageCase));
+ }
  /** How many of a member of staff's own consultations one answer shows. */
  public static final int OWN_CONSULTATIONS=20;
  /** The consultations this member of staff started and has not finished, oldest first: what the chart reopens after a reload. One more than is shown is read, so the caller can tell that there are more. */
@@ -171,7 +175,8 @@ public final class ConsultationJdbc {
   * One live ticket per patient in the facility (V500). A repeat at the same point updates what is newly known and never duplicates; emergency is
   * never cleared by a repeat, and a ticket in consultation is answered as it is, unchanged. Sending a waiting or called patient to another point
   * moves the ticket: the old one is closed with the reason and a new one opens, which keeps the time the patient started waiting only when both
-  * tickets belong to the same triage case. A patient's own check-in (source SCAN) never moves a ticket: it is answered with the ticket the patient
+  * tickets belong to the same triage case. A ticket never keeps or inherits the visit of another triage case: unless the request names a
+  * visit, a request for a different case leaves the ticket without one. A patient's own check-in (source SCAN) never moves a ticket: it is answered with the ticket the patient
   * has, at the point staff chose. A patient in consultation is not moved, and a triage case already seen is not queued, moved or refreshed again.
   * The requests held for the patient are closed in the same transaction as the ticket they became or were replaced by.
   */
@@ -188,6 +193,10 @@ public final class ConsultationJdbc {
    Entry elsewhere=anywhere.isEmpty()?null:find(c,anywhere.get());
    // Asked on every path that would queue, move or refresh: a triage case that a doctor has finished is not sent to a doctor again.
    boolean seen=e.triageCaseId()!=null&&SafetySql.one(c,"SELECT 1 FROM consultation_queue_entries WHERE patient_id=? AND triage_case_id=? AND state='COMPLETED' LIMIT 1",r->1,e.patient(),e.triageCaseId()).isPresent();
+   // The visit a ticket carries belongs to its triage case. A request for another case that names no visit does not take the earlier
+   // one along: starting the consultation would open that visit and the notes would be written in it. The opener then finds the visit.
+   boolean sameCase=elsewhere==null||e.triageCaseId()==null||elsewhere.triageCaseId()==null||e.triageCaseId().equals(elsewhere.triageCaseId());
+   UUID visit=e.encounterId()!=null?e.encounterId():elsewhere!=null&&sameCase?elsewhere.encounterId():null;
    if(elsewhere!=null&&!elsewhere.pointId().equals(e.pointId())){
     if(elsewhere.state().equals("IN_CONSULTATION"))throw new Refused("in_consultation");
     // The patient's own scan does not undo where staff sent them: the ticket stays, and the answer names its point.
@@ -197,7 +206,7 @@ public final class ConsultationJdbc {
      now,a.actorId(),now,elsewhere.entryId());
     audit(c,a,elsewhere.entryId(),e.patient(),"queue.remove","moved to another consultation point",now);
     UUID id=UUID.randomUUID();
-    UUID triageCase=e.triageCaseId()!=null?e.triageCaseId():elsewhere.triageCaseId(),encounter=e.encounterId()!=null?e.encounterId():elsewhere.encounterId();
+    UUID triageCase=e.triageCaseId()!=null?e.triageCaseId():elsewhere.triageCaseId(),encounter=visit;
     // The wait already served counts at the new point only within one triage case; a ticket for another case starts waiting now.
     Instant waitingSince=Objects.equals(triageCase,elsewhere.triageCaseId())?elsewhere.queuedAt():now;
     SafetySql.exec(c,"INSERT INTO consultation_queue_entries (tenant_id,facility_id,entry_id,patient_id,point_id,source,triage_case_id,encounter_id,priority_code,emergency,payment_state,queued_at,created_by,updated_by,updated_at) "
@@ -212,9 +221,9 @@ public final class ConsultationJdbc {
     // A consultation that has started is not rewritten by a later request: the ticket is answered as it is.
     if(!elsewhere.state().equals("IN_CONSULTATION")){
      if(seen)throw new Refused("already_consulted");
-     SafetySql.exec(c,"UPDATE consultation_queue_entries SET triage_case_id=COALESCE(?::uuid,triage_case_id),encounter_id=COALESCE(?::uuid,encounter_id),priority_code=COALESCE(?,priority_code),"
+     SafetySql.exec(c,"UPDATE consultation_queue_entries SET triage_case_id=COALESCE(?::uuid,triage_case_id),encounter_id=?::uuid,priority_code=COALESCE(?,priority_code),"
        +"emergency=emergency OR ?,payment_state=COALESCE(?,payment_state),revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",
-      text(e.triageCaseId()),text(e.encounterId()),e.priorityCode(),e.emergency(),e.paymentState(),a.actorId(),now,elsewhere.entryId());
+      text(e.triageCaseId()),text(visit),e.priorityCode(),e.emergency(),e.paymentState(),a.actorId(),now,elsewhere.entryId());
      audit(c,a,elsewhere.entryId(),e.patient(),"queue.refreshed",e.source(),now);
     }
     settleHolds(c,a,e.patient(),e.pointId(),elsewhere.entryId(),now);

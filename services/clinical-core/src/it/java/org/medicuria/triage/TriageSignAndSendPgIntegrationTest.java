@@ -144,6 +144,7 @@ final class TriageSignAndSendPgIntegrationTest {
   return "{\"commandId\":\""+commandId+"\",\"expectedRevision\":"+revision+",\"action\":\"ASSESSMENT_ATTEST\""+(point==null?"":",\"reference\":\""+point+"\"")+"}";
  }
  private static String queuedAt(UUID point){return "\"handoff\":{\"outcome\":\"QUEUED\",\"pointId\":\""+point+"\"}";}
+ private static String consultedAt(UUID point){return "\"handoff\":{\"outcome\":\"CONSULTED\",\"pointId\":\""+point+"\"}";}
  private static String heldAt(UUID point,String reason){return "\"handoff\":{\"outcome\":\"HELD\",\"pointId\":\""+point+"\",\"waitingReason\":\""+reason+"\"}";}
  private static final String SENT_NOWHERE="\"handoff\":{\"outcome\":\"NONE\",\"pointId\":null}";
  private static void expect(HttpResponse<String> r,int status,String... markers){
@@ -670,9 +671,21 @@ final class TriageSignAndSendPgIntegrationTest {
   expect(get(NURSE,caseId,"/handoff"),200,standing(queuedAt(roomA),"IN_CONSULTATION"));
   assertEquals(started,footprint(caseId));
   assertEquals(3,db.find(ticket).revision());
-  // The consultation ends: no live ticket, nothing held.
+  // The consultation ends: no live ticket, nothing held, and the read says a doctor has seen this case. It is not "sent nowhere":
+  // the nurse's list of signed patients must not offer to send a patient the doctor has finished with.
   db.act(nurse,ticket,"COMPLETE",3,null,Instant.now());
-  expect(get(NURSE,caseId,"/handoff"),200,standing(SENT_NOWHERE,null));
+  String finished=footprint(caseId);
+  expect(get(NURSE,caseId,"/handoff"),200,standing(consultedAt(roomA),null));
+  assertEquals(finished,footprint(caseId));
+  // Only for the case the doctor saw: another triage case of the same patient has not been seen.
+  assertEquals("NONE",eligibility.handoff(nurse,patient,UUID.randomUUID()).outcome());
+  assertEquals("NONE",eligibility.handoff(nurse,patient,null).outcome());
+  // A request held for the next visit is reported for that visit, and the finished case still reads as seen.
+  UUID next=UUID.randomUUID();
+  readyToSign(next,false);
+  assertNull(admit(roomB,"TRIAGE",next).entryId());
+  assertEquals("HELD",eligibility.handoff(nurse,patient,next).outcome());
+  assertEquals("CONSULTED",eligibility.handoff(nurse,patient,caseId).outcome());
  }
 
  @Test void theHandoffAndTheAssessmentAreReadOnlyByThoseWhoMayReadTheCase()throws Exception{

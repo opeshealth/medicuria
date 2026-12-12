@@ -175,13 +175,17 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
  }
  /**
   * Where the patient stands for this triage case, as the nurse is told after signing and as her screen reads it again later. It reads only:
-  * nothing is queued, released or written, so it can be asked any number of times. A live ticket, wherever it is, comes first; else the request
-  * held for this case (or for no case in particular) with the reason it is waiting for now; else nothing. The routine payment rule and the
+  * nothing is queued, released or written, so it can be asked any number of times. A live ticket, wherever it is, comes first; else a
+  * consultation a doctor finished for this case; else the request held for this case (or for no case in particular) with the reason it is
+  * waiting for now; else nothing. The routine payment rule and the
   * emergency bypass are those of {@link #decide}.
   */
  public Handoff handoff(TrustedAccessContext a,UUID patient,UUID caseId){
   var live=stores.apply(a).liveFor(patient);
   if(live.isPresent())return new Handoff("QUEUED",live.get().pointId(),live.get().entryId(),null,live.get().state());
+  // A doctor has finished with this very case: said as such, so that nobody is told the patient was never sent or offered to send them again.
+  var seen=caseId==null?Optional.<ConsultationJdbc.Entry>empty():stores.apply(a).consultedFor(patient,caseId);
+  if(seen.isPresent())return new Handoff("CONSULTED",seen.get().pointId(),seen.get().entryId(),null,null);
   for(var held:openHolds(a,patient)){
    if(held.triageCaseId()!=null&&!held.triageCaseId().equals(caseId))continue;
    return new Handoff("HELD",held.point(),null,waitingNow(a,held,caseId),null);

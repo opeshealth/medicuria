@@ -101,7 +101,7 @@ public final class TriageCommandHttpHandler implements HttpHandler {
    catch(TriageCommandConflict ex){reply(x,ex.staleRevision()?412:409,ex.staleRevision()?"stale_revision":"state_conflict",requestId);}
    catch(RuntimeException ex){reply(x,503,"service_unavailable",requestId);}
  }
- /** What became of the patient once the assessment is signed: QUEUED at a consultation point, HELD with the reason, or NONE (ConsultationEligibility.handoff). */
+ /** What became of the patient once the assessment is signed: QUEUED at a consultation point, HELD with the reason, CONSULTED (a doctor has finished with this case) or NONE (ConsultationEligibility.handoff). */
  public record Handoff(String outcome,UUID pointId,String waitingReason){}
  @FunctionalInterface public interface HandoffSource { Handoff after(TrustedAccessContext actor,UUID patient,UUID caseId); }
  private volatile HandoffSource handoffs;
@@ -113,7 +113,7 @@ public final class TriageCommandHttpHandler implements HttpHandler {
   if(source==null)return "";
   try{
    Handoff h=source.after(actor,patient,caseId);
-   if(h==null||!Set.of("QUEUED","HELD","NONE").contains(h.outcome()))return "";
+   if(h==null||!Set.of("QUEUED","HELD","CONSULTED","NONE").contains(h.outcome()))return "";
    return ",\"handoff\":{\"outcome\":\""+h.outcome()+"\",\"pointId\":"+(h.pointId()==null?"null":"\""+h.pointId()+"\"")
      +("HELD".equals(h.outcome())&&h.waitingReason()!=null&&h.waitingReason().matches("[A-Z_]{2,40}")?",\"waitingReason\":\""+h.waitingReason()+"\"":"")+"}";
   }catch(RuntimeException e){System.err.println("triage handoff not reported: "+e.getClass().getSimpleName());return "";}

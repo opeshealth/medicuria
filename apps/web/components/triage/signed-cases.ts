@@ -90,7 +90,9 @@ export async function loadSignedCases():Promise<SignedCases>{
    for(let r=first.shift();r;r=first.shift())settle(r,await readCaseHandoff(r.patientId,r.caseId));
   }));
   for(const r of ask.slice(HANDOFF_ROWS))settle(r,null);
-  return {state:"ready",rows,points,places,standings,truncated:v.truncated===true||x.truncated===true};
+  // A patient the doctor has finished with still reads as signed in triage. There is nothing left to do for them here, so they are not
+  // listed, counted or offered for sending.
+  return {state:"ready",rows:rows.filter(r=>standings[r.caseId]?.kind!=="consulted"),points,places,standings,truncated:v.truncated===true||x.truncated===true};
  }catch{return {state:"failed"};}
 }
 

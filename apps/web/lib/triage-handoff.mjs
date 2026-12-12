@@ -85,6 +85,8 @@ export function readHandoff(receipt){
  if(typeof h.pointId!=="string"||!UUID.test(h.pointId))return unknown;
  const pointId=h.pointId.toLowerCase();
  if(h.outcome==="QUEUED")return {kind:"queued",pointId};
+ // A doctor has finished the consultation of this triage case: nothing is left to send, and it is not "sent nowhere".
+ if(h.outcome==="CONSULTED")return {kind:"consulted",pointId};
  if(h.outcome==="HELD"&&Object.hasOwn(HELD,h.waitingReason))return {kind:HELD[h.waitingReason],pointId};
  return unknown;
 }
@@ -191,7 +193,7 @@ export function readOrder(){
 const TICKETS=["WAITING","CALLED","IN_CONSULTATION"];
 /**
  * The answer of the handoff read (where the patient of a triage case stands at this moment), or null when it is not the contract's shape:
- * queued with the state of the live ticket, held with what is awaited, or none.
+ * queued with the state of the live ticket, held with what is awaited, consulted (a doctor has finished with this case), or none.
  */
 export function readHandoffState(body){
  if(!body||typeof body!=="object")return null;
@@ -207,7 +209,7 @@ export function readHandoffState(body){
  * (signedPlacement, or undefined when they could not all be read); `state` is the handoff read (readHandoffState, or null when it could
  * not be read); `points` name the consultation points.
  * waiting / withDoctor: the patient has a live ticket. heldPayment / heldVitals / heldTriage: the patient joins the point's queue when
- * that clears. notSent: in no queue and nothing held. notInQueue: no live ticket was found and the handoff could not be read, so "never
+ * that clears. consulted: a doctor has finished with this case, so there is nothing to send. notSent: in no queue and nothing held. notInQueue: no live ticket was found and the handoff could not be read, so "never
  * sent" and "held until payment" cannot be told apart. undefined: nothing could be read, and nothing is said.
  */
 export function signedStanding(placement,state,points){
@@ -224,7 +226,7 @@ export function signedStanding(placement,state,points){
 /**
  * What the "next step" cell of a signed patient's row offers: send (known to be in no queue), sendUnsure (no live ticket, handoff not
  * read: the action is offered but is not the filled one), check (the place is not known: read again), noRight (the patient is in no
- * queue and this session may not send), none (waiting, with the doctor or held: nothing to do here).
+ * queue and this session may not send), none (waiting, with the doctor, held or already seen by the doctor: nothing to do here).
  */
 export function signedRowStep(kind,canSend){
  if(!kind)return "check";
@@ -245,7 +247,7 @@ export function signedCounts(rows,standings){
 
 /** The tone of the sentence shown after signing: ok only once the patient is in a doctor's queue (the answer said QUEUED, or a read found the ticket). */
 export function outcomeTone(kind,standingKind){
- return kind==="queued"||(kind==="unknown"&&(standingKind==="waiting"||standingKind==="withDoctor"))?"ok":"warning";
+ return kind==="queued"||kind==="consulted"||(kind==="unknown"&&(standingKind==="waiting"||standingKind==="withDoctor"||standingKind==="consulted"))?"ok":"warning";
 }
 
 /** What the move form's button does: nothing specific until a patient is chosen, move a patient who is waiting, otherwise send. */

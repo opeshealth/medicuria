@@ -28,7 +28,7 @@ const TEXT={
   send:"Send to the doctor",move:"Move to this point",choose:"Send or move the patient",
   empty:"No patient with a signed assessment is waiting to be sent or moved.",noPoint:"No active consultation point. Ask the administrator to create one.",failed:"The list of patients or consultation points could not be loaded. This does not mean nobody is waiting.",
   emergency:"Emergency",arrived:"arrival",doctors:"Doctors: {names}",noDoctor:"No doctor is assigned to this point yet. Ask the administrator to assign one.",unranked:"No priority is recorded yet. The patient is not held back for that.",
-  now:"Now: {place}",pWaiting:"waiting for the doctor at {point}",pWaitingAny:"waiting for the doctor",pHeldPayment:"waiting for payment at the cashier",pHeldVitals:"waiting for the triage record to be checked",pHeldTriage:"waiting for the triage record to be read",
+  now:"Now: {place}",pWaiting:"waiting for the doctor at {point}",pWaitingAny:"waiting for the doctor",pHeldPayment:"waiting for payment at the cashier",pHeldVitals:"waiting for the triage record to be checked",pHeldTriage:"waiting for the triage record to be read",pConsulted:"seen by the doctor",
   pNotSent:"not in a doctor's queue",pNotInQueue:"not in a doctor's queue (not sent, or waiting for payment)",pUnknown:"where the patient is could not be checked just now",
   needPatient:"Select the patient.",needPoint:"Select a consultation point.",
   retry:"Try again",truncated:"The list is long; not every case is shown.",
@@ -48,7 +48,7 @@ const TEXT={
   send:"Envoyer au médecin",move:"Déplacer vers ce point",choose:"Envoyer ou déplacer le patient",
   empty:"Aucun patient dont l'évaluation est signée n'est à envoyer ou à déplacer.",noPoint:"Aucun point de consultation actif. Demandez à l'administrateur d'en créer un.",failed:"La liste des patients ou des points de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",
   emergency:"Urgence",arrived:"arrivée",doctors:"Médecins\u00a0: {names}",noDoctor:"Aucun médecin n'est affecté à ce point. Demandez à l'administrateur d'en affecter un.",unranked:"Aucune priorité n'est encore enregistrée. Le patient n'est pas retenu pour autant.",
-  now:"Actuellement\u00a0: {place}",pWaiting:"en attente du médecin ({point})",pWaitingAny:"en attente du médecin",pHeldPayment:"en attente de paiement à la caisse",pHeldVitals:"en attente de la vérification du dossier de triage",pHeldTriage:"en attente de la lecture du dossier de triage",
+  now:"Actuellement\u00a0: {place}",pWaiting:"en attente du médecin ({point})",pWaitingAny:"en attente du médecin",pHeldPayment:"en attente de paiement à la caisse",pHeldVitals:"en attente de la vérification du dossier de triage",pHeldTriage:"en attente de la lecture du dossier de triage",pConsulted:"vu par le médecin",
   pNotSent:"dans la file d'aucun médecin",pNotInQueue:"dans la file d'aucun médecin (pas envoyé, ou en attente de paiement)",pUnknown:"l'emplacement du patient n'a pas pu être vérifié pour l'instant",
   needPatient:"Sélectionnez le patient.",needPoint:"Sélectionnez un point de consultation.",
   retry:"Réessayer",truncated:"La liste est longue\u00a0; tous les dossiers ne sont pas affichés.",
@@ -142,7 +142,7 @@ export function ConsultationAssignStep({lang,refreshKey,preselect=null}:{lang:"e
  const name=(p:{nameEn:string;nameFr:string})=>(lang==="fr"?p.nameFr:p.nameEn)||t.thePoint;
  /** Where the patient is now, in a few words: after the name in the list, and as a line under it for the chosen patient. */
  const place=(r:Row)=>{const s=standings[r.caseId];
-  return !s?"":s.kind==="waiting"?((lang==="fr"?s.nameFr:s.nameEn)?fill(t.pWaiting,{point:name(s)}):t.pWaitingAny):s.kind==="heldPayment"?t.pHeldPayment:s.kind==="heldVitals"?t.pHeldVitals:s.kind==="heldTriage"?t.pHeldTriage:s.kind==="notSent"?t.pNotSent:s.kind==="notInQueue"?t.pNotInQueue:"";};
+  return !s?"":s.kind==="waiting"?((lang==="fr"?s.nameFr:s.nameEn)?fill(t.pWaiting,{point:name(s)}):t.pWaitingAny):s.kind==="heldPayment"?t.pHeldPayment:s.kind==="heldVitals"?t.pHeldVitals:s.kind==="heldTriage"?t.pHeldTriage:s.kind==="consulted"?t.pConsulted:s.kind==="notSent"?t.pNotSent:s.kind==="notInQueue"?t.pNotInQueue:"";};
  const action=moveAction(!!row,row?standings[row.caseId]?.kind:undefined);
  const tone=notice?TONE[notice.key]:null;
  const absentNow=!!preselect&&absent===preselect.token;

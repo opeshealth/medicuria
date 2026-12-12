@@ -290,6 +290,33 @@ final class ConsultationOneTicketPgIntegrationTest {
   assertEquals(1,live());
  }
 
+ /** The visit a ticket carries is the visit of its triage case: a ticket for another case never brings the earlier visit along (it would be opened and written in). */
+ @Test void aTicketForAnotherTriageCaseDoesNotInheritTheEarlierVisit()throws Exception{
+  UUID caseA=UUID.randomUUID(),caseB=UUID.randomUUID(),caseC=UUID.randomUUID(),visitA=UUID.randomUUID(),visitB=UUID.randomUUID();
+  Instant now=Instant.now();
+  db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomA,"TRIAGE",caseA,visitA,null,false,null),now);
+  // The same case sent to another room keeps its visit, and so does a request that names no case.
+  UUID sameCase=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomB,"TRIAGE",caseA,null,null,false,null),now).entryId();
+  assertEquals(visitA,db.find(sameCase).encounterId());
+  UUID noCase=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomA,"REGISTRATION",null,null,null,false,null),now).entryId();
+  assertEquals(visitA,db.find(noCase).encounterId());
+  assertEquals(caseA,db.find(noCase).triageCaseId());
+  // Another triage case, moved to another room without naming a visit: the earlier visit is not carried over.
+  var moved=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomB,"TRIAGE",caseB,null,null,false,null),now);
+  assertTrue(moved.moved());
+  assertEquals(caseB,db.find(moved.entryId()).triageCaseId());
+  assertNull(db.find(moved.entryId()).encounterId(),"a ticket moved for another triage case must not carry the earlier visit");
+  // A visit named with the request is always taken.
+  db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomB,"TRIAGE",caseB,visitB,null,false,null),now);
+  assertEquals(visitB,db.find(moved.entryId()).encounterId());
+  // Another triage case at the same room, again without a visit: the ticket takes the case and drops the earlier visit.
+  var refreshed=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomB,"TRIAGE",caseC,null,null,false,null),now);
+  assertEquals(moved.entryId(),refreshed.entryId());
+  assertEquals(caseC,db.find(refreshed.entryId()).triageCaseId());
+  assertNull(db.find(refreshed.entryId()).encounterId(),"a ticket refreshed for another triage case must not keep the earlier visit");
+  assertEquals(1,live());
+ }
+
  // ---- Smaller rules of the queue
 
  @Test void theDoctorsOwnConsultationsSayWhenThereAreMoreThanAreShown()throws Exception{

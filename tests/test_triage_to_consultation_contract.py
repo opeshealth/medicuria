@@ -466,7 +466,7 @@ class Shape(unittest.TestCase):
         # each new answer shape has its example, so a recorded-traffic reader sees one of every kind
         for path, method, status, names in (
                 ("/triage/patients/{patientId}/cases/{caseId}/commands", "post", "200", {"recorded", "signedAndQueued", "signedAndHeld", "signedNotSent"}),
-                ("/triage/patients/{patientId}/cases/{caseId}/handoff", "get", "200", {"heldForPayment", "queued", "inConsultation", "none"}),
+                ("/triage/patients/{patientId}/cases/{caseId}/handoff", "get", "200", {"heldForPayment", "queued", "inConsultation", "consulted", "none"}),
                 ("/triage/patients/{patientId}/cases/{caseId}/assessment", "get", "200", {"withCorrection"}),
                 ("/triage/consultation-queue", "post", "200", {"alreadyThere", "moved", "checkInKeepsStaffChoice"}),
                 ("/triage/consultation-queue", "get", "200", {"oneWaiting", "mineInConsultation"}),
@@ -829,8 +829,9 @@ class Enumerations(unittest.TestCase):
     def test_the_handoff_answer_is_what_the_handler_writes(self):
         handler, eligibility = java("triage/TriageCommandHttpHandler.java"), java("triage/ConsultationEligibility.java")
         handoff = self.schemas["Handoff"]
-        self.assertEqual(handoff["properties"]["outcome"]["enum"], ["QUEUED", "HELD", "NONE"])
-        self.assertIn('if(h==null||!Set.of("QUEUED","HELD","NONE").contains(h.outcome()))return "";', handler)
+        self.assertEqual(handoff["properties"]["outcome"]["enum"], ["QUEUED", "HELD", "CONSULTED", "NONE"])
+        self.assertIn('if(h==null||!Set.of("QUEUED","HELD","CONSULTED","NONE").contains(h.outcome()))return "";', handler)
+        self.assertIn('if(h==null||!Set.of("QUEUED","HELD","CONSULTED","NONE").contains(h.outcome()))throw new IllegalStateException("handoff unavailable");', java("triage/TriageReadHttpHandler.java"))
         self.assertEqual(set(handoff["properties"]), {"outcome", "pointId", "waitingReason"})
         self.assertEqual(sorted(handoff["required"]), ["outcome", "pointId"])
         self.assertIn(r'''return ",\"handoff\":{\"outcome\":\""+h.outcome()+"\",\"pointId\":"+(h.pointId()==null?"null":"\""+h.pointId()+"\"")''', handler)
@@ -846,6 +847,12 @@ class Enumerations(unittest.TestCase):
         held = 'return new Handoff("HELD",held.point(),null,waitingNow(a,held,caseId),null);'
         self.assertEqual((eligibility.count(queued), eligibility.count(held)), (1, 1))
         self.assertLess(eligibility.index(queued), eligibility.index(held))
+        # a consultation a doctor finished for this very case is not "sent nowhere": it is told apart, after a live ticket and before a held request
+        consulted = 'if(seen.isPresent())return new Handoff("CONSULTED",seen.get().pointId(),seen.get().entryId(),null,null);'
+        self.assertEqual(eligibility.count(consulted), 1)
+        self.assertLess(eligibility.index(queued), eligibility.index(consulted))
+        self.assertLess(eligibility.index(consulted), eligibility.index(held))
+        self.assertIn("a finished consultation of this case", handoff["description"])
         self.assertIn('static final Handoff NONE=new Handoff("NONE",null,null,null,null);', eligibility)
         self.assertNotIn("handoffAfterSign", eligibility + COMPOSITION)
         self.assertIn("which is not always the point asked for", handoff["description"])

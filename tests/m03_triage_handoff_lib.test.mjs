@@ -288,3 +288,23 @@ test("recorded vital signs: the latest value of each sign, with earlier and corr
  assert.deepEqual(recordedVitals([]),[]);
  assert.deepEqual(recordedVitals(null),[]);
 });
+
+// Review of pull request 620: after the doctor finishes, the case still reads "signed" in triage. It must not be shown or counted as "never sent".
+test("a patient the doctor has finished with is told apart from a patient who was never sent",()=>{
+ const points=[{pointId:POINT,nameEn:"Room 1",nameFr:"Salle 1"}];
+ assert.deepEqual(readHandoff({handoff:{outcome:"CONSULTED",pointId:POINT}}),{kind:"consulted",pointId:POINT});
+ assert.deepEqual(readHandoff({handoff:{outcome:"CONSULTED",pointId:null}}),{kind:"unknown",pointId:null});
+ assert.deepEqual(readHandoffState({handoff:{outcome:"CONSULTED",pointId:POINT},ticketState:null}),{kind:"consulted",pointId:POINT});
+ assert.equal(readHandoffState({handoff:{outcome:"CONSULTED",pointId:POINT},ticketState:"WAITING"}),null);
+ const standing=signedStanding({kind:"notSent"},{kind:"consulted",pointId:POINT},points);
+ assert.deepEqual(standing,{kind:"consulted",pointId:POINT,nameEn:"Room 1",nameFr:"Salle 1"});
+ // nothing to send, whoever is asking, and it is not counted among the patients in no doctor's queue
+ assert.equal(signedRowStep("consulted",true),"none");
+ assert.equal(signedRowStep("consulted",false),"none");
+ assert.deepEqual(signedCounts([{caseId:"a"},{caseId:"b"}],{a:{kind:"consulted"},b:{kind:"notSent"}}),{notInQueue:1,unchecked:0});
+ // a live ticket still comes first: the patient was sent again for the same case only if the service allowed it
+ assert.equal(signedStanding({kind:"sent",pointId:POINT,nameEn:"Room 1",nameFr:"Salle 1"},{kind:"consulted",pointId:POINT},points).kind,"waiting");
+ // the sentence after signing is not a warning
+ assert.equal(outcomeTone("consulted",undefined),"ok");
+ assert.equal(outcomeTone("unknown","consulted"),"ok");
+});

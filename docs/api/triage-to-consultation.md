@@ -413,8 +413,8 @@ The answer to an accepted triage request. `revision` is the case revision after 
 | `eventDigest` | yes | [Digest](#type-digest) | The fingerprint of the audit entry this request produced. |
 | `replay` | yes | true or false |  |
 | `handoff` | no | object | Only on the answer to ASSESSMENT_ATTEST. It is read after the signature is recorded, and reading it changes nothing. Left out when the queue could not be read after the signature was recorded. A repeat of the request reports where the patient is at that moment, not the first answer. |
-| `handoff.outcome` | yes | one of `QUEUED`, `HELD`, `NONE` |  |
-| `handoff.pointId` | yes | [Uuid](#type-uuid) or null | The point of the patient's live ticket (QUEUED) or of the held request (HELD); null when outcome is NONE. |
+| `handoff.outcome` | yes | one of `QUEUED`, `HELD`, `CONSULTED`, `NONE` |  |
+| `handoff.pointId` | yes | [Uuid](#type-uuid) or null | The point of the patient's live ticket (QUEUED), of the finished consultation (CONSULTED) or of the held request (HELD); null when outcome is NONE. |
 | `handoff.waitingReason` | no | [HeldReason](#type-heldreason) | Present only when outcome is HELD. |
 
 Rules:
@@ -589,11 +589,11 @@ curl -sS -X POST "$MEDICURIA_API/triage/patients/$PATIENT_ID/cases/$CASE_ID/comm
 
 **Read where a triage case's patient stands for the doctor's queue.** Operation name: `readTriageHandoff`.
 
-The `handoff` that the answer to a signature carries, read again at this moment, so that the nurse's screen can show it after a reload: QUEUED (the patient has a live ticket, at `pointId`), HELD (the patient will be queued at `pointId` when `waitingReason` clears) or NONE. When the patient is queued, `ticketState` says how far the ticket is: WAITING, CALLED or IN_CONSULTATION.
+The `handoff` that the answer to a signature carries, read again at this moment, so that the nurse's screen can show it after a reload: QUEUED (the patient has a live ticket, at `pointId`), HELD (the patient will be queued at `pointId` when `waitingReason` clears), CONSULTED (a doctor has finished the consultation of this triage case, at `pointId`) or NONE. When the patient is queued, `ticketState` says how far the ticket is: WAITING, CALLED or IN_CONSULTATION.
 
 The read changes nothing: no ticket, held request or revision is touched, nothing is queued or released by it, and it may be repeated at will. The reason of a held request is worked out at the moment of the read (the stored reason is given when it cannot be worked out), so it follows the case: a request held before the assessment was signed reads AWAITING_PAYMENT once it is signed.
 
-Access is that of reading the case itself. A live ticket is reported whichever triage case it was opened for, because a patient has one live ticket; a held request is reported only when it was made for this case or names no case.
+Access is that of reading the case itself. A live ticket is reported whichever triage case it was opened for, because a patient has one live ticket; a held request is reported only when it was made for this case or names no case. A finished consultation is reported only for this triage case, so a screen that lists signed patients can tell a patient a doctor has seen from a patient who was never sent.
 
 The request has no body and no query string; a query string is answered 404.
 
@@ -620,9 +620,9 @@ Where the patient of one triage case stands for the doctor's queue, read at this
 
 | Member | Required | Type and limits | Meaning |
 |---|---|---|---|
-| `handoff` | yes | object | Where the patient of one triage case stands for the doctor's queue: on the answer to a signature, and when it is read again later. QUEUED: the patient has a live consultation ticket; `pointId` is the point of that ticket, which is not always the point asked for (for example the patient is already with a doctor at another point). HELD: the patient will be queued at `pointId` when `waitingReason` clears. NONE: the patient is in no queue and nothing is held for them, because no consultation point was named or because the request was not needed (for example this triage case was already seen by a doctor). |
-| `handoff.outcome` | yes | one of `QUEUED`, `HELD`, `NONE` |  |
-| `handoff.pointId` | yes | [Uuid](#type-uuid) or null | The point of the patient's live ticket (QUEUED) or of the held request (HELD); null when outcome is NONE. |
+| `handoff` | yes | object | Where the patient of one triage case stands for the doctor's queue: on the answer to a signature, and when it is read again later. QUEUED: the patient has a live consultation ticket; `pointId` is the point of that ticket, which is not always the point asked for (for example the patient is already with a doctor at another point). HELD: the patient will be queued at `pointId` when `waitingReason` clears. CONSULTED: a doctor has finished the consultation of this triage case, at `pointId`; nothing is left to send, and a request to send this case again is refused with `already_consulted`. NONE: the patient is in no queue, nothing is held for them and this triage case has not been seen by a doctor (for example no consultation point was named). The outcomes are looked for in this order: a live ticket, a finished consultation of this case, a held request, none. |
+| `handoff.outcome` | yes | one of `QUEUED`, `HELD`, `CONSULTED`, `NONE` |  |
+| `handoff.pointId` | yes | [Uuid](#type-uuid) or null | The point of the patient's live ticket (QUEUED), of the finished consultation (CONSULTED) or of the held request (HELD); null when outcome is NONE. |
 | `handoff.waitingReason` | no | [HeldReason](#type-heldreason) | Present only when outcome is HELD. |
 | `ticketState` | yes | one of `WAITING`, `CALLED`, `IN_CONSULTATION`, `null` | The state of the patient's live ticket when handoff.outcome is QUEUED; null otherwise. |
 
@@ -713,6 +713,21 @@ curl -sS -X GET "$MEDICURIA_API/triage/patients/$PATIENT_ID/cases/$CASE_ID/hando
     "pointId": "00000000-0000-4000-8000-0000000000b1"
   },
   "ticketState": "IN_CONSULTATION"
+}
+```
+
+<a id="ex-readtriagehandoff-response-200-consulted"></a>
+
+**Expected answer `consulted`, HTTP 200.** A doctor has finished the consultation of this triage case.
+
+<!-- example: response readTriageHandoff 200 consulted -->
+```json
+{
+  "handoff": {
+    "outcome": "CONSULTED",
+    "pointId": "00000000-0000-4000-8000-0000000000b1"
+  },
+  "ticketState": null
 }
 ```
 
@@ -1115,7 +1130,7 @@ The three success answers: 201, a new ticket was created; 200, the patient alrea
 
 The body is limited to 4096 bytes and a text value to 400 characters. Unknown members or malformed JSON are refused with 400. A query string is refused with 400.
 
-One live ticket. A patient has at most one live ticket (waiting, called or in consultation) in the facility. If the patient is waiting or called at another point and may be queued now, a request by staff (source TRIAGE or REGISTRATION) moves the patient: that ticket is closed (REMOVED, with the reason "moved to another consultation point") and a new ticket is opened at the requested point: the answer is 200 with `created` false, `moved` true and the identifier of the new ticket. The new ticket waits (a call is not carried over). It keeps the time the patient first queued when both tickets belong to the same triage case; otherwise its wait starts now. A patient who is in consultation at another point is not moved and not held: the answer is 409 in_consultation. A triage case whose ticket was completed is not queued, moved or refreshed again: when the patient would be queued now, the answer is 409 already_consulted (a request that is held instead is answered 202 and closed when it is re-checked).
+One live ticket. A patient has at most one live ticket (waiting, called or in consultation) in the facility. If the patient is waiting or called at another point and may be queued now, a request by staff (source TRIAGE or REGISTRATION) moves the patient: that ticket is closed (REMOVED, with the reason "moved to another consultation point") and a new ticket is opened at the requested point: the answer is 200 with `created` false, `moved` true and the identifier of the new ticket. The new ticket waits (a call is not carried over). It keeps the time the patient first queued when both tickets belong to the same triage case; otherwise its wait starts now. A ticket carries the visit of its own triage case only: when a request names a triage case other than the ticket's and gives no `encounterId`, the moved or refreshed ticket has no visit (the consultation then finds or opens the right one at Start); it never keeps or inherits the visit of the earlier case. A patient who is in consultation at another point is not moved and not held: the answer is 409 in_consultation. A triage case whose ticket was completed is not queued, moved or refreshed again: when the patient would be queued now, the answer is 409 already_consulted (a request that is held instead is answered 202 and closed when it is re-checked).
 
 The patient's own check-in (source SCAN) never undoes where staff sent the patient. When the patient has a live ticket at another point, nothing is moved: the answer is 200 with that ticket (`created` false, `moved` false) and `pointId` is the point of that ticket, not the point scanned. When the patient has no ticket and staff hold a request for another point, nothing is replaced: the answer is 202 with the reason that request is waiting for, and `pointId` is its point. A patient who is in consultation at another point is answered 409 in_consultation, as for every source.
 
@@ -2519,7 +2534,7 @@ curl -sS -X GET "$MEDICURIA_API/clinical/patients/$PATIENT_ID/encounters/$ENCOUN
 
 **QueueEntryState**: `WAITING`, `CALLED`, `IN_CONSULTATION`, `COMPLETED`, `REMOVED`. Where a consultation ticket stands. WAITING, CALLED and IN_CONSULTATION are live; COMPLETED and REMOVED are ended.
 
-**Handoff**. Where the patient of one triage case stands for the doctor's queue: on the answer to a signature, and when it is read again later. QUEUED: the patient has a live consultation ticket; `pointId` is the point of that ticket, which is not always the point asked for (for example the patient is already with a doctor at another point). HELD: the patient will be queued at `pointId` when `waitingReason` clears. NONE: the patient is in no queue and nothing is held for them, because no consultation point was named or because the request was not needed (for example this triage case was already seen by a doctor).
+**Handoff**. Where the patient of one triage case stands for the doctor's queue: on the answer to a signature, and when it is read again later. QUEUED: the patient has a live consultation ticket; `pointId` is the point of that ticket, which is not always the point asked for (for example the patient is already with a doctor at another point). HELD: the patient will be queued at `pointId` when `waitingReason` clears. CONSULTED: a doctor has finished the consultation of this triage case, at `pointId`; nothing is left to send, and a request to send this case again is refused with `already_consulted`. NONE: the patient is in no queue, nothing is held for them and this triage case has not been seen by a doctor (for example no consultation point was named). The outcomes are looked for in this order: a live ticket, a finished consultation of this case, a held request, none.
 
 **HeldReason**: `AWAITING_TRIAGE`, `AWAITING_VITALS`, `AWAITING_PAYMENT`. Why a patient is not yet in the doctor's queue. AWAITING_TRIAGE: no triage case yet (or it could not be read). AWAITING_VITALS: the triage assessment is not signed. AWAITING_PAYMENT: payment is not cleared.
 

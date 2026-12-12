@@ -22,7 +22,7 @@ export type StepsResult<Tag=unknown>=
 export function sendTriageSteps<Tag=unknown>(options:{ledger:CommandLedger;caseId:string;revision:number;screen:string;steps:TriageStep<Tag>[];post:Post;attempts?:number;
  onStepDone?:(step:TriageStep<Tag>,receipt:TriageReceipt)=>void}):Promise<StepsResult<Tag>>;
 
-export type HandoffKind="queued"|"heldPayment"|"heldVitals"|"heldTriage"|"none"|"unknown";
+export type HandoffKind="queued"|"heldPayment"|"heldVitals"|"heldTriage"|"consulted"|"none"|"unknown";
 export function readHandoff(receipt:unknown):{kind:HandoffKind;pointId:string|null};
 
 export function arrivalPoint(arrivals:unknown,patientId:string):string|null;
@@ -49,10 +49,10 @@ export function readOrder():{start():number;newest(n:number):boolean};
 export type TicketState="WAITING"|"CALLED"|"IN_CONSULTATION";
 export type HeldKind="heldPayment"|"heldVitals"|"heldTriage";
 /** The handoff read: where the patient of a triage case stands at this moment. */
-export type HandoffState={kind:"queued";pointId:string;ticket:TicketState}|{kind:HeldKind;pointId:string}|{kind:"none"};
+export type HandoffState={kind:"queued";pointId:string;ticket:TicketState}|{kind:HeldKind|"consulted";pointId:string}|{kind:"none"};
 export function readHandoffState(body:unknown):HandoffState|null;
 /** `nameEn`/`nameFr` are empty when the point is not in the list of points that was read. */
-export type SignedStanding={kind:"waiting"|"withDoctor"|HeldKind;pointId:string;nameEn:string;nameFr:string}|{kind:"notSent"|"notInQueue"};
+export type SignedStanding={kind:"waiting"|"withDoctor"|"consulted"|HeldKind;pointId:string;nameEn:string;nameFr:string}|{kind:"notSent"|"notInQueue"};
 export function signedStanding(placement:SignedPlacement|undefined,state:HandoffState|null|undefined,points:readonly {pointId:string;nameEn:string;nameFr:string}[]):SignedStanding|undefined;
 export type SignedRowStep="send"|"sendUnsure"|"check"|"noRight"|"none";
 export function signedRowStep(kind:SignedStanding["kind"]|undefined,canSend:boolean):SignedRowStep;

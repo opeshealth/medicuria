@@ -20,6 +20,7 @@ import {loadSignedCases,type SignedCases} from "./signed-cases";
 const TEXT={
  en:{title:"Signed assessments: where each patient is",patient:"Patient",arrived:"Arrival",where:"Where the patient is",next:"Next step",emergency:"Emergency",
   waiting:"Waiting for the doctor at {point}",waitingAny:"Waiting for the doctor",withDoctor:"With the doctor at {point}",withDoctorAny:"With the doctor",
+  consulted:"Seen by the doctor at {point}",consultedAny:"Seen by the doctor",
   heldPayment:"Waiting for payment at the cashier",heldVitals:"Waiting for the triage record to be checked",heldTriage:"Waiting for the triage record to be read",
   notSent:"Not in a doctor's queue",notInQueue:"Not in a doctor's queue: not sent, or waiting for payment",
   unsure:"For a patient shown as not sent or waiting for payment, the reason could not be read just now. A patient who was sent joins the doctor's queue once payment is confirmed.",
@@ -28,6 +29,7 @@ const TEXT={
   failed:"The signed assessments could not be loaded. This does not mean every patient has been sent.",truncated:"The list is long; not every signed assessment is shown."},
  fr:{title:"Évaluations signées\u00a0: où se trouve chaque patient",patient:"Patient",arrived:"Arrivée",where:"Où se trouve le patient",next:"Étape suivante",emergency:"Urgence",
   waiting:"En attente du médecin\u00a0: {point}",waitingAny:"En attente du médecin",withDoctor:"Avec le médecin\u00a0: {point}",withDoctorAny:"Avec le médecin",
+  consulted:"Vu par le médecin\u00a0: {point}",consultedAny:"Vu par le médecin",
   heldPayment:"En attente de paiement à la caisse",heldVitals:"En attente de la vérification du dossier de triage",heldTriage:"En attente de la lecture du dossier de triage",
   notSent:"Dans la file d'aucun médecin",notInQueue:"Dans la file d'aucun médecin\u00a0: pas envoyé, ou en attente de paiement",
   unsure:"Pour un patient indiqué comme pas envoyé ou en attente de paiement, la raison n'a pas pu être lue pour l'instant. Un patient envoyé rejoint la file du médecin dès que le paiement est confirmé.",
@@ -73,6 +75,7 @@ export function SignedPatients({lang,canSend,signed}:{lang:"en"|"fr";
  const place=(standing:SignedStanding|undefined,point:string)=>!standing?<Badge icon={CircleHelp}>{t.unknown}</Badge>
   :standing.kind==="waiting"?<Badge tone="good" icon={CircleCheck}>{point?fill(t.waiting,{point}):t.waitingAny}</Badge>
   :standing.kind==="withDoctor"?<Badge tone="info" icon={Stethoscope}>{point?fill(t.withDoctor,{point}):t.withDoctorAny}</Badge>
+  :standing.kind==="consulted"?<Badge tone="good" icon={CircleCheck}>{point?fill(t.consulted,{point}):t.consultedAny}</Badge>
   :standing.kind==="heldPayment"?<Badge tone="warning" icon={CreditCard}>{t.heldPayment}</Badge>
   :standing.kind==="heldVitals"?<Badge tone="warning" icon={Clock}>{t.heldVitals}</Badge>
   :standing.kind==="heldTriage"?<Badge tone="warning" icon={Clock}>{t.heldTriage}</Badge>
