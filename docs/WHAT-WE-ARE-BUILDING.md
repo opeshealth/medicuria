@@ -12,6 +12,8 @@ An integrated hospital information system for on-premises hospitals in Africa, i
 - **Sign-in:** the existing staff ID with password or PIN. Do not build Keycloak unless the owner asks.
 - **Time:** the hospital time zone is a setting; its default is Africa/Douala.
 
+Background knowledge, including the workflows of the owner's OPES Triage product, is in the [knowledge base](knowledge/README.md).
+
 ## 2. Technology (mandatory)
 
 - **Backend: Java with Spring Boot, and PostgreSQL.** Plain Java servers (such as the JDK HTTP server) are not accepted. A Spring Boot Maven parent alone does not count: the service must run on Spring Boot.
