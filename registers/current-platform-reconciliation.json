@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T19:48:18+00:00",
-  "mainShaInspected": "9855418a83ab48b1129b40df2fbfcd2769829882",
+  "generatedAtUtc": "2026-12-12T20:07:46+00:00",
+  "mainShaInspected": "c3a7eee3b7cbecbd97860e50ed1a556d47e9ff44",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -231,6 +231,22 @@
       "title": "fix(triage): assessment form cards full width at 1024px+, acuity policy card matches the others",
       "head": "57474ba022098a74c817f76632f042fd14f56e9f",
       "branch": "claude/triage-assessment-responsive",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 633,
+      "title": "chore(demo): seed the laboratory sample board",
+      "head": "8b5990498bc8550038f11f6cac7d960e37f58558",
+      "branch": "claude/seed-lab-board",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 634,
+      "title": "Hospital workflow rules: every triage blocker is a facility setting",
+      "head": "53e7f7f38585b7df17de9c2616bcf8587cecf361",
+      "branch": "claude/configurable-workflow-rules",
       "base": "main",
       "draft": false
     }
