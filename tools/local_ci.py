@@ -219,8 +219,10 @@ def run_job(workflow, job, extra, base, log_path):
     deadline = time.time() + 60 * int(job.get("timeout-minutes", 60)) * 3  # this computer is slower than a hosted runner
     failed, first = False, ""
     with open(log_path, "wb", buffering=0) as log:
-        # each job starts with an empty container list, as a fresh hosted runner would
-        subprocess.run("docker ps -aq | xargs -r docker rm -fv; docker network prune -f", shell=True, env=env, stdout=subprocess.DEVNULL)
+        # each job starts with no containers and no volumes, as a fresh hosted runner would. The volumes matter since the start
+        # scripts keep an existing stack's data (deploy/synthetic/data-guards.sh): a named volume left by the previous job would
+        # otherwise be taken for data to keep. This is the runner's own inner Docker, never the computer's.
+        subprocess.run("docker ps -aq | xargs -r docker rm -fv; docker volume prune -af; docker network prune -f", shell=True, env=env, stdout=subprocess.DEVNULL)
         start_services(job.get("services") or {}, env, log)
         for number, step in enumerate(job["steps"], 1):
             title = step.get("name") or step.get("uses") or step.get("run", "").strip().splitlines()[0]

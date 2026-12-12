@@ -162,6 +162,7 @@ jobs:
             tests/synthetic_edge_routes.test.mjs \
             tests/synthetic_personas_single_source.test.mjs \
             tests/synthetic_portal_activation.test.mjs \
+            tests/synthetic_wipe_guard.test.mjs \
             tests/triage_acuity_policy_bff.test.mjs \
             tests/triage_dashboard.test.mjs \
             tests/triage_stations.test.mjs \
