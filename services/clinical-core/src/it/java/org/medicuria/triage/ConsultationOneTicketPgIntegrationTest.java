@@ -1,6 +1,5 @@
 package org.medicuria.triage;
 
-import com.sun.net.httpserver.HttpServer;
 import java.net.*;
 import java.net.http.*;
 import java.time.*;
@@ -8,6 +7,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.medicuria.http.BearerAdmission;
+import org.medicuria.parity.ClinicalTestServer;
 import org.medicuria.safety.SafetyPgFixture;
 import org.medicuria.security.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,8 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class ConsultationOneTicketPgIntegrationTest {
  private final SafetyPgFixture f=new SafetyPgFixture();
  private final HttpClient client=HttpClient.newHttpClient();
- private HttpServer server;
- private ExecutorService workers;
+ private ClinicalTestServer server;
  private String base;
  private ConsultationJdbc db;
  private UUID roomA,roomB,patient,doctorId;
@@ -58,12 +57,11 @@ final class ConsultationOneTicketPgIntegrationTest {
     (a,p)->assertEquals(patient,p),a->Optional.empty(),Clock.systemUTC())
     // The visit a started consultation opens. One visit per ticket, however often it is asked for.
     .opening((a,ticket,now)->{UUID visit=UUID.nameUUIDFromBytes(("synthetic-visit|"+ticket.entryId()).getBytes(java.nio.charset.StandardCharsets.UTF_8));opened.add(visit);return visit;});
-  server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
-  workers=Executors.newFixedThreadPool(4);server.setExecutor(workers);
-  server.createContext("/api/v1/triage/consultation-queue",handler);server.start();
-  base="http://127.0.0.1:"+server.getAddress().getPort()+"/api/v1/triage/consultation-queue";
+  // On the runtime chosen for this run (JDK server by default, Spring Boot with -Dmedicuria.test.runtime=spring): the same handler either way.
+  server=ClinicalTestServer.start("/api/v1/triage/consultation-queue",handler);
+  base=server.baseUrl()+"/api/v1/triage/consultation-queue";
  }
- @AfterEach void stop(){if(server!=null)server.stop(0);if(workers!=null)workers.shutdownNow();}
+ @AfterEach void stop(){if(server!=null)server.close();}
 
  private HttpResponse<String> post(String token,String path,String body)throws Exception{
   return client.send(HttpRequest.newBuilder(URI.create(base+path)).header("Authorization","Bearer "+token).header("Content-Type","application/json")

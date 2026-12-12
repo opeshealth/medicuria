@@ -1,6 +1,5 @@
 package org.medicuria.triage;
 
-import com.sun.net.httpserver.HttpServer;
 import java.net.*;
 import java.net.http.*;
 import java.time.*;
@@ -10,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.junit.jupiter.api.*;
 import org.medicuria.http.BearerAdmission;
+import org.medicuria.parity.ClinicalTestServer;
 import org.medicuria.safety.SafetyPgFixture;
 import org.medicuria.security.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,8 +23,7 @@ final class ConsultationEncounterTriagePgIntegrationTest {
  private final SafetyPgFixture f=new SafetyPgFixture();
  private final HttpClient client=HttpClient.newHttpClient();
  private final AtomicInteger caseLoads=new AtomicInteger();
- private HttpServer server;
- private ExecutorService workers;
+ private ClinicalTestServer server;
  private String base;
  private UUID patient,encounter,untriagedVisit,entry;
  private final Instant arrival=Instant.now().minusSeconds(600).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
@@ -55,12 +54,11 @@ final class ConsultationEncounterTriagePgIntegrationTest {
   var handler=new ConsultationHttpHandler(new BearerAdmission(auth),a->new ConsultationJdbc(f.scoped(a)),
     (a,p,cap,t)->Optional.of(new TrustedClinicalAccessEvidence(a.tenantId(),a.facilityId(),a.actorId(),p,t.minusSeconds(30),t.plusSeconds(60),true,true,true,true,true,true,true,Set.of(cap))),
     (a,p)->{},a->Optional.empty(),Clock.systemUTC()).reading(cases);
-  server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
-  workers=Executors.newFixedThreadPool(2);server.setExecutor(workers);
-  server.createContext("/api/v1/triage/consultation-queue",handler);server.start();
-  base="http://127.0.0.1:"+server.getAddress().getPort()+"/api/v1/triage/consultation-queue/encounter/";
+  // JDK server by default; -Dmedicuria.test.runtime=spring runs the same journey on the Spring Boot host.
+  server=ClinicalTestServer.start("/api/v1/triage/consultation-queue",handler);
+  base=server.baseUrl()+"/api/v1/triage/consultation-queue/encounter/";
  }
- @AfterEach void stop(){if(server!=null)server.stop(0);if(workers!=null)workers.shutdownNow();}
+ @AfterEach void stop(){if(server!=null)server.close();}
 
  private HttpResponse<String> get(String token,String path)throws Exception{
   return client.send(HttpRequest.newBuilder(URI.create(base+path)).header("Authorization","Bearer "+token).GET().build(),HttpResponse.BodyHandlers.ofString());

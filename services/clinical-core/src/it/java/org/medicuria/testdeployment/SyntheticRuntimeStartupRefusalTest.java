@@ -1,0 +1,56 @@
+package org.medicuria.testdeployment;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The test-stack start-up as a process, on both runtimes: a refusal exits 78 with its stable code and, on the Spring Boot runtime, before any web server
+ * starts. No database and no roster file: every case is refused while the environment is read.
+ */
+final class SyntheticRuntimeStartupRefusalTest {
+ private static final String SETTING="MEDICURIA_CLINICAL_RUNTIME",ROOT="org.medicuria.testdeployment.SyntheticTestCompositionRoot",
+  SPRING="org.medicuria.testdeployment.SyntheticClinicalCoreApplication";
+
+ private record Exit(int code,String output){}
+
+ /** Runs a start-up class in its own JVM with exactly this MEDICURIA_* environment. */
+ private static Exit start(String mainClass,Map<String,String> environment)throws Exception{
+  String java=Path.of(System.getProperty("java.home"),"bin",System.getProperty("os.name").startsWith("Windows")?"java.exe":"java").toString();
+  ProcessBuilder builder=new ProcessBuilder(java,"-Xmx128m","-cp",System.getProperty("java.class.path"),mainClass).redirectErrorStream(true);
+  builder.environment().keySet().removeIf(name->name.startsWith("MEDICURIA_")||name.startsWith("SERVER_")||name.startsWith("SPRING_"));
+  builder.environment().putAll(environment);
+  Process process=builder.start();
+  process.getOutputStream().close();
+  try{
+   String output=new String(process.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+   assertTrue(process.waitFor(60,TimeUnit.SECONDS),"the start-up must end by itself");
+   return new Exit(process.exitValue(),output);
+  }finally{process.destroyForcibly();}
+ }
+
+ @Test void aRuntimeThatIsNeitherJdkNorSpringIsRefused()throws Exception{
+  for(String value:new String[]{"tomcat","Spring","JDK"}){
+   Exit exit=start(ROOT,Map.of(SETTING,value));
+   assertEquals(78,exit.code(),value+": "+exit.output());
+   assertTrue(exit.output().contains("synthetic test deployment refused: clinical_runtime_invalid"),value+": "+exit.output());
+  }
+ }
+
+ /** With nothing but the runtime set, the first gate (the test-deployment flag) refuses, whichever runtime and whichever start-up class. */
+ @Test void theSameRefusalOnEitherRuntimeAndNoWebServerStarts()throws Exception{
+  String expected="synthetic test deployment refused: test_deployment_flag_missing";
+  for(String[] run:new String[][]{{ROOT,"jdk"},{ROOT,"spring"},{SPRING,"spring"},{SPRING,null}}){
+   Exit exit=start(run[0],run[1]==null?Map.of():Map.of(SETTING,run[1]));
+   assertEquals(78,exit.code(),run[0]+": "+exit.output());
+   assertTrue(exit.output().contains(expected),run[0]+": "+exit.output());
+   assertFalse(exit.output().contains("Tomcat")||exit.output().contains("listening on"),run[0]+" started a web server: "+exit.output());
+  }
+ }
+}

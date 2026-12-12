@@ -1,6 +1,5 @@
 package org.medicuria.triage;
 
-import com.sun.net.httpserver.HttpServer;
 import java.net.*;
 import java.net.http.*;
 import java.time.*;
@@ -11,6 +10,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.*;
 import org.medicuria.events.ClinicalOutboxDispatcher;
 import org.medicuria.http.BearerAdmission;
+import org.medicuria.parity.ClinicalTestServer;
 import org.medicuria.safety.SafetyPgFixture;
 import org.medicuria.security.*;
 import org.postgresql.ds.PGSimpleDataSource;
@@ -39,8 +39,7 @@ final class TriageSignAndSendPgIntegrationTest {
  /** What M19 answers for a visit (triage case). A visit that is not listed is not paid. */
  private final Map<UUID,TriagePaymentClearance.Answer> payments=new ConcurrentHashMap<>();
  private final UUID station=UUID.randomUUID();
- private HttpServer server;
- private ExecutorService workers;
+ private ClinicalTestServer server;
  private String base;
  private TriageJdbcPersistence port;
  private TriageCommandCoordinator coordinator;
@@ -90,17 +89,17 @@ final class TriageSignAndSendPgIntegrationTest {
     .reportingHandoff((a,p,caseId)->{var h=eligibility.handoff(a,p,caseId);return new TriageCommandHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason());});
   var reads=new TriageReadHttpHandler(new BearerAdmission(auth),evidence,new TriageAuthenticatedReadGateway(port),Clock.systemUTC())
     .reportingHandoff((a,p,caseId)->{var h=eligibility.handoff(a,p,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
-  server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
-  workers=Executors.newFixedThreadPool(4);server.setExecutor(workers);
+  // On the runtime chosen for this run (JDK server by default, Spring Boot with -Dmedicuria.test.runtime=spring): the same handlers either way.
   // Reads and commands share the path prefix, told apart as the composition root tells them apart.
-  server.createContext("/api/v1/triage/patients",x->{if(TriageReadHttpHandler.route(x.getRequestURI())!=null)reads.handle(x);else handler.handle(x);});
   // The triage board the nurse works from, as the composition root wires it.
   org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource boardEvidence=evidence::resolve;
-  server.createContext("/api/v1/triage/facility-queue",new TriageFacilityQueueHttpHandler(new BearerAdmission(auth),boardEvidence,port::caseIdsByPatient,new TriageAuthenticatedReadGateway(port),Clock.systemUTC()));
-  server.start();
-  base="http://127.0.0.1:"+server.getAddress().getPort();
+  com.sun.net.httpserver.HttpHandler board=new TriageFacilityQueueHttpHandler(new BearerAdmission(auth),boardEvidence,port::caseIdsByPatient,new TriageAuthenticatedReadGateway(port),Clock.systemUTC());
+  server=ClinicalTestServer.start(Map.of(
+    "/api/v1/triage/patients",x->{if(TriageReadHttpHandler.route(x.getRequestURI())!=null)reads.handle(x);else handler.handle(x);},
+    "/api/v1/triage/facility-queue",board));
+  base=server.baseUrl();
  }
- @AfterEach void stop(){if(server!=null)server.stop(0);if(workers!=null)workers.shutdownNow();}
+ @AfterEach void stop(){if(server!=null)server.close();}
 
  // ---- the triage steps before the signature, through the same gateway
  /**

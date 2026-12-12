@@ -1,0 +1,59 @@
+name: clinical-core - JDK HTTP server against Spring Boot host, same handlers (engineering, not a runtime switch)
+on:
+  pull_request:
+    paths:
+      - 'services/clinical-core/pom.xml'
+      - 'services/clinical-core/Dockerfile'
+      - 'services/clinical-core/src/main/java/org/medicuria/boot/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/production/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/testdeployment/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/main/resources/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/parity/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/production/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/testdeployment/**'
+      - '.github/workflows/clinical-core-runtime-parity.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/clinical-core/pom.xml'
+      - 'services/clinical-core/Dockerfile'
+      - 'services/clinical-core/src/main/java/org/medicuria/boot/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/production/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/testdeployment/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/main/resources/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/parity/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/production/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/testdeployment/**'
+      - '.github/workflows/clinical-core-runtime-parity.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+jobs:
+  runtime-parity:
+    name: Same raw requests to both runtimes on Java 25; start-up refusals on both
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Runtime parity and start-up refusal tests
+        working-directory: services/clinical-core
+        run: mvn -B -ntp test -Psynthetic-test-deployment -Dtest=RuntimeParityIT,RuntimeStartupRefusalTest,SyntheticRuntimeStartupRefusalTest,ProductionStartupRefusalTest,SyntheticDeploymentRefusalTest,SyntheticIsolationTest
+      - name: Fail when a class was skipped or did not run
+        working-directory: services/clinical-core
+        run: |
+          for c in org.medicuria.parity.RuntimeParityIT org.medicuria.production.RuntimeStartupRefusalTest org.medicuria.testdeployment.SyntheticRuntimeStartupRefusalTest; do
+            f="target/surefire-reports/TEST-$c.xml"
+            test -f "$f" || { echo "not run: $c"; exit 1; }
+            grep -q 'skipped="0"' "$f" || { echo "skipped tests in $c"; exit 1; }
+          done
+      - name: Evidence boundary
+        run: echo 'Compares the two runtimes on raw HTTP without a database. Not the PostgreSQL journeys on the Spring runtime, not a deployed runtime switch, not clinical acceptance.'

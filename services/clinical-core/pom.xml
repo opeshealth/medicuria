@@ -2,8 +2,8 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
  <modelVersion>4.0.0</modelVersion>
- <!-- Build harness for the existing JDK-only clinical-core sources (M01-M06 slices). It adds no Spring runtime; the production entry point is org.medicuria.production.ProductionCompositionRoot:
-      the Spring Boot parent only pins the JUnit and PostgreSQL driver versions used by the PostgreSQL 18.6 integration tests. -->
+ <!-- Build for the clinical-core sources (M01-M06 slices). The production entry point is org.medicuria.production.ProductionCompositionRoot, which serves on the JDK
+      web server unless MEDICURIA_CLINICAL_RUNTIME=spring selects the Spring Boot host (org.medicuria.boot). The Spring Boot parent pins every dependency version. -->
  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.1.2</version><relativePath/></parent>
  <groupId>org.medicuria</groupId><artifactId>clinical-core</artifactId><version>0.1.0-SNAPSHOT</version>
  <name>Medicuria clinical core (registration, scheduling, longitudinal slices)</name>
@@ -15,6 +15,9 @@
   <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>
   <!-- Connection pool: each request used to open a new PostgreSQL connection (tens of ms each). Version managed by the Spring Boot parent. -->
   <dependency><groupId>com.zaxxer</groupId><artifactId>HikariCP</artifactId></dependency>
+  <!-- Spring Boot host for the unchanged handlers (org.medicuria.boot; docs/engineering/clinical-core-spring-boot-migration.md stage 1). Same starter and
+       version source as operations-core. The jar stays a plain jar run with -cp: no spring-boot-maven-plugin repackage, because other commands run classes from it. -->
+  <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
   <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
  </dependencies>
  <profiles><profile><id>synthetic-test-deployment</id><!-- Opt-in: compiles and tests the synthetic-data test composition root. Never use for a production artifact. --><build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><configuration><excludes combine.self="override"/><testExcludes combine.self="override"/></configuration></plugin></plugins></build></profile></profiles>

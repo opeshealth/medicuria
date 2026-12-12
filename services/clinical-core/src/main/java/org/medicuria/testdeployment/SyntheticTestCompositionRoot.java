@@ -307,6 +307,13 @@ public final class SyntheticTestCompositionRoot {
  public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock)throws IOException{return start(cfg,ds,clock,System::getenv);}
  /** As {@link #start(SyntheticDeploymentConfig,DataSource,Clock)}, reading the M07-M12 gate flags from {@code env}. */
  public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,Function<String,String> env)throws IOException{
+  return bind(cfg,assembleAndStartWorkers(cfg,ds,clock,env));
+ }
+ /**
+  * Everything start-up does before a port is opened: the assembly, where every refusal comes from, then the banner and the relays.
+  * Run once per process, whichever web server then serves the routes (docs/engineering/clinical-core-spring-boot-migration.md, stage 1).
+  */
+ public static Assembly assembleAndStartWorkers(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,Function<String,String> env){
   org.medicuria.production.ConsentEvidencePort consent=org.medicuria.production.ConsentEvidencePort.UNCONFIGURED;
   String m32=System.getenv("MEDICURIA_M32_PROVIDER");
   if(m32!=null&&!m32.isBlank()){
@@ -316,12 +323,19 @@ public final class SyntheticTestCompositionRoot {
   }
   Assembly a=assemble(cfg,ds,clock,consent,env);
   for(String line:a.banner()){System.err.println(line);System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,line);}
-  HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),0);
-  a.routes().forEach(server::createContext);
-  server.setExecutor(Executors.newFixedThreadPool(requestThreads(System.getenv("MEDICURIA_HTTP_THREADS"))));
   if(a.outbox()!=null)a.outbox().start(java.time.Duration.ofSeconds(5));
   if(a.laboratoryAlerts()!=null)a.laboratoryAlerts().start(java.time.Duration.ofSeconds(5));
   if(a.laboratoryProgrammes()!=null)a.laboratoryProgrammes().start(java.time.Duration.ofSeconds(5));
+  return a;
+ }
+ /**
+  * The JDK runtime: opens the port on the built-in server. The prefixes are dispatched by one "/" handler that applies the JDK server's own context rule
+  * (longest matching prefix, and its 404 when none matches), so the Spring Boot runtime can host the very same handler.
+  */
+ public static HttpServer bind(SyntheticDeploymentConfig cfg,Assembly a)throws IOException{
+  HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),0);
+  server.createContext("/",new org.medicuria.boot.PrefixRouter(a.routes()));
+  server.setExecutor(Executors.newFixedThreadPool(requestThreads(System.getenv("MEDICURIA_HTTP_THREADS"))));
   server.start();
   return server;
  }
@@ -374,14 +388,29 @@ public final class SyntheticTestCompositionRoot {
   return org.medicuria.persistence.PooledDataSource.create("clinical-synthetic",cfg.jdbcUrl(),connect,System.getenv());
  }
 
- /** Process entry point. Exits non-zero with a stable refusal code unless every gate passes. */
- public static void main(String[] args)throws Exception{
-  SyntheticDeploymentConfig cfg;
-  try{cfg=SyntheticDeploymentConfig.fromEnvironment(System.getenv());}
-  catch(SyntheticDeploymentRefused r){System.err.println(r.getMessage());System.exit(78);return;}
-  HttpServer server;
-  try{server=start(cfg,driverManager(cfg),Clock.systemUTC());}
-  catch(SyntheticDeploymentRefused r){System.err.println(r.getMessage());System.exit(78);return;}
+ /**
+  * Process entry point. Exits non-zero with a stable refusal code unless every gate passes. MEDICURIA_CLINICAL_RUNTIME chooses the web server: jdk (the default)
+  * or spring; any other value is a refusal.
+  */
+ public static void main(String[] args)throws Exception{run(System.getenv(org.medicuria.boot.ClinicalCoreApplication.RUNTIME_SETTING));}
+ /**
+  * The same start-up on a named runtime ("jdk", "spring", or null for the default). Either way the assembly and the relays come first, so a refusal exits 78
+  * before any port is opened, and they run once.
+  */
+ public static void run(String runtime)throws Exception{
+  SyntheticDeploymentConfig cfg;Assembly a;boolean spring;
+  try{
+   spring=org.medicuria.boot.ClinicalCoreApplication.springRuntime(runtime).orElseThrow(()->new SyntheticDeploymentRefused("clinical_runtime_invalid"));
+   cfg=SyntheticDeploymentConfig.fromEnvironment(System.getenv());
+   a=assembleAndStartWorkers(cfg,driverManager(cfg),Clock.systemUTC(),System::getenv);
+  }catch(SyntheticDeploymentRefused r){System.err.println(r.getMessage());System.exit(78);return;}
+  if(spring){
+   // Same request threads as bind(), and an immediate stop as server.stop(0).
+   var host=org.medicuria.boot.ClinicalCoreApplication.serve(SyntheticClinicalCoreApplication.class,new org.medicuria.boot.PrefixRouter(a.routes()),cfg.bindHost(),cfg.port(),requestThreads(System.getenv("MEDICURIA_HTTP_THREADS")),0);
+   System.err.println("synthetic test deployment listening on "+cfg.bindHost()+":"+host.port()+" (Spring Boot runtime)");
+   return;
+  }
+  HttpServer server=bind(cfg,a);
   Runtime.getRuntime().addShutdownHook(new Thread(()->server.stop(0)));
   System.err.println("synthetic test deployment listening on "+server.getAddress());
  }

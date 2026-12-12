@@ -3,7 +3,7 @@ FROM maven:3.9.16-eclipse-temurin-25-noble@sha256:93b8a14ea2f412782e4e842651273b
 WORKDIR /src
 COPY pom.xml ./
 COPY src ./src
-RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -Psynthetic-test-deployment -DskipTests package dependency:copy-dependencies -DincludeScope=test -DincludeArtifactIds=postgresql,HikariCP,slf4j-api -DoutputDirectory=target/lib && cp target/clinical-core-*.jar /app.jar && cp -r target/lib /lib-out
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -Psynthetic-test-deployment -DskipTests package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/lib && cp target/clinical-core-*.jar /app.jar && cp -r target/lib /lib-out
 
 FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd5a5864d3652071d5bbd2160ab7d7dce
 RUN groupadd --gid 10001 medicuria && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin medicuria
