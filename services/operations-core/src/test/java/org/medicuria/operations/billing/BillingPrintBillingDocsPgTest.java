@@ -137,7 +137,7 @@ final class BillingPrintBillingDocsPgTest {
   code("not_found",()->os.printDischargeReceipt(o.c(printer(o)),acct,"en"));
  }
 
- @Test void ledgerTrialBalancePrintsPerCurrencyAndTheStatementsViewIsRefused(){
+ @Test void ledgerTrialBalanceAndFinancialStatementsPrint(){
   ready();var f=fx();var s=svc(f);var p=printer(f);
   template(f,s,"DOC-M19-13");
   f.issuedInvoice();
@@ -145,7 +145,8 @@ final class BillingPrintBillingDocsPgTest {
   String html=(String)d.get("html");
   assertTrue(html.contains("Ledger trial balance")&&html.contains("A_AR")&&html.contains("Balanced"));
   assertEquals(2,s.printLedgerReport(f.c(p),"trial","en").get("copyNo"));
-  code("ledger_statements_not_available",()->s.printLedgerReport(f.c(p),"statements","en"));
+  String sh=(String)s.printLedgerReport(f.c(p),"statements","en").get("html");   // V510: rendered from LedgerReportService.statements()
+  assertTrue(sh.contains("Income statement")&&sh.contains("Balance sheet")&&sh.contains("Treasury")&&sh.contains("VAT summary"),sh);
   code("invalid_view",()->s.printLedgerReport(f.c(p),"other","en"));
   // another facility prints its own (empty) ledger, never these figures
   var o=fx();var os=svc(o);template(o,os,"DOC-M19-13");

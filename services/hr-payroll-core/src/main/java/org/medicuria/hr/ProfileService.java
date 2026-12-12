@@ -252,8 +252,23 @@ public class ProfileService {
  /** Names for screens that otherwise show a short reference: id, account reference, display name, position and department. Nothing else. */
  public Map<String,Object> directory(Actor a){
   if(!a.has(Perm.STAFF_READ))a.require(Perm.SELF_PROFILE);
-  return db.scoped(a,()->m("items",db.rows("SELECT s.id,s.user_ref,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.title AS role,d.name AS department "+
+  // Only the WORK phone is read from the profile; personal phone, e-mail, address and emergency contact never leave the profile screens.
+  return db.scoped(a,()->m("items",db.rows("SELECT s.id,s.user_ref,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.title AS role,d.name AS department,sp.work_phone "+
    "FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id "+
+   "LEFT JOIN medicuria_hr.staff_profiles sp ON sp.staff_id=s.id "+
    "ORDER BY s.family_name,s.given_name,s.id LIMIT 2000")));
+ }
+ /**
+  * Drivers for transport dispatch: ACTIVE staff whose position code is DRIVER or starts with DRIVER_ / DRIVER- (the structured position code,
+  * never the free-text title). onShiftNow is true while a shift of a PUBLISHED roster covers this instant. Work phone only.
+  */
+ public static final String DRIVER_POSITION_CODE="^DRIVER([_-][A-Z0-9_-]*)?$";
+ public Map<String,Object> drivers(Actor a){
+  a.require(Perm.STAFF_READ);
+  java.sql.Timestamp now=java.sql.Timestamp.from(db.clock.instant());
+  return db.scoped(a,()->m("items",db.rows("SELECT s.id AS staff_id,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.code AS position_code,p.title AS role,sp.work_phone,"+
+   "EXISTS(SELECT 1 FROM medicuria_hr.roster_shifts sh JOIN medicuria_hr.rosters r ON r.id=sh.roster_id WHERE sh.staff_id=s.id AND r.status='PUBLISHED' AND sh.starts_at<=? AND sh.ends_at>?) AS on_shift_now "+
+   "FROM medicuria_hr.staff s JOIN medicuria_hr.positions p ON p.id=s.position_id LEFT JOIN medicuria_hr.staff_profiles sp ON sp.staff_id=s.id "+
+   "WHERE s.status='ACTIVE' AND p.code ~ ? ORDER BY on_shift_now DESC,s.family_name,s.given_name,s.id LIMIT 500",now,now,DRIVER_POSITION_CODE)));
  }
 }

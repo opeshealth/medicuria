@@ -164,28 +164,23 @@ test("every proxy route is served by a billing controller (no screen can call a 
    "ledger/statements", "ledger/aging", "expenses", `expenses/${U}`, "reconciliations"],
   POST: ["config/currencies", "config/currencies/CC1/approve", "print/templates", `print/templates/${U}/approve`, "accounts", `accounts/${U}/invoices`, `accounts/${U}/close`, `accounts/${U}/visit`, `accounts/${U}/coverages`,
    `coverages/${U}/decision`, `coverages/${U}/revoke`, "charges", `charges/${U}/post`, `charges/${U}/discount`, `charges/${U}/reverse`, `invoices/${U}/issue`, `invoices/${U}/cancel`, `invoices/${U}/disputes`, `disputes/${U}/resolve`,
-   "shifts", `shifts/${U}/submit`, `shifts/${U}/close`, "payments", "payments/batch", `payments/${U}/lookup`, `payments/${U}/refunds`, `payments/${U}/receipt/print`, `payments/${U}/verification`,
+   "shifts", `shifts/${U}/submit`, `shifts/${U}/close`, "payments", "payments/batch", "payments/manual", `invoices/${U}/credit-note`, `payments/${U}/lookup`, `payments/${U}/refunds`, `payments/${U}/receipt/print`, `payments/${U}/verification`,
    `print/invoices/${U}`, `print/shifts/${U}`, `print/credit-notes/${U}`, "print/statements", `refunds/${U}/decision`, `refunds/${U}/settle`, `consultation-fees/${U}/collect`,
    "folios/census-accrue", `folios/${U}/bed-accrual`, `folios/${U}/deposits`, `folios/${U}/interim-bill`,
    `invoices/${U}/allocations`, "ledger/journals", "expenses", `expenses/${U}/approve`, `expenses/${U}/pay`, "reconciliations", `reconciliations/${U}/close`,
    `print/deposits/${U}`, `print/refunds/${U}`, `print/accounts/${U}/statement`, `print/accounts/${U}/preview-summary`, `print/accounts/${U}/discharge-receipt`, "print/ledger/statements", `print/expenses/${U}`]
  };
  for (const [m, list] of Object.entries(samples)) for (const p of list) { assert.ok(policy.isAllowed(m, p), `${m} ${p} allowed`); assert.ok(matches(m, p), `${m} ${p} has a Java handler`); }
- // The two routes still waiting on a business decision stay unreachable.
- for (const p of ["payments/manual", `invoices/${U}/credit-note`]) assert.ok(!policy.isAllowed("POST", p), "POST " + p);
- // Updated 2026-12-09: the owner's 8 December billing design (restored after a211e72fa) keeps its folio, deposit, credit-note,
- // allocation, manual-payment, ledger-statement and expense screens. Their routes have no handler yet, so the proxy above still
- // refuses every one of them (route_denied, shown to the cashier as a failure, nothing is sent upstream). Each route a screen names
- // must be recorded in policy.AWAITING_SERVER_ROUTES, the list of server routes still to build, and must not be allowed by the proxy.
+ // Updated 2026-12-11 (V510): the credit note and the manual non-cash payment are served by InvoiceAdjustmentApi, so the proxy
+ // allows them (checked above against the Java handlers) and no screen route is still waiting on the server.
  const screens = readdirSync(join(web, "components/m19")).filter(f => f.endsWith(".tsx")).map(f => readFileSync(join(web, "components/m19", f), "utf8")).join("\n");
  const awaiting = policy.AWAITING_SERVER_ROUTES;
- assert.ok(Array.isArray(awaiting) && awaiting.length > 0, "the routes still to build are listed");
- for (const entry of awaiting) {
-  const [m, route] = entry.split(" ");
-  assert.ok(!policy.isAllowed(m, route.replace(/\{id\}/g, U).replace(/\{key\}/g, "K1")), entry + " stays refused until it is served");
- }
- for (const [dead, entry] of [["payments/manual", "POST payments/manual"], ["credit-note\"", "POST invoices/{id}/credit-note"]])
-  if (screens.includes(dead)) assert.ok(awaiting.includes(entry), "a screen calls " + dead + " but it is not in AWAITING_SERVER_ROUTES");
+ assert.ok(Array.isArray(awaiting) && awaiting.length === 0, "every route a billing screen calls is served");
+ // The manual payment pays an existing invoice with a non-cash tender and an external reference; it never creates a charge.
+ const manual = screens.slice(screens.indexOf('"payments/manual"'), screens.indexOf('"payments/manual"') + 400);
+ assert.ok(/invoiceId/.test(manual) && /externalRef/.test(manual) && !/patientRef|chargeCode|receivedMinor/.test(manual), "manual payment body is invoiceId, amountMinor, tenderCode, externalRef");
+ // A credit note is offered only on an issued invoice that still has an open balance.
+ assert.ok(screens.includes('d.status==="ISSUED"&&Number(d.patientDueMinor)>0&&invDec!==null'), "credit note offered only on an issued invoice with a balance");
  assert.ok(!screens.includes("depositToBank"), "shift close sends only the fields the service accepts");
 });
 
@@ -337,7 +332,8 @@ test("the billing screens convert typed amounts only through the safe function a
  assert.ok(!/digits\[/.test(all), "decimal places are read only through decimalsFor");
  assert.ok(!all.includes("Number(c.minor_digits)"), "a missing number of decimals is never coerced to 0");
  // Updated 2026-12-09: the owner's credit note, payer allocation and manual payment (restored after a211e72fa) add four amounts, all through useAmount.
- assert.equal((screens.match(/useAmount\(/g) ?? []).length, 12, "credit limit, discount, credit note, payer allocation, payment, second split part, cash received, manual amount, manual cash received, refund, opening float, counted cash");
+ // Updated 2026-12-11 (V510): the manual payment pays an existing invoice with a non-cash tender, so it has no cash-received amount.
+ assert.equal((screens.match(/useAmount\(/g) ?? []).length, 11, "credit limit, discount, credit note, payer allocation, payment, second split part, cash received, manual amount, refund, opening float, counted cash");
  for (const id of ["clr-l", "s02-da", "s04-a", "s04-r", "s06-a", "s07-f", "s07-cc"]) assert.ok(screens.includes(`<AmountField id="${id}"`), id);
  for (const v of ["const lim=useAmount(limit,cur);const minor=lim.minor;", "discMinor=dlg?.kind===\"discount\"?discAmt.minor:null;", "const minor=amt.minor;const minor2=split?amt2.minor:0;const recMinor=received===\"\"?null:rec.minor;",
    "const amt=useAmount(amount,p?.currency);const minor=amt.minor;", "const fl=flAmt.minor;", "const cm=cmAmt.minor;"]) assert.ok(screens.includes(v), v);

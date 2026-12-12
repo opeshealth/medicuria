@@ -389,6 +389,23 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /staff-directory/drivers:
+    get:
+      operationId: drivers
+      summary: Drivers
+      description: Requires `m24:staff_read`.
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /organisation:
     get:
       operationId: organisation
@@ -1162,6 +1179,112 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SelfLeaveIn'
+  /me/leave-requests/{id}/cancel:
+    post:
+      operationId: cancelMyLeave
+      summary: Cancel my leave
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelfCancelIn'
+  /me/shifts:
+    get:
+      operationId: myShifts
+      summary: My shifts
+      description: Requires `m24:self_workday_read`.
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      x-permission: m24:self_workday_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /me/payslips:
+    get:
+      operationId: myPayslips
+      summary: My payslips
+      description: Requires `staff:self_profile`.
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /me/payslips/{runId}:
+    get:
+      operationId: myPayslip
+      summary: My payslip
+      description: Requires `staff:self_profile`.
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /shift-templates:
     get:
       operationId: templates
@@ -3216,6 +3339,12 @@ components:
         toDate:
           type: string
           format: date
+    SelfCancelIn:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
     RuleSetRequest:
       type: object
       additionalProperties: false

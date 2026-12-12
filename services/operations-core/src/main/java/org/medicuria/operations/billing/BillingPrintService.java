@@ -26,7 +26,9 @@ public class BillingPrintService {
   "DOC-M19-10","DOC-M19-11","DOC-M19-12","DOC-M19-13","DOC-M19-14");   // V509
  private final BillingCore core;
  private final BillingService billing;
- public BillingPrintService(BillingCore core,BillingService billing){this.core=core;this.billing=billing;}
+ private final LedgerReportService ledger;
+ // The statements reader is stateless over the same kernel: built here, so no new bean wiring (and no dependency cycle) is introduced.
+ public BillingPrintService(BillingCore core,BillingService billing){this.core=core;this.billing=billing;this.ledger=new LedgerReportService(core);}
 
  // ------------------------------------------------------------------ template configuration (maker-checker)
  public Map<String,Object> createTemplate(Cmd c,Map<String,Object> raw){
@@ -116,7 +118,7 @@ public class BillingPrintService {
    s.put("lines",lines);s.put("subtotalMinor",inv.get("subtotal_minor"));s.put("taxMinor",inv.get("tax_minor"));s.put("totalMinor",inv.get("total_minor"));
    s.put("paidMinor",inv.get("paid_minor"));s.put("payerAllocatedMinor",inv.get("payer_allocated_minor"));s.put("payerSettledMinor",inv.get("payer_settled_minor"));
    s.put("refundedMinor",refunded);
-   s.put("patientDueMinor",((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue());
+   s.put("creditedMinor",inv.get("credited_minor"));s.put("patientDueMinor",BillingService.openBalance(inv));
    s.put("payments",pays);s.put("disputeOpen",inv.get("dispute_open"));
    return store(c,a,"P10","INVOICE",invoiceId,locale,t,s,null,null,dg,cur);
   });
@@ -161,7 +163,7 @@ public class BillingPrintService {
    Timestamp f=from==null?null:Timestamp.from(from),u=until==null?null:Timestamp.from(until);
    List<Map<String,Object>> charges=core.jdbc.queryForList("SELECT charge_code,description,quantity,unit_price_minor,discount_minor,net_minor,tax_minor,status,created_at FROM medicuria_operations.m19_charges "+
     "WHERE cell_id=? AND facility_id=? AND account_id=? AND (?::timestamptz IS NULL OR created_at>=?) AND (?::timestamptz IS NULL OR created_at<?) ORDER BY created_at,charge_id",a.cell(),a.facility(),accountId,f,f,u,u);
-   List<Map<String,Object>> invoices=core.jdbc.queryForList("SELECT invoice_number,status,total_minor,paid_minor,payer_allocated_minor,payer_settled_minor,issued_at FROM medicuria_operations.m19_invoices "+
+   List<Map<String,Object>> invoices=core.jdbc.queryForList("SELECT invoice_number,status,total_minor,paid_minor,payer_allocated_minor,payer_settled_minor,credited_minor,issued_at FROM medicuria_operations.m19_invoices "+
     "WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('ISSUED','SETTLED') AND (?::timestamptz IS NULL OR issued_at>=?) AND (?::timestamptz IS NULL OR issued_at<?) ORDER BY invoice_number",a.cell(),a.facility(),accountId,f,f,u,u);
    List<Map<String,Object>> pays=core.jdbc.queryForList("SELECT p.receipt_number,p.tender_code,p.amount_minor,p.resolved_at,i.invoice_number FROM medicuria_operations.m19_payments p "+
     "JOIN medicuria_operations.m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
@@ -169,17 +171,17 @@ public class BillingPrintService {
    List<Map<String,Object>> refunds=core.jdbc.queryForList("SELECT r.amount_minor,r.settled_at,i.invoice_number FROM medicuria_operations.m19_refunds r "+
     "JOIN medicuria_operations.m19_invoices i ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.invoice_id=r.invoice_id "+
     "WHERE r.cell_id=? AND r.facility_id=? AND i.account_id=? AND r.status='SETTLED' AND (?::timestamptz IS NULL OR r.settled_at>=?) AND (?::timestamptz IS NULL OR r.settled_at<?) ORDER BY r.settled_at",a.cell(),a.facility(),accountId,f,f,u,u);
-   long invoiced=0,paid=0,refunded=0,allocated=0;
+   long invoiced=0,paid=0,refunded=0,allocated=0,credited=0;
    for(Map<String,Object> i:invoices)invoiced+=((Number)i.get("total_minor")).longValue();
    for(Map<String,Object> p:pays)paid+=((Number)p.get("amount_minor")).longValue();
    for(Map<String,Object> r:refunds)refunded+=((Number)r.get("amount_minor")).longValue();
-   for(Map<String,Object> i:invoices)allocated+=((Number)i.get("payer_allocated_minor")).longValue();
+   for(Map<String,Object> i:invoices){allocated+=((Number)i.get("payer_allocated_minor")).longValue();credited+=((Number)i.get("credited_minor")).longValue();}
    Map<String,Object> s=new LinkedHashMap<>();
    s.put("accountId",accountId.toString());s.put("patientRef",String.valueOf(acct.get("patient_ref")));s.put("encounterRef",acct.get("encounter_ref")==null?null:acct.get("encounter_ref").toString());
    s.put("currency",cur);s.put("minorDigits",dg);s.put("periodFrom",from==null?null:from.toString());s.put("periodUntil",until==null?null:until.toString());
    s.put("charges",charges);s.put("invoices",invoices);s.put("payments",pays);s.put("refunds",refunds);
    s.put("invoicedMinor",invoiced);s.put("paidMinor",paid);s.put("refundedMinor",refunded);s.put("payerAllocatedMinor",allocated);
-   s.put("statementDueMinor",invoiced-paid-allocated);   // arithmetic of the listed invoices only: no interest, fees or policy
+   s.put("creditedMinor",credited);s.put("statementDueMinor",invoiced-paid-allocated-credited);   // arithmetic of the listed invoices only: no interest, fees or policy
    return store(c,a,"DOC-M19-07","ACCOUNT",accountId,locale,t,s,f,u,dg,cur);
   });
  }
@@ -261,7 +263,35 @@ public class BillingPrintService {
 
  // ------------------------------------------------------------------ DOC-M19-06 refund and credit note / DOC-M19-08 cash payment authorization
  /** Credit note: only for a SETTLED refund. No credit-note number series is invented; the copy is identified by its document id and digest. */
- public Map<String,Object> printCreditNote(Cmd c,UUID refundId,String loc){return printRefund(c,refundId,loc,"DOC-M19-06");}
+ /**
+  * DOC-M19-06 for a SETTLED refund, or (V510) for an invoice credit note: the id is looked up as a refund first, then as a credit note.
+  * Both are random UUIDs, so one id never names both.
+  */
+ public Map<String,Object> printCreditNote(Cmd c,UUID refundId,String loc){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:print");
+  boolean isRefund=core.scoped(a,()->Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_refunds WHERE cell_id=? AND facility_id=? AND refund_id=?)",Boolean.class,a.cell(),a.facility(),refundId)));
+  return isRefund?printRefund(c,refundId,loc,"DOC-M19-06"):printInvoiceCreditNote(c,refundId,loc);
+ }
+ /** DOC-M19-06 of an invoice credit note (V510): number, invoice, amount, reason, journal and who issued it. */
+ public Map<String,Object> printInvoiceCreditNote(Cmd c,UUID creditNoteId,String loc){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
+  return core.command(c,BillingCore.fingerprint("print.credit_note","id",creditNoteId,"loc",locale),()->{
+   List<Map<String,Object>> rr=core.jdbc.queryForList("SELECT n.*,i.invoice_number,ac.patient_ref,ac.encounter_ref FROM medicuria_operations.m19_invoice_credit_notes n "+
+    "JOIN medicuria_operations.m19_invoices i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.invoice_id=n.invoice_id "+
+    "JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+    "WHERE n.cell_id=? AND n.facility_id=? AND n.credit_note_id=?",a.cell(),a.facility(),creditNoteId);
+   if(rr.isEmpty())throw BillingException.notFound("not_found");
+   Map<String,Object> r=rr.getFirst();
+   Map<String,Object> t=activeTemplate(a,"DOC-M19-06",locale);
+   String cur=r.get("currency").toString().trim();int dg=digits(a,cur);
+   Map<String,Object> s=new LinkedHashMap<>();
+   s.put("creditNoteId",creditNoteId.toString());s.put("creditNoteNumber",r.get("credit_note_number"));s.put("invoiceNumber",r.get("invoice_number"));
+   s.put("patientRef",String.valueOf(r.get("patient_ref")));s.put("encounterRef",r.get("encounter_ref")==null?null:r.get("encounter_ref").toString());
+   s.put("amountMinor",r.get("amount_minor"));s.put("currency",cur);s.put("minorDigits",dg);s.put("reason",r.get("reason"));
+   s.put("issuedByRef",String.valueOf(r.get("issued_by")));s.put("issuedAt",String.valueOf(r.get("issued_at")));s.put("ledgerJournalId",r.get("journal_id").toString());
+   return store(c,a,"DOC-M19-06","CREDIT_NOTE",creditNoteId,locale,t,s,null,null,dg,cur);
+  });
+ }
  /** Authorization of a CASH refund pay-out: needs an independent approval already on record (APPROVED or SETTLED) and an original tender of kind CASH. */
  public Map<String,Object> printCashAuthorization(Cmd c,UUID refundId,String loc){return printRefund(c,refundId,loc,"DOC-M19-08");}
 
@@ -383,7 +413,7 @@ public class BillingPrintService {
  private Map<String,Object> accountFigures(OperationWorkflow.Actor a,UUID accountId,Map<String,Object> acct,String cur,int dg){
   List<Map<String,Object>> charges=core.jdbc.queryForList("SELECT charge_code,description,quantity,unit_price_minor,discount_minor,net_minor,tax_minor,status,created_at FROM medicuria_operations.m19_charges "+
    "WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('CALCULATED','POSTED','INVOICED') ORDER BY created_at,charge_id",a.cell(),a.facility(),accountId);
-  List<Map<String,Object>> invoices=core.jdbc.queryForList("SELECT invoice_number,status,total_minor,paid_minor,payer_allocated_minor,payer_settled_minor,issued_at FROM medicuria_operations.m19_invoices "+
+  List<Map<String,Object>> invoices=core.jdbc.queryForList("SELECT invoice_number,status,total_minor,paid_minor,payer_allocated_minor,payer_settled_minor,credited_minor,issued_at FROM medicuria_operations.m19_invoices "+
    "WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('ISSUED','SETTLED') ORDER BY invoice_number",a.cell(),a.facility(),accountId);
   List<Map<String,Object>> pays=core.jdbc.queryForList("SELECT p.receipt_number,p.tender_code,p.amount_minor,p.resolved_at,i.invoice_number FROM medicuria_operations.m19_payments p "+
    "JOIN medicuria_operations.m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
@@ -397,7 +427,7 @@ public class BillingPrintService {
   for(Map<String,Object> ch:charges)if(!"INVOICED".equals(ch.get("status")))wip+=((Number)ch.get("net_minor")).longValue()+((Number)ch.get("tax_minor")).longValue();
   for(Map<String,Object> i:invoices){
    invoiced+=((Number)i.get("total_minor")).longValue();
-   if("ISSUED".equals(i.get("status")))due+=((Number)i.get("total_minor")).longValue()-((Number)i.get("paid_minor")).longValue()-((Number)i.get("payer_allocated_minor")).longValue();
+   if("ISSUED".equals(i.get("status")))due+=BillingService.openBalance(i);
   }
   for(Map<String,Object> p:pays)paid+=((Number)p.get("amount_minor")).longValue();
   for(Map<String,Object> r:refunds)refunded+=((Number)r.get("amount_minor")).longValue();
@@ -442,16 +472,27 @@ public class BillingPrintService {
 
  // ------------------------------------------------------------------ V509: DOC-M19-13 ledger trial balance report
  /**
-  * Trial balance of the facility's ledger as it stands, per currency (nothing converted). Only {@code view=trial} is printable here: the
-  * financial statements view has no served report in this service yet and is refused ("ledger_statements_not_available").
+  * {@code view=trial}: trial balance of the facility's ledger as it stands, per currency (nothing converted).
+  * {@code view=statements}: the financial statements served by {@link LedgerReportService#statements} (income statement, balance sheet,
+  * treasury, VAT) of the ledger's one currency; a ledger holding several currencies is refused there with "currency_required".
   */
  public Map<String,Object> printLedgerReport(Cmd c,String view,String loc){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   String v=view==null?"trial":view;
   if(!Set.of("trial","statements").contains(v))throw BillingException.bad("invalid_view");
-  if("statements".equals(v))throw BillingException.notConfigured("ledger_statements_not_available");
   return core.command(c,BillingCore.fingerprint("print.ledger","view",v,"loc",locale),()->{
    Map<String,Object> t=activeTemplate(a,"DOC-M19-13",locale);
+   if("statements".equals(v)){
+    Map<String,Object> st=ledger.statements(a,null);
+    String cur=st.get("currency")==null?"":st.get("currency").toString().trim();
+    if(cur.isEmpty())throw BillingException.notConfigured("currency_not_configured");
+    int dg=digits(a,cur);
+    Map<String,Object> s=new LinkedHashMap<>();
+    s.put("view",v);s.put("currency",cur);s.put("minorDigits",dg);
+    s.put("incomeStatement",st.get("incomeStatement"));s.put("balanceSheet",st.get("balanceSheet"));s.put("treasury",st.get("treasury"));s.put("vatSummary",st.get("vatSummary"));
+    UUID snapId=UUID.nameUUIDFromBytes(("ledger|"+a.facility()+"|"+v+"|"+core.encode(s)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    return store(c,a,"DOC-M19-13","LEDGER_SNAPSHOT",snapId,locale,t,s,null,null,dg,cur);
+   }
    List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT j.currency,l.account_code,x.name,x.account_type,sum(l.debit_minor) AS debit_minor,sum(l.credit_minor) AS credit_minor "+
     "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
@@ -606,7 +647,12 @@ public class BillingPrintService {
    put("obligation","Total charged","Total facturé");put("insured","Covered by payer","Pris en charge par le payeur");
    put("payee","Payee","Bénéficiaire");put("expenseAccount","Expense account","Compte de charge");put("accounts","Accounts","Comptes");put("accountCode","Account code","Code du compte");
    put("accountType","Account type","Type de compte");put("debit","Debit","Débit");put("credit","Credit","Crédit");put("balanced","Balanced","Équilibrée");put("unbalanced","NOT BALANCED","NON ÉQUILIBRÉE");
-   put("statementDue","Due on listed invoices","Dû sur les factures listées");put("date","Date","Date");put("confirmed","Confirmed","Confirmé");put("disputeOpen","Dispute open","Litige ouvert");
+   put("statementDue","Due on listed invoices","Dû sur les factures listées");
+   put("credited","Credited","Crédité");put("creditNoteNo","Credit note number","Numéro de note de crédit");put("issuedBy","Issued by","Émis par");
+   put("incomeStatement","Income statement","Compte de résultat");put("balanceSheet","Balance sheet","Bilan");put("treasury","Treasury","Trésorerie");
+   put("vat","VAT summary","Récapitulatif TVA");put("revenues","Revenues","Produits");put("expenses","Expenses","Charges");put("netIncome","Net income","Résultat net");
+   put("assets","Assets","Actif");put("liabilities","Liabilities and equity","Passif");put("cashOnHand","Cash on hand","Caisse");put("bank","Bank","Banque");
+   put("mobileMoney","Mobile money","Mobile money");put("vatCollected","VAT collected","TVA collectée");put("vatDeductible","VAT deductible","TVA déductible");put("vatNet","VAT net payable","TVA nette à payer");put("date","Date","Date");put("confirmed","Confirmed","Confirmé");put("disputeOpen","Dispute open","Litige ouvert");
   }
   private static void put(String k,String en,String fr){L.put(k,new String[]{en,fr});}
   static String esc(Object o){
@@ -663,7 +709,7 @@ public class BillingPrintService {
      for(Map<String,Object> p:rows(s.get("payments")))
       h.append("<p>").append(l.apply("receiptNo")).append(" ").append(esc(p.get("receipt_number"))).append(" - ").append(esc(p.get("tender_code"))).append(" - ").append(esc(money(p.get("amount_minor"),dg,cur))).append("</p>");
      kv(h,l,"paid",money(s.get("paidMinor"),dg,cur));kv(h,l,"payerAllocated",money(s.get("payerAllocatedMinor"),dg,cur));kv(h,l,"payerSettled",money(s.get("payerSettledMinor"),dg,cur));
-     kv(h,l,"refunded",money(s.get("refundedMinor"),dg,cur));kv(h,l,"due",money(s.get("patientDueMinor"),dg,cur));
+     kv(h,l,"refunded",money(s.get("refundedMinor"),dg,cur));kv(h,l,"credited",money(s.get("creditedMinor"),dg,cur));kv(h,l,"due",money(s.get("patientDueMinor"),dg,cur));
      if(Boolean.TRUE.equals(s.get("disputeOpen")))h.append("<p>").append(l.apply("disputeOpen")).append("</p>");
      h.append("</section>");
     }
@@ -704,6 +750,14 @@ public class BillingPrintService {
      kv(h,l,"reference",s.get("reference"));kv(h,l,"confirmed",s.get("confirmedAt"));kv(h,l,"cashier",s.get("cashierRef"));
     }
     case "DOC-M19-06","DOC-M19-08"->{
+     if(s.get("creditNoteNumber")!=null){   // V510 invoice credit note
+      kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"invoiceNo",s.get("invoiceNumber"));
+      h.append("<section><h2>").append(l.apply(code)).append("</h2>");
+      kv(h,l,"creditNoteNo",s.get("creditNoteNumber"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"reason",s.get("reason"));
+      kv(h,l,"issuedBy",s.get("issuedByRef"));kv(h,l,"issuedAt",s.get("issuedAt"));kv(h,l,"journal",s.get("ledgerJournalId"));
+      h.append("</section>");
+      break;
+     }
      kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"invoiceNo",s.get("invoiceNumber"));
      h.append("<section><h2>").append(l.apply("originalPayment")).append("</h2>");
      kv(h,l,"receiptNo",s.get("receiptNumber"));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"tenderKind",s.get("tenderKind"));h.append("</section>");
@@ -772,6 +826,21 @@ public class BillingPrintService {
      h.append("</section>");
     }
     case "DOC-M19-13"->{
+     if("statements".equals(s.get("view"))){
+      Map<String,Object> is=map(s.get("incomeStatement")),bs=map(s.get("balanceSheet")),tr=map(s.get("treasury")),vat=map(s.get("vatSummary"));
+      h.append("<section><h2>").append(l.apply("incomeStatement")).append("</h2>");
+      accountTable(h,l,"revenues",is.get("revenues"),dg,cur);accountTable(h,l,"expenses",is.get("expenses"),dg,cur);
+      kv(h,l,"revenues",money(is.get("totalRevenueMinor"),dg,cur));kv(h,l,"expenses",money(is.get("totalExpenseMinor"),dg,cur));kv(h,l,"netIncome",money(is.get("netIncomeMinor"),dg,cur));
+      h.append("</section><section><h2>").append(l.apply("balanceSheet")).append("</h2>");
+      accountTable(h,l,"assets",bs.get("assets"),dg,cur);accountTable(h,l,"liabilities",bs.get("liabilitiesAndEquity"),dg,cur);
+      kv(h,l,"assets",money(bs.get("totalActifMinor"),dg,cur));kv(h,l,"liabilities",money(bs.get("totalPassifMinor"),dg,cur));
+      h.append("</section><section><h2>").append(l.apply("treasury")).append("</h2>");
+      kv(h,l,"cashOnHand",money(tr.get("cashOnHandMinor"),dg,cur));kv(h,l,"bank",money(tr.get("bankMinor"),dg,cur));kv(h,l,"mobileMoney",money(tr.get("mobileMoneyMinor"),dg,cur));
+      h.append("</section><section><h2>").append(l.apply("vat")).append("</h2>");
+      kv(h,l,"vatCollected",money(vat.get("tvaCollectedMinor"),dg,cur));kv(h,l,"vatDeductible",money(vat.get("tvaDeductibleMinor"),dg,cur));kv(h,l,"vatNet",money(vat.get("tvaNetPayableMinor"),dg,cur));
+      h.append("</section>");
+      break;
+     }
      h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>Cur.</th>");
      for(String k:new String[]{"accountCode","desc","accountType","debit","credit"})h.append("<th>").append(l.apply(k)).append("</th>");
      h.append("</tr></thead><tbody>");
@@ -809,7 +878,7 @@ public class BillingPrintService {
       h.append("<tr><td>").append(esc(r.get("invoice_number"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur))).append("</td></tr>");
      h.append("</tbody></table></section><section>");
      kv(h,l,"invoiced",money(s.get("invoicedMinor"),dg,cur));kv(h,l,"paid",money(s.get("paidMinor"),dg,cur));kv(h,l,"refunded",money(s.get("refundedMinor"),dg,cur));
-     kv(h,l,"payerAllocated",money(s.get("payerAllocatedMinor"),dg,cur));kv(h,l,"statementDue",money(s.get("statementDueMinor"),dg,cur));h.append("</section>");
+     kv(h,l,"payerAllocated",money(s.get("payerAllocatedMinor"),dg,cur));kv(h,l,"credited",money(s.get("creditedMinor"),dg,cur));kv(h,l,"statementDue",money(s.get("statementDueMinor"),dg,cur));h.append("</section>");
     }
    }
    if(t.get("legal_notice_text")!=null)h.append("<section><p>").append(esc(t.get("legal_notice_text"))).append("</p></section>");
@@ -822,6 +891,12 @@ public class BillingPrintService {
    return money(v,((Number)r.get("minorDigits")).intValue(),shown(names,r.get("currency")));
   }
   @SuppressWarnings("unchecked") private static List<Map<String,Object>> rows(Object o){return o==null?List.of():(List<Map<String,Object>>)o;}
+  @SuppressWarnings("unchecked") private static Map<String,Object> map(Object o){return o instanceof Map<?,?> m?(Map<String,Object>)m:Map.of();}
+  private static void accountTable(StringBuilder h,java.util.function.Function<String,String> l,String title,Object lines,int dg,String cur){
+   h.append("<h3>").append(l.apply(title)).append("</h3><table><thead><tr><th>").append(l.apply("accountCode")).append("</th><th>").append(l.apply("desc")).append("</th><th>").append(l.apply("amount")).append("</th></tr></thead><tbody>");
+   for(Map<String,Object> r:rows(lines))h.append("<tr><td>").append(esc(r.get("code"))).append("</td><td>").append(esc(r.get("name"))).append("</td><td>").append(esc(money(r.get("amountMinor"),dg,cur))).append("</td></tr>");
+   h.append("</tbody></table>");
+  }
   private static final Set<String> REF_KEYS=Set.of("cashier","closedBy","requestedBy","decidedBy","settledBy","shift","journal");
   private static final java.util.regex.Pattern UUID_RE=java.util.regex.Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
   static Object shortRef(Object v){String t=String.valueOf(v);return UUID_RE.matcher(t).matches()?t.substring(0,8):v;}

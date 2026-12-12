@@ -9,7 +9,7 @@ import org.medicuria.operations.billing.BillingLedgerPort.AllocationView;
 import org.medicuria.operations.domain.OperationWorkflow;
 
 /**
- * Invoice adjustment routes used by the M19 invoice screen. Same admission and Idempotency-Key rules as {@link BillingApi};
+ * Invoice adjustment routes used by the M19 invoice and cashier screens (payer allocation, credit note, manual non-cash payment). Same admission and Idempotency-Key rules as {@link BillingApi};
  * the path below does not collide with any mapping in BillingApi, PrintApi or RelayApi.
  */
 @RestController
@@ -26,5 +26,13 @@ public final class InvoiceAdjustmentApi {
 
  @PostMapping("/invoices/{id}/allocations") public AllocationView allocate(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return adjustments.allocate(cmd(jwt,k),id(id),body);
+ }
+ /** Credit note on an ISSUED invoice (V510): body {amountMinor, reason, expectedVersion?}; permission m19:cancel_invoice. */
+ @PostMapping("/invoices/{id}/credit-note") public Map<String,Object> creditNote(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return adjustments.creditNote(cmd(jwt,k),id(id),body);
+ }
+ /** Manual non-cash payment of an existing issued invoice (V510): body {invoiceId, amountMinor, tenderCode, externalRef}; permission m19:cashier. */
+ @PostMapping("/payments/manual") public Map<String,Object> manualPayment(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return adjustments.manualPayment(cmd(jwt,k),body);
  }
 }

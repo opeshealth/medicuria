@@ -385,7 +385,7 @@ export function S03(){
  const {t,lang,digits}=useBilling();const act=useAction();const printAct=useAction();const n=useNotes();const flow=useBillingFlow();
  const [status,setStatus]=useState("");const [q,setQ]=useState("");const [sel,setSel]=useState("");
  // A payer share is allocated by the insurance claims work (M20), and money goes back to a patient only as an approved refund (S06).
- // The owner's credit note and payer allocation stay offered; billing does not serve them yet (see AWAITING_SERVER_ROUTES).
+ // A credit note (V510) lowers the open balance of an ISSUED invoice by at most that balance; it is not offered on a settled invoice.
  const [dlg,setDlg]=useState<""|"issue"|"cancel"|"dispute"|"resolve"|"creditNote"|"alloc">("");const [reason,setReason]=useState("");const [outcome,setOutcome]=useState("REJECTED");
  const [cnAmtText,setCnAmtText]=useState("");const [payerRef,setPayerRef]=useState("");const [allocAmtText,setAllocAmtText]=useState("");const [printedInv,setPrintedInv]=useState<PrintedDoc|null>(null);
  const list=useLoad<Row[]>(s=>call("GET","invoices",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done]);
@@ -440,7 +440,7 @@ export function S03(){
      {d.status==="DRAFT"&&<button type="button" className={styles.btn} onClick={()=>setDlg("issue")}><Send aria-hidden="true"/>{t("s03.issue")}</button>}
      {d.status==="ISSUED"&&Number(d.patientDueMinor)>0&&<button type="button" className={styles.btn} onClick={()=>flow.go("S04",{invoiceId:sel})}><Banknote aria-hidden="true"/>{t("s04.choose")}</button>}
      {(d.status==="DRAFT"||d.status==="ISSUED")&&Number(d.patientDueMinor)>0&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setPayerRef("");setAllocAmtText("");setDlg("alloc");}}><ShieldCheck aria-hidden="true"/>{t("s03.allocate")}</button>}
-     {(d.status==="ISSUED"||d.status==="SETTLED")&&Number(d.patientDueMinor)>0&&invDec!==null&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setCnAmtText(minorToMajorInput(d.patientDueMinor,invDec));setReason("");setDlg("creditNote");}}><Undo2 aria-hidden="true"/>{t("s03.creditNote")}</button>}
+     {d.status==="ISSUED"&&Number(d.patientDueMinor)>0&&invDec!==null&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setCnAmtText(minorToMajorInput(d.patientDueMinor,invDec));setReason("");setDlg("creditNote");}}><Undo2 aria-hidden="true"/>{t("s03.creditNote")}</button>}
      <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={d.status!=="DRAFT"&&d.status!=="ISSUED"} onClick={()=>{setReason("");setDlg("cancel");}}><Ban aria-hidden="true"/>{t("s03.cancel")}</button>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={(d.status!=="ISSUED"&&d.status!=="SETTLED")||!!openDispute} onClick={()=>{setReason("");setDlg("dispute");}}><Flag aria-hidden="true"/>{t("s03.dispute")}</button>
      {openDispute&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setReason("");setDlg("resolve");}}><CircleCheck aria-hidden="true"/>{t("s03.resolve")}</button>}
@@ -456,8 +456,8 @@ export function S03(){
   </Confirm>
   <Confirm open={dlg==="cancel"} title={t("s03.cancel")} body={t("s03.cancelBody")} confirmLabel={t("s03.cancel")} danger busy={act.busy} disabled={reason.trim()===""} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/cancel",{reason:reason.trim()})}>
    <Field id="s03-cr" label={t("common.reason")} hint={n.need(reason)}><input id="s03-cr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={240} required/></Field></Confirm>
-  <Confirm open={dlg==="creditNote"} title={t("s03.creditNote")} body={t("s02.reverseBody")} confirmLabel={t("s03.creditNote")} busy={act.busy} disabled={cnMinor===null||cnMinor<=0||reason.trim()===""} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/credit-note",{amountMinor:cnMinor,reason:reason.trim()})}>
-   <AmountField id="s03-cna" label={`${t("s03.creditNoteAmount")} ${d.currency??""}`.trim()} value={cnAmtText} onChange={setCnAmtText} amount={cnAmt}/>
+  <Confirm open={dlg==="creditNote"} title={t("s03.creditNote")} body={t("s02.reverseBody")} confirmLabel={t("s03.creditNote")} busy={act.busy} disabled={cnMinor===null||cnMinor<=0||cnMinor>Number(d.patientDueMinor||0)||reason.trim()===""} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/credit-note",{amountMinor:cnMinor,reason:reason.trim()})}>
+   <AmountField id="s03-cna" label={`${t("s03.creditNoteAmount")} ${d.currency??""}`.trim()} value={cnAmtText} onChange={setCnAmtText} amount={cnAmt} error={cnMinor!==null&&cnMinor>Number(d.patientDueMinor||0)?t("s04.overDue"):null}/>
    <Field id="s03-cnr" label={t("common.reason")} hint={n.need(reason)}><input id="s03-cnr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={240} required/></Field></Confirm>
   <Confirm open={dlg==="dispute"} title={t("s03.dispute")} body={t("common.reason")} confirmLabel={t("s03.dispute")} busy={act.busy} disabled={reason.trim()===""} onCancel={()=>setDlg("")}
    onConfirm={()=>void act.run(()=>call("POST","invoices/"+sel+"/disputes",{body:{reason:reason.trim()}}),()=>{setDlg("");setReason("");})}>
@@ -520,10 +520,9 @@ export function S04(){
  const [payMode,setPayMode]=useState<"queued"|"manual">("queued");
  const [confirming,setConfirming]=useState(false);const [result,setResult]=useState<Row|null>(null);
  const [clearanceDoc,setClearanceDoc]=useState<PrintedDoc|null>(null);const [clearanceDocTitle,setClearanceDocTitle]=useState("");
- // Direct manual payment state. The tender is chosen by the cashier from the hospital's tender list (nothing preselected).
- const [manPatient,setManPatient]=useState("");const [manPreset,setManPreset]=useState("");const [manCategory,setManCategory]=useState("CONSULTATION");
- const [manDesc,setManDesc]=useState("");const [manCur,setManCur]=useState("");const [manAmount,setManAmount]=useState("");
- const [manTender,setManTender]=useState("");const [manReceived,setManReceived]=useState("");const [manExt,setManExt]=useState("");
+ // Manual payment (V510): a non-cash payment already received (bank transfer, mobile money, card terminal) recorded against an EXISTING
+ // unpaid invoice, with the tender's own reference. Cash always goes through the drawer above; the tender is chosen by the cashier.
+ const [manInv,setManInv]=useState("");const [manAmount,setManAmount]=useState("");const [manTender,setManTender]=useState("");const [manExt,setManExt]=useState("");
  // One business key per cashier intent: a retry after a lost answer sends the same key, so the service never takes the money twice.
  // A new key is made only after success or when the cashier changes what they are paying (change()).
  const bk=useRef(newKey());
@@ -534,13 +533,6 @@ export function S04(){
  const invoices={...unpaid.load,data:unpaid.load.data?unpaid.items:undefined};
  const tenders=useLoad<Row[]>(s=>call("GET","config/tender-types",{signal:s}),[]);
  const shifts=useLoad<Row[]>(s=>call("GET","shifts",{signal:s,query:{status:"OPEN"}}),[]);
- const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
- const chargeCodes=useLoad<Row[]>(s=>call("GET","config/charge-codes",{signal:s}),[]);
- const tariffs=useLoad<Row[]>(s=>call("GET","config/tariff-prices",{signal:s}),[]);
- const activeCurs=useMemo(()=>(currencies.data??[]).filter(c=>c.status==="ACTIVE"),[currencies.data]);
- useOnlyCurrency(activeCurs,manCur,setManCur);
- const activeCodes=useMemo(()=>(chargeCodes.data??[]).filter(c=>c.status==="ACTIVE"),[chargeCodes.data]);
- const activeTariffs=useMemo(()=>(tariffs.data??[]).filter(p=>p.status==="ACTIVE"),[tariffs.data]);
  // The discharge module lists accounts that are not cleared (the served UNCLEARED worklist). An admitted-only filter with ward and bed
  // totals (kind INPATIENTS) needs a server change; the summary figures show when the service sends them.
  const patientDebt=useLoad<{currency?:string;total?:number;summary?:{totalWipMinor?:number;totalBilledDueMinor?:number;totalNetOutstandingMinor?:number;admittedCount?:number;unclearInpatientCount?:number};items?:Row[]}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"UNCLEARED",limit:200}}),[act.done,quickAct.done,manualAct.done,interimAct.done]);
@@ -587,7 +579,9 @@ export function S04(){
  const tt=td.find(x=>x.code===tender);const tt2=td.find(x=>x.code===tender2);
  const quickTt=td.find(x=>x.code===quickTender);const quickIsCash=quickTt?.kind==="CASH";
  const quickNeedsRef=!!quickTt&&!quickIsCash&&!quickTt.requiresGateway;
- const manTt=td.find(x=>x.code===manTender);const manIsCash=manTt?.kind==="CASH";
+ // Only tenders that take an external reference without a payment provider: never cash, never a gateway charge.
+ const manTenders=td.filter(x=>x.kind!=="CASH"&&!x.requiresGateway);const manTt=manTenders.find(x=>x.code===manTender);
+ const manInvoice=(invoices.data??[]).find(i=>i.invoiceId===manInv);const manCur=manInvoice?.currency??"";
  // Both amounts are converted only with the decimal places of the invoice's currency from the hospital's currency list; when they are not known nothing is sent.
  const amt=useAmount(amount,cur);const amt2=useAmount(amount2,cur);const rec=useAmount(received,cur);
  const minor=amt.minor;const minor2=split?amt2.minor:0;const recMinor=received===""?null:rec.minor;
@@ -595,9 +589,9 @@ export function S04(){
  const badSplit=split&&(!tt2||minor2===null||minor2<=0||(tt2.kind!=="CASH"&&!tt2.requiresGateway&&ext2.trim()==="")||(tt2.kind==="CASH"&&isCash));
  const bad=!invoice||!tt||minor===null||minor<=0||badSplit||(invoice&&totalPaying>Number(invoice.patientDueMinor))||(isCash&&(recMinor===null||(minor!==null&&recMinor<minor)))||(!isCash&&!tt?.requiresGateway&&ext.trim()==="");
  // Manual payment validation
- const manAmt=useAmount(manAmount,manCur);const manRec=useAmount(manReceived,manCur);
- const manMinor=manAmt.minor;const manRecMinor=manReceived===""?null:manRec.minor;
- const manBad=!manPatient.trim()||!manCur||!manTt||manDesc.trim()===""||manMinor===null||manMinor<=0||(manIsCash&&(manRecMinor===null||manRecMinor<manMinor))||(!manIsCash&&!manTt?.requiresGateway&&manExt.trim()==="");
+ const manAmt=useAmount(manAmount,manCur);const manMinor=manAmt.minor;
+ const manOver=manMinor!==null&&!!manInvoice&&manMinor>Number(manInvoice.patientDueMinor);
+ const manBad=!manInvoice||!manTt||manMinor===null||manMinor<=0||manOver||manExt.trim()==="";
  const change=()=>{bk.current=newKey();act.fresh();setResult(null);};
  const pickInvoice=(row:Row)=>{
   const rowDec=decimalsFor(digits,row.currency);
@@ -654,45 +648,21 @@ export function S04(){
    bk.current=newKey();setResult(r);setConfirming(false);flow.ackQueueAlerts(inv);flow.refreshQueue();announceQueueChanged();
   });
  };
- const applyPreset=(code:string)=>{
-  setManPreset(code);manualAct.fresh();
-  if(!code)return;
-  const cc=activeCodes.find(c=>c.code===code);
-  if(!cc)return;
-  setManDesc(String(cc.description||code));
-  const targetCur=String(cc.currency||manCur||"");
-  setManCur(targetCur);
-  // The source type follows the charge code only when the hospital's code carries one; no code names are assumed here.
-  const codeKind=String(cc.sourceKind??"");if(SOURCE_KINDS.includes(codeKind))setManCategory(codeKind);
-  if(!targetCur)return;
-  const tp=activeTariffs.find(p=>(p.charge_code===code||p.chargeCode===code)&&p.currency===targetCur);
-  if(tp){
-   const dec=decimalsFor(digits,targetCur);
-   if(dec===null)return;
-   const val=minorToMajorInput(tp.unitPriceMinor,dec);
-   setManAmount(val);
-   if(manIsCash)setManReceived(val);
-  }
- };
  const submitManual=()=>{
   if(manBad||manMinor===null)return;
   void manualAct.run(
    ()=>call<Row>("POST","payments/manual",{
     body:{
-     patientRef:manPatient,
-     currency:manCur,
+     invoiceId:manInv,
      amountMinor:manMinor,
      tenderCode:manTender,
-     chargeCode:manPreset||undefined,
-     sourceKind:manCategory,
-     description:manDesc.trim(),
-     receivedMinor:manIsCash?manRecMinor:undefined,
-     externalRef:manIsCash?undefined:manExt.trim()
+     externalRef:manExt.trim()
     }
    }),
    r=>{
     setResult(r);
-    setManPreset("");setManDesc("");setManAmount("");setManReceived("");setManExt("");
+    setManInv("");setManAmount("");setManExt("");
+    flow.ackQueueAlerts(manInv);flow.refreshQueue();announceQueueChanged();
    }
   );
  };
@@ -884,41 +854,20 @@ export function S04(){
     {isCash&&minor!==null&&recMinor!==null&&recMinor>=minor&&<p className={styles.hint}>{t("s04.change")}: <Money minor={recMinor-minor} currency={cur}/></p>}
     <Status a={act} retry={submit}/>
    </>:<>
-    {manIsCash&&noOpenShift&&<div role="status" className={`${styles.notice} ${styles.noticeWarn}`}><p>{t("s04.noShift")}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("S07")}><Clock aria-hidden="true"/>{t("s07.open")}</button></div>}
+    {manTenders.length===0&&!tenders.loading&&!tenders.failure&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("s04.noTender")}</p>}
     <form className={styles.grid} onSubmit={e=>{e.preventDefault();submitManual();}}>
-     <Picker><PatientPicker id="s04-mp" lang={lang} label={t("s04.patient")} value={manPatient} onChange={v=>{setManPatient(v);manualAct.fresh();}}/></Picker>
-     <Field id="s04-mpre" label={t("s04.manualPreset")}><select id="s04-mpre" className={styles.input} value={manPreset} onChange={e=>applyPreset(e.target.value)}>
-      <option value="">{t("s04.manualCustom")}</option>
-      {activeCodes.map(c=>{
-       const tp=activeTariffs.find(p=>(p.charge_code===c.code||p.chargeCode===c.code)&&p.currency===c.currency);
-       const dec=decimalsFor(digits,c.currency);
-       const priceStr=tp&&dec!==null?` · ${formatMinor(tp.unitPriceMinor,dec,currencyName(c.currency),lang)}`:"";
-       return <option key={c.code} value={c.code}>{c.code} · {c.description}{priceStr}</option>;
-      })}
-     </select></Field>
-     <Field id="s04-mcat" label={t("s04.manualCategory")}><select id="s04-mcat" className={styles.input} value={manCategory} onChange={e=>{setManCategory(e.target.value);manualAct.fresh();}}>
-      <option value="CONSULTATION">{t("opt.CONSULTATION")}</option>
-      <option value="DISPENSE">{t("opt.DISPENSE")}</option>
-      <option value="LAB_TEST">{t("opt.LAB_TEST")}</option>
-      <option value="IMAGING">{t("opt.IMAGING")}</option>
-      <option value="BED">{t("opt.BED")}</option>
-      <option value="REGISTRATION">{t("opt.REGISTRATION")}</option>
-      <option value="OTHER">{t("opt.OTHER")}</option>
-     </select></Field>
-     <Field id="s04-mdes" label={t("s04.manualDesc")} hint={n.need(manDesc)}><input id="s04-mdes" className={styles.input} value={manDesc} onChange={e=>{setManDesc(e.target.value);manualAct.fresh();}} maxLength={160} required/></Field>
-     <Field id="s04-mcur" label={t("common.currency")} hint={n.pick(manCur)}><select id="s04-mcur" className={styles.input} value={manCur} onChange={e=>{setManCur(e.target.value);manualAct.fresh();}} required>
-      <option value="">{t("common.select")}</option>{activeCurs.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}</select></Field>
-     <AmountField id="s04-ma" label={`${t("s04.amount")} ${manCur}`.trim()} value={manAmount} onChange={v=>{setManAmount(v);if(manIsCash)setManReceived(v);manualAct.fresh();}} amount={manAmt}
-      error={manMinor!==null&&manMinor<=0?t("amount.positive"):null}/>
+     <Field id="s04-mi" label={t("s04.invoice")} hint={n.pick(manInv)}><select id="s04-mi" className={styles.input} value={manInv} onChange={e=>{
+      const found=(invoices.data??[]).find(x=>x.invoiceId===e.target.value);setManInv(e.target.value);
+      const dec=found?decimalsFor(digits,found.currency):null;setManAmount(found&&dec!==null?minorToMajorInput(found.patientDueMinor,dec):"");manualAct.fresh();}} required>
+      <option value="">{t("common.select")}</option>{(invoices.data??[]).map(i=><option key={i.invoiceId} value={i.invoiceId}>#{i.invoiceNumber} · {shownName(i,refName)} · {i.orderSummary??i.currency}</option>)}</select></Field>
+     {manInvoice&&<p className={styles.hint}>{t("common.balance")}: <Money minor={manInvoice.patientDueMinor} currency={manCur}/></p>}
      <Field id="s04-mte" label={t("s04.tender")} hint={n.pick(manTender)}><select id="s04-mte" className={styles.input} value={manTender} onChange={e=>{setManTender(e.target.value);manualAct.fresh();}} required>
-      <option value="">{t("common.select")}</option>{td.map(x=><option key={x.code} value={x.code}>{opt(String(x.code))}</option>)}</select></Field>
-     {manIsCash&&<AmountField id="s04-mr" label={`${t("s04.received")} ${manCur}`.trim()} value={manReceived} onChange={v=>{setManReceived(v);manualAct.fresh();}} amount={manRec}
-      error={manMinor!==null&&manRecMinor!==null&&manRecMinor<manMinor?t("s04.receivedLow"):null}/>}
-     {manTt&&!manIsCash&&<Field id="s04-mx" label={t("s04.external")} hint={manTt.requiresGateway?undefined:n.need(manExt)}><input id="s04-mx" className={styles.input} value={manExt} onChange={e=>{setManExt(e.target.value);manualAct.fresh();}} maxLength={120} required={!manTt.requiresGateway}/></Field>}
+      <option value="">{t("common.select")}</option>{manTenders.map(x=><option key={x.code} value={x.code}>{opt(String(x.code))}</option>)}</select></Field>
+     <AmountField id="s04-ma" label={`${t("s04.amount")} ${manCur}`.trim()} value={manAmount} onChange={v=>{setManAmount(v);manualAct.fresh();}} amount={manAmt}
+      error={manMinor!==null&&manMinor<=0?t("amount.positive"):manOver?t("s04.overDue"):null}/>
+     <Field id="s04-mx" label={t("s04.external")} hint={n.need(manExt)}><input id="s04-mx" className={styles.input} value={manExt} onChange={e=>{setManExt(e.target.value);manualAct.fresh();}} maxLength={120} required/></Field>
      <FormActions primary={t("s04.submit")} disabled={manBad||manualAct.busy} busy={manualAct.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
     </form>
-    {manIsCash&&manMinor!==null&&manRecMinor!==null&&manRecMinor>=manMinor&&<p className={styles.hint}>{t("s04.change")}: <Money minor={manRecMinor-manMinor} currency={manCur}/></p>}
     <Status a={manualAct} retry={submitManual}/>
    </>}
   </section>

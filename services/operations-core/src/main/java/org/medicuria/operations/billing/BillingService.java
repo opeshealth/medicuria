@@ -20,8 +20,8 @@ public class BillingService implements BillingLedgerPort {
 
  static final String INVOICE_SQL="SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\","+
   "i.status,i.invoice_number AS \"invoiceNumber\",i.currency,i.subtotal_minor AS \"subtotalMinor\",i.tax_minor AS \"taxMinor\",i.total_minor AS \"totalMinor\","+
-  "i.paid_minor AS \"paidMinor\",i.payer_allocated_minor AS \"payerAllocatedMinor\",i.payer_settled_minor AS \"payerSettledMinor\","+
-  "(i.total_minor-i.paid_minor-i.payer_allocated_minor) AS \"patientDueMinor\",i.dispute_open AS \"disputeOpen\",i.version,"+
+  "i.paid_minor AS \"paidMinor\",i.payer_allocated_minor AS \"payerAllocatedMinor\",i.payer_settled_minor AS \"payerSettledMinor\",i.credited_minor AS \"creditedMinor\","+
+  "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS \"patientDueMinor\",i.dispute_open AS \"disputeOpen\",i.version,"+
   "i.drafted_by AS \"draftedBy\",i.issued_by AS \"issuedBy\",i.issued_at AS \"issuedAt\",i.settled_at AS \"settledAt\" "+
   "FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id ";
 
@@ -308,8 +308,8 @@ public class BillingService implements BillingLedgerPort {
  /** Re-evaluates settlement after paid/payer-settled changed: SETTLED when fully covered, back to ISSUED if a refund reopened it. */
  void reconcile(Cmd c,UUID invoiceId){
   OperationWorkflow.Actor a=c.actor();
-  Map<String,Object> inv=core.jdbc.queryForMap("SELECT status,total_minor,paid_minor,payer_settled_minor,version FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
-  boolean covered=((Number)inv.get("paid_minor")).longValue()+((Number)inv.get("payer_settled_minor")).longValue()==((Number)inv.get("total_minor")).longValue();
+  Map<String,Object> inv=core.jdbc.queryForMap("SELECT status,total_minor,paid_minor,payer_settled_minor,credited_minor,version FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
+  boolean covered=((Number)inv.get("paid_minor")).longValue()+((Number)inv.get("payer_settled_minor")).longValue()+((Number)inv.get("credited_minor")).longValue()==((Number)inv.get("total_minor")).longValue();
   String st=(String)inv.get("status");
   if(covered&&"ISSUED".equals(st)){
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET status='SETTLED',settled_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
@@ -450,9 +450,8 @@ public class BillingService implements BillingLedgerPort {
     return Map.of("allocationId",existing.get("allocation_id").toString());
    }
    if(!"ISSUED".equals(inv.get("status")))throw BillingException.conflict("invoice_not_issued");
-   long total=((Number)inv.get("total_minor")).longValue(),paid=((Number)inv.get("paid_minor")).longValue(),al=((Number)inv.get("payer_allocated_minor")).longValue();
    long pending=pending(a,invoiceId);
-   if(amountMinor>total-paid-al-pending)throw BillingException.conflict("allocation_exceeds_balance");
+   if(amountMinor>openBalance(inv)-pending)throw BillingException.conflict("allocation_exceeds_balance");
    String payer=core.systemAccount(a,"PAYER_RECEIVABLE"),patient=core.systemAccount(a,"PATIENT_RECEIVABLE");
    UUID id=UUID.randomUUID();
    core.jdbc.update("INSERT INTO medicuria_operations.m19_payer_allocations(cell_id,facility_id,allocation_id,invoice_id,payer_ref,claim_ref,amount_minor,currency,business_key,allocated_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -564,6 +563,11 @@ public class BillingService implements BillingLedgerPort {
  }
 
  // ------------------------------------------------------------------ helpers shared with the cashier service
+ /** Patient open balance of a locked invoice row: total - paid - payer allocated - credited (V510 credit notes). */
+ static long openBalance(Map<String,Object> inv){
+  return ((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()
+   -((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue();
+ }
  long pending(OperationWorkflow.Actor a,UUID invoiceId){
   return core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP')",
    Long.class,a.cell(),a.facility(),invoiceId);

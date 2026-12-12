@@ -2,3 +2,4 @@
 # Full inventory of self-skipping PostgreSQL classes of services/hr-payroll-core (checked by tests/test_pg_skip_inventory.py)
 HrJwtHttpIntegrationTest
 HrPgIntegrationTest
+HrSelfServicePgIntegrationTest

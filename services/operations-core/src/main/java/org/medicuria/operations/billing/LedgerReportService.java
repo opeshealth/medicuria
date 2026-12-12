@@ -96,7 +96,7 @@ public class LedgerReportService {
     "coalesce(sum(i.total_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"invoicedMinor\","+
     "coalesce(sum(i.paid_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"paidMinor\","+
     "coalesce(sum(i.payer_allocated_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"creditedMinor\","+
-    "coalesce(sum(i.total_minor-i.paid_minor-i.payer_allocated_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"balanceMinor\","+
+    "coalesce(sum(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"balanceMinor\","+
     "greatest(a.created_at,max(i.issued_at),max(i.settled_at))::text AS \"lastActivityAt\" "+
     "FROM "+S+"m19_accounts a LEFT JOIN "+S+"m19_invoices i ON i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id "+
     "LEFT JOIN "+S+"m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
@@ -109,12 +109,12 @@ public class LedgerReportService {
  // ------------------------------------------------------------------ receivable aging
  private static final String AGING_CTE=
   "WITH o AS (SELECT i.invoice_id,i.invoice_number,i.currency,i.issued_at,a.patient_ref,l.display_name,"+
-  "(i.total_minor-i.paid_minor-i.payer_allocated_minor) AS pd,(i.payer_allocated_minor-i.payer_settled_minor) AS idue,"+
+  "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS pd,(i.payer_allocated_minor-i.payer_settled_minor) AS idue,"+
   "(?::date-(i.issued_at AT TIME ZONE 'UTC')::date) AS days "+
   "FROM "+S+"m19_invoices i JOIN "+S+"m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id "+
   "LEFT JOIN "+S+"m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
   "WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED' AND i.currency=? AND (i.issued_at AT TIME ZONE 'UTC')::date<=?::date "+
-  "AND (i.total_minor-i.paid_minor-i.payer_allocated_minor>0 OR i.payer_allocated_minor-i.payer_settled_minor>0)) ";
+  "AND (i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor>0 OR i.payer_allocated_minor-i.payer_settled_minor>0)) ";
  private static final String BUCKET="CASE WHEN days<=30 THEN 'd0_30' WHEN days<=60 THEN 'd31_60' WHEN days<=90 THEN 'd61_90' ELSE 'd90p' END";
  private static String sums(String col){
   return "coalesce(sum("+col+"),0) AS total,coalesce(sum("+col+") FILTER(WHERE days<=30),0) AS d0_30,"+

@@ -150,7 +150,7 @@ public class CashierService {
    if(t==null)throw BillingException.notConfigured("tender_not_configured");
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),t.get("ledger_account_code"))))
     throw BillingException.notConfigured("ledger_account_not_active");
-   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-billing.pending(a,invoiceId);
+   long due=BillingService.openBalance(inv)-billing.pending(a,invoiceId);
    if(amount>due)throw BillingException.conflict("amount_exceeds_balance");
    String kind=(String)t.get("kind");boolean gw=Boolean.TRUE.equals(t.get("requires_gateway"));
    UUID shift=null;
@@ -211,7 +211,7 @@ public class CashierService {
    long recorded=0;
    for(int n=1;n<=parts.size();n++)recorded+=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND business_key=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP','CONFIRMED')",
     Long.class,a.cell(),a.facility(),key+"#"+n);
-   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-billing.pending(a,invoiceId);
+   long due=BillingService.openBalance(inv)-billing.pending(a,invoiceId);
    // Parts of this intent already recorded are inside paid/pending: only a first attempt has to fit in the balance as a whole.
    if(recorded==0&&total>due)throw BillingException.conflict("amount_exceeds_balance");
    return 0;
@@ -300,7 +300,7 @@ public class CashierService {
   UUID invoiceId=(UUID)p.get("invoice_id");
   Map<String,Object> inv=billing.lockInvoice(a,invoiceId);
   if(!"ISSUED".equals(inv.get("status")))throw BillingException.conflict("invoice_not_issued");
-  long amount=((Number)p.get("amount_minor")).longValue(),total=((Number)inv.get("total_minor")).longValue(),paid=((Number)inv.get("paid_minor")).longValue(),al=((Number)inv.get("payer_allocated_minor")).longValue();
+  long amount=((Number)p.get("amount_minor")).longValue(),total=((Number)inv.get("total_minor")).longValue(),paid=((Number)inv.get("paid_minor")).longValue(),al=((Number)inv.get("payer_allocated_minor")).longValue()+((Number)inv.get("credited_minor")).longValue();   // payer share and credit notes (V510)
   if(paid+al+amount>total)throw BillingException.conflict("amount_exceeds_balance");
   Map<String,Object> t=one("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a,p.get("tender_code"));
   String from=(String)p.get("status");

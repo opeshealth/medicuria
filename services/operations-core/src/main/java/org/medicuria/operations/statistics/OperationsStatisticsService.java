@@ -369,7 +369,7 @@ public class OperationsStatisticsService {
    "Montants restant dus par tranche d'ancienneté (le paramètre des tranches d'ancienneté de l'hôpital n'est pas une liste de 1 à 6 nombres entiers de jours croissants, de 1 à 3650 ; "+
    "les montants restant dus sont donnés sans tranche, et les factures non soldées depuis plus de 30 jours sont comptées dans la qualité)",Reason.NEEDS_HOSPITAL_DEFINITION);
   String owed="SELECT x.currency AS d_currency,"+(bands==null?"NULL":ageBandSql(bands))+" AS d_category,"+
-   "x.total_minor-x.paid_minor-x.payer_allocated_minor AS amt,x.payer_allocated_minor-x.payer_settled_minor AS payer FROM "+
+   "x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor AS amt,x.payer_allocated_minor-x.payer_settled_minor AS payer FROM "+
    S+"m19_invoices x CROSS JOIN LATERAL (SELECT floor(extract(epoch FROM (?::timestamptz-x.issued_at))/86400)::bigint AS age_days) g "+scope+"AND x.status='ISSUED'";
   List<String> byAge=bands==null?NONE:List.of("category");
   Timestamp at=Timestamp.from(cutoff);
@@ -419,7 +419,7 @@ public class OperationsStatisticsService {
   for(Cell c:grouped("SELECT x.currency AS d_currency,x.paid_minor AS amt "+issued+period,"COALESCE(sum(amt),0)",List.of("currency"),NONE,in))
    parts.computeIfAbsent(c.breakdown().get("currency"),k->new TreeMap<>()).merge("SELF_PAY",c.n(),Long::sum);
   // At most one coverage of an account is approved at a time (m19_coverage_one_live); one that has run out covers nothing, as in the clearance check.
-  for(Cell c:grouped("SELECT x.currency AS d_currency,COALESCE(k.kind,'UNPAID') AS d_payer,x.total_minor-x.paid_minor-x.payer_allocated_minor AS amt "+issued+
+  for(Cell c:grouped("SELECT x.currency AS d_currency,COALESCE(k.kind,'UNPAID') AS d_payer,x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor AS amt "+issued+
     "LEFT JOIN "+S+"m19_coverages k ON k.cell_id=x.cell_id AND k.facility_id=x.facility_id AND k.account_id=x.account_id AND k.status='APPROVED' AND k.valid_until>? "+period,
     "COALESCE(sum(amt),0)",List.of("currency","payer"),NONE,Timestamp.from(cutoff),in[0],in[1],in[2],in[3]))
    parts.computeIfAbsent(c.breakdown().get("currency"),k->new TreeMap<>()).merge(c.breakdown().get("payer"),c.n(),Long::sum);

@@ -50,6 +50,7 @@ public class Api {
  @PostMapping("/account-links/{id}/decision") public ResponseEntity<Object> decideLink(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.LinkDecision b,@AuthenticationPrincipal Jwt j){return out(profile.decideLink(actor(j),key(k),id,req(b)));}
  @GetMapping("/staff/{id}/profile") public ResponseEntity<Map<String,Object>> staffProfile(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(profile.staffProfile(actor(j),id));}
  @GetMapping("/staff-directory") public ResponseEntity<Map<String,Object>> directory(@AuthenticationPrincipal Jwt j){return ok(profile.directory(actor(j)));}
+ @GetMapping("/staff-directory/drivers") public ResponseEntity<Map<String,Object>> drivers(@AuthenticationPrincipal Jwt j){return ok(profile.drivers(actor(j)));}
 
  // ---- S01 staff directory / S02 employment record
  @GetMapping("/organisation") public ResponseEntity<Map<String,Object>> organisation(@AuthenticationPrincipal Jwt j){return ok(staff.organisation(actor(j)));}
@@ -95,6 +96,10 @@ public class Api {
  }
  @GetMapping("/me/leave") public ResponseEntity<Map<String,Object>> myLeave(@AuthenticationPrincipal Jwt j){return ok(time.myLeave(actor(j)));}
  @PostMapping("/me/leave-requests") public ResponseEntity<Object> myLeaveRequest(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.SelfLeaveIn b,@AuthenticationPrincipal Jwt j){return out(time.requestMyLeave(actor(j),key(k),req(b)));}
+ @PostMapping("/me/leave-requests/{id}/cancel") public ResponseEntity<Object> cancelMyLeave(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.SelfCancelIn b,@AuthenticationPrincipal Jwt j){return out(time.cancelMyLeave(actor(j),key(k),id,req(b)));}
+ @GetMapping("/me/shifts") public ResponseEntity<Map<String,Object>> myShifts(@RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to,@AuthenticationPrincipal Jwt j){return ok(time.myShifts(actor(j),from,to));}
+ @GetMapping("/me/payslips") public ResponseEntity<Map<String,Object>> myPayslips(@AuthenticationPrincipal Jwt j){return ok(payroll.myPayslips(actor(j)));}
+ @GetMapping("/me/payslips/{runId}") public ResponseEntity<Map<String,Object>> myPayslip(@PathVariable UUID runId,@AuthenticationPrincipal Jwt j){return ok(payroll.myPayslip(actor(j),runId));}
  @GetMapping("/shift-templates") public ResponseEntity<List<Map<String,Object>>> templates(@AuthenticationPrincipal Jwt j){return ok(time.templates(actor(j)));}
  @PostMapping("/shift-templates") public ResponseEntity<Object> template(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.TemplateRequest b,@AuthenticationPrincipal Jwt j){return out(time.createTemplate(actor(j),key(k),req(b)));}
  @PostMapping("/coverage") public ResponseEntity<Object> coverage(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.CoverageRequest b,@AuthenticationPrincipal Jwt j){return out(time.setCoverage(actor(j),key(k),req(b)));}

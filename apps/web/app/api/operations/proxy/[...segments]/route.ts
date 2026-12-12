@@ -53,6 +53,8 @@ extraGet.push(m37RoleRoutes);
 extraPost.push(m37RoleRoutes,m37RoleActivate);
 const extraLimited:RegExp[]=[];
 const extraQuery:ExtraQuery[]=[];
+// Writes whose browser Idempotency-Key is forwarded (a present key must be a UUID), in addition to the M37 connector writes.
+const extraIdempotent:RegExp[]=[];
 // Evidence issuance requests and decisions (maker-checker). Mortuary is deliberately absent: M27 evidence has its own path.
 const evidenceRequests=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests$");
 const evidenceDecision=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests/"+uuid+"/decision$");
@@ -230,6 +232,27 @@ extraGet.push(/^M27\/(?:custody-receivers|intake-candidates)$/);
 // Evidence already in force that the next step (or an intake) can use, so the officer picks it; and the non-clinical mortality reference of a decedent. Read only.
 extraGet.push(new RegExp("^M27/cases/"+uuid+"/evidence-options$"),new RegExp("^M27/decedents/"+uuid+"/(?:intake-evidence|mortality-reference)$"));
 
+// M27 certificates (V511): death certificate (MCCD) on a case with sign, correction (new linked version), coroner/police referral and print;
+// medical certificate / sick note with sign, void and print; print templates (maker-checker) and the stored, verifiable printed copies.
+// The service requires m27:authorize to certify, sign, amend or void, m27:read to read or print, m27:evidence_configure for templates.
+const m27CertWrites=new RegExp("^M27/(?:cases/"+uuid+"/death-certificate|death-certificates/"+uuid+"/(?:sign|amendments|referrals|print)|medical-certificates(?:/"+uuid+"/(?:sign|void|print))?|certificate-templates(?:/"+uuid+"/(?:approve|retire))?)$");
+const m27MedicalList=/^M27\/medical-certificates$/;
+const m27Verify=new RegExp("^M27/certificate-documents/"+uuid+"/verify$");
+extraGet.push(new RegExp("^M27/(?:cases/"+uuid+"/death-certificates|death-certificates/"+uuid+"|medical-certificates/"+uuid+"|certificate-documents/"+uuid+")$"),
+ m27MedicalList,m27Verify,/^M27\/certificate-templates$/);
+extraPost.push(m27CertWrites);
+extraIdempotent.push(m27CertWrites);
+extraQuery.push({test:p=>m27MedicalList.test(p),keys:["patientRef"],validate:(sp,url)=>{
+ const ref=sp.get("patientRef");
+ if(ref===null||!new RegExp("^"+uuid+"$").test(ref))return "invalid_patient_ref";
+ url.searchParams.set("patientRef",ref);
+ return null;
+}});
+extraQuery.push({test:p=>m27Verify.test(p),keys:["code"],validate:(sp,url)=>{
+ const code=sp.get("code");
+ if(code!==null){if(!/^[0-9A-Fa-f]{16,64}$/.test(code))return "invalid_verification_code";url.searchParams.set("code",code);}
+ return null;
+}});
 // ===== proxy slot M27 end =====
 // ===== proxy slot M14 begin =====
 // M14 surgery (built at the product owner's direction; Issue #71 review pending): the documented M14Api routes only. Consent proofs and config issuance are not writable here beyond the maker-checker endpoints.
@@ -341,7 +364,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  // M37 writes carry the browser's per-intent Idempotency-Key to the service (audit SY-12), so a retried acknowledgement or dispatch
  // is one command. The key is optional for compatibility, but a key that is present must be a UUID; it is forwarded unchanged.
  let idempotencyKey:string|null=null;
- if(method!=="GET"&&path.startsWith("connectors/M37/")){
+ if(method!=="GET"&&(path.startsWith("connectors/M37/")||extraIdempotent.some(r=>r.test(path)))){
   const key=request.headers.get("idempotency-key");
   if(key!==null){
    if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key))return send("invalid_idempotency_key",400);

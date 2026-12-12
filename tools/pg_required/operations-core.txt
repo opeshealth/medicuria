@@ -57,3 +57,4 @@ BillingPrintBillingDocsPgTest
 ExpensePgTest
 InvoiceAdjustmentPgTest
 LedgerReportPgTest
+MortuaryCertificatesPgTest

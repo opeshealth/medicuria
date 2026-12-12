@@ -445,6 +445,9 @@ public final class MortuaryStore {
      if(actor.actor().equals(review.get("actor_id"))||
         actor.actor().equals(auth.get("actor_id")))
       throw new WorkflowViolation("release_handover_separation_required");
+     // V511: an accident, suicide, homicide or uninvestigated death needs a recorded coroner/police referral before handover.
+     if(org.medicuria.operations.certificates.CertificateStore.referralOutstanding(jdbc,actor.cell(),actor.facility(),caseId))
+      throw new WorkflowViolation("coroner_referral_required");
      if(!code(req.authorityRef()).equals(auth.get("authority_ref"))||
         !code(req.recipientRef()).equals(auth.get("recipient_ref")))
       throw new WorkflowViolation("release_scope_mismatch");

@@ -222,6 +222,8 @@ public final class ProductionCompositionRoot {
   var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
   // V494: nurse shift assignments (the ward manager assigns; "my patients" reads the current occupant of each assigned bed).
   var nurseAssignments=new org.medicuria.facility.NurseShiftAssignmentHttpHandler(bearer,beds,clock);
+  // V500: bedside charts (fluid balance, wounds, growth, immunisation, labour); records only, no clinical thresholds.
+  var charts=new org.medicuria.charts.ClinicalChartsHttpHandler(bearer,beds,clock);
   // Hospital statistician: read-only facility aggregates on the same scoped connections; needs the permission statistics:read.
   var statistics=new org.medicuria.statistics.StatisticsHttpHandler(bearer,beds,clock,org.medicuria.statistics.StatisticsAreas.all());
   var encounterWorklist=new EncounterWorklistHttpHandler(bearer,beds,clock);
@@ -358,6 +360,7 @@ public final class ProductionCompositionRoot {
     route("identity-extension-stubs",u->org.medicuria.registration.IdentityExtensionStubHttpHandler.handles(u.getRawPath()),new org.medicuria.registration.IdentityExtensionStubHttpHandler(bearer,clock)),
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
     route("nurse-assignments",u->org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(u.getRawPath()),nurseAssignments),
+    route("clinical-charts",u->org.medicuria.charts.ClinicalChartsHttpHandler.handles(u.getRawPath()),charts),
     route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),
     route("attachments",u->AttachmentAuthorityHttpHandler.handles(u.getRawPath()),attachments),
     route("practitioners",u->PractitionerRegistryHttpHandler.handles(u.getRawPath()),practitioners),
@@ -457,6 +460,8 @@ public final class ProductionCompositionRoot {
   "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/encounters/00000000-0000-4000-8000-000000000001/summary",
   "/api/v1/clinical/notes/awaiting-signature",
   "/api/v1/clinical/nurse-assignments/mine",
+  "/api/v1/clinical/charts/immunisation-schedule",
+  "/api/v1/clinical/charts/encounters/00000000-0000-4000-8000-000000000001/fluid-balance",
   "/api/v1/clinical/wards/00000000-0000-4000-8000-000000000001/nurse-assignments",
   "/api/v1/clinical/patients/search",
   "/api/v1/clinical/patients/attribute-codes",

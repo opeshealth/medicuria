@@ -13,7 +13,7 @@ const GET_ROUTES = [
 ].map(re);
 const POST_ROUTES = [
  `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|discount/decision|post|reverse)`,
- `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/(?:submit|close)`, "payments", "payments/batch",
+ `invoices/${uuid}/(?:issue|cancel|disputes|credit-note)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/(?:submit|close)`, "payments", "payments/batch", "payments/manual",
  `payments/${uuid}/(?:lookup|refunds|receipt/print|verification)`, `print/invoices/${uuid}`, `print/shifts/${uuid}`, `print/credit-notes/${uuid}`, "print/statements",
  "print/charge-requests", `print/advance-acknowledgments/${uuid}`, `print/cash-authorizations/${uuid}`, "print/daily-reports", `refunds/${uuid}/(?:decision|settle)`,
  "settings/[a-z][a-z0-9_]{1,63}", `consultation-fees/${uuid}/collect`, "folios/census-accrue", `folios/${uuid}/(?:bed-accrual|deposits|interim-bill)`,
@@ -51,6 +51,4 @@ export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  * Routes the billing screens (ledger, patient folios, cash office) call that BillingApi/PrintApi do not serve yet. They are NOT
  * allowed through the proxy: the screens show the refusal instead of a result. Each needs a server route before it is added above.
  */
-export const AWAITING_SERVER_ROUTES: readonly string[] = [
- "POST invoices/{id}/credit-note", "POST payments/manual",
-]
+export const AWAITING_SERVER_ROUTES: readonly string[] = []

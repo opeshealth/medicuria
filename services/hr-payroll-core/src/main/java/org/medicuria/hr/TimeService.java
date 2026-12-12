@@ -632,6 +632,56 @@ public class TimeService {
     "requests",db.rows("SELECT l.id,t.code AS leave_type,l.from_date,l.to_date,l.days,l.status,l.decision_note FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.staff_id=? ORDER BY l.from_date DESC LIMIT 50",staff));
   });
  }
+ /**
+  * Own leave withdrawal. Only the caller's own request (resolved from the token subject) is found; anyone else's is not_found. A SUBMITTED
+  * request may be withdrawn at any time; an APPROVED one only before its first day (facility date). Balances count SUBMITTED and APPROVED
+  * requests only, so the days return to the balance by the status change itself. The approver's decision is kept.
+  */
+ public record SelfCancelIn(String reason){}
+ public Reply cancelMyLeave(Actor a,UUID cmd,UUID id,SelfCancelIn r){
+  a.require(Perm.SELF_PROFILE);
+  return db.command(a,cmd,"LEAVE_CANCEL_SELF|"+id,r,()->{
+   String reason=r==null||r.reason()==null||r.reason().isBlank()?null:r.reason().strip();
+   if(reason!=null&&reason.length()>300)throw new Violation("invalid_leave",List.of("REASON_TOO_LONG"));
+   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
+   if(own.isEmpty())throw new Violation("staff_record_not_linked");
+   UUID staff=UUID.fromString(String.valueOf(own.getFirst().get("id")));
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.leave_requests WHERE id=? AND staff_id=? FOR UPDATE",id,staff);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   String from=(String)x.get("status");
+   if("APPROVED".equals(from)){
+    if(!LocalDate.parse((String)x.get("fromDate")).isAfter(today()))throw new Violation("leave_already_started");
+   }else if(!"SUBMITTED".equals(from))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE medicuria_hr.leave_requests SET status='CANCELLED',cancelled_by=?,cancelled_at=clock_timestamp(),cancel_reason=?,version=version+1 WHERE id=?",a.id(),reason,id);
+   long version=((Number)x.get("version")).longValue()+1;
+   db.audit(a,cmd,"LEAVE",id,"CANCEL",from,"CANCELLED",version,m("days",x.get("days").toString(),"reasonGiven",reason!=null));
+   return new Reply(200,db.one("SELECT id,from_date,to_date,days,status,cancelled_at,cancel_reason,version FROM medicuria_hr.leave_requests WHERE id=?",id));
+  });
+ }
+ /** Own published shifts in a window (facility dates, default today..+28 days, at most 62 days). Draft and unpublished rosters are never shown. */
+ public static final int MY_SHIFTS_DEFAULT_DAYS=28,MY_SHIFTS_MAX_DAYS=62;
+ public Map<String,Object> myShifts(Actor a,LocalDate from,LocalDate to){
+  a.require(Perm.SELF_WORKDAY_READ);
+  ZoneId zone=db.zone();
+  LocalDate start=from==null?today():from;
+  LocalDate end=to==null?start.plusDays(MY_SHIFTS_DEFAULT_DAYS):to;
+  if(start.getYear()<1||end.getYear()>9999||end.isBefore(start)||end.toEpochDay()-start.toEpochDay()>MY_SHIFTS_MAX_DAYS)throw new Violation("invalid_window");
+  Timestamp lo=Timestamp.from(start.atStartOfDay(zone).toInstant()),hi=Timestamp.from(end.plusDays(1).atStartOfDay(zone).toInstant());
+  return db.scoped(a,()->{
+   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
+   if(own.isEmpty())return m("linked",false,"from",start.toString(),"to",end.toString(),"shifts",List.of());
+   UUID staff=UUID.fromString(String.valueOf(own.getFirst().get("id")));
+   List<Map<String,Object>> shifts=new ArrayList<>();
+   for(Map<String,Object> s:db.rows("SELECT sh.id,sh.starts_at,sh.ends_at,sh.overtime,t.code AS shift_code,d.id AS department_id,d.name AS department,p.title AS role,r.status "+
+     "FROM medicuria_hr.roster_shifts sh JOIN medicuria_hr.rosters r ON r.id=sh.roster_id JOIN medicuria_hr.departments d ON d.id=r.department_id "+
+     "JOIN medicuria_hr.shift_templates t ON t.id=sh.template_id LEFT JOIN medicuria_hr.staff st ON st.id=sh.staff_id LEFT JOIN medicuria_hr.positions p ON p.id=st.position_id "+
+     "WHERE sh.staff_id=? AND r.status='PUBLISHED' AND sh.starts_at<? AND sh.ends_at>? ORDER BY sh.starts_at,sh.id LIMIT 500",staff,hi,lo))
+    shifts.add(m("shiftId",s.get("id"),"date",LocalDate.ofInstant(Instant.parse((String)s.get("startsAt")),zone).toString(),"startsAt",s.get("startsAt"),"endsAt",s.get("endsAt"),
+     "shiftCode",s.get("shiftCode"),"departmentId",s.get("departmentId"),"department",s.get("department"),"role",s.get("role"),"overtime",s.get("overtime"),"status",s.get("status")));
+   return m("linked",true,"from",start.toString(),"to",end.toString(),"shifts",shifts);
+  });
+ }
  private Reply insertLeave(Actor a,UUID cmd,LeaveRequestIn r){
   {
    if(r==null||r.staffId()==null||r.leaveTypeId()==null||r.fromDate()==null||r.toDate()==null||r.toDate().isBefore(r.fromDate())||r.toDate().toEpochDay()-r.fromDate().toEpochDay()>365)throw new Violation("invalid_leave");

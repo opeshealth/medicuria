@@ -476,4 +476,43 @@ public class PayrollService {
   return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.staff_id,s.staff_number,i.reference,i.amount,i.currency,i.account_mask,i.status,i.instructed_by,i.provider_ref,i.confirmed_amount,i.confirmed_by,i.confirmed_at,i.failure_reason,i.version "+
    "FROM medicuria_hr.payment_instructions i JOIN medicuria_hr.staff s ON s.id=i.staff_id WHERE i.run_id=? ORDER BY s.staff_number,i.created_at",runId)));
  }
+ // ---- own payslips: only the caller's lines (staff resolved from the token subject), only approved or reconciled runs
+ static final String PAYSLIP_SQL="SELECT r.id AS run_id,r.run_no,r.status AS run_status,r.approved_at,p.period_start,p.period_end,l.currency,l.gross,l.total_deductions,l.net,"+
+  "(SELECT max(i.confirmed_at) FROM medicuria_hr.payment_instructions i WHERE i.run_id=r.id AND i.staff_id=l.staff_id AND i.status='CONFIRMED') AS paid_at%s "+
+  "FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.payroll_runs r ON r.id=l.run_id JOIN medicuria_hr.pay_periods p ON p.id=r.period_id "+
+  "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED')";
+ private Optional<UUID> selfStaff(){
+  List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
+  return own.isEmpty()?Optional.empty():Optional.of(UUID.fromString(String.valueOf(own.getFirst().get("id"))));
+ }
+ private static Map<String,Object> payslip(Map<String,Object> r){
+  return m("runId",r.get("runId"),"runNo",r.get("runNo"),"runStatus",r.get("runStatus"),"periodStart",r.get("periodStart"),"periodEnd",r.get("periodEnd"),
+   "currency",r.get("currency"),"gross",((BigDecimal)r.get("gross")).toPlainString(),"totalDeductions",((BigDecimal)r.get("totalDeductions")).toPlainString(),
+   "net",((BigDecimal)r.get("net")).toPlainString(),"approvedAt",r.get("approvedAt"),"paidAt",r.get("paidAt"));
+ }
+ public Map<String,Object> myPayslips(Actor a){
+  a.require(Perm.SELF_PROFILE);
+  return db.scoped(a,()->{
+   Optional<UUID> staff=selfStaff();
+   if(staff.isEmpty())return m("linked",false,"items",List.of());
+   return m("linked",true,"items",db.rows(PAYSLIP_SQL.formatted("")+" ORDER BY p.period_start DESC,r.run_no DESC LIMIT 60",staff.get()).stream().map(PayrollService::payslip).toList());
+  });
+ }
+ public Map<String,Object> myPayslip(Actor a,UUID runId){
+  a.require(Perm.SELF_PROFILE);
+  return db.scoped(a,()->{
+   Optional<UUID> staff=selfStaff();
+   if(staff.isEmpty())throw new Violation("staff_record_not_linked");
+   List<Map<String,Object>> rows=db.rows(PAYSLIP_SQL.formatted(",l.breakdown")+" AND r.id=?",staff.get(),runId);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> out=payslip(rows.getFirst());
+   List<Map<String,Object>> earnings=new ArrayList<>(),deductions=new ArrayList<>();
+   if(rows.getFirst().get("breakdown") instanceof List<?> items)for(Object o:items)if(o instanceof Map<?,?> i){
+    Map<String,Object> item=m("code",i.get("code"),"amount",String.valueOf(i.get("amount")));
+    if("DEDUCTION".equals(i.get("kind")))deductions.add(item);else if("EARNING".equals(i.get("kind")))earnings.add(item);
+   }
+   out.put("earnings",earnings);out.put("deductions",deductions);
+   return out;
+  });
+ }
 }
