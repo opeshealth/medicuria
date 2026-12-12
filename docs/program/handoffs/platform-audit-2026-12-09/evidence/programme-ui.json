@@ -1,0 +1,777 @@
+{
+  "started": "2026-12-09T12:08:56.424Z",
+  "pages": [
+    {
+      "id": "MAL-F-P01",
+      "route": "/workforce/programmes/malaria/dashboard",
+      "card": "programmes-surveillance",
+      "mode": "query",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P02",
+      "route": "/workforce/programmes/malaria/screening",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 3,
+        "analytics 403": 1,
+        "operations 200": 1,
+        "registry 200": 4
+      }
+    },
+    {
+      "id": "MAL-F-P03",
+      "route": "/workforce/programmes/malaria/orders",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 13,
+        "programmes 200": 3,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P04",
+      "route": "/workforce/programmes/malaria/results",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 2,
+        "programmes 200": 3,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P05",
+      "route": "/workforce/programmes/malaria/cases",
+      "card": "programmes-surveillance",
+      "mode": "query",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 2,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P06",
+      "route": "/workforce/programmes/malaria/case-review",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 2,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P07",
+      "route": "/workforce/programmes/malaria/care",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 5,
+        "operations 200": 1,
+        "programmes 200": 2
+      }
+    },
+    {
+      "id": "MAL-F-P08",
+      "route": "/workforce/programmes/malaria/admission",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 9,
+        "programmes 200": 2,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P09",
+      "route": "/workforce/programmes/malaria/outcomes",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 3,
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P10",
+      "route": "/workforce/programmes/malaria/maternal",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 4,
+        "operations 200": 1,
+        "registry 200": 6
+      }
+    },
+    {
+      "id": "MAL-F-P11",
+      "route": "/workforce/programmes/malaria/vaccination",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 4,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P12",
+      "route": "/workforce/programmes/malaria/campaigns",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 2,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P13",
+      "route": "/workforce/programmes/malaria/stock",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "MAL-F-P14",
+      "route": "/workforce/programmes/malaria/report",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 2,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P01",
+      "route": "/workforce/programmes/universal-health-coverage/dashboard",
+      "card": "programmes-coverage",
+      "mode": "query",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 403": 1,
+        "programmes 200": 1,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P02",
+      "route": "/workforce/programmes/universal-health-coverage/beneficiary-search",
+      "card": "programmes-coverage",
+      "mode": "query",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "registry 200": 2
+      }
+    },
+    {
+      "id": "UHC-F-P03",
+      "route": "/workforce/programmes/universal-health-coverage/enrolment",
+      "card": "programmes-coverage",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 9,
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P04",
+      "route": "/workforce/programmes/universal-health-coverage/eligibility",
+      "card": "programmes-coverage",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 13,
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P05",
+      "route": "/workforce/programmes/universal-health-coverage/benefits",
+      "card": "programmes-coverage",
+      "mode": "query",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 13,
+        "operations 200": 1,
+        "programmes 403": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P06",
+      "route": "/workforce/programmes/universal-health-coverage/preauthorization",
+      "card": "programmes-coverage",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 3,
+        "programmes 200": 1,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P07",
+      "route": "/workforce/programmes/universal-health-coverage/care-access",
+      "card": "programmes-coverage",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 7,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P08",
+      "route": "/workforce/programmes/universal-health-coverage/consumption",
+      "card": "programmes-coverage",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 3,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P09",
+      "route": "/workforce/programmes/universal-health-coverage/subsidy",
+      "card": "programmes-coverage",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 7,
+        "programmes 200": 1,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P10",
+      "route": "/workforce/programmes/universal-health-coverage/contributions",
+      "card": "programmes-coverage",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 6,
+        "programmes 200": 1,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P11",
+      "route": "/workforce/programmes/universal-health-coverage/grievances",
+      "card": "programmes-coverage",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 7,
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "UHC-F-P12",
+      "route": "/workforce/programmes/universal-health-coverage/reports",
+      "card": "programmes-coverage",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 3,
+        "operations 200": 1,
+        "programmes 200": 1,
+        "analytics 403": 1
+      }
+    },
+    {
+      "id": "FIN-F-P01",
+      "route": "/workforce/programmes/health-financing/dashboard",
+      "card": "programmes-finance",
+      "mode": "query",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 403": 5,
+        "programmes 200": 3,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P02",
+      "route": "/workforce/programmes/health-financing/charge-capture",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {}
+    },
+    {
+      "id": "FIN-F-P03",
+      "route": "/workforce/programmes/health-financing/cost-estimate",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 2
+      }
+    },
+    {
+      "id": "FIN-F-P04",
+      "route": "/workforce/programmes/health-financing/invoice",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P05",
+      "route": "/workforce/programmes/health-financing/cashier",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P06",
+      "route": "/workforce/programmes/health-financing/claims",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P07",
+      "route": "/workforce/programmes/health-financing/claim-detail",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 2,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P08",
+      "route": "/workforce/programmes/health-financing/receivables",
+      "card": "programmes-finance",
+      "mode": "query",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P09",
+      "route": "/workforce/programmes/health-financing/remittance",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 2,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P10",
+      "route": "/workforce/programmes/health-financing/refunds",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P11",
+      "route": "/workforce/programmes/health-financing/cost-centres",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 1,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P12",
+      "route": "/workforce/programmes/health-financing/cash-close",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "FIN-F-P13",
+      "route": "/workforce/programmes/health-financing/report",
+      "card": "programmes-finance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "analytics 403": 1,
+        "operations 200": 1,
+        "programmes 200": 3
+      }
+    },
+    {
+      "id": "SUR-F-P01",
+      "route": "/workforce/programmes/surveillance/dashboard",
+      "card": "programmes-surveillance",
+      "mode": "query",
+      "status": 404,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 403": 4,
+        "programmes 200": 3,
+        "registry 200": 1,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "SUR-F-P02",
+      "route": "/workforce/programmes/surveillance/signals",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "registry 200": 2,
+        "programmes 200": 3
+      }
+    },
+    {
+      "id": "SUR-F-P03",
+      "route": "/workforce/programmes/surveillance/notification",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "registry 200": 3,
+        "programmes 200": 2,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "SUR-F-P04",
+      "route": "/workforce/programmes/surveillance/line-list",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 2,
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "SUR-F-P05",
+      "route": "/workforce/programmes/surveillance/lab-alerts",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 404,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "SUR-F-P06",
+      "route": "/workforce/programmes/surveillance/community",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 404,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "SUR-F-P07",
+      "route": "/workforce/programmes/surveillance/investigation",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 404,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "SUR-F-P08",
+      "route": "/workforce/programmes/surveillance/contacts",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 404,
+      "expectedPath": true,
+      "content": false,
+      "api": {}
+    },
+    {
+      "id": "SUR-F-P09",
+      "route": "/workforce/programmes/surveillance/outcomes",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 404,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 2
+      }
+    },
+    {
+      "id": "SUR-F-P10",
+      "route": "/workforce/programmes/surveillance/zero-report",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "SUR-F-P11",
+      "route": "/workforce/programmes/surveillance/feedback",
+      "card": "programmes-surveillance",
+      "mode": "command",
+      "status": 404,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1
+      }
+    },
+    {
+      "id": "X-F-P01",
+      "route": "/workforce/programmes/exchange/connection",
+      "card": "programmes-exchange-maker",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "programmes 200": 1,
+        "programmes 403": 1
+      }
+    },
+    {
+      "id": "X-F-P02",
+      "route": "/workforce/programmes/exchange/policy",
+      "card": "programmes-exchange-maker",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {}
+    },
+    {
+      "id": "X-F-P03",
+      "route": "/workforce/programmes/exchange/mapping",
+      "card": "programmes-exchange-maker",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "X-F-P04",
+      "route": "/workforce/programmes/exchange/outbox",
+      "card": "programmes-exchange-maker",
+      "mode": "query",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "X-F-P05",
+      "route": "/workforce/programmes/exchange/exceptions",
+      "card": "programmes-exchange-maker",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "X-F-P06",
+      "route": "/workforce/programmes/exchange/inbox",
+      "card": "programmes-exchange-maker",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "programmes 200": 1
+      }
+    },
+    {
+      "id": "X-F-P07",
+      "route": "/workforce/programmes/exchange/reconciliation",
+      "card": "programmes-exchange-maker",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "programmes 200": 2
+      }
+    },
+    {
+      "id": "X-F-P08",
+      "route": "/workforce/programmes/exchange/identity",
+      "card": "programmes-exchange-maker",
+      "mode": "command",
+      "status": 200,
+      "expectedPath": true,
+      "content": true,
+      "api": {
+        "operations 200": 1,
+        "registry 200": 6,
+        "programmes 200": 1
+      }
+    }
+  ],
+  "lock": {
+    "ownSyntheticSession": true,
+    "lockedPageHeading": 1,
+    "confirmedText": 1,
+    "responses": [
+      {
+        "path": "/api/operations/auth/logout",
+        "status": 200
+      }
+    ],
+    "revisitOutcome": "/login"
+  },
+  "finished": "2026-12-09T12:10:47.484Z"
+}

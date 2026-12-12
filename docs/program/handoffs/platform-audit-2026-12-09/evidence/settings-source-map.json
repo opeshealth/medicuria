@@ -1,0 +1,1734 @@
+[
+  {
+    "key": "m01.identityProof.verifiedDays",
+    "owner": "M01",
+    "destination": "M01-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m01.identityProof.provisionalDays",
+    "owner": "M01",
+    "destination": "M01-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m01.identityProof.presentMinutes",
+    "owner": "M01",
+    "destination": "M01-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m01.identityProof.intakeMinutes",
+    "owner": "M01",
+    "destination": "M01-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m01.identityProof.verifiedPurposes",
+    "owner": "M01",
+    "destination": "M01-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m01.identityProof.evidenceKinds",
+    "owner": "M01",
+    "destination": "M01-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m01.identityProof.documentTypes",
+    "owner": "M01",
+    "destination": "M01-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m02.facilityTimeZone",
+    "owner": "M02",
+    "destination": "M02-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m02.staffResourceMap",
+    "owner": "M02",
+    "destination": "M02-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m03.acuityPolicy",
+    "owner": "M03",
+    "destination": "M03-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m06.observationPolicy",
+    "owner": "M06",
+    "destination": "M06-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m06.onDutyRole",
+    "owner": "M06",
+    "destination": "M06-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m06.alertTemplate",
+    "owner": "M06",
+    "destination": "M06-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m06.reminderMinutes",
+    "owner": "M06",
+    "destination": "M06-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m06.retryMaxSeconds",
+    "owner": "M06",
+    "destination": "M06-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m07.safetyConfig",
+    "owner": "M07",
+    "destination": "M07-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m08.ruleAndReleasePolicy",
+    "owner": "M08",
+    "destination": "M08-S04",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m09.administrationPolicy",
+    "owner": "M09",
+    "destination": "M09-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m09.scanMaxAgeSeconds",
+    "owner": "M09",
+    "destination": "M06-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m10.taskPolicies",
+    "owner": "M10",
+    "destination": "M10-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m11.config.ESCALATION_TIMER",
+    "owner": "M11",
+    "destination": "M11-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m11.config.REJECTION_REASON",
+    "owner": "M11",
+    "destination": "M11-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m11.config.REFERENCE_INTERVAL",
+    "owner": "M11",
+    "destination": "M11-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m11.config.CRITICAL_LIMIT",
+    "owner": "M11",
+    "destination": "M11-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m11.config.TEST",
+    "owner": "M11",
+    "destination": "M11-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.config.SCHEDULING_RESOURCE",
+    "owner": "M12",
+    "destination": "M12-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.config.SCREENING_PROTOCOL",
+    "owner": "M12",
+    "destination": "M12-S02",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.config.REPORT_TEMPLATE",
+    "owner": "M12",
+    "destination": "M12-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.config.CRITICAL_FINDING_DEFINITION",
+    "owner": "M12",
+    "destination": "M12-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.pacs.worklistStationAeTitles",
+    "owner": "M12",
+    "destination": "M12-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.pacs.viewerUrl",
+    "owner": "M12",
+    "destination": "M12-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.pacs.dicomwebUrl",
+    "owner": "M12",
+    "destination": "M12-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.pacs.patientIdIssuer",
+    "owner": "M12",
+    "destination": "M12-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.pacs.launchSeconds",
+    "owner": "M12",
+    "destination": "M12-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.pacs.sessionSeconds",
+    "owner": "M12",
+    "destination": "M12-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.pacs.worklistUrl",
+    "owner": "M12",
+    "destination": "M12-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m12.pacs.worklistZone",
+    "owner": "M12",
+    "destination": "M12-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m13.governedConfig",
+    "owner": "M13",
+    "destination": "M13-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m13.facilityTimeZone",
+    "owner": "M13",
+    "destination": "M02-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m14.config",
+    "owner": "M14",
+    "destination": "M14-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m15.compat",
+    "owner": "M15",
+    "destination": "M15-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m15.screening",
+    "owner": "M15",
+    "destination": "M15-S02",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m15.storage",
+    "owner": "M15",
+    "destination": "M15-S02",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m16.evidence.issuers",
+    "owner": "M16",
+    "destination": "M16-S02",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m16.evidence.maxValidityDays",
+    "owner": "M16",
+    "destination": "M16-S02",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m17.packagesAndPathways",
+    "owner": "M17",
+    "destination": "M17-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m18.portalCodes",
+    "owner": "M18",
+    "destination": "M18-S07",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m18.facilityTimeZone",
+    "owner": "M18",
+    "destination": "M02-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.currencies",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.tariff-prices",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.charge-codes",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.tax-rates",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.tender-types",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.ledger-accounts",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.system-accounts",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.printTemplates",
+    "owner": "M19",
+    "destination": "M19-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.clearancePolicy.routineCheck",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.clearancePolicy.acceptInsurance",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.clearancePolicy.acceptCredit",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.clearancePolicy.acceptExemption",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.clearancePolicy.maxCoverageDays",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.clearancePolicy.creditCurrency",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m19.clearancePolicy.maxCreditMinor",
+    "owner": "M19",
+    "destination": "M19-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m20.payerRules",
+    "owner": "M20",
+    "destination": "M20-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m21.procurementPolicy",
+    "owner": "M21",
+    "destination": "M21-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m21.codeSets",
+    "owner": "M21",
+    "destination": "M21-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "return_reasons",
+    "owner": "M21",
+    "destination": "M21-S01",
+    "literalReferences": [
+      "apps/web/components/ProcurementExtPanel.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/ProcurementExtService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "supplier_document_kinds",
+    "owner": "M21",
+    "destination": "M21-S01",
+    "literalReferences": [
+      "apps/web/components/ProcurementExtPanel.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/ProcurementExtService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m22.reorderLevels",
+    "owner": "M22",
+    "destination": "M22-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "expiry_warning_days",
+    "owner": "M22",
+    "destination": "M22-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/StockControlApi.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "adjustment_reasons",
+    "owner": "M22",
+    "destination": "M22-S01",
+    "literalReferences": [
+      "apps/web/components/StoresControlPanel.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/StockControlService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m23.maintenancePolicy",
+    "owner": "M23",
+    "destination": "M23-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "facility_categories",
+    "owner": "M23",
+    "destination": "M23-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/OperationsDomainEffects.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "disposal_methods",
+    "owner": "M23",
+    "destination": "M23-S01",
+    "literalReferences": [
+      "apps/web/components/maintenance/AssetDetailScreens.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/OperationsDomainEffects.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "hold_reasons",
+    "owner": "M23",
+    "destination": "M23-S01",
+    "literalReferences": [
+      "apps/web/components/maintenance/AssetDetailScreens.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "service_document_kinds",
+    "owner": "M23",
+    "destination": "M23-S01",
+    "literalReferences": [
+      "apps/web/components/maintenance/AssetDetailScreens.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "planner_horizon_days",
+    "owner": "M23",
+    "destination": "M23-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceApi.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "planner_stale_minutes",
+    "owner": "M23",
+    "destination": "M23-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceApi.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m24.shiftTemplates",
+    "owner": "M24",
+    "destination": "M24-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m24.payrollRuleSets",
+    "owner": "M24",
+    "destination": "M24-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m24.facilityTimeZone",
+    "owner": "M24",
+    "destination": "M02-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "min_rest_hours",
+    "owner": "M24",
+    "destination": "M24-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "deploy/production/chart/medicuria/values.yaml",
+      "services/hr-payroll-core/src/main/java/org/medicuria/hr/FacilitySettings.java",
+      "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+      "services/hr-payroll-core/src/main/resources/application.yml"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "shift_template_minutes",
+    "owner": "M24",
+    "destination": "M24-S03",
+    "literalReferences": [
+      "apps/web/components/hr/Roster.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/hr-payroll-core/src/main/java/org/medicuria/hr/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "position_stale_minutes",
+    "owner": "M25",
+    "destination": "M25-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/TransportBoardApi.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/TransportTrackingApi.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "position_max_age_minutes",
+    "owner": "M25",
+    "destination": "M25-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/TransportTrackingService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "exception_kinds",
+    "owner": "M25",
+    "destination": "M25-S01",
+    "literalReferences": [
+      "apps/web/components/transport/TransportActionsPanel.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/TransportService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "allergy_max_age_hours",
+    "owner": "M26",
+    "destination": "M26-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "deploy/production/chart/medicuria/values.yaml",
+      "services/nutrition-core/src/main/java/org/medicuria/nutrition/Db.java",
+      "services/nutrition-core/src/main/java/org/medicuria/nutrition/FacilitySettings.java",
+      "services/nutrition-core/src/main/java/org/medicuria/nutrition/OrderService.java",
+      "services/nutrition-core/src/main/java/org/medicuria/nutrition/Safety.java",
+      "services/nutrition-core/src/main/java/org/medicuria/nutrition/WorklistService.java",
+      "services/nutrition-core/src/main/resources/application.yml"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "meal_window_minutes",
+    "owner": "M26",
+    "destination": "M26-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "deploy/production/chart/medicuria/values.yaml",
+      "services/nutrition-core/src/main/java/org/medicuria/nutrition/Db.java",
+      "services/nutrition-core/src/main/java/org/medicuria/nutrition/FacilitySettings.java",
+      "services/nutrition-core/src/main/java/org/medicuria/nutrition/Safety.java",
+      "services/nutrition-core/src/main/resources/application.yml"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "meal_cutoff_hours",
+    "owner": "M26",
+    "destination": "M26-S03",
+    "literalReferences": [
+      "apps/web/components/nutrition/Production.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/nutrition-core/src/main/java/org/medicuria/nutrition/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m27.evidence.issuers",
+    "owner": "M27",
+    "destination": "M27-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m27.evidence.maxValidityDays",
+    "owner": "M27",
+    "destination": "M27-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "identity_max_age_seconds",
+    "owner": "M27",
+    "destination": "M27-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+      "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryStore.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m28.suppressionPolicies",
+    "owner": "M28",
+    "destination": "M28-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m28.feed.runIntervalSeconds",
+    "owner": "M28",
+    "destination": "M28-S04",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m28.feed.overlapMinutes",
+    "owner": "M28",
+    "destination": "M28-S04",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m28.feed.batchSize",
+    "owner": "M28",
+    "destination": "M28-S04",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m28.feed.maxPages",
+    "owner": "M28",
+    "destination": "M28-S04",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "export_ttl_hours",
+    "owner": "M28",
+    "destination": "M28-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "apps/web/lib/m29/facility-settings.ts",
+      "services/analytics-core/src/main/java/org/medicuria/analytics/FacilitySettings.java",
+      "services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m29.facilityProfile.hospitalName",
+    "owner": "M29",
+    "destination": "M29-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m29.facilityProfile.defaultCurrency",
+    "owner": "M29",
+    "destination": "M29-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m29.facilityProfile.defaultLanguage",
+    "owner": "M29",
+    "destination": "M29-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m29.facilityProfile.dateFormat",
+    "owner": "M29",
+    "destination": "M29-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m29.facilityProfile.timeFormat",
+    "owner": "M29",
+    "destination": "M29-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m29.facilityProfile.address",
+    "owner": "M29",
+    "destination": "M29-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m29.facilityProfile.phone",
+    "owner": "M29",
+    "destination": "M29-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m29.facilityProfile.email",
+    "owner": "M29",
+    "destination": "M29-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m29.facilityProfile.logoBase64",
+    "owner": "M29",
+    "destination": "M29-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m30.governance.approvalMaxDays",
+    "owner": "M30",
+    "destination": "M30-S04",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m30.governance.competencyMaxDays",
+    "owner": "M30",
+    "destination": "M30-S04",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.templateDefinitions",
+    "owner": "M31",
+    "destination": "M31-S02",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.retentionCatalogue",
+    "owner": "M31",
+    "destination": "M31-S06",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.keyRevocationReasons",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.signatureRevocationReasons",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.dischargeSummaryTitles",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.nativeProvider",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.externalProvider",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.keyDaysMax",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.operativePrivileges",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.documentRules",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.branding.nameEn",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.branding.nameFr",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.branding.address",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.branding.contact",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.branding.footerEn",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.branding.footerFr",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m31.printReopenMinutes",
+    "owner": "M31",
+    "destination": "M31-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m32.retentionPolicies",
+    "owner": "M32",
+    "destination": "M32-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m32.evidence.issuers",
+    "owner": "M32",
+    "destination": "M32-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m32.evidence.maxValidityDays",
+    "owner": "M32",
+    "destination": "M32-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m33.roleProfiles",
+    "owner": "M33",
+    "destination": "M33-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "retry_base_seconds",
+    "owner": "M35",
+    "destination": "M35-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
+      "services/programmes-core/src/main/java/org/medicuria/programmes/Exchange.java",
+      "services/programmes-core/src/main/java/org/medicuria/programmes/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "retry_cap_seconds",
+    "owner": "M35",
+    "destination": "M35-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "default_deadline_seconds",
+    "owner": "M35",
+    "destination": "M35-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "partner_types",
+    "owner": "M35",
+    "destination": "M35-S01",
+    "literalReferences": [
+      "apps/web/components/integrations/IntegrationWorkbench.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/integration-management-core/db/migration/V400__m35_facility_partner_types.sql",
+      "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m36.facilityPolicy",
+    "owner": "M36",
+    "destination": "M36-S05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.settings",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/audit-relay/config/sources.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.templates",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.callbackKeys",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.reservePercent",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.facilityPerMinute",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.recipientPerMinute",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.routineSeverities",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.providerShare",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.roleRecipients",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m37.roleEscalationTarget",
+    "owner": "M37",
+    "destination": "M37-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "device_stale_minutes",
+    "owner": "M38",
+    "destination": "M38-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/offline-sync-core/src/main/java/org/medicuria/offline/FacilitySettings.java",
+      "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "device_session_minutes",
+    "owner": "M38",
+    "destination": "M38-S01",
+    "literalReferences": [
+      "apps/web/components/offline/DevicePanel.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/offline-sync-core/src/main/java/org/medicuria/offline/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "conflict_reasons",
+    "owner": "M38",
+    "destination": "M38-S01",
+    "literalReferences": [
+      "apps/web/components/offline/Conflicts.tsx",
+      "apps/web/lib/m29/facility-settings.json",
+      "services/offline-sync-core/src/main/java/org/medicuria/offline/FacilitySettings.java",
+      "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "m40.backupPolicies",
+    "owner": "M40",
+    "destination": "M40-S03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "signal_freshness_seconds",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/ObservabilityService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "latency_warn_ms",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "latency_crit_ms",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "error_rate_warn_pct",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "error_rate_crit_pct",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "saturation_warn_pct",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "saturation_crit_pct",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "backlog_warn",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "backlog_crit",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "ack_minutes_sev1",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "ack_minutes_sev2",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "ack_minutes_sev3",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "ack_minutes_sev4",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "backup_retention_days",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/LogicalBackupService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "backup_full_interval_hours",
+    "owner": "M40",
+    "destination": "M40-S01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/AutoBackup.java",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java",
+      "services/reliability-core/src/main/java/org/medicuria/reliability/LogicalBackupService.java"
+    ],
+    "destinationObservation": "rendered"
+  },
+  {
+    "key": "programmes.send_interval_seconds",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.feedback_interval_seconds",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.reconcile_interval_hours",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.retry_base_seconds",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.retry_max_seconds",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.max_attempts",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.max_redrives",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.request_timeout_ms",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.receipt_overdue_minutes",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.circuit_failures",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.circuit_open_seconds",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P01",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.health_id_link",
+    "owner": "PROGRAMMES",
+    "destination": "X-F-P08",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.uhc_registry_adapter",
+    "owner": "PROGRAMMES",
+    "destination": "UHC-F-P02",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.uhc_authority_adapter",
+    "owner": "PROGRAMMES",
+    "destination": "UHC-F-P03",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.uhc_eligibility_adapter",
+    "owner": "PROGRAMMES",
+    "destination": "UHC-F-P04",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.uhc_tariff_adapter",
+    "owner": "PROGRAMMES",
+    "destination": "UHC-F-P05",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.commodity_stale_minutes",
+    "owner": "PROGRAMMES",
+    "destination": "MAL-F-P13",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  },
+  {
+    "key": "programmes.ageing_bucket_days",
+    "owner": "PROGRAMMES",
+    "destination": "FIN-F-P08",
+    "literalReferences": [
+      "apps/web/lib/m29/facility-settings.json"
+    ],
+    "destinationObservation": "no canonical page observation"
+  }
+]

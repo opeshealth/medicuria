@@ -1,0 +1,97 @@
+{
+  "manifest": "medicuria-20261207T213521Z.sha256",
+  "files": [
+    {
+      "file": "medicuria-20261207T213521Z-analytics_feed_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-analytics_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-audit_relay_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-audit_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-clinical_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-content_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-fleet_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-hr_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-insurance_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-integration_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-nutrition_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-offline_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-operations_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-pharmacy_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-portal_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-privacy_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-programmes_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-referrals_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-reliability_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-scheduling_synthetic_test.dump",
+      "match": true
+    },
+    {
+      "file": "medicuria-20261207T213521Z-specialty_synthetic_test.dump",
+      "match": true
+    }
+  ],
+  "extraDumpNames": [
+    "hr_synthetic_test-before-staff-ids-2026-12-09.dump"
+  ],
+  "otherDemoFolderDumpCount": 3,
+  "archivedWindowsPitrAttempt": {
+    "status": "REFUSED",
+    "reason": "posix_trusted_files_required"
+  }
+}

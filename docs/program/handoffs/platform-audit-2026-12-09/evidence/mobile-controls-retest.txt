@@ -1,0 +1,13 @@
+✔ synthetic issuer: staff app may exchange for offline sync and HR, patient app for portal and offline (SM-01) (5.1546ms)
+✔ refresh-personas adds the HR audience to an existing staff client once (654.2076ms)
+✔ production template: public PKCE clients with exact redirects and only their audiences, not enabled anywhere (RR-05) (6.7334ms)
+✔ live build variables are documented: every EXPO_PUBLIC_* name the apps read, no values (RR-04) (11.2788ms)
+✔ staff-self-profile grants own gate scan and own workday to staff, keeps existing HR grants, skips patient accounts, runs twice safely (SM-02) (1299.8177ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2203.5472

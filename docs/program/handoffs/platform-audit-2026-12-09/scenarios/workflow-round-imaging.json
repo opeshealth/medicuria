@@ -1,0 +1,52 @@
+{
+  "started": "2026-12-09T16:26:52.126811+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "clinical-core",
+      "modulesInScope": [
+        "M12"
+      ],
+      "selector": "ImagingHttpPgIntegrationTest#fullWorkflowOverRealHttpAndPostgres,ImagingPgIntegrationTest#screeningReferralRoutesToAReviewerWhoIsNotTheRequester+worklistsFollowTheLifecycle+acquisitionRecordsAReferenceAndRefusesWhatDoesNotMatch",
+      "started": "2026-12-09T16:26:59.749921+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.imaging.ImagingHttpPgIntegrationTest",
+          "test": "fullWorkflowOverRealHttpAndPostgres",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingPgIntegrationTest",
+          "test": "worklistsFollowTheLifecycle",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingPgIntegrationTest",
+          "test": "acquisitionRecordsAReferenceAndRefusesWhatDoesNotMatch",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingPgIntegrationTest",
+          "test": "screeningReferralRoutesToAReviewerWhoIsNotTheRequester",
+          "outcome": "pass"
+        }
+      ],
+      "schedulingPeerPackageExit": 0,
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:29:08.061298+00:00"
+    }
+  ],
+  "fixtureCorrection": {
+    "file": "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingHttpPgIntegrationTest.java",
+    "sourceSHA256": "ab248802d92b9edf00f22d7bfcb407438c71f22604a2870529c9d8b0c57fb8a4",
+    "auditFixtureSHA256": "c8021597cf0e227d9d7a6c8458d1d590f7ed94d55a34b8fd918dd73f3fa2426d",
+    "originalLine": 64,
+    "originalAssertion": "var cfg=call(\"GET\",\"/api/v1/imaging/config/screening-protocols\",tok(\"REQ\"),null);assertTrue(cfg.body().contains(\"\\\"status\\\":\\\"ACTIVE\\\"\")&&cfg.body().contains(\"\\\"nested\\\":{\\\"a\\\":[1,2]}\"),cfg.body());",
+    "replacement": "var cfg=call(\"GET\",\"/api/v1/imaging/config/screening-protocols\",tok(\"REQ\"),null);\n   assertEquals(200,cfg.statusCode());assertTrue(cfg.body().contains(\"\\\"status\\\":\\\"ACTIVE\\\"\")&&cfg.body().replaceAll(\"\\\\s\",\"\").contains(\"\\\"questions\\\":[\\\"q1\\\"]\"));\n   var tpl=call(\"GET\",\"/api/v1/imaging/config/report-templates\",tok(\"REQ\"),null);\n   assertEquals(200,tpl.statusCode());assertTrue(tpl.body().contains(\"\\\"status\\\":\\\"ACTIVE\\\"\")&&tpl.body().replaceAll(\"\\\\s\",\"\").contains(\"\\\"nested\\\":{\\\"a\\\":[1,2]}\"));",
+    "productionSourceModified": false
+  },
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T16:29:09.312756+00:00"
+}

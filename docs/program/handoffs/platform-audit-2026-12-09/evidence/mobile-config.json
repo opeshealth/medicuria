@@ -1,0 +1,90 @@
+[
+  {
+    "root": "D:\\Medicuria",
+    "configKeys": [
+      "android",
+      "extra",
+      "icon",
+      "ios",
+      "name",
+      "orientation",
+      "owner",
+      "platforms",
+      "runtimeVersion",
+      "scheme",
+      "slug",
+      "splash",
+      "updates",
+      "userInterfaceStyle",
+      "version"
+    ],
+    "plugins": [],
+    "secureWindowInDynamicConfig": false,
+    "pluginSourcePresent": true
+  },
+  {
+    "root": "D:\\medicuria-mobile-build-1209",
+    "configKeys": [
+      "android",
+      "extra",
+      "ios",
+      "name",
+      "orientation",
+      "owner",
+      "platforms",
+      "runtimeVersion",
+      "scheme",
+      "slug",
+      "updates",
+      "userInterfaceStyle",
+      "version"
+    ],
+    "plugins": [],
+    "secureWindowInDynamicConfig": false,
+    "pluginSourcePresent": true
+  },
+  {
+    "root": "D:\\Medicuria-mobile-preview",
+    "configKeys": [
+      "android",
+      "extra",
+      "ios",
+      "name",
+      "orientation",
+      "owner",
+      "platforms",
+      "runtimeVersion",
+      "scheme",
+      "slug",
+      "updates",
+      "userInterfaceStyle",
+      "version"
+    ],
+    "plugins": [],
+    "secureWindowInDynamicConfig": false,
+    "pluginSourcePresent": true
+  },
+  {
+    "root": "D:\\medicuria-export-1c73a8089",
+    "configKeys": [
+      "android",
+      "extra",
+      "icon",
+      "ios",
+      "name",
+      "orientation",
+      "owner",
+      "platforms",
+      "runtimeVersion",
+      "scheme",
+      "slug",
+      "splash",
+      "updates",
+      "userInterfaceStyle",
+      "version"
+    ],
+    "plugins": [],
+    "secureWindowInDynamicConfig": false,
+    "pluginSourcePresent": true
+  }
+]

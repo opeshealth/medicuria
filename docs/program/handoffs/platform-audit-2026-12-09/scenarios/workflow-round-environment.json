@@ -1,0 +1,56 @@
+{
+  "observedUTC": "2026-12-09T15:44:05.327298+00:00",
+  "demoLogin": {
+    "method": "GET public login, certificate validation with optional revocation availability",
+    "elapsedSeconds": 12,
+    "status": null,
+    "outcome": "connection timed out"
+  },
+  "dockerAPI": {
+    "contexts": [
+      "default",
+      "desktop-linux"
+    ],
+    "status": "both version requests timed out",
+    "timeoutSeconds": 15
+  },
+  "wslGuestRead": {
+    "status": "timed out",
+    "timeoutSeconds": 14
+  },
+  "hostCPUPercentSample": 99,
+  "response": "Stopped audit-owned shared-demo browser runners. No shared service restart. Capacity and cause undetermined.",
+  "savedRows": {
+    "workflow-round-accounts.json": {
+      "rows": 181,
+      "errors": 122
+    },
+    "workflow-round-screens.json": {
+      "rows": 261,
+      "errors": 30
+    },
+    "workflow-round-control-size.json": {
+      "rows": 145,
+      "errors": 35
+    }
+  },
+  "rechecks": [
+    {
+      "time": "2026-12-09T15:46:34.734588+00:00",
+      "checks": [
+        {
+          "component": "container engine",
+          "exit": 0,
+          "elapsed": 0.55,
+          "value": "29.9.3"
+        },
+        {
+          "component": "demo login",
+          "exit": 0,
+          "elapsed": 6.77,
+          "value": "200"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "checkedUTC": "2026-12-09T16:50:12.024298+00:00",
+  "checkout": "51f0e5b3bb84715c47e4fa8cd6850bae0c702cc9",
+  "githubMain": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "originalContainers": 33,
+  "originalContainersRunning": 33,
+  "healthy": 27,
+  "withoutHealthCheck": 6,
+  "loginStatus": 200,
+  "method": "Exact GitHub refs/heads/main; inspect the pre-restart immutable demo container IDs; verified HTTPS GET of the public login."
+}

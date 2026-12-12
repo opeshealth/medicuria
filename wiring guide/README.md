@@ -4,7 +4,7 @@
 
 - **[Complete Wiring and Functional Acceptance Standard v3.0](MEDICURIA_WIRING_AND_FUNCTIONAL_ACCEPTANCE_STANDARD_v3.0.md)** — actionable source-backed startup, first-failing-link, cross-module, security and completion method.
 - **[v3 executable inventory/checker](tools/wiring_v3.py)** — pure-Python standard-library checker, source-derived 41 screen/manifests, strict static evidence review and E2E `BLOCKED` rejection. Does **not** claim 40 working modules.
-- **[41 starter manifests](manifests/)** — `SHARED.json` + `M01.json`…`M40.json`, all deliberately `NOT_VERIFIED` pending per-action real tests.
+- **[41 starter manifests](manifests/)** — `SHARED.json` + `patient-registration.json`…`reliability-and-recovery.json`, all deliberately `NOT_VERIFIED` pending per-action real tests.
 - **[Dependency candidates](dependencies.v3.json)** — architecture-derived, individually marked `PENDING_SOURCE_CONTRACT_REVIEW` until producer/consumer owners verify real endpoints/events.
 - **[Self-tests](tests/test_wiring_v3.py)** — synthetic fixture tests of inventory invariants, route drift, negative proof and E2E `BLOCKED` behavior.
 - **[v2.0 retained](MEDICURIA_WIRING_AND_FUNCTIONAL_COMPLETION_STANDARD_v2.0.md)** and its earlier checker/template under `tools/` and `manifests/` for history.

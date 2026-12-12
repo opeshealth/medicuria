@@ -1,0 +1,283 @@
+{
+  "started": "2026-12-09T12:03:16.740Z",
+  "rows": [
+    {
+      "id": "M11-S02",
+      "card": "lab-orderer",
+      "requestedLanguage": "en",
+      "width": 1440,
+      "mode": "visible-link",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "en",
+      "mainLanguage": "en",
+      "mainControls": 14,
+      "apiStatus": {
+        "/api/lab HTTP 200": 9,
+        "/api/operations HTTP 200": 1,
+        "/api/registry HTTP 200": 32
+      },
+      "elapsedIncludingObservationMs": 4724
+    },
+    {
+      "id": "M11-S02",
+      "card": "lab-orderer",
+      "requestedLanguage": "fr",
+      "width": 390,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "fr",
+      "mainLanguage": "fr",
+      "mainControls": 14,
+      "apiStatus": {
+        "/api/operations HTTP 200": 1,
+        "/api/lab HTTP 200": 1,
+        "/api/registry HTTP 200": 26
+      },
+      "elapsedIncludingObservationMs": 4886
+    },
+    {
+      "id": "M15-S06",
+      "card": "blood-bank-technician",
+      "requestedLanguage": "en",
+      "width": 1440,
+      "mode": "visible-link",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "en",
+      "mainLanguage": "en",
+      "mainControls": 7,
+      "apiStatus": {
+        "/api/operations HTTP 200": 2,
+        "/api/m15 HTTP 200": 8,
+        "/api/diagnoses HTTP 403": 1
+      },
+      "elapsedIncludingObservationMs": 4688
+    },
+    {
+      "id": "M15-S06",
+      "card": "blood-bank-technician",
+      "requestedLanguage": "fr",
+      "width": 390,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "fr",
+      "mainLanguage": "fr",
+      "mainControls": 7,
+      "apiStatus": {
+        "/api/diagnoses HTTP 403": 1,
+        "/api/operations HTTP 200": 2,
+        "/api/m15 HTTP 200": 3
+      },
+      "elapsedIncludingObservationMs": 5028
+    },
+    {
+      "id": "M28-S24",
+      "card": "statistician",
+      "requestedLanguage": "en",
+      "width": 1440,
+      "mode": "visible-link",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "en",
+      "mainLanguage": "en",
+      "mainControls": 24,
+      "apiStatus": {
+        "/api/analytics HTTP 200": 8,
+        "/api/programmes HTTP 403": 5,
+        "/api/scheduling HTTP 403": 2,
+        "/api/pharmacy HTTP 403": 1,
+        "/api/operations HTTP 200": 1,
+        "/api/diagnoses HTTP 403": 1
+      },
+      "elapsedIncludingObservationMs": 4671
+    },
+    {
+      "id": "M28-S24",
+      "card": "statistician",
+      "requestedLanguage": "fr",
+      "width": 390,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "fr",
+      "mainLanguage": "fr",
+      "mainControls": 24,
+      "apiStatus": {
+        "/api/operations HTTP 200": 1,
+        "/api/analytics HTTP 200": 7,
+        "/api/diagnoses HTTP 403": 1
+      },
+      "elapsedIncludingObservationMs": 4832
+    },
+    {
+      "id": "M33-S07",
+      "card": "access-approver",
+      "requestedLanguage": "en",
+      "width": 1440,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "en",
+      "mainLanguage": "en",
+      "mainControls": 1,
+      "apiStatus": {
+        "/api/operations HTTP 200": 2,
+        "/api/m33 HTTP 503": 4,
+        "/api/diagnoses HTTP 401": 1
+      },
+      "elapsedIncludingObservationMs": 4882
+    },
+    {
+      "id": "M33-S07",
+      "card": "access-approver",
+      "requestedLanguage": "fr",
+      "width": 390,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "fr",
+      "mainLanguage": "fr",
+      "mainControls": 1,
+      "apiStatus": {
+        "/api/m33 HTTP 503": 4,
+        "/api/diagnoses HTTP 401": 1,
+        "/api/operations HTTP 200": 1
+      },
+      "elapsedIncludingObservationMs": 4911
+    },
+    {
+      "id": "M39-S05",
+      "card": "fleet-operator",
+      "requestedLanguage": "en",
+      "width": 1440,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "en",
+      "mainLanguage": "en",
+      "mainControls": 3,
+      "apiStatus": {
+        "/api/operations HTTP 200": 2,
+        "/api/reliability HTTP 200": 1,
+        "/api/reliability HTTP 403": 2,
+        "/api/diagnoses HTTP 403": 1,
+        "/api/fleet HTTP 200": 3
+      },
+      "elapsedIncludingObservationMs": 5122
+    },
+    {
+      "id": "M39-S05",
+      "card": "fleet-operator",
+      "requestedLanguage": "fr",
+      "width": 390,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "fr",
+      "mainLanguage": "fr",
+      "mainControls": 3,
+      "apiStatus": {
+        "/api/fleet HTTP 200": 3,
+        "/api/diagnoses HTTP 403": 1,
+        "/api/operations HTTP 200": 1
+      },
+      "elapsedIncludingObservationMs": 4853
+    },
+    {
+      "id": "M19-S06",
+      "card": "cashier",
+      "requestedLanguage": "en",
+      "width": 1440,
+      "mode": "visible-link",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "en",
+      "mainLanguage": "en",
+      "mainControls": 18,
+      "apiStatus": {
+        "/api/m19 HTTP 200": 30,
+        "/api/operations HTTP 200": 1,
+        "/api/registry HTTP 403": 6
+      },
+      "elapsedIncludingObservationMs": 4673
+    },
+    {
+      "id": "M19-S06",
+      "card": "cashier",
+      "requestedLanguage": "fr",
+      "width": 390,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "fr",
+      "mainLanguage": "fr",
+      "mainControls": 18,
+      "apiStatus": {
+        "/api/m19 HTTP 200": 7,
+        "/api/operations HTTP 200": 1
+      },
+      "elapsedIncludingObservationMs": 4877
+    },
+    {
+      "id": "M18-S01",
+      "card": "patient",
+      "requestedLanguage": "en",
+      "width": 1440,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "en",
+      "mainLanguage": "en",
+      "mainControls": 19,
+      "apiStatus": {
+        "/api/m18 HTTP 200": 6,
+        "/api/m18 HTTP 503": 2
+      },
+      "elapsedIncludingObservationMs": 4923
+    },
+    {
+      "id": "M18-S01",
+      "card": "patient",
+      "requestedLanguage": "fr",
+      "width": 390,
+      "mode": "direct",
+      "expectedPath": true,
+      "hasContent": true,
+      "overflow": false,
+      "documentLanguage": "fr",
+      "mainLanguage": "fr",
+      "mainControls": 19,
+      "apiStatus": {
+        "/api/m18 HTTP 200": 3,
+        "/api/m18 HTTP 503": 1
+      },
+      "elapsedIncludingObservationMs": 4686
+    }
+  ],
+  "publicHeaders": {
+    "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate",
+    "content-security-policy": null,
+    "x-frame-options": "SAMEORIGIN",
+    "strict-transport-security": "max-age=15552000",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "permissions-policy": "camera=(self), microphone=(self), geolocation=()"
+  },
+  "finished": "2026-12-09T12:04:51.905Z"
+}

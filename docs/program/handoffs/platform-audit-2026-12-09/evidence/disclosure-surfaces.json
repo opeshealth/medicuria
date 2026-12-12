@@ -1,0 +1,43 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "scope": "current main and local tree, up to 2 MiB for content, path-only classifications for binary or oversized files",
+  "patterns": [
+    "database-uri-with-literal-userinfo",
+    "slack-signature",
+    "google-api-signature",
+    "stripe-live-signature",
+    "gitlab-signature",
+    "credential-file-extension",
+    "non-template-environment-file"
+  ],
+  "eligibleTextFiles": {
+    "working-text": 7318,
+    "gitMain-text": 7213
+  },
+  "matches": {
+    "working": {
+      "database-uri-with-literal-userinfo": [
+        {
+          "path": "deploy/production/M33_AUTHORITY_COMMISSIONING.md",
+          "pathClassification": "other-first-party"
+        },
+        {
+          "path": "tools/deployment-manager/internal/sedm/database_test.go",
+          "pathClassification": "other-first-party"
+        }
+      ]
+    },
+    "gitMain": {
+      "database-uri-with-literal-userinfo": [
+        {
+          "path": "deploy/production/M33_AUTHORITY_COMMISSIONING.md",
+          "pathClassification": "other-first-party"
+        },
+        {
+          "path": "tools/deployment-manager/internal/sedm/database_test.go",
+          "pathClassification": "other-first-party"
+        }
+      ]
+    }
+  }
+}

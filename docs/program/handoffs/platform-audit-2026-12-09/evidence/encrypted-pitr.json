@@ -1,0 +1,32 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "providers": "local-test in an ephemeral POSIX filesystem",
+  "started": "2026-12-09T12:15:53.200750+00:00",
+  "exit": 0,
+  "receipt": {
+    "archiver_failed_count": 0,
+    "backup_seconds": 9.193,
+    "cleanup": "verified",
+    "fetch_decrypt_seconds": 9.342,
+    "kms_provider": "local-test",
+    "object_store": "local-test",
+    "post_target_commit_excluded": true,
+    "primary_and_volumes_destroyed_before_restore": true,
+    "recovery_target_time": "2026-12-09 12:16:43.604573+00",
+    "recovery_without_wal_refused": true,
+    "restore_to_verified_seconds": 41.081,
+    "restored_cluster_writable": true,
+    "restored_digest_equals_target": true,
+    "run_id": "749514434bed441e8bdf90079ef4a47e",
+    "scope": "synthetic drill on disposable containers; not an RPO/RTO for any hospital cell",
+    "server_version_num": "180006",
+    "status": "PASS",
+    "synthetic_rows": 5000,
+    "tampered_ciphertext_refused": true,
+    "tampered_ciphertext_with_matching_digest_refused": true,
+    "wal_files_shipped": 8,
+    "wrong_key_scope_refused": true
+  },
+  "harnessRemoved": true,
+  "finished": "2026-12-09T12:18:43.673506+00:00"
+}

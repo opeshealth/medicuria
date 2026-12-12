@@ -1,0 +1,687 @@
+{
+  "started": "2026-12-09T12:11:35.928719+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "clinical-core",
+      "modulesInScope": [
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M08",
+        "M12"
+      ],
+      "selector": "AdtWorkflow*PgIntegrationTest,Bed*PgIntegrationTest,EncounterWorklistPgIntegrationTest,Note*PgIntegrationTest,Observation*PgIntegrationTest,ConsultationEncounterTriagePgIntegrationTest,MedicationPgIntegrationTest,MedicationInteractions*Test,ImagingHttpPgIntegrationTest",
+      "started": "2026-12-09T12:12:04.037793+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.facility.AdtWorkflowHttpPgIntegrationTest",
+          "test": "privilegeConsentGuardedAssignmentOutcomeAndProjectionsOverRealHttpAndPostgres",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowHttpPgIntegrationTest",
+          "test": "theAdtBoundaryFailsClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowPgIntegrationTest",
+          "test": "censusThroughputAndLengthOfStayAreScopedProjectionsOfTheLedger",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowPgIntegrationTest",
+          "test": "outcomesAreDistinctMakerCheckerStatesThatEndTheBedStay",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowPgIntegrationTest",
+          "test": "theSeamBindsPlacementToTheRealEncounterAggregateAdmissionAndProposedBed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowPgIntegrationTest",
+          "test": "theHistoricalUnguardedConstructorKeepsWorking",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowPgIntegrationTest",
+          "test": "guardedPlacementNeedsPrivilegeConsentAndTheApprovedAdmissionWithTheProposedBed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowPgIntegrationTest",
+          "test": "consentEvidenceIsAppendOnlyReplaySafeAndNeedsARealEncounter",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowPgIntegrationTest",
+          "test": "wardGrantsAreManagedByAnotherActorRevocableOnceAndScoped",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowPgIntegrationTest",
+          "test": "theBedEventConsumerIsIdempotentMonotonicAndScoped",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyHttpPgIntegrationTest",
+          "test": "wardBedAssignTransferReleaseOverRealHttpAndPostgres",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyHttpPgIntegrationTest",
+          "test": "theBoundaryFailsClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyPgIntegrationTest",
+          "test": "theDatabaseProtectsTheLedgerAndInvariantsWhateverTheApplicationDoes",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyPgIntegrationTest",
+          "test": "authorityValidationAndScopeIsolation",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyPgIntegrationTest",
+          "test": "twelveConcurrentAssignmentsToOneBedAdmitExactlyOne",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyPgIntegrationTest",
+          "test": "transferMovesTheStayAtomicallyAndReleaseFreesTheBed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyPgIntegrationTest",
+          "test": "oppositeTransfersDoNotDeadlockAndKeepEveryPatientInExactlyOneBed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyPgIntegrationTest",
+          "test": "outOfServiceAndClosedStatesProtectPatients",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyPgIntegrationTest",
+          "test": "oneEncounterCannotHoldTwoBedsUnderConcurrency",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyPgIntegrationTest",
+          "test": "aMergedOrUnknownPatientCannotBePlaced",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedOccupancyPgIntegrationTest",
+          "test": "assignmentIsExclusiveIdempotentAndLedgered",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedProjectionStatusPgIntegrationTest",
+          "test": "aDispatcherThatCannotReachItsDatabaseBecomesStaleWhilePlacementContinues",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedProjectionStatusPgIntegrationTest",
+          "test": "aPausedDispatcherIsReportedUntilItCatchesUpWithOneOccupantPerBed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedProjectionStatusPgIntegrationTest",
+          "test": "theLagReadIsLimitedToBedEventsOfTheBoundFacilityAndCarriesNoPayload",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.BedProjectionStatusPgIntegrationTest",
+          "test": "aDeadLetteredChangeStaysStaleUntilALaterChangeOfTheSameBedIsApplied",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingHttpPgIntegrationTest",
+          "test": "fullWorkflowOverRealHttpAndPostgres",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingHttpPgIntegrationTest",
+          "test": "theBoundaryFailsClosedAndScopeIsNeverReadFromTheCaller",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.EncounterWorklistPgIntegrationTest",
+          "test": "provisioningWritesOneRowAndCommandsAdvanceItInTheSameTransaction",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.EncounterWorklistPgIntegrationTest",
+          "test": "listingIsLimitedToCareScopeCapabilityAndFacility",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.EncounterWorklistPgIntegrationTest",
+          "test": "pagingAndBadQueries",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.EncounterWorklistPgIntegrationTest",
+          "test": "assignedToMeFollowsTheResponsibleClinicianAndCareTeam",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.EncounterWorklistPgIntegrationTest",
+          "test": "theIndexHasNoColumnThatCouldHoldClinicalText",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.EncounterWorklistPgIntegrationTest",
+          "test": "rlsAloneBlocksCrossFacilityAndOutOfScopeWrites",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest",
+          "test": "theDraftReviewRevisionAndSigningLoopIsEnforcedAndPersisted",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest",
+          "test": "enteredInErrorNeedsItsCapabilityKeepsTheContentAndEndsEditing",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest",
+          "test": "aSignedNoteIsImmutableAndAnAmendmentKeepsTheOriginalBodyIntact",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest",
+          "test": "documentationRequiresAnActiveEncounterAndIsRefusedAfterClosure",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest",
+          "test": "noteTextNeverAppearsInTheDatabaseAndAnotherScopeCannotReachTheNote",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest",
+          "test": "coSignatureNeedsTheDesignatedReviewerAndTheCosignCapability",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSignatureWorklistPgIntegrationTest",
+          "test": "pagingReportsTheTotalAndBadQueriesAreRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSignatureWorklistPgIntegrationTest",
+          "test": "aReadyNoteWaitsForItsAuthorThenACosignWaitsForTheReviewer",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSignatureWorklistPgIntegrationTest",
+          "test": "rlsAloneBlocksOtherFacilitiesAndWritesOutsideACaseScope",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSignatureWorklistPgIntegrationTest",
+          "test": "theIndexHoldsNoClinicalText",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSignatureWorklistPgIntegrationTest",
+          "test": "permissionCareScopeAndFacilityAreEnforced",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSignatureWorklistPgIntegrationTest",
+          "test": "theRuntimeRoleIsRestrictedAndTheTableForcesRls",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSigningAuthorityPgIntegrationTest",
+          "test": "aRevocationCommittedBetweenTheRegistryCheckAndTheRevisionRefusesEverySignature",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSigningAuthorityPgIntegrationTest",
+          "test": "aRevocationWaitsForASignatureBeingWrittenAndIsRecordedAfterIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSigningAuthorityPgIntegrationTest",
+          "test": "aSignatureWaitsForARevocationInProgressAndIsThenRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSigningAuthorityPgIntegrationTest",
+          "test": "registryGrantsAreFacilityScopedSoAnotherFacilitiesGrantNeverSigns",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSigningAuthorityPgIntegrationTest",
+          "test": "aSignatureNeedsALiveRegistryGrantAndAnEmptyRegistryDeniesEverything",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteSigningAuthorityPgIntegrationTest",
+          "test": "theDefaultGatewayAndARegistryOutageBothFailClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "measurementTimeAndRecordingTimeAreDistinctAndTheTimelineIsOrdered",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "measurementsAreRefusedBeforeActivationAndAfterClosureAndTheirTextIsEncrypted",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "aCorrectionKeepsTheOriginalAndTheLineageIsReconstructable",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "invalidationNeedsItsCapabilityAndAReasonAndKeepsTheRecord",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "observationSetsCompleteOnlyWhenEveryMemberIsVerified",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "captureVerificationAndRejectionNeedAnIndependentVerifierWithTheCapability",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "confirmedGapsUnitsAreFreeTextAndThereIsNoRangeOrCriticalLogic",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "invalidMeasurementsAreRefusedAndNothingIsPersistedForThem",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationReadModelPgIntegrationTest",
+          "test": "theNewFieldsAreRefusedToWrongRoleOtherFacilityAndUnassignedPatient",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationReadModelPgIntegrationTest",
+          "test": "typedSourceVerifierDeviceAndCorrectionLinkAreReadFromTheStoredAggregate",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationReadModelPgIntegrationTest",
+          "test": "deviceClaimsRequireCurrentScopedEvidenceThroughIndependentVerification",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationReadModelPgIntegrationTest",
+          "test": "theRuntimeRoleIsRestrictedAndTheCaseTableForcesRowLevelSecurity",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationSourceTypingPgIntegrationTest",
+          "test": "existingDeviceReferenceCannotBeRelabeledAsAManualOrPatientReportedSource",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationSourceTypingPgIntegrationTest",
+          "test": "aCorrectionCarriesItsOwnProvenance",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationSourceTypingPgIntegrationTest",
+          "test": "provenanceIsSetOnceAndLegacyUntypedSourcesStillWork",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationSourceTypingPgIntegrationTest",
+          "test": "aDeviceVerifiedSourceNeedsADeviceAndTheDeviceCannotBeDroppedBeforeVerification",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationSourceTypingPgIntegrationTest",
+          "test": "manualAndPatientReportedValuesCannotClaimADevice",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "everyCommandStaysInsideTheCareScopeOfTheSession",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "r01HundredPairedAllergyUpdatesAndOrderAuthorizations",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "replayReturnsTheOriginalAndADifferentRequestConflicts",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "darkByDefaultAndEnablingNeedsBothFlagAndReference",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "cancelBeforeConsumeDenies",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "rejectAndReviewAndOverride",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "highAlertNeedsAnIndependentCheckOfThatExactVersion",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "ticketIsOneUseAndReplaysAndABindingMismatchDoesNotBurnIt",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "issueRefusesReviewRequiredInactiveAndBadQuantities",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "shippedConfigurationIsEmptyAndRefuses",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "dosesAreMintedByTheOrderOwnerAndReplay",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "lifecycleIsEnforcedAndCancelOfADraftAdvancesNothing",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "reassessmentQueueIsDrivenByTheRevisionAndClearsOnlyOnPass",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "reconciliationIsMakerCheckerAndUnresolvedLinesBlock",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "expiryDeniesAndIsDurable",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "cancelAfterConsumeRaisesAStopAndItResolvesOnce",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "authorizeRecordsRevisionAndInputVersionsAndAdvances",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "issueRefusesWithoutAReleasePolicy",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "theDatabaseRefusesBypassesEvenForTheRuntimeRole",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "crossFacilityAndWrongRoleAndForgedPatient",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "incompleteSnapshotRoutesToReviewAndCannotBeAuthorized",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "r01ForcedSerialOrderOrderThenAllergy",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "configurationIsMakerCheckerAndValidated",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "anActorReplaysOnlyItsOwnCommandAfterThePatientLeftItsList",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "r01ForcedSerialOrderAllergyThenOrder",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "lockDoseLocksTheOrderOnTheCallersTransactionAndDueDosesIsScoped",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "safetyChangeBeforeConsumeDeniesAndAfterConsumeRaisesAStop",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "crashBeforeCommitLeavesNothing",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "staleBasisRevisionRefuses",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "dosesRefuseDraftsAndReviewRequiredOrders",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "handoverNeedsAnAuthorizedDecisionAndFitsTheTicket",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "concurrentConsumesProduceOneDecision",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "lockDoseReportsTheHighAlertFlagAndRefusesWhenDark",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "theDoctorSeesTheHandoverOfPatientsInTheCareScopeAndNothingElse",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernanceHttpPgIntegrationTest",
+          "test": "concurrentActivationsHaveExactlyOneWinner",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernanceHttpPgIntegrationTest",
+          "test": "theBoundaryFailsClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernanceHttpPgIntegrationTest",
+          "test": "makerCheckerRejectAndSelfReviewAreEnforced",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernanceHttpPgIntegrationTest",
+          "test": "proposeReviewHistoryAndRetireOverRealHttpAndPostgres",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernanceHttpPgIntegrationTest",
+          "test": "quarantineQueueIsFacilityScopedPagedAndNeedsASecondPerson",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernancePgIntegrationTest",
+          "test": "noThresholdIsSeededAndAPolicyStaysInertUntilADifferentPersonActivatesIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernancePgIntegrationTest",
+          "test": "policiesAreIsolatedByTenantAndFacility",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernancePgIntegrationTest",
+          "test": "aNewVersionRetiresTheOldOneAtomicallyAndHistoryIsKeptAndContentIsImmutable",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernancePgIntegrationTest",
+          "test": "rejectionNeedsAReasonAndADifferentPersonAndInvalidShapesAreRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernancePgIntegrationTest",
+          "test": "concurrentActivationsLeaveExactlyOneActiveVersion",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernancePgIntegrationTest",
+          "test": "quarantineListIsCursorPagedAndScopedAndRlsBlocksCrossFacility",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationGovernancePgIntegrationTest",
+          "test": "quarantineHoldsOnlySealedPayloadIsIdempotentAndNeedsADifferentResolver",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationReentryPgIntegrationTest",
+          "test": "commandsThroughTheHttpHandlerSurviveANanosecondClock",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationReentryPgIntegrationTest",
+          "test": "releasedMeasurementIsRecordedOnceUnderItsOriginalCommandAndStillNeedsIndependentVerification",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationReentryPgIntegrationTest",
+          "test": "aReleasedCriticalValueCommitsWithItsAlertOrNotAtAll",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationReentryPgIntegrationTest",
+          "test": "discardedAndForeignAndTamperedQuarantinesCannotBeReentered",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationReentryPgIntegrationTest",
+          "test": "concurrentReentryRecordsTheMeasurementExactlyOnce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationSourcesPgIntegrationTest",
+          "test": "manualCaptureStaysAvailableAndTheAttachedEvidenceCannotBeEdited",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationSourcesPgIntegrationTest",
+          "test": "aCommandTheRecordRefusesOrHasAlreadyAcceptedNeverReachesAPeer",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationSourcesPgIntegrationTest",
+          "test": "deviceProvenanceNeedsAnActiveDeviceAReviewedMappingAndThisPatientsVerifiedAssociationAtEveryStep",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationSourcesPgIntegrationTest",
+          "test": "anAlertStaysOpenUntilAnAcknowledgementAndADocumentedActionBothExist",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationSourcesPgIntegrationTest",
+          "test": "onlyReviewedCodesWithTheirReviewedUnitsAreCapturedAndTheVersionIsKept",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationSourcesPgIntegrationTest",
+          "test": "theFacilitySettingsApplyAtOnceAndAnOpenAlertIsSentAgain",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationSourcesPgIntegrationTest",
+          "test": "theValueItsAlertAndTheOutboxEventCommitTogetherOrNotAtAll",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationSourcesPgIntegrationTest",
+          "test": "aCriticalValueIsAlwaysKeptWithItsAlertAndSaysThatNobodyIsAlertedUntilM37Accepts",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.observation.ObservationSourcesPgIntegrationTest",
+          "test": "theRouteSaysWhichSourceRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.triage.ConsultationEncounterTriagePgIntegrationTest",
+          "test": "aVisitWithoutTriageIsNotFound",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.triage.ConsultationEncounterTriagePgIntegrationTest",
+          "test": "theSameChecksAsTheReadByQueueEntry",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.triage.ConsultationEncounterTriagePgIntegrationTest",
+          "test": "readOnlyWithoutQuery",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.triage.ConsultationEncounterTriagePgIntegrationTest",
+          "test": "aScopedCallerReachesTheVisitsTriageCase",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:15:53.468857+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:16:19.386714+00:00"
+}

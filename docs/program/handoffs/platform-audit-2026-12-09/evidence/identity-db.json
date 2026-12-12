@@ -1,0 +1,65 @@
+{
+  "started": "2026-12-09T12:14:43.038387+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "database": "PostgreSQL 18.6, isolated network, no published ports",
+  "files": [
+    {
+      "file": "tests/identity_db_role_postgres.test.mjs",
+      "exit": 0,
+      "cases": [
+        {
+          "outcome": "pass",
+          "case": "P03-B0053 real PostgreSQL role probe passes independent least-privilege identities"
+        },
+        {
+          "outcome": "pass",
+          "case": "P03-B0053 privileged DBA, wrong current_user and forced row_security=off fail closed"
+        },
+        {
+          "outcome": "pass",
+          "case": "P03-B0053 forbidden identity role membership is detected from real catalog"
+        }
+      ],
+      "failureClass": [],
+      "runnerError": ""
+    },
+    {
+      "file": "tests/m33_role_profiles_postgres.test.mjs",
+      "exit": 0,
+      "cases": [
+        {
+          "outcome": "pass",
+          "case": "setup: scripts as the owner, twice; nothing is installed until the owner asks for it"
+        },
+        {
+          "outcome": "pass",
+          "case": "an administrator with approval authority installs the standard profiles for the own facility"
+        },
+        {
+          "outcome": "pass",
+          "case": "a hospital edits a profile with a version lock, a kept history and no clinical access for administrators"
+        },
+        {
+          "outcome": "pass",
+          "case": "a second installation keeps what the hospital changed"
+        },
+        {
+          "outcome": "pass",
+          "case": "an administrator profile carries no clinical access, and the database refuses one that does"
+        },
+        {
+          "outcome": "pass",
+          "case": "profiles follow duties: facility access, inbox and operations audience only where the role needs them"
+        },
+        {
+          "outcome": "pass",
+          "case": "a profile is only a proposal: the request still needs a second person, and another cell sees nothing"
+        }
+      ],
+      "failureClass": [],
+      "runnerError": ""
+    }
+  ],
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:16:17.233539+00:00"
+}

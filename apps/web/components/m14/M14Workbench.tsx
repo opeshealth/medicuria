@@ -19,8 +19,8 @@ import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers
 import {uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS,SBAR,LATERALITY,PRIORITY,STATES,LoadFence,activeOf,configKindLabel,detailMatches,errorKind,errorText,intentKeys,itemsForPhase,missingConfig,operativeSummaryPrintPath,pendingItems,toInstant,validBookingInput}
- from "../../lib/m14/m14";
-import type {CaseRow,ConfigRow,Details,Locale,Row,ScreenId} from "../../lib/m14/m14";
+ from "../../lib/m14/theatre-workflow";
+import type {CaseRow,ConfigRow,Details,Locale,Row,ScreenId} from "../../lib/m14/theatre-workflow";
 
 /**
  * M14 surgery workbench for screens M14-S01..S06. Built at the product owner's direction (source unknown, Issue #71; awaiting independent review).

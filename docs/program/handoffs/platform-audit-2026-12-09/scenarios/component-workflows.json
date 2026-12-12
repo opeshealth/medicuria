@@ -1,0 +1,417 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "environment": "Windows Chrome, pinned React source, mocked owner HTTP, local installed dependencies",
+  "started": "2026-12-09T13:42:26.163581+00:00",
+  "rows": [
+    {
+      "case": "m06_context_isolation",
+      "modules": [
+        "M06"
+      ],
+      "file": "tests/m06_context_isolation.browser.mjs",
+      "sha256": "6a50edfb4b88fa928ed47e51967c1c7ea830b59e1ee0536961d3dc69125d7556",
+      "started": "2026-12-09T13:42:26.209022+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        52,
+        53
+      ],
+      "finished": "2026-12-09T13:43:45.358846+00:00"
+    },
+    {
+      "case": "m18_portal_draft_guard",
+      "modules": [
+        "M18"
+      ],
+      "file": "tests/m18_portal_draft_guard.browser.mjs",
+      "sha256": "4c713ea04f606c313a1ed5ea92a704f08ac77bcd7bbb969bf3cea4e3f5619202",
+      "started": "2026-12-09T13:43:45.451413+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "webpack"
+      ],
+      "testSourceLines": [
+        21
+      ],
+      "finished": "2026-12-09T13:44:01.115292+00:00"
+    },
+    {
+      "case": "m05_note_editor_persistence",
+      "modules": [
+        "M05"
+      ],
+      "file": "tests/m05_note_editor_persistence.browser.mjs",
+      "sha256": "09a81194216f96ffc3bad4efa2642689add36503694a952cc049176bb254b143",
+      "started": "2026-12-09T13:44:01.180405+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        90,
+        97,
+        98,
+        102
+      ],
+      "finished": "2026-12-09T13:44:55.025348+00:00"
+    },
+    {
+      "case": "operations_record_write_persistence",
+      "modules": [
+        "M21",
+        "M22",
+        "M23",
+        "M25",
+        "M27",
+        "M29",
+        "M31",
+        "M37"
+      ],
+      "file": "tests/operations_record_write_persistence.browser.mjs",
+      "sha256": "32749f625d68eb402a18a38d98ec947d06806bf3445075773427f9c10cd011c9",
+      "started": "2026-12-09T13:44:55.160036+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        392
+      ],
+      "finished": "2026-12-09T13:45:36.014897+00:00"
+    },
+    {
+      "case": "m13_queue_context",
+      "modules": [
+        "M13"
+      ],
+      "file": "tests/m13_queue_context.browser.mjs",
+      "sha256": "0bedfeeb8855e24787847664c186fb53c6571b29ee30f48e3314f2529e666fba",
+      "started": "2026-12-09T13:45:36.305157+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        52
+      ],
+      "finished": "2026-12-09T13:46:36.644691+00:00"
+    },
+    {
+      "case": "m17_specialty_safety",
+      "modules": [
+        "M17"
+      ],
+      "file": "tests/m17_specialty_safety.browser.mjs",
+      "sha256": "83da96f8554d522f193bf734ca0ee45c2fa054d11b5afc3e37ceec44a91283b5",
+      "started": "2026-12-09T13:46:36.682477+00:00",
+      "exit": 1,
+      "outcome": "failed",
+      "diagnostics": [
+        "AssertionError"
+      ],
+      "testSourceLines": [
+        50
+      ],
+      "finished": "2026-12-09T13:47:04.702693+00:00"
+    },
+    {
+      "case": "m32_privacy_session_recovery",
+      "modules": [
+        "M32"
+      ],
+      "file": "tests/m32_privacy_session_recovery.browser.mjs",
+      "sha256": "a7f727ab9cdea823701df405c4a9d0127358a01b187e06d7b4ff5ece9cf0c507",
+      "started": "2026-12-09T13:47:04.993242+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        62
+      ],
+      "finished": "2026-12-09T13:47:59.479841+00:00"
+    },
+    {
+      "case": "m04_encounter_overview_context",
+      "modules": [
+        "M04"
+      ],
+      "file": "tests/m04_encounter_overview_context.browser.mjs",
+      "sha256": "672b72753e8ad50d834f7803950945e7c8aee4f0427701e0f3896e14ca11163e",
+      "started": "2026-12-09T13:47:59.540727+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        62
+      ],
+      "finished": "2026-12-09T13:48:25.191935+00:00"
+    },
+    {
+      "case": "m12_report_context",
+      "modules": [
+        "M12"
+      ],
+      "file": "tests/m12_report_context.browser.mjs",
+      "sha256": "0c8193c5fff113ae6922774b9c6da223f095e6f0db60c3e66aea23193e33d88d",
+      "started": "2026-12-09T13:48:25.238004+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        34,
+        35,
+        36
+      ],
+      "finished": "2026-12-09T13:49:08.791954+00:00"
+    },
+    {
+      "case": "lab_expected_result_worklist",
+      "modules": [
+        "M11"
+      ],
+      "file": "tests/lab_expected_result_worklist.browser.mjs",
+      "sha256": "0afd906ac29874cdbd65fd64e6a7a6c3acb2e12cfd11873604f3f92d8ee499ab",
+      "started": "2026-12-09T13:49:08.847376+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        59
+      ],
+      "finished": "2026-12-09T13:49:27.044004+00:00"
+    },
+    {
+      "case": "m17_typed_fields",
+      "modules": [
+        "M17"
+      ],
+      "file": "tests/m17_typed_fields.browser.mjs",
+      "sha256": "52870c5decce1243522cbf48036c06d7cfbdbd9c68b1ec4c1d6cb3bd5cfad1f3",
+      "started": "2026-12-09T13:49:27.084980+00:00",
+      "exit": 0,
+      "outcome": "pass",
+      "assertionCounts": [
+        28
+      ],
+      "finished": "2026-12-09T13:49:40.793831+00:00"
+    },
+    {
+      "case": "m13_pharmacy_workspace",
+      "modules": [
+        "M13"
+      ],
+      "file": "tests/m13_pharmacy_workspace.browser.mjs",
+      "sha256": "61c693b7f6db15cef4540597c856c9dd693b6d6a091db74ab3490058f00641e5",
+      "started": "2026-12-09T13:49:40.826799+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        47
+      ],
+      "finished": "2026-12-09T13:50:21.328600+00:00"
+    },
+    {
+      "case": "m25_m27_presentation",
+      "modules": [
+        "M25",
+        "M27"
+      ],
+      "file": "tests/m25_m27_presentation.browser.mjs",
+      "sha256": "8afef004163b1ad96f6d27823ac52e7c89a4cce7aeb56953672ab40d6874d4ed",
+      "started": "2026-12-09T13:50:21.367250+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        36
+      ],
+      "finished": "2026-12-09T13:51:03.104701+00:00"
+    },
+    {
+      "case": "shared_picker_scope",
+      "modules": [
+        "SHARED"
+      ],
+      "file": "tests/shared_picker_scope.browser.mjs",
+      "sha256": "03fe959c505fb1a0c473686cd82464cda6b1f9732f92726fd099a449cf7b3168",
+      "started": "2026-12-09T13:51:03.147809+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "Module not found",
+        "webpack"
+      ],
+      "testSourceLines": [
+        144
+      ],
+      "finished": "2026-12-09T13:51:12.110861+00:00"
+    },
+    {
+      "case": "portal_triage_locale",
+      "modules": [
+        "M03",
+        "M18"
+      ],
+      "file": "tests/portal_triage_locale.browser.mjs",
+      "sha256": "5c75fe119cd8d5ef83fddb26e98739fb36e5176305a7a3e9b6b27445e22b98f7",
+      "started": "2026-12-09T13:51:12.145387+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "webpack"
+      ],
+      "testSourceLines": [
+        35
+      ],
+      "finished": "2026-12-09T13:51:28.309610+00:00"
+    },
+    {
+      "case": "shared_ux_states",
+      "modules": [
+        "SHARED"
+      ],
+      "file": "tests/shared_ux_states.browser.mjs",
+      "sha256": "97975ed0e14e2ee00290be9a63fd14cb543b274568dd23239b4e793c54c45c17",
+      "started": "2026-12-09T13:51:28.465239+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        67,
+        77
+      ],
+      "finished": "2026-12-09T13:52:12.910284+00:00"
+    },
+    {
+      "case": "gs06_preferences_hydration",
+      "modules": [
+        "SHARED"
+      ],
+      "file": "tests/gs06_preferences_hydration.browser.mjs",
+      "sha256": "aa656f526c4c7a2021c7d3e3cbd4c171d3bc1ab7a6eccead72eaade1702863a9",
+      "started": "2026-12-09T13:52:12.968992+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        33
+      ],
+      "finished": "2026-12-09T13:53:10.078361+00:00"
+    },
+    {
+      "case": "m05_handoff_navigation",
+      "modules": [
+        "M05",
+        "M06"
+      ],
+      "file": "tests/m05_handoff_navigation.browser.mjs",
+      "sha256": "a5a28b3e860ccd99bdf4fba11976a3b46322cd24ef01a6ac17a399715a25548d",
+      "started": "2026-12-09T13:53:10.125576+00:00",
+      "exit": 1,
+      "outcome": "blocked",
+      "diagnostics": [
+        "TimeoutError",
+        "Timeout"
+      ],
+      "testSourceLines": [
+        88
+      ],
+      "finished": "2026-12-09T13:53:55.642242+00:00"
+    },
+    {
+      "case": "consultation_chart_result_visibility",
+      "modules": [
+        "M03",
+        "M05"
+      ],
+      "file": "tests/consultation_chart_result_visibility.browser.mjs",
+      "sha256": "0c347f7cc34dc8c52d6d317e4c819007193c3c242e0c04c09199fc322959737d",
+      "started": "2026-12-09T13:53:55.926086+00:00",
+      "exit": 0,
+      "outcome": "pass",
+      "assertionCounts": [],
+      "finished": "2026-12-09T13:54:17.949736+00:00"
+    },
+    {
+      "case": "operations_workbench_editability",
+      "modules": [
+        "M21",
+        "M22",
+        "M23",
+        "M25",
+        "M27",
+        "M29",
+        "M31",
+        "M37"
+      ],
+      "file": "tests/operations_workbench_editability.browser.mjs",
+      "sha256": "87ee7df2e16061a9f1d0d5e65180425c89a737fa9817363a4d20bdebc5324d51",
+      "started": "2026-12-09T13:54:18.052944+00:00",
+      "exit": 1,
+      "outcome": "failed",
+      "diagnostics": [
+        "AssertionError"
+      ],
+      "testSourceLines": [
+        88
+      ],
+      "finished": "2026-12-09T13:54:38.846433+00:00"
+    },
+    {
+      "case": "shared_shell_tablet_accessibility",
+      "modules": [
+        "SHARED"
+      ],
+      "file": "tests/shared_shell_tablet_accessibility.browser.mjs",
+      "sha256": "375ed45641da5e188e3161bbd617965110dc52815314a70843f47e96ecd62a75",
+      "started": "2026-12-09T13:54:38.877956+00:00",
+      "exit": 1,
+      "outcome": "failed",
+      "diagnostics": [
+        "AssertionError"
+      ],
+      "testSourceLines": [
+        67
+      ],
+      "finished": "2026-12-09T13:54:59.763946+00:00"
+    }
+  ],
+  "finished": "2026-12-09T13:54:59.771564+00:00"
+}

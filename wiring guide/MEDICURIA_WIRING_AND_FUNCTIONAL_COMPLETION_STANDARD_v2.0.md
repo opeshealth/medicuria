@@ -30,7 +30,7 @@ Maximum 10 real workers per Claude coordinator **only where actually supported**
 
 ## 1. SOURCE OF TRUTH: avoid false uniform route assumptions
 
-The 261 required screens are **12 shared** (`G-S01`–`G-S12`) **+ 249 module screens**. Exact definitions: `registers/canonical-screens.json`; required fields/workflows: `docs/authority/MEDICURIA_UIUX_Master_v1.1.md`; source-extracted items: `registers/acceptance/specifications/{MXX,platform,dispatch}.json`; scored ledger: `registers/acceptance/modules/MXX.json`.
+The 261 required screens are **12 shared** (`G-S01`–`G-S12`) **+ 249 module screens**. Exact definitions: `registers/canonical-screens.json`; required fields/workflows: `docs/authority/MEDICURIA_UIUX_Master_v1.1.md`; source-extracted items: `registers/acceptance/specifications/{<fileStem>,platform,dispatch}.json`; scored ledger: `registers/acceptance/modules/<fileStem>.json`.
 
 **Actual navigation routes, which override any guessed URL pattern:** `apps/web/lib/app-shell/catalog.json`. Most clinical screens use `/workforce/clinical/<ID>` implemented by `apps/web/app/workforce/clinical/[screenId]/page.tsx`. But some modules use another deliberate route: **M18 patient portal** has screens routed to `/portal/patient`; **M19-S01** uses `/workforce/revenue/billing#S01`; other modules may differ. A fragment `#S01` is an in-page selection, not a Next route. Check route catalog and actual page source for EACH screen; do not duplicate URLs or assume all 261 are canonical clinical URLs.
 
@@ -181,15 +181,15 @@ For every module, read source-attributed full specification, all module screens 
 - exact BFF route + method, OpenAPI operation, Java controller/service, transaction/migration, read model and downstream consumer;
 - tests proving success + each critical denial, with actual artifacts.
 
-**Use a machine-readable manifest rather than prose handoffs.** This package contains `"wiring guide/tools/medicuria_wiring_gate.py"` and `wiring guide/manifests/M01.template.json`. Keep the script and template in this folder on the reviewed P03 tooling branch; run the checker against a local repository clone, never against patient data. Generate **module-specific** screen inventory from *live* `main`:
+**Use a machine-readable manifest rather than prose handoffs.** This package contains `"wiring guide/tools/medicuria_wiring_gate.py"` and `wiring guide/manifests/patient-registration.template.json`. Keep the script and template in this folder on the reviewed P03 tooling branch; run the checker against a local repository clone, never against patient data. Generate **module-specific** screen inventory from *live* `main`:
 
 ```bash
 python3 "wiring guide/tools/medicuria_wiring_gate.py" scaffold --module M01 \
-  --out "wiring guide/manifests/M01.json"
+  --out "wiring guide/manifests/patient-registration.json"
 # Fill in every actual UI action, exact existing code path, endpoint,
 # service, DB transaction, tests and evidence. Do not invent values.
 python3 "wiring guide/tools/medicuria_wiring_gate.py" check --module M01 \
-  --manifest "wiring guide/manifests/M01.json"
+  --manifest "wiring guide/manifests/patient-registration.json"
 ```
 
 **Gate behavior:** scaffold always outputs `NOT_VERIFIED`. Check returns nonzero until required action-level metadata, source files and test/evidence fields are supplied; even a passing static manifest reports only `EVIDENCE_METADATA_PRESENT_NEEDS_INDEPENDENT_REVIEW`. It does **not** run your app or certify a feature. Run separate actual runtime tests and independently inspect artifacts. `e2e-summary` rejects `BLOCKED` and `FAIL` results for named EN/FR steps.
@@ -252,7 +252,7 @@ Verify at each edge: **same patient/encounter IDs, correct facility/cell, exact 
 2. **Exclusive file lease** with file path, owner, module, branch, base SHA, anticipated migration version and lease scope. No two writers co-edit `apps/web/app/workforce/clinical/[screenId]/page.tsx`, app shell, BFF shared policy, `services/*/db/**` or global registers.
 3. **One narrow missing-delta PR to current `main`** per module wiring slice, with any necessary API + DB + UI + translation + tests in that same branch. Cross-module interface changes require lead and both owners' review. Never stack on another module PR.
 4. **Real tests before merge:** Node/Next build, Java 25 unit/integration, PG 18.6 restricted role/FORCE RLS and idempotency/concurrency, browser EN/FR, mobile where applicable, migration uniqueness, cross-module contract regression, clinical safeguards.
-5. **Acceptance accounting in same PR:** `registers/acceptance/modules/MXX.json` plus shared/platform when touched, `python3 tools/refresh_acceptance_status.py --write`, validators and evidence at immutable head SHA. Do not equate evidence metadata with execution or certification.
+5. **Acceptance accounting in same PR:** `registers/acceptance/modules/<fileStem>.json` plus shared/platform when touched, `python3 tools/refresh_acceptance_status.py --write`, validators and evidence at immutable head SHA. Do not equate evidence metadata with execution or certification.
 6. **Integrator verifies exact-head CI and reviews all required checks, review threads, shared files, version collisions, source survival and ownership**, then merges only green, nonconflicting work. Refresh latest main and retest affected integration journeys. If CI fails or required evidence is absent, **hold** and repair, not force merge.
 7. **Never delete branches or overwrite unique history.** New remote branches since the 141-branch snapshot (PR #178 baseline; PR #189 audit) need semantic delta review before treating content as integrated. Preserve M16 PR #179 source, repair history in PR #199.
 

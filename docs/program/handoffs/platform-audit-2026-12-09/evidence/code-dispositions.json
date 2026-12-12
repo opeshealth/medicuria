@@ -1,0 +1,1798 @@
+[
+  {
+    "path": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/edge/PgCellFenceLease.java",
+    "className": "PgCellFenceLease",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/edge/PgCellFenceLeaseIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/audit/BoundedAuditJournal.java",
+    "className": "BoundedAuditJournal",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/audit/BoundedAuditJournalTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/consent/ConsentScopePolicy.java",
+    "className": "ConsentScopePolicy",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/consent/ConsentScopePolicyTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v050_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/events/IdempotencyGuard.java",
+    "className": "IdempotencyGuard",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/events/IdempotencyGuardTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v050_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/facility/CellRouteDirectory.java",
+    "className": "CellRouteDirectory",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/facility/CellRouteDirectoryTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v050_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/facility/FacilityAdmissionFence.java",
+    "className": "FacilityAdmissionFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/persistence/V100TransactionIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/facility/FacilityGrantRevision.java",
+    "className": "FacilityGrantRevision",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/facility/FacilityGrantRevisionTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/facility/FacilityLifecycle.java",
+    "className": "FacilityLifecycle",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/facility/FacilityLifecycleTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v050_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/facility/LocationMovePolicy.java",
+    "className": "LocationMovePolicy",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/facility/LocationMovePolicyTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/facility/LocationScopePolicy.java",
+    "className": "LocationScopePolicy",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/facility/LocationScopePolicyTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/http/ClinicalHttpGateway.java",
+    "className": "ClinicalHttpGateway",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/http/ClinicalGatewayIntegrationTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/integration/V110IntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/http/JdbcFacilityAccessPort.java",
+    "className": "JdbcFacilityAccessPort",
+    "classification": "No external name reference found in this scan",
+    "annotationsInFile": [],
+    "references": {}
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxBackpressure.java",
+    "className": "LongitudinalInboxBackpressure",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBackpressureTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxBrokerAck.java",
+    "className": "LongitudinalInboxBrokerAck",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBrokerAckTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxBrokerRecord.java",
+    "className": "LongitudinalInboxBrokerRecord",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBrokerRecordTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxCheckpointReconcile.java",
+    "className": "LongitudinalInboxCheckpointReconcile",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxCheckpointReconcileTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxClockFence.java",
+    "className": "LongitudinalInboxClockFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxClockFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxEpochFence.java",
+    "className": "LongitudinalInboxEpochFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxEpochFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxFailureClass.java",
+    "className": "LongitudinalInboxFailureClass",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxFailureClassTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxJdbcBoundary.java",
+    "className": "LongitudinalInboxJdbcBoundary",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxJdbcBoundaryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxOutboxParity.java",
+    "className": "LongitudinalInboxOutboxParity",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxOutboxParityTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxPartitionOffset.java",
+    "className": "LongitudinalInboxPartitionOffset",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxPartitionOffsetTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxPartitionOwnership.java",
+    "className": "LongitudinalInboxPartitionOwnership",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxPartitionOwnershipTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxQuarantineReceipt.java",
+    "className": "LongitudinalInboxQuarantineReceipt",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxQuarantineReceiptTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxReleaseReadiness.java",
+    "className": "LongitudinalInboxReleaseReadiness",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxReleaseReadinessTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalOutboxJdbc.java",
+    "className": "LongitudinalOutboxJdbc",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalOutboxJdbcContractTest.java",
+        "tests/test_v630_outbox.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxAtomicEventBatchFence.java",
+    "className": "InboxAtomicEventBatchFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxAtomicEventBatchFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxAuditEvidenceChain.java",
+    "className": "InboxAuditEvidenceChain",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxAuditEvidenceChainTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxAuthenticatedMessage.java",
+    "className": "InboxAuthenticatedMessage",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxAuthenticatedMessageTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxBrokerRouteFence.java",
+    "className": "InboxBrokerRouteFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxBrokerRouteFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxCapabilityGrant.java",
+    "className": "InboxCapabilityGrant",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxCapabilityGrantTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxCausalAckBarrier.java",
+    "className": "InboxCausalAckBarrier",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxCausalAckBarrierTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxCausalDependencyFence.java",
+    "className": "InboxCausalDependencyFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxCausalDependencyFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxCipherEnvelopeProof.java",
+    "className": "InboxCipherEnvelopeProof",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxCipherEnvelopeProofTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxClinicalDependencyProof.java",
+    "className": "InboxClinicalDependencyProof",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxClinicalDependencyProofTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxConsentVersionFence.java",
+    "className": "InboxConsentVersionFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxConsentVersionFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxConsumerCheckpointLease.java",
+    "className": "InboxConsumerCheckpointLease",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxConsumerCheckpointLeaseTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxCredentialRevocationEpoch.java",
+    "className": "InboxCredentialRevocationEpoch",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxCredentialRevocationEpochTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxDependencyCircuitBreaker.java",
+    "className": "InboxDependencyCircuitBreaker",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxDependencyCircuitBreakerTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxEncounterTransition.java",
+    "className": "InboxEncounterTransition",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxEncounterTransitionTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxEscalationWindow.java",
+    "className": "InboxEscalationWindow",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxEscalationWindowTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxEvidenceRetentionFence.java",
+    "className": "InboxEvidenceRetentionFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxEvidenceRetentionFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxIncidentApprovalQuorum.java",
+    "className": "InboxIncidentApprovalQuorum",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxIncidentApprovalQuorumTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxMetadataAllowlist.java",
+    "className": "InboxMetadataAllowlist",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxMetadataAllowlistTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxPayloadDigestProof.java",
+    "className": "InboxPayloadDigestProof",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxPayloadDigestProofTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxPoisonEventDisposition.java",
+    "className": "InboxPoisonEventDisposition",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxPoisonEventDispositionTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxPrivacySafeTelemetry.java",
+    "className": "InboxPrivacySafeTelemetry",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxPrivacySafeTelemetryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxProducerBinding.java",
+    "className": "InboxProducerBinding",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxProducerBindingTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxProducerSequence.java",
+    "className": "InboxProducerSequence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxProducerSequenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxProjectionCompareSwap.java",
+    "className": "InboxProjectionCompareSwap",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxProjectionCompareSwapTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxProvenanceChain.java",
+    "className": "InboxProvenanceChain",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxProvenanceChainTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxRecoveryOffsetWindow.java",
+    "className": "InboxRecoveryOffsetWindow",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxRecoveryOffsetWindowTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxRedriveReservationCAS.java",
+    "className": "InboxRedriveReservationCAS",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxRedriveReservationCASTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxReplayReceiptIntegrity.java",
+    "className": "InboxReplayReceiptIntegrity",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxReplayReceiptIntegrityTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxSchemaNegotiation.java",
+    "className": "InboxSchemaNegotiation",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxSchemaNegotiationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxSourceSinkReconciliation.java",
+    "className": "InboxSourceSinkReconciliation",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxSourceSinkReconciliationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/persistence/TenantScopedFacilityJdbc.java",
+    "className": "TenantScopedFacilityJdbc",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/persistence/JdbcScopeIntegrationTest.java",
+        "tests/test_v090_jdbc_schema.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateCandidateQuery.java",
+    "className": "DuplicateCandidateQuery",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V130RegistrationSafetyTest.java"
+      ],
+      "configuration or other source": [
+        "tools/run_v130_batch_evidence.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/MortalityReferenceClient.java",
+    "className": "MortalityReferenceClient",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/it/java/org/medicuria/registration/MortalityReferenceClientTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationCommandIssuer.java",
+    "className": "RegistrationCommandIssuer",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V130RegistrationSafetyTest.java"
+      ],
+      "configuration or other source": [
+        "tools/run_v130_batch_evidence.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationOutcomeEnvelope.java",
+    "className": "RegistrationOutcomeEnvelope",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V140ReviewBoundaryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationProductionBoundary.java",
+    "className": "RegistrationProductionBoundary",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V160ReviewSafetyTest.java",
+        "tests/test_v220_sql_contract.py"
+      ],
+      "configuration or other source": [
+        "tools/finalize_v160.py",
+        "tools/implement_v160.py",
+        "tools/record_v160_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReplayDecision.java",
+    "className": "RegistrationReplayDecision",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V130RegistrationSafetyTest.java"
+      ],
+      "configuration or other source": [
+        "tools/run_v130_batch_evidence.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewAdmission.java",
+    "className": "RegistrationReviewAdmission",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V140ReviewBoundaryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewPermit.java",
+    "className": "RegistrationReviewPermit",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V130RegistrationSafetyTest.java"
+      ],
+      "configuration or other source": [
+        "tools/run_v130_batch_evidence.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewPreflight.java",
+    "className": "RegistrationReviewPreflight",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V150ReviewGuardTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v150_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewApprovalReleaseFence.java",
+    "className": "ReviewApprovalReleaseFence",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V150ReviewGuardTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v150_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewAuditBinding.java",
+    "className": "ReviewAuditBinding",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V150ReviewGuardTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/registration/V160ReviewSafetyTest.java"
+      ],
+      "configuration or other source": [
+        "tools/implement_v160.py",
+        "tools/record_v150_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewAuditExport.java",
+    "className": "ReviewAuditExport",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V220ReviewIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewChainVerifier.java",
+    "className": "ReviewChainVerifier",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V190ChainVerifierTest.java"
+      ],
+      "configuration or other source": [
+        "tools/finalize_v190.py",
+        "tools/implement_v190.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewCommandReplayFence.java",
+    "className": "ReviewCommandReplayFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V210ReviewIntegrityTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewCommandReplayProbe.java",
+    "className": "ReviewCommandReplayProbe",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V270EvidenceReconciliationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewCurrentStateFenceV2.java",
+    "className": "ReviewCurrentStateFenceV2",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V230ScopedReviewTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewDecisionPreflight.java",
+    "className": "ReviewDecisionPreflight",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V220ReviewIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewDecisionRepository.java",
+    "className": "ReviewDecisionRepository",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V140ReviewBoundaryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewDisclosureReceiptV2.java",
+    "className": "ReviewDisclosureReceiptV2",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V240ReviewIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewEventConsistencyFence.java",
+    "className": "ReviewEventConsistencyFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V210ReviewIntegrityTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewEventJdbcRead.java",
+    "className": "ReviewEventJdbcRead",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V220ReviewIntegrationTest.java",
+        "tests/test_v220_sql_contract.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewEvidenceCrossCheck.java",
+    "className": "ReviewEvidenceCrossCheck",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V270EvidenceReconciliationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewEvidenceExportV2.java",
+    "className": "ReviewEvidenceExportV2",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V230ScopedReviewTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewFreshnessWindow.java",
+    "className": "ReviewFreshnessWindow",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V190FreshnessTest.java"
+      ],
+      "configuration or other source": [
+        "tools/finalize_v190.py",
+        "tools/implement_v190.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewIdempotencyFence.java",
+    "className": "ReviewIdempotencyFence",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V190IdempotencyTest.java"
+      ],
+      "configuration or other source": [
+        "tools/finalize_v190.py",
+        "tools/implement_v190.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewOutboxEvidenceV2.java",
+    "className": "ReviewOutboxEvidenceV2",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V240ReviewIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewOutboxLinkFence.java",
+    "className": "ReviewOutboxLinkFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V210ReviewIntegrityTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewReadinessReport.java",
+    "className": "ReviewReadinessReport",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V160ReviewSafetyTest.java"
+      ],
+      "configuration or other source": [
+        "tools/finalize_v160.py",
+        "tools/implement_v160.py",
+        "tools/record_v160_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewReplayGuardV2.java",
+    "className": "ReviewReplayGuardV2",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V240ReviewIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewRestrictedTransaction.java",
+    "className": "ReviewRestrictedTransaction",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V250ReviewTransactionTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/registration/V260ReviewerGateTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewScopeFence.java",
+    "className": "ReviewScopeFence",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/registration/V190ReviewScopeTest.java"
+      ],
+      "configuration or other source": [
+        "tools/finalize_v190.py",
+        "tools/implement_v190.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/reliability/CommandPrecondition.java",
+    "className": "CommandPrecondition",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/reliability/CommandPreconditionTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/reliability/DeliveryRetryPolicy.java",
+    "className": "DeliveryRetryPolicy",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/reliability/DeliveryRetryPolicyTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/reliability/IdempotencyLedger.java",
+    "className": "IdempotencyLedger",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/reliability/IdempotencyLedgerTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/reliability/InboxSequenceGuard.java",
+    "className": "InboxSequenceGuard",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/reliability/InboxSequenceGuardTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentActorFence.java",
+    "className": "AppointmentActorFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentActorFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAttendancePreflight.java",
+    "className": "AppointmentAttendancePreflight",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentAttendancePreflightTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAuditChain.java",
+    "className": "AppointmentAuditChain",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentAuditChainTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAuditSequence.java",
+    "className": "AppointmentAuditSequence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentAuditSequenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentBookingHorizonPolicy.java",
+    "className": "AppointmentBookingHorizonPolicy",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentBookingHorizonPolicyTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentCancellationPreflight.java",
+    "className": "AppointmentCancellationPreflight",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentCancellationPreflightTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentDigestValidation.java",
+    "className": "AppointmentDigestValidation",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentDigestValidationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentFreshConnectionRetry.java",
+    "className": "AppointmentFreshConnectionRetry",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentFreshConnectionRetryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentIdempotencyLedger.java",
+    "className": "AppointmentIdempotencyLedger",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentIdempotencyLedgerTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentLifecycleFence.java",
+    "className": "AppointmentLifecycleFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/V030SchedulingRecoveryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentLimitFence.java",
+    "className": "AppointmentLimitFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentLimitFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentLocalTimeResolver.java",
+    "className": "AppointmentLocalTimeResolver",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentLocalTimeResolverTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentOutboxEventValidator.java",
+    "className": "AppointmentOutboxEventValidator",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentOutboxEventValidatorTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentOutboxFence.java",
+    "className": "AppointmentOutboxFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentOutboxFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentOutboxHeaders.java",
+    "className": "AppointmentOutboxHeaders",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentOutboxEventValidatorTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentOutboxHeadersTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentPatientConflictPolicy.java",
+    "className": "AppointmentPatientConflictPolicy",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentPatientConflictPolicyTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentPatientFence.java",
+    "className": "AppointmentPatientFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentPatientFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentReleaseFence.java",
+    "className": "AppointmentReleaseFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentReleaseFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentReplayFence.java",
+    "className": "AppointmentReplayFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentReplayFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentRequestIntake.java",
+    "className": "AppointmentRequestIntake",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentRequestIntakeTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentReschedulePreflight.java",
+    "className": "AppointmentReschedulePreflight",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentReschedulePreflightTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentResourceCapacity.java",
+    "className": "AppointmentResourceCapacity",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentResourceCapacityTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentResourceFence.java",
+    "className": "AppointmentResourceFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentResourceFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentRetryExecutor.java",
+    "className": "AppointmentRetryExecutor",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentRetryExecutorTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentRevisionFence.java",
+    "className": "AppointmentRevisionFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentRevisionFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentRevisionUpdate.java",
+    "className": "AppointmentRevisionUpdate",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentRevisionUpdateTest.java",
+        "tests/test_v410_schema_alignment.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentRevisionValidation.java",
+    "className": "AppointmentRevisionValidation",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentRevisionValidationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentScopeFence.java",
+    "className": "AppointmentScopeFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentScopeFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentScopeKeys.java",
+    "className": "AppointmentScopeKeys",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentScopeKeysTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentScopedCursor.java",
+    "className": "AppointmentScopedCursor",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentScopedCursorTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentScopedSearch.java",
+    "className": "AppointmentScopedSearch",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentScopedSearchTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentSqlIdentifier.java",
+    "className": "AppointmentSqlIdentifier",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentSqlIdentifierTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentStatusReadService.java",
+    "className": "AppointmentStatusReadService",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentStatusReadServiceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentTimeBounds.java",
+    "className": "AppointmentTimeBounds",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentTimeBoundsTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentTimeFence.java",
+    "className": "AppointmentTimeFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentTimeFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentTransactionExecutor.java",
+    "className": "AppointmentTransactionExecutor",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentTransactionExecutorTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentTransitionService.java",
+    "className": "AppointmentTransitionService",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentTransitionFailureMatrixTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentTransitionServiceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentVersionFence.java",
+    "className": "AppointmentVersionFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentVersionFenceTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentWorkflowPreflight.java",
+    "className": "AppointmentWorkflowPreflight",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentWorkflowPreflightTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/BookingAuditOutboxFence.java",
+    "className": "BookingAuditOutboxFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/V030SchedulingRecoveryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/BookingHoldFence.java",
+    "className": "BookingHoldFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/V030SchedulingRecoveryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/BookingReplayFence.java",
+    "className": "BookingReplayFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/V030SchedulingRecoveryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/ClinicianEligibilityFence.java",
+    "className": "ClinicianEligibilityFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/V030SchedulingRecoveryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/ResourceCapacityFence.java",
+    "className": "ResourceCapacityFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/V030SchedulingRecoveryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/scheduling/ScopedAppointmentJdbcRead.java",
+    "className": "ScopedAppointmentJdbcRead",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/scheduling/V030SchedulingRecoveryTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/EmergencyAccessPolicy.java",
+    "className": "EmergencyAccessPolicy",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/EmergencyAccessPolicyTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/FacilitySessionGrantFence.java",
+    "className": "FacilitySessionGrantFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/V170IdentityFoundationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/OidcFacilitySessionFence.java",
+    "className": "OidcFacilitySessionFence",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/V200OidcFoundationsTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v200_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/OidcIssuerDiscoveryFence.java",
+    "className": "OidcIssuerDiscoveryFence",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/V200OidcFoundationsTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v200_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/OidcSecurityAuditRecord.java",
+    "className": "OidcSecurityAuditRecord",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/V180OidcBoundaryTest.java"
+      ],
+      "configuration or other source": [
+        "tools/implement_v180.py",
+        "tools/verify_v180_batches.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/OidcSecurityBurstFence.java",
+    "className": "OidcSecurityBurstFence",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/V200OidcFoundationsTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v200_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/OidcTokenReplayFence.java",
+    "className": "OidcTokenReplayFence",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/V200OidcFoundationsTest.java"
+      ],
+      "configuration or other source": [
+        "tools/record_v200_progress.py"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/PatientReadReleaseFence.java",
+    "className": "PatientReadReleaseFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/persistence/V100TransactionIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/PurposeOfUseDecision.java",
+    "className": "PurposeOfUseDecision",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/PurposeOfUseDecisionTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/SafeApiProblem.java",
+    "className": "SafeApiProblem",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/SafeApiProblemTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/SessionFreshnessPolicy.java",
+    "className": "SessionFreshnessPolicy",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/security/SessionFreshnessPolicyTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/security/SessionLifetimeFence.java",
+    "className": "SessionLifetimeFence",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/persistence/V100TransactionIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java",
+    "className": "TriageJdbcStore",
+    "classification": "Referenced outside Java main sources",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriagePersistenceContractTest.java"
+      ],
+      "configuration or other source": [
+        "tools/finalize_v520_local.py"
+      ]
+    }
+  },
+  {
+    "path": "services/content-client/src/main/java/org/medicuria/contentclient/ContentActivations.java",
+    "className": "ContentActivations",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/content-client/src/test/java/org/medicuria/contentclient/ContentActivationsHttpIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/NutritionOutboxDispatcher.java",
+    "className": "NutritionOutboxDispatcher",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/nutrition-core/src/test/java/org/medicuria/nutrition/NutritionOutboxDispatcherPgIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingOutboxDispatcher.java",
+    "className": "SchedulingOutboxDispatcher",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+      ]
+    }
+  },
+  {
+    "path": "services/specialty-core/src/main/java/org/medicuria/specialty/install/JdbcInstallationStore.java",
+    "className": "JdbcInstallationStore",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/specialty-core/src/test/java/org/medicuria/specialty/install/JdbcInstallationLocalChecks.java",
+        "services/specialty-core/src/test/java/org/medicuria/specialty/install/PackageInstallerPgIntegrationTest.java",
+        "services/specialty-core/src/test/java/org/medicuria/specialty/install/TypedRecordPgIntegrationTest.java",
+        "tests/test_m17_install_contract_e1b3.py",
+        "tests/test_m17_integration_gate.py"
+      ]
+    }
+  },
+  {
+    "path": "services/specialty-core/src/main/java/org/medicuria/specialty/install/JdbcTypedRecordStore.java",
+    "className": "JdbcTypedRecordStore",
+    "classification": "Test references only in this scan",
+    "annotationsInFile": [],
+    "references": {
+      "test": [
+        "services/specialty-core/src/test/java/org/medicuria/specialty/install/JdbcTypedRecordLocalChecks.java",
+        "services/specialty-core/src/test/java/org/medicuria/specialty/install/TypedRecordPgIntegrationTest.java",
+        "tests/test_m17_typed_records_e1c2.py"
+      ]
+    }
+  }
+]

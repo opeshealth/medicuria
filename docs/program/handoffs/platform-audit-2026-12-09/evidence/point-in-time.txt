@@ -1,0 +1,2 @@
+exit=0
+M40_PITR_DISPOSABLE_PG18_PASS basebackup=true wal_archive_segments_gte_2=true replayed_post_basebackup_write=true excluded_post_target_commit=true recovered_pg_is_in_recovery=true

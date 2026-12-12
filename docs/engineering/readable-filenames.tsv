@@ -1,0 +1,301 @@
+Previous path	Current path
+apps/web/components/m18/m18.module.css	apps/web/components/m18/portal-support-desk.module.css
+apps/web/components/m29/m29.module.css	apps/web/components/m29/facility-configuration.module.css
+apps/web/components/m36/m36.module.css	apps/web/components/m36/devices-and-gateways.module.css
+apps/web/components/notifications/v24.module.css	apps/web/components/notifications/notification-actions.module.css
+apps/web/lib/imaging/print-p05.ts	apps/web/lib/imaging/radiology-report.ts
+apps/web/lib/lab/print-p03.ts	apps/web/lib/lab/specimen-collection-label.ts
+apps/web/lib/lab/print-p04.test.mjs	apps/web/lib/lab/laboratory-result-report.test.mjs
+apps/web/lib/lab/print-p04.ts	apps/web/lib/lab/laboratory-result-report.ts
+apps/web/lib/m14/m14.ts	apps/web/lib/m14/theatre-workflow.ts
+apps/web/lib/synthetic-preview/m33.mjs	apps/web/lib/synthetic-preview/identity-and-access.mjs
+docs/engineering/verification/FOUR-PR-INTEGRATION-2026-12-05/browser/gs06_preferences_hydration.browser.log	docs/engineering/verification/FOUR-PR-INTEGRATION-2026-12-05/browser/personal-settings-and-accessibility-hydration.browser.log
+docs/engineering/verification/UIUX-PRESENTATION-2026-12-05/browser/gs06_preferences_hydration.browser.log	docs/engineering/verification/UIUX-PRESENTATION-2026-12-05/browser/personal-settings-and-accessibility-hydration.browser.log
+docs/program/handoffs/triage-audit-2026-12-05/shots/_workforce_clinical_M03_S01-en-1024.png	docs/program/handoffs/triage-audit-2026-12-05/shots/triage-queue-en-1024.png
+docs/program/handoffs/triage-audit-2026-12-05/shots/_workforce_clinical_M03_S01-en-1440.png	docs/program/handoffs/triage-audit-2026-12-05/shots/triage-queue-en-1440.png
+docs/program/styling-2026-12-04/before/clinical-G-S01-desktop.png	docs/program/styling-2026-12-04/before/clinical-sign-in-desktop.png
+docs/program/styling-2026-12-04/before/clinical-G-S01-phone.png	docs/program/styling-2026-12-04/before/clinical-sign-in-phone.png
+docs/program/styling-2026-12-04/before/clinical-G-S01-tablet.png	docs/program/styling-2026-12-04/before/clinical-sign-in-tablet.png
+docs/program/styling-2026-12-04/before/clinical-M04-S01-desktop.png	docs/program/styling-2026-12-04/before/clinical-encounter-worklist-desktop.png
+docs/program/styling-2026-12-04/before/clinical-M04-S01-phone.png	docs/program/styling-2026-12-04/before/clinical-encounter-worklist-phone.png
+docs/program/styling-2026-12-04/before/clinical-M04-S01-tablet.png	docs/program/styling-2026-12-04/before/clinical-encounter-worklist-tablet.png
+docs/program/styling-2026-12-04/before/clinical-M11-S01-desktop.png	docs/program/styling-2026-12-04/before/clinical-laboratory-orders-desktop.png
+docs/program/styling-2026-12-04/before/clinical-M11-S01-phone.png	docs/program/styling-2026-12-04/before/clinical-laboratory-orders-phone.png
+docs/program/styling-2026-12-04/before/clinical-M11-S01-tablet.png	docs/program/styling-2026-12-04/before/clinical-laboratory-orders-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M01_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/patient-search-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M01_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/patient-search-phone.png
+docs/program/styling-2026-12-04/sweep-after/M01_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/patient-search-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M01_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/new-patient-registration-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M01_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/new-patient-registration-phone.png
+docs/program/styling-2026-12-04/sweep-after/M01_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/new-patient-registration-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M02_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/appointment-calendar-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M02_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/appointment-calendar-phone.png
+docs/program/styling-2026-12-04/sweep-after/M02_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/appointment-calendar-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M02_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/appointment-booking-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M02_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/appointment-booking-phone.png
+docs/program/styling-2026-12-04/sweep-after/M02_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/appointment-booking-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M05_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/note-editor-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M05_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/note-editor-phone.png
+docs/program/styling-2026-12-04/sweep-after/M05_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/note-editor-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M07_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/allergy-summary-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M07_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/allergy-summary-phone.png
+docs/program/styling-2026-12-04/sweep-after/M07_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/allergy-summary-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M08_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/medication-worklist-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M08_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/medication-worklist-phone.png
+docs/program/styling-2026-12-04/sweep-after/M08_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/medication-worklist-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M08_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/medication-reconciliation-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M08_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/medication-reconciliation-phone.png
+docs/program/styling-2026-12-04/sweep-after/M08_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/medication-reconciliation-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M10_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/ward-nursing-worklist-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M10_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/ward-nursing-worklist-phone.png
+docs/program/styling-2026-12-04/sweep-after/M10_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/ward-nursing-worklist-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M10_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/nursing-care-plan-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M10_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/nursing-care-plan-phone.png
+docs/program/styling-2026-12-04/sweep-after/M10_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/nursing-care-plan-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M11_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/laboratory-orders-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M11_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/laboratory-orders-phone.png
+docs/program/styling-2026-12-04/sweep-after/M11_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/laboratory-orders-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M11_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/laboratory-request-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M11_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/laboratory-request-phone.png
+docs/program/styling-2026-12-04/sweep-after/M11_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/laboratory-request-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M11_S03-desktop.png	docs/program/styling-2026-12-04/sweep-after/specimen-collection-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M11_S03-phone.png	docs/program/styling-2026-12-04/sweep-after/specimen-collection-phone.png
+docs/program/styling-2026-12-04/sweep-after/M11_S03-tablet.png	docs/program/styling-2026-12-04/sweep-after/specimen-collection-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M12_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/imaging-requests-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M12_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/imaging-requests-phone.png
+docs/program/styling-2026-12-04/sweep-after/M12_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/imaging-requests-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M12_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/imaging-request-and-screening-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M12_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/imaging-request-and-screening-phone.png
+docs/program/styling-2026-12-04/sweep-after/M12_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/imaging-request-and-screening-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M13_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/dispensing-queue-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M13_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/dispensing-queue-phone.png
+docs/program/styling-2026-12-04/sweep-after/M13_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/dispensing-queue-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M13_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/dispensing-workbench-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M13_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/dispensing-workbench-phone.png
+docs/program/styling-2026-12-04/sweep-after/M13_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/dispensing-workbench-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M13_S03-desktop.png	docs/program/styling-2026-12-04/sweep-after/clinical-release-review-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M13_S03-phone.png	docs/program/styling-2026-12-04/sweep-after/clinical-release-review-phone.png
+docs/program/styling-2026-12-04/sweep-after/M13_S03-tablet.png	docs/program/styling-2026-12-04/sweep-after/clinical-release-review-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M19_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/billing-account-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M19_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/billing-account-phone.png
+docs/program/styling-2026-12-04/sweep-after/M19_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/billing-account-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M19_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/charge-capture-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M19_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/charge-capture-phone.png
+docs/program/styling-2026-12-04/sweep-after/M19_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/charge-capture-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M20_S01-desktop.png	docs/program/styling-2026-12-04/sweep-after/payer-eligibility-review-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M20_S01-phone.png	docs/program/styling-2026-12-04/sweep-after/payer-eligibility-review-phone.png
+docs/program/styling-2026-12-04/sweep-after/M20_S01-tablet.png	docs/program/styling-2026-12-04/sweep-after/payer-eligibility-review-tablet.png
+docs/program/styling-2026-12-04/sweep-after/M20_S02-desktop.png	docs/program/styling-2026-12-04/sweep-after/payer-authorization-request-desktop.png
+docs/program/styling-2026-12-04/sweep-after/M20_S02-phone.png	docs/program/styling-2026-12-04/sweep-after/payer-authorization-request-phone.png
+docs/program/styling-2026-12-04/sweep-after/M20_S02-tablet.png	docs/program/styling-2026-12-04/sweep-after/payer-authorization-request-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M01_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/patient-search-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M01_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/patient-search-phone.png
+docs/program/styling-2026-12-04/sweep-before/M01_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/patient-search-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M01_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/new-patient-registration-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M01_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/new-patient-registration-phone.png
+docs/program/styling-2026-12-04/sweep-before/M01_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/new-patient-registration-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M02_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/appointment-calendar-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M02_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/appointment-calendar-phone.png
+docs/program/styling-2026-12-04/sweep-before/M02_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/appointment-calendar-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M02_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/appointment-booking-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M02_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/appointment-booking-phone.png
+docs/program/styling-2026-12-04/sweep-before/M02_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/appointment-booking-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M05_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/note-editor-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M05_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/note-editor-phone.png
+docs/program/styling-2026-12-04/sweep-before/M05_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/note-editor-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M07_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/allergy-summary-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M07_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/allergy-summary-phone.png
+docs/program/styling-2026-12-04/sweep-before/M07_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/allergy-summary-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M08_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/medication-worklist-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M08_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/medication-worklist-phone.png
+docs/program/styling-2026-12-04/sweep-before/M08_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/medication-worklist-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M08_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/medication-reconciliation-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M08_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/medication-reconciliation-phone.png
+docs/program/styling-2026-12-04/sweep-before/M08_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/medication-reconciliation-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M10_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/ward-nursing-worklist-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M10_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/ward-nursing-worklist-phone.png
+docs/program/styling-2026-12-04/sweep-before/M10_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/ward-nursing-worklist-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M10_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/nursing-care-plan-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M10_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/nursing-care-plan-phone.png
+docs/program/styling-2026-12-04/sweep-before/M10_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/nursing-care-plan-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M11_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/laboratory-orders-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M11_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/laboratory-orders-phone.png
+docs/program/styling-2026-12-04/sweep-before/M11_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/laboratory-orders-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M11_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/laboratory-request-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M11_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/laboratory-request-phone.png
+docs/program/styling-2026-12-04/sweep-before/M11_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/laboratory-request-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M11_S03-desktop.png	docs/program/styling-2026-12-04/sweep-before/specimen-collection-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M11_S03-phone.png	docs/program/styling-2026-12-04/sweep-before/specimen-collection-phone.png
+docs/program/styling-2026-12-04/sweep-before/M11_S03-tablet.png	docs/program/styling-2026-12-04/sweep-before/specimen-collection-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M12_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/imaging-requests-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M12_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/imaging-requests-phone.png
+docs/program/styling-2026-12-04/sweep-before/M12_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/imaging-requests-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M12_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/imaging-request-and-screening-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M12_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/imaging-request-and-screening-phone.png
+docs/program/styling-2026-12-04/sweep-before/M12_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/imaging-request-and-screening-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M13_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/dispensing-queue-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M13_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/dispensing-queue-phone.png
+docs/program/styling-2026-12-04/sweep-before/M13_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/dispensing-queue-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M13_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/dispensing-workbench-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M13_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/dispensing-workbench-phone.png
+docs/program/styling-2026-12-04/sweep-before/M13_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/dispensing-workbench-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M13_S03-desktop.png	docs/program/styling-2026-12-04/sweep-before/clinical-release-review-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M13_S03-phone.png	docs/program/styling-2026-12-04/sweep-before/clinical-release-review-phone.png
+docs/program/styling-2026-12-04/sweep-before/M13_S03-tablet.png	docs/program/styling-2026-12-04/sweep-before/clinical-release-review-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M19_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/billing-account-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M19_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/billing-account-phone.png
+docs/program/styling-2026-12-04/sweep-before/M19_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/billing-account-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M19_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/charge-capture-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M19_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/charge-capture-phone.png
+docs/program/styling-2026-12-04/sweep-before/M19_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/charge-capture-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M20_S01-desktop.png	docs/program/styling-2026-12-04/sweep-before/payer-eligibility-review-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M20_S01-phone.png	docs/program/styling-2026-12-04/sweep-before/payer-eligibility-review-phone.png
+docs/program/styling-2026-12-04/sweep-before/M20_S01-tablet.png	docs/program/styling-2026-12-04/sweep-before/payer-eligibility-review-tablet.png
+docs/program/styling-2026-12-04/sweep-before/M20_S02-desktop.png	docs/program/styling-2026-12-04/sweep-before/payer-authorization-request-desktop.png
+docs/program/styling-2026-12-04/sweep-before/M20_S02-phone.png	docs/program/styling-2026-12-04/sweep-before/payer-authorization-request-phone.png
+docs/program/styling-2026-12-04/sweep-before/M20_S02-tablet.png	docs/program/styling-2026-12-04/sweep-before/payer-authorization-request-tablet.png
+registers/acceptance/modules/M01.json	registers/acceptance/modules/patient-registration.json
+registers/acceptance/modules/M02.json	registers/acceptance/modules/appointments-and-scheduling.json
+registers/acceptance/modules/M03.json	registers/acceptance/modules/triage-and-emergency-intake.json
+registers/acceptance/modules/M04.json	registers/acceptance/modules/encounters-admission-and-beds.json
+registers/acceptance/modules/M05.json	registers/acceptance/modules/clinical-notes-and-diagnoses.json
+registers/acceptance/modules/M06.json	registers/acceptance/modules/observations-and-vitals.json
+registers/acceptance/modules/M07.json	registers/acceptance/modules/allergies.json
+registers/acceptance/modules/M08.json	registers/acceptance/modules/medication-prescribing.json
+registers/acceptance/modules/M09.json	registers/acceptance/modules/medication-administration.json
+registers/acceptance/modules/M10.json	registers/acceptance/modules/nursing-care.json
+registers/acceptance/modules/M11.json	registers/acceptance/modules/laboratory.json
+registers/acceptance/modules/M12.json	registers/acceptance/modules/imaging-and-radiology.json
+registers/acceptance/modules/M13.json	registers/acceptance/modules/pharmacy-dispensing.json
+registers/acceptance/modules/M14.json	registers/acceptance/modules/surgery-and-theatre.json
+registers/acceptance/modules/M15.json	registers/acceptance/modules/blood-bank.json
+registers/acceptance/modules/M16.json	registers/acceptance/modules/referrals-and-transitions.json
+registers/acceptance/modules/M17.json	registers/acceptance/modules/specialty-clinical-packages.json
+registers/acceptance/modules/M18.json	registers/acceptance/modules/patient-portal.json
+registers/acceptance/modules/M19.json	registers/acceptance/modules/billing-and-cashier.json
+registers/acceptance/modules/M20.json	registers/acceptance/modules/insurance-and-claims.json
+registers/acceptance/modules/M21.json	registers/acceptance/modules/procurement-and-suppliers.json
+registers/acceptance/modules/M22.json	registers/acceptance/modules/stores.json
+registers/acceptance/modules/M23.json	registers/acceptance/modules/assets-and-maintenance.json
+registers/acceptance/modules/M24.json	registers/acceptance/modules/human-resources-and-payroll.json
+registers/acceptance/modules/M25.json	registers/acceptance/modules/transport-and-ambulances.json
+registers/acceptance/modules/M26.json	registers/acceptance/modules/catering-and-diets.json
+registers/acceptance/modules/M27.json	registers/acceptance/modules/mortuary.json
+registers/acceptance/modules/M28.json	registers/acceptance/modules/operations-and-analytics.json
+registers/acceptance/modules/M29.json	registers/acceptance/modules/facility-configuration.json
+registers/acceptance/modules/M30.json	registers/acceptance/modules/terminology-and-clinical-content.json
+registers/acceptance/modules/M31.json	registers/acceptance/modules/forms-and-documents.json
+registers/acceptance/modules/M32.json	registers/acceptance/modules/consent-and-privacy.json
+registers/acceptance/modules/M33.json	registers/acceptance/modules/identity-and-access.json
+registers/acceptance/modules/M34.json	registers/acceptance/modules/audit-and-provenance.json
+registers/acceptance/modules/M35.json	registers/acceptance/modules/interoperability.json
+registers/acceptance/modules/M36.json	registers/acceptance/modules/devices-and-gateways.json
+registers/acceptance/modules/M37.json	registers/acceptance/modules/notifications.json
+registers/acceptance/modules/M38.json	registers/acceptance/modules/offline-synchronization.json
+registers/acceptance/modules/M39.json	registers/acceptance/modules/tenant-and-cell-fleet.json
+registers/acceptance/modules/M40.json	registers/acceptance/modules/reliability-and-recovery.json
+registers/acceptance/specifications/M01.json	registers/acceptance/specifications/patient-registration.json
+registers/acceptance/specifications/M02.json	registers/acceptance/specifications/appointments-and-scheduling.json
+registers/acceptance/specifications/M03.json	registers/acceptance/specifications/triage-and-emergency-intake.json
+registers/acceptance/specifications/M04.json	registers/acceptance/specifications/encounters-admission-and-beds.json
+registers/acceptance/specifications/M05.json	registers/acceptance/specifications/clinical-notes-and-diagnoses.json
+registers/acceptance/specifications/M06.json	registers/acceptance/specifications/observations-and-vitals.json
+registers/acceptance/specifications/M07.json	registers/acceptance/specifications/allergies.json
+registers/acceptance/specifications/M08.json	registers/acceptance/specifications/medication-prescribing.json
+registers/acceptance/specifications/M09.json	registers/acceptance/specifications/medication-administration.json
+registers/acceptance/specifications/M10.json	registers/acceptance/specifications/nursing-care.json
+registers/acceptance/specifications/M11.json	registers/acceptance/specifications/laboratory.json
+registers/acceptance/specifications/M12.json	registers/acceptance/specifications/imaging-and-radiology.json
+registers/acceptance/specifications/M13.json	registers/acceptance/specifications/pharmacy-dispensing.json
+registers/acceptance/specifications/M14.json	registers/acceptance/specifications/surgery-and-theatre.json
+registers/acceptance/specifications/M15.json	registers/acceptance/specifications/blood-bank.json
+registers/acceptance/specifications/M16.json	registers/acceptance/specifications/referrals-and-transitions.json
+registers/acceptance/specifications/M17.json	registers/acceptance/specifications/specialty-clinical-packages.json
+registers/acceptance/specifications/M18.json	registers/acceptance/specifications/patient-portal.json
+registers/acceptance/specifications/M19.json	registers/acceptance/specifications/billing-and-cashier.json
+registers/acceptance/specifications/M20.json	registers/acceptance/specifications/insurance-and-claims.json
+registers/acceptance/specifications/M21.json	registers/acceptance/specifications/procurement-and-suppliers.json
+registers/acceptance/specifications/M22.json	registers/acceptance/specifications/stores.json
+registers/acceptance/specifications/M23.json	registers/acceptance/specifications/assets-and-maintenance.json
+registers/acceptance/specifications/M24.json	registers/acceptance/specifications/human-resources-and-payroll.json
+registers/acceptance/specifications/M25.json	registers/acceptance/specifications/transport-and-ambulances.json
+registers/acceptance/specifications/M26.json	registers/acceptance/specifications/catering-and-diets.json
+registers/acceptance/specifications/M27.json	registers/acceptance/specifications/mortuary.json
+registers/acceptance/specifications/M28.json	registers/acceptance/specifications/operations-and-analytics.json
+registers/acceptance/specifications/M29.json	registers/acceptance/specifications/facility-configuration.json
+registers/acceptance/specifications/M30.json	registers/acceptance/specifications/terminology-and-clinical-content.json
+registers/acceptance/specifications/M31.json	registers/acceptance/specifications/forms-and-documents.json
+registers/acceptance/specifications/M32.json	registers/acceptance/specifications/consent-and-privacy.json
+registers/acceptance/specifications/M33.json	registers/acceptance/specifications/identity-and-access.json
+registers/acceptance/specifications/M34.json	registers/acceptance/specifications/audit-and-provenance.json
+registers/acceptance/specifications/M35.json	registers/acceptance/specifications/interoperability.json
+registers/acceptance/specifications/M36.json	registers/acceptance/specifications/devices-and-gateways.json
+registers/acceptance/specifications/M37.json	registers/acceptance/specifications/notifications.json
+registers/acceptance/specifications/M38.json	registers/acceptance/specifications/offline-synchronization.json
+registers/acceptance/specifications/M39.json	registers/acceptance/specifications/tenant-and-cell-fleet.json
+registers/acceptance/specifications/M40.json	registers/acceptance/specifications/reliability-and-recovery.json
+registers/mega600/M01.json	registers/mega600/patient-registration.json
+registers/mega600/M02.json	registers/mega600/appointments-and-scheduling.json
+registers/mega600/M03.json	registers/mega600/triage-and-emergency-intake.json
+registers/mega600/M04.json	registers/mega600/encounters-admission-and-beds.json
+registers/mega600/M05.json	registers/mega600/clinical-notes-and-diagnoses.json
+registers/mega600/M06.json	registers/mega600/observations-and-vitals.json
+registers/mega600/M07.json	registers/mega600/allergies.json
+registers/mega600/M08.json	registers/mega600/medication-prescribing.json
+registers/mega600/M09.json	registers/mega600/medication-administration.json
+registers/mega600/M10.json	registers/mega600/nursing-care.json
+registers/mega600/M11.json	registers/mega600/laboratory.json
+registers/mega600/M12.json	registers/mega600/imaging-and-radiology.json
+registers/mega600/M13.json	registers/mega600/pharmacy-dispensing.json
+registers/mega600/M14.json	registers/mega600/surgery-and-theatre.json
+registers/mega600/M15.json	registers/mega600/blood-bank.json
+registers/mega600/M16.json	registers/mega600/referrals-and-transitions.json
+registers/mega600/M17.json	registers/mega600/specialty-clinical-packages.json
+registers/mega600/M18.json	registers/mega600/patient-portal.json
+registers/mega600/M19.json	registers/mega600/billing-and-cashier.json
+registers/mega600/M20.json	registers/mega600/insurance-and-claims.json
+registers/mega600/M36.json	registers/mega600/devices-and-gateways.json
+tests/gs06_preferences_hydration.browser.mjs	tests/personal-settings-and-accessibility-hydration.browser.mjs
+tests/m01_s01_s03_web.test.mjs	tests/patient-search-and-identity-profile.test.mjs
+tools/pg_required/ops-m23.txt	tools/pg_required/assets-and-maintenance.txt
+wiring guide/manifests/M01.json	wiring guide/manifests/patient-registration.json
+wiring guide/manifests/M01.template.json	wiring guide/manifests/patient-registration.template.json
+wiring guide/manifests/M02.json	wiring guide/manifests/appointments-and-scheduling.json
+wiring guide/manifests/M03.json	wiring guide/manifests/triage-and-emergency-intake.json
+wiring guide/manifests/M04.json	wiring guide/manifests/encounters-admission-and-beds.json
+wiring guide/manifests/M05.json	wiring guide/manifests/clinical-notes-and-diagnoses.json
+wiring guide/manifests/M06.json	wiring guide/manifests/observations-and-vitals.json
+wiring guide/manifests/M07.json	wiring guide/manifests/allergies.json
+wiring guide/manifests/M08.json	wiring guide/manifests/medication-prescribing.json
+wiring guide/manifests/M09.json	wiring guide/manifests/medication-administration.json
+wiring guide/manifests/M10.json	wiring guide/manifests/nursing-care.json
+wiring guide/manifests/M11.json	wiring guide/manifests/laboratory.json
+wiring guide/manifests/M12.json	wiring guide/manifests/imaging-and-radiology.json
+wiring guide/manifests/M13.json	wiring guide/manifests/pharmacy-dispensing.json
+wiring guide/manifests/M14.json	wiring guide/manifests/surgery-and-theatre.json
+wiring guide/manifests/M15.json	wiring guide/manifests/blood-bank.json
+wiring guide/manifests/M16.json	wiring guide/manifests/referrals-and-transitions.json
+wiring guide/manifests/M17.json	wiring guide/manifests/specialty-clinical-packages.json
+wiring guide/manifests/M18.json	wiring guide/manifests/patient-portal.json
+wiring guide/manifests/M19.json	wiring guide/manifests/billing-and-cashier.json
+wiring guide/manifests/M20.json	wiring guide/manifests/insurance-and-claims.json
+wiring guide/manifests/M21.json	wiring guide/manifests/procurement-and-suppliers.json
+wiring guide/manifests/M22.json	wiring guide/manifests/stores.json
+wiring guide/manifests/M23.json	wiring guide/manifests/assets-and-maintenance.json
+wiring guide/manifests/M24.json	wiring guide/manifests/human-resources-and-payroll.json
+wiring guide/manifests/M25.json	wiring guide/manifests/transport-and-ambulances.json
+wiring guide/manifests/M26.json	wiring guide/manifests/catering-and-diets.json
+wiring guide/manifests/M27.json	wiring guide/manifests/mortuary.json
+wiring guide/manifests/M28.json	wiring guide/manifests/operations-and-analytics.json
+wiring guide/manifests/M29.json	wiring guide/manifests/facility-configuration.json
+wiring guide/manifests/M30.json	wiring guide/manifests/terminology-and-clinical-content.json
+wiring guide/manifests/M31.json	wiring guide/manifests/forms-and-documents.json
+wiring guide/manifests/M32.json	wiring guide/manifests/consent-and-privacy.json
+wiring guide/manifests/M33.json	wiring guide/manifests/identity-and-access.json
+wiring guide/manifests/M34.json	wiring guide/manifests/audit-and-provenance.json
+wiring guide/manifests/M35.json	wiring guide/manifests/interoperability.json
+wiring guide/manifests/M36.json	wiring guide/manifests/devices-and-gateways.json
+wiring guide/manifests/M37.json	wiring guide/manifests/notifications.json
+wiring guide/manifests/M38.json	wiring guide/manifests/offline-synchronization.json
+wiring guide/manifests/M39.json	wiring guide/manifests/tenant-and-cell-fleet.json
+wiring guide/manifests/M40.json	wiring guide/manifests/reliability-and-recovery.json

@@ -1,0 +1,139 @@
+{
+  "project": "medicuria-scenario-audit-1209",
+  "started": "2026-12-09T13:15:04.361737+00:00",
+  "steps": [
+    {
+      "step": "start isolated services",
+      "start": "2026-12-09T13:15:09.368441+00:00",
+      "exit": 0,
+      "end": "2026-12-09T13:23:32.550568+00:00"
+    },
+    {
+      "step": "seed scoped synthetic roles and records",
+      "start": "2026-12-09T13:23:32.745142+00:00",
+      "exit": 0,
+      "end": "2026-12-09T13:26:42.932669+00:00"
+    },
+    {
+      "step": "remove first disposable fixture before issuer correction",
+      "start": "2026-12-09T13:27:01.764879+00:00",
+      "exit": 0,
+      "end": "2026-12-09T13:27:36.870334+00:00"
+    },
+    {
+      "step": "start isolated services",
+      "start": "2026-12-09T13:27:36.880575+00:00",
+      "exit": 0,
+      "end": "2026-12-09T13:40:20.645150+00:00"
+    },
+    {
+      "step": "seed scoped synthetic roles and records",
+      "start": "2026-12-09T13:40:20.819266+00:00",
+      "exit": 0,
+      "end": "2026-12-09T13:44:14.200560+00:00"
+    },
+    {
+      "step": "remove this disposable project and its volumes",
+      "start": "2026-12-09T13:53:47.352377+00:00",
+      "exit": 0,
+      "end": "2026-12-09T13:55:08.759300+00:00"
+    }
+  ],
+  "configurationHead": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "services": [
+    "oidc-issuer",
+    "clinical-core",
+    "scheduling-core",
+    "operations-core",
+    "privacy-core",
+    "web",
+    "tls-edge"
+  ],
+  "origin": "https://web-synthetic.test:20443",
+  "previousFixtureLimit": "The installed clinical image refused the path-form synthetic issuer. Recreated the audit-only project using its documented reserved issuer hostname.",
+  "issuer": "https://oidc-synthetic.test",
+  "observedServices": [
+    {
+      "Service": "clinical-core",
+      "State": "running",
+      "Health": "healthy",
+      "ExitCode": 0,
+      "Image": "medicuria-synthetic/clinical-core",
+      "ID": "b2ec7f8bbfa9"
+    },
+    {
+      "Service": "db-init",
+      "State": "exited",
+      "Health": "",
+      "ExitCode": 0,
+      "Image": "postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42",
+      "ID": "c451068f6d14"
+    },
+    {
+      "Service": "oidc-issuer",
+      "State": "running",
+      "Health": "healthy",
+      "ExitCode": 0,
+      "Image": "medicuria-synthetic/oidc-issuer",
+      "ID": "627b061aa8c9"
+    },
+    {
+      "Service": "operations-core",
+      "State": "running",
+      "Health": "healthy",
+      "ExitCode": 0,
+      "Image": "medicuria-synthetic/operations-core",
+      "ID": "80ccd37c92d4"
+    },
+    {
+      "Service": "postgres",
+      "State": "running",
+      "Health": "healthy",
+      "ExitCode": 0,
+      "Image": "postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42",
+      "ID": "1956d4ce97d7"
+    },
+    {
+      "Service": "privacy-core",
+      "State": "running",
+      "Health": "healthy",
+      "ExitCode": 0,
+      "Image": "medicuria-synthetic/privacy-core",
+      "ID": "edf5294030b5"
+    },
+    {
+      "Service": "scheduling-core",
+      "State": "running",
+      "Health": "healthy",
+      "ExitCode": 0,
+      "Image": "medicuria-synthetic/scheduling-core",
+      "ID": "67cef59dc7f3"
+    },
+    {
+      "Service": "secrets-init",
+      "State": "exited",
+      "Health": "",
+      "ExitCode": 0,
+      "Image": "medicuria-synthetic/clinical-core",
+      "ID": "5c7173947c48"
+    },
+    {
+      "Service": "tls-edge",
+      "State": "running",
+      "Health": "healthy",
+      "ExitCode": 0,
+      "Image": "medicuria-synthetic/web",
+      "ID": "494d1d658fde"
+    },
+    {
+      "Service": "web",
+      "State": "running",
+      "Health": "healthy",
+      "ExitCode": 0,
+      "Image": "medicuria-synthetic/web",
+      "ID": "fefdba46a7fb"
+    }
+  ],
+  "observedAt": "2026-12-09T13:53:42.948302+00:00",
+  "cleanup": "2026-12-09T13:55:08.765834+00:00"
+}

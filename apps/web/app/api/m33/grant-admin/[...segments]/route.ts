@@ -5,7 +5,7 @@ import {OPS_COOKIE,opsConfig,opsCheckCsrf,opsCheckOrigin} from "../../../../../l
 import {handleGrantAdmin,resolveAdminIdentity} from "../../../../../lib/m33/grant-admin-http.mjs";
 import {createGrantAdminService} from "../../../../../lib/m33/grant-admin-service.mjs";
 import {syntheticInProcessEnabled} from "../../../../../lib/synthetic-preview/oidc.mjs";
-import {syntheticGrantAdminService} from "../../../../../lib/synthetic-preview/m33.mjs";
+import {syntheticGrantAdminService} from "../../../../../lib/synthetic-preview/identity-and-access.mjs";
 
 /**
  * M33 grant administration API. Server-side only: verified staff session -> admin id and

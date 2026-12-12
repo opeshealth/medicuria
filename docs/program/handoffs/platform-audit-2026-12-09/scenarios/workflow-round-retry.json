@@ -1,0 +1,304 @@
+{
+  "started": "2026-12-09T16:11:37.199384+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "referrals-core",
+      "modulesInScope": [
+        "M16"
+      ],
+      "selector": "ReferralLifecycleExtensionsIntegrationTest#rejectionReturnsOwnershipAndTheReferringTeamMustActOnIt,ReferralPgIntegrationTest#referralNeedsRealScopeEvidenceAndCannotBeReassigned",
+      "started": "2026-12-09T16:12:42.290724+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.referrals.ReferralLifecycleExtensionsIntegrationTest",
+          "test": "rejectionReturnsOwnershipAndTheReferringTeamMustActOnIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.referrals.ReferralPgIntegrationTest",
+          "test": "referralNeedsRealScopeEvidenceAndCannotBeReassigned",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:13:51.313018+00:00"
+    },
+    {
+      "service": "nutrition-core",
+      "modulesInScope": [
+        "M26"
+      ],
+      "selector": "NutritionPgIntegrationTest#fullLifecyclePrescribedCheckedPreparedDeliveredAcknowledged+fastingStartedAfterDispatchApprovalBlocksTrayLoad+mistakenPatientIdentityIsRejectedAndEscalated+kitchenStaffCannotCreateOrChangeClinicalPrescriptions",
+      "started": "2026-12-09T16:13:51.316058+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "mistakenPatientIdentityIsRejectedAndEscalated",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "kitchenStaffCannotCreateOrChangeClinicalPrescriptions",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "fullLifecyclePrescribedCheckedPreparedDeliveredAcknowledged",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "fastingStartedAfterDispatchApprovalBlocksTrayLoad",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:14:40.496520+00:00"
+    },
+    {
+      "service": "analytics-core",
+      "modulesInScope": [
+        "M28"
+      ],
+      "selector": "AnalyticsPgIntegrationTest#computationPublishesExactSuppressedAndUnknownStatesNeverFabricatedZeros+readsAreGatedPerDomainAndDashboardShowsFreshness+financialMetricsAreCurrencyAwareAndExact",
+      "started": "2026-12-09T16:14:40.497033+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.analytics.AnalyticsPgIntegrationTest",
+          "test": "computationPublishesExactSuppressedAndUnknownStatesNeverFabricatedZeros",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analytics.AnalyticsPgIntegrationTest",
+          "test": "financialMetricsAreCurrencyAwareAndExact",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analytics.AnalyticsPgIntegrationTest",
+          "test": "readsAreGatedPerDomainAndDashboardShowsFreshness",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:15:30.685347+00:00"
+    },
+    {
+      "service": "clinical-content-core",
+      "modulesInScope": [
+        "M30"
+      ],
+      "selector": "ContentPgIntegrationTest#activationNeedsBothApprovalsIndependentActivatorAndIsAtomicAndExclusive+expiredOrRevokedApprovalBlocksActivationAndSuspendsLiveContent+rollbackRepinsPreviousVersionAndFailsSafeWhenItIsNoLongerEligible",
+      "started": "2026-12-09T16:15:30.686961+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.content.ContentPgIntegrationTest",
+          "test": "expiredOrRevokedApprovalBlocksActivationAndSuspendsLiveContent",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.content.ContentPgIntegrationTest",
+          "test": "activationNeedsBothApprovalsIndependentActivatorAndIsAtomicAndExclusive",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.content.ContentPgIntegrationTest",
+          "test": "rollbackRepinsPreviousVersionAndFailsSafeWhenItIsNoLongerEligible",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:16:17.249396+00:00"
+    },
+    {
+      "service": "privacy-core",
+      "modulesInScope": [
+        "M32"
+      ],
+      "selector": "PrivacyPgIntegrationTest#disclosureNeedsCurrentConsentAndSeparateReviewer+revocationMovesAuthorizedDisclosuresToReview+privacyCaseRequiresIndependentClosureAndIsImmutable",
+      "started": "2026-12-09T16:16:17.251561+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.privacy.PrivacyPgIntegrationTest",
+          "test": "privacyCaseRequiresIndependentClosureAndIsImmutable",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacy.PrivacyPgIntegrationTest",
+          "test": "revocationMovesAuthorizedDisclosuresToReview",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacy.PrivacyPgIntegrationTest",
+          "test": "disclosureNeedsCurrentConsentAndSeparateReviewer",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:16:58.187276+00:00"
+    },
+    {
+      "service": "staff-signin",
+      "modulesInScope": [
+        "M33"
+      ],
+      "selector": "SignInHttpPgTest#pinAndPasswordBothSignIn+passwordOnlyAccountCannotUseAPin",
+      "started": "2026-12-09T16:16:58.191433+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "pinAndPasswordBothSignIn",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "passwordOnlyAccountCannotUseAPin",
+          "outcome": "pass"
+        }
+      ],
+      "buildGoals": [
+        "org.apache.maven.plugins:maven-resources-plugin:3.3.1:resources",
+        "org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile",
+        "org.apache.maven.plugins:maven-resources-plugin:3.3.1:testResources",
+        "org.apache.maven.plugins:maven-compiler-plugin:3.13.0:testCompile",
+        "org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test"
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:17:24.152283+00:00"
+    },
+    {
+      "service": "audit-core",
+      "modulesInScope": [
+        "M34"
+      ],
+      "selector": "AuditPgIntegrationTest#independentExportReviewOnlyProducesNonclinicalIntegrityManifest+legalHoldBlocksRetentionReviewAndNoDisposalOccurs",
+      "started": "2026-12-09T16:17:24.152283+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.auditcore.AuditPgIntegrationTest",
+          "test": "independentExportReviewOnlyProducesNonclinicalIntegrityManifest",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditcore.AuditPgIntegrationTest",
+          "test": "legalHoldBlocksRetentionReviewAndNoDisposalOccurs",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:18:04.544993+00:00"
+    },
+    {
+      "service": "integration-management-core",
+      "modulesInScope": [
+        "M35"
+      ],
+      "selector": "IntegrationPgTest#contractAdapterDeliversOnlyWithAckAndIsIdempotent+mappingsRequireTwoIndependentReviews+adapterWithoutAckThrowingOrPermanentFailureNeverCountsAsDelivered",
+      "started": "2026-12-09T16:18:04.547133+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.integrationmanagement.IntegrationPgTest",
+          "test": "adapterWithoutAckThrowingOrPermanentFailureNeverCountsAsDelivered",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.integrationmanagement.IntegrationPgTest",
+          "test": "mappingsRequireTwoIndependentReviews",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.integrationmanagement.IntegrationPgTest",
+          "test": "contractAdapterDeliversOnlyWithAckAndIsIdempotent",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:18:49.807100+00:00"
+    },
+    {
+      "service": "offline-sync-core",
+      "modulesInScope": [
+        "M38"
+      ],
+      "selector": "OfflinePgIntegrationTest#appliesAtCurrentBaseAndReplaysAreDuplicatesNotReapplied+aDomainRefusalIsRejectedAndCompensatesTheReservedHeadVersion+acceptLocalNeedsTheReviewerToHaveSeenTheCurrentHead",
+      "started": "2026-12-09T16:18:49.809243+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.offline.OfflinePgIntegrationTest",
+          "test": "aDomainRefusalIsRejectedAndCompensatesTheReservedHeadVersion",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.offline.OfflinePgIntegrationTest",
+          "test": "acceptLocalNeedsTheReviewerToHaveSeenTheCurrentHead",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.offline.OfflinePgIntegrationTest",
+          "test": "appliesAtCurrentBaseAndReplaysAreDuplicatesNotReapplied",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:19:34.686690+00:00"
+    },
+    {
+      "service": "cell-lifecycle-core",
+      "modulesInScope": [
+        "M39"
+      ],
+      "selector": "FleetPgIntegrationTest#qualificationNeedsAllEightPassingChecksAndAnIndependentCompleter+provisioningIsMakerCheckerIdempotentAndDeduplicated+migrationRunsEveryStepWithEvidenceAndSwitchesTheRouteWithANewEpoch",
+      "started": "2026-12-09T16:19:34.689687+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.fleet.FleetPgIntegrationTest",
+          "test": "qualificationNeedsAllEightPassingChecksAndAnIndependentCompleter",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.fleet.FleetPgIntegrationTest",
+          "test": "migrationRunsEveryStepWithEvidenceAndSwitchesTheRouteWithANewEpoch",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.fleet.FleetPgIntegrationTest",
+          "test": "provisioningIsMakerCheckerIdempotentAndDeduplicated",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:20:24.172060+00:00"
+    },
+    {
+      "service": "reliability-core",
+      "modulesInScope": [
+        "M40"
+      ],
+      "selector": "ReliabilityPgIntegrationTest#incidentLifecycleWithSlaEscalationAndIndependentVerification+everyRecoveryStepNeedsPositiveEvidenceAndNoStepCanBeSkipped+aFailedValidationBlocksReopeningAndNothingIsMeasuredForAbortedRecoveries",
+      "started": "2026-12-09T16:20:24.175063+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.reliability.ReliabilityPgIntegrationTest",
+          "test": "incidentLifecycleWithSlaEscalationAndIndependentVerification",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.ReliabilityPgIntegrationTest",
+          "test": "everyRecoveryStepNeedsPositiveEvidenceAndNoStepCanBeSkipped",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.ReliabilityPgIntegrationTest",
+          "test": "aFailedValidationBlocksReopeningAndNothingIsMeasuredForAbortedRecoveries",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:21:11.233116+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T16:21:12.767806+00:00"
+}

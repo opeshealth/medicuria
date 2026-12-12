@@ -2,8 +2,8 @@
 """Requirements -> code -> test TRACEABILITY matrix (IEC 62304 5.1.1/5.7.4 software-item style) for the 20 original-Claude modules.
 
 Inputs (repo only, no network, deterministic):
-  registers/acceptance/modules/Mxx.json   per-requirement status + declared evidence   (status copied verbatim)
-  registers/mega600/Mxx.json              per-checkpoint status + declared evidence
+  registers/acceptance/modules/<fileStem>.json   per-requirement status + declared evidence   (status copied verbatim)
+  registers/mega600/<fileStem>.json              per-checkpoint status + declared evidence
   registers/canonical-modules.json, registers/canonical-screens.json
   registers/certification/module-source-map.json   curated candidate mapping module -> source/test/contract/migration/workflow paths
   contracts/openapi/*                     operations are enumerated and linked to tests that name the contract file
@@ -134,7 +134,10 @@ def build():
     rows, modules_out = [], []
     contracts_seen = {}
     for mid in MODULES:
-        ap = f"registers/acceptance/modules/{mid}.json"
+        if mid not in canon_mod:
+            errors.append(f"{mid}: not in canonical-modules.json"); continue
+        stem = canon_mod[mid]["fileStem"]
+        ap = f"registers/acceptance/modules/{stem}.json"
         if not (ROOT / ap).exists():
             errors.append(f"{mid}: acceptance register missing"); continue
         acc = load(ap)
@@ -150,8 +153,6 @@ def build():
         want_screens = sorted(canon_scr.get(mid, []))
         if sorted(acc.get("canonicalScreenIds", [])) != want_screens:
             errors.append(f"{mid}: acceptance canonicalScreenIds disagree with registers/canonical-screens.json")
-        if mid not in canon_mod:
-            errors.append(f"{mid}: not in canonical-modules.json")
         wf_ci = {w: ci.get(w) for w in paths["workflows"]}
         ci_known = {w: v for w, v in wf_ci.items() if v}
         mod_rows = []
@@ -200,9 +201,9 @@ def build():
                                     "no_candidate_test" if not tst and gate in (None, "functional", "web", "api", "database") else "candidate_links_present"))
             mod_rows.append(row)
         # mega600 checkpoints (if register exists)
-        mp = ROOT / f"registers/mega600/{mid}.json"
+        mp = ROOT / f"registers/mega600/{stem}.json"
         if mp.exists():
-            for c in load(f"registers/mega600/{mid}.json")["checkpoints"]:
+            for c in load(f"registers/mega600/{stem}.json")["checkpoints"]:
                 st = MEGA_MAP.get(c["status"])
                 if st is None:
                     errors.append(f"{c['id']}: unknown mega600 status {c['status']!r}"); st = "unverified"
@@ -213,7 +214,7 @@ def build():
                     if e not in fset and not (ROOT / e).exists():
                         errors.append(f"{c['id']}: evidence path does not exist: {e}")
                 mod_rows.append(dict(id=c["id"], module=mid, kind="mega600_checkpoint", type="checkpoint", gate=None, screenId=None,
-                                     description=c["title"], register_source=f"registers/mega600/{mid}.json", register_status=c["status"],
+                                     description=c["title"], register_source=f"registers/mega600/{stem}.json", register_status=c["status"],
                                      status=st, declared_evidence=ev, source_paths=[e for e in ev if not TESTY.search(e) and not e.startswith("docs/")],
                                      test_paths=[e for e in ev if TESTY.search(e)], contract_paths=[e for e in ev if e.startswith("contracts/")],
                                      migration_paths=[e for e in ev if "/db/" in e], workflow_paths=[e for e in ev if e.startswith(".github/workflows/")],

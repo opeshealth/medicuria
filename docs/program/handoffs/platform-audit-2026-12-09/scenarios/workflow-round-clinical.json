@@ -1,0 +1,83 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "sourceDigest": "43fc6f6e42901c70532ec5f1c13954b4ceca2d9e2b9e2f793a1c56969e78e8f0",
+  "origin": "https://web-synthetic.test:20443",
+  "started": "2026-12-09T15:29:13.714Z",
+  "results": [
+    {
+      "key": "M04 doctor opens existing visit and records arrival",
+      "started": "2026-12-09T15:29:20.002Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 404,
+          "service": "clinical"
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "steps": [],
+      "phase": "open offered worklist row",
+      "linkedTask": false,
+      "result": "INCOMPLETE",
+      "reason": "workflow assertion unmet",
+      "finished": "2026-12-09T15:29:51.518Z"
+    },
+    {
+      "key": "M04 doctor completes arrival through signed-in service",
+      "started": "2026-12-09T15:29:51.539Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        },
+        {
+          "method": "GET",
+          "status": 404,
+          "service": "clinical"
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M04-S02",
+      "atTask": true,
+      "steps": [],
+      "result": "INCOMPLETE",
+      "reason": "workflow assertion unmet",
+      "finished": "2026-12-09T15:30:19.888Z"
+    },
+    {
+      "key": "M05 doctor saves and reopens a draft",
+      "started": "2026-12-09T15:30:19.904Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M06 doctor records and reads a synthetic measurement",
+      "started": "2026-12-09T15:30:19.906Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M04 ward manager reads current worklist outcome",
+      "started": "2026-12-09T15:30:19.907Z",
+      "http": [],
+      "card": "ward-manager",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "worklistState": "forbidden",
+      "rows": 0,
+      "explicitAlert": true,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:30:35.500Z"
+    }
+  ],
+  "existingScopedDirective": true,
+  "finished": "2026-12-09T15:30:41.868Z"
+}

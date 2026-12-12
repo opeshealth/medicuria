@@ -5,8 +5,8 @@ Run from a clone of the canonical repository. It NEVER claims actual clinical ap
 executes no migration, and intentionally cannot infer working API/DB connections.
 
 Commands:
- python3 "wiring guide/tools/medicuria_wiring_gate.py" scaffold --module M01 --out "wiring guide/manifests/M01.json"
- python3 "wiring guide/tools/medicuria_wiring_gate.py" check --module M01 --manifest "wiring guide/manifests/M01.json"
+ python3 "wiring guide/tools/medicuria_wiring_gate.py" scaffold --module M01 --out "wiring guide/manifests/patient-registration.json"
+ python3 "wiring guide/tools/medicuria_wiring_gate.py" check --module M01 --manifest "wiring guide/manifests/patient-registration.json"
  python3 "wiring guide/tools/medicuria_wiring_gate.py" e2e-summary --file e2e-synthetic-results/summary.json --required M01
 """
 import argparse
@@ -75,10 +75,12 @@ def scaffold(args):
             "readAfterWriteTested": False, "responsiveTested": False,
             "printOrNativeAssessment": "NOT_ASSESSED"
         })
+    modules = load(root / "registers/canonical-modules.json")["module_register"]
+    stem = next(m.get("fileStem", m["id"]) for m in modules if m["id"] == args.module)
     data = {
         "schemaVersion": "2.0", "moduleId": args.module, "owner": owner,
         "baselineSha": "", "prHeadSha": "", "dependencyContracts": [],
-        "moduleRequirementCrosswalk": "registers/acceptance/modules/" + args.module + ".json",
+        "moduleRequirementCrosswalk": "registers/acceptance/modules/" + stem + ".json",
         "screens": rows, "integrationE2eSummary": "", "requiredChecksUrl": "",
         "sourceComparedWithMain": False, "migrationUniquenessProven": False,
         "sharedFileLeasesChecked": False, "status": "NOT_VERIFIED",

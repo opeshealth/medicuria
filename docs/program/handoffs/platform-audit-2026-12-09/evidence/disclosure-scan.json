@@ -1,0 +1,265 @@
+{
+  "started": "2026-12-09T11:49:52.183105+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "maximumFileBytes": 2097152,
+  "sourceSignatureClasses": [
+    "encoded-private-key-block",
+    "github-token-shaped",
+    "cloud-access-id-shaped",
+    "api-key-shaped"
+  ],
+  "gitHistoryScope": "all reachable objects from the pinned main commit, one representative path per object",
+  "workingExclusions": [
+    ".git",
+    "node_modules",
+    "target",
+    ".next",
+    "build",
+    ".gradle",
+    "__pycache__",
+    ".pytest_cache",
+    "audit output"
+  ],
+  "counts": {
+    "mainHistory": {
+      "reachableBlobs": 19716,
+      "overSize": 9,
+      "textLikeScanned": 19360
+    },
+    "workingFolder": {
+      "textLikeScanned": 7318,
+      "overSize": 7,
+      "zipDirectoriesRead": 4
+    }
+  },
+  "matches": {
+    "mainHistory": {},
+    "workingFolder": {}
+  },
+  "archiveInventory": [
+    {
+      "path": "demo data/MEDICURIA_Demo_Dataset_v2.zip",
+      "members": 7,
+      "encryptedMembers": 0
+    },
+    {
+      "path": "demo data/MEDICURIA_Demo_Dataset_v3.zip",
+      "members": 10,
+      "encryptedMembers": 0
+    },
+    {
+      "path": "demo data/MEDICURIA_Demo_Dataset_v4_500.zip",
+      "members": 119,
+      "encryptedMembers": 0
+    },
+    {
+      "path": "docs/specifications/medicuria-2026-12-05/archive/MEDICURIA_FABLE_COMPLETE_HANDOFF.zip",
+      "members": 53,
+      "encryptedMembers": 0
+    }
+  ],
+  "logSampling": {
+    "tailLimitPerContainer": 300,
+    "results": [
+      {
+        "service": "medicuria-synthetic-hr-payroll-core-1",
+        "exit": 0,
+        "lines": 23,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-tls-edge-1",
+        "exit": 0,
+        "lines": 4,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-web-1",
+        "exit": 0,
+        "lines": 5,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-staff-signin-1",
+        "exit": 0,
+        "lines": 1,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-oidc-issuer-1",
+        "exit": 0,
+        "lines": 1,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-clinical-core-1",
+        "exit": 0,
+        "lines": 129,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-portal-core-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-operations-core-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-m13-feed-relay-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-pharmacy-core-1",
+        "exit": 0,
+        "lines": 134,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-analytics-core-1",
+        "exit": 0,
+        "lines": 136,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-nutrition-core-1",
+        "exit": 0,
+        "lines": 21,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-specialty-core-1",
+        "exit": 0,
+        "lines": 23,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-referrals-core-1",
+        "exit": 0,
+        "lines": 23,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-insurance-core-1",
+        "exit": 0,
+        "lines": 23,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-clinical-peer-tokens-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-m37-roster-token-1",
+        "exit": 0,
+        "lines": 247,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-m07-nutrition-delivery-1",
+        "exit": 0,
+        "lines": 3,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-scheduling-core-1",
+        "exit": 0,
+        "lines": 24,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-programmes-core-1",
+        "exit": 0,
+        "lines": 28,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-reliability-core-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-audit-core-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-analytics-feed-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-offline-sync-core-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-cell-lifecycle-core-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-integration-management-core-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-audit-relay-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-privacy-core-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-clinical-content-core-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-postgres-1",
+        "exit": 0,
+        "lines": 48,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-pg-b-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-pg-a-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      },
+      {
+        "service": "medicuria-synthetic-pg-witness-1",
+        "exit": 0,
+        "lines": 300,
+        "matchingLineCounts": {}
+      }
+    ]
+  },
+  "finished": "2026-12-09T11:56:20.098620+00:00"
+}

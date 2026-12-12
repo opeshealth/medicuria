@@ -1,0 +1,27 @@
+{
+  "started": "2026-12-09T12:36:19.342076+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "specialty-core",
+      "modulesInScope": [
+        "M17"
+      ],
+      "selector": "TypedRecordPgIntegrationTest",
+      "started": "2026-12-09T12:36:43.690572+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.specialty.install.TypedRecordPgIntegrationTest",
+          "test": "migrationsAndTypedRecordRoundTrip",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T12:37:45.022298+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:37:49.291523+00:00"
+}

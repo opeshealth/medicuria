@@ -3,7 +3,7 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {Save} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
-import v24 from "./v24.module.css";
+import v24 from "./notification-actions.module.css";
 import {Field,FormSection} from "../dashboards/kit";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import type {NotificationApi} from "./NotificationWorkbench";

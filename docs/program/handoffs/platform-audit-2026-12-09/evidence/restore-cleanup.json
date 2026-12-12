@@ -1,0 +1,9 @@
+{
+  "shippedScript": "deploy/synthetic/restore-drill.sh",
+  "removedDrillContainerAt": "2026-12-09T11:51:05Z",
+  "volumeCreatedAt": "2026-12-09T11:47:00Z",
+  "attachedContainersAtCleanup": false,
+  "distinctManifestDrillDatabaseNamesMatchedInVolumeWal": 21,
+  "origin": "one anonymous volume matched the creation interval, with all 21 run-specific drill database names and 24 database directories",
+  "result": "removed identified audit scratch volume"
+}

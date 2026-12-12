@@ -1,0 +1,92 @@
+{
+  "sourceCommit": "c30e2303787093fae333226dcc6da02bb526785b",
+  "lane": "hr",
+  "startedUTC": "2026-12-09T21:52:17.113024+00:00",
+  "expectedCases": {
+    "HrPgIntegrationTest": [
+      "lifecycleIsDatedMakerCheckerAndEndsContractsOnTermination",
+      "makerCheckerRunApprovalLocksPeriodAndSeparatesDuties",
+      "paymentAccountChangeNeedsAnIndependentApprovalKeepsHistoryAndNeverRedirectsARunMidChange",
+      "attendanceImportIsIdempotentCorrectionsKeepHistoryAndApprovalIsFinal",
+      "leaveAccrualHolidaysBalancesAndIndependentDecisions",
+      "rosterEnforcesConflictsRestCoverageOvertimeAndIndependentPublication",
+      "shiftAuthorityWithholdsAShiftWhoseRosterWasReviewedByTheStaffMemberThemself",
+      "minimumRestIsATwoPersonSettingWithNoClinicalDefault",
+      "selfProfileReachesOnlyTheSignedInPersonAndCredentialsNeedASecondPerson"
+    ]
+  },
+  "invocation": [
+    "mvn",
+    "-o",
+    "-B",
+    "-ntp",
+    "-Dmaven.repo.local=/cache",
+    "-DargLine=-Xmx220m",
+    "-Dtest=HrPgIntegrationTest#lifecycleIsDatedMakerCheckerAndEndsContractsOnTermination+makerCheckerRunApprovalLocksPeriodAndSeparatesDuties+paymentAccountChangeNeedsAnIndependentApprovalKeepsHistoryAndNeverRedirectsARunMidChange+attendanceImportIsIdempotentCorrectionsKeepHistoryAndApprovalIsFinal+leaveAccrualHolidaysBalancesAndIndependentDecisions+rosterEnforcesConflictsRestCoverageOvertimeAndIndependentPublication+shiftAuthorityWithholdsAShiftWhoseRosterWasReviewedByTheStaffMemberThemself+minimumRestIsATwoPersonSettingWithNoClinicalDefault+selfProfileReachesOnlyTheSignedInPersonAndCredentialsNeedASecondPerson",
+    "test"
+  ],
+  "runnerImage": "maven:3.9-eclipse-temurin-25",
+  "databaseImage": "postgres:18.6",
+  "databaseNetwork": "private container namespace with no published ports",
+  "cases": [
+    {
+      "class": "HrPgIntegrationTest",
+      "test": "selfProfileReachesOnlyTheSignedInPersonAndCredentialsNeedASecondPerson",
+      "outcome": "pass",
+      "seconds": "10.654"
+    },
+    {
+      "class": "HrPgIntegrationTest",
+      "test": "attendanceImportIsIdempotentCorrectionsKeepHistoryAndApprovalIsFinal",
+      "outcome": "pass",
+      "seconds": "1.661"
+    },
+    {
+      "class": "HrPgIntegrationTest",
+      "test": "shiftAuthorityWithholdsAShiftWhoseRosterWasReviewedByTheStaffMemberThemself",
+      "outcome": "pass",
+      "seconds": "1.501"
+    },
+    {
+      "class": "HrPgIntegrationTest",
+      "test": "makerCheckerRunApprovalLocksPeriodAndSeparatesDuties",
+      "outcome": "pass",
+      "seconds": "2.059"
+    },
+    {
+      "class": "HrPgIntegrationTest",
+      "test": "lifecycleIsDatedMakerCheckerAndEndsContractsOnTermination",
+      "outcome": "pass",
+      "seconds": "2.18"
+    },
+    {
+      "class": "HrPgIntegrationTest",
+      "test": "rosterEnforcesConflictsRestCoverageOvertimeAndIndependentPublication",
+      "outcome": "pass",
+      "seconds": "3.284"
+    },
+    {
+      "class": "HrPgIntegrationTest",
+      "test": "leaveAccrualHolidaysBalancesAndIndependentDecisions",
+      "outcome": "pass",
+      "seconds": "1.169"
+    },
+    {
+      "class": "HrPgIntegrationTest",
+      "test": "paymentAccountChangeNeedsAnIndependentApprovalKeepsHistoryAndNeverRedirectsARunMidChange",
+      "outcome": "pass",
+      "seconds": "3.653"
+    },
+    {
+      "class": "HrPgIntegrationTest",
+      "test": "minimumRestIsATwoPersonSettingWithNoClinicalDefault",
+      "outcome": "pass",
+      "seconds": "1.49"
+    }
+  ],
+  "databaseVersion": "18.6 (Debian 18.6-1.pgdg13+2)",
+  "mavenExit": 0,
+  "allSelectedExecuted": true,
+  "privateDatabaseRemoved": true,
+  "finishedUTC": "2026-12-09T21:54:08.587205+00:00"
+}

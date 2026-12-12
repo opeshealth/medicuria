@@ -16,7 +16,7 @@ import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
 import {DetailPanel} from "../ui/DetailPanel";
 import styles from "../../app/workforce/referrals/referrals.module.css";
-import v24 from "./v24.module.css";
+import v24 from "./notification-actions.module.css";
 import {CheckField,FacilityDateTimeInput,Field as KitField,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
 export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
 type Locale="en"|"fr";

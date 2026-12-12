@@ -1,0 +1,95 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "source": "tests/e2e_synthetic_browser.cjs",
+  "sourceSHA256": "43fc6f6e42901c70532ec5f1c13954b4ceca2d9e2b9e2f793a1c56969e78e8f0",
+  "origin": "https://web-synthetic.test:20443",
+  "started": "2026-12-09T13:44:19.998410+00:00",
+  "results": [
+    {
+      "lang": "en",
+      "id": "M04-denied",
+      "status": "ASSERTION_UNMET",
+      "reason": "control or response timed out",
+      "time": "2026-12-09T13:45:10.680Z"
+    },
+    {
+      "lang": "en",
+      "id": "M03",
+      "status": "ASSERTION_UNMET",
+      "reason": "control or response timed out",
+      "time": "2026-12-09T13:45:28.862Z"
+    },
+    {
+      "lang": "en",
+      "id": "M04",
+      "status": "ASSERTION_UNMET",
+      "reason": "control or response timed out",
+      "time": "2026-12-09T13:45:49.011Z"
+    },
+    {
+      "lang": "en",
+      "id": "M05",
+      "status": "BLOCKED",
+      "reason": "dependent record unavailable",
+      "time": "2026-12-09T13:45:49.907Z"
+    },
+    {
+      "lang": "en",
+      "id": "M06",
+      "status": "BLOCKED",
+      "reason": "dependent record unavailable",
+      "time": "2026-12-09T13:45:50.745Z"
+    },
+    {
+      "lang": "en",
+      "id": "M21",
+      "status": "PASS",
+      "reason": "",
+      "time": "2026-12-09T13:46:12.543Z"
+    },
+    {
+      "lang": "fr",
+      "id": "M04-denied",
+      "status": "ASSERTION_UNMET",
+      "reason": "control or response timed out",
+      "time": "2026-12-09T13:46:38.553Z"
+    },
+    {
+      "lang": "fr",
+      "id": "M03",
+      "status": "ASSERTION_UNMET",
+      "reason": "control or response timed out",
+      "time": "2026-12-09T13:47:07.162Z"
+    },
+    {
+      "lang": "fr",
+      "id": "M04",
+      "status": "ASSERTION_UNMET",
+      "reason": "control or response timed out",
+      "time": "2026-12-09T13:47:31.482Z"
+    },
+    {
+      "lang": "fr",
+      "id": "M05",
+      "status": "BLOCKED",
+      "reason": "dependent record unavailable",
+      "time": "2026-12-09T13:47:31.839Z"
+    },
+    {
+      "lang": "fr",
+      "id": "M06",
+      "status": "BLOCKED",
+      "reason": "dependent record unavailable",
+      "time": "2026-12-09T13:47:32.085Z"
+    },
+    {
+      "lang": "fr",
+      "id": "M21",
+      "status": "PASS",
+      "reason": "",
+      "time": "2026-12-09T13:47:44.395Z"
+    }
+  ],
+  "exit": 0,
+  "finished": "2026-12-09T13:47:44.802792+00:00"
+}

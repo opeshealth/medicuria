@@ -1,0 +1,696 @@
+ok 1 - BFF allow-list maps only the documented attribute, code and search routes
+ok 2 - attribute body uses only active governed codes and invents nothing
+ok 3 - search body needs a full name and an ISO birth date
+ok 4 - screens mount the panels on existing routes, bilingual, labelled, and honest about refusals
+ok 5 - M01 registration/identity printables are exactly the seven catalogued templates
+ok 6 - every M01 printable is sample-only, server-authorised and carries no live data
+ok 7 - no M01 printable declares a QR or issuance field: none is invented
+ok 8 - exactly three fail-closed operations, each authenticated and gated
+ok 9 - no operation can succeed: only 401/403/501 are declared
+ok 10 - request bodies are closed and never carry tenant, facility, actor or role scope
+ok 11 - no handler implements these routes
+ok 12 - reversal, provisional and proof routes reach only their documented upstream path and method
+ok 13 - a reversal sends the digest of the effect that was read, for the proposal and for the approval
+ok 14 - the signed proof is never shown or stored in the browser
+ok 15 - every new English text has a French one
+ok 16 - M01 registry BFF allows exactly the documented routes
+ok 17 - M01 registry BFF bounds queries and refuses anything else
+ok 18 - M04 bed BFF allows exactly the documented routes and no query
+ok 19 - both proxies are authenticated, CSRF protected, origin pinned and bounded
+ok 20 - canonical screens are routed to the live workstations, bilingual and accessible
+ok 21 - browser clients cannot reach other routes or fabricate records
+ok 22 - M04 ADT BFF routes: bounded day windows, canonical ids, outcome/consent only, no query
+ok 23 - M01-S01 query classification: name, reference, phone, too short
+ok 24 - birth date, age, sex and request body
+ok 25 - search screen: no developer wording, icons on every button, bilingual, no scope from browser
+ok 26 - M01-S01 filter policy matrix: prefix and status, fail closed on anything else
+ok 27 - M01-S03 correction hand-off only for non-merged patients; duplicate flag is connected read-only and fail-honest
+ok 28 - panel uses only registry BFF routes that the allow-list permits; no duplicate-candidate route assumed
+ok 29 - page wiring keeps ClinicalReadWorkspace guarantees and adds the panel on the same canonical routes
+ok 30 - detail actions follow the transitions the scheduling service accepts
+ok 31 - closing and moving actions ask first; only cancel and no-show carry a reason
+ok 32 - the confirmation names the patient, the time and the action in both languages
+ok 33 - history words and reminders come from the service's audit actions
+ok 34 - duration is whole minutes and reads plainly
+ok 35 - open slots group by local day in order, and the booking step follows the filled fields
+ok 36 - the workbench uses the detail rules, the shared banner and asks before closing actions
+ok 37 - appointment filters use only the states the scheduling service has
+ok 38 - upcoming is requested or confirmed with a known start not yet past; missed is the service's no-show
+ok 39 - counts cover every tab and unknown URL values fall back to all
+ok 40 - appointment rows and new-record forms open in the DetailPanel, the filter lives in the URL
+ok 41 - M02 BFF allowlist covers availability, links, paging, facility zone and recurrence only
+ok 42 - M02 BFF query allowlist rejects unknown, repeated and malformed parameters
+ok 43 - M02 workbench is wired to the new endpoints, paging and bilingual labels without mock data
+ok 44 - M02 round-2 BFF: expire, slot block/unblock and history are allow-listed, nothing wider
+ok 45 - M02 round-2 workbench exposes waitlist fields, expire, block/unblock with coded reason and history, EN/FR
+ok 46 - M02 Issue 338: workbench offers the IMAGING resource kind and an optional coded cancel/no-show reason, EN/FR
+ok 47 - M02 versioned API-first contract and operation uniqueness
+ok 48 - M02 status transitions describe HTTP200 rather than HTTP201
+ok 49 - M02 all canonical screens route to distinct bilingual workstations
+ok 50 - M02 browser BFF is authenticated, CSRF protected, and origin pinned
+ok 51 - M02 client consumes live APIs and cannot synthesize operational records
+ok 52 - every command action mirrors the Java capability map and carries no clinical value
+ok 53 - parseTriageCommand refuses scope, time, other-screen actions and malformed members
+ok 54 - commands fail closed without a trusted cell and enforce origin, type, session and the per-action capability before any upstream write
+ok 55 - a valid command is forwarded with the allowlisted body and staff bearer; the answer is revalidated; conflicts map to explicit codes
+ok 56 - M03-S01 routine call: first look, payment check and call are strict, and the refusal reason reaches the nurse
+ok 57 - annotations: explicit case ids only, strict response validation, overdue route selected by a flag
+ok 58 - active acuity labels come from the governed policy only; nothing is defaulted
+ok 59 - routes are method-limited and the screens are wired on the existing canonical routes with EN/FR, live regions and labelled controls
+ok 60 - M03-S01 queue: auto-loads and refreshes, keeps server order, hides revision and UUIDs, gates actions, cards on phones
+ok 61 - disconnected synthetic display has no governed policy; clinical writes still require the real cell
+ok 62 - strict opaque mode and a failed facility match reach no triage command
+ok 63 - signed cases are listed from views without a time window, and both steps are mounted
+ok 64 - the BFF and the service both accept the two views
+ok 65 - assignment passes on only the recorded priority and is never blocked on it
+ok 66 - a failed load never reads as an empty queue
+ok 67 - queue rows carry the priority code and consultation point the service sent, or null
+ok 68 - acuity labels are parsed in the policy's rank order; no policy is an empty list; a bad body is null
+ok 69 - a read that did not succeed is never drawn as an empty board
+ok 70 - counts per priority follow the hospital's policy, include zeros, and keep unranked patients visible
+ok 71 - longest wait counts only patients not yet called, and says nothing when nobody is waiting
+ok 72 - next patients keep the server's order, are capped, and show priority name and consultation point
+ok 73 - a truncated queue makes the counts lower bounds
+ok 74 - row colour is the queue's existing rule
+ok 75 - EN and FR text exist for every board key
+ok 76 - the panel is read only, built with the kit, uses no beds read and no colour of its own
+ok 77 - EN and FR dictionaries carry the same keys, including the confirmation and inline-error strings
+ok 78 - after success the primary action opens M03-S03 with the case selected and the secondary resets for another arrival
+ok 79 - inline field validation is announced per field and styled at 14px+ with 48px targets
+ok 80 - arrival modes equal the existing triage channel set and the OpenAPI contract
+ok 81 - parseEmergencyIntake refuses scope, clinical and unknown members and bad values
+ok 82 - fails closed with cell_not_integrated when no trusted cell is configured
+ok 83 - origin, size, content type, session and capabilities are enforced before any upstream write
+ok 84 - a valid request is forwarded with only the whitelisted body and the staff bearer, and the answer is re-validated
+ok 85 - emergency arrival accepts unknown identity without finance and forwards only consistent birth information
+ok 86 - the route file is POST-only and the M03-S02 screen is a bedside intake with no dead controls or engineering wording
+ok 87 - synthetic display and strict opaque-session mode cannot acknowledge an uncommitted emergency arrival
+ok 88 - M03-S04 no longer claims commands are locked while the panel performs them
+ok 89 - M03-S04 shows before/after comparison and due/overdue in hospital time
+ok 90 - M03-S05 handover stepper with unaccepted highlight and staff short ref
+ok 91 - actions hidden after a role refusal and focus returns to status
+ok 92 - S05 decline handover and patient not present send rationale, secondary style, gated
+ok 93 - M03-S03 mounts the triage assessment workspace
+ok 94 - every EN text key has an FR translation and vice versa
+ok 95 - the signer is never offered a priority action
+ok 96 - no UUIDs or demo text are rendered
+ok 97 - vitals validate ranges and map to accepted OBSERVATION_RECORD bodies
+ok 98 - deep link ?patient=&case= is read, validated and pre-selects the case
+ok 99 - height, oxygen flow and BMI: carried as observations; BMI is display arithmetic only
+ok 100 - a measurement time before arrival is refused, but the arrival minute counts as arrival
+ok 101 - arrival reason and second-clinician priority pass the strict command parser
+ok 102 - a stopped or late bed status feed is named in both languages, with the backlog
+ok 103 - an absent, malformed or unmeasured state is unknown, never current
+ok 104 - board figures stop being presented as the present situation once they age
+ok 105 - the bed board shows both notices and drops earlier beds after a failed read
+ok 106 - entry carries only validated UUIDs once, without browser storage
+ok 107 - expiry, future clocks and invalid UUIDs fail closed and consume the hint
+ok 108 - actor/session boundary changes reject both sending and receiving
+ok 109 - invalid replacement and explicit clear remove an earlier hint
+ok 110 - queue navigation preserves the ticket's exact visit or explicit missing visit and triage reference
+ok 111 - worklist BFF route: read only, no browser query, canonical paging id
+ok 112 - screens mount on the canonical M04 routes
+ok 113 - the consultation workspace opens on the handed-over patient, with one shared picker and the patient banner
+ok 114 - EN/FR, live regions and role-denied states on each screen
+ok 115 - actions are disabled with a stated reason when a prerequisite is missing
+ok 116 - writes go only through the existing BFF routes, with CSRF and no browser-supplied scope
+ok 117 - the chosen patient never reaches a URL or browser storage
+ok 118 - no threshold or clinical term is added by these screens
+ok 119 - summary at revision zero is valid only for a just-provisioned PLANNED encounter
+ok 120 - encounter handoff validates and copies both identifiers once
+ok 121 - stale and malformed context is not restored
+ok 122 - modified clicks cannot update the current tab record context
+ok 123 - ward addresses are readable codes, never identifiers
+ok 124 - admission status: a bed means admitted, no bed means not admitted, a failed read is unknown
+ok 125 - the ward route and the ward links exist
+ok 126 - PA-04: only the documented attachment routes are reachable, never scan-result
+ok 127 - PA-04: bodies match the clinical allow-list exactly
+ok 128 - PA-04: client checks mirror the server rules and speak EN/FR
+ok 129 - PA-04: the note screen shows the attachment section and the withdrawal is confirmed
+ok 130 - the diagnosis BFF allows exactly the documented routes and nothing else
+ok 131 - the diagnosis proxy is authenticated, CSRF protected, origin pinned and bounded
+ok 132 - M05-S03 renders the live bilingual diagnosis workstation with clinician-only, append-only semantics
+ok 133 - the BFF maps the practitioner registry and nothing else, and the registry and signing panels are bilingual
+ok 134 - allowlist matches the 24 NoteActions operations exactly
+ok 135 - parseNoteCommand refuses scope fields, extras, bad ids, oversize and unknown operations
+ok 136 - fails closed when the clinical cell is not configured
+ok 137 - origin, content type, authentication and capabilities are enforced before any upstream write
+ok 138 - a valid command is forwarded with only the whitelisted body and the staff bearer
+ok 139 - a malformed or oversize upstream answer is refused and upstream refusals never leak detail
+ok 140 - screens M05-S02/S04/S05 route to the note workbench on the existing canonical routes
+ok 141 - note read validation requires bounded, well-formed sections
+ok 142 - M05-S01 hands off to the note editor without identifiers in the URL
+ok 143 - M05-S02 edits the four specified sections through set_section and remove_section and can start a draft
+ok 144 - M05-S04 shows active diagnoses and never reports none for a failed read
+ok 145 - a title-only save preserves unsent body and every other section
+ok 146 - a body-only save preserves the unrelated title and sections
+ok 147 - acknowledging one section never clears other unsaved section values
+ok 148 - acknowledged section removal clears only the removed editor key
+ok 149 - untouched fields adopt authoritative readback and reverted section edits are clean
+ok 150 - a different authorized note starts from that record without transferring text
+ok 151 - amendment readback acknowledges only the saved amendment body
+ok 152 - reconciliation never mutates the stored snapshot or another pending draft
+ok 153 - no HTML/script injection sink exists anywhere in the web app
+ok 154 - M05 note, diagnosis and read-workspace components bind clinical text only as React text/value, never as href/src/style/handler
+ok 155 - the note BFF re-validates and re-serialises upstream note JSON (no pass-through of unexpected fields or markup-bearing keys)
+ok 156 - DOC-M05 printable templates are inert specimens: no markup, script URLs or handlers in any catalog string, and the renderer has no sink
+ok 157 - the button appears only when the list was read and is empty, and no visit is chosen
+ok 158 - starting a visit uses the provisioning route once per attempt and checks the receipt
+ok 159 - a role that may not provision is told who to ask, in both languages
+ok 160 - existing observation capture destination carries UUIDs once and excludes all draft or note fields
+ok 161 - source mutation cannot change the selected context
+ok 162 - expired and future-dated handoffs fail closed
+ok 163 - invalid identifiers or time clear a preceding handoff
+ok 164 - persona/session changes cannot restore the former user's selected record
+ok 165 - missing or cleared session continuity cannot seed a destination
+ok 166 - explicit invalidation removes the one-use memory entry
+ok 167 - observation allow-list matches ObservationActions argument lists for each exposed operation
+ok 168 - parseObservationCommand refuses scope fields, extras, bad ids/times, oversize and unknown operations
+ok 169 - observation command fails closed without a cell, enforces origin, type and capability before any write
+ok 170 - a valid capture is forwarded with only the whitelisted body; quarantine/refusal surface as 409/422 without detail
+ok 171 - a listed source reason reaches the browser with its status; an unlisted, oversized or malformed one does not
+ok 172 - policy proposal parser: typed decimals as strings, no defaults, no scope, exact kinds
+ok 173 - policy and quarantine routes: fail closed, origin/type/size, role denial, no upstream write before checks
+ok 174 - policy and quarantine happy paths forward only whitelisted bodies; maker-checker refusals map to 409
+ok 175 - screens M06-S01/S02/S03 use the existing canonical routes with live regions, EN/FR, and no thresholds or scope
+ok 176 - a missing interpretation or handover answer is never shown as normal or alerted
+ok 177 - the alert list is strict, and a resolved flag that the record does not support is refused
+ok 178 - acknowledgement and action are separate closed commands
+ok 179 - the alert worklist is on an existing screen, in both languages
+ok 180 - the facility settings are bounded, versioned and need their own permission
+ok 181 - lifecycle allow-list matches the argument lists of the existing ObservationActions operations
+ok 182 - parseLifecycleCommand refuses scope fields, extras, bad ids, free metadata keys, dishonest sources and self-referencing corrections
+ok 183 - lifecycle command fails closed without a cell, origin, media type, session or the operation's capability, before any write
+ok 184 - lifecycle happy paths forward only the whitelisted body to the commands endpoint and map refusals without leaking codes
+ok 185 - quarantine re-entry BFF: only the case revision from the browser, capability gated, strict upstream shape
+ok 186 - M06-S03 and M06-S05 mount the lifecycle panels on the existing canonical routes, EN/FR, live region, no scope or thresholds
+ok 187 - with encounter disclosure required, a lifecycle command asks for an observation.read decision and goes through when allowed
+ok 188 - timeline rows must carry exactly the additive fields and a known source type
+ok 189 - lineage rows validate verifier and device, and narrative fields are refused
+ok 190 - time range is inclusive, and an invalid range shows nothing
+ok 191 - the screen labels the fields in EN and FR and states the limits
+ok 192 - each M06 connection is its own issuer client with only its own permissions and actor
+ok 193 - the synthetic M37 template exists in English and French, carries identifiers only and is activated through M37 by two people
+ok 194 - the chart refuses two optional connections that share a service actor id
+ok 195 - only verified plain numbers of one unit are plotted, in measurement order
+ok 196 - mixed units are never plotted and never converted
+ok 197 - nothing verified and numeric means no chart
+ok 198 - an unparseable time is excluded rather than guessed
+ok 199 - layout stays inside the plot area; flat and single-point series are centred
+ok 200 - the chart component draws no reference range, threshold or interpretation
+ok 201 - the M06 migration seeds no threshold, code list or default policy
+ok 202 - dark by default: every verb and method answers 503 module_not_authorized before anything else
+ok 203 - enabled but with no trusted cell: 503 cell_not_integrated, and no session: 401
+ok 204 - the BFF allow-list equals the OpenAPI contract route for route
+ok 205 - vocabulary of the BFF equals the contract and the closed bodies refuse scope and unknown fields
+ok 206 - origin, content type, size, query and If-Match are enforced before any upstream call
+ok 207 - a capability the session lacks is a 404 and never reaches the cell; the bearer never reaches the browser
+ok 208 - upstream mapping: PATCH with If-Match for corrections, stable refusal codes pass through, detail never does
+ok 209 - EN and FR cover exactly the same keys, every refusal code has text, and states are worded distinctly
+ok 210 - the five screens are real, labelled, live-region, bilingual and routed on the canonical route
+ok 211 - the proxy route is gated first, bounded and does not touch ops credentials
+ok 212 - M07 substance comes from a terminology picker, an uncoded entry is flagged for review, and each intent keeps one command id (W3-04, W3-08)
+ok 213 - the checker worklist (R-W3-02) is the only subject-less verb, needs the check capability, and the screen fences late reads and shows a stale-version banner (SY-08, SY-09)
+ok 214 - every verb refuses until both the flag and the reference are set
+ok 215 - the proxy route refuses first, and release routes are not exposed
+ok 216 - every verb maps to a contract path with the same method and capability
+ok 217 - closed bodies accept the valid shape and refuse extras and bad values
+ok 218 - post checks run in order, and no upstream call happens on refusal
+ok 219 - no trusted cell means cell_not_integrated
+ok 220 - the upstream passes a refusal code only, and strips the browser's scope
+ok 221 - EN and FR cover the same keys, and every value is filled
+ok 222 - the prescriber sees the dispensing status, the confirmed handover time and the quantity handed over
+ok 223 - screens are wired to the canonical route and carry the safety UI rules
+ok 224 - the content review takes only a command id and needs the lifecycle permission
+ok 225 - M08-S04 settings: governed rule package and ticket policy go through closed BFF verbs; approval is a second person in the service
+ok 226 - the prescription editor picks unit, route and frequency from the published terminology lists instead of typing system and code
+ok 227 - T17 dark by default: every verb answers 503 module_not_authorized before anything else, and enabling needs both settings
+ok 228 - T17 OpenAPI parity: BFF allow-list, Java handler routes and vocabularies equal the contract
+ok 229 - closed bodies refuse scope, identity, witness names and malformed doses
+ok 230 - origin, content type, dose binding and If-Match are enforced before any upstream call
+ok 231 - T16 EN/FR parity, refusal codes translated, and the five screens are labelled, live and default-free
+ok 232 - a manual check carries a closed reason, never together with a scan
+ok 233 - nursing workflow retains approved routes, actions and safety boundaries
+ok 234 - nurse layout has readable labels and one responsive work surface
+ok 235 - nursing context changes invalidate old details and unsaved transitions require a choice
+ok 236 - real React nurse workflow carries context, protects drafts, returns to worklist and fails closed # SKIP
+ok 237 - the nursing BFF is disabled unless BOTH the flag and an authorization reference are configured
+ok 238 - the nursing BFF allows exactly the documented routes and nothing else
+ok 239 - only keyset paging parameters are accepted, and only on the task lists
+ok 240 - the nursing proxy is authenticated, CSRF protected, origin pinned and bounded
+ok 241 - M10-S01..S05 extend the existing canonical routes with a bilingual, accessible, scope-free workbench
+ok 242 - a patient task goes to the stay, a ward task to the ward, and both are assigned in the same command
+ok 243 - missing or out-of-range inputs are named, nothing is defaulted
+ok 244 - one command id per intent: reused on retry, new when inputs change, dropped after the server confirms
+ok 245 - the assigner sees the server's status, including acceptance and not-done
+ok 246 - the nurse accepts once and records done or not done only on her open task
+ok 247 - handover carry-over preselects only my open tasks of this stay and the doses due
+ok 248 - every visible string exists in English and French, and no spec code is shown
+ok 249 - the screens use the in-front dialog, real saves, Lucide icons and 44/48px controls
+ok 250 - the server contract carries the new routes and fields, and the database keeps FORCE RLS, audit and outbox
+ok 251 - head of department and administrator hold a real assign permission; the administrator only for ward tasks
+ok 252 - M11 settings proposal sends only the fields of its kind and never defaults a value
+ok 253 - the laboratory BFF is dark by default and needs BOTH settings
+ok 254 - the laboratory proxy refuses before anything else and then needs a trusted cell, authentication, CSRF, origin and bounds
+ok 255 - the laboratory BFF allows exactly the documented routes
+ok 256 - M11-S01..S09 render through the one canonical route, bilingual, labelled, with live regions and no built-in clinical content
+ok 257 - the shared BFF client knows the lab base and nothing else changed in it
+ok 258 - clinical laboratory order workbench mounts the authorized expected-result queue
+ok 259 - lab codes read as words in the staff language, and a new order tells billing
+ok 260 - workflow carries only validated order/specimen identifiers once
+ok 261 - a different task cannot consume the selected order
+ok 262 - expired and malformed context fails closed
+ok 263 - handoff closes over a copy and explicit clear removes it
+ok 264 - M12 BFF is dark: it needs BOTH the explicit flag and a well-formed authorization reference
+ok 265 - the M12 BFF allows exactly the documented routes and nothing else
+ok 266 - the browser only receives a viewer address on the configured https origin, and always keeps the study metadata
+ok 267 - a viewer launch keeps its command id until a definite answer and an already used launch is explained in both languages
+ok 268 - a verified or amended result needs the requester's receipt after the report was opened
+ok 269 - the idempotency key must be the command id of the body
+ok 270 - the M12 proxy checks the gate FIRST, then is authenticated, CSRF protected, origin pinned and bounded
+ok 271 - M12 screens S01-S07 mount on their canonical routes only, bilingual and accessible
+ok 272 - EN and FR dictionaries of the M12 workbench have identical keys
+ok 273 - the scanner worklist stays on S03 and S04, the PACS settings open from the menu at ?view=settings on S05, with the documented routes, in both languages
+ok 274 - Imaging words come from the shared helpers, the worklist filters by modality, and a new request tells billing
+ok 275 - the label carries no dosing, frequency, storage or safety wording in either language
+ok 276 - label fields come only from the dispense record and are omitted when absent
+ok 277 - restock list uses only the loaded stock rows; a reorder level is used only when the server reports one
+ok 278 - English and French strings exist for every printed label
+ok 279 - printing reuses the browser print mechanism with print rules; nothing is sent anywhere
+ok 280 - flat styling and an icon on every action
+ok 281 - existing pharmacy behaviour is untouched: same routes, no new write
+ok 282 - the pharmacy BFF is dark by default and needs BOTH settings
+ok 283 - the proxy refuses first, then needs a trusted origin, authentication, CSRF and bounds
+ok 284 - the proxy exchanges the session token per service and never forwards it
+ok 285 - the BFF allows exactly the documented browser routes
+ok 286 - M13-S01..S07 render through the one canonical route, bilingual, labelled, with live regions and no built-in clinical content
+ok 287 - the CSS module has no bare element selectors added for pharmacy and the BFF client knows the namespace
+ok 288 - S01 queue opens S02 with the selected order held in memory (never in the URL), and S02 links back to the queue
+ok 289 - M13-S03 carries the bilingual settings form; values are built exactly as the service validates and nothing is pre-filled
+ok 290 - all existing pharmacy screens render readable task surfaces without a second rail or technical heading
+ok 291 - connected workflow destinations are exactly existing canonical pharmacy screens
+ok 292 - dispensing reference handoffs validate, expire and are consumed once without browser storage
+ok 293 - record reads and refusal rendering have explicit scope and pending protections
+ok 294 - release uncertainty and backend authorisation remain the action authority
+ok 295 - pharmacy typography and responsive controls use v2.2 clinical typography
+ok 296 - W3-08: one command id per intent, reused on retry, new after success or changed inputs
+ok 297 - W3-03: config kinds match M14Service and every required kind has an EN/FR label
+ok 298 - W3-05 and R-W1-01: theatre banner and identity confirmations
+ok 299 - SY-03: an older theatre read is fenced out and aborted; only the selected case is shown
+ok 300 - menu anchor \#theatre-configuration opens the configuration section
+ok 301 - AC-03 and R-W3-08: one-page checklist per phase, and auto-refresh reloads the open case
+ok 302 - R-W3-06: the emergency step lists exceptions still waiting for a second person
+ok 303 - M14 mounts its workbench on the canonical routes
+ok 304 - the recovery handover contract covers both authenticated Spring and browser commands
+ok 305 - M14 proxy exposes the documented routes only
+ok 306 - M14 proxy validates every forwarded query value
+ok 307 - EN and FR string tables have identical keys and no empty values
+ok 308 - every screen declares required configuration and fails closed when status is unknown or zero
+ok 309 - error text is localised for gate codes and never echoes unknown internals unbounded
+ok 310 - errorKind maps 401/403 and capability codes
+ok 311 - checklist items come only from ACTIVE configuration and pending excludes answered ones
+ok 312 - booking input validation
+ok 313 - toInstant and fill
+ok 314 - M14 French text is written with its accents (no unaccented forms of common words)
+ok 315 - AC-01: the operative summary print link is the readable address and appears only once the outcome is recorded
+ok 316 - M15 canonical screens are all mounted on the blood bank workbench
+ok 317 - M15 browser BFF is authenticated, CSRF protected and exposes no evidence route nor a direct authority write
+ok 318 - M15 client posts only to the same-origin BFF and never fabricates data
+ok 319 - M15 French text is written with its accents (no unaccented forms of common words)
+ok 320 - M15 settings: authority rows are proposed and decided through three explicit routes; the service needs a second person
+ok 321 - M15 laboratory grouping and crossmatch reach the service only as a recorded result and a second person's decision (W5-03)
+ok 322 - M15 commands keep one command id per intent; a retry with the same values is the same command (W1-09)
+ok 323 - M15 bedside identity is scanned or picked, never typed, and the record number alone never decides (W5-06, W1-06)
+ok 324 - M15 transfusion reaction is a structured report with a physician worklist (W5-05)
+ok 325 - M15 printables print only the sheet, escape every value and say when a value is missing (W5-08)
+ok 326 - bound blood printables refuse without a verified crossmatch, an issue or a reported reaction
+ok 327 - bedside and monitoring screens show the request reference, who recorded each step, and the volume transfused at completion (AC-11)
+ok 328 - M16 versioned API-first contract and operation uniqueness
+ok 329 - M16 status transitions describe HTTP200 rather than HTTP201
+ok 330 - M16 all canonical screens route to distinct bilingual workstations
+ok 331 - M16 browser BFF is authenticated, CSRF protected, and origin pinned
+ok 332 - M16 client consumes live APIs and cannot synthesize operational records
+ok 333 - M16 BFF allow-lists detail, page, links, escalations, ack and withdraw routes only
+ok 334 - M16 BFF validates status, limit and cursor query with no pass-through
+ok 335 - M16 workbench wires detail, paging, status tabs, links, escalations and withdraw bilingually
+ok 336 - M16 reject carries a mandatory reason and the workbench captures the UI/UX master fields
+ok 337 - M16: the loading and filter labels are localized, one language at a time
+ok 338 - uncertain referral survives reload and shares a key across concurrent workstations in one browser profile
+ok 339 - reconciliation routing and malformed or unavailable intent storage fail closed
+ok 340 - same display names cannot reuse UI scope across sessions, assignments, or facilities
+ok 341 - late read completion is fenced after selection, reload, or unmount
+ok 342 - unknown save replays identical bytes and key; changed payload and session never travel
+ok 343 - W4-02: measurement sets are keyed by installed codes and carry no values
+ok 344 - W4-02: the panel has no pre-filled values and no calculators
+ok 345 - W4-04: summaries follow the screen language
+ok 346 - W4-03: the typed renderer is restored behind the commissioning gate
+ok 347 - W4-05: no typed references on the episode forms
+ok 348 - SP-13: the summary goes to a section of the current step
+ok 349 - SP-16 and SP-03: old addresses map by key, and no partogram is claimed
+ok 350 - native TypeScript module resolution preserves eight installed codes
+ok 351 - existing package filter OBGYN
+ok 352 - existing package filter PEDIATRICS_NEONATOLOGY
+ok 353 - existing package filter CARDIOLOGY
+ok 354 - existing package filter DENTISTRY
+ok 355 - existing package filter DERMATOLOGY
+ok 356 - existing package filter ENDOCRINOLOGY_CHRONIC
+ok 357 - existing package filter ONCOLOGY
+ok 358 - existing package filter REHABILITATION
+ok 359 - reserved package filter refused OPHTHALMOLOGY
+ok 360 - reserved package filter refused ENT_AUDIOLOGY
+ok 361 - reserved package filter refused NEPHROLOGY_DIALYSIS
+ok 362 - reserved package filter refused PSYCHIATRY
+ok 363 - reserved package filter refused NEUROLOGY
+ok 364 - reserved package filter refused GASTROENTEROLOGY
+ok 365 - reserved package filter refused PULMONOLOGY
+ok 366 - reserved package filter refused UROLOGY
+ok 367 - reserved package filter refused RHEUMATOLOGY
+ok 368 - reserved package filter refused HEMATOLOGY
+ok 369 - reserved package filter refused INFECTIOUS_DISEASE
+ok 370 - reserved package filter refused PALLIATIVE_MEDICINE
+ok 371 - no typed or installation write routes exposed
+ok 372 - web installed codes equal server InstalledSpecialtyCodes.java and the shipped package screens
+ok 373 - M17 shared screens S01-S04 are routed to distinct bilingual workstations
+ok 374 - M17 owner-evidence messages exist in both languages and withdrawn links are labelled
+ok 375 - M17 BFF is authenticated, CSRF protected and origin pinned
+ok 376 - M17 BFF allow-list exposes only the documented routes
+ok 377 - M17 package screens P01-P08 cover the 24 canonical screens, bilingual and with no protocol content
+ok 378 - bound printables bind only real source fields and refuse without a source
+ok 379 - every M17 state and refusal code the service, proxy and client can return has its own English and French text
+ok 380 - typed decimal encoding never rounds values through binary floating point
+ok 381 - typed choices enforce exact owner, revision, system and version shapes
+ok 382 - typed value states preserve stable IDs, unknown reasons, and exact JSON structure
+ok 383 - unbound groups and fields the server did not allow are never encoded
+ok 384 - typed read masking keeps only allowed, bound, known fields
+ok 385 - owner feed becomes choices only when whole, same-patient and confirmed; a failed source is not an empty list
+ok 386 - M18 patient route fails closed without a configured P03 session cookie and checks origin, csrf header, idempotency
+ok 387 - M18 patient policy exposes only /me patient routes and never staff, evaluate or config routes
+ok 388 - M18 patient policy behaviour
+ok 389 - M18 patient screens S01-S06,S08,S09 are bilingual, have all states, confirm cancellation, no mock data
+ok 390 - M18-S05 reply is addressed from the loaded conversation and names its care team
+ok 391 - patient sign-out is a POST from this site only and expires only the patient cookie
+ok 392 - the portal brand bar has a Sign out button in both languages
+ok 393 - M18 proxy policy allows only staff administration routes and known actions
+ok 394 - M18 proxy route enforces auth, csrf, origin, idempotency and no redirects
+ok 395 - M18-S07 workbench is bilingual, has all states and confirms revocation, no mock data
+ok 396 - French patient entry and recovery copy is valid UTF-8 on a fresh checkout
+ok 397 - public entry uses only existing patient destinations and no staff sign-in
+ok 398 - document return preserves locale and release gates remain intact
+ok 399 - portal page is a server component, fails closed without the patient cookie, and mounts PatientPortal only when present
+ok 400 - DOC-M18 renderer is read-only, gate-blocked, and ships with empty configurable text
+ok 401 - every DOC-M18 id exists in the hospital template catalog
+ok 402 - M18 documents: French text is written with its accents (no unaccented forms of common words)
+ok 403 - M18 shows times in the facility zone from settings, never the browser's or a fixed zone
+ok 404 - the portal screens and BFF use the facility zone route, not toLocaleString or a hard-coded zone
+ok 405 - W9-01: staff proxy reaches patient messages and booking requests, and only their staff actions
+ok 406 - W9-01/W9-02: the care-team desk reads and answers every staff list, confirms risky steps, and keeps one key per intent
+ok 407 - W9-03/W9-05/W9-06: patient corrections start from a record item, no typed person reference, no premature receipt
+ok 408 - W9-03: the portal service stores the patient's own words and checks the item was released
+ok 409 - PA-06: portal accounts can be invited, checked, opened, suspended, reinstated and closed from M18-S07
+ok 410 - R-W9-02: the portal administrator sets the portal code lists on M18-S07, without the M29 register
+ok 411 - I18N-02/I18N-10/SY-12: portal refusals use the bilingual sentences, money shows the hospital currency name or the ISO code, one key per intent
+ok 412 - I18N-10: portal bills read the hospital currency names through a patient-scoped, read-only route; codes otherwise
+ok 413 - EN and FR dictionaries have identical keys and placeholders, none empty
+ok 414 - every static translation key used by a component exists
+ok 415 - the proxy allow-list exposes only the screens' routes and never the M20 ledger interface
+ok 416 - clearance and the P11 receipt register: routes, states and the official mark
+ok 417 - money is formatted and parsed exactly, with no floating point
+ok 418 - configuration bodies are built from explicit values only; nothing is pre-filled or guessed
+ok 419 - client classifies failures, including the fail-closed 422
+ok 420 - a drawer in another currency is explained in both languages, not shown as a raw code
+ok 421 - static UX rules: dangerous actions confirm, controls are native, no inert buttons, route and proxy are wired
+ok 422 - the proxy forwards only to routes the M19 service really serves
+ok 423 - every proxy route is served by BillingApi or PrintApi (no screen can call a route without a handler)
+ok 424 - cash and shift settings are the hospital's, never assumed
+ok 425 - every billing write keeps ONE idempotency key per intent: reused on retry, new after success or changed inputs
+ok 426 - M19 French text is written with its accents (no unaccented forms of common words)
+ok 427 - a currency with no decimal places: 5000 stays 5000 and a decimal part is refused, never dropped
+ok 428 - currencies with two and three decimal places convert exactly, and extra decimals are refused without rounding
+ok 429 - unknown decimal places: the amount is refused and nothing can be sent; there is no default
+ok 430 - malformed amounts are refused and very large amounts stay exact up to the service limit
+ok 431 - the billing screens convert typed amounts only through the safe function and keep every request body
+ok 432 - the web proxy reaches exactly the M19 routes the OpenAPI contract marks browser-reachable
+ok 433 - billing pages and actions follow the person's billing permissions; approvals wait in one inbox
+ok 434 - every billing print the service offers has a screen action
+ok 435 - the cashier queue refreshes across tabs and the queue tabs meet the touch size without pulsing
+ok 436 - the currency name shown is the hospital's setting, else the ISO code; nothing is assumed
+ok 437 - auto-refresh never starts a read while the previous one is still running
+ok 438 - a recorded M19 receipt is served as stored, uncached, and cannot run a script
+ok 439 - no session, another site, a malformed id or an answer for another document is refused without HTML
+ok 440 - M20 workbench covers the six workflow screens bilingually with states and confirmations; M20-S07 is the payer set-up page
+ok 441 - M20 BFF is authenticated, CSRF protected, origin pinned and reaches payer configuration only through the M20-S01 settings routes
+ok 442 - M20 client parsers refuse malformed services and evidence instead of guessing
+ok 443 - payer set-up lives on M20-S07 (Insurance payers and plans), linked from M20-S01; rule bodies match the service bounds
+ok 444 - insurance evidence: the clerk chooses the file and its SHA-256 is computed on the server, never typed or made up
+ok 445 - insurance writes keep one idempotency key per intent: reused on retry, new after success or changed inputs
+ok 446 - every M21 governance endpoint is reachable and mounted on its screen
+ok 447 - the proxy slot allows activation and code sets but never dispatch
+ok 448 - no supplier ranking, score or recommendation is displayed
+ok 449 - no vocabulary ships in the screens
+ok 450 - every governance string exists in EN and FR
+ok 451 - a recorded order or receipt is not called a specimen and is always marked as not an original
+ok 452 - UI stock-class list equals the backend closed list (no drift)
+ok 453 - UI refusal codes equal the backend codes and have EN and FR text
+ok 454 - stockClass is an allowed backend field and shown on every screen that creates stock items
+ok 455 - selector is a labelled required select fed from the shared list, never a hardcoded copy
+ok 456 - mounted only inside the M23 import slot and the selected-record detail, for the three canonical screens
+ok 457 - every network call targets an endpoint the operations proxy already allows (or the item transition route)
+ok 458 - every transition button maps to an action the screen flow permits and the server step list offers
+ok 459 - honesty: absent data is declared, nothing is self-attested, no clinical or invented values, no scope or identity fields sent
+ok 460 - date stamps use no hooks (they are called inside lists), and the holds read stays within the proxy limit
+ok 461 - accessibility: labelled controls, live regions for results, table regions named, language-bilingual labels
+ok 462 - Issue \#338: supplier, installation, warranty (S02) and work-order severity (S03) are wired end to end with the server field whitelist
+ok 463 - proxy exposes only the five M23 maintenance READ paths and, for writes, only the M23-S03 policy proposal and its second-person decision
+ok 464 - PA-05/PA-12: plan proposals, versions, the second-person decision and the planner runs are proxied, nothing wider
+ok 465 - calendar range and thresholds are validated before they reach the service
+ok 466 - the panel is read-only, escapes by construction and states loading, denied and unavailable
+ok 467 - the panel is mounted only for the existing M23 screens and no screen route is added
+ok 468 - the technician field now states it is a workforce member, matching the server-side shift check
+ok 469 - M23-S03 carries the bilingual maintenance interval form with a second-person decision
+ok 470 - hidden set equals exactly the Decision actions the panel renders per screen and record type
+ok 471 - record types the panel shows as wrong-type, and screens without a panel, keep the generic list (nothing hidden)
+ok 472 - each M23 screen action stays reachable exactly once (panel xor generic) and the panel hides only its own
+ok 473 - workbench filters only for M23 and uses the filtered list for the buttons
+ok 474 - gate scanner accepts typed local QR codes and restricts badge lifecycle routes
+ok 475 - a certificate-bearing scan rejects the workforce cookie host even on another port
+ok 476 - English and French dictionaries define exactly the same keys with matching placeholders
+ok 477 - every translation key used by a component exists
+ok 478 - server error codes users can hit have specific, translated messages
+ok 479 - proxy allow-list admits only documented browser routes
+ok 480 - money is handled as exact decimal strings, never as numbers
+ok 481 - client call() never throws and sends idempotency + CSRF on writes
+ok 482 - the six canonical routes, hub and guarded proxy exist
+ok 483 - static UX rules (flat, tokens only, no clipping, shell-owned page padding)
+ok 484 - every control is wired or disabled with a visible reason; no dead links
+ok 485 - S06 shows authorizations and plain variance in EN and FR, with no tolerance or threshold wording and a dynamic key that always resolves
+ok 486 - S01 Open staff profile targets the canonical S02 route and keeps the staff id (the legacy redirect drops the query string)
+ok 487 - payment-account change routes are allow-listed (list and independent decision) and the vault token is only ever sent, never listed
+ok 488 - HR screens take their title from the menu and repeat no navigation of their own
+ok 489 - proxy M25 slot allow-list: board/timeline reads, event/exception reads, and only the documented writes (no costs, utilization or provider callback)
+ok 490 - the panel is read-only, sends no client-side scope and states loading, denied and unavailable
+ok 491 - the panel is mounted on the existing M25 screens only and the proof fields are on the existing forms
+ok 492 - the write forms live in a separate component, mounted from the board panel on S02/S03/S04/S05 only, and send no scope
+ok 493 - English and French dictionaries define exactly the same keys with matching placeholders
+ok 494 - every translation key used by a component exists
+ok 495 - every server error code and safety code has a translation
+ok 496 - proxy allow-list admits only the documented browser routes and never the feed
+ok 497 - client mirrors server diet rules and classifies failures
+ok 498 - client call() never throws: offline, HTTP failures, and success are classified
+ok 499 - the four canonical routes and the guarded proxy exist
+ok 500 - static UX rules from UI/UX Master v1.1 (no glow, no scaling, no clipping, approved palette)
+ok 501 - every control is wired or disabled with a visible reason; no dead links or empty handlers
+ok 502 - every bound template exists in catalog-reh.json as an M26 template and every field label matches
+ok 503 - binding never approves a template: statuses stay blank/unapproved and the gate still denies issuance
+ok 504 - binding endpoints exist in the M26 OpenAPI contract and are GET-only data models
+ok 505 - the nutrition BFF proxy exposes exactly the two GET print models and the permission-checked expiry sweep
+ok 506 - proxy slot M27 exposes only the two read-only Issue 338 routes and no issue or signing route
+ok 507 - P17 remains SAMPLE_ONLY in the template catalogue, which is what the record model mirrors
+ok 508 - Workbench shows the S01 register fields, the S04 dual-check list and the S05 SAMPLE_ONLY record, EN and FR
+ok 509 - every M01 identity gate refusal has an English and a French message and the screen uses the language when reporting
+ok 510 - styles for the sample record keep the no-glow, focus and print rules
+ok 511 - English and French dictionaries define exactly the same keys with matching placeholders
+ok 512 - every translation key used by a component exists
+ok 513 - server error codes users can hit have specific, translated messages
+ok 514 - suppression-policy routes are allow-listed strictly (list, create, decision only)
+ok 515 - proxy allow-list admits only documented browser routes and never ingestion or administration
+ok 516 - numbers are formatted with integer arithmetic and unknown is never shown as zero
+ok 517 - client call() never throws and sends idempotency + CSRF on writes
+ok 518 - the five canonical routes, hub and guarded proxy exist
+ok 519 - honesty rules: CSV only, no ingestion from the browser, hidden states explained
+ok 520 - static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)
+ok 521 - every control is wired or disabled with a visible reason; no dead links
+ok 522 - M28 uses the P03 opaque-session checks and refuses unverified runtime binding
+ok 523 - M28 denies revoked, expired, changed, mis-scoped and unavailable P03 authority
+ok 524 - maker-checker suppression-policy admin form: wired to the policy routes, confirmations, no suggested values, EN/FR
+ok 525 - a cell that a spreadsheet would run as a formula is neutralised, a number is not
+ok 526 - the CSV carries title, period, notes, header and rows, quoted where needed
+ok 527 - a hidden figure is exported as an empty cell with its state, never as zero
+ok 528 - file names are plain ASCII with the day
+ok 529 - dashboard and reports offer preview, print and export through the shared preview
+ok 530 - the statistician has a demo sign-in card that opens the analytics home
+ok 531 - a direct print or export is described to the audit trail by fixed words and a row count only
+ok 532 - the browser may reach the audit route, and every sheet is recorded before it is printed or saved
+ok 533 - EN and FR text have the same keys
+ok 534 - secrets show only set or not set
+ok 535 - rows, who and when are read from any owner answer
+ok 536 - a proposal respects required fields, limits and lists
+ok 537 - the profile falls back without inventing a hospital name or currency
+ok 538 - the operations proxy opens only the three profile routes and the read-only display route
+ok 539 - no clinical setting can be activated here and every form path is allowed by its proxy
+ok 540 - the settings area is on M29-S01, as an index of sections that each save on their own
+ok 541 - expanded tree is depth first with levels; collapsed subtree is hidden
+ok 542 - a node reached twice renders once and the walk terminates
+ok 543 - tree keyboard model
+ok 544 - actions follow the backend catalogue
+ok 545 - blockers stop publish and rollback but not withdrawal
+ok 546 - publish names the holder it supersedes, only when different
+ok 547 - EN and FR strings have the same keys and no empty values
+ok 548 - screens are mounted on the canonical routes and proxied read-only
+ok 549 - the settings screens leave navigation to the shell and use the shared state messages
+ok 550 - English and French dictionaries define exactly the same keys with matching placeholders
+ok 551 - every translation key used by a component exists
+ok 552 - server error, enum and validation codes are translated
+ok 553 - proxy allow-list admits only documented browser routes
+ok 554 - client: CSV parsing, canonical checksum equals the server algorithm, JSON guard, failure classification
+ok 555 - client call() never throws and sends idempotency + CSRF on writes
+ok 556 - the five canonical routes, hub and guarded proxy exist
+ok 557 - static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)
+ok 558 - every control is wired or disabled with a visible reason; no dead links
+ok 559 - retire and expiry-sweep are allow-listed only as POST and have EN/FR text and confirmation
+ok 560 - governance of gated modules: documented routes only, no pre-filled approval, every refusal translated
+ok 561 - M31 template approval, retention catalogue and signing reviews send through the per-intent call
+ok 562 - M31-S06 carries the bilingual retention period form through the existing item lifecycle
+ok 563 - a stored document is served unchanged, never cached, never sniffed, and cannot run a script
+ok 564 - a recorded print may open the print window but still runs no script
+ok 565 - no session, another site, a malformed reference or an answer for something else is refused without HTML
+ok 566 - a valid definition has no problems
+ok 567 - problems name the failing rule
+ok 568 - normalise drops empty optional fields and options on non-lists
+ok 569 - approval requires a saved definition, passing checks and all three previews
+ok 570 - lifecycle actions match the backend catalogue
+ok 571 - line editors round trip and option labels parse
+ok 572 - EN and FR strings have identical keys
+ok 573 - designer and preview never submit client-chosen digests or storage references
+ok 574 - no e-signature provider ships
+ok 575 - M31 document print: French text is written with its accents (no unaccented forms of common words)
+ok 576 - the template screens leave navigation to the shell and use the shared state messages
+ok 577 - M31-S06 opens the document archive, which mounts the print panel; M31-S04 stores document content
+ok 578 - M31-S06 print wording is complete in English and French and covers every server refusal
+ok 579 - M31-S06 labels first prints, copies and reprints, and only trusts the answer it asked for
+ok 580 - M31-S05 signs and amends only from the stored document; no digest is typed and the generic form offers neither action
+ok 581 - late loads and invalidated commands cannot affect the selected context
+ok 582 - same id reopened receives a new generation
+ok 583 - save acknowledgements bind identity and exact expected version
+ok 584 - readback binds identity, immutable storage receipt and version
+ok 585 - partial language lines and duplicate keys stay unsaved
+ok 586 - comparison preserves array order and ignores object property insertion order
+ok 587 - all five M32 canonical screens have Next app routes and real interactive control wiring
+ok 588 - privacy API browser proxy does not expose institutional evidence provisioning
+ok 589 - privacy workstations avoid fake population and use live authorized reads
+ok 590 - static route names and semantics match canonical M32 register
+ok 591 - M32 access recovery uses the localized unified login page for the operations identity boundary
+ok 592 - proxy allow-list: governance collections are listable and creatable
+ok 593 - proxy allow-list: only declared transitions per collection, with a UUID
+ok 594 - safeSegments bounds path shape
+ok 595 - query allow-list: limit/offset/status on collections; strict on accounting
+ok 596 - EN and FR dictionaries have identical keys and no empty values
+ok 597 - governance UI: real wiring, confirmations, states, no placeholders
+ok 598 - governance UI is mounted in the canonical M32 workbench
+ok 599 - accounting screen never renders staff identifiers or reason text
+ok 600 - backend serves every route the proxy policy allows
+ok 601 - M33 screens exist in the canonical register and the workbench handles every state, EN/FR
+ok 602 - route is server-side, CSRF/origin guarded, never reads identity from the request
+ok 603 - the role profile picker fills the permissions and never submits a profile in their place
+ok 604 - SY-12: a retried M33 action reuses its key until a success or a definite refusal
+ok 605 - a revoked or expired grant closes the clinical grants of that person only
+ok 606 - without the clinical lane the pass is unchanged, and a clinical failure fails the pass
+ok 607 - M33-S01/S02/S04/S06/S07 and G-S09 are in the canonical register and routed
+ok 608 - workbench: EN/FR, loading/empty/error/forbidden/signin, confirmations, no unlabeled controls
+ok 609 - route is server-side, CSRF/origin guarded, identity only from the verified session, no secrets
+ok 610 - S07 audit panel: EN/FR states, verified/broken chain, redacted, read-only
+ok 611 - v2 keeps every v1 profile exactly and adds the three statistics duties
+ok 612 - prepare, approve and submit sit on three different profiles
+ok 613 - each statistics profile holds only what its pilot persona holds for that duty
+ok 614 - the work areas are in the widened database list and the web editor accepts the profiles as they are
+ok 615 - All five canonical M34 screen IDs dispatch real Next workstations
+ok 616 - Browser proxy never exposes ingestion, proof issuer or disposal
+ok 617 - Workstations access real authorized events, manifest and retention evidence
+ok 618 - M34 sends the localized sign-in action to the operations login screen
+ok 619 - proxy: hold placement/rescission and provenance reachable; ingest/dispose/authority are not
+ok 620 - proxy query: bounded limit and offset only where listing is allowed
+ok 621 - workbench: place/rescind holds, provenance search, confirmation dialogs
+ok 622 - manifest UI states NOT_CONNECTED honestly in EN and FR
+ok 623 - EN and FR text dictionaries have the same keys
+ok 624 - backend exposes the routes the screens call, with offset
+ok 625 - M34 proxy allow-lists provenance and hold endpoints strictly and never ingest
+ok 626 - M35 all canonical screens route to distinct bilingual workstations
+ok 627 - M35 browser BFF is authenticated, CSRF protected, and origin pinned
+ok 628 - M35 registry/dead-letter panel uses only the M35 proxy policy and confirms dangerous actions
+ok 629 - M35 client consumes live APIs and cannot synthesize operational records
+ok 630 - M35: the loading label is localized, one language at a time
+ok 631 - browser can read and act on fleet, mapping, association and review routes
+ok 632 - gateway-only writes and unknown routes are not reachable from a browser
+ok 633 - an operator can request a diagnostic and manage gateway keys, and read their history
+ok 634 - segments are bounded and character-restricted
+ok 635 - query parameters are allowlisted per route and validated
+ok 636 - every write must carry a UUID commandId
+ok 637 - M36-S05 offers the diagnostic action and tells every outcome apart in English and French
+ok 638 - the operations proxy allows exactly the documented M37 connector routes
+ok 639 - methods are bound to the routes: PUT only for preferences, 204 handled, CSRF and origin on every write
+ok 640 - all four canonical M37 screens render the live bilingual workstation
+ok 641 - S01 and S02 show the signed-in person's own messages without naming a recipient, in EN and FR
+ok 642 - the UI keeps delivery states honest and sends no scope or clinical content
+ok 643 - UI states are exactly the database notification_jobs.state CHECK (no BOUNCED/CANCELLED)
+ok 644 - schedule UI: S02 queued only, future-and-30-day validation, confirmation, EN/FR, exact endpoint body
+ok 645 - M37: the loading label is localized, one language at a time
+ok 646 - M37-S03 shows only whether receipt keys are set; the proxy reads that status and nothing writes it
+ok 647 - M37-S03 role routes: proxy allows read/propose/activate only, and the form keeps the two-person rule server-side
+ok 648 - M37-S03 role route form validation mirrors the server rules
+ok 649 - shift windows: the first covers now, none is longer than 24 hours, and they are consecutive
+ok 650 - the seed goes through the M02 and M37 APIs with two different people and is safe to run again
+ok 651 - the synthetic stack wires the seed, the roster token and no SQL shortcut for M37
+ok 652 - both mobile apps pin the same exact native adapter dependencies, and the lockfile resolves them
+ok 653 - both apps share native identity and encryption wiring, and only staff reads HR configuration
+ok 654 - the shells reach the adapters only through Root.tsx after sign-in
+ok 655 - the SDK stays dependency-free: native.ts imports nothing but sibling SDK files
+ok 656 - English and French dictionaries define exactly the same keys with matching placeholders
+ok 657 - every translation key used by a component exists
+ok 658 - server error and outcome codes users can hit have translated messages
+ok 659 - proxy allow-list admits only documented browser routes: the installed device may upload its own queue, head revisions and domain confirmation stay service-to-service
+ok 660 - client call() never throws and sends idempotency + CSRF on writes
+ok 661 - the five canonical routes, hub and guarded proxy exist
+ok 662 - safety rules: no silent overwrite, independent decisions, evidence required, browser cannot upload commands
+ok 663 - static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)
+ok 664 - every control is wired or disabled with a visible reason; no dead links
+ok 665 - proxy allow-list forwards the two enrolment routes by POST only, with a valid uuid
+ok 666 - counts classify pending, failed and conflict
+ok 667 - retry and discard are only offered where they are safe
+ok 668 - discard removes exactly one entry from the real DurableQueue, keeps sequence monotonic and refuses in-flight work
+ok 669 - every enrolment and queue error code has an EN and FR user message, never the raw code
+ok 670 - components are wired: indicator and queue panel are mounted, discard needs the confirmation dialog
+ok 671 - English and French dictionaries define exactly the same keys with matching placeholders
+ok 672 - every translation key used by a component exists, including the dynamic families
+ok 673 - server error codes users can hit have translated messages
+ok 674 - proxy allow-list admits only documented browser routes and never health reports or routing lookups
+ok 675 - client call() never throws and sends idempotency + CSRF on writes
+ok 676 - the five canonical routes, hub and guarded proxy exist
+ok 677 - safety rules: evidence, current epoch, independent approval and honest limits are wired into the screens
+ok 678 - static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)
+ok 679 - every control is wired or disabled with a visible reason; no dead links
+ok 680 - cell configuration screen: proxy allow-list, route, confirmations, settings parsing and EN/FR
+ok 681 - English and French dictionaries define exactly the same keys with matching placeholders
+ok 682 - every translation key used by a component exists, including the dynamic families
+ok 683 - server error codes users can hit have translated messages
+ok 684 - proxy allow-list admits only documented browser routes and never machine-to-machine ingestion
+ok 685 - client call() never throws and sends idempotency + CSRF on writes
+ok 686 - the six canonical routes, hub and guarded proxy exist
+ok 687 - honesty rules: unknown health, unverified backups, fencing, independent reopening and no guarantees are wired into the screens
+ok 688 - static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)
+ok 689 - every control is wired or disabled with a visible reason; no dead links
+ok 690 - posture and policy screens: proxy allow-list entries, route, confirmations and EN/FR
+ok 691 - logical backup runs and the two-person restore are reachable only through their own routes, with EN/FR wording
+# tests 691
+# pass 690
+# fail 0
+# skipped 1
+# duration_ms 29065.3782

@@ -1,0 +1,92 @@
+{
+  "started": "2026-12-09T12:43:31.171867+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "pharmacy-core",
+      "modulesInScope": [
+        "M13"
+      ],
+      "selector": "ReleaseAuthorityRealM08PgIntegrationTest",
+      "started": "2026-12-09T12:43:39.439525+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "locallyExpiredTicketIsNotSentToM08",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "lostIssueResponseReplaysTheSameTicket",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "disabledM08IsUnknownAndAnIssuerRefusalNeverForwardsTheToken",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "lostConsumeResponseIsResolvedByLookupAndNeverRepeated",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "replayReturnsTheOriginalResultAndAConflictingBodyIsRefused",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "crossFacilityIsRefusedAtTheExchangeAndHiddenByM08",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "fullLifecycleOverHttpKeepsTheActingUserInM08Audit",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "expiredTicketIsDeniedByM08WithoutTrustingM13sClock",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "m08RefusesAnActorWithoutTheReleaseCapability",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "wrongTenantIsRefusedBeforeM08AndCannotReachAnotherTenantsOrder",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "unitMismatchRefuses",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "concurrentConsumeProducesOneDecision",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "exchangeIsRfc8693AndPerActor",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+          "test": "aLostStopReceiptIsRecoveredUnderTheNextShiftWithoutRepeatingDispensing",
+          "outcome": "error"
+        }
+      ],
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:46:22.903545+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:46:24.679660+00:00"
+}

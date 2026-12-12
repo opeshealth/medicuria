@@ -1,0 +1,114 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "sourceDigest": "43fc6f6e42901c70532ec5f1c13954b4ceca2d9e2b9e2f793a1c56969e78e8f0",
+  "origin": "https://web-synthetic.test:20443",
+  "started": "2026-12-09T15:21:15.652Z",
+  "results": [
+    {
+      "key": "M32 create scoped directive",
+      "started": "2026-12-09T15:21:18.968Z",
+      "http": [
+        {
+          "method": "POST",
+          "status": 201,
+          "service": "privacy"
+        }
+      ],
+      "card": "directive-maker",
+      "home": true,
+      "screen": "M32-S02",
+      "atTask": true,
+      "ownerStatus": 201,
+      "version": 1,
+      "stage": "DRAFT",
+      "result": "PASSED",
+      "finished": "2026-12-09T15:21:52.560Z"
+    },
+    {
+      "key": "M32 verify independent evidence",
+      "started": "2026-12-09T15:21:52.636Z",
+      "http": [
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "privacy"
+        }
+      ],
+      "card": "directive-checker",
+      "home": true,
+      "screen": "M32-S03",
+      "atTask": true,
+      "ownerStatus": 200,
+      "version": 2,
+      "stage": "VERIFIED",
+      "result": "PASSED",
+      "finished": "2026-12-09T15:22:06.752Z"
+    },
+    {
+      "key": "M32 activate verified directive",
+      "started": "2026-12-09T15:22:06.786Z",
+      "http": [
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "privacy"
+        }
+      ],
+      "card": "directive-activator",
+      "home": true,
+      "screen": "M32-S03",
+      "atTask": true,
+      "ownerStatus": 200,
+      "version": 3,
+      "stage": "ACTIVE",
+      "result": "PASSED",
+      "finished": "2026-12-09T15:22:21.420Z"
+    },
+    {
+      "key": "M04 ward clerk opens scoped visit",
+      "started": "2026-12-09T15:22:21.451Z",
+      "http": [],
+      "card": "ward-clerk",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "result": "INCOMPLETE",
+      "reason": "control or response timed out",
+      "finished": "2026-12-09T15:22:39.212Z"
+    },
+    {
+      "key": "M04 doctor checks in and activates same visit",
+      "started": "2026-12-09T15:22:39.237Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M05 doctor drafts and reads back note",
+      "started": "2026-12-09T15:22:39.240Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M06 doctor captures and lists observation",
+      "started": "2026-12-09T15:22:39.242Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M04 ward manager sees restricted worklist state",
+      "started": "2026-12-09T15:22:39.246Z",
+      "http": [],
+      "card": "ward-manager",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "result": "INCOMPLETE",
+      "reason": "control or response timed out",
+      "finished": "2026-12-09T15:23:04.234Z"
+    }
+  ],
+  "finished": "2026-12-09T15:23:05.777Z"
+}

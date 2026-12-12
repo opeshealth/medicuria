@@ -1,0 +1,3533 @@
+{
+  "started": "2026-12-09T11:51:35.227Z",
+  "rows": [
+    {
+      "card": "emergency-physician",
+      "profile": "R04",
+      "expectedHome": "/workforce/triage-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M03-S01",
+        "M03-S03",
+        "M04-S01",
+        "M05-S01",
+        "M05-S04",
+        "M08-S03",
+        "M11-S08",
+        "M11-S09",
+        "M16-S02"
+      ],
+      "serviceStatusCounts": {
+        "200": 7
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "doctor",
+      "profile": "R01",
+      "expectedHome": "/workforce/doctor",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M02-S01",
+        "M03-S01",
+        "M04-S01",
+        "M04-S02",
+        "M04-S06",
+        "M05-S04",
+        "M08-S01",
+        "M10-S01",
+        "M11-S08",
+        "M16-S01",
+        "M31-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "anaesthetist",
+      "profile": "R21",
+      "expectedHome": "/workforce/theatre",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M08-S05",
+        "M14-S01",
+        "M14-S03",
+        "M14-S05",
+        "M14-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "surgeon",
+      "profile": "R20",
+      "expectedHome": "/workforce/theatre",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M14-S01",
+        "M14-S03",
+        "M14-S05",
+        "M14-S06",
+        "M31-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "theatre-nurse",
+      "profile": "R22",
+      "expectedHome": "/workforce/theatre",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M10-S03",
+        "M14-S01",
+        "M14-S03",
+        "M14-S05",
+        "M14-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "specialty-physician",
+      "profile": "R02",
+      "expectedHome": "/workforce/specialty-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S03",
+        "M02-S01",
+        "M04-S01",
+        "M08-S01",
+        "M11-S02",
+        "M16-S01",
+        "M17-P01-S01",
+        "M17-S01",
+        "M37-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 1
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "second-doctor",
+      "profile": "R01",
+      "expectedHome": "/workforce/prescriber",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M04-S01",
+        "M04-S02",
+        "M04-S06",
+        "M05-S04",
+        "M08-S01"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "specialty-clinician",
+      "profile": "R02",
+      "expectedHome": "/workforce/specialty-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M17-P01-S01",
+        "M17-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "lab-orderer",
+      "profile": "R01",
+      "expectedHome": "/workforce/laboratory",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M11-S01",
+        "M11-S02",
+        "M11-S03",
+        "M11-S04",
+        "M11-S05",
+        "M11-S06",
+        "M11-S07",
+        "M11-S08"
+      ],
+      "serviceStatusCounts": {
+        "200": 7
+      }
+    },
+    {
+      "card": "prescription-authorizer",
+      "profile": "R01",
+      "expectedHome": "/workforce/prescriber",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M08-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "imaging-orderer",
+      "profile": "R01",
+      "expectedHome": "/workforce/radiology",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M04-S01",
+        "M04-S02",
+        "M04-S06",
+        "M12-S01",
+        "M12-S02",
+        "M12-S04",
+        "M12-S05",
+        "M12-S06",
+        "M12-S07"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "allergy-recorder",
+      "profile": "R01",
+      "expectedHome": "/workforce/allergy-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M07-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "transfusion-physician",
+      "profile": "R23",
+      "expectedHome": "/workforce/blood-bank-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M15-S01",
+        "M15-S02",
+        "M15-S03",
+        "M15-S04",
+        "M15-S05",
+        "M15-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 6
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "allergy-checker",
+      "profile": "R01",
+      "expectedHome": "/workforce/allergy-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M07-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "receiving-clinician",
+      "profile": "R24",
+      "expectedHome": "/workforce/referral-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M16-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "nurse",
+      "profile": "R06",
+      "expectedHome": "/workforce/nurse",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M04-S01",
+        "M04-S02",
+        "M04-S04",
+        "M06-S01",
+        "M06-S02",
+        "M07-S01",
+        "M09-S01",
+        "M10-S01",
+        "M10-S02",
+        "M10-S04",
+        "M15-S05",
+        "M37-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 7
+      }
+    },
+    {
+      "card": "triage-nurse",
+      "profile": "R05",
+      "expectedHome": "/workforce/triage-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M03-S01",
+        "M03-S03",
+        "M03-S04",
+        "M03-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "medication-nurse",
+      "profile": "R06",
+      "expectedHome": "/workforce/medication-nurse",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M07-S01",
+        "M09-S01"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "dose-witness",
+      "profile": "R06",
+      "expectedHome": "/workforce/medication-nurse",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M07-S01",
+        "M09-S01"
+      ],
+      "serviceStatusCounts": {},
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "care-planner",
+      "profile": "R06",
+      "expectedHome": "/workforce/nurse",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M04-S01",
+        "M04-S02",
+        "M04-S04",
+        "M10-S01",
+        "M10-S02",
+        "M10-S04"
+      ],
+      "serviceStatusCounts": {},
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "theatre-receiver",
+      "profile": "R06",
+      "expectedHome": "/workforce/theatre",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M04-S01",
+        "M04-S02",
+        "M04-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 1
+      }
+    },
+    {
+      "card": "care-plan-checker",
+      "profile": "R07",
+      "expectedHome": "/workforce/nurse",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M10-S01",
+        "M10-S02",
+        "M10-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 5
+      }
+    },
+    {
+      "card": "ward-manager",
+      "profile": "R07",
+      "expectedHome": "/workforce/ward-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M04-S01",
+        "M04-S03",
+        "M04-S04",
+        "M06-S02",
+        "M10-S01",
+        "M10-S02",
+        "M10-S04",
+        "M24-S03",
+        "M37-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 8,
+        "503": 1
+      }
+    },
+    {
+      "card": "transfusion-nurse",
+      "profile": "R06",
+      "expectedHome": "/workforce/blood-bank-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M07-S01",
+        "M15-S01",
+        "M15-S02",
+        "M15-S03",
+        "M15-S04",
+        "M15-S05",
+        "M15-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 6
+      }
+    },
+    {
+      "card": "ward-clerk",
+      "profile": "R10",
+      "expectedHome": "/workforce/ward-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M01-S02",
+        "M01-S05",
+        "M04-S01",
+        "M04-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "admission-approver",
+      "profile": "R10",
+      "expectedHome": "/workforce/ward-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M01-S02",
+        "M01-S05",
+        "M04-S01",
+        "M04-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "theatre-booker",
+      "profile": "R20B",
+      "expectedHome": "/workforce/theatre",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M14-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "theatre-emergency-approver",
+      "profile": "R20E",
+      "expectedHome": "/workforce/theatre",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M14-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "theatre-config-maker",
+      "profile": "R20C",
+      "expectedHome": "/workforce/theatre",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M14-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "theatre-config-checker",
+      "profile": "R61",
+      "expectedHome": "/workforce/theatre",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M14-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "specialty-config-maker",
+      "profile": "R02",
+      "expectedHome": "/workforce/specialty-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M17-P01-S01",
+        "M17-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "specialty-config-checker",
+      "profile": "R61",
+      "expectedHome": "/workforce/specialty-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "medication-config-maker",
+      "profile": "R01",
+      "expectedHome": "/workforce/prescriber",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M03-S01",
+        "M08-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "404": 1
+      }
+    },
+    {
+      "card": "medication-config-checker",
+      "profile": "R61",
+      "expectedHome": "/workforce/prescriber",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "referral-clerk",
+      "profile": "R24",
+      "expectedHome": "/workforce/referral-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M16-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "referral-authorizer",
+      "profile": "R24",
+      "expectedHome": "/workforce/referral-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M16-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "referral-evidence-requester",
+      "profile": "R24",
+      "expectedHome": "/workforce/referral-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M16-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "referral-evidence-issuer",
+      "profile": "R24",
+      "expectedHome": "/workforce/referral-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M16-S01"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "patient",
+      "profile": "R46",
+      "expectedHome": "/portal/patient",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "portal",
+      "registeredScreenLinks": [],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "portal-verifier",
+      "profile": "R18P",
+      "expectedHome": "/workforce/patient-services",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M18-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 6
+      }
+    },
+    {
+      "card": "portal-support",
+      "profile": "R18P",
+      "expectedHome": "/workforce/patient-services",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M18-S07"
+      ],
+      "serviceStatusCounts": {},
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "portal-activator",
+      "profile": "R18P",
+      "expectedHome": "/workforce/patient-services",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M18-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 3
+      }
+    },
+    {
+      "card": "portal-admin",
+      "profile": "R18P",
+      "expectedHome": "/workforce/patient-services",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M18-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 6
+      }
+    },
+    {
+      "card": "pharmacist",
+      "profile": "R11",
+      "expectedHome": "/workforce/pharmacy",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M08-S04",
+        "M13-S01",
+        "M13-S05",
+        "M13-S06",
+        "M13-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "pharmacy-technician",
+      "profile": "R12",
+      "expectedHome": "/workforce/pharmacy",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M13-S01",
+        "M13-S02",
+        "M13-S03",
+        "M13-S05",
+        "M13-S06",
+        "M13-S07",
+        "M21-S01",
+        "M22-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 7,
+        "403": 1
+      }
+    },
+    {
+      "card": "stock-approver",
+      "profile": "R12",
+      "expectedHome": "/workforce/pharmacy",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M13-S01",
+        "M13-S02",
+        "M13-S03",
+        "M13-S05",
+        "M13-S06",
+        "M13-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 5,
+        "403": 1
+      }
+    },
+    {
+      "card": "lab-technician",
+      "profile": "R15",
+      "expectedHome": "/workforce/laboratory",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M11-S01",
+        "M11-S03",
+        "M11-S05",
+        "M11-S06",
+        "M11-S07",
+        "M11-S08"
+      ],
+      "serviceStatusCounts": {
+        "200": 7
+      }
+    },
+    {
+      "card": "lab-specimen-receiver",
+      "profile": "R15",
+      "expectedHome": "/workforce/laboratory",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M11-S01",
+        "M11-S03",
+        "M11-S04",
+        "M11-S05",
+        "M11-S06",
+        "M11-S07",
+        "M11-S08"
+      ],
+      "serviceStatusCounts": {
+        "200": 8,
+        "403": 1
+      }
+    },
+    {
+      "card": "lab-config-maker",
+      "profile": "R15",
+      "expectedHome": "/workforce/laboratory",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M11-S01",
+        "M11-S03",
+        "M11-S04",
+        "M11-S05",
+        "M11-S06",
+        "M11-S08"
+      ],
+      "serviceStatusCounts": {},
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "lab-verifier",
+      "profile": "R16",
+      "expectedHome": "/workforce/laboratory",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M11-S01",
+        "M11-S03",
+        "M11-S04",
+        "M11-S05",
+        "M11-S06",
+        "M11-S07",
+        "M11-S08"
+      ],
+      "serviceStatusCounts": {
+        "200": 9
+      }
+    },
+    {
+      "card": "lab-config-checker",
+      "profile": "R61",
+      "expectedHome": "/workforce/laboratory",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M11-S01",
+        "M11-S03",
+        "M11-S04",
+        "M11-S05",
+        "M11-S06",
+        "M11-S08"
+      ],
+      "serviceStatusCounts": {
+        "200": 7
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "radiographer",
+      "profile": "R18",
+      "expectedHome": "/workforce/radiology",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M12-S01",
+        "M12-S02",
+        "M12-S04",
+        "M12-S06",
+        "M12-S07",
+        "M23-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 5
+      }
+    },
+    {
+      "card": "radiologist",
+      "profile": "R19",
+      "expectedHome": "/workforce/radiology",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M04-S02",
+        "M12-S01",
+        "M12-S02",
+        "M12-S04",
+        "M12-S05",
+        "M12-S06",
+        "M12-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      }
+    },
+    {
+      "card": "radiologist-verifier",
+      "profile": "R19",
+      "expectedHome": "/workforce/radiology",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M12-S01",
+        "M12-S02",
+        "M12-S04",
+        "M12-S05",
+        "M12-S06",
+        "M12-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      }
+    },
+    {
+      "card": "imaging-config-maker",
+      "profile": "R18",
+      "expectedHome": "/workforce/radiology",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M12-S01",
+        "M12-S02",
+        "M12-S04",
+        "M12-S05",
+        "M12-S06",
+        "M12-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      }
+    },
+    {
+      "card": "imaging-config-checker",
+      "profile": "R61",
+      "expectedHome": "/workforce/radiology",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M12-S01",
+        "M12-S02",
+        "M12-S04",
+        "M12-S05",
+        "M12-S06",
+        "M12-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "blood-bank-technician",
+      "profile": "R23",
+      "expectedHome": "/workforce/blood-bank-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M15-S01",
+        "M15-S02",
+        "M15-S03",
+        "M15-S04",
+        "M15-S05",
+        "M15-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 6
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "blood-bank-reviewer",
+      "profile": "R23",
+      "expectedHome": "/workforce/blood-bank-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M15-S01",
+        "M15-S02",
+        "M15-S03",
+        "M15-S04",
+        "M15-S05",
+        "M15-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 6
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "blood-bank-officer",
+      "profile": "R23",
+      "expectedHome": "/workforce/blood-bank-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M15-S01",
+        "M15-S02",
+        "M15-S03",
+        "M15-S04",
+        "M15-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 6
+      }
+    },
+    {
+      "card": "blood-bank-senior-reviewer",
+      "profile": "R23",
+      "expectedHome": "/workforce/blood-bank-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M15-S01",
+        "M15-S02",
+        "M15-S03",
+        "M15-S04",
+        "M15-S05",
+        "M15-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 6
+      }
+    },
+    {
+      "card": "receptionist",
+      "profile": "R08",
+      "expectedHome": "/workforce/reception",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M01-S02",
+        "M01-S05",
+        "M02-S01",
+        "M02-S04",
+        "M03-S01",
+        "M31-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "identity-verifier",
+      "profile": "R08",
+      "expectedHome": "/workforce/reception",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M01-S02",
+        "M01-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "scheduler",
+      "profile": "R09",
+      "expectedHome": "/workforce/scheduler",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M01-S02",
+        "M02-S01",
+        "M02-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "waitlist-coordinator",
+      "profile": "R09",
+      "expectedHome": "/workforce/scheduler",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M01-S02",
+        "M02-S01",
+        "M02-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "scheduling-supervisor",
+      "profile": "R09",
+      "expectedHome": "/workforce/scheduler",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M01-S02",
+        "M02-S01",
+        "M02-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "accountant",
+      "profile": "R26",
+      "expectedHome": "/workforce/billing",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M19-S03",
+        "M19-S04",
+        "M19-S06",
+        "M20-S01",
+        "M20-S03",
+        "M20-S05",
+        "M21-S05",
+        "M28-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "billing-approver",
+      "profile": "R26",
+      "expectedHome": "/workforce/billing",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M19-S03",
+        "M19-S04",
+        "M19-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 6
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "cashier",
+      "profile": "R25",
+      "expectedHome": "/workforce/billing",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M19-S03",
+        "M19-S04",
+        "M19-S06",
+        "M19-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      }
+    },
+    {
+      "card": "billing-supervisor",
+      "profile": "R26",
+      "expectedHome": "/workforce/billing",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M19-S03",
+        "M19-S04",
+        "M19-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 5
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "prices-proposer",
+      "profile": "R26",
+      "expectedHome": "/workforce/billing",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M19-S03",
+        "M19-S04",
+        "M19-S06",
+        "M19-S07"
+      ],
+      "serviceStatusCounts": {},
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "prices-approver",
+      "profile": "R61",
+      "expectedHome": "/workforce/billing",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M19-S03",
+        "M19-S04",
+        "M19-S06",
+        "M19-S07",
+        "M19-S08"
+      ],
+      "serviceStatusCounts": {
+        "200": 5
+      }
+    },
+    {
+      "card": "insurance-clerk",
+      "profile": "R27",
+      "expectedHome": "/workforce/insurance-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M19-S03",
+        "M19-S04",
+        "M19-S06",
+        "M19-S07",
+        "M20-S01",
+        "M20-S03",
+        "M20-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      }
+    },
+    {
+      "card": "claims-officer",
+      "profile": "R27",
+      "expectedHome": "/workforce/insurance-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M20-S01",
+        "M20-S03",
+        "M20-S05"
+      ],
+      "serviceStatusCounts": {},
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "payer-configurer",
+      "profile": "R27",
+      "expectedHome": "/workforce/insurance-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M20-S01",
+        "M20-S03",
+        "M20-S04",
+        "M20-S05",
+        "M20-S06",
+        "M20-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "payer-activator",
+      "profile": "R27",
+      "expectedHome": "/workforce/insurance-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M20-S01",
+        "M20-S03",
+        "M20-S04",
+        "M20-S05",
+        "M20-S06",
+        "M20-S07"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "claims-adjudicator",
+      "profile": "R27",
+      "expectedHome": "/workforce/insurance-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M20-S01",
+        "M20-S02",
+        "M20-S03",
+        "M20-S04",
+        "M20-S05"
+      ],
+      "serviceStatusCounts": {},
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "adjudication-checker",
+      "profile": "R27",
+      "expectedHome": "/workforce/insurance-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01",
+        "M20-S01",
+        "M20-S03",
+        "M20-S04",
+        "M20-S05",
+        "M20-S06"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "hr-manager",
+      "profile": "R31",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 6
+      }
+    },
+    {
+      "card": "hr-officer",
+      "profile": "R31",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "hr-approver",
+      "profile": "R31",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 7
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "roster-planner",
+      "profile": "R31R",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 1
+      }
+    },
+    {
+      "card": "roster-reviewer",
+      "profile": "R31R",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 2
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "payroll-officer",
+      "profile": "R32",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 3
+      }
+    },
+    {
+      "card": "payroll-approver",
+      "profile": "R32",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 3
+      }
+    },
+    {
+      "card": "labour-rules-maker",
+      "profile": "R32",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 2
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "labour-rules-checker",
+      "profile": "R32",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 2
+      }
+    },
+    {
+      "card": "gate-attendant",
+      "profile": "R50",
+      "expectedHome": "/workforce/human-resources-manager",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M24-S01",
+        "M24-S02",
+        "M24-S03",
+        "M24-S04",
+        "M24-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 3
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "credential-recorder",
+      "profile": "R43C",
+      "expectedHome": "/workforce/access-administrator",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "credential-verifier",
+      "profile": "R43C",
+      "expectedHome": "/workforce/access-administrator",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "procurement",
+      "profile": "R28",
+      "expectedHome": "/workforce/procurement",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M21-S01",
+        "M21-S04",
+        "M22-S01",
+        "M22-S03",
+        "M22-S05"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "procurement-approver",
+      "profile": "R28",
+      "expectedHome": "/workforce/procurement",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M21-S01",
+        "M21-S03",
+        "M21-S04",
+        "M21-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "buyer",
+      "profile": "R28",
+      "expectedHome": "/workforce/procurement",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M21-S01",
+        "M21-S04"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "goods-receiver",
+      "profile": "R28",
+      "expectedHome": "/workforce/procurement",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M21-S01",
+        "M21-S03",
+        "M21-S04",
+        "M21-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "supplier-qualifier",
+      "profile": "R28",
+      "expectedHome": "/workforce/procurement",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M21-S01",
+        "M21-S03",
+        "M21-S04",
+        "M21-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "stores",
+      "profile": "R29",
+      "expectedHome": "/workforce/stores",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M21-S02",
+        "M21-S03",
+        "M21-S04",
+        "M21-S05",
+        "M22-S01",
+        "M22-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 5
+      },
+      "earlierResult": "card-not-available"
+    },
+    {
+      "card": "stores-clerk",
+      "profile": "R29",
+      "expectedHome": "/workforce/stores",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M22-S01"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "stores-approver",
+      "profile": "R29",
+      "expectedHome": "/workforce/stores",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M22-S01",
+        "M22-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "stores-supervisor",
+      "profile": "R29",
+      "expectedHome": "/workforce/stores",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M22-S01",
+        "M22-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      },
+      "earlierResult": "browser-error"
+    },
+    {
+      "card": "facilities",
+      "profile": "R30",
+      "expectedHome": "/workforce/facilities",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M23-S01",
+        "M23-S03",
+        "M23-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      }
+    },
+    {
+      "card": "asset-officer",
+      "profile": "R30",
+      "expectedHome": "/workforce/facilities",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M23-S01",
+        "M23-S03",
+        "M23-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "asset-approver",
+      "profile": "R30",
+      "expectedHome": "/workforce/facilities",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M23-S01",
+        "M23-S03",
+        "M23-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 1
+      }
+    },
+    {
+      "card": "asset-manager",
+      "profile": "R30",
+      "expectedHome": "/workforce/facilities",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M23-S01",
+        "M23-S03",
+        "M23-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 1
+      }
+    },
+    {
+      "card": "biomedical-technician",
+      "profile": "R30",
+      "expectedHome": "/workforce/facilities",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M23-S01",
+        "M23-S03",
+        "M23-S05",
+        "M36-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "maintenance-approver",
+      "profile": "R30",
+      "expectedHome": "/workforce/facilities",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M23-S01",
+        "M23-S03",
+        "M23-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 1
+      }
+    },
+    {
+      "card": "driver",
+      "profile": "R49",
+      "expectedHome": "/workforce/driver",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M25-S01",
+        "M25-S03",
+        "M25-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "transport-desk",
+      "profile": "R33",
+      "expectedHome": "/workforce/driver",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M23-S01",
+        "M25-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 7,
+        "403": 5
+      }
+    },
+    {
+      "card": "dispatcher",
+      "profile": "R33",
+      "expectedHome": "/workforce/driver",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M23-S01",
+        "M25-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 5,
+        "403": 6
+      }
+    },
+    {
+      "card": "dietitian",
+      "profile": "R34",
+      "expectedHome": "/workforce/dietitian",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M07-S01",
+        "M26-S01",
+        "M26-S03"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "transport-supervisor",
+      "profile": "R33",
+      "expectedHome": "/workforce/driver",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M25-S01",
+        "M25-S03",
+        "M25-S04"
+      ],
+      "serviceStatusCounts": {
+        "403": 3
+      }
+    },
+    {
+      "card": "diet-planner",
+      "profile": "R34",
+      "expectedHome": "/workforce/dietitian",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M26-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 8
+      }
+    },
+    {
+      "card": "clinical-dietitian",
+      "profile": "R34",
+      "expectedHome": "/workforce/dietitian",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M26-S01",
+        "M26-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "diet-checker",
+      "profile": "R34",
+      "expectedHome": "/workforce/dietitian",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M26-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 8
+      }
+    },
+    {
+      "card": "nutrition-approver",
+      "profile": "R34",
+      "expectedHome": "/workforce/dietitian",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M26-S01",
+        "M26-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "kitchen-staff",
+      "profile": "R35",
+      "expectedHome": "/workforce/dietitian",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M26-S01",
+        "M26-S03",
+        "M26-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "kitchen",
+      "profile": "R35",
+      "expectedHome": "/workforce/dietitian",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M26-S01",
+        "M26-S03",
+        "M26-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 8
+      }
+    },
+    {
+      "card": "meal-porter",
+      "profile": "R35",
+      "expectedHome": "/workforce/dietitian",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M26-S01",
+        "M26-S03",
+        "M26-S04"
+      ],
+      "serviceStatusCounts": {
+        "403": 8
+      }
+    },
+    {
+      "card": "mortuary",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01",
+        "M31-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 2,
+        "404": 1
+      }
+    },
+    {
+      "card": "mortuary-attendant",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "mortuary-intake",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "mortuary-reviewer",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01",
+        "M27-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "mortuary-authorizer",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01",
+        "M27-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "mortuary-handover",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01",
+        "M27-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "mortuary-custody",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01",
+        "M27-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "custody-receiver",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01",
+        "M27-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "mortality-reference",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "mortuary-evidence-requester",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "mortuary-evidence-issuer",
+      "profile": "R36",
+      "expectedHome": "/workforce/mortuary-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M27-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5,
+        "404": 1
+      }
+    },
+    {
+      "card": "document-author",
+      "profile": "R37",
+      "expectedHome": "/workforce/document-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M31-S01",
+        "M31-S02"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "template-approver",
+      "profile": "R61",
+      "expectedHome": "/workforce/document-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M31-S01",
+        "M31-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "hospital-director",
+      "profile": "R38",
+      "expectedHome": "/workforce/management",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M28-S01",
+        "M29-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "statistician",
+      "profile": "R38S",
+      "expectedHome": "/workforce/analytics-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M28-S01",
+        "M28-S21",
+        "M28-S22",
+        "M28-S23",
+        "M28-S24"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "statistics-approver",
+      "profile": "R38S",
+      "expectedHome": "/workforce/analytics-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M28-S01",
+        "M28-S04",
+        "M28-S21",
+        "M28-S22",
+        "M28-S23",
+        "M28-S24"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 7
+      }
+    },
+    {
+      "card": "statistics-submitter",
+      "profile": "R38S",
+      "expectedHome": "/workforce/analytics-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M28-S01",
+        "M28-S21",
+        "M28-S22",
+        "M28-S23",
+        "M28-S24"
+      ],
+      "serviceStatusCounts": {
+        "403": 7
+      }
+    },
+    {
+      "card": "analytics-engineer",
+      "profile": "R38E",
+      "expectedHome": "/workforce/analytics-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M28-S01",
+        "M28-S04",
+        "M28-S22",
+        "M28-S23",
+        "M28-S24"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 5
+      }
+    },
+    {
+      "card": "report-designer",
+      "profile": "R38",
+      "expectedHome": "/workforce/analytics-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M28-S01",
+        "M28-S22",
+        "M28-S23",
+        "M28-S24"
+      ],
+      "serviceStatusCounts": {
+        "403": 6
+      }
+    },
+    {
+      "card": "facility-admin",
+      "profile": "R39",
+      "expectedHome": "/workforce/facility-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M04-S04",
+        "M10-S01",
+        "M19-S08",
+        "M24-S01",
+        "M29-S01",
+        "M29-S04",
+        "M30-S02",
+        "M31-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3
+      }
+    },
+    {
+      "card": "facility-approver",
+      "profile": "R61",
+      "expectedHome": "/workforce/facility-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M29-S03",
+        "M29-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "evidence-requester",
+      "profile": "R39",
+      "expectedHome": "/workforce/facility-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M29-S01",
+        "M29-S04",
+        "M31-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "evidence-issuer",
+      "profile": "R61",
+      "expectedHome": "/workforce/facility-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M29-S03",
+        "M29-S04",
+        "M31-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 2
+      }
+    },
+    {
+      "card": "content-clinical-reviewer",
+      "profile": "R40",
+      "expectedHome": "/workforce/content-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M30-S01",
+        "M30-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "content-author",
+      "profile": "R40",
+      "expectedHome": "/workforce/content-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M30-S01",
+        "M30-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "privacy-intake",
+      "profile": "R41",
+      "expectedHome": "/workforce/privacy-officer",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M32-S01",
+        "M32-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "content-policy-reviewer",
+      "profile": "R40",
+      "expectedHome": "/workforce/content-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M30-S01",
+        "M30-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 6
+      }
+    },
+    {
+      "card": "privacy-reviewer",
+      "profile": "R41",
+      "expectedHome": "/workforce/privacy-officer",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M18-S07",
+        "M32-S01",
+        "M32-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "consent-clerk",
+      "profile": "R41",
+      "expectedHome": "/workforce/privacy-officer",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M32-S01",
+        "M32-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "directive-maker",
+      "profile": "R41",
+      "expectedHome": "/workforce/privacy-officer",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M32-S01",
+        "M32-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 5
+      }
+    },
+    {
+      "card": "directive-checker",
+      "profile": "R41",
+      "expectedHome": "/workforce/privacy-officer",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M32-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 7
+      }
+    },
+    {
+      "card": "directive-activator",
+      "profile": "R41",
+      "expectedHome": "/workforce/privacy-officer",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M32-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 7
+      }
+    },
+    {
+      "card": "privacy-evidence-requester",
+      "profile": "R41",
+      "expectedHome": "/workforce/privacy-officer",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M32-S01",
+        "M32-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "access-approver",
+      "profile": "R43",
+      "expectedHome": "/workforce/access-administrator",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "privacy-evidence-issuer",
+      "profile": "R41",
+      "expectedHome": "/workforce/privacy-officer",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M32-S01",
+        "M32-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "auditor",
+      "profile": "R42",
+      "expectedHome": "/workforce/auditor",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M34-S01",
+        "M34-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 5
+      }
+    },
+    {
+      "card": "audit-reviewer",
+      "profile": "R42",
+      "expectedHome": "/workforce/auditor",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M34-S01",
+        "M34-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 4
+      }
+    },
+    {
+      "card": "audit-clerk",
+      "profile": "R42",
+      "expectedHome": "/workforce/auditor",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M34-S01",
+        "M34-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 5,
+        "403": 5
+      }
+    },
+    {
+      "card": "it-admin",
+      "profile": "R47",
+      "expectedHome": "/workforce/it-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M35-S01",
+        "M38-S01",
+        "M39-S02",
+        "M40-S01",
+        "M40-S02",
+        "M40-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 5
+      }
+    },
+    {
+      "card": "reliability-operator",
+      "profile": "R45",
+      "expectedHome": "/workforce/it-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M40-S01",
+        "M40-S02",
+        "M40-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      }
+    },
+    {
+      "card": "reliability-approver",
+      "profile": "R45",
+      "expectedHome": "/workforce/it-admin",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M40-S01",
+        "M40-S02",
+        "M40-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 4
+      }
+    },
+    {
+      "card": "fleet-approver",
+      "profile": "R48",
+      "expectedHome": "/workforce/fleet-management",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M39-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1
+      }
+    },
+    {
+      "card": "fleet-operator",
+      "profile": "R48",
+      "expectedHome": "/workforce/fleet-management",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M39-S01",
+        "M40-S01",
+        "M40-S02",
+        "M40-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 2
+      }
+    },
+    {
+      "card": "integration-engineer",
+      "profile": "R44",
+      "expectedHome": "/workforce/integration-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M35-S01",
+        "M35-S04",
+        "M35-S05",
+        "M36-S01",
+        "M38-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "integration-approver",
+      "profile": "R44",
+      "expectedHome": "/workforce/integration-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M35-S01",
+        "M35-S04",
+        "M35-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "device-enrolment",
+      "profile": "R60",
+      "expectedHome": "/workforce/device-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M36-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "integration-operator",
+      "profile": "R44",
+      "expectedHome": "/workforce/integration-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M35-S01",
+        "M35-S04",
+        "M35-S05"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "device-reviewer",
+      "profile": "R60",
+      "expectedHome": "/workforce/device-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M36-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "device-technician",
+      "profile": "R60",
+      "expectedHome": "/workforce/device-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M36-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "device-approver",
+      "profile": "R60",
+      "expectedHome": "/workforce/device-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M36-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "notification-composer",
+      "profile": "R59",
+      "expectedHome": "/workforce/notifications-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M35-S04",
+        "M37-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 10
+      }
+    },
+    {
+      "card": "notification-approver",
+      "profile": "R59",
+      "expectedHome": "/workforce/notifications-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M37-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 10
+      }
+    },
+    {
+      "card": "notification-recipient",
+      "profile": "R58",
+      "expectedHome": "/workforce/notifications-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M37-S01",
+        "M37-S03",
+        "M37-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 7
+      }
+    },
+    {
+      "card": "route-proposer",
+      "profile": "R59",
+      "expectedHome": "/workforce/notifications-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M37-S01",
+        "M37-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 8
+      }
+    },
+    {
+      "card": "route-activator",
+      "profile": "R59",
+      "expectedHome": "/workforce/notifications-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M37-S01",
+        "M37-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 8
+      }
+    },
+    {
+      "card": "offline-clerk",
+      "profile": "R45",
+      "expectedHome": "/workforce/offline-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M38-S01",
+        "M38-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "offline-supervisor",
+      "profile": "R45",
+      "expectedHome": "/workforce/offline-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M38-S01",
+        "M38-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "offline-checker",
+      "profile": "R45",
+      "expectedHome": "/workforce/offline-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M38-S01",
+        "M38-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "offline-device-operator",
+      "profile": "R45",
+      "expectedHome": "/workforce/offline-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M38-S01",
+        "M38-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "offline-device-verifier",
+      "profile": "R45",
+      "expectedHome": "/workforce/offline-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M38-S01",
+        "M38-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "offline-contract-author",
+      "profile": "R45",
+      "expectedHome": "/workforce/offline-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M38-S01",
+        "M38-S03"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "programmes-coverage",
+      "profile": "R53",
+      "expectedHome": "/workforce/programmes-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01",
+        "M19-S01",
+        "M20-S01",
+        "M28-S04"
+      ],
+      "serviceStatusCounts": {
+        "200": 2,
+        "403": 3
+      }
+    },
+    {
+      "card": "programmes-coverage-checker",
+      "profile": "R53",
+      "expectedHome": "/workforce/programmes-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M01-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 4
+      }
+    },
+    {
+      "card": "programmes-finance",
+      "profile": "R54",
+      "expectedHome": "/workforce/programmes-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11",
+        "M19-S01"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 5
+      }
+    },
+    {
+      "card": "programmes-finance-checker",
+      "profile": "R54",
+      "expectedHome": "/workforce/programmes-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 5
+      }
+    },
+    {
+      "card": "programmes-surveillance",
+      "profile": "R51",
+      "expectedHome": "/workforce/programmes-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {
+        "403": 1
+      }
+    },
+    {
+      "card": "programmes-surveillance-checker",
+      "profile": "R51",
+      "expectedHome": "/workforce/programmes-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {}
+    },
+    {
+      "card": "programmes-exchange-maker",
+      "profile": "R55",
+      "expectedHome": "/workforce/programmes-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {
+        "200": 3,
+        "403": 2
+      }
+    },
+    {
+      "card": "programmes-exchange-checker",
+      "profile": "R55",
+      "expectedHome": "/workforce/programmes-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {
+        "200": 4,
+        "403": 3
+      }
+    },
+    {
+      "card": "programmes-feedback-owner",
+      "profile": "R55",
+      "expectedHome": "/workforce/programmes-team",
+      "result": "signed-in-landing",
+      "expectedPath": true,
+      "area": "workforce",
+      "registeredScreenLinks": [
+        "G-S06",
+        "G-S11"
+      ],
+      "serviceStatusCounts": {
+        "200": 1,
+        "403": 6
+      }
+    }
+  ],
+  "finished": "2026-12-09T12:02:16.023Z"
+}

@@ -1,0 +1,23 @@
+  FAIL analytics_feed_synthetic_test tables=4 expected=5 rows=20 restore_errors=2
+  FAIL analytics_synthetic_test tables=22 expected=41 rows=1 restore_errors=22
+  FAIL audit_relay_synthetic_test tables=5 expected=7 rows=228 restore_errors=3
+  FAIL audit_synthetic_test tables=12 expected=21 rows=1
+  FAIL clinical_synthetic_test tables=143 expected=262 rows=693 restore_errors=361
+  FAIL content_synthetic_test tables=30 expected=57 rows=1 restore_errors=30
+  FAIL fleet_synthetic_test tables=17 expected=34 rows=0 restore_errors=20
+  FAIL hr_synthetic_test tables=36 expected=69 rows=1 restore_errors=37
+  FAIL insurance_synthetic_test tables=20 expected=37 rows=1 restore_errors=3
+  FAIL integration_synthetic_test tables=19 expected=35 rows=1 restore_errors=5
+  FAIL nutrition_synthetic_test tables=19 expected=35 rows=1 restore_errors=21
+  FAIL offline_synthetic_test tables=16 expected=29 rows=1 restore_errors=16
+  FAIL operations_synthetic_test tables=188 expected=373 rows=213 restore_errors=214
+  FAIL pharmacy_synthetic_test tables=22 expected=41 rows=2 restore_errors=23
+  FAIL portal_synthetic_test tables=15 expected=27 rows=2 restore_errors=3
+  FAIL privacy_synthetic_test tables=15 expected=27 rows=8 restore_errors=3
+  FAIL programmes_synthetic_test tables=46 expected=89 rows=1 restore_errors=57
+  FAIL referrals_synthetic_test tables=15 expected=27 rows=1 restore_errors=3
+  FAIL reliability_synthetic_test tables=23 expected=46 rows=264 restore_errors=26
+  FAIL scheduling_synthetic_test tables=20 expected=37 rows=467 restore_errors=6
+  FAIL specialty_synthetic_test tables=20 expected=34 rows=9 restore_errors=6
+RESULT: FAIL (21 failed, 0 passed)
+2026-12-09T11:51:05Z medicuria-restore-drill removed container medicuria-restore-drill-becb3b87e300

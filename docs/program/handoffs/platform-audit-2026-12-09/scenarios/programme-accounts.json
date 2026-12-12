@@ -1,0 +1,237 @@
+{
+  "started": "2026-12-09T13:46:27.894Z",
+  "origin": "https://medicuria.hospital:13443",
+  "rows": [
+    {
+      "card": "programmes-coverage",
+      "started": "2026-12-09T13:46:29.808Z",
+      "tasks": [
+        {
+          "id": "UHC-F-P01",
+          "registeredTask": "/workforce/programmes/universal-health-coverage/dashboard",
+          "homeLink": true,
+          "atTask": true,
+          "documentStatus": 200,
+          "reads": {
+            "GET api/*/proxy/*/* 403": 4,
+            "GET api/*/proxy/* 403": 1,
+            "GET api/m19/proxy/* 200": 1,
+            "GET api/*/proxy/*/* 200": 2,
+            "GET api/*/proxy/* 200": 1,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          }
+        }
+      ],
+      "signedIn": true,
+      "homeProgrammeLinks": [
+        "UHC-F-P01",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T13:46:45.397Z"
+    },
+    {
+      "card": "programmes-coverage-checker",
+      "started": "2026-12-09T13:46:47.019Z",
+      "tasks": [
+        {
+          "id": "UHC-F-P01",
+          "registeredTask": "/workforce/programmes/universal-health-coverage/dashboard",
+          "homeLink": true,
+          "atTask": true,
+          "documentStatus": 200,
+          "reads": {}
+        }
+      ],
+      "signedIn": true,
+      "homeProgrammeLinks": [
+        "UHC-F-P01",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T13:47:06.977Z"
+    },
+    {
+      "card": "programmes-finance",
+      "started": "2026-12-09T13:47:07.921Z",
+      "tasks": [
+        {
+          "id": "FIN-F-P01",
+          "registeredTask": "/workforce/programmes/health-financing/dashboard",
+          "homeLink": true,
+          "atTask": true,
+          "documentStatus": 200,
+          "reads": {
+            "GET api/*/proxy/*/* 403": 4,
+            "GET api/*/proxy/* 403": 1,
+            "GET api/*/proxy/* 200": 1,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/*/proxy/*/* 200": 1,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/m19/proxy/* 200": 1
+          }
+        }
+      ],
+      "signedIn": true,
+      "homeProgrammeLinks": [
+        "FIN-F-P01",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T13:47:24.949Z"
+    },
+    {
+      "card": "programmes-finance-checker",
+      "started": "2026-12-09T13:47:25.617Z",
+      "tasks": [
+        {
+          "id": "FIN-F-P01",
+          "registeredTask": "/workforce/programmes/health-financing/dashboard",
+          "homeLink": true,
+          "atTask": true,
+          "documentStatus": 200,
+          "reads": {
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/*/proxy/* 403": 1
+          }
+        }
+      ],
+      "signedIn": true,
+      "homeProgrammeLinks": [
+        "FIN-F-P01",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T13:47:39.990Z"
+    },
+    {
+      "card": "programmes-surveillance",
+      "started": "2026-12-09T13:47:40.755Z",
+      "tasks": [
+        {
+          "id": "SUR-F-P02",
+          "registeredTask": "/workforce/programmes/surveillance/signals",
+          "homeLink": true,
+          "atTask": true,
+          "documentStatus": 200,
+          "reads": {
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/*/proxy/*/* 200": 5,
+            "GET api/*/proxy/* 403": 1,
+            "GET api/*/proxy/* 200": 1,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/registry/proxy/*/* 200": 4
+          }
+        }
+      ],
+      "signedIn": true,
+      "homeProgrammeLinks": [
+        "SUR-F-P02",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T13:47:48.889Z"
+    },
+    {
+      "card": "programmes-surveillance-checker",
+      "started": "2026-12-09T13:47:49.281Z",
+      "tasks": [
+        {
+          "id": "SUR-F-P02",
+          "registeredTask": "/workforce/programmes/surveillance/signals",
+          "homeLink": true,
+          "atTask": true,
+          "documentStatus": 200,
+          "reads": {
+            "GET api/*/proxy/*/* 200": 5,
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/*/proxy/* 403": 1,
+            "GET api/*/proxy/* 200": 1,
+            "GET api/registry/proxy/* 200": 2,
+            "GET api/operations/proxy/*/facility-profile/display 200": 2,
+            "GET api/registry/proxy/*/* 200": 11
+          }
+        }
+      ],
+      "signedIn": true,
+      "homeProgrammeLinks": [
+        "SUR-F-P02",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T13:47:58.657Z"
+    },
+    {
+      "card": "programmes-exchange-maker",
+      "started": "2026-12-09T13:47:59.169Z",
+      "tasks": [
+        {
+          "id": "X-F-P01",
+          "registeredTask": "/workforce/programmes/exchange/connection",
+          "homeLink": true,
+          "atTask": true,
+          "documentStatus": 200,
+          "reads": {
+            "GET api/*/proxy/*/* 200": 1,
+            "GET api/*/proxy/* 200": 2,
+            "GET api/*/proxy/*/* 403": 2
+          }
+        }
+      ],
+      "signedIn": true,
+      "homeProgrammeLinks": [
+        "X-F-P01",
+        "X-F-P04",
+        "X-F-P07"
+      ],
+      "finished": "2026-12-09T13:48:07.878Z"
+    },
+    {
+      "card": "programmes-exchange-checker",
+      "started": "2026-12-09T13:48:08.430Z",
+      "tasks": [
+        {
+          "id": "X-F-P01",
+          "registeredTask": "/workforce/programmes/exchange/connection",
+          "homeLink": true,
+          "atTask": true,
+          "documentStatus": 200,
+          "reads": {
+            "GET api/*/proxy/*/* 200": 2,
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/*/proxy/* 200": 3,
+            "GET api/operations/proxy/*/facility-profile/display 200": 2,
+            "GET api/registry/proxy/* 200": 1
+          }
+        }
+      ],
+      "signedIn": true,
+      "homeProgrammeLinks": [
+        "X-F-P01",
+        "X-F-P04",
+        "X-F-P07"
+      ],
+      "finished": "2026-12-09T13:48:17.831Z"
+    },
+    {
+      "card": "programmes-feedback-owner",
+      "started": "2026-12-09T13:48:18.328Z",
+      "tasks": [
+        {
+          "id": "X-F-P06",
+          "registeredTask": "/workforce/programmes/exchange/inbox",
+          "homeLink": true,
+          "atTask": true,
+          "documentStatus": 200,
+          "reads": {
+            "GET api/*/proxy/*/* 403": 5,
+            "GET api/*/proxy/* 403": 1,
+            "GET api/*/proxy/* 200": 2,
+            "GET api/operations/proxy/*/facility-profile/display 200": 2
+          }
+        }
+      ],
+      "signedIn": true,
+      "homeProgrammeLinks": [
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T13:48:34.786Z"
+    }
+  ],
+  "finished": "2026-12-09T13:48:34.854Z"
+}

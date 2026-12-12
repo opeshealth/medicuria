@@ -1,0 +1,358 @@
+{
+  "started": "2026-12-09T15:11:00.876073+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "clinical-core",
+      "modulesInScope": [
+        "M01",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12"
+      ],
+      "selector": "RegistrationPgIntegrationTest#provisionalRegistrationCommitsPatientDemographicsAuditOutboxAndClaimAtomically+duplicateCandidateLookupIsReadOnlyAndScopedForTheRuntimeRole,EmergencyIntakeHttpPgIntegrationTest#createsProvisionalPatientAndCaseOverHttpWithScopeFromTheBearerOnly+concurrentHttpRetriesOfOneCommandCreateExactlyOnePatientAndCase,AdtWorkflowHttpPgIntegrationTest#privilegeConsentGuardedAssignmentOutcomeAndProjectionsOverRealHttpAndPostgres,AdtWorkflowPgIntegrationTest#guardedPlacementNeedsPrivilegeConsentAndTheApprovedAdmissionWithTheProposedBed,NoteDocumentationPgIntegrationTest#theDraftReviewRevisionAndSigningLoopIsEnforcedAndPersisted+coSignatureNeedsTheDesignatedReviewerAndTheCosignCapability,ObservationPgIntegrationTest#captureVerificationAndRejectionNeedAnIndependentVerifierWithTheCapability+aCorrectionKeepsTheOriginalAndTheLineageIsReconstructable,AllergyPgIntegrationTest#notAssessedNoKnownAllergiesUnknownAndHasAllergiesAreDistinctExplicitStates+reconciliationIsMakerCheckerWithStaleBasisProtectionAndOneAtomicApply,MedicationPgIntegrationTest#authorizeRecordsRevisionAndInputVersionsAndAdvances+highAlertNeedsAnIndependentCheckOfThatExactVersion+incompleteSnapshotRoutesToReviewAndCannotBeAuthorized,DoseAdministrationPgIntegrationTest#t02ResponseLossReplayReturnsTheOriginalOutcomeWithNoSecondEffect+t05MissingSafetySourcesBlockAdministrationButNotDocumentingNonAdministration+t08WitnessDiffersFromActorInTheDatabaseAndComesFromPolicy,NursingCarePlanPgIntegrationTest#lifecycleDraftPublishReviseApproveCompleteWithAppendOnlyRevisions+cancelRefusedWhileTasksAreOpenAndPendingRevisionIsKept,LabHttpPgIntegrationTest#fullLaboratoryFlowOverHttpOnRealPostgres,LabPgIntegrationTest#verificationIsSeparateQualifiedAndEnforcedInTheDatabase,ImagingPgIntegrationTest#fiveStateLifecycleWithVerifiedReportAndHashChainedHistory+screeningReferralRoutesToAReviewerWhoIsNotTheRequester+viewerLaunchIsAFailClosedSeamThatPreservesStudyMetadataAndAuditsTheRefusal",
+      "started": "2026-12-09T15:11:21.466186+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.allergy.AllergyPgIntegrationTest",
+          "test": "reconciliationIsMakerCheckerWithStaleBasisProtectionAndOneAtomicApply",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.allergy.AllergyPgIntegrationTest",
+          "test": "notAssessedNoKnownAllergiesUnknownAndHasAllergiesAreDistinctExplicitStates",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.doseadministration.DoseAdministrationPgIntegrationTest",
+          "test": "t08WitnessDiffersFromActorInTheDatabaseAndComesFromPolicy",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.doseadministration.DoseAdministrationPgIntegrationTest",
+          "test": "t05MissingSafetySourcesBlockAdministrationButNotDocumentingNonAdministration",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.doseadministration.DoseAdministrationPgIntegrationTest",
+          "test": "t02ResponseLossReplayReturnsTheOriginalOutcomeWithNoSecondEffect",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowHttpPgIntegrationTest",
+          "test": "privilegeConsentGuardedAssignmentOutcomeAndProjectionsOverRealHttpAndPostgres",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.facility.AdtWorkflowPgIntegrationTest",
+          "test": "guardedPlacementNeedsPrivilegeConsentAndTheApprovedAdmissionWithTheProposedBed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingPgIntegrationTest",
+          "test": "viewerLaunchIsAFailClosedSeamThatPreservesStudyMetadataAndAuditsTheRefusal",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingPgIntegrationTest",
+          "test": "screeningReferralRoutesToAReviewerWhoIsNotTheRequester",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingPgIntegrationTest",
+          "test": "fiveStateLifecycleWithVerifiedReportAndHashChainedHistory",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.laboratory.LabHttpPgIntegrationTest",
+          "test": "fullLaboratoryFlowOverHttpOnRealPostgres",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.laboratory.LabPgIntegrationTest",
+          "test": "verificationIsSeparateQualifiedAndEnforcedInTheDatabase",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest",
+          "test": "theDraftReviewRevisionAndSigningLoopIsEnforcedAndPersisted",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest",
+          "test": "coSignatureNeedsTheDesignatedReviewerAndTheCosignCapability",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "aCorrectionKeepsTheOriginalAndTheLineageIsReconstructable",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.longitudinal.ObservationPgIntegrationTest",
+          "test": "captureVerificationAndRejectionNeedAnIndependentVerifierWithTheCapability",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "highAlertNeedsAnIndependentCheckOfThatExactVersion",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "authorizeRecordsRevisionAndInputVersionsAndAdvances",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "incompleteSnapshotRoutesToReviewAndCannotBeAuthorized",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nursing.NursingCarePlanPgIntegrationTest",
+          "test": "lifecycleDraftPublishReviseApproveCompleteWithAppendOnlyRevisions",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nursing.NursingCarePlanPgIntegrationTest",
+          "test": "cancelRefusedWhileTasksAreOpenAndPendingRevisionIsKept",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.registration.RegistrationPgIntegrationTest",
+          "test": "duplicateCandidateLookupIsReadOnlyAndScopedForTheRuntimeRole",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.registration.RegistrationPgIntegrationTest",
+          "test": "provisionalRegistrationCommitsPatientDemographicsAuditOutboxAndClaimAtomically",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.triage.EmergencyIntakeHttpPgIntegrationTest",
+          "test": "createsProvisionalPatientAndCaseOverHttpWithScopeFromTheBearerOnly",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.triage.EmergencyIntakeHttpPgIntegrationTest",
+          "test": "concurrentHttpRetriesOfOneCommandCreateExactlyOnePatientAndCase",
+          "outcome": "pass"
+        }
+      ],
+      "schedulingPeerPackageExit": 0,
+      "mavenExit": 0,
+      "finished": "2026-12-09T15:16:01.566442+00:00"
+    },
+    {
+      "service": "scheduling-core",
+      "modulesInScope": [
+        "M02"
+      ],
+      "selector": "SchedulingBookingFlowRegressionIntegrationTest#completeSchedulerJourneyOverHttpOnRestrictedFORCERLSRole+idempotentRetryAndStaleVersionNeverDoubleApplyOrLoseTheReason",
+      "started": "2026-12-09T15:16:01.568440+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.scheduling.SchedulingBookingFlowRegressionIntegrationTest",
+          "test": "idempotentRetryAndStaleVersionNeverDoubleApplyOrLoseTheReason",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.scheduling.SchedulingBookingFlowRegressionIntegrationTest",
+          "test": "completeSchedulerJourneyOverHttpOnRestrictedFORCERLSRole",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T15:24:19.049694+00:00"
+    },
+    {
+      "service": "pharmacy-core",
+      "modulesInScope": [
+        "M13"
+      ],
+      "selector": "PharmacyPgIntegrationTest#fullLifecycleUsesFefoAndBindsTheTicketToTheSafetyRevision+aLostResponseBlocksRepeatAndGoesToHumanReconciliation+ticketsAreOneUseBoundAndExpire",
+      "started": "2026-12-09T15:24:19.105104+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.pharmacy.PharmacyPgIntegrationTest",
+          "test": "fullLifecycleUsesFefoAndBindsTheTicketToTheSafetyRevision",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.pharmacy.PharmacyPgIntegrationTest",
+          "test": "ticketsAreOneUseBoundAndExpire",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.pharmacy.PharmacyPgIntegrationTest",
+          "test": "aLostResponseBlocksRepeatAndGoesToHumanReconciliation",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T15:30:11.626934+00:00"
+    },
+    {
+      "service": "operations-core",
+      "modulesInScope": [
+        "M14",
+        "M15",
+        "M19",
+        "M21",
+        "M22",
+        "M23",
+        "M25",
+        "M27",
+        "M29",
+        "M31",
+        "M36",
+        "M37"
+      ],
+      "selector": "M14SurgeryPgTest#fullLifecycleWithGatesAndAudit+theResponsibleSurgeonSignsTheExactOperativeSummaryAndACorrectionNeedsANewSignature+receiverMustBeCurrentActiveOnShiftStaffHere,BloodApiPgTest#fullLifecycleWithIndependentChecksMismatchHardStopReactionAndTrace+bedsideMismatchIsAHardStopForLaterChecksAndAdministration+returnReviewerMustDifferFromReturner,BillingPgTest#fullLifecycleChargeToSettledWithBalancedLedgerGapFreeNumbersAndShiftReconciliation+refundNeedsIndependentApprovalCannotExceedPaymentAndReopensTheInvoice+gatewayTimeoutIsUnknownPendingLookupReservesTheAmountAndNeverChargesTwice,BillingPrintPgTest#unconfirmedGatewayPaymentHasNoPrintableReceipt,ProcurementSodDbPgTest#requesterCannotApproveRejectOrMatchOwnRequisition,ProcurementPgTest#goodsReceiptBlocksOverReceiptIsIdempotentAndGatesReceive+threeWayMatchIsExactSegregatedAndRecordedThenExportCarriesMatchedAmount,StockControlPgTest#adjustmentNeedsReasonAndIndependentApproverAndOnlyThenMovesStockThroughTheLedger+expiredLotCannotBeReservedOrIssuedButLotMetadataIsSetOnce+concurrentTransfersCannotOverdrawTheSourceBin,MaintenancePgIntegrationTest#technicianMustBeALiveWorkforceMemberOnShiftWithTheMaintenanceGrant+expiredOrMissingInspectionEvidenceStillBlocksReturnToService+theVerifierMustBeIndependentOfTheTechnicianAndOfTheWorkOrderMaker,TransportLifecyclePgTest#fullLifecycleReachesCompletedFreesTheVehicleAndEveryTransitionIsAudited+eachTransitionNeedsItsOwnCapabilityAndAStaleVersionIsRefused,TransportHandoverPgTest#patientTripCannotBeHandedOverWithoutBothCurrentIndependentProofs,MortuaryStorePgIntegrationTest#completeM27ReleaseRequiresCustodyTwoApproversAndIndependentHandover+legalHoldAndStaleVersionBlockReleaseAndCustodyCannotBeSelfReceived+mismatchedBodyIdentityOrExpiredAuthorityCannotApproveTransfer,FacilitySettingsPgTest#aChangeNeedsThePermissionTheCurrentVersionAReasonAndASafeValue+twoAdministratorsCannotOverwriteEachOther,M31DocumentPrintPgTest#storedRenditionIsWhatIsSignedAndWhatIsReleased+draftAmendedRevokedAndUnstoredDocumentsAreRefused+theServerDecidesPermissionAndScope,M36ApiPgTest#httpEnforcesGrantsMakerCheckerIdempotencyAndSafeErrors+onlyARosteredDiagnosticOperatorCanRequestAndTheGatewayPicksUpOverItsOwnRoute,NotificationDeliveryPgTest#acceptedThenSignedDeliveredReceiptThenHumanAckAreSeparateStatesAndFullyAudited+externalDeliveryRequiresAuthorizedRecipientAndFailsClosed",
+      "started": "2026-12-09T15:30:11.637935+00:00",
+      "cases": [],
+      "error": "TimeoutExpired: Command '('docker', 'exec', '-w', '/tmp/audit/services/operations-core', '-e', 'MAVEN_OPTS=-Xmx450m', '-e', 'MEDICURIA_O",
+      "finished": "2026-12-09T15:41:15.780158+00:00"
+    },
+    {
+      "service": "referrals-core",
+      "modulesInScope": [
+        "M16"
+      ],
+      "selector": "ReferralLifecycleExtensionsIntegrationTest#rejectionReturnsOwnershipAndTheReferringTeamMustActOnIt,ReferralPgIntegrationTest#referralNeedsRealScopeEvidenceAndCannotBeReassigned",
+      "started": "2026-12-09T15:41:15.864815+00:00",
+      "cases": [],
+      "error": "TimeoutExpired: Command '('docker', 'exec', '-i', 'a6971f5545fe7372953fc570890036b7cab22b4e099f19189d123c2888efbd2c', 'psql', '-U', 'pos",
+      "finished": "2026-12-09T15:44:18.074208+00:00"
+    },
+    {
+      "service": "specialty-core",
+      "modulesInScope": [
+        "M17"
+      ],
+      "selector": "SpecialtyPgIntegrationTest#fullLifecycleWithIndependentRulesAuditOutboxAndImmutability+cancelOnlyBeforeAssessmentAndNeedsConfiguredReason",
+      "started": "2026-12-09T15:44:18.297358+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "cancelOnlyBeforeAssessmentAndNeedsConfiguredReason",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "fullLifecycleWithIndependentRulesAuditOutboxAndImmutability",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T15:46:57.737854+00:00"
+    },
+    {
+      "service": "portal-core",
+      "modulesInScope": [
+        "M18"
+      ],
+      "selector": "PortalPgIntegrationTest#accountLifecycleEnforcesIndependenceAndOneOpenAccount+correctionRequestsNeedIndependentHumanResolution+proxyGrantNeedsIndependentVerifierAndApproverAndRevokes",
+      "started": "2026-12-09T15:46:57.737854+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.portal.PortalPgIntegrationTest",
+          "test": "correctionRequestsNeedIndependentHumanResolution",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.portal.PortalPgIntegrationTest",
+          "test": "accountLifecycleEnforcesIndependenceAndOneOpenAccount",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.portal.PortalPgIntegrationTest",
+          "test": "proxyGrantNeedsIndependentVerifierAndApproverAndRevokes",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T15:47:43.372299+00:00"
+    },
+    {
+      "service": "insurance-core",
+      "modulesInScope": [
+        "M20"
+      ],
+      "selector": "InsurancePgIntegrationTest#fullLifecycleEligibilityAuthorizationClaimAdjudicationAppealSettlement+claimVersionsAreRetainedAndSubmittedHistoryIsImmutable+makerCheckerOnAuthorizationClaimValidationAdjudicationAndAppeal",
+      "started": "2026-12-09T15:47:43.373334+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.insurance.InsurancePgIntegrationTest",
+          "test": "makerCheckerOnAuthorizationClaimValidationAdjudicationAndAppeal",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.insurance.InsurancePgIntegrationTest",
+          "test": "fullLifecycleEligibilityAuthorizationClaimAdjudicationAppealSettlement",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.insurance.InsurancePgIntegrationTest",
+          "test": "claimVersionsAreRetainedAndSubmittedHistoryIsImmutable",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T15:48:35.463044+00:00"
+    },
+    {
+      "service": "hr-payroll-core",
+      "modulesInScope": [
+        "M24"
+      ],
+      "selector": "HrPgIntegrationTest#payrollRunMakerCheckerIsBoundToTheAuthenticatedActorInTheDatabase+failedPaymentsCanBeRetriedWithoutEverDoublePaying+shiftAuthorityFeedIsPublishedOnlyActiveOnlyLeaveAwareScopedAndCarriesNoPermissions+compensationAndConfidentialRecordsAreProtectedAtApiAndDatabaseLevel",
+      "started": "2026-12-09T15:48:35.465636+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.hr.HrPgIntegrationTest",
+          "test": "shiftAuthorityFeedIsPublishedOnlyActiveOnlyLeaveAwareScopedAndCarriesNoPermissions",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.hr.HrPgIntegrationTest",
+          "test": "compensationAndConfidentialRecordsAreProtectedAtApiAndDatabaseLevel",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.hr.HrPgIntegrationTest",
+          "test": "failedPaymentsCanBeRetriedWithoutEverDoublePaying",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.hr.HrPgIntegrationTest",
+          "test": "payrollRunMakerCheckerIsBoundToTheAuthenticatedActorInTheDatabase",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T15:49:43.710608+00:00"
+    },
+    {
+      "service": "nutrition-core",
+      "modulesInScope": [
+        "M26"
+      ],
+      "selector": "NutritionPgIntegrationTest#fullLifecyclePrescribedCheckedPreparedDeliveredAcknowledged+fastingStartedAfterDispatchApprovalBlocksTrayLoad+mistakenPatientIdentityIsRejectedAndEscalated+kitchenStaffCannotCreateOrChangeClinicalPrescriptions",
+      "started": "2026-12-09T15:49:43.712720+00:00",
+      "cases": []
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "interruption": "Paused after saved per-case XML receipts for the user-authorized Docker Desktop restart. The retry selects only missing named assertions.",
+  "finished": "2026-12-09T15:50:26.996413+00:00"
+}

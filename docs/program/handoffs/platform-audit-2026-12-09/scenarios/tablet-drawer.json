@@ -1,0 +1,49 @@
+{
+  "started": "2026-12-09T14:03:37.218Z",
+  "origin": "https://medicuria.hospital:13443",
+  "screen": "M05-S01",
+  "card": "doctor",
+  "rows": [
+    {
+      "language": "en",
+      "width": 768,
+      "started": "2026-12-09T14:04:02.651Z",
+      "menuVisible": true,
+      "open": false,
+      "modal": false,
+      "visibleLinks": 0,
+      "finished": "2026-12-09T14:04:20.869Z"
+    },
+    {
+      "language": "en",
+      "width": 1024,
+      "started": "2026-12-09T14:04:20.871Z",
+      "menuVisible": false,
+      "finished": "2026-12-09T14:04:31.614Z"
+    },
+    {
+      "language": "fr",
+      "width": 768,
+      "started": "2026-12-09T14:04:31.616Z",
+      "menuVisible": true,
+      "open": true,
+      "modal": false,
+      "visibleLinks": 12,
+      "forwardInside": true,
+      "nextFocusElement": "BUTTON",
+      "wrapToFirst": false,
+      "backwardInside": true,
+      "drawerStillOpen": true,
+      "escapeCloses": true,
+      "finished": "2026-12-09T14:04:39.780Z"
+    },
+    {
+      "language": "fr",
+      "width": 1024,
+      "started": "2026-12-09T14:04:39.781Z",
+      "menuVisible": false,
+      "finished": "2026-12-09T14:04:49.421Z"
+    }
+  ],
+  "finished": "2026-12-09T14:04:49.424Z"
+}

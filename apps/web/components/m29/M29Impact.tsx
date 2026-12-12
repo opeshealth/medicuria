@@ -13,7 +13,7 @@ import {stateWord} from "../reliability/state-words";
 import {M29ScreenFrame,type LoadState} from "./M29ScreenFrame";
 import {AREA,fieldWord,fill,isId,type Locale} from "./text";
 import {DetailPanel} from "../ui/DetailPanel";
-import styles from "./m29.module.css";
+import styles from "./facility-configuration.module.css";
 
 type Item={id:string;recordType:string;status:string;version:number;fields:Record<string,string|number>};
 type Tab="waiting"|"published"|"withdrawn";

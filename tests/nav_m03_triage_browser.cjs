@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // SYNTHETIC-DATA ONLY navigation evidence for M03 (Triage and emergency intake), screens M03-S01..M03-S05.
 // Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml), the same stack as tests/e2e_synthetic_browser.cjs.
 // Each case gets exactly one status: PASS, BROKEN (observed behaviour contradicts the navigation contract), BLOCKED (cannot run in
@@ -146,7 +147,7 @@ async function navCases(page, s) {
     const focused = await page.evaluate(() => document.activeElement?.id);
     if (focused !== "app-content") throw new Broken(`skip link moved focus to "${focused}"`);
   });
-  await page.screenshot({ path: path.join(OUT, `${id}-desktop.png`), fullPage: true }).catch(() => {});
+  await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${id}-desktop.png`)), fullPage: true }).catch(() => {});
 }
 
 async function mobileCases(browser, storage, s) {
@@ -170,7 +171,7 @@ async function mobileCases(browser, storage, s) {
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (over > 1) throw new Broken(`page scrolls horizontally by ${over}px at 375px`);
   });
-  await page.screenshot({ path: path.join(OUT, `${s.id}-mobile.png`), fullPage: true }).catch(() => {});
+  await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${s.id}-mobile.png`)), fullPage: true }).catch(() => {});
   await ctx.close();
 }
 

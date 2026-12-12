@@ -1,0 +1,50 @@
+{
+  "origin": "https://medicuria.hospital:13443",
+  "started": "2026-12-09T16:11:17.542Z",
+  "rows": [
+    {
+      "card": "doctor",
+      "profile": "R01",
+      "started": "2026-12-09T16:11:18.637Z",
+      "home": true,
+      "phase": "exercise offered control",
+      "screen": "M04-S01",
+      "entry": "visible home link opened at its published address",
+      "atTask": true,
+      "before": {
+        "states": [
+          "ready",
+          "idle"
+        ],
+        "tables": 1,
+        "rows": 18,
+        "alerts": 0
+      },
+      "action": "Open the offered record detail",
+      "destinationExpected": "M04-S02",
+      "clicked": true,
+      "reads": [
+        {
+          "service": "registry",
+          "status": 200
+        },
+        {
+          "service": "registry",
+          "status": 200
+        }
+      ],
+      "destination": "M04-S02",
+      "result": "Opened offered record detail",
+      "after": {
+        "states": [
+          "loading"
+        ],
+        "tables": 0,
+        "rows": 0,
+        "alerts": 0
+      },
+      "finished": "2026-12-09T16:11:34.197Z"
+    }
+  ],
+  "finished": "2026-12-09T16:11:34.557Z"
+}

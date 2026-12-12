@@ -20,11 +20,12 @@ def score(requirements,prefix,errors):
 
 def build():
     status=read("registers/acceptance/status.json")
-    names=[m["id"] for m in read("registers/canonical-modules.json")["module_register"]]
+    modules=read("registers/canonical-modules.json")["module_register"]
     errors=[]
     rows=[]
-    for mid in names:
-        m=read(f"registers/acceptance/modules/{mid}.json")
+    for module in modules:
+        mid,stem=module["id"],module["fileStem"]
+        m=read(f"registers/acceptance/modules/{stem}.json")
         s=score(m["requirements"],mid,errors)
         rows.append({"id":mid,"verifiedRequirements":s["verified"],"trackedRequirements":s["tracked"],"verifiedPercent":s["verifiedPercent"],"coverageComplete":m["coverageComplete"],"engineeringAccepted":m["engineeringAccepted"],"productionAuthorized":m["productionAuthorized"]})
     if errors:raise ValueError("\n".join(errors))

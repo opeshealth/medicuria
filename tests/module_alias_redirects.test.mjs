@@ -74,10 +74,11 @@ test("no page, component or library links to a retired alias",()=>{
 });
 test("the runtime navigation map and wiring manifests use the canonical address",()=>{
  const map=JSON.parse(read("registers/navigation-runtime-map-v1.json")).entries;
+ const stems=new Map(JSON.parse(read("registers/canonical-modules.json")).module_register.map(m=>[m.id,m.fileStem]));
  for(const {id,module,legacy,canonical} of aliases){
   const row=map.find(r=>r.screenId===id);
   assert.deepEqual([row.href,row.pathname,row.legacyHref,row.status],[canonical,canonical,legacy,"NOT_VERIFIED"],id);
-  assert.equal(JSON.parse(read("wiring guide/manifests/"+module+".json")).screens.find(s=>s.id===id).route,canonical,id);
+  assert.equal(JSON.parse(read("wiring guide/manifests/"+stems.get(module)+".json")).screens.find(s=>s.id===id).route,canonical,id);
  }
 });
 

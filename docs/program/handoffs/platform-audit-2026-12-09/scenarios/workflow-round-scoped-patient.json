@@ -1,0 +1,109 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "sourceDigest": "43fc6f6e42901c70532ec5f1c13954b4ceca2d9e2b9e2f793a1c56969e78e8f0",
+  "origin": "https://web-synthetic.test:20443",
+  "started": "2026-12-09T15:26:00.471Z",
+  "results": [
+    {
+      "key": "M32 create scoped directive",
+      "started": "2026-12-09T15:26:03.642Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M32 verify independent evidence",
+      "started": "2026-12-09T15:26:03.746Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M32 activate verified directive",
+      "started": "2026-12-09T15:26:03.751Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M04 ward clerk opens scoped visit",
+      "started": "2026-12-09T15:26:03.752Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        }
+      ],
+      "card": "ward-clerk",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "ui": {
+        "specificWorklist": 1,
+        "newVisitButtons": 1,
+        "status": "ready"
+      },
+      "phase": "submit authorized visit",
+      "initialChoiceCount": 2,
+      "initialScopedChoice": true,
+      "publishedPatientSelected": true,
+      "ownerStatus": 200,
+      "databaseMatch": true,
+      "onWorklist": true,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:26:21.773Z"
+    },
+    {
+      "key": "M04 doctor checks in and activates same visit",
+      "started": "2026-12-09T15:26:21.791Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M04-S02",
+      "atTask": true,
+      "result": "INCOMPLETE",
+      "reason": "control or response timed out",
+      "finished": "2026-12-09T15:26:49.819Z"
+    },
+    {
+      "key": "M05 doctor drafts and reads back note",
+      "started": "2026-12-09T15:26:49.979Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M06 doctor captures and lists observation",
+      "started": "2026-12-09T15:26:49.981Z",
+      "http": [],
+      "result": "BLOCKED",
+      "reason": "earlier workflow prerequisite"
+    },
+    {
+      "key": "M04 ward manager sees restricted worklist state",
+      "started": "2026-12-09T15:26:49.983Z",
+      "http": [],
+      "card": "ward-manager",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "result": "INCOMPLETE",
+      "reason": "control or response timed out",
+      "finished": "2026-12-09T15:27:24.931Z"
+    }
+  ],
+  "existingScopedDirective": true,
+  "finished": "2026-12-09T15:27:25.457Z"
+}

@@ -1,0 +1,24 @@
+{
+  "started": "2026-12-09T16:31:14.908405+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "productionFile": "services/clinical-core/src/main/java/org/medicuria/medication/MedicationInteractions.java",
+  "sourceSHA256": "92587a7f86958625da7ba7e2c6e6801cc5ee3a8eaace3e365e786a090ba70dcc",
+  "method": "Java 25 and the clinical test driver read two literal rows. Both have non-null status. One has a null content version and one has version 7. No patient records, clinical states or medication transactions are used.",
+  "driver": "postgresql-42.7.14.jar",
+  "driverSHA256": "73914527305a40cce504b0d3d90b23caf565136912d607ae8ae7c5895512332c",
+  "cases": [
+    {
+      "storedVersion": null,
+      "typedRead": null,
+      "productionMapper": 0
+    },
+    {
+      "storedVersion": 7,
+      "typedRead": 7,
+      "productionMapper": 7
+    }
+  ],
+  "result": "NULL content version decoded as zero; non-null control matched.",
+  "databaseRemoved": true,
+  "finished": "2026-12-09T16:31:23.235076+00:00"
+}

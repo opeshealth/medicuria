@@ -1,0 +1,847 @@
+{
+  "origin": "https://medicuria.hospital:13443",
+  "started": "2026-12-09T16:35:40.522Z",
+  "rows": [
+    {
+      "screen": "M28-S01",
+      "card": "statistician",
+      "task": "Inspect the operational dashboard",
+      "started": "2026-12-09T16:35:41.125Z",
+      "reads": [
+        {
+          "service": "api/*",
+          "operation": "api/*/proxy/*/*",
+          "method": "GET",
+          "status": 403,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile/display",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/analytics",
+          "operation": "api/analytics/proxy/dashboard",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/analytics",
+          "operation": "api/analytics/proxy/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/analytics",
+          "operation": "api/analytics/proxy/dashboard",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/triage",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/laboratory",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/imaging",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/finance",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/pharmacy",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/appointments",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/referrals",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        },
+        {
+          "service": "api/statistics",
+          "operation": "api/statistics/specialty",
+          "method": "GET",
+          "status": 200,
+          "phase": "read official aggregate areas under the statistician session"
+        }
+      ],
+      "home": true,
+      "phase": "read official aggregate areas under the statistician session",
+      "atTask": true,
+      "before": {
+        "states": [],
+        "tables": 1,
+        "rows": 3,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 0,
+        "tabs": 0
+      },
+      "action": "Refresh the current worklist",
+      "clicked": true,
+      "after": {
+        "states": [],
+        "tables": 1,
+        "rows": 3,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 0,
+        "tabs": 0
+      },
+      "result": "Read control exercised",
+      "aggregateReads": [
+        {
+          "area": "outpatient",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "triage",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "inpatient",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "mortality",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "maternity",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "laboratory",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "imaging",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "quality",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "surgery",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "blood",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "finance",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "pharmacy",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "appointments",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "referrals",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "programmes",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        },
+        {
+          "area": "specialty",
+          "status": 200,
+          "matchedArea": true,
+          "returnedRows": true,
+          "hasObservations": true
+        }
+      ],
+      "finished": "2026-12-09T16:35:47.033Z"
+    },
+    {
+      "screen": "M29-S01",
+      "card": "facility-admin",
+      "task": "Inspect a published facility node",
+      "started": "2026-12-09T16:35:47.274Z",
+      "reads": [
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile/display",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/m19",
+          "operation": "api/m19/proxy/*/templates",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/m19",
+          "operation": "api/m19/proxy/*/templates",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        }
+      ],
+      "home": true,
+      "phase": "use an offered read control",
+      "atTask": true,
+      "before": {
+        "states": [],
+        "tables": 1,
+        "rows": 1,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 5,
+        "tabs": 0
+      },
+      "action": "Refresh the current worklist",
+      "clicked": true,
+      "after": {
+        "states": [],
+        "tables": 1,
+        "rows": 1,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 5,
+        "tabs": 0
+      },
+      "result": "Read control exercised",
+      "finished": "2026-12-09T16:35:51.546Z"
+    },
+    {
+      "screen": "M33-S01",
+      "card": "access-approver",
+      "task": "Inspect the scoped workforce directory",
+      "started": "2026-12-09T16:35:51.815Z",
+      "reads": [
+        {
+          "service": "api/m33",
+          "operation": "api/m33/*/*",
+          "method": "GET",
+          "status": 503,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/m33",
+          "operation": "api/m33/*/audit",
+          "method": "GET",
+          "status": 503,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/*",
+          "operation": "api/*/proxy/*/*",
+          "method": "GET",
+          "status": 401,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile/display",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        }
+      ],
+      "home": true,
+      "phase": "use an offered read control",
+      "atTask": true,
+      "before": {
+        "states": [],
+        "tables": 0,
+        "rows": 0,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 0,
+        "tabs": 0
+      },
+      "after": {
+        "states": [],
+        "tables": 0,
+        "rows": 0,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 0,
+        "tabs": 0
+      },
+      "result": "No eligible offered read control was active",
+      "finished": "2026-12-09T16:35:56.577Z"
+    },
+    {
+      "screen": "M34-S01",
+      "card": "audit-clerk",
+      "task": "Search or open a permitted audit event",
+      "started": "2026-12-09T16:35:56.768Z",
+      "reads": [
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile/display",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/*",
+          "operation": "api/*/proxy/*/*",
+          "method": "GET",
+          "status": 403,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/audit",
+          "operation": "api/audit/proxy/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/audit",
+          "operation": "api/audit/proxy/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        }
+      ],
+      "home": true,
+      "phase": "use an offered read control",
+      "atTask": true,
+      "before": {
+        "states": [],
+        "tables": 0,
+        "rows": 0,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 6,
+        "tabs": 1
+      },
+      "action": "Refresh the current worklist",
+      "clicked": true,
+      "after": {
+        "states": [],
+        "tables": 0,
+        "rows": 0,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 6,
+        "tabs": 1
+      },
+      "result": "Read control exercised",
+      "finished": "2026-12-09T16:36:00.455Z"
+    },
+    {
+      "screen": "M35-S01",
+      "card": "integration-engineer",
+      "task": "Inspect the integration registry",
+      "started": "2026-12-09T16:36:00.663Z",
+      "reads": [
+        {
+          "service": "api/*",
+          "operation": "api/*/proxy/*/*",
+          "method": "GET",
+          "status": 403,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile/display",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/*",
+          "operation": "api/*/proxy/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/*",
+          "operation": "api/*/proxy/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/*",
+          "operation": "api/*/proxy/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        }
+      ],
+      "home": true,
+      "phase": "use an offered read control",
+      "atTask": true,
+      "before": {
+        "states": [],
+        "tables": 0,
+        "rows": 0,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 3,
+        "tabs": 1
+      },
+      "action": "Refresh the current worklist",
+      "clicked": true,
+      "after": {
+        "states": [],
+        "tables": 0,
+        "rows": 0,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 3,
+        "tabs": 1
+      },
+      "result": "Read control exercised",
+      "finished": "2026-12-09T16:36:04.981Z"
+    },
+    {
+      "screen": "M36-S01",
+      "card": "device-enrolment",
+      "task": "Inspect the device register",
+      "started": "2026-12-09T16:36:05.197Z",
+      "reads": [
+        {
+          "service": "api/m36",
+          "operation": "api/m36/proxy/devices",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile/display",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/m36",
+          "operation": "api/m36/proxy/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        }
+      ],
+      "home": true,
+      "phase": "use an offered read control",
+      "atTask": true,
+      "before": {
+        "states": [],
+        "tables": 0,
+        "rows": 0,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 1,
+        "tabs": 6
+      },
+      "action": "Choose another worklist view",
+      "clicked": true,
+      "after": {
+        "states": [],
+        "tables": 0,
+        "rows": 0,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 1,
+        "tabs": 6
+      },
+      "result": "Read control exercised",
+      "finished": "2026-12-09T16:36:09.160Z"
+    },
+    {
+      "screen": "M37-S01",
+      "card": "notification-recipient",
+      "task": "Read the personal notification worklist",
+      "started": "2026-12-09T16:36:09.360Z",
+      "reads": [
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/facility-profile/display",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/queue",
+          "method": "GET",
+          "status": 403,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "open assigned work area"
+        },
+        {
+          "service": "api/operations",
+          "operation": "api/operations/proxy/*/*/*",
+          "method": "GET",
+          "status": 200,
+          "phase": "use an offered read control"
+        }
+      ],
+      "home": true,
+      "phase": "use an offered read control",
+      "atTask": true,
+      "before": {
+        "states": [],
+        "tables": 1,
+        "rows": 5,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 5,
+        "tabs": 0
+      },
+      "action": "Refresh the current worklist",
+      "clicked": true,
+      "after": {
+        "states": [],
+        "tables": 1,
+        "rows": 5,
+        "treeNodes": 0,
+        "selectedNodes": 0,
+        "dialogs": 0,
+        "fields": 5,
+        "tabs": 0
+      },
+      "result": "Read control exercised",
+      "finished": "2026-12-09T16:36:13.362Z"
+    }
+  ],
+  "finished": "2026-12-09T16:36:13.524Z"
+}

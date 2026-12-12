@@ -1,0 +1,158 @@
+{
+  "source": "tests/r05_triage_officer.browser.mjs",
+  "sourceHead": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "hash": "fad8d043f3f3234f37ed1dfb4224198fe122313dec3cfa92607d419049492bbf",
+  "actor": "triage-nurse",
+  "origin": "https://medicuria.hospital:13443",
+  "started": "2026-12-09T15:31:47.880Z",
+  "checks": [
+    {
+      "label": "T01 home is triage station",
+      "started": "2026-12-09T15:32:12.985Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:32:12.985Z"
+    },
+    {
+      "label": "T01 quick actions",
+      "started": "2026-12-09T15:32:12.987Z",
+      "status": "failed",
+      "detail": "missing /emergency intake/i",
+      "finished": "2026-12-09T15:32:13.006Z"
+    },
+    {
+      "label": "T03 home text",
+      "started": "2026-12-09T15:32:13.007Z",
+      "status": "failed",
+      "detail": "synthetic/demo wording",
+      "finished": "2026-12-09T15:32:13.014Z"
+    },
+    {
+      "label": "T02 auto-refresh",
+      "started": "2026-12-09T15:32:13.015Z",
+      "status": "incomplete",
+      "detail": "timed out",
+      "finished": "2026-12-09T15:32:53.027Z"
+    },
+    {
+      "label": "T04 EN/FR toggle",
+      "started": "2026-12-09T15:32:53.047Z",
+      "status": "failed",
+      "detail": "FR missing /admission d.urgence|accueil d.urgence/i",
+      "finished": "2026-12-09T15:33:09.189Z"
+    },
+    {
+      "label": "T04 home layout",
+      "started": "2026-12-09T15:33:09.194Z",
+      "status": "failed",
+      "detail": "controls under 44px",
+      "finished": "2026-12-09T15:33:09.530Z"
+    },
+    {
+      "label": "M03-S01 render",
+      "started": "2026-12-09T15:33:09.531Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:33:29.742Z"
+    },
+    {
+      "label": "M03-S01 read actions allowed",
+      "started": "2026-12-09T15:33:29.916Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:34:21.467Z"
+    },
+    {
+      "label": "M03-S01 layout",
+      "started": "2026-12-09T15:34:21.469Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:34:22.612Z"
+    },
+    {
+      "label": "M03-S02 render",
+      "started": "2026-12-09T15:34:22.615Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:34:41.194Z"
+    },
+    {
+      "label": "M03-S02 read actions allowed",
+      "started": "2026-12-09T15:34:41.196Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:34:41.235Z"
+    },
+    {
+      "label": "M03-S02 layout",
+      "started": "2026-12-09T15:34:41.237Z",
+      "status": "failed",
+      "detail": "controls under 44px",
+      "finished": "2026-12-09T15:34:41.550Z"
+    },
+    {
+      "label": "M03-S03 render",
+      "started": "2026-12-09T15:34:41.551Z",
+      "status": "failed",
+      "detail": "synthetic/demo wording",
+      "finished": "2026-12-09T15:35:09.260Z"
+    },
+    {
+      "label": "M03-S03 read actions allowed",
+      "started": "2026-12-09T15:35:09.262Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:35:09.304Z"
+    },
+    {
+      "label": "M03-S03 layout",
+      "started": "2026-12-09T15:35:09.306Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:35:10.389Z"
+    },
+    {
+      "label": "M03-S04 render",
+      "started": "2026-12-09T15:35:10.394Z",
+      "status": "failed",
+      "detail": "synthetic/demo wording",
+      "finished": "2026-12-09T15:35:28.198Z"
+    },
+    {
+      "label": "M03-S04 read actions allowed",
+      "started": "2026-12-09T15:35:28.199Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:35:28.253Z"
+    },
+    {
+      "label": "M03-S04 layout",
+      "started": "2026-12-09T15:35:28.255Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:35:29.341Z"
+    },
+    {
+      "label": "M03-S05 render",
+      "started": "2026-12-09T15:35:29.343Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:35:39.682Z"
+    },
+    {
+      "label": "M03-S05 read actions allowed",
+      "started": "2026-12-09T15:35:39.684Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:35:39.727Z"
+    },
+    {
+      "label": "M03-S05 layout",
+      "started": "2026-12-09T15:35:39.729Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:35:40.756Z"
+    },
+    {
+      "label": "no runtime errors",
+      "started": "2026-12-09T15:35:40.757Z",
+      "status": "passed",
+      "finished": "2026-12-09T15:35:40.757Z"
+    },
+    {
+      "label": "no mutations attempted",
+      "started": "2026-12-09T15:35:40.763Z",
+      "status": "failed",
+      "detail": "assertion unmet",
+      "finished": "2026-12-09T15:35:40.765Z"
+    }
+  ],
+  "finished": "2026-12-09T15:35:44.278Z"
+}

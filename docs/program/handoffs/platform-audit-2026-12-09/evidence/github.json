@@ -1,0 +1,29 @@
+{
+  "repository": {
+    "private": false,
+    "default_branch": "main",
+    "archived": false,
+    "visibility": "public",
+    "security_and_analysis": {}
+  },
+  "rules": [],
+  "branch": {
+    "protected": false,
+    "commit": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2"
+  },
+  "codeScanning": {
+    "available": false,
+    "http": "403",
+    "reason": "You are not authorized to read code scanning alerts."
+  },
+  "secretScanning": {
+    "available": false,
+    "http": "404",
+    "reason": "Not Found"
+  },
+  "dependencies": {
+    "available": false,
+    "http": "403",
+    "reason": "You are not authorized to perform this operation."
+  }
+}

@@ -1,0 +1,909 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "started": "2026-12-09T12:26:27.913658+00:00",
+  "goTests": [
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P14",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P16",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P06",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P13",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P17",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P18",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P19",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P04",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P08",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P02",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P07",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P09",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P15",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P20",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P01",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P03",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P05",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P10",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P11",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts/M17-P12",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestAllTwentyDrafts",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P20",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P01",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P03",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P05",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P10",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P11",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P12",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P14",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P16",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P06",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P13",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P17",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P18",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P19",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P04",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P08",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P02",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P07",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P09",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature/M17-P15",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestEveryChangedDraftRefusedEvenWithTrustedSignature",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestSignedManifestRefusals",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestTrustAndSignatureRefusals",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestStageAtomicReplayAndConflicts",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/cmd/m17-package-review",
+      "Test": "TestCLIReviewAndRefusal",
+      "Action": "fail"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/cli",
+      "Test": "TestBackupVerifyEmitsReportAndRefusesUnsafeSets",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/cli",
+      "Test": "TestBackupListIsBlockedWhenAnySetFailsOrNoneExist",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/cli",
+      "Test": "TestRestorePlanFromTargetObservationFile",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/cli",
+      "Test": "TestRollbackPlanBlocksWhenNotEligible",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/cli",
+      "Test": "TestSecurityCertificatesBlocksWhenNoneFound",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/cli",
+      "Test": "TestUnintegratedRecoveryCommandsAreExplicitRefusalsNotNoOps",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/cli",
+      "Test": "TestRunRoutesRecoveryCommandsWithoutNeedingAConfiguration",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/cli",
+      "Test": "TestOperationResolveNamesWhatIsMissing",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestApprovalBindsExactOperationAndIndependentActor",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestApprovalRejectsMissingExpiredAndExcessLifetime",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestApprovalRejectsTamperedSignatureAndAuthority",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestApprovalRefusesClobberAndUnsafeRecords",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRelayCoverageMatchesEveryCommissionedScope",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRelayCoverageDetectsOmittedAndRetiredSources",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRelayCoverageProtectsUnexpectedScopesAndBlockedStreams",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRelayCoverageRefusesIncompleteOrDuplicateEvidence",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRelayCoverageRequiresExactJacksonSelectors",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecFormatsRoundTripAndDeterminism/medicuria-offline-bundle.tar.zst",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecFormatsRoundTripAndDeterminism/legacy.tar.gz",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecFormatsRoundTripAndDeterminism/#00",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecFormatsRoundTripAndDeterminism",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecEmptyFramesRoundTrip",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecRefusesUnknownFormatsAndMissingHeaders",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecRejectsChecksumCorruptionAndTruncation",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecRejectsExcessiveZstandardWindowBeforeAllocation",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecRejectsExcessiveSingleSegmentMemoryClaim",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleCodecPropagatesOutputFailures",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestSignedZstandardBundleRoundTrip",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestCertificateAuditClassifiesExpiryAndStrength",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestCertificateAuditReportsUnreadableFilesAndPrivateKeyHygiene",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestWeakSignatureAlgorithms",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestCertificateSummaryDecidesWhetherRenewalIsNeeded",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestClusterObserverScopesQueriesAndSanitizesOutput",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestClusterObserverRejectsInvalidScopeBeforeExecution",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestClusterObserverRejectsMalformedAndOversizedResponses",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestClusterObserverDoesNotAcceptCrossInstallationOrNamespaceResponses",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestClusterMissingNodesRemainExplicitlyUnreported",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestClusterCommandsAreFixedReadOnlyViews",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestClusterDeniedReadDoesNotFabricateStatus",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestClusterOutputWriterEnforcesBound",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestClusterProcessFailureDoesNotExposeProviderOutput",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverUsesFixedReadOnlyVerifiedTLSArguments",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverRejectsUnsafeServiceOrCommandBeforeExecution",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/roleSuperuser",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/roleBypassRls",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/roleCreateDatabase",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/roleCreateRole",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/roleReplication",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/connectionOwnsDatabase",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/privilegedMembershipCount",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/ownedApplicationSchemaCount",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/ownedApplicationTableCount",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/rlsDisabledTableCount",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/forceRlsDisabledTableCount",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/serverVersionNum",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/transactionReadOnly",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata/tlsActive",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverBlocksUnsafeRoleAndIsolationMetadata",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverPreservesUnknownReplicationAndNoData",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverReportsOnlyObservedReplicationStatistics",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverRejectsMalformedMissingAndExtraMetadata",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverRejectsProviderFailureAndBoundsOutput",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverOptionalRealPostgreSQL",
+      "Action": "skip"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDatabaseObserverDisposableTLSPostgreSQL",
+      "Action": "skip"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestAnyCompatibleX8664ServerPassesWhateverTheVendor",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVendorNeverChangesAnyCheckOutcome",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestIncompatibleOrUnobservedHardwareIsReportedHonestly",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleBuilderRefusesCRLFInScriptsAndConfiguration",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBundleBuilderAcceptsLFTextAndBinaryPayloadsWithCarriageReturns",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetAcceptsContiguousSignedEncryptedBackupAndReportsRecoveryPoint",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/unencrypted",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/no_key_reference",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/wrong_API_version",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/WAL_gap",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/WAL_does_not_start_at_the_base_backup",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/WAL_from_another_timeline",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/unsafe_path",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/no_WAL",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/recovery_point_before_the_backup_began",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/tampered_file",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/missing_file",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe/forged_signature",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesEveryWayABackupCanBeUnsafe",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestVerifyBackupSetRefusesManifestSignedByAnotherKey",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestListBackupSetsReportsEachSetAndNeverHidesAFailedOne",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestBackupFreshnessAgainstRecoveryPointObjective",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanForVerificationOnSeparateIsolatedMachine",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanIsDeterministicAndDigestChangesWithTheTarget",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/same_machine_as_the_source",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/target_already_holds_data",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/verification_restore_on_a_production_network",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/different_PostgreSQL_major_version",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/not_enough_free_disk",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/point_in_time_before_the_backup",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/point_in_time_after_the_last_archived_WAL",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/unknown_purpose",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/empty_target_machine",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals/disaster_recovery_without_confirmation_the_source_is_gone",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRestorePlanRefusals",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestPointInTimeInsideTheRecoverableWindowIsAccepted",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDisasterRecoveryOntoReplacementHardwareNeedsTheSourceConfirmedOffline",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRollbackEligibility/previous_release_is_not_available",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRollbackEligibility/schema_changes_are_all_reversible",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRollbackEligibility/irreversible_migration,_no_activity,_verified_backup",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRollbackEligibility/irreversible_migration_but_clinical_records_written_since",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRollbackEligibility/irreversible_migration_and_no_verified_backup",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRollbackEligibility/upgrade_still_running",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestRollbackEligibility",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestFailedSafeStepNamesTheExactStepAndRetriesOnlyFromThere",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestFailedMutationNeedsIndependentlyApprovedResolutionBeforeAnyRetry",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestResolveRefusesAnOperationThatDoesNotNeedIt",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestStoppingBetweenStepsPausesAndResumesWithoutRepeatingCompletedSteps",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestConfigurationRejectsUnknownKeysAndReleaseBypass",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestProfileRequiresIndependentQuorum",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestPlanPersistsConfigurationFingerprintAndRejectsTampering",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestOperationLockSerializesWriters",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestExecutionRequiresAuthorizationAndCompletedReplayDoesNotRepeat",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestInterruptedMutationRequiresIntervention",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestChangedValuesAndQuarantinedMigrationsDenyExecution",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestSignedOfflineRoundTripAndTamperRejection",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestSigningKeyCannotBePackagedUnderInnocentName",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestArchiveTraversalCannotEscapeStaging",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestManagementSessionCSRFAndHostAuthorization",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestDraftPersistsAcrossStoreReopenAndRejectsStaleSave",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestUnrecognizedStateDirectoryIsNeverRepermissioned",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestArchiveRejectsWindowsDeviceAndAliasedPaths",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestPrivateReleaseSnapshotRetainsVerifiedBytes",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestMissingSignedMigrationSourcesBlockInstallation",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestExecutableMetadataSurvivesWindowsPackaging",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestLocalInfrastructureApprovalCannotActivateClinicalGates",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestCorruptCompressionTrailerIsRefused",
+      "Action": "pass"
+    },
+    {
+      "Package": "github.com/Opesware-Technologies/medicuria/tools/deployment-manager/internal/sedm",
+      "Test": "TestSigningKeyHardlinkIsRefused",
+      "Action": "pass"
+    }
+  ],
+  "goTestExit": 1,
+  "windowsBuildExit": 0,
+  "uiBuildExit": 0,
+  "browserExit": 1,
+  "browser": {
+    "suite": "real Go HTTP server + Chrome",
+    "completedAssertions": 1
+  },
+  "browserFailureLines": [
+    "86"
+  ],
+  "browserAssertionType": [],
+  "finished": "2026-12-09T12:30:44.553089+00:00"
+}

@@ -9,7 +9,7 @@ import {api} from "./NotificationWorkbench";
 import {laboratoryTarget,type InboxRow} from "./PersonalInbox";
 import {stateWord} from "../reliability/state-words";
 import styles from "../../app/workforce/referrals/referrals.module.css";
-import buttons from "./v24.module.css";
+import buttons from "./notification-actions.module.css";
 
 const copy={
  en:{inbox:"Back to inbox",heading:"Notification details",loading:"Loading notification…",missing:"This notification is unavailable in your inbox.",failed:"The notification could not be loaded.",retry:"Try again",status:"Delivery status",priority:"Priority",received:"Created",due:"Acknowledge by",channel:"Channel",source:"Open laboratory workspace",ack:"Acknowledge message",done:"Message acknowledged.",refused:"Acknowledgement failed. You can retry.",note:"Clinical review takes place in the source record."},

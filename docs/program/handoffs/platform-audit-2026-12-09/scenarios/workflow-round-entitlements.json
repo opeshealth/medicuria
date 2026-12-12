@@ -1,0 +1,7649 @@
+{
+  "started": "2026-12-09T16:33:58.909509+00:00",
+  "finished": "2026-12-09T16:33:59.264712+00:00",
+  "sources": {
+    "issuer": {
+      "container": "7f9b1c6f7f0911626458fab41de9523f2e597261a234104617db0b5d1e9f4cf6",
+      "image": "sha256:2f8d8e8d88d5855b4762073619924c42e4b1a3e50f55b0cf8e80a59f19a69c20",
+      "started": "2026-12-09T16:09:03.586028042Z"
+    },
+    "clinical": {
+      "container": "3fa99ad04b5515727afbe1e36308a7e0829419413201f2577f0c49a1f5c8c7e7",
+      "image": "sha256:65a577aad9525ee03999b768ca5a0e5045e7da11ed098642c87123be0f4353d5",
+      "started": "2026-12-09T16:10:13.056777188Z"
+    }
+  },
+  "method": "Projected the mounted synthetic issuer persona-to-audience grants and the clinical roster capabilities, active-facility, active-shift and revoked flags. Joined synthetic identities in memory. No session token, patient identifier, patient list or staff subject identifier is retained.",
+  "interpretation": "An absent audience has no exchange grant in this mounted issuer definition. An unlisted capability is absent from the named configured grant. Service policy, resource scope, local grants and current workflow state still determine individual actions.",
+  "issuerFile": "/run/medicuria/personas.txt",
+  "clinicalFile": "/run/medicuria/roster.txt",
+  "rows": [
+    {
+      "card": "doctor",
+      "persona": "clinician",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "content": [
+          "m30:catalogue_read",
+          "m30:formulary_read",
+          "m30:terminology_read"
+        ],
+        "specialty": [
+          "m17:advance",
+          "m17:assess",
+          "m17:cancel",
+          "m17:close",
+          "m17:enrol",
+          "m17:followup",
+          "m17:link",
+          "m17:read"
+        ],
+        "referrals": [
+          "m16:cancel",
+          "m16:create",
+          "m16:read",
+          "m16:send",
+          "m16:withdraw"
+        ],
+        "scheduling": [
+          "m02:read",
+          "m02:read_patient"
+        ],
+        "operations": [
+          "m31:create",
+          "m31:print",
+          "m31:read",
+          "m31:sign",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "adt:outcome:propose",
+            "allergy:assess",
+            "allergy:correct",
+            "allergy:read",
+            "allergy:record",
+            "attachment:read",
+            "attachment:register",
+            "attachment:withdraw-consent",
+            "authority:read",
+            "bed:read",
+            "diagnosis:correct",
+            "diagnosis:read",
+            "diagnosis:record",
+            "encounter.assign",
+            "encounter.discharge.authorize",
+            "encounter.provision",
+            "encounter.read",
+            "encounter.worklist",
+            "encounter.write",
+            "facility:view",
+            "imaging:cancel",
+            "imaging:read",
+            "imaging:request",
+            "lab:critical_ack",
+            "lab:order",
+            "lab:read",
+            "medication:assess",
+            "medication:lifecycle",
+            "medication:prescribe",
+            "medication:read",
+            "medication:reconcile",
+            "note.cosign",
+            "note.read",
+            "note.sign",
+            "note.write",
+            "nursing_handover:read",
+            "nursing_plan:read",
+            "observation.invalidate",
+            "observation.read",
+            "observation.verify",
+            "observation.write",
+            "observation:alert_read",
+            "patient:read",
+            "patient:view",
+            "triage:prioritize",
+            "triage:read",
+            "triage:receive"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "doctor",
+        "emergency-physician",
+        "specialty-physician"
+      ]
+    },
+    {
+      "card": "emergency-physician",
+      "persona": "clinician",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "content": [
+          "m30:catalogue_read",
+          "m30:formulary_read",
+          "m30:terminology_read"
+        ],
+        "specialty": [
+          "m17:advance",
+          "m17:assess",
+          "m17:cancel",
+          "m17:close",
+          "m17:enrol",
+          "m17:followup",
+          "m17:link",
+          "m17:read"
+        ],
+        "referrals": [
+          "m16:cancel",
+          "m16:create",
+          "m16:read",
+          "m16:send",
+          "m16:withdraw"
+        ],
+        "scheduling": [
+          "m02:read",
+          "m02:read_patient"
+        ],
+        "operations": [
+          "m31:create",
+          "m31:print",
+          "m31:read",
+          "m31:sign",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "adt:outcome:propose",
+            "allergy:assess",
+            "allergy:correct",
+            "allergy:read",
+            "allergy:record",
+            "attachment:read",
+            "attachment:register",
+            "attachment:withdraw-consent",
+            "authority:read",
+            "bed:read",
+            "diagnosis:correct",
+            "diagnosis:read",
+            "diagnosis:record",
+            "encounter.assign",
+            "encounter.discharge.authorize",
+            "encounter.provision",
+            "encounter.read",
+            "encounter.worklist",
+            "encounter.write",
+            "facility:view",
+            "imaging:cancel",
+            "imaging:read",
+            "imaging:request",
+            "lab:critical_ack",
+            "lab:order",
+            "lab:read",
+            "medication:assess",
+            "medication:lifecycle",
+            "medication:prescribe",
+            "medication:read",
+            "medication:reconcile",
+            "note.cosign",
+            "note.read",
+            "note.sign",
+            "note.write",
+            "nursing_handover:read",
+            "nursing_plan:read",
+            "observation.invalidate",
+            "observation.read",
+            "observation.verify",
+            "observation.write",
+            "observation:alert_read",
+            "patient:read",
+            "patient:view",
+            "triage:prioritize",
+            "triage:read",
+            "triage:receive"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "doctor",
+        "emergency-physician",
+        "specialty-physician"
+      ]
+    },
+    {
+      "card": "surgeon",
+      "persona": "surgeon",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": [],
+        "operations": [
+          "m14:anaesthesia",
+          "m14:book",
+          "m14:cancel",
+          "m14:checklist",
+          "m14:handover",
+          "m14:intraop",
+          "m14:perform",
+          "m14:read",
+          "m14:readiness",
+          "m14:recovery",
+          "m14:schedule",
+          "m14:sign",
+          "m31:create",
+          "m31:print",
+          "m31:read",
+          "m31:sign"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "attachment:read",
+            "attachment:register"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "surgeon"
+      ]
+    },
+    {
+      "card": "anaesthetist",
+      "persona": "anaesthetist",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m14:anaesthesia",
+          "m14:handover",
+          "m14:intraop",
+          "m14:read",
+          "m14:recovery"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "medication:read",
+            "patient:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "anaesthetist"
+      ]
+    },
+    {
+      "card": "theatre-nurse",
+      "persona": "theatrenurse",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m14:checklist",
+          "m14:handover",
+          "m14:intraop",
+          "m14:read",
+          "m14:readiness"
+        ],
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "allergy:read",
+            "nursing_task:perform",
+            "nursing_task:read",
+            "patient:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "theatre-nurse"
+      ]
+    },
+    {
+      "card": "specialty-physician",
+      "persona": "clinician",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "content": [
+          "m30:catalogue_read",
+          "m30:formulary_read",
+          "m30:terminology_read"
+        ],
+        "specialty": [
+          "m17:advance",
+          "m17:assess",
+          "m17:cancel",
+          "m17:close",
+          "m17:enrol",
+          "m17:followup",
+          "m17:link",
+          "m17:read"
+        ],
+        "referrals": [
+          "m16:cancel",
+          "m16:create",
+          "m16:read",
+          "m16:send",
+          "m16:withdraw"
+        ],
+        "scheduling": [
+          "m02:read",
+          "m02:read_patient"
+        ],
+        "operations": [
+          "m31:create",
+          "m31:print",
+          "m31:read",
+          "m31:sign",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "adt:outcome:propose",
+            "allergy:assess",
+            "allergy:correct",
+            "allergy:read",
+            "allergy:record",
+            "attachment:read",
+            "attachment:register",
+            "attachment:withdraw-consent",
+            "authority:read",
+            "bed:read",
+            "diagnosis:correct",
+            "diagnosis:read",
+            "diagnosis:record",
+            "encounter.assign",
+            "encounter.discharge.authorize",
+            "encounter.provision",
+            "encounter.read",
+            "encounter.worklist",
+            "encounter.write",
+            "facility:view",
+            "imaging:cancel",
+            "imaging:read",
+            "imaging:request",
+            "lab:critical_ack",
+            "lab:order",
+            "lab:read",
+            "medication:assess",
+            "medication:lifecycle",
+            "medication:prescribe",
+            "medication:read",
+            "medication:reconcile",
+            "note.cosign",
+            "note.read",
+            "note.sign",
+            "note.write",
+            "nursing_handover:read",
+            "nursing_plan:read",
+            "observation.invalidate",
+            "observation.read",
+            "observation.verify",
+            "observation.write",
+            "observation:alert_read",
+            "patient:read",
+            "patient:view",
+            "triage:prioritize",
+            "triage:read",
+            "triage:receive"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "doctor",
+        "emergency-physician",
+        "specialty-physician"
+      ]
+    },
+    {
+      "card": "specialty-clinician",
+      "persona": "specialtyclinician",
+      "configured": true,
+      "audiences": {
+        "specialty": [
+          "m17:advance",
+          "m17:assess",
+          "m17:cancel",
+          "m17:close",
+          "m17:enrol",
+          "m17:followup",
+          "m17:link",
+          "m17:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "specialty-clinician"
+      ]
+    },
+    {
+      "card": "second-doctor",
+      "persona": "prescriber",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "allergy:read",
+            "authority:read",
+            "encounter.worklist",
+            "facility:view",
+            "medication:assess",
+            "medication:lifecycle",
+            "medication:prescribe",
+            "medication:read",
+            "medication:reconcile",
+            "note.cosign",
+            "note.read",
+            "note.sign",
+            "note.write",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "second-doctor"
+      ]
+    },
+    {
+      "card": "prescription-authorizer",
+      "persona": "medauthorizer",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "medication:authorize",
+            "medication:dose:issue",
+            "medication:order:check",
+            "medication:override",
+            "medication:read",
+            "medication:reconcile:check",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "prescription-authorizer"
+      ]
+    },
+    {
+      "card": "lab-orderer",
+      "persona": "labordering",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "lab:critical_ack",
+            "lab:order",
+            "lab:read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "lab-orderer"
+      ]
+    },
+    {
+      "card": "imaging-orderer",
+      "persona": "imagingorder",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "content": [
+          "m30:catalogue_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "encounter.read",
+            "encounter.worklist",
+            "facility:view",
+            "imaging:cancel",
+            "imaging:read",
+            "imaging:request",
+            "imaging:schedule",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "imaging-orderer"
+      ]
+    },
+    {
+      "card": "allergy-recorder",
+      "persona": "allergyrecorder",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "allergy:assess",
+            "allergy:correct",
+            "allergy:read",
+            "allergy:reconcile",
+            "allergy:record",
+            "facility:view",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "allergy-recorder"
+      ]
+    },
+    {
+      "card": "allergy-checker",
+      "persona": "allergychecker",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "allergy:read",
+            "allergy:reconcile:check",
+            "facility:view",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "allergy-checker"
+      ]
+    },
+    {
+      "card": "transfusion-physician",
+      "persona": "transfusionphysician",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m15:reaction_review",
+          "m15:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "transfusion-physician"
+      ]
+    },
+    {
+      "card": "receiving-clinician",
+      "persona": "receivingclinician",
+      "configured": true,
+      "audiences": {
+        "referrals": [
+          "m16:attend",
+          "m16:close",
+          "m16:escalation_ack",
+          "m16:read",
+          "m16:receiving_review"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "receiving-clinician"
+      ]
+    },
+    {
+      "card": "nurse",
+      "persona": "wardnurse",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m14:read",
+          "m14:receive",
+          "m15:bedside_verify",
+          "m15:custody_receive",
+          "m15:read",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "allergy:assess",
+            "allergy:read",
+            "allergy:record",
+            "attachment:read",
+            "bed:read",
+            "encounter.read",
+            "encounter.worklist",
+            "facility:view",
+            "imaging:read",
+            "lab:read",
+            "lab:specimen",
+            "medication:administer",
+            "medication:check",
+            "medication:dose:outcome",
+            "medication:read",
+            "note.read",
+            "note.write",
+            "nursing_handover:acknowledge",
+            "nursing_handover:read",
+            "nursing_handover:submit",
+            "nursing_plan:read",
+            "nursing_plan:write",
+            "nursing_policy:read",
+            "nursing_task:assign",
+            "nursing_task:create",
+            "nursing_task:perform",
+            "nursing_task:read",
+            "observation.read",
+            "observation.write",
+            "observation:alert_read",
+            "patient:read",
+            "patient:view",
+            "triage:assess",
+            "triage:handover",
+            "triage:intake",
+            "triage:queue",
+            "triage:read",
+            "triage:sign"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "nurse"
+      ]
+    },
+    {
+      "card": "triage-nurse",
+      "persona": "triagenurse",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "observation.read",
+            "observation.write",
+            "patient:identity-review",
+            "patient:read",
+            "patient:register",
+            "patient:view",
+            "triage:assess",
+            "triage:emergency-intake",
+            "triage:handover",
+            "triage:intake",
+            "triage:queue",
+            "triage:read",
+            "triage:sign"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "triage-nurse"
+      ]
+    },
+    {
+      "card": "medication-nurse",
+      "persona": "marnurse",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "allergy:read",
+            "attachment:read",
+            "facility:view",
+            "medication:administer",
+            "medication:check",
+            "medication:correct",
+            "medication:dose:outcome",
+            "medication:read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "medication-nurse"
+      ]
+    },
+    {
+      "card": "dose-witness",
+      "persona": "marwitness",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "allergy:read",
+            "facility:view",
+            "medication:read",
+            "medication:witness",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "dose-witness"
+      ]
+    },
+    {
+      "card": "care-planner",
+      "persona": "nurseplanner",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "bed:read",
+            "facility:view",
+            "nursing_handover:read",
+            "nursing_handover:submit",
+            "nursing_plan:publish",
+            "nursing_plan:read",
+            "nursing_plan:write",
+            "nursing_policy:propose",
+            "nursing_policy:read",
+            "nursing_task:assign",
+            "nursing_task:create",
+            "nursing_task:perform",
+            "nursing_task:read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "care-planner"
+      ]
+    },
+    {
+      "card": "care-plan-checker",
+      "persona": "nursechecker",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "nursing_handover:acknowledge",
+            "nursing_handover:read",
+            "nursing_plan:close",
+            "nursing_plan:read",
+            "nursing_plan:review",
+            "nursing_policy:read",
+            "nursing_policy:review",
+            "nursing_task:cancel",
+            "nursing_task:escalate",
+            "nursing_task:read",
+            "nursing_task:verify",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "care-plan-checker"
+      ]
+    },
+    {
+      "card": "theatre-receiver",
+      "persona": "wardreceiver",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m14:receive"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "bed:read",
+            "encounter.read",
+            "patient:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "theatre-receiver"
+      ]
+    },
+    {
+      "card": "transfusion-nurse",
+      "persona": "transfusionnurse",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": [],
+        "operations": [
+          "m15:administer",
+          "m15:bedside_verify",
+          "m15:custody_receive",
+          "m15:monitor",
+          "m15:read"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "allergy:read",
+            "patient:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "transfusion-nurse"
+      ]
+    },
+    {
+      "card": "ward-manager",
+      "persona": "wardmanager",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [
+          "m37:inbox"
+        ],
+        "hr": [
+          "m24:attendance_review",
+          "m24:leave_read",
+          "m24:roster_read",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "adt:consent:record",
+            "adt:outcome:confirm",
+            "bed:assign",
+            "bed:manage",
+            "bed:read",
+            "bed:round_frequency:approve",
+            "encounter.admission.approve",
+            "encounter.assign",
+            "encounter.read",
+            "encounter.transfer.accept",
+            "encounter.worklist",
+            "facility:view",
+            "medication:read",
+            "nursing_assignment:manage",
+            "nursing_handover:acknowledge",
+            "nursing_handover:read",
+            "nursing_plan:publish",
+            "nursing_plan:read",
+            "nursing_plan:review",
+            "nursing_task:assign",
+            "nursing_task:create",
+            "nursing_task:read",
+            "observation:alert_read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "ward-manager"
+      ]
+    },
+    {
+      "card": "ward-clerk",
+      "persona": "wardclerk",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "adt:consent:record",
+            "bed:assign",
+            "bed:manage",
+            "bed:read",
+            "encounter.provision",
+            "encounter.read",
+            "encounter.worklist",
+            "facility:view",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "ward-clerk"
+      ]
+    },
+    {
+      "card": "admission-approver",
+      "persona": "admissionapprover",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "encounter.admission.approve",
+            "encounter.read",
+            "encounter.worklist",
+            "encounter.write",
+            "facility:view",
+            "patient:attribute-code-decide",
+            "patient:attribute-read",
+            "patient:merge-decide",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "admission-approver"
+      ]
+    },
+    {
+      "card": "theatre-booker",
+      "persona": "theatrebooker",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m14:book",
+          "m14:cancel",
+          "m14:read",
+          "m14:schedule"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "theatre-booker"
+      ]
+    },
+    {
+      "card": "theatre-emergency-approver",
+      "persona": "theatreemergencyapprover",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m14:emergency_approve",
+          "m14:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "theatre-emergency-approver"
+      ]
+    },
+    {
+      "card": "theatre-config-maker",
+      "persona": "theatreconfigmaker",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m14:configure",
+          "m14:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "theatre-config-maker"
+      ]
+    },
+    {
+      "card": "theatre-config-checker",
+      "persona": "theatreconfigchecker",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m14:configure_approve",
+          "m14:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "theatre-config-checker"
+      ]
+    },
+    {
+      "card": "specialty-config-maker",
+      "persona": "specialtyconfigmaker",
+      "configured": true,
+      "audiences": {
+        "specialty": [
+          "m17:configure",
+          "m17:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "specialty-config-maker"
+      ]
+    },
+    {
+      "card": "specialty-config-checker",
+      "persona": "specialtyconfigchecker",
+      "configured": true,
+      "audiences": {
+        "specialty": [
+          "m17:approve_config",
+          "m17:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "specialty-config-checker"
+      ]
+    },
+    {
+      "card": "medication-config-maker",
+      "persona": "medconfigmaker",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "medication:config:propose",
+            "medication:policy:propose",
+            "medication:read",
+            "patient:read",
+            "patient:view",
+            "safety:config:propose",
+            "triage:policy_propose",
+            "triage:policy_read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "medication-config-maker"
+      ]
+    },
+    {
+      "card": "medication-config-checker",
+      "persona": "medconfigchecker",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "medication:config:approve",
+            "medication:policy:approve",
+            "medication:read",
+            "patient:read",
+            "patient:view",
+            "safety:config:approve",
+            "triage:policy_read",
+            "triage:policy_review"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "medication-config-checker"
+      ]
+    },
+    {
+      "card": "referral-clerk",
+      "persona": "referralclerk",
+      "configured": true,
+      "audiences": {
+        "referrals": [
+          "m16:cancel",
+          "m16:create",
+          "m16:link",
+          "m16:read",
+          "m16:send",
+          "m16:withdraw"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "referral-clerk"
+      ]
+    },
+    {
+      "card": "referral-authorizer",
+      "persona": "referralauthorizer",
+      "configured": true,
+      "audiences": {
+        "referrals": [
+          "m16:authorize",
+          "m16:escalate",
+          "m16:read",
+          "m16:transfer"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "referral-authorizer"
+      ]
+    },
+    {
+      "card": "referral-evidence-requester",
+      "persona": "referralevidencerequester",
+      "configured": true,
+      "audiences": {
+        "referrals": [
+          "m16:evidence_configure",
+          "m16:evidence_request",
+          "m16:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "referral-evidence-requester"
+      ]
+    },
+    {
+      "card": "referral-evidence-issuer",
+      "persona": "referralevidenceissuer",
+      "configured": true,
+      "audiences": {
+        "referrals": [
+          "m16:evidence_configure",
+          "m16:evidence_issue",
+          "m16:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "referral-evidence-issuer"
+      ]
+    },
+    {
+      "card": "patient",
+      "persona": "patient",
+      "configured": true,
+      "audiences": {
+        "portal": [
+          "patient.self"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "patient"
+      ]
+    },
+    {
+      "card": "portal-support",
+      "persona": "portalsupport",
+      "configured": true,
+      "audiences": {
+        "portal": [
+          "m18:access_evaluate",
+          "m18:account_invite",
+          "m18:account_manage",
+          "m18:appointment_decide",
+          "m18:correction_open",
+          "m18:message_reply",
+          "m18:proxy_create",
+          "m18:read",
+          "m18:release_request",
+          "m18:release_withdraw"
+        ],
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m37:inbox"
+        ],
+        "scheduling": [
+          "m02:read",
+          "m02:read_patient"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "portal-support"
+      ]
+    },
+    {
+      "card": "portal-verifier",
+      "persona": "portalverifier",
+      "configured": true,
+      "audiences": {
+        "portal": [
+          "m18:account_activate",
+          "m18:account_verify",
+          "m18:correction_resolve",
+          "m18:proxy_activate",
+          "m18:proxy_revoke",
+          "m18:proxy_verify",
+          "m18:read",
+          "m18:release_approve"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "portal-verifier"
+      ]
+    },
+    {
+      "card": "portal-activator",
+      "persona": "portalactivator",
+      "configured": true,
+      "audiences": {
+        "portal": [
+          "m18:account_activate",
+          "m18:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "portal-activator"
+      ]
+    },
+    {
+      "card": "portal-admin",
+      "persona": "portaladmin",
+      "configured": true,
+      "audiences": {
+        "portal": [
+          "m18:config_manage",
+          "m18:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "portal-admin"
+      ]
+    },
+    {
+      "card": "pharmacist",
+      "persona": "pharmacist",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "content": [
+          "m30:formulary_read"
+        ],
+        "pharmacy": [
+          "medication:release:confirm",
+          "medication:release:consume",
+          "medication:release:read",
+          "medication:release:request",
+          "pharmacy.dispense",
+          "pharmacy.exception.resolve",
+          "pharmacy.read",
+          "pharmacy.reserve"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "medication:facility",
+            "medication:read",
+            "medication:release:confirm",
+            "medication:release:consume",
+            "medication:release:read",
+            "medication:release:request",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "pharmacist"
+      ]
+    },
+    {
+      "card": "pharmacy-technician",
+      "persona": "pharmtech",
+      "configured": true,
+      "audiences": {
+        "pharmacy": [
+          "pharmacy.config.propose",
+          "pharmacy.read",
+          "pharmacy.reserve",
+          "pharmacy.stock.propose"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m21:create",
+          "m21:read",
+          "m21:submit",
+          "m22:create",
+          "m22:read"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "pharmacy-technician"
+      ]
+    },
+    {
+      "card": "stock-approver",
+      "persona": "pharmacychecker",
+      "configured": true,
+      "audiences": {
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "pharmacy": [
+          "pharmacy.config.review",
+          "pharmacy.exception.resolve",
+          "pharmacy.read",
+          "pharmacy.stock.approve",
+          "pharmacy.substitution.approve"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "stock-approver"
+      ]
+    },
+    {
+      "card": "lab-technician",
+      "persona": "labtech",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "lab:amend",
+            "lab:facility",
+            "lab:read",
+            "lab:result_enter",
+            "lab:result_submit",
+            "lab:specimen",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "lab-technician"
+      ]
+    },
+    {
+      "card": "lab-specimen-receiver",
+      "persona": "labreceiver",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "lab:facility",
+            "lab:read",
+            "lab:result_enter",
+            "lab:result_submit",
+            "lab:specimen"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "lab-specimen-receiver"
+      ]
+    },
+    {
+      "card": "lab-verifier",
+      "persona": "labverifier",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "lab:amend",
+            "lab:critical_sweep",
+            "lab:facility",
+            "lab:read",
+            "lab:release",
+            "lab:verify",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "lab-verifier"
+      ]
+    },
+    {
+      "card": "lab-config-maker",
+      "persona": "labconfigmaker",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "content": [
+          "m30:catalogue_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "lab:config_propose",
+            "lab:read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "lab-config-maker"
+      ]
+    },
+    {
+      "card": "lab-config-checker",
+      "persona": "labconfigchecker",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "lab:config_review",
+            "lab:read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "lab-config-checker"
+      ]
+    },
+    {
+      "card": "radiographer",
+      "persona": "imagingtech",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "scheduling": [
+          "m02:read",
+          "m02:read_patient"
+        ],
+        "operations": [
+          "m23:read",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "imaging:acquire",
+            "imaging:pacs-launch",
+            "imaging:read",
+            "imaging:schedule",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "radiographer"
+      ]
+    },
+    {
+      "card": "radiologist",
+      "persona": "imagingreporter",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "scheduling": [
+          "m02:read",
+          "m02:read_patient"
+        ],
+        "operations": [
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "encounter.read",
+            "facility:view",
+            "imaging:pacs-launch",
+            "imaging:read",
+            "imaging:report",
+            "imaging:screening-review",
+            "note.read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "radiologist"
+      ]
+    },
+    {
+      "card": "radiologist-verifier",
+      "persona": "imagingverifier",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "imaging:pacs-launch",
+            "imaging:read",
+            "imaging:verify",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "radiologist-verifier"
+      ]
+    },
+    {
+      "card": "imaging-config-maker",
+      "persona": "imagingconfigmaker",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "imaging:config-draft",
+            "imaging:read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "imaging-config-maker"
+      ]
+    },
+    {
+      "card": "imaging-config-checker",
+      "persona": "imagingconfigchecker",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "imaging:config-approve",
+            "imaging:read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "imaging-config-checker"
+      ]
+    },
+    {
+      "card": "blood-bank-technician",
+      "persona": "bloodtech",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m15:custody_receive",
+          "m15:discard",
+          "m15:intake",
+          "m15:issue",
+          "m15:read",
+          "m15:reserve",
+          "m15:return"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "blood-bank-technician"
+      ]
+    },
+    {
+      "card": "blood-bank-reviewer",
+      "persona": "bloodscreenreviewer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m15:audit",
+          "m15:read",
+          "m15:return_review",
+          "m15:screen_review"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "blood-bank-reviewer"
+      ]
+    },
+    {
+      "card": "blood-bank-officer",
+      "persona": "bloodbanktech",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m15:administer",
+          "m15:bedside_verify",
+          "m15:custody_receive",
+          "m15:discard",
+          "m15:intake",
+          "m15:issue",
+          "m15:monitor",
+          "m15:read",
+          "m15:reserve",
+          "m15:return"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "blood-bank-officer"
+      ]
+    },
+    {
+      "card": "blood-bank-senior-reviewer",
+      "persona": "bloodbankreview",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m15:audit",
+          "m15:reaction_review",
+          "m15:read",
+          "m15:return_review",
+          "m15:screen_review"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "blood-bank-senior-reviewer"
+      ]
+    },
+    {
+      "card": "receptionist",
+      "persona": "registrar",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "scheduling": [
+          "m02:arrive",
+          "m02:book",
+          "m02:cancel",
+          "m02:confirm",
+          "m02:fulfil",
+          "m02:no_show",
+          "m02:offer",
+          "m02:read",
+          "m02:read_patient",
+          "m02:remind",
+          "m02:waitlist",
+          "m02:waitlist_accept"
+        ],
+        "operations": [
+          "m31:print",
+          "m31:read",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "encounter.provision",
+            "patient:attribute-code-propose",
+            "patient:attribute-read",
+            "patient:attribute-write",
+            "patient:identity-proof",
+            "patient:identity-review",
+            "patient:identity-verify",
+            "patient:merge-request",
+            "patient:read",
+            "patient:register",
+            "patient:search",
+            "patient:update",
+            "triage:intake"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "receptionist"
+      ]
+    },
+    {
+      "card": "identity-verifier",
+      "persona": "identityadmin",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "patient:attribute-code-decide",
+            "patient:attribute-read",
+            "patient:identity-settings",
+            "patient:identity-verify",
+            "patient:merge-decide",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "identity-verifier"
+      ]
+    },
+    {
+      "card": "scheduler",
+      "persona": "scheduler",
+      "configured": true,
+      "audiences": {
+        "scheduling": [
+          "m02:arrive",
+          "m02:book",
+          "m02:cancel",
+          "m02:confirm",
+          "m02:facility_settings",
+          "m02:offer",
+          "m02:read",
+          "m02:read_patient",
+          "m02:resource_write",
+          "m02:slot_publish",
+          "m02:waitlist",
+          "m02:waitlist_accept"
+        ],
+        "clinical": [],
+        "content": [
+          "m30:catalogue_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "patient:identity-proof",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "scheduler"
+      ]
+    },
+    {
+      "card": "waitlist-coordinator",
+      "persona": "waitlistcoordinator",
+      "configured": true,
+      "audiences": {
+        "scheduling": [
+          "m02:cancel",
+          "m02:fulfil",
+          "m02:no_show",
+          "m02:offer",
+          "m02:read",
+          "m02:read_patient",
+          "m02:remind",
+          "m02:waitlist",
+          "m02:waitlist_accept"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "waitlist-coordinator"
+      ]
+    },
+    {
+      "card": "scheduling-supervisor",
+      "persona": "schedulingsupervisor",
+      "configured": true,
+      "audiences": {
+        "scheduling": [
+          "m02:link",
+          "m02:override_request",
+          "m02:read",
+          "m02:slot_block"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "scheduling-supervisor"
+      ]
+    },
+    {
+      "card": "accountant",
+      "persona": "billing",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m19:capture",
+          "m19:cashier",
+          "m19:coverage_request",
+          "m19:dispute",
+          "m19:invoice",
+          "m19:issue",
+          "m19:post",
+          "m19:print",
+          "m19:read",
+          "m19:refund_request",
+          "m19:reverse_charge",
+          "m21:match",
+          "m21:read"
+        ],
+        "insurance": [
+          "m20:appeal",
+          "m20:auth_record",
+          "m20:auth_request",
+          "m20:cancel",
+          "m20:claim_prepare",
+          "m20:claim_submit",
+          "m20:claim_validate",
+          "m20:coverage",
+          "m20:eligibility",
+          "m20:read"
+        ],
+        "hr": [
+          "m24:payroll_read",
+          "m24:reconcile",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "analytics": [
+          "m28:export_request",
+          "m28:read_financial",
+          "m28:report_read",
+          "m28:report_run"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "accountant"
+      ]
+    },
+    {
+      "card": "cashier",
+      "persona": "cashier",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m19:capture",
+          "m19:cashier",
+          "m19:config",
+          "m19:coverage_request",
+          "m19:dispute",
+          "m19:invoice",
+          "m19:issue",
+          "m19:post",
+          "m19:print",
+          "m19:read",
+          "m19:refund_request",
+          "m19:reverse_charge"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "cashier"
+      ]
+    },
+    {
+      "card": "billing-approver",
+      "persona": "billingapprover",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m19:cancel_invoice",
+          "m19:config_approve",
+          "m19:coverage_approve",
+          "m19:discount_approve",
+          "m19:dispute_resolve",
+          "m19:payment_verify",
+          "m19:read",
+          "m19:refund_approve",
+          "m19:relay_admin",
+          "m19:shift_approve"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "billing-approver"
+      ]
+    },
+    {
+      "card": "billing-supervisor",
+      "persona": "billingsupervisor",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m19:coverage_approve",
+          "m19:discount_approve",
+          "m19:dispute_resolve",
+          "m19:payment_verify",
+          "m19:read",
+          "m19:refund_approve",
+          "m19:reverse_charge",
+          "m19:shift_approve"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "billing-supervisor"
+      ]
+    },
+    {
+      "card": "prices-proposer",
+      "persona": "billingconfigmaker",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m19:config",
+          "m19:read"
+        ],
+        "content": [
+          "m30:catalogue_read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "prices-proposer"
+      ]
+    },
+    {
+      "card": "prices-approver",
+      "persona": "billingconfigchecker",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m19:config_approve",
+          "m19:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "prices-approver"
+      ]
+    },
+    {
+      "card": "insurance-clerk",
+      "persona": "insuranceclerk",
+      "configured": true,
+      "audiences": {
+        "insurance": [
+          "m20:appeal",
+          "m20:auth_record",
+          "m20:auth_request",
+          "m20:cancel",
+          "m20:claim_prepare",
+          "m20:claim_submit",
+          "m20:claim_validate",
+          "m20:coverage",
+          "m20:eligibility",
+          "m20:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m19:read"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "insurance-clerk"
+      ]
+    },
+    {
+      "card": "claims-officer",
+      "persona": "claimsofficer",
+      "configured": true,
+      "audiences": {
+        "insurance": [
+          "m20:appeal",
+          "m20:auth_request",
+          "m20:cancel",
+          "m20:claim_prepare",
+          "m20:claim_submit",
+          "m20:claim_validate",
+          "m20:configure",
+          "m20:coverage",
+          "m20:eligibility",
+          "m20:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "claims-officer"
+      ]
+    },
+    {
+      "card": "payer-configurer",
+      "persona": "payeradmin",
+      "configured": true,
+      "audiences": {
+        "insurance": [
+          "m20:configure",
+          "m20:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "payer-configurer"
+      ]
+    },
+    {
+      "card": "payer-activator",
+      "persona": "payeractivator",
+      "configured": true,
+      "audiences": {
+        "insurance": [
+          "m20:payer_activate",
+          "m20:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "payer-activator"
+      ]
+    },
+    {
+      "card": "claims-adjudicator",
+      "persona": "claimsadjudicator",
+      "configured": true,
+      "audiences": {
+        "insurance": [
+          "m20:adjudicate",
+          "m20:appeal_record",
+          "m20:read",
+          "m20:settle"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "claims-adjudicator"
+      ]
+    },
+    {
+      "card": "adjudication-checker",
+      "persona": "adjudicationchecker",
+      "configured": true,
+      "audiences": {
+        "insurance": [
+          "m20:adjudicate_confirm",
+          "m20:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "adjudication-checker"
+      ]
+    },
+    {
+      "card": "hr-manager",
+      "persona": "hrmanager",
+      "configured": true,
+      "audiences": {
+        "content": [
+          "m30:catalogue_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:attendance_review",
+          "m24:comp_read",
+          "m24:contract_approve",
+          "m24:leave_decide",
+          "m24:leave_read",
+          "m24:roster_read",
+          "m24:roster_review",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "m24:staff_approve",
+          "m24:staff_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "hr-manager"
+      ]
+    },
+    {
+      "card": "hr-officer",
+      "persona": "hrofficer",
+      "configured": true,
+      "audiences": {
+        "content": [
+          "m30:catalogue_read"
+        ],
+        "hr": [
+          "m24:comp_read",
+          "m24:contract_manage",
+          "m24:export",
+          "m24:leave_read",
+          "m24:leave_request",
+          "m24:payment_instruct",
+          "m24:payroll_prepare",
+          "m24:payroll_read",
+          "m24:reconcile",
+          "m24:roster_manage",
+          "m24:roster_read",
+          "m24:rules_manage",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "m24:staff_manage",
+          "m24:staff_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m33:read"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "hr-officer"
+      ]
+    },
+    {
+      "card": "hr-approver",
+      "persona": "hrapprover",
+      "configured": true,
+      "audiences": {
+        "operations": [],
+        "hr": [
+          "m24:comp_read",
+          "m24:contract_approve",
+          "m24:leave_decide",
+          "m24:leave_read",
+          "m24:payment_confirm",
+          "m24:payroll_approve",
+          "m24:payroll_read",
+          "m24:roster_read",
+          "m24:roster_review",
+          "m24:rules_approve",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "m24:staff_approve",
+          "m24:staff_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "hr-approver"
+      ]
+    },
+    {
+      "card": "roster-planner",
+      "persona": "rosterplanner",
+      "configured": true,
+      "audiences": {
+        "operations": [],
+        "hr": [
+          "m24:attendance_capture",
+          "m24:roster_manage",
+          "m24:roster_read",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "m24:shift_authority_read",
+          "m24:staff_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "roster-planner"
+      ]
+    },
+    {
+      "card": "roster-reviewer",
+      "persona": "rosterreviewer",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:roster_read",
+          "m24:roster_review",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": []
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "roster-reviewer"
+      ]
+    },
+    {
+      "card": "payroll-officer",
+      "persona": "payrollofficer",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:comp_read",
+          "m24:payment_instruct",
+          "m24:payroll_prepare",
+          "m24:payroll_read",
+          "m24:reconcile",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": []
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "payroll-officer"
+      ]
+    },
+    {
+      "card": "payroll-approver",
+      "persona": "payrollapprover",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:comp_read",
+          "m24:payment_confirm",
+          "m24:payroll_approve",
+          "m24:payroll_read",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": []
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "payroll-approver"
+      ]
+    },
+    {
+      "card": "labour-rules-maker",
+      "persona": "hrrulesmaker",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:rules_manage",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "m24:staff_read",
+          "staff:self_profile"
+        ],
+        "operations": []
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "labour-rules-maker"
+      ]
+    },
+    {
+      "card": "labour-rules-checker",
+      "persona": "hrruleschecker",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:rules_approve",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "m24:staff_read",
+          "staff:self_profile"
+        ],
+        "operations": []
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "labour-rules-checker"
+      ]
+    },
+    {
+      "card": "gate-attendant",
+      "persona": "gateattendant",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:attendance_capture",
+          "m24:gate_record",
+          "m24:roster_read",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "gate-attendant"
+      ]
+    },
+    {
+      "card": "credential-recorder",
+      "persona": "credentialrecorder",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m33:read"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "authority:read",
+            "authority:record",
+            "facility:view",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "credential-recorder"
+      ]
+    },
+    {
+      "card": "credential-verifier",
+      "persona": "credentialverifier",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m33:read"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "authority:grant",
+            "authority:read",
+            "authority:verify",
+            "facility:view",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "credential-verifier"
+      ]
+    },
+    {
+      "card": "procurement",
+      "persona": "procurement",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m21:create",
+          "m21:order",
+          "m21:read",
+          "m21:receive",
+          "m21:submit",
+          "m22:read",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "procurement"
+      ]
+    },
+    {
+      "card": "procurement-approver",
+      "persona": "procurementapprover",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m21:approve",
+          "m21:close",
+          "m21:match",
+          "m21:read"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "procurement-approver"
+      ]
+    },
+    {
+      "card": "buyer",
+      "persona": "buyer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m21:match",
+          "m21:order",
+          "m21:read",
+          "m21:receive"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "buyer"
+      ]
+    },
+    {
+      "card": "goods-receiver",
+      "persona": "procurementbuyer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m21:order",
+          "m21:read",
+          "m21:receive"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "goods-receiver"
+      ]
+    },
+    {
+      "card": "supplier-qualifier",
+      "persona": "supplierqualifier",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m21:configure",
+          "m21:qualify",
+          "m21:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "supplier-qualifier"
+      ]
+    },
+    {
+      "card": "stores",
+      "persona": "storekeeper",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m21:read",
+          "m21:receive",
+          "m22:count",
+          "m22:create",
+          "m22:issue",
+          "m22:read",
+          "m22:receive",
+          "m22:reorder",
+          "m22:reserve",
+          "m22:return",
+          "m22:transfer",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "stores"
+      ]
+    },
+    {
+      "card": "stores-clerk",
+      "persona": "storesclerk",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m22:count",
+          "m22:create",
+          "m22:issue",
+          "m22:read",
+          "m22:receive",
+          "m22:reserve",
+          "m22:return",
+          "m22:transfer"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "stores-clerk"
+      ]
+    },
+    {
+      "card": "stores-approver",
+      "persona": "storesapprover",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m22:adjust",
+          "m22:approve",
+          "m22:read",
+          "m22:release"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "stores-approver"
+      ]
+    },
+    {
+      "card": "stores-supervisor",
+      "persona": "storessupervisor",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m22:approve",
+          "m22:configure",
+          "m22:read",
+          "m22:release"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "stores-supervisor"
+      ]
+    },
+    {
+      "card": "facilities",
+      "persona": "facilities",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m23:create",
+          "m23:maintenance",
+          "m23:read",
+          "m23:return",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "facilities"
+      ]
+    },
+    {
+      "card": "asset-officer",
+      "persona": "assetofficer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m23:create",
+          "m23:maintenance",
+          "m23:read",
+          "m23:return"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "asset-officer"
+      ]
+    },
+    {
+      "card": "asset-approver",
+      "persona": "assetapprover",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m23:activate",
+          "m23:commission",
+          "m23:read",
+          "m23:retire"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "asset-approver"
+      ]
+    },
+    {
+      "card": "biomedical-technician",
+      "persona": "biomedtech",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m23:calibrate",
+          "m23:commission",
+          "m23:create",
+          "m23:maintenance",
+          "m23:pm_complete",
+          "m23:pm_link",
+          "m23:pm_record",
+          "m23:read",
+          "m23:return",
+          "m36:diagnose",
+          "m36:read"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "biomedical-technician"
+      ]
+    },
+    {
+      "card": "asset-manager",
+      "persona": "assetmanager",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m23:activate",
+          "m23:configure",
+          "m23:hold_place",
+          "m23:hold_release",
+          "m23:pm_propose",
+          "m23:read",
+          "m23:retire"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "asset-manager"
+      ]
+    },
+    {
+      "card": "maintenance-approver",
+      "persona": "maintenanceapprover",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m23:audit_read",
+          "m23:pm_approve",
+          "m23:pm_plan_run",
+          "m23:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "maintenance-approver"
+      ]
+    },
+    {
+      "card": "driver",
+      "persona": "transportcrew",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m25:arrive",
+          "m25:complete",
+          "m25:handover",
+          "m25:read",
+          "m25:respond",
+          "m25:telemetry"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "driver"
+      ]
+    },
+    {
+      "card": "transport-desk",
+      "persona": "driver",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m23:read",
+          "m25:arrive",
+          "m25:assign",
+          "m25:complete",
+          "m25:create",
+          "m25:dispatch",
+          "m25:handover",
+          "m25:read",
+          "m25:respond",
+          "m25:track",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "transport-desk"
+      ]
+    },
+    {
+      "card": "dispatcher",
+      "persona": "dispatcher",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m23:read",
+          "m25:assign",
+          "m25:cancel",
+          "m25:cost",
+          "m25:create",
+          "m25:dispatch",
+          "m25:escalate",
+          "m25:read",
+          "m25:track"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "dispatcher"
+      ]
+    },
+    {
+      "card": "transport-supervisor",
+      "persona": "transportsupervisor",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m25:configure",
+          "m25:read",
+          "m25:resolve"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "transport-supervisor"
+      ]
+    },
+    {
+      "card": "dietitian",
+      "persona": "dietitian",
+      "configured": true,
+      "audiences": {
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": [],
+        "nutrition": [
+          "m26:delivery_read",
+          "m26:order_amend",
+          "m26:order_cancel",
+          "m26:order_prescribe",
+          "m26:order_read",
+          "m26:plan_manage",
+          "m26:subst_decide",
+          "m26:worklist_read"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "allergy:read",
+            "encounter.read",
+            "patient:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "dietitian"
+      ]
+    },
+    {
+      "card": "clinical-dietitian",
+      "persona": "dietician",
+      "configured": true,
+      "audiences": {
+        "nutrition": [
+          "m26:clinical_feed",
+          "m26:order_amend",
+          "m26:order_cancel",
+          "m26:order_prescribe",
+          "m26:order_read",
+          "m26:plan_manage",
+          "m26:subst_decide",
+          "m26:worklist_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "clinical-dietitian"
+      ]
+    },
+    {
+      "card": "diet-planner",
+      "persona": "dietplanner",
+      "configured": true,
+      "audiences": {
+        "nutrition": [
+          "m26:order_amend",
+          "m26:order_cancel",
+          "m26:order_prescribe",
+          "m26:order_read",
+          "m26:plan_manage",
+          "m26:subst_propose",
+          "m26:worklist_read",
+          "nutrition.patient.read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "diet-planner"
+      ]
+    },
+    {
+      "card": "diet-checker",
+      "persona": "dietchecker",
+      "configured": true,
+      "audiences": {
+        "nutrition": [
+          "m26:dispatch_approve",
+          "m26:order_approve",
+          "m26:order_read",
+          "m26:plan_release",
+          "m26:subst_decide",
+          "m26:worklist_read",
+          "nutrition.patient.read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "diet-checker"
+      ]
+    },
+    {
+      "card": "nutrition-approver",
+      "persona": "nutritionapprover",
+      "configured": true,
+      "audiences": {
+        "nutrition": [
+          "m26:dispatch_approve",
+          "m26:incident_resolve",
+          "m26:order_approve",
+          "m26:order_expire",
+          "m26:order_read",
+          "m26:order_revoke",
+          "m26:plan_release",
+          "m26:worklist_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "nutrition-approver"
+      ]
+    },
+    {
+      "card": "kitchen-staff",
+      "persona": "kitchenstaff",
+      "configured": true,
+      "audiences": {
+        "nutrition": [
+          "m26:delivery_read",
+          "m26:incident_escalate",
+          "m26:prep_record",
+          "m26:subst_propose",
+          "m26:worklist_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "kitchen-staff"
+      ]
+    },
+    {
+      "card": "kitchen",
+      "persona": "kitchen",
+      "configured": true,
+      "audiences": {
+        "nutrition": [
+          "m26:ack_record",
+          "m26:delivery_read",
+          "m26:delivery_record",
+          "m26:order_read",
+          "m26:prep_record",
+          "m26:worklist_read",
+          "nutrition.print.tray"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "kitchen"
+      ]
+    },
+    {
+      "card": "meal-porter",
+      "persona": "deliveryporter",
+      "configured": true,
+      "audiences": {
+        "nutrition": [
+          "m26:ack_record",
+          "m26:delivery_read",
+          "m26:delivery_record"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "meal-porter"
+      ]
+    },
+    {
+      "card": "mortuary",
+      "persona": "mortuary",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m27:identify",
+          "m27:intake",
+          "m27:read",
+          "m27:store",
+          "m27:transfer",
+          "m31:print",
+          "m31:read",
+          "m37:inbox"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortuary"
+      ]
+    },
+    {
+      "card": "mortuary-attendant",
+      "persona": "mortuaryattendant",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:identify",
+          "m27:intake",
+          "m27:read",
+          "m27:store",
+          "m27:transfer"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortuary-attendant"
+      ]
+    },
+    {
+      "card": "mortuary-intake",
+      "persona": "mortuaryintake",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:identify",
+          "m27:intake",
+          "m27:read",
+          "m27:store",
+          "m27:transfer"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortuary-intake"
+      ]
+    },
+    {
+      "card": "mortuary-reviewer",
+      "persona": "mortuaryreviewer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:read",
+          "m27:review"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortuary-reviewer"
+      ]
+    },
+    {
+      "card": "mortuary-authorizer",
+      "persona": "mortuaryauthorizer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:authorize",
+          "m27:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortuary-authorizer"
+      ]
+    },
+    {
+      "card": "mortuary-handover",
+      "persona": "mortuaryhandover",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:handover",
+          "m27:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortuary-handover"
+      ]
+    },
+    {
+      "card": "mortuary-custody",
+      "persona": "mortuarycustody",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:custody_receive",
+          "m27:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortuary-custody"
+      ]
+    },
+    {
+      "card": "custody-receiver",
+      "persona": "custodyreceiver",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:custody_receive",
+          "m27:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "custody-receiver"
+      ]
+    },
+    {
+      "card": "mortality-reference",
+      "persona": "mortalityreference",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:mortality_reference",
+          "m27:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortality-reference"
+      ]
+    },
+    {
+      "card": "mortuary-evidence-requester",
+      "persona": "mortuaryevidencerequester",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:evidence_configure",
+          "m27:evidence_request",
+          "m27:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortuary-evidence-requester"
+      ]
+    },
+    {
+      "card": "mortuary-evidence-issuer",
+      "persona": "mortuaryevidenceissuer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m27:evidence_configure",
+          "m27:evidence_issue",
+          "m27:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "mortuary-evidence-issuer"
+      ]
+    },
+    {
+      "card": "document-author",
+      "persona": "docauthor",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m31:amend",
+          "m31:create",
+          "m31:print",
+          "m31:read",
+          "m31:retire",
+          "m31:sign"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "document-author"
+      ]
+    },
+    {
+      "card": "template-approver",
+      "persona": "docapprover",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m31:approve",
+          "m31:publish",
+          "m31:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "template-approver"
+      ]
+    },
+    {
+      "card": "hospital-director",
+      "persona": "hospitaldirector",
+      "configured": true,
+      "audiences": {
+        "analytics": [
+          "m28:read_clinical",
+          "m28:read_financial",
+          "m28:read_operations",
+          "m28:report_read",
+          "m28:report_run",
+          "m28:stat_read"
+        ],
+        "clinical": [],
+        "operations": [
+          "m23:read",
+          "m29:read",
+          "ops:statistics_read"
+        ],
+        "pharmacy": [
+          "pharmacy.statistics_read"
+        ],
+        "scheduling": [
+          "m02:statistics_read"
+        ],
+        "referrals": [
+          "m16:statistics_read"
+        ],
+        "programmes": [
+          "programmes:statistics:read"
+        ],
+        "specialty": [
+          "m17:statistics_read"
+        ],
+        "hr": [
+          "m24:roster_read",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "statistics:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "hospital-director"
+      ]
+    },
+    {
+      "card": "statistician",
+      "persona": "analyticsviewer",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": [],
+        "analytics": [
+          "m28:export_request",
+          "m28:read_clinical",
+          "m28:read_financial",
+          "m28:read_operations",
+          "m28:report_read",
+          "m28:report_run",
+          "m28:stat_correction",
+          "m28:stat_manual_entry",
+          "m28:stat_prepare",
+          "m28:stat_read"
+        ],
+        "operations": [
+          "ops:statistics_read"
+        ],
+        "pharmacy": [
+          "pharmacy.statistics_read"
+        ],
+        "scheduling": [
+          "m02:statistics_read"
+        ],
+        "referrals": [
+          "m16:statistics_read"
+        ],
+        "programmes": [
+          "programmes:statistics:read"
+        ],
+        "specialty": [
+          "m17:statistics_read"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "statistics:detail",
+            "statistics:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "statistician"
+      ]
+    },
+    {
+      "card": "statistics-approver",
+      "persona": "analyticschecker",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": [],
+        "analytics": [
+          "m28:export_approve",
+          "m28:export_download",
+          "m28:metric_approve",
+          "m28:policy_approve",
+          "m28:read_operations",
+          "m28:report_approve",
+          "m28:report_read",
+          "m28:source_verify",
+          "m28:stat_approve",
+          "m28:stat_manual_review",
+          "m28:stat_read"
+        ],
+        "operations": [
+          "ops:statistics_read"
+        ],
+        "pharmacy": [
+          "pharmacy.statistics_read"
+        ],
+        "scheduling": [
+          "m02:statistics_read"
+        ],
+        "referrals": [
+          "m16:statistics_read"
+        ],
+        "programmes": [
+          "programmes:statistics:read"
+        ],
+        "specialty": [
+          "m17:statistics_read"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "statistics:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "statistics-approver"
+      ]
+    },
+    {
+      "card": "statistics-submitter",
+      "persona": "statsubmitter",
+      "configured": true,
+      "audiences": {
+        "analytics": [
+          "m28:report_read",
+          "m28:stat_read",
+          "m28:stat_reopen",
+          "m28:stat_submit",
+          "m28:stat_template_manage"
+        ],
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "statistics:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "statistics-submitter"
+      ]
+    },
+    {
+      "card": "analytics-engineer",
+      "persona": "analyticsengineer",
+      "configured": true,
+      "audiences": {
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "analytics": [
+          "m28:compute",
+          "m28:metric_manage",
+          "m28:policy_manage",
+          "m28:quarantine_manage",
+          "m28:read_operations",
+          "m28:report_manage",
+          "m28:report_read",
+          "m28:schedule_manage",
+          "m28:source_manage"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "analytics-engineer"
+      ]
+    },
+    {
+      "card": "report-designer",
+      "persona": "reportdesigner",
+      "configured": true,
+      "audiences": {
+        "analytics": [
+          "m28:report_manage",
+          "m28:report_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "report-designer"
+      ]
+    },
+    {
+      "card": "facility-admin",
+      "persona": "orgeditor",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "analytics": [
+          "m28:read_operations",
+          "m28:report_read",
+          "m28:report_run",
+          "m28:stat_read",
+          "m28:stat_reopen",
+          "m28:stat_submit",
+          "m28:stat_template_manage"
+        ],
+        "operations": [
+          "m19:config",
+          "m19:read",
+          "m29:create",
+          "m29:read",
+          "m29:settings_manage",
+          "m29:supersede",
+          "m31:amend",
+          "m31:create",
+          "m31:print",
+          "m31:read",
+          "m31:retire",
+          "m33:account_onboard",
+          "m33:read"
+        ],
+        "insurance": [
+          "m20:configure",
+          "m20:read"
+        ],
+        "hr": [
+          "m24:contract_manage",
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "m24:staff_manage",
+          "m24:staff_read",
+          "staff:self_profile"
+        ],
+        "content": [
+          "m30:formulary_edit",
+          "m30:formulary_read",
+          "m30:stocklist_manage"
+        ],
+        "audit": [
+          "m34:read",
+          "m34:search",
+          "m34:timeline"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "bed:manage",
+            "bed:read",
+            "consultation:manage",
+            "facility:view",
+            "nursing_task:ward_assign",
+            "triage:read"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "facility-admin"
+      ]
+    },
+    {
+      "card": "facility-approver",
+      "persona": "orgreviewer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m29:publish",
+          "m29:read",
+          "m29:review",
+          "m29:rollback"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "facility-approver"
+      ]
+    },
+    {
+      "card": "evidence-requester",
+      "persona": "evidencerequester",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m21:evidence_request",
+          "m21:read",
+          "m22:evidence_request",
+          "m22:read",
+          "m23:evidence_request",
+          "m23:read",
+          "m25:evidence_request",
+          "m25:read",
+          "m29:evidence_request",
+          "m29:read",
+          "m31:evidence_request",
+          "m31:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "evidence-requester"
+      ]
+    },
+    {
+      "card": "evidence-issuer",
+      "persona": "evidenceissuer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m21:evidence_issue",
+          "m21:read",
+          "m22:evidence_issue",
+          "m22:read",
+          "m23:evidence_issue",
+          "m23:read",
+          "m25:evidence_issue",
+          "m25:read",
+          "m29:evidence_issue",
+          "m29:read",
+          "m31:evidence_issue",
+          "m31:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "evidence-issuer"
+      ]
+    },
+    {
+      "card": "content-author",
+      "persona": "contentauthor",
+      "configured": true,
+      "audiences": {
+        "content": [
+          "m30:activation_read",
+          "m30:formulary_edit",
+          "m30:formulary_read",
+          "m30:governance_read",
+          "m30:governance_submit",
+          "m30:mapping_propose",
+          "m30:package_author",
+          "m30:package_read",
+          "m30:package_validate",
+          "m30:stocklist_manage",
+          "m30:terminology_import",
+          "m30:terminology_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "content-author"
+      ]
+    },
+    {
+      "card": "content-clinical-reviewer",
+      "persona": "contentclinicalreviewer",
+      "configured": true,
+      "audiences": {
+        "content": [
+          "m30:approval_revoke",
+          "m30:formulary_approve",
+          "m30:formulary_read",
+          "m30:governance_read",
+          "m30:mapping_approve",
+          "m30:package_read",
+          "m30:review_clinical",
+          "m30:terminology_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "content-clinical-reviewer"
+      ]
+    },
+    {
+      "card": "content-policy-reviewer",
+      "persona": "contentpolicyreviewer",
+      "configured": true,
+      "audiences": {
+        "content": [
+          "m30:activation_manage",
+          "m30:activation_read",
+          "m30:package_read",
+          "m30:package_retire",
+          "m30:review_policy",
+          "m30:rollback",
+          "m30:terminology_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "content-policy-reviewer"
+      ]
+    },
+    {
+      "card": "privacy-intake",
+      "persona": "privacyintake",
+      "configured": true,
+      "audiences": {
+        "privacy": [
+          "m32:case_create",
+          "m32:disclosure_account",
+          "m32:disclosure_request",
+          "m32:erasure_request",
+          "m32:hold_manage",
+          "m32:read",
+          "m32:retention_manage"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "privacy-intake"
+      ]
+    },
+    {
+      "card": "privacy-reviewer",
+      "persona": "privacyreviewer",
+      "configured": true,
+      "audiences": {
+        "privacy": [
+          "m32:case_review",
+          "m32:disclosure_review",
+          "m32:erasure_fulfil",
+          "m32:erasure_review",
+          "m32:read",
+          "m32:retention_review"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": [],
+        "portal": [
+          "m18:read"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "attachment:withdraw-consent",
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "privacy-reviewer"
+      ]
+    },
+    {
+      "card": "consent-clerk",
+      "persona": "privacyclerk",
+      "configured": true,
+      "audiences": {
+        "privacy": [
+          "m32:directive_create",
+          "m32:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "consent-clerk"
+      ]
+    },
+    {
+      "card": "directive-maker",
+      "persona": "directivemaker",
+      "configured": true,
+      "audiences": {
+        "privacy": [
+          "m32:directive_create"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "directive-maker"
+      ]
+    },
+    {
+      "card": "directive-checker",
+      "persona": "directivechecker",
+      "configured": true,
+      "audiences": {
+        "privacy": [
+          "m32:directive_verify"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "directive-checker"
+      ]
+    },
+    {
+      "card": "directive-activator",
+      "persona": "directiveactivator",
+      "configured": true,
+      "audiences": {
+        "privacy": [
+          "m32:directive_activate"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "directive-activator"
+      ]
+    },
+    {
+      "card": "privacy-evidence-requester",
+      "persona": "privacyevidencerequester",
+      "configured": true,
+      "audiences": {
+        "privacy": [
+          "m32:evidence_configure",
+          "m32:evidence_request",
+          "m32:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "privacy-evidence-requester"
+      ]
+    },
+    {
+      "card": "privacy-evidence-issuer",
+      "persona": "privacyevidenceissuer",
+      "configured": true,
+      "audiences": {
+        "privacy": [
+          "m32:evidence_configure",
+          "m32:evidence_issue",
+          "m32:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "privacy-evidence-issuer"
+      ]
+    },
+    {
+      "card": "access-approver",
+      "persona": "identityreviewer",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m33:account_verify",
+          "m33:grant_approve",
+          "m33:privilege_approve",
+          "m33:read",
+          "m33:role_profile_manage"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "access-approver"
+      ]
+    },
+    {
+      "card": "auditor",
+      "persona": "auditor",
+      "configured": true,
+      "audiences": {
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "audit": [
+          "m34:export_request",
+          "m34:hold_read",
+          "m34:manifest_read",
+          "m34:read",
+          "m34:retention_request",
+          "m34:search",
+          "m34:timeline"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "auditor"
+      ]
+    },
+    {
+      "card": "audit-reviewer",
+      "persona": "auditreviewer",
+      "configured": true,
+      "audiences": {
+        "audit": [
+          "m34:export_review",
+          "m34:hold_read",
+          "m34:hold_rescind",
+          "m34:read",
+          "m34:retention_review",
+          "m34:search"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "audit-reviewer"
+      ]
+    },
+    {
+      "card": "audit-clerk",
+      "persona": "auditclerk",
+      "configured": true,
+      "audiences": {
+        "audit": [
+          "m34:export_request",
+          "m34:hold_place",
+          "m34:hold_read",
+          "m34:manifest_read",
+          "m34:read",
+          "m34:retention_request",
+          "m34:search",
+          "m34:timeline"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "audit-clerk"
+      ]
+    },
+    {
+      "card": "it-admin",
+      "persona": "itadmin",
+      "configured": true,
+      "audiences": {
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "reliability": [
+          "m40:backup_create",
+          "m40:backup_destination_manage",
+          "m40:backup_read",
+          "m40:health_read",
+          "m40:incident_manage",
+          "m40:policy_manage",
+          "m40:posture_evaluate",
+          "m40:recovery_plan",
+          "m40:recovery_read",
+          "m40:restore_request",
+          "m40:server_health_read",
+          "m40:telemetry_read"
+        ],
+        "operations": [
+          "m33:account_onboard",
+          "m33:grant_request",
+          "m33:privilege_request",
+          "m33:read",
+          "m33:session_revoke",
+          "m36:read",
+          "m37:inbox"
+        ],
+        "integration": [
+          "m35:read"
+        ],
+        "offline": [
+          "m38:history_read",
+          "m38:sync_read"
+        ],
+        "fleet": [
+          "m39:fleet_read",
+          "m39:route_read"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "it-admin"
+      ]
+    },
+    {
+      "card": "reliability-operator",
+      "persona": "reliabilityoperator",
+      "configured": true,
+      "audiences": {
+        "reliability": [
+          "m40:backup_create",
+          "m40:backup_read",
+          "m40:backup_record",
+          "m40:health_read",
+          "m40:incident_manage",
+          "m40:policy_manage",
+          "m40:posture_evaluate",
+          "m40:recovery_operate",
+          "m40:recovery_plan",
+          "m40:recovery_read",
+          "m40:recovery_validate",
+          "m40:restore_request",
+          "m40:service_manage",
+          "m40:telemetry_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "reliability-operator"
+      ]
+    },
+    {
+      "card": "reliability-approver",
+      "persona": "reliabilityapprover",
+      "configured": true,
+      "audiences": {
+        "reliability": [
+          "m40:backup_read",
+          "m40:backup_verify",
+          "m40:health_read",
+          "m40:incident_verify",
+          "m40:policy_approve",
+          "m40:recovery_authorize",
+          "m40:recovery_read",
+          "m40:reopen_approve",
+          "m40:restore_approve",
+          "m40:telemetry_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "reliability-approver"
+      ]
+    },
+    {
+      "card": "fleet-operator",
+      "persona": "fleetoperator",
+      "configured": true,
+      "audiences": {
+        "fleet": [
+          "m39:cell_operate",
+          "m39:config_manage",
+          "m39:fleet_read",
+          "m39:health_report",
+          "m39:migration_operate",
+          "m39:migration_plan",
+          "m39:qualify_record",
+          "m39:release_manage",
+          "m39:rollout_operate",
+          "m39:route_manage",
+          "m39:route_read",
+          "m39:tenant_request"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "reliability": [
+          "m40:health_read"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "fleet-operator"
+      ]
+    },
+    {
+      "card": "fleet-approver",
+      "persona": "fleetapprover",
+      "configured": true,
+      "audiences": {
+        "fleet": [
+          "m39:config_approve",
+          "m39:fleet_read",
+          "m39:migration_approve",
+          "m39:qualify_complete",
+          "m39:release_approve",
+          "m39:route_read",
+          "m39:tenant_approve"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "fleet-approver"
+      ]
+    },
+    {
+      "card": "integration-engineer",
+      "persona": "integrationengineer",
+      "configured": true,
+      "audiences": {
+        "integration": [
+          "m35:api_create",
+          "m35:app_request",
+          "m35:dead_letter_resolve",
+          "m35:event_type_create",
+          "m35:mapping_create",
+          "m35:mapping_validate",
+          "m35:partner_create",
+          "m35:read",
+          "m35:replay_request"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "operations": [
+          "m36:read"
+        ],
+        "offline": [
+          "m38:history_read",
+          "m38:sync_read"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "integration-engineer"
+      ]
+    },
+    {
+      "card": "integration-approver",
+      "persona": "integrationapprover",
+      "configured": true,
+      "audiences": {
+        "integration": [
+          "m35:api_publish",
+          "m35:app_review",
+          "m35:configure",
+          "m35:event_type_activate",
+          "m35:mapping_approve",
+          "m35:message_review",
+          "m35:partner_enable",
+          "m35:partner_suspend",
+          "m35:partner_verify",
+          "m35:read",
+          "m35:replay_review"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "integration-approver"
+      ]
+    },
+    {
+      "card": "integration-operator",
+      "persona": "integrationoperator",
+      "configured": true,
+      "audiences": {
+        "integration": [
+          "m35:read",
+          "m35:replay_dispatch"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "integration-operator"
+      ]
+    },
+    {
+      "card": "device-enrolment",
+      "persona": "iomtenrolment",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m36:associate",
+          "m36:diagnose",
+          "m36:enrol",
+          "m36:lifecycle",
+          "m36:map_propose",
+          "m36:model_propose",
+          "m36:policy_propose",
+          "m36:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "device-enrolment"
+      ]
+    },
+    {
+      "card": "device-reviewer",
+      "persona": "iomtreviewer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m36:activate",
+          "m36:audit",
+          "m36:map_decide",
+          "m36:model_decide",
+          "m36:policy_decide",
+          "m36:read",
+          "m36:review",
+          "m36:verify"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "device-reviewer"
+      ]
+    },
+    {
+      "card": "device-technician",
+      "persona": "devicetech",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m36:associate",
+          "m36:enrol",
+          "m36:gateway",
+          "m36:ingest",
+          "m36:lifecycle",
+          "m36:map_propose",
+          "m36:model_propose",
+          "m36:policy_propose",
+          "m36:read",
+          "m36:review"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "device-technician"
+      ]
+    },
+    {
+      "card": "device-approver",
+      "persona": "deviceapprover",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m36:activate",
+          "m36:audit",
+          "m36:map_decide",
+          "m36:model_decide",
+          "m36:policy_decide",
+          "m36:read",
+          "m36:verify"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "device-approver"
+      ]
+    },
+    {
+      "card": "notification-composer",
+      "persona": "notificationcomposer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m37:create",
+          "m37:escalate",
+          "m37:publish",
+          "m37:read",
+          "m37:redrive",
+          "m37:retry"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "integration": [
+          "m35:read"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "notification-composer"
+      ]
+    },
+    {
+      "card": "notification-approver",
+      "persona": "notificationapprover",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m37:activate",
+          "m37:approve",
+          "m37:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "notification-approver"
+      ]
+    },
+    {
+      "card": "notification-recipient",
+      "persona": "notificationrecipient",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m37:acknowledge",
+          "m37:read",
+          "m37:receipt"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "notification-recipient"
+      ]
+    },
+    {
+      "card": "route-proposer",
+      "persona": "routeproposer",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m37:approve",
+          "m37:deliver",
+          "m37:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "route-proposer"
+      ]
+    },
+    {
+      "card": "route-activator",
+      "persona": "routeactivator",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m37:activate",
+          "m37:deliver",
+          "m37:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "route-activator"
+      ]
+    },
+    {
+      "card": "offline-clerk",
+      "persona": "offlineclerk",
+      "configured": true,
+      "audiences": {
+        "offline": [
+          "m38:conflict_resolve",
+          "m38:device_manage",
+          "m38:history_read",
+          "m38:sync_read",
+          "m38:sync_submit"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "offline-clerk"
+      ]
+    },
+    {
+      "card": "offline-supervisor",
+      "persona": "offlinesupervisor",
+      "configured": true,
+      "audiences": {
+        "offline": [
+          "m38:contract_manage",
+          "m38:domain_confirm",
+          "m38:history_read",
+          "m38:sync_read",
+          "m38:transfer_operate",
+          "m38:transfer_propose"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "offline-supervisor"
+      ]
+    },
+    {
+      "card": "offline-checker",
+      "persona": "offlinechecker",
+      "configured": true,
+      "audiences": {
+        "offline": [
+          "m38:contract_approve",
+          "m38:head_publish",
+          "m38:sync_read",
+          "m38:transfer_approve"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "offline-checker"
+      ]
+    },
+    {
+      "card": "offline-device-operator",
+      "persona": "offlineoperator",
+      "configured": true,
+      "audiences": {
+        "offline": [
+          "m38:device_manage",
+          "m38:sync_read",
+          "m38:sync_submit"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "offline-device-operator"
+      ]
+    },
+    {
+      "card": "offline-device-verifier",
+      "persona": "deviceverifier",
+      "configured": true,
+      "audiences": {
+        "offline": [
+          "m38:device_manage",
+          "m38:sync_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "offline-device-verifier"
+      ]
+    },
+    {
+      "card": "offline-contract-author",
+      "persona": "contractauthor",
+      "configured": true,
+      "audiences": {
+        "offline": [
+          "m38:contract_manage",
+          "m38:sync_read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "offline-contract-author"
+      ]
+    },
+    {
+      "card": "programmes-coverage",
+      "persona": "coveragemaker",
+      "configured": true,
+      "audiences": {
+        "programmes": [
+          "programmes:coverage:command",
+          "programmes:coverage:read",
+          "programmes:identity:read",
+          "programmes:inbox:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": [],
+        "insurance": [
+          "m20:eligibility",
+          "m20:read"
+        ],
+        "operations": [
+          "m19:read"
+        ],
+        "analytics": [
+          "m28:report_read",
+          "m28:report_run"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "programmes-coverage"
+      ]
+    },
+    {
+      "card": "programmes-coverage-checker",
+      "persona": "coveragechecker",
+      "configured": true,
+      "audiences": {
+        "programmes": [
+          "programmes:coverage:approve",
+          "programmes:coverage:read",
+          "programmes:inbox:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "programmes-coverage-checker"
+      ]
+    },
+    {
+      "card": "programmes-finance",
+      "persona": "financemaker",
+      "configured": true,
+      "audiences": {
+        "programmes": [
+          "programmes:finance:command",
+          "programmes:finance:read",
+          "programmes:inbox:read",
+          "programmes:outbox:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": [],
+        "operations": [
+          "m19:read"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "programmes-finance"
+      ]
+    },
+    {
+      "card": "programmes-finance-checker",
+      "persona": "financechecker",
+      "configured": true,
+      "audiences": {
+        "programmes": [
+          "programmes:finance:approve",
+          "programmes:finance:read",
+          "programmes:inbox:read",
+          "programmes:outbox:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "programmes-finance-checker"
+      ]
+    },
+    {
+      "card": "programmes-surveillance",
+      "persona": "surveillancemaker",
+      "configured": true,
+      "audiences": {
+        "programmes": [
+          "programmes:inbox:read",
+          "programmes:surveillance:command",
+          "programmes:surveillance:read",
+          "programmes:surveillance:signal"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "programmes-surveillance"
+      ]
+    },
+    {
+      "card": "programmes-surveillance-checker",
+      "persona": "surveillancechecker",
+      "configured": true,
+      "audiences": {
+        "programmes": [
+          "programmes:inbox:read",
+          "programmes:surveillance:approve",
+          "programmes:surveillance:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "programmes-surveillance-checker"
+      ]
+    },
+    {
+      "card": "programmes-exchange-maker",
+      "persona": "programmesmaker",
+      "configured": true,
+      "audiences": {
+        "programmes": [
+          "programmes:connection:command",
+          "programmes:connection:read",
+          "programmes:exceptions:command",
+          "programmes:exceptions:read",
+          "programmes:identity:command",
+          "programmes:identity:read",
+          "programmes:inbox:read",
+          "programmes:mapping:command",
+          "programmes:mapping:read",
+          "programmes:outbox:read",
+          "programmes:policy:command",
+          "programmes:policy:read",
+          "programmes:reconciliation:command",
+          "programmes:reconciliation:read",
+          "programmes:settings:manage",
+          "programmes:surveillance:command",
+          "programmes:surveillance:read",
+          "programmes:surveillance:signal"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "programmes-exchange-maker"
+      ]
+    },
+    {
+      "card": "programmes-exchange-checker",
+      "persona": "programmeschecker",
+      "configured": true,
+      "audiences": {
+        "programmes": [
+          "programmes:connection:approve",
+          "programmes:connection:read",
+          "programmes:exceptions:approve",
+          "programmes:exceptions:read",
+          "programmes:identity:approve",
+          "programmes:identity:read",
+          "programmes:inbox:read",
+          "programmes:mapping:approve",
+          "programmes:mapping:read",
+          "programmes:outbox:read",
+          "programmes:policy:approve",
+          "programmes:policy:read",
+          "programmes:reconciliation:approve",
+          "programmes:reconciliation:read",
+          "programmes:surveillance:approve",
+          "programmes:surveillance:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ],
+        "clinical": []
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "patient:read",
+            "patient:search"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "sameSyntheticIdentity": [
+        "programmes-exchange-checker"
+      ]
+    },
+    {
+      "card": "programmes-feedback-owner",
+      "persona": "programmesowner",
+      "configured": true,
+      "audiences": {
+        "programmes": [
+          "programmes:inbox:billing",
+          "programmes:inbox:policy",
+          "programmes:inbox:read",
+          "programmes:inbox:surveillance",
+          "programmes:outbox:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "sameSyntheticIdentity": [
+        "programmes-feedback-owner"
+      ]
+    }
+  ],
+  "catalogueByAudience": {
+    "analytics": [
+      "m28:compute",
+      "m28:export_approve",
+      "m28:export_download",
+      "m28:export_request",
+      "m28:metric_approve",
+      "m28:metric_manage",
+      "m28:policy_approve",
+      "m28:policy_manage",
+      "m28:quarantine_manage",
+      "m28:read_clinical",
+      "m28:read_financial",
+      "m28:read_operations",
+      "m28:report_approve",
+      "m28:report_manage",
+      "m28:report_read",
+      "m28:report_run",
+      "m28:schedule_manage",
+      "m28:source_manage",
+      "m28:source_verify",
+      "m28:stat_approve",
+      "m28:stat_correction",
+      "m28:stat_manual_entry",
+      "m28:stat_manual_review",
+      "m28:stat_prepare",
+      "m28:stat_read",
+      "m28:stat_reopen",
+      "m28:stat_submit",
+      "m28:stat_template_manage"
+    ],
+    "audit": [
+      "m34:export_request",
+      "m34:export_review",
+      "m34:hold_place",
+      "m34:hold_read",
+      "m34:hold_rescind",
+      "m34:manifest_read",
+      "m34:read",
+      "m34:retention_request",
+      "m34:retention_review",
+      "m34:search",
+      "m34:timeline"
+    ],
+    "clinical": [],
+    "content": [
+      "m30:activation_manage",
+      "m30:activation_read",
+      "m30:approval_revoke",
+      "m30:catalogue_read",
+      "m30:formulary_approve",
+      "m30:formulary_edit",
+      "m30:formulary_read",
+      "m30:governance_read",
+      "m30:governance_submit",
+      "m30:mapping_approve",
+      "m30:mapping_propose",
+      "m30:package_author",
+      "m30:package_read",
+      "m30:package_retire",
+      "m30:package_validate",
+      "m30:review_clinical",
+      "m30:review_policy",
+      "m30:rollback",
+      "m30:stocklist_manage",
+      "m30:terminology_import",
+      "m30:terminology_read"
+    ],
+    "fleet": [
+      "m39:cell_operate",
+      "m39:config_approve",
+      "m39:config_manage",
+      "m39:fleet_read",
+      "m39:health_report",
+      "m39:migration_approve",
+      "m39:migration_operate",
+      "m39:migration_plan",
+      "m39:qualify_complete",
+      "m39:qualify_record",
+      "m39:release_approve",
+      "m39:release_manage",
+      "m39:rollout_operate",
+      "m39:route_manage",
+      "m39:route_read",
+      "m39:tenant_approve",
+      "m39:tenant_request"
+    ],
+    "hr": [
+      "m24:attendance_capture",
+      "m24:attendance_review",
+      "m24:comp_read",
+      "m24:contract_approve",
+      "m24:contract_manage",
+      "m24:export",
+      "m24:gate_record",
+      "m24:leave_decide",
+      "m24:leave_read",
+      "m24:leave_request",
+      "m24:payment_confirm",
+      "m24:payment_instruct",
+      "m24:payroll_approve",
+      "m24:payroll_prepare",
+      "m24:payroll_read",
+      "m24:reconcile",
+      "m24:roster_manage",
+      "m24:roster_read",
+      "m24:roster_review",
+      "m24:rules_approve",
+      "m24:rules_manage",
+      "m24:self_gate_scan",
+      "m24:self_workday_read",
+      "m24:shift_authority_read",
+      "m24:staff_approve",
+      "m24:staff_manage",
+      "m24:staff_read",
+      "staff:self_profile"
+    ],
+    "insurance": [
+      "m20:adjudicate",
+      "m20:adjudicate_confirm",
+      "m20:appeal",
+      "m20:appeal_record",
+      "m20:auth_record",
+      "m20:auth_request",
+      "m20:cancel",
+      "m20:claim_prepare",
+      "m20:claim_submit",
+      "m20:claim_validate",
+      "m20:configure",
+      "m20:coverage",
+      "m20:eligibility",
+      "m20:payer_activate",
+      "m20:read",
+      "m20:settle"
+    ],
+    "integration": [
+      "m35:api_create",
+      "m35:api_publish",
+      "m35:app_request",
+      "m35:app_review",
+      "m35:configure",
+      "m35:dead_letter_resolve",
+      "m35:event_type_activate",
+      "m35:event_type_create",
+      "m35:mapping_approve",
+      "m35:mapping_create",
+      "m35:mapping_validate",
+      "m35:message_review",
+      "m35:partner_create",
+      "m35:partner_enable",
+      "m35:partner_suspend",
+      "m35:partner_verify",
+      "m35:read",
+      "m35:replay_dispatch",
+      "m35:replay_request",
+      "m35:replay_review"
+    ],
+    "nutrition": [
+      "m26:ack_record",
+      "m26:clinical_feed",
+      "m26:delivery_read",
+      "m26:delivery_record",
+      "m26:dispatch_approve",
+      "m26:incident_escalate",
+      "m26:incident_resolve",
+      "m26:order_amend",
+      "m26:order_approve",
+      "m26:order_cancel",
+      "m26:order_expire",
+      "m26:order_prescribe",
+      "m26:order_read",
+      "m26:order_revoke",
+      "m26:plan_manage",
+      "m26:plan_release",
+      "m26:prep_record",
+      "m26:subst_decide",
+      "m26:subst_propose",
+      "m26:worklist_read",
+      "nutrition.patient.read",
+      "nutrition.print.tray"
+    ],
+    "offline": [
+      "m38:conflict_resolve",
+      "m38:contract_approve",
+      "m38:contract_manage",
+      "m38:device_manage",
+      "m38:domain_confirm",
+      "m38:head_publish",
+      "m38:history_read",
+      "m38:sync_read",
+      "m38:sync_submit",
+      "m38:transfer_approve",
+      "m38:transfer_operate",
+      "m38:transfer_propose"
+    ],
+    "operations": [
+      "m14:anaesthesia",
+      "m14:book",
+      "m14:cancel",
+      "m14:checklist",
+      "m14:configure",
+      "m14:configure_approve",
+      "m14:emergency_approve",
+      "m14:handover",
+      "m14:intraop",
+      "m14:perform",
+      "m14:read",
+      "m14:readiness",
+      "m14:receive",
+      "m14:recovery",
+      "m14:schedule",
+      "m14:sign",
+      "m15:administer",
+      "m15:audit",
+      "m15:bedside_verify",
+      "m15:custody_receive",
+      "m15:discard",
+      "m15:intake",
+      "m15:issue",
+      "m15:monitor",
+      "m15:reaction_review",
+      "m15:read",
+      "m15:reserve",
+      "m15:return",
+      "m15:return_review",
+      "m15:screen_review",
+      "m19:cancel_invoice",
+      "m19:capture",
+      "m19:cashier",
+      "m19:config",
+      "m19:config_approve",
+      "m19:coverage_approve",
+      "m19:coverage_request",
+      "m19:discount_approve",
+      "m19:dispute",
+      "m19:dispute_resolve",
+      "m19:invoice",
+      "m19:issue",
+      "m19:payment_verify",
+      "m19:post",
+      "m19:print",
+      "m19:read",
+      "m19:refund_approve",
+      "m19:refund_request",
+      "m19:relay_admin",
+      "m19:reverse_charge",
+      "m19:shift_approve",
+      "m21:approve",
+      "m21:close",
+      "m21:configure",
+      "m21:create",
+      "m21:evidence_issue",
+      "m21:evidence_request",
+      "m21:match",
+      "m21:order",
+      "m21:qualify",
+      "m21:read",
+      "m21:receive",
+      "m21:submit",
+      "m22:adjust",
+      "m22:approve",
+      "m22:configure",
+      "m22:count",
+      "m22:create",
+      "m22:evidence_issue",
+      "m22:evidence_request",
+      "m22:issue",
+      "m22:read",
+      "m22:receive",
+      "m22:release",
+      "m22:reorder",
+      "m22:reserve",
+      "m22:return",
+      "m22:transfer",
+      "m23:activate",
+      "m23:audit_read",
+      "m23:calibrate",
+      "m23:commission",
+      "m23:configure",
+      "m23:create",
+      "m23:evidence_issue",
+      "m23:evidence_request",
+      "m23:hold_place",
+      "m23:hold_release",
+      "m23:maintenance",
+      "m23:pm_approve",
+      "m23:pm_complete",
+      "m23:pm_link",
+      "m23:pm_plan_run",
+      "m23:pm_propose",
+      "m23:pm_record",
+      "m23:read",
+      "m23:retire",
+      "m23:return",
+      "m25:arrive",
+      "m25:assign",
+      "m25:cancel",
+      "m25:complete",
+      "m25:configure",
+      "m25:cost",
+      "m25:create",
+      "m25:dispatch",
+      "m25:escalate",
+      "m25:evidence_issue",
+      "m25:evidence_request",
+      "m25:handover",
+      "m25:read",
+      "m25:resolve",
+      "m25:respond",
+      "m25:telemetry",
+      "m25:track",
+      "m27:authorize",
+      "m27:custody_receive",
+      "m27:evidence_configure",
+      "m27:evidence_issue",
+      "m27:evidence_request",
+      "m27:handover",
+      "m27:identify",
+      "m27:intake",
+      "m27:mortality_reference",
+      "m27:read",
+      "m27:review",
+      "m27:store",
+      "m27:transfer",
+      "m29:create",
+      "m29:evidence_issue",
+      "m29:evidence_request",
+      "m29:publish",
+      "m29:read",
+      "m29:review",
+      "m29:rollback",
+      "m29:settings_manage",
+      "m29:supersede",
+      "m31:amend",
+      "m31:approve",
+      "m31:create",
+      "m31:evidence_issue",
+      "m31:evidence_request",
+      "m31:print",
+      "m31:publish",
+      "m31:read",
+      "m31:retire",
+      "m31:sign",
+      "m33:account_onboard",
+      "m33:account_verify",
+      "m33:grant_approve",
+      "m33:grant_request",
+      "m33:privilege_approve",
+      "m33:privilege_request",
+      "m33:read",
+      "m33:role_profile_manage",
+      "m33:session_revoke",
+      "m36:activate",
+      "m36:associate",
+      "m36:audit",
+      "m36:diagnose",
+      "m36:enrol",
+      "m36:gateway",
+      "m36:ingest",
+      "m36:lifecycle",
+      "m36:map_decide",
+      "m36:map_propose",
+      "m36:model_decide",
+      "m36:model_propose",
+      "m36:policy_decide",
+      "m36:policy_propose",
+      "m36:read",
+      "m36:review",
+      "m36:verify",
+      "m37:acknowledge",
+      "m37:activate",
+      "m37:approve",
+      "m37:create",
+      "m37:deliver",
+      "m37:escalate",
+      "m37:inbox",
+      "m37:publish",
+      "m37:read",
+      "m37:receipt",
+      "m37:redrive",
+      "m37:retry",
+      "ops:statistics_read"
+    ],
+    "pharmacy": [
+      "medication:release:confirm",
+      "medication:release:consume",
+      "medication:release:read",
+      "medication:release:request",
+      "pharmacy.config.propose",
+      "pharmacy.config.review",
+      "pharmacy.dispense",
+      "pharmacy.exception.resolve",
+      "pharmacy.read",
+      "pharmacy.reserve",
+      "pharmacy.statistics_read",
+      "pharmacy.stock.approve",
+      "pharmacy.stock.propose",
+      "pharmacy.substitution.approve"
+    ],
+    "portal": [
+      "m18:access_evaluate",
+      "m18:account_activate",
+      "m18:account_invite",
+      "m18:account_manage",
+      "m18:account_verify",
+      "m18:appointment_decide",
+      "m18:config_manage",
+      "m18:correction_open",
+      "m18:correction_resolve",
+      "m18:message_reply",
+      "m18:proxy_activate",
+      "m18:proxy_create",
+      "m18:proxy_revoke",
+      "m18:proxy_verify",
+      "m18:read",
+      "m18:release_approve",
+      "m18:release_request",
+      "m18:release_withdraw",
+      "patient.self"
+    ],
+    "privacy": [
+      "m32:case_create",
+      "m32:case_review",
+      "m32:directive_activate",
+      "m32:directive_create",
+      "m32:directive_verify",
+      "m32:disclosure_account",
+      "m32:disclosure_request",
+      "m32:disclosure_review",
+      "m32:erasure_fulfil",
+      "m32:erasure_request",
+      "m32:erasure_review",
+      "m32:evidence_configure",
+      "m32:evidence_issue",
+      "m32:evidence_request",
+      "m32:hold_manage",
+      "m32:read",
+      "m32:retention_manage",
+      "m32:retention_review"
+    ],
+    "programmes": [
+      "programmes:connection:approve",
+      "programmes:connection:command",
+      "programmes:connection:read",
+      "programmes:coverage:approve",
+      "programmes:coverage:command",
+      "programmes:coverage:read",
+      "programmes:exceptions:approve",
+      "programmes:exceptions:command",
+      "programmes:exceptions:read",
+      "programmes:finance:approve",
+      "programmes:finance:command",
+      "programmes:finance:read",
+      "programmes:identity:approve",
+      "programmes:identity:command",
+      "programmes:identity:read",
+      "programmes:inbox:billing",
+      "programmes:inbox:policy",
+      "programmes:inbox:read",
+      "programmes:inbox:surveillance",
+      "programmes:mapping:approve",
+      "programmes:mapping:command",
+      "programmes:mapping:read",
+      "programmes:outbox:read",
+      "programmes:policy:approve",
+      "programmes:policy:command",
+      "programmes:policy:read",
+      "programmes:reconciliation:approve",
+      "programmes:reconciliation:command",
+      "programmes:reconciliation:read",
+      "programmes:settings:manage",
+      "programmes:statistics:read",
+      "programmes:surveillance:approve",
+      "programmes:surveillance:command",
+      "programmes:surveillance:read",
+      "programmes:surveillance:signal"
+    ],
+    "referrals": [
+      "m16:attend",
+      "m16:authorize",
+      "m16:cancel",
+      "m16:close",
+      "m16:create",
+      "m16:escalate",
+      "m16:escalation_ack",
+      "m16:evidence_configure",
+      "m16:evidence_issue",
+      "m16:evidence_request",
+      "m16:link",
+      "m16:read",
+      "m16:receiving_review",
+      "m16:send",
+      "m16:statistics_read",
+      "m16:transfer",
+      "m16:withdraw"
+    ],
+    "reliability": [
+      "m40:backup_create",
+      "m40:backup_destination_manage",
+      "m40:backup_read",
+      "m40:backup_record",
+      "m40:backup_verify",
+      "m40:health_read",
+      "m40:incident_manage",
+      "m40:incident_verify",
+      "m40:policy_approve",
+      "m40:policy_manage",
+      "m40:posture_evaluate",
+      "m40:recovery_authorize",
+      "m40:recovery_operate",
+      "m40:recovery_plan",
+      "m40:recovery_read",
+      "m40:recovery_validate",
+      "m40:reopen_approve",
+      "m40:restore_approve",
+      "m40:restore_request",
+      "m40:server_health_read",
+      "m40:service_manage",
+      "m40:telemetry_read"
+    ],
+    "scheduling": [
+      "m02:arrive",
+      "m02:book",
+      "m02:cancel",
+      "m02:confirm",
+      "m02:facility_settings",
+      "m02:fulfil",
+      "m02:link",
+      "m02:no_show",
+      "m02:offer",
+      "m02:override_request",
+      "m02:read",
+      "m02:read_patient",
+      "m02:remind",
+      "m02:resource_write",
+      "m02:slot_block",
+      "m02:slot_publish",
+      "m02:statistics_read",
+      "m02:waitlist",
+      "m02:waitlist_accept"
+    ],
+    "specialty": [
+      "m17:advance",
+      "m17:approve_config",
+      "m17:assess",
+      "m17:cancel",
+      "m17:close",
+      "m17:configure",
+      "m17:enrol",
+      "m17:followup",
+      "m17:link",
+      "m17:read",
+      "m17:statistics_read"
+    ]
+  },
+  "clinicalCapabilityCatalogue": [
+    "adt:consent:record",
+    "adt:outcome:confirm",
+    "adt:outcome:propose",
+    "allergy:assess",
+    "allergy:correct",
+    "allergy:read",
+    "allergy:reconcile",
+    "allergy:reconcile:check",
+    "allergy:record",
+    "attachment:read",
+    "attachment:register",
+    "attachment:withdraw-consent",
+    "authority:grant",
+    "authority:read",
+    "authority:record",
+    "authority:verify",
+    "bed:assign",
+    "bed:manage",
+    "bed:read",
+    "bed:round_frequency:approve",
+    "consultation:manage",
+    "diagnosis:correct",
+    "diagnosis:read",
+    "diagnosis:record",
+    "encounter.admission.approve",
+    "encounter.assign",
+    "encounter.discharge.authorize",
+    "encounter.provision",
+    "encounter.read",
+    "encounter.transfer.accept",
+    "encounter.worklist",
+    "encounter.write",
+    "facility:view",
+    "imaging:acquire",
+    "imaging:cancel",
+    "imaging:config-approve",
+    "imaging:config-draft",
+    "imaging:pacs-launch",
+    "imaging:read",
+    "imaging:report",
+    "imaging:request",
+    "imaging:schedule",
+    "imaging:screening-review",
+    "imaging:verify",
+    "lab:amend",
+    "lab:config_propose",
+    "lab:config_review",
+    "lab:critical_ack",
+    "lab:critical_sweep",
+    "lab:facility",
+    "lab:order",
+    "lab:read",
+    "lab:release",
+    "lab:result_enter",
+    "lab:result_submit",
+    "lab:specimen",
+    "lab:verify",
+    "medication:administer",
+    "medication:assess",
+    "medication:authorize",
+    "medication:check",
+    "medication:config:approve",
+    "medication:config:propose",
+    "medication:correct",
+    "medication:dose:issue",
+    "medication:dose:outcome",
+    "medication:facility",
+    "medication:lifecycle",
+    "medication:order:check",
+    "medication:override",
+    "medication:policy:approve",
+    "medication:policy:propose",
+    "medication:prescribe",
+    "medication:read",
+    "medication:reconcile",
+    "medication:reconcile:check",
+    "medication:release:confirm",
+    "medication:release:consume",
+    "medication:release:read",
+    "medication:release:request",
+    "medication:witness",
+    "note.cosign",
+    "note.read",
+    "note.sign",
+    "note.write",
+    "nursing_assignment:manage",
+    "nursing_handover:acknowledge",
+    "nursing_handover:read",
+    "nursing_handover:submit",
+    "nursing_plan:close",
+    "nursing_plan:publish",
+    "nursing_plan:read",
+    "nursing_plan:review",
+    "nursing_plan:write",
+    "nursing_policy:propose",
+    "nursing_policy:read",
+    "nursing_policy:review",
+    "nursing_task:assign",
+    "nursing_task:cancel",
+    "nursing_task:create",
+    "nursing_task:escalate",
+    "nursing_task:perform",
+    "nursing_task:read",
+    "nursing_task:verify",
+    "nursing_task:ward_assign",
+    "observation.invalidate",
+    "observation.read",
+    "observation.verify",
+    "observation.write",
+    "observation:alert_read",
+    "patient:attribute-code-decide",
+    "patient:attribute-code-propose",
+    "patient:attribute-read",
+    "patient:attribute-write",
+    "patient:identity-proof",
+    "patient:identity-review",
+    "patient:identity-settings",
+    "patient:identity-verify",
+    "patient:merge-decide",
+    "patient:merge-request",
+    "patient:read",
+    "patient:register",
+    "patient:search",
+    "patient:update",
+    "patient:view",
+    "safety:config:approve",
+    "safety:config:propose",
+    "statistics:detail",
+    "statistics:read",
+    "triage:assess",
+    "triage:emergency-intake",
+    "triage:handover",
+    "triage:intake",
+    "triage:policy_propose",
+    "triage:policy_read",
+    "triage:policy_review",
+    "triage:prioritize",
+    "triage:queue",
+    "triage:read",
+    "triage:receive",
+    "triage:sign"
+  ],
+  "sharedSyntheticIdentities": [
+    [
+      "doctor",
+      "emergency-physician",
+      "specialty-physician"
+    ]
+  ],
+  "separationOfDuties": {
+    "source": "deploy/synthetic/e2e/persona-table.cjs",
+    "sourceHead": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+    "sourceSHA256": "3f080374e21ccdd20f9b02c7cd6ee58728c9027bfa6a84b3d41ffbc00eab29ff",
+    "pairs": [
+      {
+        "maker": "m14:configure",
+        "checker": "m14:configure_approve",
+        "makerCards": [
+          "theatre-config-maker"
+        ],
+        "checkerCards": [
+          "theatre-config-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m15:return",
+        "checker": "m15:return_review",
+        "makerCards": [
+          "blood-bank-officer",
+          "blood-bank-technician"
+        ],
+        "checkerCards": [
+          "blood-bank-reviewer",
+          "blood-bank-senior-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m16:create",
+        "checker": "m16:authorize",
+        "makerCards": [
+          "doctor",
+          "emergency-physician",
+          "referral-clerk",
+          "specialty-physician"
+        ],
+        "checkerCards": [
+          "referral-authorizer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m17:configure",
+        "checker": "m17:approve_config",
+        "makerCards": [
+          "specialty-config-maker"
+        ],
+        "checkerCards": [
+          "specialty-config-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m18:release_request",
+        "checker": "m18:release_approve",
+        "makerCards": [
+          "portal-support"
+        ],
+        "checkerCards": [
+          "portal-verifier"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m18:correction_open",
+        "checker": "m18:correction_resolve",
+        "makerCards": [
+          "portal-support"
+        ],
+        "checkerCards": [
+          "portal-verifier"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m18:proxy_create",
+        "checker": "m18:proxy_verify",
+        "makerCards": [
+          "portal-support"
+        ],
+        "checkerCards": [
+          "portal-verifier"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m19:refund_request",
+        "checker": "m19:refund_approve",
+        "makerCards": [
+          "accountant",
+          "cashier"
+        ],
+        "checkerCards": [
+          "billing-approver",
+          "billing-supervisor"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m19:config",
+        "checker": "m19:config_approve",
+        "makerCards": [
+          "cashier",
+          "facility-admin",
+          "prices-proposer"
+        ],
+        "checkerCards": [
+          "billing-approver",
+          "prices-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m19:coverage_request",
+        "checker": "m19:coverage_approve",
+        "makerCards": [
+          "accountant",
+          "cashier"
+        ],
+        "checkerCards": [
+          "billing-approver",
+          "billing-supervisor"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m19:cashier",
+        "checker": "m19:payment_verify",
+        "makerCards": [
+          "accountant",
+          "cashier"
+        ],
+        "checkerCards": [
+          "billing-approver",
+          "billing-supervisor"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m20:claim_prepare",
+        "checker": "m20:adjudicate_confirm",
+        "makerCards": [
+          "accountant",
+          "claims-officer",
+          "insurance-clerk"
+        ],
+        "checkerCards": [
+          "adjudication-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m20:adjudicate",
+        "checker": "m20:adjudicate_confirm",
+        "makerCards": [
+          "claims-adjudicator"
+        ],
+        "checkerCards": [
+          "adjudication-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m20:configure",
+        "checker": "m20:payer_activate",
+        "makerCards": [
+          "claims-officer",
+          "facility-admin",
+          "payer-configurer"
+        ],
+        "checkerCards": [
+          "payer-activator"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m21:create",
+        "checker": "m21:approve",
+        "makerCards": [
+          "pharmacy-technician",
+          "procurement"
+        ],
+        "checkerCards": [
+          "procurement-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m22:adjust",
+        "checker": "m22:approve",
+        "makerCards": [
+          "stores-approver"
+        ],
+        "checkerCards": [
+          "stores-approver",
+          "stores-supervisor"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": [
+          {
+            "card": "stores-approver",
+            "source": "operations"
+          }
+        ]
+      },
+      {
+        "maker": "m23:pm_propose",
+        "checker": "m23:pm_approve",
+        "makerCards": [
+          "asset-manager"
+        ],
+        "checkerCards": [
+          "maintenance-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m24:contract_manage",
+        "checker": "m24:contract_approve",
+        "makerCards": [
+          "facility-admin",
+          "hr-officer"
+        ],
+        "checkerCards": [
+          "hr-approver",
+          "hr-manager"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m24:rules_manage",
+        "checker": "m24:rules_approve",
+        "makerCards": [
+          "hr-officer",
+          "labour-rules-maker"
+        ],
+        "checkerCards": [
+          "hr-approver",
+          "labour-rules-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m24:payroll_prepare",
+        "checker": "m24:payroll_approve",
+        "makerCards": [
+          "hr-officer",
+          "payroll-officer"
+        ],
+        "checkerCards": [
+          "hr-approver",
+          "payroll-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m24:payment_instruct",
+        "checker": "m24:payment_confirm",
+        "makerCards": [
+          "hr-officer",
+          "payroll-officer"
+        ],
+        "checkerCards": [
+          "hr-approver",
+          "payroll-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m24:staff_manage",
+        "checker": "m24:staff_approve",
+        "makerCards": [
+          "facility-admin",
+          "hr-officer"
+        ],
+        "checkerCards": [
+          "hr-approver",
+          "hr-manager"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m24:roster_manage",
+        "checker": "m24:roster_review",
+        "makerCards": [
+          "hr-officer",
+          "roster-planner"
+        ],
+        "checkerCards": [
+          "hr-approver",
+          "hr-manager",
+          "roster-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m26:order_prescribe",
+        "checker": "m26:order_approve",
+        "makerCards": [
+          "clinical-dietitian",
+          "diet-planner",
+          "dietitian"
+        ],
+        "checkerCards": [
+          "diet-checker",
+          "nutrition-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m26:subst_propose",
+        "checker": "m26:subst_decide",
+        "makerCards": [
+          "diet-planner",
+          "kitchen-staff"
+        ],
+        "checkerCards": [
+          "clinical-dietitian",
+          "diet-checker",
+          "dietitian"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m28:metric_manage",
+        "checker": "m28:metric_approve",
+        "makerCards": [
+          "analytics-engineer"
+        ],
+        "checkerCards": [
+          "statistics-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m28:source_manage",
+        "checker": "m28:source_verify",
+        "makerCards": [
+          "analytics-engineer"
+        ],
+        "checkerCards": [
+          "statistics-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m28:report_manage",
+        "checker": "m28:report_approve",
+        "makerCards": [
+          "analytics-engineer",
+          "report-designer"
+        ],
+        "checkerCards": [
+          "statistics-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m28:policy_manage",
+        "checker": "m28:policy_approve",
+        "makerCards": [
+          "analytics-engineer"
+        ],
+        "checkerCards": [
+          "statistics-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m28:export_request",
+        "checker": "m28:export_approve",
+        "makerCards": [
+          "accountant",
+          "statistician"
+        ],
+        "checkerCards": [
+          "statistics-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m29:create",
+        "checker": "m29:review",
+        "makerCards": [
+          "facility-admin"
+        ],
+        "checkerCards": [
+          "facility-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m31:create",
+        "checker": "m31:approve",
+        "makerCards": [
+          "doctor",
+          "document-author",
+          "emergency-physician",
+          "facility-admin",
+          "specialty-physician",
+          "surgeon"
+        ],
+        "checkerCards": [
+          "template-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m32:case_create",
+        "checker": "m32:case_review",
+        "makerCards": [
+          "privacy-intake"
+        ],
+        "checkerCards": [
+          "privacy-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m32:disclosure_request",
+        "checker": "m32:disclosure_review",
+        "makerCards": [
+          "privacy-intake"
+        ],
+        "checkerCards": [
+          "privacy-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m32:erasure_request",
+        "checker": "m32:erasure_review",
+        "makerCards": [
+          "privacy-intake"
+        ],
+        "checkerCards": [
+          "privacy-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m32:retention_manage",
+        "checker": "m32:retention_review",
+        "makerCards": [
+          "privacy-intake"
+        ],
+        "checkerCards": [
+          "privacy-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m34:export_request",
+        "checker": "m34:export_review",
+        "makerCards": [
+          "audit-clerk",
+          "auditor"
+        ],
+        "checkerCards": [
+          "audit-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m34:retention_request",
+        "checker": "m34:retention_review",
+        "makerCards": [
+          "audit-clerk",
+          "auditor"
+        ],
+        "checkerCards": [
+          "audit-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m34:hold_place",
+        "checker": "m34:hold_rescind",
+        "makerCards": [
+          "audit-clerk"
+        ],
+        "checkerCards": [
+          "audit-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m35:partner_create",
+        "checker": "m35:partner_verify",
+        "makerCards": [
+          "integration-engineer"
+        ],
+        "checkerCards": [
+          "integration-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m35:mapping_create",
+        "checker": "m35:mapping_approve",
+        "makerCards": [
+          "integration-engineer"
+        ],
+        "checkerCards": [
+          "integration-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m35:replay_request",
+        "checker": "m35:replay_review",
+        "makerCards": [
+          "integration-engineer"
+        ],
+        "checkerCards": [
+          "integration-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m35:api_create",
+        "checker": "m35:api_publish",
+        "makerCards": [
+          "integration-engineer"
+        ],
+        "checkerCards": [
+          "integration-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m35:app_request",
+        "checker": "m35:app_review",
+        "makerCards": [
+          "integration-engineer"
+        ],
+        "checkerCards": [
+          "integration-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m36:map_propose",
+        "checker": "m36:map_decide",
+        "makerCards": [
+          "device-enrolment",
+          "device-technician"
+        ],
+        "checkerCards": [
+          "device-approver",
+          "device-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m36:model_propose",
+        "checker": "m36:model_decide",
+        "makerCards": [
+          "device-enrolment",
+          "device-technician"
+        ],
+        "checkerCards": [
+          "device-approver",
+          "device-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m36:policy_propose",
+        "checker": "m36:policy_decide",
+        "makerCards": [
+          "device-enrolment",
+          "device-technician"
+        ],
+        "checkerCards": [
+          "device-approver",
+          "device-reviewer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m37:create",
+        "checker": "m37:approve",
+        "makerCards": [
+          "notification-composer"
+        ],
+        "checkerCards": [
+          "notification-approver",
+          "route-proposer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m38:contract_manage",
+        "checker": "m38:contract_approve",
+        "makerCards": [
+          "offline-contract-author",
+          "offline-supervisor"
+        ],
+        "checkerCards": [
+          "offline-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m38:transfer_propose",
+        "checker": "m38:transfer_approve",
+        "makerCards": [
+          "offline-supervisor"
+        ],
+        "checkerCards": [
+          "offline-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m39:config_manage",
+        "checker": "m39:config_approve",
+        "makerCards": [
+          "fleet-operator"
+        ],
+        "checkerCards": [
+          "fleet-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m39:release_manage",
+        "checker": "m39:release_approve",
+        "makerCards": [
+          "fleet-operator"
+        ],
+        "checkerCards": [
+          "fleet-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m39:tenant_request",
+        "checker": "m39:tenant_approve",
+        "makerCards": [
+          "fleet-operator"
+        ],
+        "checkerCards": [
+          "fleet-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m39:migration_plan",
+        "checker": "m39:migration_approve",
+        "makerCards": [
+          "fleet-operator"
+        ],
+        "checkerCards": [
+          "fleet-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m39:qualify_record",
+        "checker": "m39:qualify_complete",
+        "makerCards": [
+          "fleet-operator"
+        ],
+        "checkerCards": [
+          "fleet-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m40:policy_manage",
+        "checker": "m40:policy_approve",
+        "makerCards": [
+          "it-admin",
+          "reliability-operator"
+        ],
+        "checkerCards": [
+          "reliability-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m40:recovery_plan",
+        "checker": "m40:recovery_authorize",
+        "makerCards": [
+          "it-admin",
+          "reliability-operator"
+        ],
+        "checkerCards": [
+          "reliability-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "programmes:connection:command",
+        "checker": "programmes:connection:approve",
+        "makerCards": [
+          "programmes-exchange-maker"
+        ],
+        "checkerCards": [
+          "programmes-exchange-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "programmes:policy:command",
+        "checker": "programmes:policy:approve",
+        "makerCards": [
+          "programmes-exchange-maker"
+        ],
+        "checkerCards": [
+          "programmes-exchange-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "programmes:mapping:command",
+        "checker": "programmes:mapping:approve",
+        "makerCards": [
+          "programmes-exchange-maker"
+        ],
+        "checkerCards": [
+          "programmes-exchange-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "programmes:exceptions:command",
+        "checker": "programmes:exceptions:approve",
+        "makerCards": [
+          "programmes-exchange-maker"
+        ],
+        "checkerCards": [
+          "programmes-exchange-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "programmes:reconciliation:command",
+        "checker": "programmes:reconciliation:approve",
+        "makerCards": [
+          "programmes-exchange-maker"
+        ],
+        "checkerCards": [
+          "programmes-exchange-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "programmes:identity:command",
+        "checker": "programmes:identity:approve",
+        "makerCards": [
+          "programmes-exchange-maker"
+        ],
+        "checkerCards": [
+          "programmes-exchange-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "programmes:surveillance:command",
+        "checker": "programmes:surveillance:approve",
+        "makerCards": [
+          "programmes-exchange-maker",
+          "programmes-surveillance"
+        ],
+        "checkerCards": [
+          "programmes-exchange-checker",
+          "programmes-surveillance-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "programmes:coverage:command",
+        "checker": "programmes:coverage:approve",
+        "makerCards": [
+          "programmes-coverage"
+        ],
+        "checkerCards": [
+          "programmes-coverage-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "programmes:finance:command",
+        "checker": "programmes:finance:approve",
+        "makerCards": [
+          "programmes-finance"
+        ],
+        "checkerCards": [
+          "programmes-finance-checker"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m40:backup_record",
+        "checker": "m40:backup_verify",
+        "makerCards": [
+          "reliability-operator"
+        ],
+        "checkerCards": [
+          "reliability-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m16:evidence_request",
+        "checker": "m16:evidence_issue",
+        "makerCards": [
+          "referral-evidence-requester"
+        ],
+        "checkerCards": [
+          "referral-evidence-issuer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m27:evidence_request",
+        "checker": "m27:evidence_issue",
+        "makerCards": [
+          "mortuary-evidence-requester"
+        ],
+        "checkerCards": [
+          "mortuary-evidence-issuer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m32:evidence_request",
+        "checker": "m32:evidence_issue",
+        "makerCards": [
+          "privacy-evidence-requester"
+        ],
+        "checkerCards": [
+          "privacy-evidence-issuer"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      },
+      {
+        "maker": "m40:incident_manage",
+        "checker": "m40:incident_verify",
+        "makerCards": [
+          "it-admin",
+          "reliability-operator"
+        ],
+        "checkerCards": [
+          "reliability-approver"
+        ],
+        "distinctSyntheticIdentitiesAvailable": true,
+        "sameGrant": []
+      }
+    ]
+  },
+  "seedPersonasWithoutPublishedCard": [
+    {
+      "persona": "claimsreviewer",
+      "configured": true,
+      "audiences": {
+        "insurance": [
+          "m20:adjudicate",
+          "m20:adjudicate_confirm",
+          "m20:appeal_record",
+          "m20:auth_record",
+          "m20:payer_activate",
+          "m20:read",
+          "m20:settle"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "publishedCardsSharingIdentity": []
+    },
+    {
+      "persona": "labtechbench",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "lab:read",
+            "lab:result_enter",
+            "lab:result_submit",
+            "lab:specimen",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "publishedCardsSharingIdentity": []
+    },
+    {
+      "persona": "pharmacistdenied",
+      "configured": true,
+      "audiences": {
+        "pharmacy": [
+          "pharmacy.read"
+        ],
+        "clinical": [],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [
+        {
+          "capabilities": [
+            "facility:view",
+            "medication:read",
+            "medication:release:read",
+            "patient:read",
+            "patient:view"
+          ],
+          "facilityActive": true,
+          "shiftActive": true,
+          "revoked": false
+        }
+      ],
+      "publishedCardsSharingIdentity": []
+    },
+    {
+      "persona": "portalpatient",
+      "configured": true,
+      "audiences": {
+        "portal": []
+      },
+      "clinicalRoster": [],
+      "publishedCardsSharingIdentity": []
+    },
+    {
+      "persona": "queuedisplay",
+      "configured": true,
+      "audiences": {
+        "clinical": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "publishedCardsSharingIdentity": []
+    },
+    {
+      "persona": "specialtyconfig",
+      "configured": true,
+      "audiences": {
+        "specialty": [
+          "m17:approve_config",
+          "m17:configure",
+          "m17:read"
+        ],
+        "operations": [],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "publishedCardsSharingIdentity": []
+    },
+    {
+      "persona": "surgeryconfig",
+      "configured": true,
+      "audiences": {
+        "operations": [
+          "m14:configure",
+          "m14:configure_approve",
+          "m14:emergency_approve",
+          "m14:emergency_record",
+          "m14:read"
+        ],
+        "hr": [
+          "m24:self_gate_scan",
+          "m24:self_workday_read",
+          "staff:self_profile"
+        ]
+      },
+      "clinicalRoster": [],
+      "publishedCardsSharingIdentity": []
+    }
+  ],
+  "installedPersonaKeys": 191,
+  "installedKeysOutsideBothSourceRegisters": 0
+}

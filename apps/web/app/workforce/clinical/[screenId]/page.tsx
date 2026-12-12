@@ -31,7 +31,7 @@ import {ProxyAccessWorkbench} from "../../../../components/m18/ProxyAccessWorkbe
 import {M14Workbench} from "../../../../components/m14/M14Workbench";
 import {SpecialtyPackageScreen} from "../../../../components/specialty/SpecialtyPackageScreen";
 import {packageScreen} from "../../../../lib/specialty/package-screens";
-import type {ScreenId as M14ScreenId} from "../../../../lib/m14/m14";
+import type {ScreenId as M14ScreenId} from "../../../../lib/m14/theatre-workflow";
 import {InsuranceWorkbench,type Screen as InsuranceScreen} from "../../../../components/insurance/InsuranceWorkbench";
 import {PayersAndPlans} from "../../../../components/insurance/PayersAndPlans";
 import {BloodBankWorkbench} from "../../../../components/m15/BloodBankWorkbench";

@@ -1,0 +1,758 @@
+[
+  {
+    "file": "tests/m01_attributes_web.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m01_document_catalog.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m01_identity_extensions_contract.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m01_identity_proof_web.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m01_m04_web.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m01_patient_search_web.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m01_s01_s03_web.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m02_appointment_detail.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m02_appointment_status_tabs.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m02_scheduling_extensions_web.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m02_scheduling_openapi.test.mjs",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m02_scheduling_web.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m03_connected_screens_web.test.mjs",
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m03_consultation_flow_web.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m03_ed_board.test.mjs",
+    "passed": 10,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m03_emergency_intake_confirmation_web.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m03_emergency_intake_web.test.mjs",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m03_reassess_handover_web.test.mjs",
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m03_triage_assessment_web.test.mjs",
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m04_bed_projection_status.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m04_clinical_entry.test.mjs",
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m04_encounter_screens_web.test.mjs",
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m04_encounter_workspace_navigation.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m04_ward_page.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m05_attachments_web.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m05_diagnoses_web.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m05_note_commands_web.test.mjs",
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m05_note_editor_persistence.test.mjs",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m05_note_rendering_security.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m05_note_start_visit.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m05_to_m06_handoff.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m06_governance_web.test.mjs",
+    "passed": 14,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m06_lifecycle_web.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m06_read_model_fields_web.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m06_synthetic_alert_clients.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m06_vitals_trend.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m07_allergies_web.test.mjs",
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m08_medication_web.test.mjs",
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m09_medication_web.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m10_nurse_workspace_navigation.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 1,
+    "failures": []
+  },
+  {
+    "file": "tests/m10_nursing_web.test.mjs",
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m10_task_direction.test.mjs",
+    "passed": 10,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m11_lab_settings.test.mjs",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m11_lab_web.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m11_lab_workspace_navigation.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m12_imaging_web.test.mjs",
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m13_pharmacy_prints.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m13_pharmacy_web.test.mjs",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m13_pharmacy_workspace.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m14_intent_and_config.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m14_proxy_mount.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m14_ui_logic.test.mjs",
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m15_blood_web.test.mjs",
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m16_referrals_openapi.test.mjs",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m16_referrals_web.test.mjs",
+    "passed": 10,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m17_client_safety.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m17_clinical_panel.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m17_registry_native_import.test.mjs",
+    "passed": 23,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m17_specialty_web.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m17_typed_form.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m18_patient_screens_frontend.test.mjs",
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m18_patient_sign_out.test.mjs",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m18_portal_frontend.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m18_portal_navigation.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m18_portal_page_docs.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m18_portal_time_zone.test.mjs",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m18_staff_desk.test.mjs",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m19_billing_frontend.test.mjs",
+    "passed": 25,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m19_stored_print.test.mjs",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m20_insurance_web.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m21_governance_screens_web.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m22_stock_class_parity.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m23_detail_screens.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m23_maintenance_frontend.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m23_no_duplicate_transitions.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m24_hr_frontend.test.mjs",
+    "passed": 15,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m25_dispatch_board_frontend.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m26_nutrition_frontend.test.mjs",
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m26_print_binding.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m27_issue338_contract.test.mjs",
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m28_analytics_frontend.test.mjs",
+    "passed": 14,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m28_statistician_sheet.test.mjs",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m29_facility_settings.test.mjs",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m29_hierarchy_screens.test.mjs",
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m30_content_frontend.test.mjs",
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m31_intent_keys.test.mjs",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m31_retention_settings.test.mjs",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m31_stored_document_view.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m31_template_designer.test.mjs",
+    "passed": 15,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m31_template_editor_persistence.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m32_privacy_frontend.test.mjs",
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m32_privacy_governance_web.test.mjs",
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m33_grant_admin_frontend.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m33_grant_sync_clinical_lane.test.mjs",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m33_screens_frontend.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m33_statistics_role_profiles.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m34_audit_frontend.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m34_audit_governance_web.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m34_proxy_policy_wiring.test.mjs",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m35_integrations_web.test.mjs",
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m36_proxy_policy.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m37_notifications_web.test.mjs",
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m37_synthetic_routing_seed.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m38_native_adapters_wiring.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m38_offline_frontend.test.mjs",
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m38_queue_enrollment_web.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m39_fleet_frontend.test.mjs",
+    "passed": 10,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/m40_reliability_frontend.test.mjs",
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  }
+]

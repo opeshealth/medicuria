@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // Navigation and read-only browser evidence for M08. Only the synthetic stack is supported.
 // The enabled synthetic profile exercises the real prescriber reads. The dark profile verifies
 // the Issue #71 gate before admission. Neither profile creates or authorizes medication orders.
@@ -37,7 +38,7 @@ async function step(lang, id, page, fn) {
   catch (e) { record(lang, id, e instanceof Blocked ? "BLOCKED" : "FAIL", String(e.message).slice(0, 300), { network }); }
   finally {
     page?.off("response", onResp);
-    if (page && !page.isClosed()) await page.screenshot({ path: path.join(OUT, `${lang}-${id}.png`), fullPage: true }).catch(() => {});
+    if (page && !page.isClosed()) await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lang}-${id}.png`)), fullPage: true }).catch(() => {});
   }
 }
 const awaitResponse = (page, match) => { const p = page.waitForResponse(match, { timeout: 20000 }); p.catch(() => {}); return p; };
@@ -267,7 +268,7 @@ async function mobile(browser, lang) {
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.activeElement?.getAttribute("aria-controls") === "app-sidebar", null, { timeout: 5000 });
     await clickTask(page, lang, "M08-S04");
-    await page.screenshot({ path: path.join(OUT, `${lang}-mobile-M08-S04.png`), fullPage: true });
+    await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lang}-mobile-M08-S04.png`)), fullPage: true });
     return "375px: 7/7 screens without horizontal scroll; skip link, drawer Escape focus return, medication task navigation";
   } finally { await ctx.close(); }
 }

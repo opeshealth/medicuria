@@ -13,7 +13,7 @@ import {showTime} from "../../lib/facility-profile";
 import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
 import {AREA,fill,isId,person,type Locale} from "./text";
-import styles from "./m29.module.css";
+import styles from "./facility-configuration.module.css";
 
 export type Read={state:"loading"|"ready"|"denied"|"failed";data?:unknown};
 export type Reads=Record<string,Read>;

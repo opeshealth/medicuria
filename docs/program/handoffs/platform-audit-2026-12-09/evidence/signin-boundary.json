@@ -1,0 +1,29 @@
+{
+  "databaseOwner": "medicuria_signin_runtime",
+  "tables": [
+    {
+      "table": "settings",
+      "owner": "medicuria_signin_runtime",
+      "rls": false,
+      "forced": false
+    },
+    {
+      "table": "credentials",
+      "owner": "medicuria_signin_runtime",
+      "rls": false,
+      "forced": false
+    },
+    {
+      "table": "settings_history",
+      "owner": "medicuria_signin_runtime",
+      "rls": false,
+      "forced": false
+    },
+    {
+      "table": "audit",
+      "owner": "medicuria_signin_runtime",
+      "rls": false,
+      "forced": false
+    }
+  ]
+}

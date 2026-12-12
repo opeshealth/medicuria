@@ -1,0 +1,153 @@
+{
+  "started": "2026-12-09T16:57:25.755627+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "database": "PostgreSQL 18.6, isolated network, no published ports",
+  "files": [
+    {
+      "file": "tests/m33_screens_postgres.test.mjs",
+      "exit": 0,
+      "options": [
+        "--test-name-pattern=^(setup:|S02 accounts:|S04 privileges:|S06 sessions:|S01 list )"
+      ],
+      "cases": [
+        {
+          "outcome": "pass",
+          "case": "setup: both scripts applied twice as non-superuser owner; forced RLS; nothing seeded"
+        },
+        {
+          "outcome": "pass",
+          "case": "S02 accounts: strict body, maker-checker, idempotency, catalogs fail closed, final decisions"
+        },
+        {
+          "outcome": "pass",
+          "case": "S04 privileges: catalog, active account, maker-checker, reject needs note, final"
+        },
+        {
+          "outcome": "pass",
+          "case": "S06 sessions: registry list, reason mandatory, authority, idempotent revoke, usable() fails closed"
+        },
+        {
+          "outcome": "pass",
+          "case": "S01 list + audit chain integrity; facility isolation of audit"
+        }
+      ],
+      "failureClass": [],
+      "runnerError": ""
+    },
+    {
+      "file": "tests/m33_grant_admin_api_postgres.test.mjs",
+      "exit": 0,
+      "options": [
+        "--test-name-pattern=^(setup:|maker-checker over HTTP core|revoke needs reason|sync feed: writer)"
+      ],
+      "cases": [
+        {
+          "outcome": "pass",
+          "case": "setup: apply identity scripts as owner, operations V001+V002 and sync authority script, login principals"
+        },
+        {
+          "outcome": "pass",
+          "case": "maker-checker over HTTP core with real DB: submit, forbidden decisions, approve, idempotent"
+        },
+        {
+          "outcome": "pass",
+          "case": "revoke needs reason and authority; reason persisted; grants and audit lists are facility scoped"
+        },
+        {
+          "outcome": "pass",
+          "case": "sync feed: writer is a distinct authority, idempotent, monotonic, propagates revocation"
+        }
+      ],
+      "failureClass": [],
+      "runnerError": ""
+    }
+  ],
+  "persistedApproval": {
+    "time": "2026-12-09T16:57:59.470588+00:00",
+    "queryExit": 0,
+    "correlatedRecords": 1,
+    "matched": [
+      "scope",
+      "beneficiary",
+      "request identity",
+      "permissions",
+      "shift",
+      "expiry",
+      "requester and independent approver",
+      "approval audit",
+      "separate revoker",
+      "revision two after revocation"
+    ]
+  },
+  "databaseRemoved": true,
+  "finished": "2026-12-09T16:58:00.469175+00:00",
+  "earlierRuns": [
+    {
+      "started": "2026-12-09T16:56:15.045771+00:00",
+      "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+      "database": "PostgreSQL 18.6, isolated network, no published ports",
+      "files": [
+        {
+          "file": "tests/m33_screens_postgres.test.mjs",
+          "exit": 0,
+          "options": [
+            "--test-name-pattern=^(setup:|S02 accounts:|S04 privileges:|S06 sessions:|S01 list )"
+          ],
+          "cases": [
+            {
+              "outcome": "pass",
+              "case": "setup: both scripts applied twice as non-superuser owner; forced RLS; nothing seeded"
+            },
+            {
+              "outcome": "pass",
+              "case": "S02 accounts: strict body, maker-checker, idempotency, catalogs fail closed, final decisions"
+            },
+            {
+              "outcome": "pass",
+              "case": "S04 privileges: catalog, active account, maker-checker, reject needs note, final"
+            },
+            {
+              "outcome": "pass",
+              "case": "S06 sessions: registry list, reason mandatory, authority, idempotent revoke, usable() fails closed"
+            },
+            {
+              "outcome": "pass",
+              "case": "S01 list + audit chain integrity; facility isolation of audit"
+            }
+          ],
+          "failureClass": [],
+          "runnerError": ""
+        },
+        {
+          "file": "tests/m33_grant_admin_api_postgres.test.mjs",
+          "exit": 0,
+          "options": [
+            "--test-name-pattern=^(setup:|maker-checker over HTTP core|revoke needs reason|sync feed: writer)"
+          ],
+          "cases": [
+            {
+              "outcome": "pass",
+              "case": "setup: apply identity scripts as owner, operations V001+V002 and sync authority script, login principals"
+            },
+            {
+              "outcome": "pass",
+              "case": "maker-checker over HTTP core with real DB: submit, forbidden decisions, approve, idempotent"
+            },
+            {
+              "outcome": "pass",
+              "case": "revoke needs reason and authority; reason persisted; grants and audit lists are facility scoped"
+            },
+            {
+              "outcome": "pass",
+              "case": "sync feed: writer is a distinct authority, idempotent, monotonic, propagates revocation"
+            }
+          ],
+          "failureClass": [],
+          "runnerError": ""
+        }
+      ],
+      "databaseRemoved": true,
+      "finished": "2026-12-09T16:56:54.796036+00:00"
+    }
+  ]
+}

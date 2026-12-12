@@ -1,0 +1,595 @@
+{
+  "schemaVersion": "medicuria.module-acceptance.v1",
+  "moduleId": "M38",
+  "name": "Offline synchronization and ownership reconciliation",
+  "owner": "claude_newest",
+  "canonicalScreenIds": [
+    "M38-S01",
+    "M38-S02",
+    "M38-S03",
+    "M38-S04",
+    "M38-S05"
+  ],
+  "implementationProgress": [
+    "2026-11-09 CI repair (test only, engineering evidence, no requirement claimed verified): live and proxy rigs apply every migration and enroll devices through an independent person.",
+    "2026-11-09 Wave 2 safety fix (engineering evidence only; statuses remain unverified): a synchronized command is ACCEPTED_PENDING_DOMAIN and is reported APPLIED only after POST /commands/{id}/domain-confirmation by the owning domain (m38:domain_confirm, independent of the author, with domainRef evidence); domain refusal is REJECTED with a compensating head revision; V004 moves legacy APPLIED rows back to pending and makes contracts unique per (operation, record type), matched on both; a null batch element is refused with malformed_command (400). SDK/web show the pending state in EN and FR. No domain publisher consumes the outbox yet, so no command reaches APPLIED in operation until those are built.",
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
+    "2026-11-09 wiring: the BFF allow-list forwards POST contracts, contracts/{id}/decision, heads, devices/{id}/session-renewal, logout, replacement and erase-confirmation, and GET devices/pending-erasures, with EN and FR screens. Head revisions and domain confirmation stay service-to-service. Domain publishers are not built: no approved contract exists in the repository, and no endpoint gives a domain the command payload, so nothing can be confirmed against an approved contract yet. Statuses remain unverified.",
+    "2026-11-09 Test only (engineering evidence, statuses remain unverified): scheduler test waits for the tick itself rather than a fixed 40 ms delay; no SDK source changed.",
+    "2026-11-09 Mobile wiring (engineering evidence only; statuses remain unverified): both Expo apps now run OIDC code+PKCE as public clients, two-step device enrollment and the SDK offline runtime after an ACTIVE server-side device. Staff app implements S01 status and S02 queue on the sealed device store, with new offline changes only through approved contracts; S03 to S05 are read-only on mobile (decisions stay in the web console). ACCEPTED_PENDING_DOMAIN is shown as received and not confirmed, in EN and FR. Bundled and unit tested, Android export only; never run on a device or emulator. Bundle identifiers are placeholders and signing identities are still needed.",
+    "2026-11-09 Mobile wiring (engineering evidence only; statuses remain unverified): both Expo apps now run OIDC code+PKCE as public clients, two-step device enrollment and the SDK offline runtime after an ACTIVE server-side device. Staff app implements S01 status and S02 queue on the sealed device store, with new offline changes only through approved contracts; S03 to S05 are read-only on mobile (decisions stay in the web console). ACCEPTED_PENDING_DOMAIN is shown as received and not confirmed, in EN and FR. Bundled and unit tested, Android export only; never run on a device or emulator. Bundle identifiers are placeholders and signing identities are still needed.",
+    "2026-11-09 deploy/production Helm chart, migrator image and Spring ENTRYPOINT change (service.env now optional; clinical-core adds Dockerfile.production): rendered with helm lint/template and kubeconform, migrations run as non-superuser roles on disposable PostgreSQL 18.6. Never deployed to a cluster; no KMS adapter or external input exists. Status stays unverified; no production, clinical or security acceptance is claimed.",
+    "2026-11-29 UI engineering at 02e5da1def89923998eda255d91045dd8afcfb26. The existing sign-in action on this workspace now opens the operations sign-in page with a retry option when identity discovery is unavailable. See docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json. Independent acceptance remains pending.",
+    "2026-11-29 desktop build -MZN8abCWHHhINyF94d8t at 8897fed43c1110bccedd638e5f71bb1220711bbe. Chrome retrieved the initial HTML for each of the 5 registered M38 pages in both English and French. Every document returned HTTP 200 with its selected language and matching explicitly marked content regions where present. This signed-out check verifies shared presentation only. See docs/program/handoffs/evidence/ui-2026-11-29/workspace-first-language.json.",
+    "2026-11-29, application 30389c4e816aba26c7a4af34099f168f2f639978. The installed staff entrance reached its registered first task in both languages. The report identifies normal card and presentation-only sessions, destination reads and access refusals separately. See docs/program/handoffs/evidence/ui-2026-11-29/staff-entry-workflow-routes-desktop.json.",
+    "2026-11-29 canonical workstation routing: M38-S01, M38-S02, M38-S03, M38-S04, M38-S05 use their existing workbenches at /workforce/clinical/<screenId>. Exact legacy addresses redirect there, and EN/FR task navigation targets those routes. The unsigned browser regression is tests/canonical_operations_workstations.browser.cjs. Domain authorization and independent acceptance require separate evidence.",
+    "2026-12-02 staff mobile M38-S02 to S05 (packages/mobile-runtime). Changing the change type now starts with no record, no draft and no late reply from the previous type, and every record, conflict, transfer and reconciliation is reachable through the existing page and size parameters. node --test packages/mobile-runtime/tests/*.test.mjs on Windows, Node 26.13.0: 26 passed, 0 failed; the 13 new tests all failed on the code before the change. They mount the real StaffHome.tsx on a small hook runtime with React Native stubbed and a synthetic API. No device, emulator, service or database was used. Status stays unverified. See docs/program/handoffs/M38_DEVICE_CLIENT_2026-11-07.md.",
+    "2026-12-03 facility settings (engineering evidence only, no requirement claimed verified): device_stale_minutes, device_session_minutes, conflict_reasons moved from code to per-facility settings in M38-S01 with the old values as defaults (offline-sync-core V006). PostgreSQL 18.6 with the restricted runtime logins, full service test runs with 0 failures and 0 skipped: operations-core 465, reliability-core 31, offline-sync-core 44, integration-management-core 49. Web type check clean; tests/facility_settings_web.test.mjs 8 of 8. Author-run, synthetic data, not independently reviewed; rendered browser check not run; new French text unreviewed. See docs/program/handoffs/M38_OFFLINE_SYNC_2026-11-07.md. Status remains unverified.",
+    "2026-12-05 UIUX v2.2 presentation: native offline status cards and web offline workbench standardized to approved semantic tokens and responsive geometry. Offline queue sealing, pending-domain confirmation, synchronization and revocation logic unchanged. Exact-head native/device and browser verification pending."
+  ],
+  "coverageComplete": false,
+  "coverageReview": null,
+  "engineeringAccepted": false,
+  "productionAuthorized": false,
+  "requiredIndependentAuthorization": false,
+  "requirements": [
+    {
+      "id": "M38-LIFECYCLE",
+      "type": "invariant",
+      "description": "queued → validated → applied/conflicted → reviewed → reconciled; ownership epoch enforced",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-modules.json"
+    },
+    {
+      "id": "M38-S01",
+      "type": "screen",
+      "description": "Offline synchronization status: inputs [Local availability, owner cell, last successful sync, queued items and limits]; primary action [Inspect pending changes]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M38-S01"
+    },
+    {
+      "id": "M38-S02",
+      "type": "screen",
+      "description": "Pending changes queue: inputs [Record, action, local timestamp, idempotency key, status and reason]; primary action [Open pending change]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M38-S02"
+    },
+    {
+      "id": "M38-S03",
+      "type": "screen",
+      "description": "Synchronization conflict review: inputs [Local and authoritative versions, ownership epoch, source, differing fields and permitted resolutions]; primary action [Submit reviewed resolution]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M38-S03"
+    },
+    {
+      "id": "M38-S04",
+      "type": "screen",
+      "description": "Ownership transfer review: inputs [Source, destination, freeze state, positive fencing evidence, epoch and reconciliation]; primary action [Authorize qualified transfer]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M38-S04"
+    },
+    {
+      "id": "M38-S05",
+      "type": "screen",
+      "description": "Reconciliation history: inputs [Applied changes, rejected changes, reviewer, evidence and final versions]; primary action [Inspect reconciled record]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M38-S05"
+    },
+    {
+      "id": "M38-GATE-FUNCTIONAL",
+      "type": "gate",
+      "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "functional"
+    },
+    {
+      "id": "M38-GATE-API",
+      "type": "gate",
+      "description": "Authenticated real API behavior and OpenAPI contract parity",
+      "status": "unverified",
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-API",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "node --test packages/offline-device-sdk/tests/live/live.test.mjs (real service jar, real HTTP, RS256 test issuer, all V001-V003 migrations)",
+          "result": "11 of 11 passed",
+          "artifactUrl": "https://github.com/Opesware-Technologies/medicuria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        },
+        {
+          "requirementId": "M38-GATE-API",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "python tests/test_m38_openapi_contract.py; python tests/test_m38_device_sdk_contract.py",
+          "result": "passed: 33 operations / 11 permissions; 10 SDK routes, contract 1.0.0",
+          "artifactUrl": "https://github.com/Opesware-Technologies/medicuria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "api",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
+    },
+    {
+      "id": "M38-GATE-DATABASE",
+      "type": "gate",
+      "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
+      "status": "unverified",
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-DATABASE",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "same live run applies V001-V003 as the restricted medicuria_offline_runtime role (NOBYPASSRLS); includes hospital-isolation and race tests",
+          "result": "passed on PostgreSQL 16.2 only; the required PostgreSQL 18.6 run is pending",
+          "artifactUrl": "https://github.com/Opesware-Technologies/medicuria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "database",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
+    },
+    {
+      "id": "M38-GATE-WEB",
+      "type": "gate",
+      "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
+      "status": "unverified",
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-WEB",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "npm run build --workspace packages/ux-core; npm exec --workspace apps/web -- tsc --noEmit; npm run build --workspace apps/web",
+          "result": "strict TypeScript clean; Next production build compiled and generated 1345 of 1345 pages; no browser, responsive, accessibility or EN/FR visual test was run",
+          "artifactUrl": "https://github.com/Opesware-Technologies/medicuria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "web",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
+    },
+    {
+      "id": "M38-GATE-NATIVE",
+      "type": "gate",
+      "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review",
+      "status": "unverified",
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-NATIVE",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "SDK native adapter tests (expo-secure-store / AsyncStorage / AES-GCM seams against doubles and real @noble/ciphers)",
+          "result": "passed against doubles only; nothing was run on a device or emulator, Metro or expo-doctor; key bytes live in JS memory, not hardware-isolated; native cryptography and secure-store settings still need independent review",
+          "artifactUrl": "https://github.com/Opesware-Technologies/medicuria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "native",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
+    },
+    {
+      "id": "M38-GATE-SECURITY",
+      "type": "gate",
+      "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests",
+      "status": "unverified",
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-SECURITY",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "live tests: expired/over-long/missing-permission/wrong-user tokens, revoked device, cross-hospital isolation, binding verification; proxy e2e: cookie auth, CSRF, Origin, allow-list, registrant cannot verify own device",
+          "result": "passed (live 11/11, proxy 7/7); no independent security review",
+          "artifactUrl": "https://github.com/Opesware-Technologies/medicuria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "security",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
+    },
+    {
+      "id": "M38-GATE-RELIABILITY",
+      "type": "gate",
+      "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
+      "status": "unverified",
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-RELIABILITY",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "live tests: crash after server applied batch then identical resend, idempotent replay, two devices racing on one base; SDK tests: journaled backend replay after crash at every operation",
+          "result": "passed (live 11/11; SDK suites 88 of 88 with node --test tests/m38_native_adapters_wiring.test.mjs packages/offline-device-sdk/tests/*.test.mjs tests/m38_offline_frontend.test.mjs)",
+          "artifactUrl": "https://github.com/Opesware-Technologies/medicuria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reliability",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
+    },
+    {
+      "id": "M38-GATE-INTEGRATION",
+      "type": "gate",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "status": "unverified",
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-INTEGRATION",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "node packages/offline-device-sdk/tests/e2e/launch.mjs (Next route handlers to the real service and PostgreSQL)",
+          "result": "7 of 7 passed",
+          "artifactUrl": "https://github.com/Opesware-Technologies/medicuria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "integration",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
+    },
+    {
+      "id": "M38-GATE-REPORTS",
+      "type": "gate",
+      "description": "Applicable reports, printouts, signatures, templates and traceable output",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reports"
+    },
+    {
+      "id": "M38-GATE-OPERATIONS",
+      "type": "gate",
+      "description": "Exact-head reproducible builds, staging, telemetry, rollback and backup/restore",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "operations"
+    },
+    {
+      "id": "M38-GATE-CLINICAL",
+      "type": "gate",
+      "description": "Independent clinical, security, legal or regulatory acceptance where applicable",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "clinical"
+    },
+    {
+      "id": "M38-SPEC-LIFECYCLE",
+      "type": "domain_lifecycle",
+      "description": "queued → validated → applied/conflicted → reviewed → reconciled; ownership epoch enforced",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+      "sourceLine": 355,
+      "sourceVerbatim": "| M38 | Offline synchronization and ownership reconciliation | Sync operations / cell-local service | A | queued → validated → applied/conflicted → reviewed → reconciled; ownership epoch enforced |",
+      "specificationId": "M38-SPEC-LIFECYCLE",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX-PERSONAS",
+      "type": "role_scope",
+      "description": "Eligible personas: **Local operations; authorized reconciliation reviewer**. Navigation icon: **RefreshCw**. Screens: **5**.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1058,
+      "sourceVerbatim": "Eligible personas: **Local operations; authorized reconciliation reviewer**. Navigation icon: **RefreshCw**. Screens: **5**.",
+      "specificationId": "M38-UX-PERSONAS",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX-WORKFLOW",
+      "type": "workflow",
+      "description": "Workflow: Queue locally, validate ownership and versions, synchronize or conflict; unknown status never appears as saved centrally.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1060,
+      "sourceVerbatim": "Workflow: Queue locally, validate ownership and versions, synchronize or conflict; unknown status never appears as saved centrally.",
+      "specificationId": "M38-UX-WORKFLOW",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-S01-FIELDS",
+      "type": "screen_fields",
+      "description": "Offline synchronization status: Local availability, owner cell, last successful sync, queued items and limits",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1064,
+      "sourceVerbatim": "| M38-S01 | Offline synchronization status | D | Local availability, owner cell, last successful sync, queued items and limits | Inspect pending changes |",
+      "specificationId": "M38-S01-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M38-S01"
+    },
+    {
+      "id": "M38-S01-ACTION",
+      "type": "screen_primary_action",
+      "description": "Offline synchronization status: Inspect pending changes",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1064,
+      "sourceVerbatim": "| M38-S01 | Offline synchronization status | D | Local availability, owner cell, last successful sync, queued items and limits | Inspect pending changes |",
+      "specificationId": "M38-S01-ACTION",
+      "sourceDerived": true,
+      "screenId": "M38-S01"
+    },
+    {
+      "id": "M38-S02-FIELDS",
+      "type": "screen_fields",
+      "description": "Pending changes queue: Record, action, local timestamp, idempotency key, status and reason",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1065,
+      "sourceVerbatim": "| M38-S02 | Pending changes queue | L | Record, action, local timestamp, idempotency key, status and reason | Open pending change |",
+      "specificationId": "M38-S02-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M38-S02"
+    },
+    {
+      "id": "M38-S02-ACTION",
+      "type": "screen_primary_action",
+      "description": "Pending changes queue: Open pending change",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1065,
+      "sourceVerbatim": "| M38-S02 | Pending changes queue | L | Record, action, local timestamp, idempotency key, status and reason | Open pending change |",
+      "specificationId": "M38-S02-ACTION",
+      "sourceDerived": true,
+      "screenId": "M38-S02"
+    },
+    {
+      "id": "M38-S03-FIELDS",
+      "type": "screen_fields",
+      "description": "Synchronization conflict review: Local and authoritative versions, ownership epoch, source, differing fields and permitted resolutions",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1066,
+      "sourceVerbatim": "| M38-S03 | Synchronization conflict review | X | Local and authoritative versions, ownership epoch, source, differing fields and permitted resolutions | Submit reviewed resolution |",
+      "specificationId": "M38-S03-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M38-S03"
+    },
+    {
+      "id": "M38-S03-ACTION",
+      "type": "screen_primary_action",
+      "description": "Synchronization conflict review: Submit reviewed resolution",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1066,
+      "sourceVerbatim": "| M38-S03 | Synchronization conflict review | X | Local and authoritative versions, ownership epoch, source, differing fields and permitted resolutions | Submit reviewed resolution |",
+      "specificationId": "M38-S03-ACTION",
+      "sourceDerived": true,
+      "screenId": "M38-S03"
+    },
+    {
+      "id": "M38-S04-FIELDS",
+      "type": "screen_fields",
+      "description": "Ownership transfer review: Source, destination, freeze state, positive fencing evidence, epoch and reconciliation",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1067,
+      "sourceVerbatim": "| M38-S04 | Ownership transfer review | X | Source, destination, freeze state, positive fencing evidence, epoch and reconciliation | Authorize qualified transfer |",
+      "specificationId": "M38-S04-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M38-S04"
+    },
+    {
+      "id": "M38-S04-ACTION",
+      "type": "screen_primary_action",
+      "description": "Ownership transfer review: Authorize qualified transfer",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1067,
+      "sourceVerbatim": "| M38-S04 | Ownership transfer review | X | Source, destination, freeze state, positive fencing evidence, epoch and reconciliation | Authorize qualified transfer |",
+      "specificationId": "M38-S04-ACTION",
+      "sourceDerived": true,
+      "screenId": "M38-S04"
+    },
+    {
+      "id": "M38-S05-FIELDS",
+      "type": "screen_fields",
+      "description": "Reconciliation history: Applied changes, rejected changes, reviewer, evidence and final versions",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1068,
+      "sourceVerbatim": "| M38-S05 | Reconciliation history | T | Applied changes, rejected changes, reviewer, evidence and final versions | Inspect reconciled record |",
+      "specificationId": "M38-S05-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M38-S05"
+    },
+    {
+      "id": "M38-S05-ACTION",
+      "type": "screen_primary_action",
+      "description": "Reconciliation history: Inspect reconciled record",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1068,
+      "sourceVerbatim": "| M38-S05 | Reconciliation history | T | Applied changes, rejected changes, reviewer, evidence and final versions | Inspect reconciled record |",
+      "specificationId": "M38-S05-ACTION",
+      "sourceDerived": true,
+      "screenId": "M38-S05"
+    },
+    {
+      "id": "M38-FLOW-W12",
+      "type": "cross_module_journey",
+      "description": "Offline continuity | normal: G-S10 → M38-S01/S02 → authoritative local clinical screens if available → M38-S05 | exceptions: Device-only drafts remain pending; conflicts go to M38-S03; ownership cannot transfer without M38-S04 fencing evidence",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1116,
+      "sourceVerbatim": "| W12 Offline continuity | G-S10 → M38-S01/S02 → authoritative local clinical screens if available → M38-S05 | Device-only drafts remain pending; conflicts go to M38-S03; ownership cannot transfer without M38-S04 fencing evidence |",
+      "specificationId": "M38-FLOW-W12",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-SAFETY-H06",
+      "type": "hazard_control",
+      "description": "Conflicting offline records: M38 ownership epochs and conflict queue; required evidence: Partition/reconnect and stale-writer tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+      "sourceLine": 413,
+      "sourceVerbatim": "| H06 Conflicting offline records | M38 ownership epochs and conflict queue | Partition/reconnect and stale-writer tests | Offline emergency care needs alternate records |",
+      "specificationId": "M38-SAFETY-H06",
+      "sourceDerived": true,
+      "hazardId": "H06"
+    },
+    {
+      "id": "M38-UX01",
+      "type": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1193,
+      "sourceVerbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |",
+      "specificationId": "M38-UX01",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX02",
+      "type": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1194,
+      "sourceVerbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |",
+      "specificationId": "M38-UX02",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX03",
+      "type": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1195,
+      "sourceVerbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |",
+      "specificationId": "M38-UX03",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX04",
+      "type": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1196,
+      "sourceVerbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |",
+      "specificationId": "M38-UX04",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX05",
+      "type": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1197,
+      "sourceVerbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |",
+      "specificationId": "M38-UX05",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX06",
+      "type": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1198,
+      "sourceVerbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |",
+      "specificationId": "M38-UX06",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX07",
+      "type": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1199,
+      "sourceVerbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |",
+      "specificationId": "M38-UX07",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX08",
+      "type": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1200,
+      "sourceVerbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |",
+      "specificationId": "M38-UX08",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX09",
+      "type": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1201,
+      "sourceVerbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |",
+      "specificationId": "M38-UX09",
+      "sourceDerived": true
+    },
+    {
+      "id": "M38-UX10",
+      "type": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1202,
+      "sourceVerbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |",
+      "specificationId": "M38-UX10",
+      "sourceDerived": true
+    }
+  ],
+  "missingFullSpecExtraction": true,
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (PR #310): evidence claims were attached to the API, database, security, reliability, integration, web and native gates with their exact tested commit and environment. They are author-run on PostgreSQL 16.2, not independently reviewed, and every requirement remains unverified. No clinical or mobile offline production certification is claimed.",
+  "extractedSpecCrosswalk": {
+    "specification": "registers/acceptance/specifications/offline-synchronization.json",
+    "extractedItems": 25,
+    "sourceMappedItems": 25,
+    "wholeSpecReview": "pending",
+    "runtimeVerification": "pending"
+  }
+}

@@ -1,0 +1,370 @@
+{
+  "requested": "Docker Desktop restart authorized by user",
+  "started": "2026-12-09T15:50:18.255375+00:00",
+  "runningContainersBefore": 37,
+  "demoBefore": [
+    {
+      "id": "c7926d4cd1d0db8b8374edea35f71ce25c4e717a851584d77757ae21703900b1",
+      "project": "medicuria-synthetic",
+      "service": "hr-payroll-core"
+    },
+    {
+      "id": "3efc3d8d8cefb936b73b6e7699f73993ffc11a3eeefcd2ec1a6663c541483a5b",
+      "project": "medicuria-synthetic",
+      "service": "tls-edge"
+    },
+    {
+      "id": "3bfee55c818085fc5c21f6de6835d17444d8fa672ba78e1b7338acfa5ff6054c",
+      "project": "medicuria-synthetic",
+      "service": "web"
+    },
+    {
+      "id": "dda44c5426ec6cccb04b08512d1431fd10963532d3e95d2f2eed00ea41c5a494",
+      "project": "medicuria-synthetic",
+      "service": "staff-signin"
+    },
+    {
+      "id": "7f9b1c6f7f0911626458fab41de9523f2e597261a234104617db0b5d1e9f4cf6",
+      "project": "medicuria-synthetic",
+      "service": "oidc-issuer"
+    },
+    {
+      "id": "3fa99ad04b5515727afbe1e36308a7e0829419413201f2577f0c49a1f5c8c7e7",
+      "project": "medicuria-synthetic",
+      "service": "clinical-core"
+    },
+    {
+      "id": "f5c53172b5cb8338ce8a064c6c2a926160862ffe133839a3721ac5c21ed50114",
+      "project": "medicuria-synthetic",
+      "service": "portal-core"
+    },
+    {
+      "id": "60029901912b9db1860e7c7bc32b78847371cb606eed720e04799c71e0fd7fd9",
+      "project": "medicuria-synthetic",
+      "service": "operations-core"
+    },
+    {
+      "id": "f1e87ee8061519ba529ba054e4902d5bb6b95ead97c039796a613d518ddfea4f",
+      "project": "medicuria-synthetic",
+      "service": "m13-feed-relay"
+    },
+    {
+      "id": "52b5e10c98cc97682821c63f734aad3196ce94444fb655e75d1c61c0878c9f65",
+      "project": "medicuria-synthetic",
+      "service": "pharmacy-core"
+    },
+    {
+      "id": "947e3528ba3cc900cfe53bdd26818f6ff466e7c2ad03525837a082650a27f036",
+      "project": "medicuria-synthetic",
+      "service": "analytics-core"
+    },
+    {
+      "id": "fef7981127e85b9123b75c873a69cfb22a3ae48e61053ffbdd0ea920024e2433",
+      "project": "medicuria-synthetic",
+      "service": "nutrition-core"
+    },
+    {
+      "id": "aae314d1ac2136ed19a7fb936c568838d76ed83c974233b3f4234e1237784f00",
+      "project": "medicuria-synthetic",
+      "service": "specialty-core"
+    },
+    {
+      "id": "0e621512a29ab9cd2aa988287df03051c999a896a5a81cdeec11582f28ee48d8",
+      "project": "medicuria-synthetic",
+      "service": "referrals-core"
+    },
+    {
+      "id": "19dc5b243f5f292e71fc2612a0451fd52469403859a409aba7663de2e26560d8",
+      "project": "medicuria-synthetic",
+      "service": "insurance-core"
+    },
+    {
+      "id": "82d2a08bb80fb0d18e5633d087d67add44fe8d08bf78a8a702dcf6a9cbaa83bf",
+      "project": "medicuria-synthetic",
+      "service": "clinical-peer-tokens"
+    },
+    {
+      "id": "71ec63efd2218b22fc4c292ee9b92f13eeaec3a6aa315f42dd1c35ba2865fcfe",
+      "project": "medicuria-synthetic",
+      "service": "m37-roster-token"
+    },
+    {
+      "id": "d8070ee69f6896b6273d9988b097a8a711fa411c8b2651e24260ed48cca1391c",
+      "project": "medicuria-synthetic",
+      "service": "m07-nutrition-delivery"
+    },
+    {
+      "id": "476b4b220b7f29568779ee857449793d9e657291b82d1447bb33c2ff6ff556dc",
+      "project": "medicuria-synthetic",
+      "service": "scheduling-core"
+    },
+    {
+      "id": "c449372945ab53109626fb392b2224db7e34d5e36834be46c5e88eaf8b2cddae",
+      "project": "medicuria-synthetic",
+      "service": "programmes-core"
+    },
+    {
+      "id": "cb3c411ffb3e0559ce7de3df85eea96a511b6cf16837407663c95b8a51780e73",
+      "project": "medicuria-synthetic",
+      "service": "reliability-core"
+    },
+    {
+      "id": "d8d2cb6260addfc224787418a65ada8fea6fcf6754289d161975ac556d82ebc2",
+      "project": "medicuria-synthetic",
+      "service": "audit-core"
+    },
+    {
+      "id": "3364a8327787603bba43eab62affa0a8bb6a392dd11241b951646d51d658c115",
+      "project": "medicuria-synthetic",
+      "service": "analytics-feed"
+    },
+    {
+      "id": "198810c5dae94f135326edc3a6ead280669caa37c49921fd0300713cbeddcbed",
+      "project": "medicuria-synthetic",
+      "service": "offline-sync-core"
+    },
+    {
+      "id": "f5066a9bcc474bb30f87a7f26dd54aa71924d8dbada6909fd819136311c398d8",
+      "project": "medicuria-synthetic",
+      "service": "cell-lifecycle-core"
+    },
+    {
+      "id": "20e90144854f68595332e4a9ab037c0a560ce2194c58f91ed4a9d5249154d17a",
+      "project": "medicuria-synthetic",
+      "service": "integration-management-core"
+    },
+    {
+      "id": "cf24ba7d6cd25d5b51bd8b7107d7d9a991d38c63e8340102411b0432c62bb97b",
+      "project": "medicuria-synthetic",
+      "service": "audit-relay"
+    },
+    {
+      "id": "1d4e669d3b0d1fe3b947c9691e7992d89e331ad06bfbebdde80d446e6eb31eda",
+      "project": "medicuria-synthetic",
+      "service": "privacy-core"
+    },
+    {
+      "id": "3081cbf0e42519134d06c9b79de0fb5d9a6921785cf80761d0660989b9b853aa",
+      "project": "medicuria-synthetic",
+      "service": "clinical-content-core"
+    },
+    {
+      "id": "df9cd657d1e8a30c5fb9b060f13bd64e7dfb458d17198dcf600a22138a9414f2",
+      "project": "medicuria-synthetic",
+      "service": "postgres"
+    },
+    {
+      "id": "a6e060d135e994386a58efa2db391ad395079ccffd84eae2245e0862e0120c13",
+      "project": "medicuria-synthetic",
+      "service": "pg-b"
+    },
+    {
+      "id": "21e18792f3f889bde01cab32f3189aec36633e3207b08027b0994b3f15ee788a",
+      "project": "medicuria-synthetic",
+      "service": "pg-a"
+    },
+    {
+      "id": "c60a5c2c2b03cdf479c58f5f7a26aeea45c99f1b787e72ed354321302b22b0fd",
+      "project": "medicuria-synthetic",
+      "service": "pg-witness"
+    }
+  ],
+  "workflowReceiptSHA256Before": "7508d4d3154d9fc70d3f6f678732afb1636987a2a5dd0ae38cd28748604af55f",
+  "restartCommand": "docker desktop restart --timeout 180",
+  "restartInvoked": "2026-12-09T15:50:26.999056+00:00",
+  "restartExit": 0,
+  "restartReturned": "2026-12-09T15:51:15.430484+00:00",
+  "postChecksStarted": "2026-12-09T16:11:02.552781+00:00",
+  "engineVersion": "29.9.3",
+  "engineAvailable": "2026-12-09T16:11:02.772763+00:00",
+  "autoRunning": 33,
+  "servicesAfter": [
+    {
+      "service": "hr-payroll-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "tls-edge",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "web",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "staff-signin",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "oidc-issuer",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "clinical-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "portal-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "operations-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "m13-feed-relay",
+      "state": "running",
+      "health": "none"
+    },
+    {
+      "service": "pharmacy-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "analytics-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "nutrition-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "specialty-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "referrals-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "insurance-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "clinical-peer-tokens",
+      "state": "running",
+      "health": "none"
+    },
+    {
+      "service": "m37-roster-token",
+      "state": "running",
+      "health": "none"
+    },
+    {
+      "service": "m07-nutrition-delivery",
+      "state": "running",
+      "health": "none"
+    },
+    {
+      "service": "scheduling-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "programmes-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "reliability-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "audit-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "analytics-feed",
+      "state": "running",
+      "health": "none"
+    },
+    {
+      "service": "offline-sync-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "cell-lifecycle-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "integration-management-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "audit-relay",
+      "state": "running",
+      "health": "none"
+    },
+    {
+      "service": "privacy-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "clinical-content-core",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "postgres",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "pg-b",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "pg-a",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "pg-witness",
+      "state": "running",
+      "health": "healthy"
+    }
+  ],
+  "servicesChecked": "2026-12-09T16:11:07.747746+00:00",
+  "demoLogin": {
+    "status": 200,
+    "exit": 0,
+    "time": "2026-12-09T16:11:13.962083+00:00"
+  },
+  "hostRecovery": {
+    "windowsLastBoot": "2026-12-09T16:54:02+01:00",
+    "engineInitiallyUnavailableAfterCommand": true,
+    "desktopRelaunched": true,
+    "evidence": "Windows reported a new boot after the restart command. Desktop status was unavailable and the backend had exited. Starting the installed Desktop application reopened the existing data disk."
+  },
+  "signedInRecovery": {
+    "card": "doctor",
+    "home": true,
+    "screen": "M04-S01",
+    "atTask": true,
+    "clicked": true,
+    "result": "Opened offered record detail",
+    "destination": "M04-S02",
+    "finished": "2026-12-09T16:11:34.197Z"
+  }
+}

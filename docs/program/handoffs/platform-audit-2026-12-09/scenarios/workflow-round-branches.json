@@ -1,0 +1,80 @@
+{
+  "started": "2026-12-09T16:21:16.946387+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "scheduling-core",
+      "modulesInScope": [
+        "M02"
+      ],
+      "selector": "SchedulingWaitlistExpiryBlockIntegrationTest#offerExpiryBlocksAcceptReleasesOnlyAfterExpiryAndIsAudited,SchedulingPgIntegrationTest#reschedulingAndWaitlistAreRealAtomicWorkflows+duplicateSlotBookingRejectedAndArrivalLifecycleGuarded,SchedulingConcurrencyIsolationIntegrationTest#cancelAndNoShowFreeTheSlotAndTerminalStatesAreFinal",
+      "started": "2026-12-09T16:21:28.128315+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.scheduling.SchedulingConcurrencyIsolationIntegrationTest",
+          "test": "cancelAndNoShowFreeTheSlotAndTerminalStatesAreFinal",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.scheduling.SchedulingPgIntegrationTest",
+          "test": "duplicateSlotBookingRejectedAndArrivalLifecycleGuarded",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.scheduling.SchedulingPgIntegrationTest",
+          "test": "reschedulingAndWaitlistAreRealAtomicWorkflows",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.scheduling.SchedulingWaitlistExpiryBlockIntegrationTest",
+          "test": "offerExpiryBlocksAcceptReleasesOnlyAfterExpiryAndIsAudited",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:22:18.299713+00:00"
+    },
+    {
+      "service": "operations-core",
+      "modulesInScope": [
+        "M21",
+        "M22"
+      ],
+      "selector": "OperationsBusinessPgIntegrationTest#m21QualifiedSupplierOrderGoodsReceiptInvoiceMatchAndClosureAreAtomic,StockControlPgTest#transferMovesAvailableStockAtomicallyIsIdempotentAndScopeBound+aDamagedReturnIsNeverAvailableForIssueBeforeOrAfterInspection+issueNoteAndLotTraceAreBuiltFromTheLedgerAndScopeBound+reviewedCountBecomesExactlyOneAdjustmentAndCounterCannotApproveIt",
+      "started": "2026-12-09T16:22:18.301858+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.operations.OperationsBusinessPgIntegrationTest",
+          "test": "m21QualifiedSupplierOrderGoodsReceiptInvoiceMatchAndClosureAreAtomic",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.StockControlPgTest",
+          "test": "aDamagedReturnIsNeverAvailableForIssueBeforeOrAfterInspection",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.StockControlPgTest",
+          "test": "reviewedCountBecomesExactlyOneAdjustmentAndCounterCannotApproveIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.StockControlPgTest",
+          "test": "transferMovesAvailableStockAtomicallyIsIdempotentAndScopeBound",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.StockControlPgTest",
+          "test": "issueNoteAndLotTraceAreBuiltFromTheLedgerAndScopeBound",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T16:23:32.509471+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T16:23:33.712284+00:00"
+}

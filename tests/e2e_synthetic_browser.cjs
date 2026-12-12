@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // SYNTHETIC-DATA ONLY end-to-end runner: drives a real browser (system Chrome) through deploy/synthetic (compose.yaml + compose.e2e.yaml) and checks that each
 // write reached the real database. No acceptance, clinical or security claim is made. A step that cannot run reports BLOCKED with the exact reason, never a pass.
 // Usage: node tests/e2e_synthetic_browser.cjs [--lang en|fr|both] [--steps M01,M02,...]
@@ -425,7 +426,7 @@ const flows = { M01, M02, M03, M04, M05, M06, M21 };
       const page = await ctx.newPage();
       page.on("pageerror", e => console.log(`[${lang}] ${id} pageerror: ${String(e).slice(0, 200)}`));
       await step(lang, id, () => flows[id](page, lang));
-      await page.screenshot({ path: path.join(OUT, `${lang}-${id}.png`), fullPage: true }).catch(() => {});
+      await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lang}-${id}.png`)), fullPage: true }).catch(() => {});
       await page.close();
     }
     await ctx.close();

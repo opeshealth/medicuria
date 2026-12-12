@@ -1,0 +1,275 @@
+tests/audited_encounter_disclosure.test.mjs
+tests/audited_patient_disclosure.test.mjs
+tests/clinical_bff_csrf.test.mjs
+tests/clinical_cell_session.test.mjs
+tests/clinical_opaque_session_admission.test.mjs
+tests/demo_login.test.mjs
+tests/encounter_disclosure_authorization.test.mjs
+tests/hospital_display_profile_access.test.mjs
+tests/identity_security_audit.test.mjs
+tests/m05_note_rendering_security.test.mjs
+tests/m18_portal_navigation.test.mjs
+tests/m32_privacy_frontend.test.mjs
+tests/m32_privacy_governance_web.test.mjs
+tests/m33_statistics_role_profiles.test.mjs
+tests/m38_offline_frontend.test.mjs
+tests/mobile_oidc_clients.test.mjs
+tests/oidc_code_exchange.test.mjs
+tests/oidc_deployment_config.test.mjs
+tests/oidc_one_use.test.mjs
+tests/oidc_reauthorize_or_revoke.test.mjs
+tests/oidc_session_reauthorization.test.mjs
+tests/oidc_workforce_grants.test.mjs
+tests/patient_disclosure_authorization.test.mjs
+tests/pilot_roles_catalog.test.mjs
+tests/role_menu_grants.test.mjs
+tests/staff_auth_request_origin.test.mjs
+tests/staff_role_capability_policy.test.mjs
+tests/staff_role_workforce_binding.test.mjs
+tests/synthetic_portal_activation.test.mjs
+tests/verified_oidc_session.test.mjs
+ok 1 - P03-B0048 approved exact encounter policy returns clinical read with no denied audit
+ok 2 - P03-B0048 denied encounter never calls patient data or note endpoints
+ok 3 - P03-B0048 failed audit, missing writer or nonexistent encounter policy fail closed
+ok 4 - P03-B0048 audited strict flag without encounter policy must deny even before lookup
+ok 5 - P03-B0048 invalid correlation or actor fails without logging PHI
+ok 6 - P03-B0047 positive exact policy allows patient read, no denial event
+ok 7 - P03-B0047 denial blocks PHI GET and records tenant-scoped event without patient ID
+ok 8 - P03-B0047 missing audit and audit outage cannot silently grant a denied read
+ok 9 - P03-B0047 no policy gate but audited strict flag must fail closed
+ok 10 - P03-B0047 missing actor, wrong correlation or malformed policy cannot create false permit
+ok 11 - encounter-commands: no token at all is refused before any upstream call
+ok 12 - encounter-commands: cookie without header is refused before any upstream call
+ok 13 - encounter-commands: header without cookie is refused before any upstream call
+ok 14 - encounter-commands: header differs from cookie is refused before any upstream call
+ok 15 - encounter-commands: a short matching token is refused before any upstream call
+ok 16 - encounter-commands: two cookies is refused before any upstream call
+ok 17 - provision: no token at all is refused before any upstream call
+ok 18 - provision: cookie without header is refused before any upstream call
+ok 19 - provision: header without cookie is refused before any upstream call
+ok 20 - provision: header differs from cookie is refused before any upstream call
+ok 21 - provision: a short matching token is refused before any upstream call
+ok 22 - provision: two cookies is refused before any upstream call
+ok 23 - adt-commands: no token at all is refused before any upstream call
+ok 24 - adt-commands: cookie without header is refused before any upstream call
+ok 25 - adt-commands: header without cookie is refused before any upstream call
+ok 26 - adt-commands: header differs from cookie is refused before any upstream call
+ok 27 - adt-commands: a short matching token is refused before any upstream call
+ok 28 - adt-commands: two cookies is refused before any upstream call
+ok 29 - staff-grants: no token at all is refused before any upstream call
+ok 30 - staff-grants: cookie without header is refused before any upstream call
+ok 31 - staff-grants: header without cookie is refused before any upstream call
+ok 32 - staff-grants: header differs from cookie is refused before any upstream call
+ok 33 - staff-grants: a short matching token is refused before any upstream call
+ok 34 - staff-grants: two cookies is refused before any upstream call
+ok 35 - emergency-intake: no token at all is refused before any upstream call
+ok 36 - emergency-intake: cookie without header is refused before any upstream call
+ok 37 - emergency-intake: header without cookie is refused before any upstream call
+ok 38 - emergency-intake: header differs from cookie is refused before any upstream call
+ok 39 - emergency-intake: a short matching token is refused before any upstream call
+ok 40 - emergency-intake: two cookies is refused before any upstream call
+ok 41 - triage-commands: no token at all is refused before any upstream call
+ok 42 - triage-commands: cookie without header is refused before any upstream call
+ok 43 - triage-commands: header without cookie is refused before any upstream call
+ok 44 - triage-commands: header differs from cookie is refused before any upstream call
+ok 45 - triage-commands: a short matching token is refused before any upstream call
+ok 46 - triage-commands: two cookies is refused before any upstream call
+ok 47 - note-commands: no token at all is refused before any upstream call
+ok 48 - note-commands: cookie without header is refused before any upstream call
+ok 49 - note-commands: header without cookie is refused before any upstream call
+ok 50 - note-commands: header differs from cookie is refused before any upstream call
+ok 51 - note-commands: a short matching token is refused before any upstream call
+ok 52 - note-commands: two cookies is refused before any upstream call
+ok 53 - observation-commands: no token at all is refused before any upstream call
+ok 54 - observation-commands: cookie without header is refused before any upstream call
+ok 55 - observation-commands: header without cookie is refused before any upstream call
+ok 56 - observation-commands: header differs from cookie is refused before any upstream call
+ok 57 - observation-commands: a short matching token is refused before any upstream call
+ok 58 - observation-commands: two cookies is refused before any upstream call
+ok 59 - observation-lifecycle: no token at all is refused before any upstream call
+ok 60 - observation-lifecycle: cookie without header is refused before any upstream call
+ok 61 - observation-lifecycle: header without cookie is refused before any upstream call
+ok 62 - observation-lifecycle: header differs from cookie is refused before any upstream call
+ok 63 - observation-lifecycle: a short matching token is refused before any upstream call
+ok 64 - observation-lifecycle: two cookies is refused before any upstream call
+ok 65 - policy-propose: no token at all is refused before any upstream call
+ok 66 - policy-propose: cookie without header is refused before any upstream call
+ok 67 - policy-propose: header without cookie is refused before any upstream call
+ok 68 - policy-propose: header differs from cookie is refused before any upstream call
+ok 69 - policy-propose: a short matching token is refused before any upstream call
+ok 70 - policy-propose: two cookies is refused before any upstream call
+ok 71 - policy-decide: no token at all is refused before any upstream call
+ok 72 - policy-decide: cookie without header is refused before any upstream call
+ok 73 - policy-decide: header without cookie is refused before any upstream call
+ok 74 - policy-decide: header differs from cookie is refused before any upstream call
+ok 75 - policy-decide: a short matching token is refused before any upstream call
+ok 76 - policy-decide: two cookies is refused before any upstream call
+ok 77 - quarantine-reenter: no token at all is refused before any upstream call
+ok 78 - quarantine-reenter: cookie without header is refused before any upstream call
+ok 79 - quarantine-reenter: header without cookie is refused before any upstream call
+ok 80 - quarantine-reenter: header differs from cookie is refused before any upstream call
+ok 81 - quarantine-reenter: a short matching token is refused before any upstream call
+ok 82 - quarantine-reenter: two cookies is refused before any upstream call
+ok 83 - quarantine-resolve: no token at all is refused before any upstream call
+ok 84 - quarantine-resolve: cookie without header is refused before any upstream call
+ok 85 - quarantine-resolve: header without cookie is refused before any upstream call
+ok 86 - quarantine-resolve: header differs from cookie is refused before any upstream call
+ok 87 - quarantine-resolve: a short matching token is refused before any upstream call
+ok 88 - quarantine-resolve: two cookies is refused before any upstream call
+ok 89 - allergies: no token at all is refused before any upstream call
+ok 90 - allergies: cookie without header is refused before any upstream call
+ok 91 - allergies: header without cookie is refused before any upstream call
+ok 92 - allergies: header differs from cookie is refused before any upstream call
+ok 93 - allergies: a short matching token is refused before any upstream call
+ok 94 - allergies: two cookies is refused before any upstream call
+ok 95 - every state-changing clinical route uses a writer that checks CSRF
+ok 96 - needs the complete configuration
+ok 97 - session scope comes only from the service answer
+ok 98 - refuses a missing cookie, a refusing service and a malformed session
+ok 99 - provisions through the production command path with an empty body
+ok 100 - refuses a cross-origin request, a missing CSRF token and a session without the capability
+ok 101 - fails closed without a usable cell origin
+ok 102 - an unconfigured session never reaches provisioning
+ok 103 - P03-B0040 verified opaque resolver authorizes existing clinical read BFF and preserves backend scope
+ok 104 - P03-B0040 production opaque-only policy denies old sealed-cookie path and missing resolver before network
+ok 105 - P03-B0040 resolver errors, invalid, expired or duplicate capabilities fail before cell access
+ok 106 - P03-B0040 capabilities, facility context and patient source remain fail-closed even after staff verification
+ok 107 - P03-B0040 clinical admission never accepts a client-supplied extra capability in resolver configuration
+ok 108 - demo panel is off by default and with a partial configuration
+ok 109 - production configuration is refused even with the flag set
+ok 110 - a synthetic issuer served under the web host's own /oidc path is accepted, and nothing else
+ok 111 - only deploy/synthetic sets the flag
+ok 112 - server routes re-check the gate and demo sign-in is POST, same-origin
+ok 113 - the requested role cards exist, each mapped to one distinct seeded persona
+ok 114 - no persona holds every capability and new personas carry no approval or configuration grant
+ok 115 - the Doctor persona reads laboratory and medication work of its own patient and decides none of it
+ok 116 - role profiles of the demo accounts: facility work, the own inbox, and a restricted denied account for each
+ok 117 - the patient persona is portal-only and gets no staff session
+ok 118 - issuer honours login_hint only for a known persona, on the same code path, and the page has no password field
+ok 119 - triage officer is least privilege, scoped to care patients, and clinician owns priority and receipt
+ok 120 - P03-B0042 verified grant binds exact patient, encounter, actor and resource before chart read
+ok 121 - P03-B0042 wrong encounter, tenant, patient, resource or expired decision blocks even patient metadata
+ok 122 - P03-B0042 missing source endpoint fails closed, no clinical reads
+ok 123 - P03-B0042 note/audit/observation require distinct resource permits
+ok 124 - P03-B0042 missing patient:view or wrong source origin denies before any outbound call
+ok 125 - every staff account gets the operations audience with no permission; nothing else changes # SKIP no POSIX shell here
+ok 126 - a damaged or missing personas file is refused and left as it is # SKIP no POSIX shell here
+ok 127 - the stack applies it on every fresh start, and the issuer still refuses an audience an account does not hold
+not ok 128 - operations-core admits a permission-less member on the display route only
+ok 129 - a signed-in member reads the display profile through the proxy with the operations token of the session
+ok 130 - the caller cannot name a facility, and the display route is read only
+ok 131 - a signed-out caller and an account without the operations audience are refused before the service
+ok 132 - the session token itself is never sent to the service
+ok 133 - screens read the display route; only the settings screen reads version and history
+ok 134 - P03-B0043 store only HMAC-pseudonymous security metadata, never PHI, actor ID or tokens
+ok 135 - P03-B0043 staff pseudonym scoped to tenant, stable within tenant and unlinkable across tenants
+ok 136 - P03-B0043 refuses arbitrary fields and forged audit decisions before DB writes
+ok 137 - P03-B0043 DB error, missing pepper and suspicious rowCount fail closed
+ok 138 - no HTML/script injection sink exists anywhere in the web app
+ok 139 - M05 note, diagnosis and read-workspace components bind clinical text only as React text/value, never as href/src/style/handler
+ok 140 - the note BFF re-validates and re-serialises upstream note JSON (no pass-through of unexpected fields or markup-bearing keys)
+ok 141 - DOC-M05 printable templates are inert specimens: no markup, script URLs or handlers in any catalog string, and the renderer has no sink
+ok 142 - French patient entry and recovery copy is valid UTF-8 on a fresh checkout
+ok 143 - public entry uses only existing patient destinations and no staff sign-in
+ok 144 - document return preserves locale and release gates remain intact
+ok 145 - all five M32 canonical screens have Next app routes and real interactive control wiring
+ok 146 - privacy API browser proxy does not expose institutional evidence provisioning
+ok 147 - privacy workstations avoid fake population and use live authorized reads
+ok 148 - static route names and semantics match canonical M32 register
+ok 149 - M32 access recovery uses the localized unified login page for the operations identity boundary
+ok 150 - proxy allow-list: governance collections are listable and creatable
+ok 151 - proxy allow-list: only declared transitions per collection, with a UUID
+ok 152 - safeSegments bounds path shape
+ok 153 - query allow-list: limit/offset/status on collections; strict on accounting
+ok 154 - EN and FR dictionaries have identical keys and no empty values
+ok 155 - governance UI: real wiring, confirmations, states, no placeholders
+ok 156 - governance UI is mounted in the canonical M32 workbench
+ok 157 - accounting screen never renders staff identifiers or reason text
+ok 158 - backend serves every route the proxy policy allows
+ok 159 - v2 keeps every v1 profile exactly and adds the three statistics duties
+ok 160 - prepare, approve and submit sit on three different profiles
+ok 161 - each statistics profile holds only what its pilot persona holds for that duty
+ok 162 - the work areas are in the widened database list and the web editor accepts the profiles as they are
+ok 163 - English and French dictionaries define exactly the same keys with matching placeholders
+ok 164 - every translation key used by a component exists
+ok 165 - server error and outcome codes users can hit have translated messages
+ok 166 - proxy allow-list admits only documented browser routes: the installed device may upload its own queue, head revisions and domain confirmation stay service-to-service
+ok 167 - client call() never throws and sends idempotency + CSRF on writes
+ok 168 - the five canonical routes, hub and guarded proxy exist
+ok 169 - safety rules: no silent overwrite, independent decisions, evidence required, browser cannot upload commands
+ok 170 - static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)
+ok 171 - every control is wired or disabled with a visible reason; no dead links
+ok 172 - synthetic issuer: staff app may exchange for offline sync and HR, patient app for portal and offline (SM-01)
+not ok 173 - refresh-personas adds the HR audience to an existing staff client once
+ok 174 - production template: public PKCE clients with exact redirects and only their audiences, not enabled anywhere (RR-05)
+ok 175 - live build variables are documented: every EXPO_PUBLIC_* name the apps read, no values (RR-04)
+not ok 176 - staff-self-profile grants own gate scan and own workday to staff, keeps existing HR grants, skips patient accounts, runs twice safely (SM-02)
+ok 177 - real signed ID/access tokens accepted only after exact PKCE form exchange
+ok 178 - all untrusted IdP endpoints and injected proof values denied before outbound fetch
+ok 179 - IdP HTTP failures, non-JSON, missing no-store, oversize, redirects and refresh grants denied
+ok 180 - cryptographic errors, missing MFA, wrong nonce, wrong subject and scope fail closed
+ok 181 - P03-B0050 verified pinned issuer and tenant/facility routes only from trusted server config
+ok 182 - P03-B0050 all missing/short production secrets fail at startup, without fallback
+ok 183 - P03-B0050 cross-realm IdP, untrusted localhost, redirect URI and workforce spoofing rejected
+ok 184 - P03-B0050 refuses private JWK fields, duplicate KIDs, unsigned and remote JWKS hints
+ok 185 - state is reserved atomically before redirect and consumed once before token exchange
+ok 186 - missing or failed durable storage never produces login redirects or code exchange
+ok 187 - no state may be consumed after TTL even if a sealed cookie is otherwise present
+ok 188 - hostile state, duplicate state, wrong issuer and callback origin never touch replay store
+ok 189 - concurrent callbacks cannot claim the same state twice
+ok 190 - B0056 identity-source failure revokes server ticket before rejecting request
+ok 191 - B0056 revoked browser cookie or missing store is never authorized
+ok 192 - B0056 storage revocation outage does not grant access
+ok 193 - P03-B0038 decrypts opaque ticket and requires fresh IdP+shift checks for every request
+ok 194 - P03-B0038 source revocation, roster revision and privilege drift block access
+ok 195 - P03-B0038 duplicate cookies and forged ticket cannot reach IdP or workforce
+ok 196 - P03-B0038 logout atomically revokes and enforces clearing the secure cookie
+ok 197 - P03-B0038 database outage must not silently grant stale access
+ok 198 - P03-B0034 authoritative source binds actor, tenant, facility, shift and a least-privilege grant
+ok 199 - P03-B0034 inactive, wrong subject, tenant, facility, roster revision and shift are denied
+ok 200 - P03-B0034 unapproved and duplicated capabilities are rejected, no self-asserted power
+ok 201 - P03-B0034 untrusted or client-selected backend URL denied before any network
+ok 202 - P03-B0034 errors, stale responses, oversized or non-JSON bodies fail closed
+ok 203 - P03-B0041 facility lookup must be followed by patient disclosure permit before record read
+ok 204 - P03-B0041 denied, cross-patient, cross-tenant, wrong-resource and expired permits stop patient GET
+ok 205 - P03-B0041 absent policy endpoint or source outage stops patient lookup
+ok 206 - P03-B0041 untrusted source origin, unknown scope and missing staff capability deny directly
+ok 207 - P03-B0041 legacy deployments remain explicitly feature-gated, not silently patient-authorized
+ok 208 - pilot roles name known personas, one audience each, with well-formed permissions
+ok 209 - nobody who enters something also holds the permission that checks it
+ok 210 - the pilot roles are opt-in and applied by one script
+ok 211 - own gate scan and own workday come to every staff account from staff-self-profile.sh, never from a pilot role (SM-02)
+ok 212 - every role menu entry the shell shows opens for that role (never a silent bounce)
+ok 213 - the platform administrator's menu lists only screens its grants open (L-12)
+ok 214 - every entry of every role menu opens for at least one person who signs in with that menu, or is not in the menu
+ok 215 - the grants that open those entries keep every two-person step on two people
+ok 216 - a refused screen returns to My work with the visible notice, never silently
+ok 217 - staff self-service grants (own gate scan, own workday) reach every staff account and open no HR screen by themselves (SM-02)
+ok 218 - P03-B0051 canonical HTTPS auth origin and exact route accepted
+ok 219 - P03-B0051 wrong Host, HTTP, path, method, browser site and logout origin deny
+ok 220 - P03-B0051 optional HTTP integration validates canonical origin BEFORE touching the IdP
+ok 221 - B0062 verified tenant role ceiling permits only its declared capabilities
+ok 222 - B0062 unexpected role and capability cannot escalate staff privileges
+ok 223 - B0062 missing tenant, duplicate or unsupported role grants reject matrix
+ok 224 - B0062 positive signed scope also requires hospital-approved role policy
+ok 225 - B0062 roster cannot add a clinician permission outside their role matrix
+ok 226 - the activation follows invite, identity check, open, each step by a different person
+ok 227 - each step writes the audit event and outbox row the portal service writes
+ok 228 - the two staff are the portal personas that hold those permissions, on a new stack and an existing one
+ok 229 - acting for oneself needs only the ACTIVE account row, and the script checks that row is complete
+ok 230 - one refused resource no longer closes the whole patient portal (live defect after activation)
+ok 231 - valid signed scoped OIDC JWT returns bounded session only
+ok 232 - tampered subject cannot be accepted
+ok 233 - wrong issuer, audience, hospital, facility or user denied
+ok 234 - exp, iat, nbf and grant windows reject invalid tokens
+ok 235 - invalid permissions and forged header metadata denied
+ok 236 - key mismatch, unknown kid and invalid JWKS fail closed
+ok 237 - discovery fetch accepts same-origin JSON JWKS and never follows redirects
+ok 238 - cross-origin jwks, HTTP and mismatched discovery issuer refused
+# tests 238
+# suites 0
+# pass 233
+# fail 3
+# cancelled 0
+# skipped 2
+# duration_ms 8731.6761

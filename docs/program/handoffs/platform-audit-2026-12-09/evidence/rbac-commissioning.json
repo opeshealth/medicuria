@@ -1,0 +1,79 @@
+{
+  "started": "2026-12-09T21:16:29.266827+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "database": "PostgreSQL 18.6, isolated network, no published ports",
+  "files": [
+    {
+      "file": "tests/m33_authority_commissioning_postgres.test.mjs",
+      "exit": 0,
+      "options": [],
+      "cases": [
+        {
+          "outcome": "pass",
+          "case": "setup: scripts apply twice as a non-superuser owner and seed nothing"
+        },
+        {
+          "outcome": "pass",
+          "case": "the first administrators need two logins and two named people, and then M33 approval works"
+        },
+        {
+          "outcome": "pass",
+          "case": "nobody can hold both sides of a pair, and payloads, scope and replays are strict"
+        },
+        {
+          "outcome": "pass",
+          "case": "the other kinds are written, an authority can be withdrawn, and the record is append-only"
+        },
+        {
+          "outcome": "pass",
+          "case": "M24 gate witness: two people, one facility, valid origin and key only"
+        },
+        {
+          "outcome": "pass",
+          "case": "preflight of the two web M33 logins is strict and prints no secret"
+        }
+      ],
+      "failureClass": [],
+      "runnerError": ""
+    },
+    {
+      "file": "tests/m33_role_profiles_postgres.test.mjs",
+      "exit": 0,
+      "options": [],
+      "cases": [
+        {
+          "outcome": "pass",
+          "case": "setup: scripts as the owner, twice; nothing is installed until the owner asks for it"
+        },
+        {
+          "outcome": "pass",
+          "case": "an administrator with approval authority installs the standard profiles for the own facility"
+        },
+        {
+          "outcome": "pass",
+          "case": "a hospital edits a profile with a version lock, a kept history and no clinical access for administrators"
+        },
+        {
+          "outcome": "pass",
+          "case": "a second installation keeps what the hospital changed"
+        },
+        {
+          "outcome": "pass",
+          "case": "an administrator profile carries no clinical access, and the database refuses one that does"
+        },
+        {
+          "outcome": "pass",
+          "case": "profiles follow duties: facility access, inbox and operations audience only where the role needs them"
+        },
+        {
+          "outcome": "pass",
+          "case": "a profile is only a proposal: the request still needs a second person, and another cell sees nothing"
+        }
+      ],
+      "failureClass": [],
+      "runnerError": ""
+    }
+  ],
+  "databaseRemoved": true,
+  "finished": "2026-12-09T21:17:18.893159+00:00"
+}

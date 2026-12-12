@@ -3063,7 +3063,7 @@
    "reason": "Synthetic preview data (demo tariffs, prices, staff phones, hospital and clinic names, currency, time zone and demo settings). Runs only when the in-process synthetic preview is enabled; never a real hospital value."
   },
   {
-   "file": "apps/web/lib/synthetic-preview/m33.mjs",
+   "file": "apps/web/lib/synthetic-preview/identity-and-access.mjs",
    "kind": "hospital_name",
    "text": "Medicuria Teaching Hospital",
    "count": 2,

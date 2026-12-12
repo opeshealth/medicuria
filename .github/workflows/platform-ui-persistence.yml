@@ -29,7 +29,7 @@ on:
       - 'apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx'
       - 'apps/web/lib/m05/observation-handoff.ts'
       - 'tests/auth_navigation_recovery*'
-      - 'tests/gs06_preferences_hydration*'
+      - 'tests/personal-settings-and-accessibility-hydration*'
       - 'tests/m05_to_m06_handoff*'
       - 'tests/m06_shared_context*'
       - 'tests/m18_portal_navigation*'
@@ -94,7 +94,7 @@ on:
       - 'tests/operations_native_return_focus.browser.mjs'
       - 'tests/staff_workbench_navigation.browser.mjs'
       - 'tests/clinical_workstation_headings.browser.mjs'
-      - 'tests/m01_s01_s03_web.test.mjs'
+      - 'tests/patient-search-and-identity-profile.test.mjs'
       - 'apps/web/lib/app-shell/navigation-intent.ts'
       - 'tests/frame_task_bar_presentation.browser.mjs'
       - 'tests/m29_hierarchy_screens.test.mjs'
@@ -176,7 +176,7 @@ jobs:
           tests/m23_no_duplicate_transitions.test.mjs tests/m24_hr_frontend.test.mjs
           tests/staff_entry_workflow_routes.test.mjs tests/operations_directory_navigation.test.mjs
           tests/m29_hierarchy_screens.test.mjs
-          tests/m01_s01_s03_web.test.mjs tests/m01_m04_web.test.mjs tests/m02_scheduling_web.test.mjs
+          tests/patient-search-and-identity-profile.test.mjs tests/m01_m04_web.test.mjs tests/m02_scheduling_web.test.mjs
           tests/m03_connected_screens_web.test.mjs tests/m03_emergency_intake_web.test.mjs
           tests/m04_encounter_screens_web.test.mjs tests/m17_specialty_web.test.mjs
           tests/m17_client_safety.test.mjs tests/m17_typed_form.test.mjs
@@ -208,7 +208,7 @@ jobs:
           node tests/scoped_note_bed_pickers.browser.mjs
           node tests/m05_to_m06_handoff.browser.mjs
           node tests/m06_shared_context.browser.mjs
-          node tests/gs06_preferences_hydration.browser.mjs
+          node tests/personal-settings-and-accessibility-hydration.browser.mjs
           node tests/m18_portal_navigation.browser.mjs
           node tests/m18_portal_draft_guard.browser.mjs
           node tests/portal_triage_locale.browser.mjs

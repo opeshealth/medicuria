@@ -1,0 +1,356 @@
+{
+  "started": "2026-12-09T12:21:25.225957+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "privacy-client",
+      "modulesInScope": [
+        "M32"
+      ],
+      "selector": "PrivacyGateHttpIntegrationTest",
+      "started": "2026-12-09T12:21:41.226432+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "tokenWithoutTheGrantIsRefusedNotAllowed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "activeDirectiveAllowsOverRealHttp",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "unreachableServiceIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "forgedTokenIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "malformedOrAmbiguousAnswersAreRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "directiveInOneFacilityDoesNotAuthorizeAnother",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "unmappedPathIsRefusedEvenWithAnActiveDirective",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "revokedDirectiveIsDeniedOnTheNextCheck",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "unconfiguredEnvironmentRefusesEverything",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateHttpIntegrationTest",
+          "test": "noDirectiveIsDenied",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T12:22:39.125140+00:00"
+    },
+    {
+      "service": "content-client",
+      "modulesInScope": [
+        "M30"
+      ],
+      "selector": "ContentActivationsHttpIntegrationTest",
+      "started": "2026-12-09T12:22:39.224125+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "anotherFacilitysActivationIsInvisible",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "unreachableServiceIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "forgedTokenIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "unconfiguredClientIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "nothingActiveMeansNoPin",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "malformedOrAmbiguousAnswersAreRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "supersededContentIsNotPinned",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "tokenWithoutTheGrantIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "oneDecisionPinsEverySubjectOrNone",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "anEarlierDecisionKeepsItsVersionAfterANewActivation",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+          "test": "pinsTheActiveVersionOverRealHttp",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:24:39.281552+00:00"
+    },
+    {
+      "service": "specialty-core",
+      "modulesInScope": [
+        "M17"
+      ],
+      "selector": "default test suite",
+      "started": "2026-12-09T12:24:39.303559+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.specialty.install.PackageInstallerPgIntegrationTest",
+          "test": "freshMigrationScopedInstallReplayImmutabilityAndWriteFence",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.specialty.install.TypedRecordPgIntegrationTest",
+          "test": "migrationsAndTypedRecordRoundTrip",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+          "test": "bothSettingsAreRequiredAndValidated",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+          "test": "pathTricksDoNotReachAGatedRoute",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+          "test": "revocationTakesEffectOnTheNextRequest",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+          "test": "everyGatedPrefixIsDarkByDefault",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+          "test": "ungatedRoutesAreUntouched",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+          "test": "filterIsARegisteredBeanFirstInTheChain",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyAdmissionTest",
+          "test": "storeRefusesAnyRoleButTheRestrictedRuntimeRole",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyAdmissionTest",
+          "test": "productionPatientVerifierFailsClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyAdmissionTest",
+          "test": "validGrantProducesScopedActor",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyAdmissionTest",
+          "test": "contractViolationsAreRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyDefinitionMigrationPgTest",
+          "test": "populatedUpgradePreservesLegacyRecordsAndRejectsUninstalledDefinitions",
+          "outcome": "skipped"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyJwtHttpIntegrationTest",
+          "test": "configurationFlowEnforcesEachPermissionAndIndependentApproval",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyJwtHttpIntegrationTest",
+          "test": "forgedExpiredAndMisbehavingTokensNeverReachTheStore",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyJwtHttpIntegrationTest",
+          "test": "worklistAndEpisodeDetailUseCalendarDatesAndKeepEventInstants",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyJwtHttpIntegrationTest",
+          "test": "specialtyLinkEndpointRequiresTheOwningServiceForPatientAndEpisode",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "cancelOnlyBeforeAssessmentAndNeedsConfiguredReason",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "referralEnrolmentRequiresOwnerReleaseForPatientAndCannotBeReused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "everyTableForcesRlsAndRuntimeRoleIsRestricted",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "fullLifecycleWithIndependentRulesAuditOutboxAndImmutability",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "idempotencyScopeIsolationAndPermissions",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "configurationNeedsAnIndependentApprover",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "ownerCorrelationBindsRecordScopeKindPatientEpisodeAndIssuingService",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "shipsEmptyAndEnrolmentFailsClosedUntilConfiguredAndIdentityVerified",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "cancelledEnrolmentReleasesItsReferralWhileAnActiveOneKeepsIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+          "test": "ownerWithdrawalOrReassignmentAfterLinkingIsShownOnTheSavedLinkAndReferral",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsPgIntegrationTest",
+          "test": "theReadNeedsItsOwnPermissionAndSeesOnlyTheCallersFacility",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsPgIntegrationTest",
+          "test": "antenatalContactsAreNumberedOnceTheHospitalListsWhichPurposesTheyAre",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsPgIntegrationTest",
+          "test": "episodesAndFollowUpsAreCountedByPackageStateAndClosureReason",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsPgIntegrationTest",
+          "test": "completedFollowUpsAreRankedWithinTheirEpisodeAndPurpose",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsPgIntegrationTest",
+          "test": "anEmptyFacilityReportsRealZerosForEveryIndicator",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsSettingsTest",
+          "test": "purposeCodesAreFollowUpCodesWithoutRepeats",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsSettingsTest",
+          "test": "onlyTheConfigurationPermissionChangesItAndTheStatisticianMayRead",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsSettingsTest",
+          "test": "onceDefinedTheContactNumberFigureIsDeclaredInsteadOfNotCaptured",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsTest",
+          "test": "theStatisticsRoutesSitBehindTheSameModuleGateAsEveryOtherRoute",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsTest",
+          "test": "countsAreSpreadOverServiceAndStatusWithTheFacilityTotalFirst",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsTest",
+          "test": "aPeriodIsWholeLocalDaysAndBadInputIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsTest",
+          "test": "permissionAreaAndPeriodAreCheckedBeforeAnyDatabaseAccess",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsTest",
+          "test": "theBuilderRefusesKeysOutsideTheContract",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.specialty.SpecialtyStatisticsTest",
+          "test": "theAreaDeclaresItsIndicatorsAndTheObstetricFiguresItCannotProduce",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:26:49.857985+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:26:53.697097+00:00"
+}

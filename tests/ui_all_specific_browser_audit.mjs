@@ -1,3 +1,4 @@
+import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
@@ -105,9 +106,9 @@ try{
     if(info.buttonOverlap)recordFail(spec,width,"button-overlap",info.overlaps);
     const rep=!sampled.has(spec.module);
     if(rep&&width===320){
-     sampled.add(spec.module);await page.screenshot({path:resolve(out,spec.module+"-"+spec.id+"-320.png"),fullPage:true});sampleShots.push(spec.id);
+     sampled.add(spec.module);await page.screenshot({path:resolve(out,screenEvidenceName(spec.module+"-"+spec.id+"-320.png")),fullPage:true});sampleShots.push(spec.id);
     }
-    if(width===1440&&sampleShots.includes(spec.id)){await page.screenshot({path:resolve(out,spec.module+"-"+spec.id+"-1440.png"),fullPage:true});}
+    if(width===1440&&sampleShots.includes(spec.id)){await page.screenshot({path:resolve(out,screenEvidenceName(spec.module+"-"+spec.id+"-1440.png")),fullPage:true});}
     for(let i=0;i<spec.tabs.length;i++){
      try{await selectTab(page,spec,i);}
      catch(error){recordFail(spec,width,"tab-selection",{tab:i,detail:String(error).slice(0,350)});}

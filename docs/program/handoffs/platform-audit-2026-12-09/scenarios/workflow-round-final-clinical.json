@@ -1,0 +1,185 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "sourceDigest": "43fc6f6e42901c70532ec5f1c13954b4ceca2d9e2b9e2f793a1c56969e78e8f0",
+  "origin": "https://web-synthetic.test:20443",
+  "started": "2026-12-09T15:39:50.298Z",
+  "results": [
+    {
+      "key": "M04 doctor opens existing visit and records arrival",
+      "started": "2026-12-09T15:45:38.468Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "steps": [],
+      "phase": "record arrival and start visit",
+      "linkedTask": true,
+      "lastRead": {
+        "resource": "summary",
+        "status": 200,
+        "mime": "application/json",
+        "htmlMissing": false
+      },
+      "originalStage": "ACTIVE",
+      "scopedSummary": true,
+      "stage": "ACTIVE",
+      "result": "PASSED",
+      "finished": "2026-12-09T15:45:50.240Z"
+    },
+    {
+      "key": "M05 doctor saves and reopens a draft",
+      "started": "2026-12-09T15:45:50.277Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M05-S02",
+      "atTask": true,
+      "steps": [
+        {
+          "operation": "note.create_draft",
+          "status": 200
+        },
+        {
+          "operation": "note.write_draft",
+          "status": 200
+        }
+      ],
+      "phase": "save draft",
+      "patientBanner": true,
+      "startButton": 1,
+      "startEnabled": true,
+      "lastRead": {
+        "resource": "note",
+        "status": 200,
+        "mime": "application/json",
+        "htmlMissing": false
+      },
+      "correctPatient": true,
+      "correctVisit": true,
+      "draft": true,
+      "persistedBody": true,
+      "templateCount": 3,
+      "reviewOffered": true,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:46:00.076Z"
+    },
+    {
+      "key": "M06 doctor records and reads a synthetic measurement",
+      "started": "2026-12-09T15:46:00.097Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M06-S01",
+      "atTask": true,
+      "steps": [
+        {
+          "operation": "observation.capture",
+          "status": 200
+        }
+      ],
+      "phase": "confirm and record measurement",
+      "patientBanner": true,
+      "approvedChoices": 13,
+      "lastRead": {
+        "resource": "observations",
+        "status": 200,
+        "mime": "application/json",
+        "htmlMissing": false
+      },
+      "sameObservation": true,
+      "result": "INCOMPLETE",
+      "reason": "control or response timed out",
+      "finished": "2026-12-09T15:46:13.737Z"
+    },
+    {
+      "key": "M04 ward manager reads current worklist outcome",
+      "started": "2026-12-09T15:46:13.747Z",
+      "http": [],
+      "card": "ward-manager",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "worklistState": "forbidden",
+      "rows": 0,
+      "explicitAlert": true,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:46:20.437Z"
+    }
+  ],
+  "existingScopedDirective": true,
+  "finished": "2026-12-09T15:46:20.641Z"
+}

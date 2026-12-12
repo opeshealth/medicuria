@@ -1,0 +1,58 @@
+{
+  "installedReadExit": 0,
+  "scope": "logical target inventory only, no database credentials or rows",
+  "workingCopy": {
+    "configuredEntries": 22,
+    "sourceDatabaseNames": [
+      "analytics_feed_synthetic_test",
+      "analytics_synthetic_test",
+      "audit_relay_synthetic_test",
+      "audit_synthetic_test",
+      "clinical_synthetic_test",
+      "content_synthetic_test",
+      "fleet_synthetic_test",
+      "hr_synthetic_test",
+      "insurance_synthetic_test",
+      "integration_synthetic_test",
+      "nutrition_synthetic_test",
+      "offline_synthetic_test",
+      "operations_synthetic_test",
+      "pharmacy_synthetic_test",
+      "portal_synthetic_test",
+      "privacy_synthetic_test",
+      "programmes_synthetic_test",
+      "referrals_synthetic_test",
+      "reliability_synthetic_test",
+      "scheduling_synthetic_test",
+      "specialty_synthetic_test"
+    ],
+    "includesCurrentSigninDatabase": false
+  },
+  "installed": {
+    "configuredEntries": 22,
+    "sourceDatabaseNames": [
+      "analytics_feed_synthetic_test",
+      "analytics_synthetic_test",
+      "audit_relay_synthetic_test",
+      "audit_synthetic_test",
+      "clinical_synthetic_test",
+      "content_synthetic_test",
+      "fleet_synthetic_test",
+      "hr_synthetic_test",
+      "insurance_synthetic_test",
+      "integration_synthetic_test",
+      "nutrition_synthetic_test",
+      "offline_synthetic_test",
+      "operations_synthetic_test",
+      "pharmacy_synthetic_test",
+      "portal_synthetic_test",
+      "privacy_synthetic_test",
+      "programmes_synthetic_test",
+      "referrals_synthetic_test",
+      "reliability_synthetic_test",
+      "scheduling_synthetic_test",
+      "specialty_synthetic_test"
+    ],
+    "includesCurrentSigninDatabase": false
+  }
+}

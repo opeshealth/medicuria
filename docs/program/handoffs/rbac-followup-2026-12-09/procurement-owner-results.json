@@ -1,0 +1,90 @@
+{
+  "sourceCommit": "c30e2303787093fae333226dcc6da02bb526785b",
+  "lane": "procurement",
+  "startedUTC": "2026-12-09T21:52:16.846746+00:00",
+  "expectedCases": {
+    "ProcurementGovernancePgTest": [
+      "policyIsMakerCheckerEmptyMeansNotEnforcedAndImmutableWithAuditTrail"
+    ],
+    "ProcurementPgTest": [
+      "threeWayMatchIsExactSegregatedAndRecordedThenExportCarriesMatchedAmount"
+    ],
+    "ProcurementSodDbPgTest": [
+      "requesterCannotApproveRejectOrMatchOwnRequisition",
+      "supplierQualifySuspendRequalifyNeedAnIndependentActor",
+      "approverWithDeclaredConflictOfInterestCannotApprove",
+      "matcherCannotBeInvoiceRecorderReceiverOrRequester",
+      "onlyTheRequesterMayRecordLines",
+      "runtimeRoleIsRestricted"
+    ]
+  },
+  "invocation": [
+    "mvn",
+    "-o",
+    "-B",
+    "-ntp",
+    "-Dmaven.repo.local=/cache",
+    "-DargLine=-Xmx220m",
+    "-Dtest=ProcurementGovernancePgTest#policyIsMakerCheckerEmptyMeansNotEnforcedAndImmutableWithAuditTrail,ProcurementPgTest#threeWayMatchIsExactSegregatedAndRecordedThenExportCarriesMatchedAmount,ProcurementSodDbPgTest#requesterCannotApproveRejectOrMatchOwnRequisition+supplierQualifySuspendRequalifyNeedAnIndependentActor+approverWithDeclaredConflictOfInterestCannotApprove+matcherCannotBeInvoiceRecorderReceiverOrRequester+onlyTheRequesterMayRecordLines+runtimeRoleIsRestricted",
+    "test"
+  ],
+  "runnerImage": "maven:3.9-eclipse-temurin-25",
+  "databaseImage": "postgres:18.6",
+  "databaseNetwork": "private container namespace with no published ports",
+  "cases": [
+    {
+      "class": "ProcurementGovernancePgTest",
+      "test": "policyIsMakerCheckerEmptyMeansNotEnforcedAndImmutableWithAuditTrail",
+      "outcome": "pass",
+      "seconds": "4.8"
+    },
+    {
+      "class": "ProcurementPgTest",
+      "test": "threeWayMatchIsExactSegregatedAndRecordedThenExportCarriesMatchedAmount",
+      "outcome": "pass",
+      "seconds": "2.243"
+    },
+    {
+      "class": "ProcurementSodDbPgTest",
+      "test": "runtimeRoleIsRestricted",
+      "outcome": "pass",
+      "seconds": "0.072"
+    },
+    {
+      "class": "ProcurementSodDbPgTest",
+      "test": "supplierQualifySuspendRequalifyNeedAnIndependentActor",
+      "outcome": "pass",
+      "seconds": "0.14"
+    },
+    {
+      "class": "ProcurementSodDbPgTest",
+      "test": "approverWithDeclaredConflictOfInterestCannotApprove",
+      "outcome": "pass",
+      "seconds": "0.075"
+    },
+    {
+      "class": "ProcurementSodDbPgTest",
+      "test": "requesterCannotApproveRejectOrMatchOwnRequisition",
+      "outcome": "pass",
+      "seconds": "0.105"
+    },
+    {
+      "class": "ProcurementSodDbPgTest",
+      "test": "onlyTheRequesterMayRecordLines",
+      "outcome": "pass",
+      "seconds": "0.052"
+    },
+    {
+      "class": "ProcurementSodDbPgTest",
+      "test": "matcherCannotBeInvoiceRecorderReceiverOrRequester",
+      "outcome": "pass",
+      "seconds": "0.12"
+    }
+  ],
+  "databaseVersion": "18.6 (Debian 18.6-1.pgdg13+2)",
+  "migrationsApplied": 90,
+  "mavenExit": 0,
+  "allSelectedExecuted": true,
+  "privateDatabaseRemoved": true,
+  "finishedUTC": "2026-12-09T17:55:01.035884+00:00"
+}

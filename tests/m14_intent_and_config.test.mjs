@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {intentKeys,stableJson,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,REQUIRES} from '../apps/web/lib/m14/m14.ts';
+import {intentKeys,stableJson,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,REQUIRES} from '../apps/web/lib/m14/theatre-workflow.ts';
 test('W3-08: one command id per intent, reused on retry, new after success or changed inputs',()=>{
  let n=0;const k=intentKeys(()=>'id-'+(++n));
  const a=k.key('cases/x/checklist',{phase:'SIGN_IN',itemCode:'A'});
@@ -30,7 +30,7 @@ test('W3-05 and R-W1-01: theatre banner and identity confirmations',()=>{
  assert.match(src,/disabled=\{busy\|\|!idOk\(caseRow\.patientRef\)\}/);
 });
 test('SY-03: an older theatre read is fenced out and aborted; only the selected case is shown',async()=>{
- const {LoadFence,detailMatches}=await import('../apps/web/lib/m14/m14.ts');
+ const {LoadFence,detailMatches}=await import('../apps/web/lib/m14/theatre-workflow.ts');
  const f=new LoadFence();const a=f.begin();assert.equal(a.current(),true);
  const b=f.begin();assert.equal(a.current(),false);assert.equal(a.signal.aborted,true);assert.equal(b.current(),true);
  f.cancel();assert.equal(b.current(),false);assert.equal(b.signal.aborted,true);

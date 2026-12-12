@@ -1,0 +1,163 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "sourceDigest": "43fc6f6e42901c70532ec5f1c13954b4ceca2d9e2b9e2f793a1c56969e78e8f0",
+  "origin": "https://web-synthetic.test:20443",
+  "started": "2026-12-09T15:35:24.250Z",
+  "results": [
+    {
+      "key": "M04 doctor opens existing visit and records arrival",
+      "started": "2026-12-09T15:35:46.785Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 403,
+          "service": "referrals"
+        },
+        {
+          "method": "GET",
+          "status": 403,
+          "service": "scheduling"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "steps": [
+        {
+          "operation": "encounter.checkin",
+          "status": 200
+        },
+        {
+          "operation": "encounter.activate",
+          "status": 200
+        }
+      ],
+      "phase": "record arrival and start visit",
+      "linkedTask": true,
+      "lastRead": {
+        "resource": "summary",
+        "status": 200,
+        "mime": "application/json",
+        "htmlMissing": false
+      },
+      "originalStage": "PLANNED",
+      "scopedSummary": true,
+      "stage": "ACTIVE",
+      "result": "PASSED",
+      "finished": "2026-12-09T15:36:26.721Z"
+    },
+    {
+      "key": "M05 doctor saves and reopens a draft",
+      "started": "2026-12-09T15:36:26.777Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        },
+        {
+          "method": "GET",
+          "status": 401,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M05-S02",
+      "atTask": true,
+      "steps": [],
+      "phase": "start draft",
+      "result": "INCOMPLETE",
+      "reason": "control or response timed out",
+      "finished": "2026-12-09T15:37:09.273Z"
+    },
+    {
+      "key": "M06 doctor records and reads a synthetic measurement",
+      "started": "2026-12-09T15:37:09.307Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M06-S01",
+      "atTask": true,
+      "steps": [],
+      "phase": "enter synthetic measurement",
+      "approvedChoices": 13,
+      "result": "INCOMPLETE",
+      "reason": "control or response timed out",
+      "finished": "2026-12-09T15:37:31.361Z"
+    },
+    {
+      "key": "M04 ward manager reads current worklist outcome",
+      "started": "2026-12-09T15:37:31.636Z",
+      "http": [],
+      "card": "ward-manager",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "worklistState": "forbidden",
+      "rows": 0,
+      "explicitAlert": true,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:37:45.117Z"
+    }
+  ],
+  "existingScopedDirective": true,
+  "finished": "2026-12-09T15:37:45.649Z"
+}

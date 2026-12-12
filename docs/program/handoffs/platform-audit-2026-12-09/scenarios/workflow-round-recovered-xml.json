@@ -1,0 +1,199 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "started": "2026-12-09T15:30:11.637935+00:00",
+  "environment": "Parsed original isolated Maven XML after client timeout. Only XML-recorded tests have a result.",
+  "lanes": [
+    {
+      "service": "operations-core",
+      "modulesInScope": [
+        "M14",
+        "M15",
+        "M19",
+        "M21",
+        "M22",
+        "M23",
+        "M25",
+        "M27",
+        "M29",
+        "M31",
+        "M36",
+        "M37"
+      ],
+      "cases": [
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "fullLifecycleChargeToSettledWithBalancedLedgerGapFreeNumbersAndShiftReconciliation",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "refundNeedsIndependentApprovalCannotExceedPaymentAndReopensTheInvoice",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "gatewayTimeoutIsUnknownPendingLookupReservesTheAmountAndNeverChargesTwice",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPrintPgTest",
+          "test": "unconfirmedGatewayPaymentHasNoPrintableReceipt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "fullLifecycleWithIndependentChecksMismatchHardStopReactionAndTrace",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "bedsideMismatchIsAHardStopForLaterChecksAndAdministration",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "returnReviewerMustDifferFromReturner",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.devices.M36ApiPgTest",
+          "test": "httpEnforcesGrantsMakerCheckerIdempotencyAndSafeErrors",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.devices.M36ApiPgTest",
+          "test": "onlyARosteredDiagnosticOperatorCanRequestAndTheGatewayPicksUpOverItsOwnRoute",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.FacilitySettingsPgTest",
+          "test": "twoAdministratorsCannotOverwriteEachOther",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.FacilitySettingsPgTest",
+          "test": "aChangeNeedsThePermissionTheCurrentVersionAReasonAndASafeValue",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.M14SurgeryPgTest",
+          "test": "theResponsibleSurgeonSignsTheExactOperativeSummaryAndACorrectionNeedsANewSignature",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.M14SurgeryPgTest",
+          "test": "receiverMustBeCurrentActiveOnShiftStaffHere",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.M14SurgeryPgTest",
+          "test": "fullLifecycleWithGatesAndAudit",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.M31DocumentPrintPgTest",
+          "test": "storedRenditionIsWhatIsSignedAndWhatIsReleased",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.M31DocumentPrintPgTest",
+          "test": "theServerDecidesPermissionAndScope",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.M31DocumentPrintPgTest",
+          "test": "draftAmendedRevokedAndUnstoredDocumentsAreRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.MaintenancePgIntegrationTest",
+          "test": "theVerifierMustBeIndependentOfTheTechnicianAndOfTheWorkOrderMaker",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.MaintenancePgIntegrationTest",
+          "test": "expiredOrMissingInspectionEvidenceStillBlocksReturnToService",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.MaintenancePgIntegrationTest",
+          "test": "technicianMustBeALiveWorkforceMemberOnShiftWithTheMaintenanceGrant",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.mortuary.MortuaryStorePgIntegrationTest",
+          "test": "mismatchedBodyIdentityOrExpiredAuthorityCannotApproveTransfer",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.mortuary.MortuaryStorePgIntegrationTest",
+          "test": "completeM27ReleaseRequiresCustodyTwoApproversAndIndependentHandover",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.mortuary.MortuaryStorePgIntegrationTest",
+          "test": "legalHoldAndStaleVersionBlockReleaseAndCustodyCannotBeSelfReceived",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.NotificationDeliveryPgTest",
+          "test": "externalDeliveryRequiresAuthorizedRecipientAndFailsClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.NotificationDeliveryPgTest",
+          "test": "acceptedThenSignedDeliveredReceiptThenHumanAckAreSeparateStatesAndFullyAudited",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.ProcurementPgTest",
+          "test": "goodsReceiptBlocksOverReceiptIsIdempotentAndGatesReceive",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.ProcurementPgTest",
+          "test": "threeWayMatchIsExactSegregatedAndRecordedThenExportCarriesMatchedAmount",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.ProcurementSodDbPgTest",
+          "test": "requesterCannotApproveRejectOrMatchOwnRequisition",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.StockControlPgTest",
+          "test": "adjustmentNeedsReasonAndIndependentApproverAndOnlyThenMovesStockThroughTheLedger",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.StockControlPgTest",
+          "test": "expiredLotCannotBeReservedOrIssuedButLotMetadataIsSetOnce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.StockControlPgTest",
+          "test": "concurrentTransfersCannotOverdrawTheSourceBin",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.TransportHandoverPgTest",
+          "test": "patientTripCannotBeHandedOverWithoutBothCurrentIndependentProofs",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.TransportLifecyclePgTest",
+          "test": "eachTransitionNeedsItsOwnCapabilityAndAStaleVersionIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.TransportLifecyclePgTest",
+          "test": "fullLifecycleReachesCompletedFreesTheVehicleAndEveryTransitionIsAudited",
+          "outcome": "pass"
+        }
+      ],
+      "source": "Original Surefire XML from same isolated builder",
+      "finished": "2026-12-09T15:47:03.265468+00:00"
+    }
+  ],
+  "finished": "2026-12-09T15:47:03.265468+00:00"
+}

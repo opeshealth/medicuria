@@ -1,0 +1,1010 @@
+[
+  {
+    "suite": "tests.test_m01_attributes_contract.Parity",
+    "name": "test_bodies_equal_handler_allow_lists",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m01_attributes_contract.Parity",
+    "name": "test_no_seed_or_plaintext_value_column",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m01_attributes_contract.Parity",
+    "name": "test_routes",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m01_attributes_contract.Parity",
+    "name": "test_security_and_closed_bodies",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m01_registry_contract.Parity",
+    "name": "test_contract_paths_equal_handler_routes",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m01_registry_contract.Parity",
+    "name": "test_handler_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m01_registry_contract.Parity",
+    "name": "test_request_bodies_equal_the_handler_allow_lists",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m01_registry_contract.Parity",
+    "name": "test_security_and_no_client_scope",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_acuity_policy_contract.AcuityPolicyContract",
+    "name": "test_gateway_enforcement_is_wired_to_priority_actions_only",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_acuity_policy_contract.AcuityPolicyContract",
+    "name": "test_handler_fields_match_schema",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_acuity_policy_contract.AcuityPolicyContract",
+    "name": "test_no_seeded_scale_in_migration_or_source",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_acuity_policy_contract.AcuityPolicyContract",
+    "name": "test_paths_methods_and_bearer",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_acuity_policy_contract.AcuityPolicyContract",
+    "name": "test_schemas_closed_and_no_scope_fields",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_emergency_intake_contract.EmergencyIntakeContract",
+    "name": "test_arrival_modes_equal_the_existing_channel_set",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_emergency_intake_contract.EmergencyIntakeContract",
+    "name": "test_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_emergency_intake_contract.EmergencyIntakeContract",
+    "name": "test_existing_triage_contract_is_untouched",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_emergency_intake_contract.EmergencyIntakeContract",
+    "name": "test_request_fields_equal_handler_and_are_closed",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_emergency_intake_contract.EmergencyIntakeContract",
+    "name": "test_result_closed_and_without_clinical_values",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_emergency_intake_contract.EmergencyIntakeContract",
+    "name": "test_scope_headers_are_refused_by_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_emergency_intake_contract.EmergencyIntakeContract",
+    "name": "test_single_path_post_and_bearer",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_queue_annotations_contract.QueueAnnotationContract",
+    "name": "test_eight_view_worklist_contract_is_unchanged",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_queue_annotations_contract.QueueAnnotationContract",
+    "name": "test_handler_json_members_match_schema",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_queue_annotations_contract.QueueAnnotationContract",
+    "name": "test_no_threshold_or_scale_in_source",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_queue_annotations_contract.QueueAnnotationContract",
+    "name": "test_paths_post_only_bearer_and_handler_routes",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m03_queue_annotations_contract.QueueAnnotationContract",
+    "name": "test_schemas_closed_and_no_scope_members",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_adt_contract.Parity",
+    "name": "test_contract_routes_equal_handler_routes",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_adt_contract.Parity",
+    "name": "test_handler_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_adt_contract.Parity",
+    "name": "test_request_fields_equal_handler_allow_lists",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_adt_contract.Parity",
+    "name": "test_security_everywhere_and_no_client_scope",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_adt_contract.Migrations",
+    "name": "test_migrations_are_authority_free_and_force_rls",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_adt_contract.Migrations",
+    "name": "test_overlays_exist_and_are_scoped",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_bed_contract.Parity",
+    "name": "test_contract_routes_equal_handler_routes",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_bed_contract.Parity",
+    "name": "test_handler_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_bed_contract.Parity",
+    "name": "test_request_fields_equal_handler_allow_lists",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m04_bed_contract.Parity",
+    "name": "test_security_everywhere_and_no_client_scope",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m040506_route_parity.Parity",
+    "name": "test_capabilities_cover_every_route",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m040506_route_parity.Parity",
+    "name": "test_every_contract_path_is_routed_and_vice_versa",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m040506_route_parity.Parity",
+    "name": "test_methods_match_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m040506_route_parity.Parity",
+    "name": "test_mutation_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_attachment_authority_contract.Parity",
+    "name": "test_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_attachment_authority_contract.Parity",
+    "name": "test_fields_equal_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_attachment_authority_contract.Parity",
+    "name": "test_no_scope_or_verdict_override_fields",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_attachment_authority_contract.Parity",
+    "name": "test_routes_equal",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_attachment_authority_contract.Parity",
+    "name": "test_scan_verdicts_never_include_pending",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_attachment_authority_contract.Parity",
+    "name": "test_security_everywhere",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_diagnosis_contract.Parity",
+    "name": "test_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_diagnosis_contract.Parity",
+    "name": "test_fields_equal_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_diagnosis_contract.Parity",
+    "name": "test_no_source_or_scope_field_exists",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_diagnosis_contract.Parity",
+    "name": "test_routes_equal",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_diagnosis_contract.Parity",
+    "name": "test_security_everywhere",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_practitioner_registry_contract.Parity",
+    "name": "test_closed_schemas_and_security_everywhere",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_practitioner_registry_contract.Parity",
+    "name": "test_fields_equal_the_handler_allow_lists",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m05_practitioner_registry_contract.Parity",
+    "name": "test_routes_equal_the_handler_documentation",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m06_governance_contract.Parity",
+    "name": "test_capabilities_match_store",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m06_governance_contract.Parity",
+    "name": "test_every_operation_is_bearer_secured_and_fails_closed",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m06_governance_contract.Parity",
+    "name": "test_mutation_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m06_governance_contract.Parity",
+    "name": "test_no_threshold_or_default_policy_in_contract",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m06_governance_contract.Parity",
+    "name": "test_paths_and_methods_match_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m06_governance_contract.Parity",
+    "name": "test_proposal_schema_matches_handler_fields",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m06_governance_contract.Parity",
+    "name": "test_status_codes_match_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.HandlerContractParity",
+    "name": "test_dark_by_default_is_structural",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.HandlerContractParity",
+    "name": "test_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.HandlerContractParity",
+    "name": "test_no_scope_or_server_owned_field_can_be_sent",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.HandlerContractParity",
+    "name": "test_request_fields_equal_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.HandlerContractParity",
+    "name": "test_routes_equal",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.HandlerContractParity",
+    "name": "test_security_and_dark_default_documented_everywhere",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.VocabularyParity",
+    "name": "test_fhir_invariants_are_table_constraints",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.VocabularyParity",
+    "name": "test_no_clinical_content_is_shipped",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.VocabularyParity",
+    "name": "test_spec_enums_equal_java_sets_and_sql_checks",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.M26Compatibility",
+    "name": "test_consumer_source_still_enforces_what_the_projection_assumes",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.M26Compatibility",
+    "name": "test_event_versions_are_monotonic_by_construction",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.M26Compatibility",
+    "name": "test_explicit_unknown_is_an_additive_blocking_state",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.M26Compatibility",
+    "name": "test_projection_schema_equals_the_m26_consumer_schema",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.DatabaseStructure",
+    "name": "test_every_table_is_force_rls_revoked_and_policied_in_the_overlay",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.DatabaseStructure",
+    "name": "test_migration_audit_still_passes_and_ranges_are_ours",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m07_allergy_contract.DatabaseStructure",
+    "name": "test_pg_classes_are_required_and_have_a_lane",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Contract",
+    "name": "test_bff_verbs_use_spec_paths_and_capabilities",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Contract",
+    "name": "test_every_order_verb_is_in_the_spec",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Contract",
+    "name": "test_every_spec_path_is_routed",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Contract",
+    "name": "test_every_ticket_verb_is_in_the_spec",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Contract",
+    "name": "test_release_routes_are_not_exposed_to_the_browser",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Contract",
+    "name": "test_request_bodies_are_closed",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Contract",
+    "name": "test_ticket_contract_codes_exist_in_the_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Database",
+    "name": "test_every_table_forces_rls_and_is_authority_free",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Database",
+    "name": "test_no_configuration_row_is_shipped",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.Database",
+    "name": "test_range_and_pairing",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.NoClinicalContent",
+    "name": "test_gate_is_first_in_the_handler_and_the_shipped_factory_refuses",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m08_medication_contract.NoClinicalContent",
+    "name": "test_no_drug_or_dose_literals_in_source",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m10_nursing_contract.Parity",
+    "name": "test_body_fields_equal_the_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m10_nursing_contract.Parity",
+    "name": "test_content_schema_is_closed_and_terminology_is_by_reference",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m10_nursing_contract.Parity",
+    "name": "test_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m10_nursing_contract.Parity",
+    "name": "test_routes_equal",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m10_nursing_contract.Parity",
+    "name": "test_security_and_refusals_everywhere",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m10_nursing_contract.GatedBuild",
+    "name": "test_every_m10_table_has_force_rls",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m10_nursing_contract.GatedBuild",
+    "name": "test_migrations_ship_no_clinical_content",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m10_nursing_contract.GatedBuild",
+    "name": "test_module_is_disabled_by_default_and_needs_both_settings",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.Parity",
+    "name": "test_capabilities_in_the_contract_are_exactly_the_ones_the_services_demand",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.Parity",
+    "name": "test_commands_carry_a_command_id_except_the_idempotent_inbound_submission",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.Parity",
+    "name": "test_committed_contract_equals_a_fresh_generation_from_the_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.Parity",
+    "name": "test_declared_outbox_events_are_emitted_by_the_services_and_allowed_by_the_runtime_policy",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.Parity",
+    "name": "test_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.Parity",
+    "name": "test_every_request_member_is_a_closed_json_member_read_by_the_handler",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.Parity",
+    "name": "test_every_route_of_the_handler_is_in_the_contract_and_vice_versa",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.Parity",
+    "name": "test_security_and_refusal_responses_everywhere",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.Parity",
+    "name": "test_the_gate_runs_before_authentication_and_before_the_body_is_read",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.NoClinicalContent",
+    "name": "test_every_new_table_has_force_rls_and_a_public_revoke_and_the_audit_tool_passes",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.NoClinicalContent",
+    "name": "test_migration_numbers_stay_inside_the_reserved_range",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.NoClinicalContent",
+    "name": "test_migrations_and_services_ship_no_configuration_rows",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.NoClinicalContent",
+    "name": "test_no_vocabulary_threshold_or_timeout_literals_in_the_services",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.NoClinicalContent",
+    "name": "test_the_patient_call_table_is_append_only_force_rls_and_least_privilege",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m11_laboratory_contract.NoClinicalContent",
+    "name": "test_the_runtime_overlay_grants_least_privilege_and_no_delete",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m12_imaging_contract.Parity",
+    "name": "test_closed_field_sets_equal_in_both_directions",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m12_imaging_contract.Parity",
+    "name": "test_drift_is_detected",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m12_imaging_contract.Parity",
+    "name": "test_every_operation_is_secured_documents_the_gate_and_the_standard_refusals",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m12_imaging_contract.Parity",
+    "name": "test_handler_checks_the_gate_before_anything_else",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m12_imaging_contract.Parity",
+    "name": "test_no_scope_state_or_provenance_field_exists_and_bodies_are_closed",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m12_imaging_contract.Parity",
+    "name": "test_routes_equal_in_both_directions",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.Contract",
+    "name": "test_bodies_are_closed_and_offer_no_scope",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.Contract",
+    "name": "test_commands_require_an_idempotency_key",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.Contract",
+    "name": "test_committed_contract_equals_a_fresh_generation",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.Contract",
+    "name": "test_every_spring_route_is_in_the_contract",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.Contract",
+    "name": "test_mappings_all_parsed",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.SafetyGuards",
+    "name": "test_gate_filter_is_ordered_before_security",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.SafetyGuards",
+    "name": "test_grants_and_policies_live_only_in_overlays",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.SafetyGuards",
+    "name": "test_m22_is_never_touched",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.SafetyGuards",
+    "name": "test_migrations_ship_no_configuration_rows",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.SafetyGuards",
+    "name": "test_no_timer_or_threshold_literals_in_the_services",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m13_pharmacy_contract.SafetyGuards",
+    "name": "test_production_wiring_of_the_m08_port_is_the_refusal",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m19_m20_openapi_parity.M19BillingContractTest",
+    "name": "test_declared_permissions_are_the_ones_the_services_require",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m19_m20_openapi_parity.M19BillingContractTest",
+    "name": "test_every_operation_is_bearer_secured_and_scoped",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m19_m20_openapi_parity.M19BillingContractTest",
+    "name": "test_maker_checker_steps_are_separate_permissions",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m19_m20_openapi_parity.M19BillingContractTest",
+    "name": "test_request_bodies_match_the_fields_the_service_reads",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m19_m20_openapi_parity.M19BillingContractTest",
+    "name": "test_routes_and_methods_match_both_ways",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m19_m20_openapi_parity.M20InsuranceContractTest",
+    "name": "test_payer_decision_is_recorded_by_someone_outside_the_request",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m19_m20_openapi_parity.M20InsuranceContractTest",
+    "name": "test_permissions_and_request_records_match_the_service",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m19_m20_openapi_parity.M20InsuranceContractTest",
+    "name": "test_routes_and_methods_match_both_ways",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_code_openapi_parity.ProcurementCodeOpenApiParity",
+    "name": "test_exact_route_inventory_and_security",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_code_openapi_parity.ProcurementCodeOpenApiParity",
+    "name": "test_migration_seeds_nothing_and_is_forced",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_ext_openapi_parity.ProcurementExtOpenApiParity",
+    "name": "test_controller_does_not_read_scope_from_request",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_ext_openapi_parity.ProcurementExtOpenApiParity",
+    "name": "test_exact_route_inventory",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_ext_openapi_parity.ProcurementExtOpenApiParity",
+    "name": "test_security_and_overstatement_guards",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_governance_openapi_parity.ProcurementGovernanceOpenApiParity",
+    "name": "test_controller_does_not_read_scope_from_request",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_governance_openapi_parity.ProcurementGovernanceOpenApiParity",
+    "name": "test_exact_route_inventory",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_governance_openapi_parity.ProcurementGovernanceOpenApiParity",
+    "name": "test_migrations_are_additive_and_force_rls",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_governance_openapi_parity.ProcurementGovernanceOpenApiParity",
+    "name": "test_seams_stay_fail_closed",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_governance_openapi_parity.ProcurementGovernanceOpenApiParity",
+    "name": "test_security_and_overstatement_guards",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_openapi_parity.ProcurementOpenApiParity",
+    "name": "test_controller_does_not_read_scope_from_request",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_openapi_parity.ProcurementOpenApiParity",
+    "name": "test_exact_route_inventory",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m21_procurement_openapi_parity.ProcurementOpenApiParity",
+    "name": "test_security_and_overstatement_guards",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m22_stores_openapi_parity.M22StoresContractTest",
+    "name": "test_every_operation_is_bearer_secured_and_gated_in_java",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m22_stores_openapi_parity.M22StoresContractTest",
+    "name": "test_request_dtos_match_java_records",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m22_stores_openapi_parity.M22StoresContractTest",
+    "name": "test_required_permissions_are_enforced_by_the_service",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m22_stores_openapi_parity.M22StoresContractTest",
+    "name": "test_routes_and_methods_match_controller",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m23_openapi_contract",
+    "name": "test_contract_parity",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m24_gate_witness.GateWitnessTest",
+    "name": "test_attendant_proof_requires_enrolled_client_certificate",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m24_gate_witness.GateWitnessTest",
+    "name": "test_bad_challenge_and_query_are_denied",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m24_gate_witness.GateWitnessTest",
+    "name": "test_facility_network_and_browser_origin_enforced_for_both_paths",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m24_gate_witness.GateWitnessTest",
+    "name": "test_network_echo_without_attendance",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m24_gate_witness.GateWitnessTest",
+    "name": "test_personal_phone_scans_registered_poster_without_client_certificate",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m24_gate_witness.GateWitnessTest",
+    "name": "test_poster_must_be_registered_and_have_exact_format",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m24_openapi_contract",
+    "name": "test_contract_parity",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m25_transport_openapi_parity.M25TransportContractTest",
+    "name": "test_every_operation_is_bearer_secured_and_gated_in_java",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m25_transport_openapi_parity.M25TransportContractTest",
+    "name": "test_migration_is_authority_light_and_append_only",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m25_transport_openapi_parity.M25TransportContractTest",
+    "name": "test_request_dtos_match_java_records",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m25_transport_openapi_parity.M25TransportContractTest",
+    "name": "test_required_permissions_are_enforced_by_the_services",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m25_transport_openapi_parity.M25TransportContractTest",
+    "name": "test_routes_and_methods_match_controllers",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m25_transport_openapi_parity.M25TransportContractTest",
+    "name": "test_telemetry_seam_is_documented_hmac_only_and_fail_closed",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m26_openapi_contract",
+    "name": "test_contract_parity",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m27_mortuary_contract.M27ContractParity",
+    "name": "test_dto_properties_equal_java_record_components",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m27_mortuary_contract.M27ContractParity",
+    "name": "test_every_controller_route_is_in_the_contract_and_vice_versa",
+    "result": "failure",
+    "summary": "AssertionError: Items in the first set but not the second:\n('GET', '/cases/{id}/evidence-options')\n('GET', '/decedents/{decedentRef}/intake-evidence')"
+  },
+  {
+    "suite": "tests.test_m27_mortuary_contract.M27ContractParity",
+    "name": "test_every_workflow_action_is_in_the_change_enum_and_screen_map",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m27_mortuary_contract.M27ContractParity",
+    "name": "test_server_prefix_matches_controller_request_mapping",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m27_mortuary_contract.M27ContractParity",
+    "name": "test_workflow_states_match_contract_state_enum",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m29_facility_profile_openapi_parity.FacilityProfileContractTest",
+    "name": "test_current_answer_adds_the_live_time_zone",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m29_facility_profile_openapi_parity.FacilityProfileContractTest",
+    "name": "test_display_route_is_read_only_scoped_by_the_token_and_carries_no_permission",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m29_facility_profile_openapi_parity.FacilityProfileContractTest",
+    "name": "test_permissions_and_limits",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m29_facility_profile_openapi_parity.FacilityProfileContractTest",
+    "name": "test_records",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m29_facility_profile_openapi_parity.FacilityProfileContractTest",
+    "name": "test_routes",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m31_documents_openapi_parity.M31DocumentsContractTest",
+    "name": "test_conflict_codes_exist_and_answer_409",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m31_documents_openapi_parity.M31DocumentsContractTest",
+    "name": "test_every_operation_is_bearer_secured_gated_and_scoped",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m31_documents_openapi_parity.M31DocumentsContractTest",
+    "name": "test_request_schemas_match_java_records",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m31_documents_openapi_parity.M31DocumentsContractTest",
+    "name": "test_required_permissions_are_enforced_by_the_services",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m31_documents_openapi_parity.M31DocumentsContractTest",
+    "name": "test_response_fields_match_what_the_services_return",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m31_documents_openapi_parity.M31DocumentsContractTest",
+    "name": "test_routes_methods_and_controllers_match_exactly",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m31_documents_openapi_parity.M31DocumentsContractTest",
+    "name": "test_the_generic_route_cannot_replace_these_operations",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m34_audit_openapi.AuditContractTest",
+    "name": "test_hold_request_response_and_independence",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m34_audit_openapi.AuditContractTest",
+    "name": "test_inventory_and_access",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m34_audit_openapi.AuditContractTest",
+    "name": "test_offset_and_subject_provenance",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m35_integrations_openapi.IntegrationContractTest",
+    "name": "test_controller_paths_public_ids_and_success_codes",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m35_integrations_openapi.IntegrationContractTest",
+    "name": "test_delivery_requests_and_store_permissions",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m35_integrations_openapi.IntegrationContractTest",
+    "name": "test_schema_references_resolve",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m35_integrations_openapi.IntegrationContractTest",
+    "name": "test_worker_and_dispatch_results",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m37_notification_openapi_parity.M37OpenApiParity",
+    "name": "test_only_the_hmac_callback_is_permit_all",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m37_notification_openapi_parity.M37OpenApiParity",
+    "name": "test_request_schemas_match_java_records",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m37_notification_openapi_parity.M37OpenApiParity",
+    "name": "test_route_method_inventory_exact",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m37_notification_openapi_parity.M37OpenApiParity",
+    "name": "test_staff_routes_are_bearer_only_and_permissions_exist_in_service",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m37_notification_openapi_parity.M37OpenApiParity",
+    "name": "test_web_proxy_exposes_only_documented_staff_routes_never_the_callback",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m39_cell_write_fence.CellWriteFence",
+    "name": "test_every_connection_of_a_fenced_service_declares_the_placement",
+    "result": "failure",
+    "summary": "AssertionError: 'placements.connect(' not found in 'DriverManager.getConnection(pharmacy?s.pharmacyUrl():s.clinicalUrl(),s.user(),s.password());' : ChargeCaptureWorker.java"
+  },
+  {
+    "suite": "tests.test_m39_cell_write_fence.CellWriteFence",
+    "name": "test_generated_files_and_clinical_rules_match_the_shared_source",
+    "result": "failure",
+    "summary": "AssertionError: Lists differ: [] != ['staff-signin has a database but no fence decision']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'staff-signin has a database but no fence decision'\n\n- []\n+ ['staff-signin has a database but no fence decision']"
+  },
+  {
+    "suite": "tests.test_m39_cell_write_fence.CellWriteFence",
+    "name": "test_the_chart_declares_the_placement_to_every_fenced_process",
+    "result": "passed"
+  },
+  {
+    "suite": "tests.test_m39_cell_write_fence.CellWriteFence",
+    "name": "test_the_management_plane_waits_for_every_fenced_database",
+    "result": "passed"
+  }
+]

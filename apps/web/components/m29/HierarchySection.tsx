@@ -10,7 +10,7 @@ import {showTime} from "../../lib/facility-profile";
 import {Badge,Field,Panel,StateMessage} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
 import {AREA,fill,isId,type Locale} from "./text";
-import styles from "./m29.module.css";
+import styles from "./facility-configuration.module.css";
 
 /** The hospital's departments, wards and rooms as a keyboard-operable tree, with the details of the chosen one. */
 export function HierarchySection({tree,locale}:{tree:Hierarchy;locale:Locale}){

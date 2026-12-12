@@ -1,0 +1,1354 @@
+{
+  "timeUTC": "2026-12-09T11:50:39.265351+00:00",
+  "scope": "running synthetic Compose project, database catalogue and public role templates",
+  "containers": [
+    {
+      "name": "/medicuria-synthetic-hr-payroll-core-1",
+      "imageID": "sha256:ace759724325c93d3c3076204a922b42db56f411a8f6d7f4f1198eda9a816c28",
+      "workingDir": "D:\\medicuria-export-1c73a8089\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8103/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-tls-edge-1",
+      "imageID": "sha256:f2edc9ed7204cd0f7babb6b254970e8da3e66a6575a06f21bd77c626af979877",
+      "workingDir": "D:\\medicuria-export-1c73a8089\\deploy\\synthetic",
+      "user": "node",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8080/tcp": [
+          {
+            "HostIp": "0.0.0.0",
+            "HostPort": "80"
+          }
+        ],
+        "8443/tcp": [
+          {
+            "HostIp": "0.0.0.0",
+            "HostPort": "13443"
+          }
+        ]
+      },
+      "mountKinds": [
+        "volume",
+        "bind"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-web-1",
+      "imageID": "sha256:f2edc9ed7204cd0f7babb6b254970e8da3e66a6575a06f21bd77c626af979877",
+      "workingDir": "D:\\medicuria-export-1c73a8089\\deploy\\synthetic",
+      "user": "node",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "3000/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-staff-signin-1",
+      "imageID": "sha256:8d49c2843994fff80320149cdc3be50d9ed58d9da7d11326df08d494d6280b2e",
+      "workingDir": "D:\\medicuria-export-1c73a8089\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8095/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-oidc-issuer-1",
+      "imageID": "sha256:2f8d8e8d88d5855b4762073619924c42e4b1a3e50f55b0cf8e80a59f19a69c20",
+      "workingDir": "D:\\medicuria-export-1c73a8089\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "443/tcp": [
+          {
+            "HostIp": "0.0.0.0",
+            "HostPort": "443"
+          }
+        ]
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-clinical-core-1",
+      "imageID": "sha256:65a577aad9525ee03999b768ca5a0e5045e7da11ed098642c87123be0f4353d5",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8480/tcp": null
+      },
+      "mountKinds": [
+        "volume",
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-portal-core-1",
+      "imageID": "sha256:93b2a0eeb401b8dccee20662257310e4ca324e01a2b1a9b6c4b6babad0baea01",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8118/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-operations-core-1",
+      "imageID": "sha256:9c82e0a8f7badb66ea56bb1b3546e1b19a50a43f314fe9c037ebc1374c690d5c",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8094/tcp": null
+      },
+      "mountKinds": [
+        "volume",
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-m13-feed-relay-1",
+      "imageID": "sha256:a598fe55a2a29f3e38f2891e16ae49bfd74cf2b2f53c64a1de2a3a6e2e3e7667",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8104/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-pharmacy-core-1",
+      "imageID": "sha256:a598fe55a2a29f3e38f2891e16ae49bfd74cf2b2f53c64a1de2a3a6e2e3e7667",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8104/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-analytics-core-1",
+      "imageID": "sha256:373945451ecb4d64bf6e47ed09e72ef6e8d146d8dd536523c292d4983fb7fb0b",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8098/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-nutrition-core-1",
+      "imageID": "sha256:fd73bfa5c998fbc90f36eaaaf0c946e986ce70d48e8759ade10de701220ac4b8",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8095/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-specialty-core-1",
+      "imageID": "sha256:9cd4713cba2482ad8c119ed5994f3d87fd15438a316604d2f35ca70742d9d25d",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8117/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-referrals-core-1",
+      "imageID": "sha256:28b0df919b335f88620aeae550562fc0ef9eadd3d3fe2a20b34c430f2d710bb2",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8116/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-insurance-core-1",
+      "imageID": "sha256:9ba6b5577d9fd1f3eac081f826345033e826db96359ea5222564df6bf6fd3532",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8120/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-clinical-peer-tokens-1",
+      "imageID": "sha256:4dd22b42aa915b0c3bbd473dbc998ffe77407387ccb73129fd7342b780e8751a",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "0:0",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "3000/tcp": null
+      },
+      "mountKinds": [
+        "volume",
+        "volume",
+        "bind"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-m37-roster-token-1",
+      "imageID": "sha256:4dd22b42aa915b0c3bbd473dbc998ffe77407387ccb73129fd7342b780e8751a",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "0:0",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "3000/tcp": null
+      },
+      "mountKinds": [
+        "volume",
+        "volume",
+        "bind"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-m07-nutrition-delivery-1",
+      "imageID": "sha256:6f67c2adde0fc68bf262f55e16e3b8bcb8b167ed980d0b37945cde0b7814745f",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8480/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-scheduling-core-1",
+      "imageID": "sha256:265a7d747f24eaeb1b16927ec93cff9e918087cd1ba55bf2d52a3f35f5e5dd83",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8102/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-programmes-core-1",
+      "imageID": "sha256:9714a84a823be9cea00fc012e0eba1f8a32066a4bb80a12e802a12703377206a",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8137/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-reliability-core-1",
+      "imageID": "sha256:ed4151c54a02a976d283a37b58f1a9885ed658a5c07fc27e6f4390238442aa23",
+      "workingDir": "D:\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8101/tcp": null
+      },
+      "mountKinds": [
+        "bind",
+        "bind",
+        "volume",
+        "bind",
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-audit-core-1",
+      "imageID": "sha256:efa445bec7d6a4956fb3ea32b34eca6f127190c68fe0556c0f96c066c111675e",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8097/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-analytics-feed-1",
+      "imageID": "sha256:edeb8f96139e3f326b8136ce7a931c25f9c65c434f7cd2527dc482f5535d9279",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {},
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-offline-sync-core-1",
+      "imageID": "sha256:f1da1224663bf3a6d4863ffbd30db650a200f4542eb0e40c8d572c8ae7aebc9b",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8099/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-cell-lifecycle-core-1",
+      "imageID": "sha256:8577a7f9ba97631d6ef0aaf5df37c919216d21380a3e4fda0af3d80676ed57d8",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8100/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-integration-management-core-1",
+      "imageID": "sha256:c777fd9817b85d6238905f662415ed3984152f58147a323bb6b2f980f5d42b32",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8135/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-audit-relay-1",
+      "imageID": "sha256:818b830042a1efaa73b503ad683ac234069c96ba653bde802a3e0000a41cc962",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {},
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-privacy-core-1",
+      "imageID": "sha256:9eafcedc7930380258b2b2d5f6fd908462821ffee09d9d08c7a796e2a6e58c2a",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8132/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-clinical-content-core-1",
+      "imageID": "sha256:f5713952fc2a20ac22f769bee3a8211b95a1652add7c799ce7d0718cd35f82b4",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "10001:10001",
+      "readOnlyRoot": true,
+      "privileged": false,
+      "securityOptions": [
+        "no-new-privileges:true"
+      ],
+      "ports": {
+        "8096/tcp": null
+      },
+      "mountKinds": [
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-postgres-1",
+      "imageID": "sha256:d21d3e47f8643f8e305a95a60706a0edb4b6262fe3f0005e307bb8924c457317",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "postgres",
+      "readOnlyRoot": false,
+      "privileged": false,
+      "securityOptions": null,
+      "ports": {
+        "5432/tcp": null
+      },
+      "mountKinds": [
+        "volume",
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-pg-b-1",
+      "imageID": "sha256:d21d3e47f8643f8e305a95a60706a0edb4b6262fe3f0005e307bb8924c457317",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "postgres",
+      "readOnlyRoot": false,
+      "privileged": false,
+      "securityOptions": null,
+      "ports": {
+        "5432/tcp": null
+      },
+      "mountKinds": [
+        "volume",
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-pg-a-1",
+      "imageID": "sha256:d21d3e47f8643f8e305a95a60706a0edb4b6262fe3f0005e307bb8924c457317",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "postgres",
+      "readOnlyRoot": false,
+      "privileged": false,
+      "securityOptions": null,
+      "ports": {
+        "5432/tcp": null
+      },
+      "mountKinds": [
+        "volume",
+        "volume"
+      ]
+    },
+    {
+      "name": "/medicuria-synthetic-pg-witness-1",
+      "imageID": "sha256:d21d3e47f8643f8e305a95a60706a0edb4b6262fe3f0005e307bb8924c457317",
+      "workingDir": "C:\\Users\\Flex Network\\Medicuria\\deploy\\synthetic",
+      "user": "postgres",
+      "readOnlyRoot": false,
+      "privileged": false,
+      "securityOptions": null,
+      "ports": {
+        "5432/tcp": null
+      },
+      "mountKinds": [
+        "volume",
+        "volume"
+      ]
+    }
+  ],
+  "images": [
+    {
+      "id": "sha256:265a7d747f24eaeb1b16927ec93cff9e918087cd1ba55bf2d52a3f35f5e5dd83",
+      "revision": null
+    },
+    {
+      "id": "sha256:28b0df919b335f88620aeae550562fc0ef9eadd3d3fe2a20b34c430f2d710bb2",
+      "revision": null
+    },
+    {
+      "id": "sha256:2f8d8e8d88d5855b4762073619924c42e4b1a3e50f55b0cf8e80a59f19a69c20",
+      "revision": null
+    },
+    {
+      "id": "sha256:373945451ecb4d64bf6e47ed09e72ef6e8d146d8dd536523c292d4983fb7fb0b",
+      "revision": null
+    },
+    {
+      "id": "sha256:65a577aad9525ee03999b768ca5a0e5045e7da11ed098642c87123be0f4353d5",
+      "revision": null
+    },
+    {
+      "id": "sha256:818b830042a1efaa73b503ad683ac234069c96ba653bde802a3e0000a41cc962",
+      "revision": null
+    },
+    {
+      "id": "sha256:8577a7f9ba97631d6ef0aaf5df37c919216d21380a3e4fda0af3d80676ed57d8",
+      "revision": null
+    },
+    {
+      "id": "sha256:8d49c2843994fff80320149cdc3be50d9ed58d9da7d11326df08d494d6280b2e",
+      "revision": null
+    },
+    {
+      "id": "sha256:93b2a0eeb401b8dccee20662257310e4ca324e01a2b1a9b6c4b6babad0baea01",
+      "revision": null
+    },
+    {
+      "id": "sha256:9714a84a823be9cea00fc012e0eba1f8a32066a4bb80a12e802a12703377206a",
+      "revision": null
+    },
+    {
+      "id": "sha256:9ba6b5577d9fd1f3eac081f826345033e826db96359ea5222564df6bf6fd3532",
+      "revision": null
+    },
+    {
+      "id": "sha256:9c82e0a8f7badb66ea56bb1b3546e1b19a50a43f314fe9c037ebc1374c690d5c",
+      "revision": null
+    },
+    {
+      "id": "sha256:9cd4713cba2482ad8c119ed5994f3d87fd15438a316604d2f35ca70742d9d25d",
+      "revision": null
+    },
+    {
+      "id": "sha256:9eafcedc7930380258b2b2d5f6fd908462821ffee09d9d08c7a796e2a6e58c2a",
+      "revision": null
+    },
+    {
+      "id": "sha256:a598fe55a2a29f3e38f2891e16ae49bfd74cf2b2f53c64a1de2a3a6e2e3e7667",
+      "revision": null
+    },
+    {
+      "id": "sha256:ace759724325c93d3c3076204a922b42db56f411a8f6d7f4f1198eda9a816c28",
+      "revision": null
+    },
+    {
+      "id": "sha256:c777fd9817b85d6238905f662415ed3984152f58147a323bb6b2f980f5d42b32",
+      "revision": null
+    },
+    {
+      "id": "sha256:d21d3e47f8643f8e305a95a60706a0edb4b6262fe3f0005e307bb8924c457317",
+      "revision": null
+    },
+    {
+      "id": "sha256:ed4151c54a02a976d283a37b58f1a9885ed658a5c07fc27e6f4390238442aa23",
+      "revision": null
+    },
+    {
+      "id": "sha256:edeb8f96139e3f326b8136ce7a931c25f9c65c434f7cd2527dc482f5535d9279",
+      "revision": null
+    },
+    {
+      "id": "sha256:efa445bec7d6a4956fb3ea32b34eca6f127190c68fe0556c0f96c066c111675e",
+      "revision": null
+    },
+    {
+      "id": "sha256:f1da1224663bf3a6d4863ffbd30db650a200f4542eb0e40c8d572c8ae7aebc9b",
+      "revision": null
+    },
+    {
+      "id": "sha256:f2edc9ed7204cd0f7babb6b254970e8da3e66a6575a06f21bd77c626af979877",
+      "revision": null
+    },
+    {
+      "id": "sha256:f5713952fc2a20ac22f769bee3a8211b95a1652add7c799ce7d0718cd35f82b4",
+      "revision": null
+    },
+    {
+      "id": "sha256:fd73bfa5c998fbc90f36eaaaf0c946e986ce70d48e8759ade10de701220ac4b8",
+      "revision": null
+    }
+  ],
+  "recoveryState": {
+    "medicuria-synthetic-pg-b-1": "f",
+    "medicuria-synthetic-pg-a-1": "t"
+  },
+  "dbVersion": "18.6 (Debian 18.6-1.pgdg13+2)",
+  "databases": [
+    {
+      "database": "analytics_feed_synthetic_test",
+      "catalogue": {
+        "tables": 4,
+        "scopedByColumnName": 3,
+        "enabledScoped": 3,
+        "forcedScoped": 1,
+        "scopeNamedReview": [
+          "medicuria_analytics_feed_fence.m39_cell_fence_receipts",
+          "medicuria_analytics_feed_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "analytics_synthetic_test",
+      "catalogue": {
+        "tables": 29,
+        "scopedByColumnName": 28,
+        "enabledScoped": 28,
+        "forcedScoped": 26,
+        "scopeNamedReview": [
+          "medicuria_analytics_fence.m39_cell_fence_receipts",
+          "medicuria_analytics_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "audit_relay_synthetic_test",
+      "catalogue": {
+        "tables": 5,
+        "scopedByColumnName": 4,
+        "enabledScoped": 4,
+        "forcedScoped": 2,
+        "scopeNamedReview": [
+          "medicuria_audit_relay_fence.m39_cell_fence_receipts",
+          "medicuria_audit_relay_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "audit_synthetic_test",
+      "catalogue": {
+        "tables": 12,
+        "scopedByColumnName": 11,
+        "enabledScoped": 11,
+        "forcedScoped": 9,
+        "scopeNamedReview": [
+          "medicuria_audit_fence.m39_cell_fence_receipts",
+          "medicuria_audit_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "clinical_synthetic_test",
+      "catalogue": {
+        "tables": 158,
+        "scopedByColumnName": 157,
+        "enabledScoped": 157,
+        "forcedScoped": 155,
+        "scopeNamedReview": [
+          "medicuria_clinical_fence.m39_cell_fence_receipts",
+          "public.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "content_synthetic_test",
+      "catalogue": {
+        "tables": 30,
+        "scopedByColumnName": 24,
+        "enabledScoped": 24,
+        "forcedScoped": 22,
+        "scopeNamedReview": [
+          "medicuria_content_fence.m39_cell_fence_receipts",
+          "medicuria_content_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "fleet_synthetic_test",
+      "catalogue": {
+        "tables": 17,
+        "scopedByColumnName": 17,
+        "enabledScoped": 17,
+        "forcedScoped": 17,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "hr_synthetic_test",
+      "catalogue": {
+        "tables": 37,
+        "scopedByColumnName": 36,
+        "enabledScoped": 36,
+        "forcedScoped": 34,
+        "scopeNamedReview": [
+          "medicuria_hr_fence.m39_cell_fence_receipts",
+          "medicuria_hr_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "insurance_synthetic_test",
+      "catalogue": {
+        "tables": 20,
+        "scopedByColumnName": 19,
+        "enabledScoped": 19,
+        "forcedScoped": 17,
+        "scopeNamedReview": [
+          "medicuria_insurance_fence.m39_cell_fence_receipts",
+          "medicuria_insurance_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "integration_synthetic_test",
+      "catalogue": {
+        "tables": 19,
+        "scopedByColumnName": 18,
+        "enabledScoped": 18,
+        "forcedScoped": 16,
+        "scopeNamedReview": [
+          "medicuria_integration_fence.m39_cell_fence_receipts",
+          "medicuria_integration_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "nutrition_synthetic_test",
+      "catalogue": {
+        "tables": 19,
+        "scopedByColumnName": 18,
+        "enabledScoped": 18,
+        "forcedScoped": 16,
+        "scopeNamedReview": [
+          "medicuria_nutrition_fence.m39_cell_fence_receipts",
+          "medicuria_nutrition_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "offline_synthetic_test",
+      "catalogue": {
+        "tables": 16,
+        "scopedByColumnName": 15,
+        "enabledScoped": 15,
+        "forcedScoped": 13,
+        "scopeNamedReview": [
+          "medicuria_offline_fence.m39_cell_fence_receipts",
+          "medicuria_offline_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "operations_synthetic_test",
+      "catalogue": {
+        "tables": 191,
+        "scopedByColumnName": 189,
+        "enabledScoped": 189,
+        "forcedScoped": 187,
+        "scopeNamedReview": [
+          "medicuria_operations_fence.m39_cell_fence_receipts",
+          "medicuria_operations_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "pharmacy_synthetic_test",
+      "catalogue": {
+        "tables": 22,
+        "scopedByColumnName": 21,
+        "enabledScoped": 21,
+        "forcedScoped": 19,
+        "scopeNamedReview": [
+          "medicuria_pharmacy_fence.m39_cell_fence_receipts",
+          "medicuria_pharmacy_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "portal_synthetic_test",
+      "catalogue": {
+        "tables": 15,
+        "scopedByColumnName": 14,
+        "enabledScoped": 14,
+        "forcedScoped": 12,
+        "scopeNamedReview": [
+          "medicuria_portal_fence.m39_cell_fence_receipts",
+          "medicuria_portal_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "privacy_synthetic_test",
+      "catalogue": {
+        "tables": 15,
+        "scopedByColumnName": 14,
+        "enabledScoped": 14,
+        "forcedScoped": 12,
+        "scopeNamedReview": [
+          "medicuria_privacy_fence.m39_cell_fence_receipts",
+          "medicuria_privacy_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "programmes_synthetic_test",
+      "catalogue": {
+        "tables": 46,
+        "scopedByColumnName": 45,
+        "enabledScoped": 45,
+        "forcedScoped": 43,
+        "scopeNamedReview": [
+          "medicuria_programmes_fence.m39_cell_fence_receipts",
+          "medicuria_programmes_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "referrals_synthetic_test",
+      "catalogue": {
+        "tables": 16,
+        "scopedByColumnName": 15,
+        "enabledScoped": 15,
+        "forcedScoped": 13,
+        "scopeNamedReview": [
+          "medicuria_referral_fence.m39_cell_fence_receipts",
+          "medicuria_referral_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "reliability_synthetic_test",
+      "catalogue": {
+        "tables": 23,
+        "scopedByColumnName": 23,
+        "enabledScoped": 23,
+        "forcedScoped": 23,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_analytics_feed_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_analytics_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_audit_relay_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_audit_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_clinical_nutrition_delivery_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_clinical_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_content_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_fleet_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_hr_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_insurance_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_integration_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_nutrition_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_offline_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_operations_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_pharmacy_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_portal_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_privacy_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_programmes_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_referrals_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_reliability_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_scheduling_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "restore_specialty_synthetic_test",
+      "catalogue": {
+        "tables": 0,
+        "scopedByColumnName": 0,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": []
+      }
+    },
+    {
+      "database": "scheduling_synthetic_test",
+      "catalogue": {
+        "tables": 20,
+        "scopedByColumnName": 19,
+        "enabledScoped": 19,
+        "forcedScoped": 17,
+        "scopeNamedReview": [
+          "medicuria_schedule_fence.m39_cell_fence_receipts",
+          "medicuria_schedule_fence.m39_cell_route_fence"
+        ]
+      }
+    },
+    {
+      "database": "signin_synthetic_test",
+      "catalogue": {
+        "tables": 5,
+        "scopedByColumnName": 4,
+        "enabledScoped": 0,
+        "forcedScoped": 0,
+        "scopeNamedReview": [
+          "medicuria_signin.audit",
+          "medicuria_signin.credentials",
+          "medicuria_signin.settings",
+          "medicuria_signin.settings_history"
+        ]
+      }
+    },
+    {
+      "database": "specialty_synthetic_test",
+      "catalogue": {
+        "tables": 21,
+        "scopedByColumnName": 19,
+        "enabledScoped": 19,
+        "forcedScoped": 17,
+        "scopeNamedReview": [
+          "medicuria_specialty_fence.m39_cell_fence_receipts",
+          "medicuria_specialty_fence.m39_cell_route_fence"
+        ]
+      }
+    }
+  ],
+  "runtimeNamedRoles": [
+    {
+      "rolname": "medicuria_analytics_feed_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_analytics_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_audit_relay_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_audit_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_clinical_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_content_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_fleet_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_hr_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_insurance_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_integration_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_nutrition_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_offline_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_operations_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_pharmacy_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_portal_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_privacy_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_programmes_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_referral_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_reliability_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_schedule_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_signin_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    },
+    {
+      "rolname": "medicuria_specialty_runtime",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false
+    }
+  ],
+  "finishedUTC": "2026-12-09T11:53:39.883149+00:00"
+}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // SYNTHETIC-DATA ONLY navigation evidence for M26 (worker w2). Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml).
 // Each case reports exactly one of PASS, NOT_VERIFIED, BROKEN or BLOCKED. nutrition-core needs governed clinical values that CI never sets,
 // so record-level cases report BLOCKED with that reason instead of a pass. No clinical, security or production acceptance is implied.
@@ -26,7 +27,7 @@ function record(lang, screen, id, status, detail) { results.push({ lang, screen,
 async function step(page, lang, screen, id, fn) {
   try { await fn(); record(lang, screen, id, "PASS", ""); }
   catch (e) { record(lang, screen, id, e instanceof Blocked ? "BLOCKED" : e instanceof NotVerified ? "NOT_VERIFIED" : "BROKEN", String(e.message).slice(0, 300)); }
-  await page.screenshot({ path: path.join(OUT, `${lang}-${screen}-${id}.png`.replace(/[^A-Za-z0-9._-]/g, "_")), fullPage: true }).catch(() => {});
+  await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lang}-${screen}-${id}.png`).replace(/[^A-Za-z0-9._-]/g, "_")), fullPage: true }).catch(() => {});
 }
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });

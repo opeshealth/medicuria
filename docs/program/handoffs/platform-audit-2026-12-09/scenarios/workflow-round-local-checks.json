@@ -1,0 +1,3001 @@
+{
+  "sourceHead": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "started": "2026-12-09T15:46:20.612791+00:00",
+  "environment": "Pinned application code and repository tests in local Node. Mixture of in-process logic, fixture adapters and source-contract assertions.",
+  "rows": [
+    {
+      "module": "M01",
+      "file": "tests/m01_patient_search_web.test.mjs",
+      "digest": "2d6e60ac87a5e0ad534af196b8599b86564d6d02f8bf9c8171443c1d8f91ca7d",
+      "started": "2026-12-09T15:46:30.864711+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "M01-S01 query classification: name, reference, phone, too short",
+          "result": "passed"
+        },
+        {
+          "case": "birth date, age, sex and request body",
+          "result": "passed"
+        },
+        {
+          "case": "search screen: no developer wording, icons on every button, bilingual, no scope from browser",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:31.218503+00:00"
+    },
+    {
+      "module": "M02",
+      "file": "tests/facility_zone_screens.test.mjs",
+      "digest": "cd2eed66b9fee167744a51307642e989d128ad17965b24990ec6d60f307093e9",
+      "started": "2026-12-09T15:46:31.224045+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "staff screens use showTime with the facility zone, not the browser clock",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:31.517776+00:00"
+    },
+    {
+      "module": "M03",
+      "file": "tests/consultation_arrivals.test.mjs",
+      "digest": "68f1b0fcf8f425e4fd729bffff38dd822be0d8ed3f3feb345b550f613a9f9ed4",
+      "started": "2026-12-09T15:46:31.524794+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "staff route table reaches only the arrival paths",
+          "result": "passed"
+        },
+        {
+          "case": "public route table reaches only the self-registration paths",
+          "result": "passed"
+        },
+        {
+          "case": "public body carries only the self-registration fields",
+          "result": "passed"
+        },
+        {
+          "case": "public self-registration refuses another origin and sends no bearer or cookie",
+          "result": "passed"
+        },
+        {
+          "case": "rate limit from the cell is passed on as 429",
+          "result": "passed"
+        },
+        {
+          "case": "self answers: name required, phone digits, required questions, formats",
+          "result": "passed"
+        },
+        {
+          "case": "administrator question draft",
+          "result": "passed"
+        },
+        {
+          "case": "arrival stage words",
+          "result": "passed"
+        },
+        {
+          "case": "V484 tables force row-level security and R484 scopes every write to the bound actor",
+          "result": "passed"
+        },
+        {
+          "case": "check-in page offers self-registration to a visitor and keeps the staff path",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:31.982743+00:00"
+    },
+    {
+      "module": "M03",
+      "file": "tests/consultation_check_in.test.mjs",
+      "digest": "2b577ab7d5f581576435abb4fa4267ebb5208c4cb2388d85468c0cebe1940189",
+      "started": "2026-12-09T15:46:31.989960+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "only a point token can be remembered for the return after sign-in",
+          "result": "passed"
+        },
+        {
+          "case": "check-in page holds no patient data on the server and never claims a failed check-in succeeded",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:32.255208+00:00"
+    },
+    {
+      "module": "M04",
+      "file": "tests/m04_bed_projection_status.test.mjs",
+      "digest": "3fafb75dbecb2dfa01e2a6d71602de5bbeecac7af32b05e3540c8597fdf8d376",
+      "started": "2026-12-09T15:46:32.264472+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "a stopped or late bed status feed is named in both languages, with the backlog",
+          "result": "passed"
+        },
+        {
+          "case": "an absent, malformed or unmeasured state is unknown, never current",
+          "result": "passed"
+        },
+        {
+          "case": "board figures stop being presented as the present situation once they age",
+          "result": "passed"
+        },
+        {
+          "case": "the bed board shows both notices and drops earlier beds after a failed read",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:32.664483+00:00"
+    },
+    {
+      "module": "M04",
+      "file": "tests/m04_encounter_workspace_navigation.test.mjs",
+      "digest": "052208335a8b5ffa150ccbe7349ea278764c604baebd7e620af36a9a2a4e5f23",
+      "started": "2026-12-09T15:46:32.674476+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "encounter handoff validates and copies both identifiers once",
+          "result": "passed"
+        },
+        {
+          "case": "stale and malformed context is not restored",
+          "result": "passed"
+        },
+        {
+          "case": "modified clicks cannot update the current tab record context",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:33.066968+00:00"
+    },
+    {
+      "module": "M05",
+      "file": "tests/doctor_single_patient_workflow.test.mjs",
+      "digest": "6eef2d6b8db57789e02f1a67d5c9fba406b0eae2d3098bfa365bc9a0917c9651",
+      "started": "2026-12-09T15:46:33.082604+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "doctor home and consultation chart write no patient identifier into a link",
+          "result": "passed"
+        },
+        {
+          "case": "the doctor's row and step links carry the patient through the shared context",
+          "result": "passed"
+        },
+        {
+          "case": "vitals, referral, prescription and imaging request show the handed-over patient instead of a search",
+          "result": "passed"
+        },
+        {
+          "case": "wrong-patient checks stay: referral consent must belong to the patient, imaging and referral confirm by name",
+          "result": "passed"
+        },
+        {
+          "case": "the consultation opens with the triage reason, assessment, addenda and vitals; no questionnaire is invented",
+          "result": "passed"
+        },
+        {
+          "case": "My patients lists only the visits assigned to the clinician by the server, never a name guess",
+          "result": "passed"
+        },
+        {
+          "case": "Patients to attend: each need opens the patient on the screen that acts on it, urgent first",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:33.362182+00:00"
+    },
+    {
+      "module": "M05",
+      "file": "tests/m05_to_m06_handoff.test.mjs",
+      "digest": "645fd40ee5f89b5380fc8acb6adb74639581b06665a8d61d5e159f2bb0ca12d7",
+      "started": "2026-12-09T15:46:33.375011+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "existing observation capture destination carries UUIDs once and excludes all draft or note fields",
+          "result": "passed"
+        },
+        {
+          "case": "source mutation cannot change the selected context",
+          "result": "passed"
+        },
+        {
+          "case": "expired and future-dated handoffs fail closed",
+          "result": "passed"
+        },
+        {
+          "case": "invalid identifiers or time clear a preceding handoff",
+          "result": "passed"
+        },
+        {
+          "case": "persona/session changes cannot restore the former user's selected record",
+          "result": "passed"
+        },
+        {
+          "case": "missing or cleared session continuity cannot seed a destination",
+          "result": "passed"
+        },
+        {
+          "case": "explicit invalidation removes the one-use memory entry",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:33.794406+00:00"
+    },
+    {
+      "module": "M06",
+      "file": "tests/m06_vitals_trend.test.mjs",
+      "digest": "b92a75b305da9c3b5f8ee1f55be0cd304d37c1102a00c5c157ffcad16d4a7766",
+      "started": "2026-12-09T15:46:33.802104+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "only verified plain numbers of one unit are plotted, in measurement order",
+          "result": "passed"
+        },
+        {
+          "case": "mixed units are never plotted and never converted",
+          "result": "passed"
+        },
+        {
+          "case": "nothing verified and numeric means no chart",
+          "result": "passed"
+        },
+        {
+          "case": "an unparseable time is excluded rather than guessed",
+          "result": "passed"
+        },
+        {
+          "case": "layout stays inside the plot area; flat and single-point series are centred",
+          "result": "passed"
+        },
+        {
+          "case": "the chart component draws no reference range, threshold or interpretation",
+          "result": "passed"
+        },
+        {
+          "case": "the M06 migration seeds no threshold, code list or default policy",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:34.186524+00:00"
+    },
+    {
+      "module": "M07",
+      "file": "tests/m07_allergies_web.test.mjs",
+      "digest": "6ce8de112c65a4ed546f5b23fde8213e81b2cd2ca90c0aa64faf586f00e7d7f2",
+      "started": "2026-12-09T15:46:34.193119+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "dark by default: every verb and method answers 503 module_not_authorized before anything else",
+          "result": "passed"
+        },
+        {
+          "case": "enabled but with no trusted cell: 503 cell_not_integrated, and no session: 401",
+          "result": "passed"
+        },
+        {
+          "case": "the BFF allow-list equals the OpenAPI contract route for route",
+          "result": "passed"
+        },
+        {
+          "case": "vocabulary of the BFF equals the contract and the closed bodies refuse scope and unknown fields",
+          "result": "passed"
+        },
+        {
+          "case": "origin, content type, size, query and If-Match are enforced before any upstream call",
+          "result": "passed"
+        },
+        {
+          "case": "a capability the session lacks is a 404 and never reaches the cell; the bearer never reaches the browser",
+          "result": "passed"
+        },
+        {
+          "case": "upstream mapping: PATCH with If-Match for corrections, stable refusal codes pass through, detail never does",
+          "result": "passed"
+        },
+        {
+          "case": "EN and FR cover exactly the same keys, every refusal code has text, and states are worded distinctly",
+          "result": "passed"
+        },
+        {
+          "case": "the five screens are real, labelled, live-region, bilingual and routed on the canonical route",
+          "result": "passed"
+        },
+        {
+          "case": "the proxy route is gated first, bounded and does not touch ops credentials",
+          "result": "passed"
+        },
+        {
+          "case": "M07 substance comes from a terminology picker, an uncoded entry is flagged for review, and each intent keeps one command id (W3-04, W3-08)",
+          "result": "passed"
+        },
+        {
+          "case": "the checker worklist (R-W3-02) is the only subject-less verb, needs the check capability, and the screen fences late reads and shows a stale-version banner (SY-08, SY-09)",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:34.831108+00:00"
+    },
+    {
+      "module": "M08",
+      "file": "tests/m08_medication_web.test.mjs",
+      "digest": "0d3a40083635f81b40fc5fb3548cd3326116f16332c8b7ec01b0951bfe7a88b8",
+      "started": "2026-12-09T15:46:34.846745+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "every verb refuses until both the flag and the reference are set",
+          "result": "passed"
+        },
+        {
+          "case": "the proxy route refuses first, and release routes are not exposed",
+          "result": "passed"
+        },
+        {
+          "case": "every verb maps to a contract path with the same method and capability",
+          "result": "passed"
+        },
+        {
+          "case": "closed bodies accept the valid shape and refuse extras and bad values",
+          "result": "passed"
+        },
+        {
+          "case": "post checks run in order, and no upstream call happens on refusal",
+          "result": "passed"
+        },
+        {
+          "case": "no trusted cell means cell_not_integrated",
+          "result": "passed"
+        },
+        {
+          "case": "the upstream passes a refusal code only, and strips the browser's scope",
+          "result": "passed"
+        },
+        {
+          "case": "EN and FR cover the same keys, and every value is filled",
+          "result": "passed"
+        },
+        {
+          "case": "the prescriber sees the dispensing status, the confirmed handover time and the quantity handed over",
+          "result": "passed"
+        },
+        {
+          "case": "screens are wired to the canonical route and carry the safety UI rules",
+          "result": "passed"
+        },
+        {
+          "case": "the content review takes only a command id and needs the lifecycle permission",
+          "result": "passed"
+        },
+        {
+          "case": "M08-S04 settings: governed rule package and ticket policy go through closed BFF verbs; approval is a second person in the service",
+          "result": "passed"
+        },
+        {
+          "case": "the prescription editor picks unit, route and frequency from the published terminology lists instead of typing system and code",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:35.435158+00:00"
+    },
+    {
+      "module": "M09",
+      "file": "tests/m09_medication_web.test.mjs",
+      "digest": "f8f5f8381b470085696e78c71e17226987157e664d3e8bcdfc5f353d5ab20146",
+      "started": "2026-12-09T15:46:35.441145+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "T17 dark by default: every verb answers 503 module_not_authorized before anything else, and enabling needs both settings",
+          "result": "passed"
+        },
+        {
+          "case": "T17 OpenAPI parity: BFF allow-list, Java handler routes and vocabularies equal the contract",
+          "result": "passed"
+        },
+        {
+          "case": "closed bodies refuse scope, identity, witness names and malformed doses",
+          "result": "passed"
+        },
+        {
+          "case": "origin, content type, dose binding and If-Match are enforced before any upstream call",
+          "result": "passed"
+        },
+        {
+          "case": "T16 EN/FR parity, refusal codes translated, and the five screens are labelled, live and default-free",
+          "result": "passed"
+        },
+        {
+          "case": "a manual check carries a closed reason, never together with a scan",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:36.029344+00:00"
+    },
+    {
+      "module": "M10",
+      "file": "tests/m10_task_direction.test.mjs",
+      "digest": "f19cd6b52ef103449b8cb562aa4b01ebf40dbca587d24cee1ea75ba3a98506ea",
+      "started": "2026-12-09T15:46:36.035907+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "a patient task goes to the stay, a ward task to the ward, and both are assigned in the same command",
+          "result": "passed"
+        },
+        {
+          "case": "missing or out-of-range inputs are named, nothing is defaulted",
+          "result": "passed"
+        },
+        {
+          "case": "one command id per intent: reused on retry, new when inputs change, dropped after the server confirms",
+          "result": "passed"
+        },
+        {
+          "case": "the assigner sees the server's status, including acceptance and not-done",
+          "result": "passed"
+        },
+        {
+          "case": "the nurse accepts once and records done or not done only on her open task",
+          "result": "passed"
+        },
+        {
+          "case": "handover carry-over preselects only my open tasks of this stay and the doses due",
+          "result": "passed"
+        },
+        {
+          "case": "every visible string exists in English and French, and no spec code is shown",
+          "result": "passed"
+        },
+        {
+          "case": "the screens use the in-front dialog, real saves, Lucide icons and 44/48px controls",
+          "result": "passed"
+        },
+        {
+          "case": "the server contract carries the new routes and fields, and the database keeps FORCE RLS, audit and outbox",
+          "result": "passed"
+        },
+        {
+          "case": "head of department and administrator hold a real assign permission; the administrator only for ward tasks",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:36.420422+00:00"
+    },
+    {
+      "module": "M11",
+      "file": "tests/consultation_lab_test_names.test.mjs",
+      "digest": "f8e2d0e76eb7480a9cf9dd73d87a07ce9f3297161fc5dc1ad44e5ddddf4421e9",
+      "started": "2026-12-09T15:46:36.424973+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "names come from the active laboratory test list only",
+          "result": "passed"
+        },
+        {
+          "case": "order rows give codes, and a name only when the row carries one",
+          "result": "passed"
+        },
+        {
+          "case": "a test is shown by its row name, then the list name, then its own code",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:36.681217+00:00"
+    },
+    {
+      "module": "M12",
+      "file": "tests/m12_imaging_web.test.mjs",
+      "digest": "46a3adf1bab62d32feadfe84cf7ea5b3486c7d83c39ae59fa632d7ba5ab186ab",
+      "started": "2026-12-09T15:46:36.711496+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "M12 BFF is dark: it needs BOTH the explicit flag and a well-formed authorization reference",
+          "result": "passed"
+        },
+        {
+          "case": "the M12 BFF allows exactly the documented routes and nothing else",
+          "result": "passed"
+        },
+        {
+          "case": "the browser only receives a viewer address on the configured https origin, and always keeps the study metadata",
+          "result": "passed"
+        },
+        {
+          "case": "a viewer launch keeps its command id until a definite answer and an already used launch is explained in both languages",
+          "result": "passed"
+        },
+        {
+          "case": "a verified or amended result needs the requester's receipt after the report was opened",
+          "result": "passed"
+        },
+        {
+          "case": "the idempotency key must be the command id of the body",
+          "result": "passed"
+        },
+        {
+          "case": "the M12 proxy checks the gate FIRST, then is authenticated, CSRF protected, origin pinned and bounded",
+          "result": "passed"
+        },
+        {
+          "case": "M12 screens S01-S07 mount on their canonical routes only, bilingual and accessible",
+          "result": "passed"
+        },
+        {
+          "case": "EN and FR dictionaries of the M12 workbench have identical keys",
+          "result": "passed"
+        },
+        {
+          "case": "the scanner worklist stays on S03 and S04, the PACS settings open from the menu at ?view=settings on S05, with the documented routes, in both languages",
+          "result": "passed"
+        },
+        {
+          "case": "Imaging words come from the shared helpers, the worklist filters by modality, and a new request tells billing",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:37.052016+00:00"
+    },
+    {
+      "module": "M13",
+      "file": "tests/m13_pharmacy_workspace.test.mjs",
+      "digest": "e7171ad84db2695676811f84e25a635d30a8703174305469838e6f7e757bf9e6",
+      "started": "2026-12-09T15:46:37.058723+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "all existing pharmacy screens render readable task surfaces without a second rail or technical heading",
+          "result": "passed"
+        },
+        {
+          "case": "connected workflow destinations are exactly existing canonical pharmacy screens",
+          "result": "passed"
+        },
+        {
+          "case": "dispensing reference handoffs validate, expire and are consumed once without browser storage",
+          "result": "passed"
+        },
+        {
+          "case": "record reads and refusal rendering have explicit scope and pending protections",
+          "result": "passed"
+        },
+        {
+          "case": "release uncertainty and backend authorisation remain the action authority",
+          "result": "passed"
+        },
+        {
+          "case": "pharmacy typography and responsive controls use v2.2 clinical typography",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:39.790368+00:00"
+    },
+    {
+      "module": "M14",
+      "file": "tests/m14_ui_logic.test.mjs",
+      "digest": "3e7c9984b94e6b2ffb533345f6ba78f8cad6d838b55f8fa391b6e049d938a7bf",
+      "started": "2026-12-09T15:46:39.797682+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "EN and FR string tables have identical keys and no empty values",
+          "result": "passed"
+        },
+        {
+          "case": "every screen declares required configuration and fails closed when status is unknown or zero",
+          "result": "passed"
+        },
+        {
+          "case": "error text is localised for gate codes and never echoes unknown internals unbounded",
+          "result": "passed"
+        },
+        {
+          "case": "errorKind maps 401/403 and capability codes",
+          "result": "passed"
+        },
+        {
+          "case": "checklist items come only from ACTIVE configuration and pending excludes answered ones",
+          "result": "passed"
+        },
+        {
+          "case": "booking input validation",
+          "result": "passed"
+        },
+        {
+          "case": "toInstant and fill",
+          "result": "passed"
+        },
+        {
+          "case": "M14 French text is written with its accents (no unaccented forms of common words)",
+          "result": "passed"
+        },
+        {
+          "case": "AC-01: the operative summary print link is the readable address and appears only once the outcome is recorded",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:40.288776+00:00"
+    },
+    {
+      "module": "M15",
+      "file": "tests/m15_blood_web.test.mjs",
+      "digest": "e6b7e2b74c5684aa1c5677de78ecfcc4e0a9a3d3ab2ac807229be09ec6b79959",
+      "started": "2026-12-09T15:46:40.294379+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "M15 canonical screens are all mounted on the blood bank workbench",
+          "result": "passed"
+        },
+        {
+          "case": "M15 browser BFF is authenticated, CSRF protected and exposes no evidence route nor a direct authority write",
+          "result": "passed"
+        },
+        {
+          "case": "M15 client posts only to the same-origin BFF and never fabricates data",
+          "result": "passed"
+        },
+        {
+          "case": "M15 French text is written with its accents (no unaccented forms of common words)",
+          "result": "passed"
+        },
+        {
+          "case": "M15 settings: authority rows are proposed and decided through three explicit routes; the service needs a second person",
+          "result": "passed"
+        },
+        {
+          "case": "M15 laboratory grouping and crossmatch reach the service only as a recorded result and a second person's decision (W5-03)",
+          "result": "passed"
+        },
+        {
+          "case": "M15 commands keep one command id per intent; a retry with the same values is the same command (W1-09)",
+          "result": "passed"
+        },
+        {
+          "case": "M15 bedside identity is scanned or picked, never typed, and the record number alone never decides (W5-06, W1-06)",
+          "result": "passed"
+        },
+        {
+          "case": "M15 transfusion reaction is a structured report with a physician worklist (W5-05)",
+          "result": "passed"
+        },
+        {
+          "case": "M15 printables print only the sheet, escape every value and say when a value is missing (W5-08)",
+          "result": "passed"
+        },
+        {
+          "case": "bound blood printables refuse without a verified crossmatch, an issue or a reported reaction",
+          "result": "passed"
+        },
+        {
+          "case": "bedside and monitoring screens show the request reference, who recorded each step, and the volume transfused at completion (AC-11)",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:40.863066+00:00"
+    },
+    {
+      "module": "M16",
+      "file": "tests/m16_referrals_web.test.mjs",
+      "digest": "23b316c72d0d7676f80c73de6cd1589bcc90b113a2cd84977936dade1f2868d7",
+      "started": "2026-12-09T15:46:40.874715+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "M16 all canonical screens route to distinct bilingual workstations",
+          "result": "passed"
+        },
+        {
+          "case": "M16 browser BFF is authenticated, CSRF protected, and origin pinned",
+          "result": "passed"
+        },
+        {
+          "case": "M16 client consumes live APIs and cannot synthesize operational records",
+          "result": "passed"
+        },
+        {
+          "case": "M16 BFF allow-lists detail, page, links, escalations, ack and withdraw routes only",
+          "result": "passed"
+        },
+        {
+          "case": "M16 BFF validates status, limit and cursor query with no pass-through",
+          "result": "passed"
+        },
+        {
+          "case": "M16 workbench wires detail, paging, status tabs, links, escalations and withdraw bilingually",
+          "result": "passed"
+        },
+        {
+          "case": "M16 reject carries a mandatory reason and the workbench captures the UI/UX master fields",
+          "result": "passed"
+        },
+        {
+          "case": "M16: the loading and filter labels are localized, one language at a time",
+          "result": "passed"
+        },
+        {
+          "case": "uncertain referral survives reload and shares a key across concurrent workstations in one browser profile",
+          "result": "passed"
+        },
+        {
+          "case": "reconciliation routing and malformed or unavailable intent storage fail closed",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:41.404130+00:00"
+    },
+    {
+      "module": "M17",
+      "file": "tests/m17_typed_form.test.mjs",
+      "digest": "a7db44a51e0cb47cbba175a3060b5bb89418e04651a69d9171890ba24e8ba301",
+      "started": "2026-12-09T15:46:41.415304+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "typed decimal encoding never rounds values through binary floating point",
+          "result": "passed"
+        },
+        {
+          "case": "typed choices enforce exact owner, revision, system and version shapes",
+          "result": "passed"
+        },
+        {
+          "case": "typed value states preserve stable IDs, unknown reasons, and exact JSON structure",
+          "result": "passed"
+        },
+        {
+          "case": "unbound groups and fields the server did not allow are never encoded",
+          "result": "passed"
+        },
+        {
+          "case": "typed read masking keeps only allowed, bound, known fields",
+          "result": "passed"
+        },
+        {
+          "case": "owner feed becomes choices only when whole, same-patient and confirmed; a failed source is not an empty list",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:41.852847+00:00"
+    },
+    {
+      "module": "M18",
+      "file": "tests/m18_portal_time_zone.test.mjs",
+      "digest": "95c74a2cf392e7147a6f27eeef85031ddd9ada2a683c609387e34eef06097c16",
+      "started": "2026-12-09T15:46:41.864562+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "M18 shows times in the facility zone from settings, never the browser's or a fixed zone",
+          "result": "passed"
+        },
+        {
+          "case": "the portal screens and BFF use the facility zone route, not toLocaleString or a hard-coded zone",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:42.256205+00:00"
+    },
+    {
+      "module": "M19",
+      "file": "tests/m19_stored_print.test.mjs",
+      "digest": "7ed703898abc68d6a6ef0ea30f218708cf6689446e979fbc02601c6105f3c183",
+      "started": "2026-12-09T15:46:42.266533+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "a recorded M19 receipt is served as stored, uncached, and cannot run a script",
+          "result": "passed"
+        },
+        {
+          "case": "no session, another site, a malformed id or an answer for another document is refused without HTML",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:42.625149+00:00"
+    },
+    {
+      "module": "M20",
+      "file": "tests/m20_insurance_web.test.mjs",
+      "digest": "549ef5eba328a632efc0a16549cfdd407fd9de47752a8c4c56b1f817cd2e7cb4",
+      "started": "2026-12-09T15:46:42.637135+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "M20 workbench covers the six workflow screens bilingually with states and confirmations; M20-S07 is the payer set-up page",
+          "result": "passed"
+        },
+        {
+          "case": "M20 BFF is authenticated, CSRF protected, origin pinned and reaches payer configuration only through the M20-S01 settings routes",
+          "result": "passed"
+        },
+        {
+          "case": "M20 client parsers refuse malformed services and evidence instead of guessing",
+          "result": "passed"
+        },
+        {
+          "case": "payer set-up lives on M20-S07 (Insurance payers and plans), linked from M20-S01; rule bodies match the service bounds",
+          "result": "passed"
+        },
+        {
+          "case": "insurance evidence: the clerk chooses the file and its SHA-256 is computed on the server, never typed or made up",
+          "result": "passed"
+        },
+        {
+          "case": "insurance writes keep one idempotency key per intent: reused on retry, new after success or changed inputs",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:43.061334+00:00"
+    },
+    {
+      "module": "M21",
+      "file": "tests/m21_governance_screens_web.test.mjs",
+      "digest": "7e9683a4f4c96499a5fe24f701d33763d83ab4ec2ede94e1ea7ba283f578575e",
+      "started": "2026-12-09T15:46:43.071212+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "every M21 governance endpoint is reachable and mounted on its screen",
+          "result": "passed"
+        },
+        {
+          "case": "the proxy slot allows activation and code sets but never dispatch",
+          "result": "passed"
+        },
+        {
+          "case": "no supplier ranking, score or recommendation is displayed",
+          "result": "passed"
+        },
+        {
+          "case": "no vocabulary ships in the screens",
+          "result": "passed"
+        },
+        {
+          "case": "every governance string exists in EN and FR",
+          "result": "passed"
+        },
+        {
+          "case": "a recorded order or receipt is not called a specimen and is always marked as not an original",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:43.348251+00:00"
+    },
+    {
+      "module": "M22",
+      "file": "tests/m22_stock_class_parity.test.mjs",
+      "digest": "d4c8dab5fccf063add41dec55ddcc2a8faee5f8c8a80805c7d466e98c672fa3b",
+      "started": "2026-12-09T15:46:43.386523+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "UI stock-class list equals the backend closed list (no drift)",
+          "result": "passed"
+        },
+        {
+          "case": "UI refusal codes equal the backend codes and have EN and FR text",
+          "result": "passed"
+        },
+        {
+          "case": "stockClass is an allowed backend field and shown on every screen that creates stock items",
+          "result": "passed"
+        },
+        {
+          "case": "selector is a labelled required select fed from the shared list, never a hardcoded copy",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:43.648458+00:00"
+    },
+    {
+      "module": "M23",
+      "file": "tests/m23_no_duplicate_transitions.test.mjs",
+      "digest": "abbb30b6043863efc742697a8bc8375412bfd376da456fce3305c820580ab1bc",
+      "started": "2026-12-09T15:46:43.659628+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "hidden set equals exactly the Decision actions the panel renders per screen and record type",
+          "result": "passed"
+        },
+        {
+          "case": "record types the panel shows as wrong-type, and screens without a panel, keep the generic list (nothing hidden)",
+          "result": "passed"
+        },
+        {
+          "case": "each M23 screen action stays reachable exactly once (panel xor generic) and the panel hides only its own",
+          "result": "passed"
+        },
+        {
+          "case": "workbench filters only for M23 and uses the filtered list for the buttons",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:43.917321+00:00"
+    },
+    {
+      "module": "M24",
+      "file": "tests/m24_hr_frontend.test.mjs",
+      "digest": "c1cb33d29dc3dc7e7de92082bc352784d9ecaa22be8cc1a335fd298f2561164d",
+      "started": "2026-12-09T15:46:43.926476+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "gate scanner accepts typed local QR codes and restricts badge lifecycle routes",
+          "result": "passed"
+        },
+        {
+          "case": "a certificate-bearing scan rejects the workforce cookie host even on another port",
+          "result": "passed"
+        },
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists",
+          "result": "passed"
+        },
+        {
+          "case": "server error codes users can hit have specific, translated messages",
+          "result": "passed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes",
+          "result": "passed"
+        },
+        {
+          "case": "money is handled as exact decimal strings, never as numbers",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the six canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (flat, tokens only, no clipping, shell-owned page padding)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        },
+        {
+          "case": "S06 shows authorizations and plain variance in EN and FR, with no tolerance or threshold wording and a dynamic key that always resolves",
+          "result": "passed"
+        },
+        {
+          "case": "S01 Open staff profile targets the canonical S02 route and keeps the staff id (the legacy redirect drops the query string)",
+          "result": "passed"
+        },
+        {
+          "case": "payment-account change routes are allow-listed (list and independent decision) and the vault token is only ever sent, never listed",
+          "result": "passed"
+        },
+        {
+          "case": "HR screens take their title from the menu and repeat no navigation of their own",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:44.629509+00:00"
+    },
+    {
+      "module": "M25",
+      "file": "tests/m25_dispatch_board_frontend.test.mjs",
+      "digest": "767125352c675f33b3b4c409d9cda40eaa7f196c310f147fd89d1dd2b852dc6d",
+      "started": "2026-12-09T15:46:44.641215+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "proxy M25 slot allow-list: board/timeline reads, event/exception reads, and only the documented writes (no costs, utilization or provider callback)",
+          "result": "passed"
+        },
+        {
+          "case": "the panel is read-only, sends no client-side scope and states loading, denied and unavailable",
+          "result": "passed"
+        },
+        {
+          "case": "the panel is mounted on the existing M25 screens only and the proof fields are on the existing forms",
+          "result": "passed"
+        },
+        {
+          "case": "the write forms live in a separate component, mounted from the board panel on S02/S03/S04/S05 only, and send no scope",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:45.074554+00:00"
+    },
+    {
+      "module": "M26",
+      "file": "tests/m26_print_binding.test.mjs",
+      "digest": "8d788179887389e876c444c9695c1ae019cda2dd53f5157e4e0a4e0960baef8e",
+      "started": "2026-12-09T15:46:45.085204+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "every bound template exists in catalog-reh.json as an M26 template and every field label matches",
+          "result": "passed"
+        },
+        {
+          "case": "binding never approves a template: statuses stay blank/unapproved and the gate still denies issuance",
+          "result": "passed"
+        },
+        {
+          "case": "binding endpoints exist in the M26 OpenAPI contract and are GET-only data models",
+          "result": "passed"
+        },
+        {
+          "case": "the nutrition BFF proxy exposes exactly the two GET print models and the permission-checked expiry sweep",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:45.442388+00:00"
+    },
+    {
+      "module": "M27",
+      "file": "tests/m27_issue338_contract.test.mjs",
+      "digest": "dd0fb3387fe8a9869c669185849bc00a1ca02158ce3559d65ba902ba4c4acd38",
+      "started": "2026-12-09T15:46:45.452142+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "proxy slot M27 exposes only the two read-only Issue 338 routes and no issue or signing route",
+          "result": "passed"
+        },
+        {
+          "case": "P17 remains SAMPLE_ONLY in the template catalogue, which is what the record model mirrors",
+          "result": "passed"
+        },
+        {
+          "case": "Workbench shows the S01 register fields, the S04 dual-check list and the S05 SAMPLE_ONLY record, EN and FR",
+          "result": "passed"
+        },
+        {
+          "case": "every M01 identity gate refusal has an English and a French message and the screen uses the language when reporting",
+          "result": "passed"
+        },
+        {
+          "case": "styles for the sample record keep the no-glow, focus and print rules",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:45.724860+00:00"
+    },
+    {
+      "module": "M28",
+      "file": "tests/m28_statistician_sheet.test.mjs",
+      "digest": "290603f497e0f5bc0b03c430497641a6bcaabd512d45a2d7a8985b8303e4b426",
+      "started": "2026-12-09T15:46:45.733070+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "a cell that a spreadsheet would run as a formula is neutralised, a number is not",
+          "result": "passed"
+        },
+        {
+          "case": "the CSV carries title, period, notes, header and rows, quoted where needed",
+          "result": "passed"
+        },
+        {
+          "case": "a hidden figure is exported as an empty cell with its state, never as zero",
+          "result": "passed"
+        },
+        {
+          "case": "file names are plain ASCII with the day",
+          "result": "passed"
+        },
+        {
+          "case": "dashboard and reports offer preview, print and export through the shared preview",
+          "result": "passed"
+        },
+        {
+          "case": "the statistician has a demo sign-in card that opens the analytics home",
+          "result": "passed"
+        },
+        {
+          "case": "a direct print or export is described to the audit trail by fixed words and a row count only",
+          "result": "passed"
+        },
+        {
+          "case": "the browser may reach the audit route, and every sheet is recorded before it is printed or saved",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:46.043695+00:00"
+    },
+    {
+      "module": "M29",
+      "file": "tests/m29_facility_settings.test.mjs",
+      "digest": "9a7cd4151a6b573eb93186951bd6d8cbd7ce84e9fdfa4d125cf7be8c3f1c2363",
+      "started": "2026-12-09T15:46:46.058775+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "EN and FR text have the same keys",
+          "result": "passed"
+        },
+        {
+          "case": "secrets show only set or not set",
+          "result": "passed"
+        },
+        {
+          "case": "rows, who and when are read from any owner answer",
+          "result": "passed"
+        },
+        {
+          "case": "a proposal respects required fields, limits and lists",
+          "result": "passed"
+        },
+        {
+          "case": "the profile falls back without inventing a hospital name or currency",
+          "result": "passed"
+        },
+        {
+          "case": "the operations proxy opens only the three profile routes and the read-only display route",
+          "result": "passed"
+        },
+        {
+          "case": "no clinical setting can be activated here and every form path is allowed by its proxy",
+          "result": "passed"
+        },
+        {
+          "case": "the settings area is on M29-S01, as an index of sections that each save on their own",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:46.395492+00:00"
+    },
+    {
+      "module": "M30",
+      "file": "tests/m30_content_frontend.test.mjs",
+      "digest": "c00be8c6bda781ef72ad800a048c21cfb33ac722eae8bac5ee71a139147382e1",
+      "started": "2026-12-09T15:46:46.398017+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists",
+          "result": "passed"
+        },
+        {
+          "case": "server error, enum and validation codes are translated",
+          "result": "passed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes",
+          "result": "passed"
+        },
+        {
+          "case": "client: CSV parsing, canonical checksum equals the server algorithm, JSON guard, failure classification",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the five canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        },
+        {
+          "case": "retire and expiry-sweep are allow-listed only as POST and have EN/FR text and confirmation",
+          "result": "passed"
+        },
+        {
+          "case": "governance of gated modules: documented routes only, no pre-filled approval, every refusal translated",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:46.952531+00:00"
+    },
+    {
+      "module": "M31",
+      "file": "tests/m31_stored_document_view.test.mjs",
+      "digest": "c1a811492f6ab7b8255cf97e5ea9a5ef5c4da9ef4345f83faaa96f78c65d0b6c",
+      "started": "2026-12-09T15:46:46.990249+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "a stored document is served unchanged, never cached, never sniffed, and cannot run a script",
+          "result": "passed"
+        },
+        {
+          "case": "a recorded print may open the print window but still runs no script",
+          "result": "passed"
+        },
+        {
+          "case": "no session, another site, a malformed reference or an answer for something else is refused without HTML",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:47.288365+00:00"
+    },
+    {
+      "module": "M32",
+      "file": "tests/m32_privacy_frontend.test.mjs",
+      "digest": "82c51040d4080f75591486272d7ee6d6bac6553996f12af924a7d9bbf32ab1cb",
+      "started": "2026-12-09T15:46:47.288365+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "all five M32 canonical screens have Next app routes and real interactive control wiring",
+          "result": "passed"
+        },
+        {
+          "case": "privacy API browser proxy does not expose institutional evidence provisioning",
+          "result": "passed"
+        },
+        {
+          "case": "privacy workstations avoid fake population and use live authorized reads",
+          "result": "passed"
+        },
+        {
+          "case": "static route names and semantics match canonical M32 register",
+          "result": "passed"
+        },
+        {
+          "case": "M32 access recovery uses the localized unified login page for the operations identity boundary",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:47.489178+00:00"
+    },
+    {
+      "module": "M33",
+      "file": "tests/m33_statistics_role_profiles.test.mjs",
+      "digest": "294ca3bdb7233ccead8c1f9393d8256067304e0ec5d780524f68596a378b2406",
+      "started": "2026-12-09T15:46:47.512892+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "v2 keeps every v1 profile exactly and adds the three statistics duties",
+          "result": "passed"
+        },
+        {
+          "case": "prepare, approve and submit sit on three different profiles",
+          "result": "passed"
+        },
+        {
+          "case": "each statistics profile holds only what its pilot persona holds for that duty",
+          "result": "passed"
+        },
+        {
+          "case": "the work areas are in the widened database list and the web editor accepts the profiles as they are",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:47.773713+00:00"
+    },
+    {
+      "module": "M34",
+      "file": "tests/m34_audit_frontend.test.mjs",
+      "digest": "73c59819386943ea6f0edfc8ed95c84f98b5fa92c6cddfad31323a2a84299b2f",
+      "started": "2026-12-09T15:46:47.780221+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "All five canonical M34 screen IDs dispatch real Next workstations",
+          "result": "passed"
+        },
+        {
+          "case": "Browser proxy never exposes ingestion, proof issuer or disposal",
+          "result": "passed"
+        },
+        {
+          "case": "Workstations access real authorized events, manifest and retention evidence",
+          "result": "passed"
+        },
+        {
+          "case": "M34 sends the localized sign-in action to the operations login screen",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:48.026343+00:00"
+    },
+    {
+      "module": "M35",
+      "file": "tests/m35_integrations_web.test.mjs",
+      "digest": "9bca57d3a3f646ade6368e4ce5feea1daed6c6cf8e9aa641ed1866634c745849",
+      "started": "2026-12-09T15:46:48.062432+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "M35 all canonical screens route to distinct bilingual workstations",
+          "result": "passed"
+        },
+        {
+          "case": "M35 browser BFF is authenticated, CSRF protected, and origin pinned",
+          "result": "passed"
+        },
+        {
+          "case": "M35 registry/dead-letter panel uses only the M35 proxy policy and confirms dangerous actions",
+          "result": "passed"
+        },
+        {
+          "case": "M35 client consumes live APIs and cannot synthesize operational records",
+          "result": "passed"
+        },
+        {
+          "case": "M35: the loading label is localized, one language at a time",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:48.300448+00:00"
+    },
+    {
+      "module": "M36",
+      "file": "tests/m36_proxy_policy.test.mjs",
+      "digest": "0b40d8e33e538e65940fadefc32752b2a38351c7f8f3d2312b03c8b2f84f9302",
+      "started": "2026-12-09T15:46:48.317107+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "browser can read and act on fleet, mapping, association and review routes",
+          "result": "passed"
+        },
+        {
+          "case": "gateway-only writes and unknown routes are not reachable from a browser",
+          "result": "passed"
+        },
+        {
+          "case": "an operator can request a diagnostic and manage gateway keys, and read their history",
+          "result": "passed"
+        },
+        {
+          "case": "segments are bounded and character-restricted",
+          "result": "passed"
+        },
+        {
+          "case": "query parameters are allowlisted per route and validated",
+          "result": "passed"
+        },
+        {
+          "case": "every write must carry a UUID commandId",
+          "result": "passed"
+        },
+        {
+          "case": "M36-S05 offers the diagnostic action and tells every outcome apart in English and French",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:48.564569+00:00"
+    },
+    {
+      "module": "M37",
+      "file": "tests/m37_notifications_web.test.mjs",
+      "digest": "8cff400f91d28937513ccc6ea9fe2d0403dd4db163b4557096a434cf3a8908e4",
+      "started": "2026-12-09T15:46:48.600341+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "the operations proxy allows exactly the documented M37 connector routes",
+          "result": "passed"
+        },
+        {
+          "case": "methods are bound to the routes: PUT only for preferences, 204 handled, CSRF and origin on every write",
+          "result": "passed"
+        },
+        {
+          "case": "all four canonical M37 screens render the live bilingual workstation",
+          "result": "passed"
+        },
+        {
+          "case": "S01 and S02 show the signed-in person's own messages without naming a recipient, in EN and FR",
+          "result": "passed"
+        },
+        {
+          "case": "the UI keeps delivery states honest and sends no scope or clinical content",
+          "result": "passed"
+        },
+        {
+          "case": "UI states are exactly the database notification_jobs.state CHECK (no BOUNCED/CANCELLED)",
+          "result": "passed"
+        },
+        {
+          "case": "schedule UI: S02 queued only, future-and-30-day validation, confirmation, EN/FR, exact endpoint body",
+          "result": "passed"
+        },
+        {
+          "case": "M37: the loading label is localized, one language at a time",
+          "result": "passed"
+        },
+        {
+          "case": "M37-S03 shows only whether receipt keys are set; the proxy reads that status and nothing writes it",
+          "result": "passed"
+        },
+        {
+          "case": "M37-S03 role routes: proxy allows read/propose/activate only, and the form keeps the two-person rule server-side",
+          "result": "passed"
+        },
+        {
+          "case": "M37-S03 role route form validation mirrors the server rules",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:48.991195+00:00"
+    },
+    {
+      "module": "M38",
+      "file": "tests/m38_offline_frontend.test.mjs",
+      "digest": "3bd4366f6e4d38b9747050c7126596a1c0ac208e0f7173934b92902c37afe2d2",
+      "started": "2026-12-09T15:46:49.000285+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists",
+          "result": "passed"
+        },
+        {
+          "case": "server error and outcome codes users can hit have translated messages",
+          "result": "passed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes: the installed device may upload its own queue, head revisions and domain confirmation stay service-to-service",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the five canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "safety rules: no silent overwrite, independent decisions, evidence required, browser cannot upload commands",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:49.500944+00:00"
+    },
+    {
+      "module": "M39",
+      "file": "tests/m39_fleet_frontend.test.mjs",
+      "digest": "dc7557f00c1c5fad1641de2a7d0911f15715e633e3174f7b4c34064bef389f36",
+      "started": "2026-12-09T15:46:49.556872+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists, including the dynamic families",
+          "result": "passed"
+        },
+        {
+          "case": "server error codes users can hit have translated messages",
+          "result": "passed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes and never health reports or routing lookups",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the five canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "safety rules: evidence, current epoch, independent approval and honest limits are wired into the screens",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        },
+        {
+          "case": "cell configuration screen: proxy allow-list, route, confirmations, settings parsing and EN/FR",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:50.085176+00:00"
+    },
+    {
+      "module": "M40",
+      "file": "tests/m40_reliability_frontend.test.mjs",
+      "digest": "8335e023c65a322b830d93ba5751f0cfc64aa9170a58943b9da45c516c21ea66",
+      "started": "2026-12-09T15:46:50.095296+00:00",
+      "exit": 0,
+      "missingFiles": [],
+      "checks": [
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists, including the dynamic families",
+          "result": "passed"
+        },
+        {
+          "case": "server error codes users can hit have translated messages",
+          "result": "passed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes and never machine-to-machine ingestion",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the six canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "honesty rules: unknown health, unverified backups, fencing, independent reopening and no guarantees are wired into the screens",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        },
+        {
+          "case": "posture and policy screens: proxy allow-list entries, route, confirmations and EN/FR",
+          "result": "passed"
+        },
+        {
+          "case": "logical backup runs and the two-person restore are reachable only through their own routes, with EN/FR wording",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:46:50.616319+00:00"
+    }
+  ],
+  "previous": [
+    {
+      "module": "M02",
+      "file": "tests/facility_zone_screens.test.mjs",
+      "digest": "cd2eed66b9fee167744a51307642e989d128ad17965b24990ec6d60f307093e9",
+      "started": "2026-12-09T15:45:18.670789+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "staff screens use showTime with the facility zone, not the browser clock",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:18.917328+00:00"
+    },
+    {
+      "module": "M03",
+      "file": "tests/consultation_arrivals.test.mjs",
+      "digest": "68f1b0fcf8f425e4fd729bffff38dd822be0d8ed3f3feb345b550f613a9f9ed4",
+      "started": "2026-12-09T15:45:19.241869+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "staff route table reaches only the arrival paths",
+          "result": "passed"
+        },
+        {
+          "case": "public route table reaches only the self-registration paths",
+          "result": "passed"
+        },
+        {
+          "case": "public body carries only the self-registration fields",
+          "result": "passed"
+        },
+        {
+          "case": "public self-registration refuses another origin and sends no bearer or cookie",
+          "result": "passed"
+        },
+        {
+          "case": "rate limit from the cell is passed on as 429",
+          "result": "passed"
+        },
+        {
+          "case": "self answers: name required, phone digits, required questions, formats",
+          "result": "passed"
+        },
+        {
+          "case": "administrator question draft",
+          "result": "passed"
+        },
+        {
+          "case": "arrival stage words",
+          "result": "passed"
+        },
+        {
+          "case": "V484 tables force row-level security and R484 scopes every write to the bound actor",
+          "result": "failed"
+        },
+        {
+          "case": "check-in page offers self-registration to a visitor and keeps the staff path",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:19.620077+00:00"
+    },
+    {
+      "module": "M03",
+      "file": "tests/consultation_check_in.test.mjs",
+      "digest": "2b577ab7d5f581576435abb4fa4267ebb5208c4cb2388d85468c0cebe1940189",
+      "started": "2026-12-09T15:45:19.673563+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "only a point token can be remembered for the return after sign-in",
+          "result": "passed"
+        },
+        {
+          "case": "check-in page holds no patient data on the server and never claims a failed check-in succeeded",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:19.930500+00:00"
+    },
+    {
+      "module": "M04",
+      "file": "tests/m04_bed_projection_status.test.mjs",
+      "digest": "3fafb75dbecb2dfa01e2a6d71602de5bbeecac7af32b05e3540c8597fdf8d376",
+      "started": "2026-12-09T15:45:19.957710+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "a stopped or late bed status feed is named in both languages, with the backlog",
+          "result": "passed"
+        },
+        {
+          "case": "an absent, malformed or unmeasured state is unknown, never current",
+          "result": "passed"
+        },
+        {
+          "case": "board figures stop being presented as the present situation once they age",
+          "result": "passed"
+        },
+        {
+          "case": "the bed board shows both notices and drops earlier beds after a failed read",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:20.460962+00:00"
+    },
+    {
+      "module": "M04",
+      "file": "tests/m04_encounter_workspace_navigation.test.mjs",
+      "digest": "052208335a8b5ffa150ccbe7349ea278764c604baebd7e620af36a9a2a4e5f23",
+      "started": "2026-12-09T15:45:20.615970+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "encounter handoff validates and copies both identifiers once",
+          "result": "passed"
+        },
+        {
+          "case": "stale and malformed context is not restored",
+          "result": "passed"
+        },
+        {
+          "case": "modified clicks cannot update the current tab record context",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:20.928503+00:00"
+    },
+    {
+      "module": "M05",
+      "file": "tests/doctor_single_patient_workflow.test.mjs",
+      "digest": "6eef2d6b8db57789e02f1a67d5c9fba406b0eae2d3098bfa365bc9a0917c9651",
+      "started": "2026-12-09T15:45:20.980813+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "doctor home and consultation chart write no patient identifier into a link",
+          "result": "passed"
+        },
+        {
+          "case": "the doctor's row and step links carry the patient through the shared context",
+          "result": "passed"
+        },
+        {
+          "case": "vitals, referral, prescription and imaging request show the handed-over patient instead of a search",
+          "result": "passed"
+        },
+        {
+          "case": "wrong-patient checks stay: referral consent must belong to the patient, imaging and referral confirm by name",
+          "result": "passed"
+        },
+        {
+          "case": "the consultation opens with the triage reason, assessment, addenda and vitals; no questionnaire is invented",
+          "result": "passed"
+        },
+        {
+          "case": "My patients lists only the visits assigned to the clinician by the server, never a name guess",
+          "result": "passed"
+        },
+        {
+          "case": "Patients to attend: each need opens the patient on the screen that acts on it, urgent first",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:21.253827+00:00"
+    },
+    {
+      "module": "M05",
+      "file": "tests/m05_to_m06_handoff.test.mjs",
+      "digest": "645fd40ee5f89b5380fc8acb6adb74639581b06665a8d61d5e159f2bb0ca12d7",
+      "started": "2026-12-09T15:45:21.351580+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "existing observation capture destination carries UUIDs once and excludes all draft or note fields",
+          "result": "passed"
+        },
+        {
+          "case": "source mutation cannot change the selected context",
+          "result": "passed"
+        },
+        {
+          "case": "expired and future-dated handoffs fail closed",
+          "result": "passed"
+        },
+        {
+          "case": "invalid identifiers or time clear a preceding handoff",
+          "result": "passed"
+        },
+        {
+          "case": "persona/session changes cannot restore the former user's selected record",
+          "result": "passed"
+        },
+        {
+          "case": "missing or cleared session continuity cannot seed a destination",
+          "result": "passed"
+        },
+        {
+          "case": "explicit invalidation removes the one-use memory entry",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:21.643061+00:00"
+    },
+    {
+      "module": "M06",
+      "file": "tests/m06_vitals_trend.test.mjs",
+      "digest": "b92a75b305da9c3b5f8ee1f55be0cd304d37c1102a00c5c157ffcad16d4a7766",
+      "started": "2026-12-09T15:45:21.661528+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "only verified plain numbers of one unit are plotted, in measurement order",
+          "result": "passed"
+        },
+        {
+          "case": "mixed units are never plotted and never converted",
+          "result": "passed"
+        },
+        {
+          "case": "nothing verified and numeric means no chart",
+          "result": "passed"
+        },
+        {
+          "case": "an unparseable time is excluded rather than guessed",
+          "result": "passed"
+        },
+        {
+          "case": "layout stays inside the plot area; flat and single-point series are centred",
+          "result": "passed"
+        },
+        {
+          "case": "the chart component draws no reference range, threshold or interpretation",
+          "result": "passed"
+        },
+        {
+          "case": "the M06 migration seeds no threshold, code list or default policy",
+          "result": "failed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:21.946358+00:00"
+    },
+    {
+      "module": "M07",
+      "file": "tests/m07_allergies_web.test.mjs",
+      "digest": "6ce8de112c65a4ed546f5b23fde8213e81b2cd2ca90c0aa64faf586f00e7d7f2",
+      "started": "2026-12-09T15:45:21.977830+00:00",
+      "exit": 1,
+      "checks": [],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:22.315515+00:00"
+    },
+    {
+      "module": "M08",
+      "file": "tests/m08_medication_web.test.mjs",
+      "digest": "0d3a40083635f81b40fc5fb3548cd3326116f16332c8b7ec01b0951bfe7a88b8",
+      "started": "2026-12-09T15:45:22.343351+00:00",
+      "exit": 1,
+      "checks": [],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:22.689120+00:00"
+    },
+    {
+      "module": "M09",
+      "file": "tests/m09_medication_web.test.mjs",
+      "digest": "f8f5f8381b470085696e78c71e17226987157e664d3e8bcdfc5f353d5ab20146",
+      "started": "2026-12-09T15:45:22.763171+00:00",
+      "exit": 1,
+      "checks": [],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:23.147602+00:00"
+    },
+    {
+      "module": "M10",
+      "file": "tests/m10_task_direction.test.mjs",
+      "digest": "f19cd6b52ef103449b8cb562aa4b01ebf40dbca587d24cee1ea75ba3a98506ea",
+      "started": "2026-12-09T15:45:23.211029+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "a patient task goes to the stay, a ward task to the ward, and both are assigned in the same command",
+          "result": "passed"
+        },
+        {
+          "case": "missing or out-of-range inputs are named, nothing is defaulted",
+          "result": "passed"
+        },
+        {
+          "case": "one command id per intent: reused on retry, new when inputs change, dropped after the server confirms",
+          "result": "passed"
+        },
+        {
+          "case": "the assigner sees the server's status, including acceptance and not-done",
+          "result": "passed"
+        },
+        {
+          "case": "the nurse accepts once and records done or not done only on her open task",
+          "result": "passed"
+        },
+        {
+          "case": "handover carry-over preselects only my open tasks of this stay and the doses due",
+          "result": "passed"
+        },
+        {
+          "case": "every visible string exists in English and French, and no spec code is shown",
+          "result": "passed"
+        },
+        {
+          "case": "the screens use the in-front dialog, real saves, Lucide icons and 44/48px controls",
+          "result": "passed"
+        },
+        {
+          "case": "the server contract carries the new routes and fields, and the database keeps FORCE RLS, audit and outbox",
+          "result": "failed"
+        },
+        {
+          "case": "head of department and administrator hold a real assign permission; the administrator only for ward tasks",
+          "result": "failed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:23.517766+00:00"
+    },
+    {
+      "module": "M11",
+      "file": "tests/consultation_lab_test_names.test.mjs",
+      "digest": "f8e2d0e76eb7480a9cf9dd73d87a07ce9f3297161fc5dc1ad44e5ddddf4421e9",
+      "started": "2026-12-09T15:45:23.625125+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "names come from the active laboratory test list only",
+          "result": "passed"
+        },
+        {
+          "case": "order rows give codes, and a name only when the row carries one",
+          "result": "passed"
+        },
+        {
+          "case": "a test is shown by its row name, then the list name, then its own code",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:23.807009+00:00"
+    },
+    {
+      "module": "M13",
+      "file": "tests/m13_pharmacy_workspace.test.mjs",
+      "digest": "e7171ad84db2695676811f84e25a635d30a8703174305469838e6f7e757bf9e6",
+      "started": "2026-12-09T15:45:24.159887+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "all existing pharmacy screens render readable task surfaces without a second rail or technical heading",
+          "result": "passed"
+        },
+        {
+          "case": "connected workflow destinations are exactly existing canonical pharmacy screens",
+          "result": "passed"
+        },
+        {
+          "case": "dispensing reference handoffs validate, expire and are consumed once without browser storage",
+          "result": "passed"
+        },
+        {
+          "case": "record reads and refusal rendering have explicit scope and pending protections",
+          "result": "passed"
+        },
+        {
+          "case": "release uncertainty and backend authorisation remain the action authority",
+          "result": "passed"
+        },
+        {
+          "case": "pharmacy typography and responsive controls use v2.2 clinical typography",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:35.169587+00:00"
+    },
+    {
+      "module": "M14",
+      "file": "tests/m14_ui_logic.test.mjs",
+      "digest": "3e7c9984b94e6b2ffb533345f6ba78f8cad6d838b55f8fa391b6e049d938a7bf",
+      "started": "2026-12-09T15:45:35.283653+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "EN and FR string tables have identical keys and no empty values",
+          "result": "passed"
+        },
+        {
+          "case": "every screen declares required configuration and fails closed when status is unknown or zero",
+          "result": "passed"
+        },
+        {
+          "case": "error text is localised for gate codes and never echoes unknown internals unbounded",
+          "result": "passed"
+        },
+        {
+          "case": "errorKind maps 401/403 and capability codes",
+          "result": "passed"
+        },
+        {
+          "case": "checklist items come only from ACTIVE configuration and pending excludes answered ones",
+          "result": "passed"
+        },
+        {
+          "case": "booking input validation",
+          "result": "passed"
+        },
+        {
+          "case": "toInstant and fill",
+          "result": "passed"
+        },
+        {
+          "case": "M14 French text is written with its accents (no unaccented forms of common words)",
+          "result": "passed"
+        },
+        {
+          "case": "AC-01: the operative summary print link is the readable address and appears only once the outcome is recorded",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:35.767332+00:00"
+    },
+    {
+      "module": "M15",
+      "file": "tests/m15_blood_web.test.mjs",
+      "digest": "e6b7e2b74c5684aa1c5677de78ecfcc4e0a9a3d3ab2ac807229be09ec6b79959",
+      "started": "2026-12-09T15:45:35.828495+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "M15 canonical screens are all mounted on the blood bank workbench",
+          "result": "passed"
+        },
+        {
+          "case": "M15 browser BFF is authenticated, CSRF protected and exposes no evidence route nor a direct authority write",
+          "result": "passed"
+        },
+        {
+          "case": "M15 client posts only to the same-origin BFF and never fabricates data",
+          "result": "passed"
+        },
+        {
+          "case": "M15 French text is written with its accents (no unaccented forms of common words)",
+          "result": "passed"
+        },
+        {
+          "case": "M15 settings: authority rows are proposed and decided through three explicit routes; the service needs a second person",
+          "result": "passed"
+        },
+        {
+          "case": "M15 laboratory grouping and crossmatch reach the service only as a recorded result and a second person's decision (W5-03)",
+          "result": "failed"
+        },
+        {
+          "case": "M15 commands keep one command id per intent; a retry with the same values is the same command (W1-09)",
+          "result": "passed"
+        },
+        {
+          "case": "M15 bedside identity is scanned or picked, never typed, and the record number alone never decides (W5-06, W1-06)",
+          "result": "passed"
+        },
+        {
+          "case": "M15 transfusion reaction is a structured report with a physician worklist (W5-05)",
+          "result": "failed"
+        },
+        {
+          "case": "M15 printables print only the sheet, escape every value and say when a value is missing (W5-08)",
+          "result": "passed"
+        },
+        {
+          "case": "bound blood printables refuse without a verified crossmatch, an issue or a reported reaction",
+          "result": "passed"
+        },
+        {
+          "case": "bedside and monitoring screens show the request reference, who recorded each step, and the volume transfused at completion (AC-11)",
+          "result": "failed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:36.270810+00:00"
+    },
+    {
+      "module": "M16",
+      "file": "tests/m16_referrals_web.test.mjs",
+      "digest": "23b316c72d0d7676f80c73de6cd1589bcc90b113a2cd84977936dade1f2868d7",
+      "started": "2026-12-09T15:45:36.547547+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "M16 all canonical screens route to distinct bilingual workstations",
+          "result": "passed"
+        },
+        {
+          "case": "M16 browser BFF is authenticated, CSRF protected, and origin pinned",
+          "result": "passed"
+        },
+        {
+          "case": "M16 client consumes live APIs and cannot synthesize operational records",
+          "result": "passed"
+        },
+        {
+          "case": "M16 BFF allow-lists detail, page, links, escalations, ack and withdraw routes only",
+          "result": "passed"
+        },
+        {
+          "case": "M16 BFF validates status, limit and cursor query with no pass-through",
+          "result": "passed"
+        },
+        {
+          "case": "M16 workbench wires detail, paging, status tabs, links, escalations and withdraw bilingually",
+          "result": "passed"
+        },
+        {
+          "case": "M16 reject carries a mandatory reason and the workbench captures the UI/UX master fields",
+          "result": "passed"
+        },
+        {
+          "case": "M16: the loading and filter labels are localized, one language at a time",
+          "result": "passed"
+        },
+        {
+          "case": "uncertain referral survives reload and shares a key across concurrent workstations in one browser profile",
+          "result": "passed"
+        },
+        {
+          "case": "reconciliation routing and malformed or unavailable intent storage fail closed",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:36.943583+00:00"
+    },
+    {
+      "module": "M17",
+      "file": "tests/m17_typed_form.test.mjs",
+      "digest": "a7db44a51e0cb47cbba175a3060b5bb89418e04651a69d9171890ba24e8ba301",
+      "started": "2026-12-09T15:45:37.090353+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "typed decimal encoding never rounds values through binary floating point",
+          "result": "passed"
+        },
+        {
+          "case": "typed choices enforce exact owner, revision, system and version shapes",
+          "result": "passed"
+        },
+        {
+          "case": "typed value states preserve stable IDs, unknown reasons, and exact JSON structure",
+          "result": "passed"
+        },
+        {
+          "case": "unbound groups and fields the server did not allow are never encoded",
+          "result": "passed"
+        },
+        {
+          "case": "typed read masking keeps only allowed, bound, known fields",
+          "result": "passed"
+        },
+        {
+          "case": "owner feed becomes choices only when whole, same-patient and confirmed; a failed source is not an empty list",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:37.409346+00:00"
+    },
+    {
+      "module": "M18",
+      "file": "tests/m18_portal_time_zone.test.mjs",
+      "digest": "95c74a2cf392e7147a6f27eeef85031ddd9ada2a683c609387e34eef06097c16",
+      "started": "2026-12-09T15:45:37.510411+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "M18 shows times in the facility zone from settings, never the browser's or a fixed zone",
+          "result": "passed"
+        },
+        {
+          "case": "the portal screens and BFF use the facility zone route, not toLocaleString or a hard-coded zone",
+          "result": "failed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:37.829593+00:00"
+    },
+    {
+      "module": "M19",
+      "file": "tests/m19_stored_print.test.mjs",
+      "digest": "7ed703898abc68d6a6ef0ea30f218708cf6689446e979fbc02601c6105f3c183",
+      "started": "2026-12-09T15:45:38.018559+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "a recorded M19 receipt is served as stored, uncached, and cannot run a script",
+          "result": "passed"
+        },
+        {
+          "case": "no session, another site, a malformed id or an answer for another document is refused without HTML",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:38.616533+00:00"
+    },
+    {
+      "module": "M20",
+      "file": "tests/m20_insurance_web.test.mjs",
+      "digest": "549ef5eba328a632efc0a16549cfdd407fd9de47752a8c4c56b1f817cd2e7cb4",
+      "started": "2026-12-09T15:45:38.801387+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "M20 workbench covers the six workflow screens bilingually with states and confirmations; M20-S07 is the payer set-up page",
+          "result": "passed"
+        },
+        {
+          "case": "M20 BFF is authenticated, CSRF protected, origin pinned and reaches payer configuration only through the M20-S01 settings routes",
+          "result": "passed"
+        },
+        {
+          "case": "M20 client parsers refuse malformed services and evidence instead of guessing",
+          "result": "passed"
+        },
+        {
+          "case": "payer set-up lives on M20-S07 (Insurance payers and plans), linked from M20-S01; rule bodies match the service bounds",
+          "result": "passed"
+        },
+        {
+          "case": "insurance evidence: the clerk chooses the file and its SHA-256 is computed on the server, never typed or made up",
+          "result": "passed"
+        },
+        {
+          "case": "insurance writes keep one idempotency key per intent: reused on retry, new after success or changed inputs",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:39.457606+00:00"
+    },
+    {
+      "module": "M21",
+      "file": "tests/m21_governance_screens_web.test.mjs",
+      "digest": "7e9683a4f4c96499a5fe24f701d33763d83ab4ec2ede94e1ea7ba283f578575e",
+      "started": "2026-12-09T15:45:39.734606+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "every M21 governance endpoint is reachable and mounted on its screen",
+          "result": "passed"
+        },
+        {
+          "case": "the proxy slot allows activation and code sets but never dispatch",
+          "result": "passed"
+        },
+        {
+          "case": "no supplier ranking, score or recommendation is displayed",
+          "result": "passed"
+        },
+        {
+          "case": "no vocabulary ships in the screens",
+          "result": "passed"
+        },
+        {
+          "case": "every governance string exists in EN and FR",
+          "result": "passed"
+        },
+        {
+          "case": "a recorded order or receipt is not called a specimen and is always marked as not an original",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:40.355616+00:00"
+    },
+    {
+      "module": "M22",
+      "file": "tests/m22_stock_class_parity.test.mjs",
+      "digest": "d4c8dab5fccf063add41dec55ddcc2a8faee5f8c8a80805c7d466e98c672fa3b",
+      "started": "2026-12-09T15:45:40.481251+00:00",
+      "exit": 1,
+      "checks": [],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:40.696387+00:00"
+    },
+    {
+      "module": "M23",
+      "file": "tests/m23_no_duplicate_transitions.test.mjs",
+      "digest": "abbb30b6043863efc742697a8bc8375412bfd376da456fce3305c820580ab1bc",
+      "started": "2026-12-09T15:45:40.903524+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "hidden set equals exactly the Decision actions the panel renders per screen and record type",
+          "result": "passed"
+        },
+        {
+          "case": "record types the panel shows as wrong-type, and screens without a panel, keep the generic list (nothing hidden)",
+          "result": "passed"
+        },
+        {
+          "case": "each M23 screen action stays reachable exactly once (panel xor generic) and the panel hides only its own",
+          "result": "passed"
+        },
+        {
+          "case": "workbench filters only for M23 and uses the filtered list for the buttons",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:41.132406+00:00"
+    },
+    {
+      "module": "M24",
+      "file": "tests/m24_hr_frontend.test.mjs",
+      "digest": "c1cb33d29dc3dc7e7de92082bc352784d9ecaa22be8cc1a335fd298f2561164d",
+      "started": "2026-12-09T15:45:41.480023+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "gate scanner accepts typed local QR codes and restricts badge lifecycle routes",
+          "result": "passed"
+        },
+        {
+          "case": "a certificate-bearing scan rejects the workforce cookie host even on another port",
+          "result": "passed"
+        },
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists",
+          "result": "passed"
+        },
+        {
+          "case": "server error codes users can hit have specific, translated messages",
+          "result": "failed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes",
+          "result": "passed"
+        },
+        {
+          "case": "money is handled as exact decimal strings, never as numbers",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the six canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (flat, tokens only, no clipping, shell-owned page padding)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        },
+        {
+          "case": "S06 shows authorizations and plain variance in EN and FR, with no tolerance or threshold wording and a dynamic key that always resolves",
+          "result": "passed"
+        },
+        {
+          "case": "S01 Open staff profile targets the canonical S02 route and keeps the staff id (the legacy redirect drops the query string)",
+          "result": "passed"
+        },
+        {
+          "case": "payment-account change routes are allow-listed (list and independent decision) and the vault token is only ever sent, never listed",
+          "result": "passed"
+        },
+        {
+          "case": "HR screens take their title from the menu and repeat no navigation of their own",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:42.025350+00:00"
+    },
+    {
+      "module": "M25",
+      "file": "tests/m25_dispatch_board_frontend.test.mjs",
+      "digest": "767125352c675f33b3b4c409d9cda40eaa7f196c310f147fd89d1dd2b852dc6d",
+      "started": "2026-12-09T15:45:42.458286+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "proxy M25 slot allow-list: board/timeline reads, event/exception reads, and only the documented writes (no costs, utilization or provider callback)",
+          "result": "passed"
+        },
+        {
+          "case": "the panel is read-only, sends no client-side scope and states loading, denied and unavailable",
+          "result": "passed"
+        },
+        {
+          "case": "the panel is mounted on the existing M25 screens only and the proof fields are on the existing forms",
+          "result": "passed"
+        },
+        {
+          "case": "the write forms live in a separate component, mounted from the board panel on S02/S03/S04/S05 only, and send no scope",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:42.837794+00:00"
+    },
+    {
+      "module": "M26",
+      "file": "tests/m26_print_binding.test.mjs",
+      "digest": "8d788179887389e876c444c9695c1ae019cda2dd53f5157e4e0a4e0960baef8e",
+      "started": "2026-12-09T15:45:43.075686+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "every bound template exists in catalog-reh.json as an M26 template and every field label matches",
+          "result": "passed"
+        },
+        {
+          "case": "binding never approves a template: statuses stay blank/unapproved and the gate still denies issuance",
+          "result": "passed"
+        },
+        {
+          "case": "binding endpoints exist in the M26 OpenAPI contract and are GET-only data models",
+          "result": "failed"
+        },
+        {
+          "case": "the nutrition BFF proxy exposes exactly the two GET print models and the permission-checked expiry sweep",
+          "result": "failed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:43.381265+00:00"
+    },
+    {
+      "module": "M27",
+      "file": "tests/m27_issue338_contract.test.mjs",
+      "digest": "dd0fb3387fe8a9869c669185849bc00a1ca02158ce3559d65ba902ba4c4acd38",
+      "started": "2026-12-09T15:45:43.491818+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "proxy slot M27 exposes only the two read-only Issue 338 routes and no issue or signing route",
+          "result": "passed"
+        },
+        {
+          "case": "P17 remains SAMPLE_ONLY in the template catalogue, which is what the record model mirrors",
+          "result": "failed"
+        },
+        {
+          "case": "Workbench shows the S01 register fields, the S04 dual-check list and the S05 SAMPLE_ONLY record, EN and FR",
+          "result": "passed"
+        },
+        {
+          "case": "every M01 identity gate refusal has an English and a French message and the screen uses the language when reporting",
+          "result": "passed"
+        },
+        {
+          "case": "styles for the sample record keep the no-glow, focus and print rules",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:43.730099+00:00"
+    },
+    {
+      "module": "M28",
+      "file": "tests/m28_statistician_sheet.test.mjs",
+      "digest": "290603f497e0f5bc0b03c430497641a6bcaabd512d45a2d7a8985b8303e4b426",
+      "started": "2026-12-09T15:45:44.075608+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "a cell that a spreadsheet would run as a formula is neutralised, a number is not",
+          "result": "passed"
+        },
+        {
+          "case": "the CSV carries title, period, notes, header and rows, quoted where needed",
+          "result": "passed"
+        },
+        {
+          "case": "a hidden figure is exported as an empty cell with its state, never as zero",
+          "result": "passed"
+        },
+        {
+          "case": "file names are plain ASCII with the day",
+          "result": "passed"
+        },
+        {
+          "case": "dashboard and reports offer preview, print and export through the shared preview",
+          "result": "passed"
+        },
+        {
+          "case": "the statistician has a demo sign-in card that opens the analytics home",
+          "result": "passed"
+        },
+        {
+          "case": "a direct print or export is described to the audit trail by fixed words and a row count only",
+          "result": "passed"
+        },
+        {
+          "case": "the browser may reach the audit route, and every sheet is recorded before it is printed or saved",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:44.430100+00:00"
+    },
+    {
+      "module": "M29",
+      "file": "tests/m29_facility_settings.test.mjs",
+      "digest": "9a7cd4151a6b573eb93186951bd6d8cbd7ce84e9fdfa4d125cf7be8c3f1c2363",
+      "started": "2026-12-09T15:45:44.569135+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "EN and FR text have the same keys",
+          "result": "passed"
+        },
+        {
+          "case": "secrets show only set or not set",
+          "result": "passed"
+        },
+        {
+          "case": "rows, who and when are read from any owner answer",
+          "result": "passed"
+        },
+        {
+          "case": "a proposal respects required fields, limits and lists",
+          "result": "passed"
+        },
+        {
+          "case": "the profile falls back without inventing a hospital name or currency",
+          "result": "passed"
+        },
+        {
+          "case": "the operations proxy opens only the three profile routes and the read-only display route",
+          "result": "passed"
+        },
+        {
+          "case": "no clinical setting can be activated here and every form path is allowed by its proxy",
+          "result": "passed"
+        },
+        {
+          "case": "the settings area is on M29-S01, as an index of sections that each save on their own",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:44.952735+00:00"
+    },
+    {
+      "module": "M30",
+      "file": "tests/m30_content_frontend.test.mjs",
+      "digest": "c00be8c6bda781ef72ad800a048c21cfb33ac722eae8bac5ee71a139147382e1",
+      "started": "2026-12-09T15:45:45.216003+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists",
+          "result": "passed"
+        },
+        {
+          "case": "server error, enum and validation codes are translated",
+          "result": "failed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes",
+          "result": "passed"
+        },
+        {
+          "case": "client: CSV parsing, canonical checksum equals the server algorithm, JSON guard, failure classification",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the five canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        },
+        {
+          "case": "retire and expiry-sweep are allow-listed only as POST and have EN/FR text and confirmation",
+          "result": "passed"
+        },
+        {
+          "case": "governance of gated modules: documented routes only, no pre-filled approval, every refusal translated",
+          "result": "failed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:46.069465+00:00"
+    },
+    {
+      "module": "M32",
+      "file": "tests/m32_privacy_frontend.test.mjs",
+      "digest": "82c51040d4080f75591486272d7ee6d6bac6553996f12af924a7d9bbf32ab1cb",
+      "started": "2026-12-09T15:45:46.266911+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "all five M32 canonical screens have Next app routes and real interactive control wiring",
+          "result": "passed"
+        },
+        {
+          "case": "privacy API browser proxy does not expose institutional evidence provisioning",
+          "result": "passed"
+        },
+        {
+          "case": "privacy workstations avoid fake population and use live authorized reads",
+          "result": "passed"
+        },
+        {
+          "case": "static route names and semantics match canonical M32 register",
+          "result": "passed"
+        },
+        {
+          "case": "M32 access recovery uses the localized unified login page for the operations identity boundary",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:46.602516+00:00"
+    },
+    {
+      "module": "M33",
+      "file": "tests/app_shell_web.test.mjs",
+      "digest": "7cf72a62f39427edd434ce97b4f8c1d827922f582c31895fa4186b19c9157082",
+      "started": "2026-12-09T15:45:46.802170+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "navigation covers all 40 modules and 261 canonical screens exactly once, in EN and FR",
+          "result": "passed"
+        },
+        {
+          "case": "every navigation entry resolves to a route that exists",
+          "result": "passed"
+        },
+        {
+          "case": "entry routes resolve to the real pages and sign-in lands on the workforce home",
+          "result": "passed"
+        },
+        {
+          "case": "a gated module is switched off even for a session holding its permission",
+          "result": "passed"
+        },
+        {
+          "case": "status is never available without a positive grant",
+          "result": "passed"
+        },
+        {
+          "case": "own workday grants (m24:self_*) never open the HR module",
+          "result": "passed"
+        },
+        {
+          "case": "refusals are classified by true cause",
+          "result": "passed"
+        },
+        {
+          "case": "claims are only returned for a token signed by the pinned issuer key",
+          "result": "passed"
+        },
+        {
+          "case": "the shell receives statuses only, never tokens or grants",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:47.393417+00:00"
+    },
+    {
+      "module": "M34",
+      "file": "tests/m34_audit_frontend.test.mjs",
+      "digest": "73c59819386943ea6f0edfc8ed95c84f98b5fa92c6cddfad31323a2a84299b2f",
+      "started": "2026-12-09T15:45:47.482127+00:00",
+      "exit": 0,
+      "checks": [
+        {
+          "case": "All five canonical M34 screen IDs dispatch real Next workstations",
+          "result": "passed"
+        },
+        {
+          "case": "Browser proxy never exposes ingestion, proof issuer or disposal",
+          "result": "passed"
+        },
+        {
+          "case": "Workstations access real authorized events, manifest and retention evidence",
+          "result": "passed"
+        },
+        {
+          "case": "M34 sends the localized sign-in action to the operations login screen",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [],
+      "finished": "2026-12-09T15:45:47.785833+00:00"
+    },
+    {
+      "module": "M38",
+      "file": "tests/m38_offline_frontend.test.mjs",
+      "digest": "3bd4366f6e4d38b9747050c7126596a1c0ac208e0f7173934b92902c37afe2d2",
+      "started": "2026-12-09T15:45:47.835286+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists",
+          "result": "passed"
+        },
+        {
+          "case": "server error and outcome codes users can hit have translated messages",
+          "result": "failed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes: the installed device may upload its own queue, head revisions and domain confirmation stay service-to-service",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the five canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "safety rules: no silent overwrite, independent decisions, evidence required, browser cannot upload commands",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:48.401377+00:00"
+    },
+    {
+      "module": "M39",
+      "file": "tests/m39_fleet_frontend.test.mjs",
+      "digest": "dc7557f00c1c5fad1641de2a7d0911f15715e633e3174f7b4c34064bef389f36",
+      "started": "2026-12-09T15:45:48.480209+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists, including the dynamic families",
+          "result": "passed"
+        },
+        {
+          "case": "server error codes users can hit have translated messages",
+          "result": "failed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes and never health reports or routing lookups",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the five canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "safety rules: evidence, current epoch, independent approval and honest limits are wired into the screens",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        },
+        {
+          "case": "cell configuration screen: proxy allow-list, route, confirmations, settings parsing and EN/FR",
+          "result": "passed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:49.060808+00:00"
+    },
+    {
+      "module": "M40",
+      "file": "tests/m40_reliability_frontend.test.mjs",
+      "digest": "8335e023c65a322b830d93ba5751f0cfc64aa9170a58943b9da45c516c21ea66",
+      "started": "2026-12-09T15:45:49.110699+00:00",
+      "exit": 1,
+      "checks": [
+        {
+          "case": "English and French dictionaries define exactly the same keys with matching placeholders",
+          "result": "passed"
+        },
+        {
+          "case": "every translation key used by a component exists, including the dynamic families",
+          "result": "passed"
+        },
+        {
+          "case": "server error codes users can hit have translated messages",
+          "result": "failed"
+        },
+        {
+          "case": "proxy allow-list admits only documented browser routes and never machine-to-machine ingestion",
+          "result": "passed"
+        },
+        {
+          "case": "client call() never throws and sends idempotency + CSRF on writes",
+          "result": "passed"
+        },
+        {
+          "case": "the six canonical routes, hub and guarded proxy exist",
+          "result": "passed"
+        },
+        {
+          "case": "honesty rules: unknown health, unverified backups, fencing, independent reopening and no guarantees are wired into the screens",
+          "result": "passed"
+        },
+        {
+          "case": "static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)",
+          "result": "passed"
+        },
+        {
+          "case": "every control is wired or disabled with a visible reason; no dead links",
+          "result": "passed"
+        },
+        {
+          "case": "posture and policy screens: proxy allow-list entries, route, confirmations and EN/FR",
+          "result": "passed"
+        },
+        {
+          "case": "logical backup runs and the two-person restore are reachable only through their own routes, with EN/FR wording",
+          "result": "failed"
+        }
+      ],
+      "diagnostics": [
+        "ENOENT"
+      ],
+      "finished": "2026-12-09T15:45:49.732844+00:00"
+    }
+  ],
+  "finished": "2026-12-09T15:46:50.627388+00:00"
+}

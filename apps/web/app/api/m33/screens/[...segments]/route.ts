@@ -5,7 +5,7 @@ import {OPS_COOKIE,opsConfig,opsCheckCsrf,opsCheckOrigin} from "../../../../../l
 import {handleScreens,resolveAdminIdentity} from "../../../../../lib/m33/screens-http.mjs";
 import {createScreensService} from "../../../../../lib/m33/screens-service.mjs";
 import {syntheticInProcessEnabled} from "../../../../../lib/synthetic-preview/oidc.mjs";
-import {syntheticScreensService} from "../../../../../lib/synthetic-preview/m33.mjs";
+import {syntheticScreensService} from "../../../../../lib/synthetic-preview/identity-and-access.mjs";
 
 /**
  * M33 screens API (accounts, privileges, sessions, break-glass review). Server-side only: verified staff session -> admin id and

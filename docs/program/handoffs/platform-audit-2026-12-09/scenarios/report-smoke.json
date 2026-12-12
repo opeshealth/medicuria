@@ -1,0 +1,12 @@
+{
+  "started": "2026-12-09T17:00:19.321Z",
+  "allCases": true,
+  "pagination": true,
+  "caseDetail": true,
+  "failureFilter": true,
+  "grantLookup": true,
+  "directLinks": true,
+  "accountDetail": true,
+  "scriptErrors": 0,
+  "finished": "2026-12-09T17:00:20.311Z"
+}

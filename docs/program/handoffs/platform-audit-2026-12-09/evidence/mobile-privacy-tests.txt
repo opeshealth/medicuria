@@ -1,0 +1,21 @@
+ok 1 - PM-02: the synthetic-stack note shows only for a synthetic or unmarked build
+ok 2 - PM-03: sign-in asks for the password again; sign-out revokes every token and ends the issuer session
+ok 3 - PM-03: sign-out still wipes locally when the issuer advertises nothing or the logout page fails
+ok 4 - PM-03: logout and revocation endpoints on another origin are ignored, never followed
+ok 5 - PM-03: the patient app opens sign-in and sign-out in an ephemeral browser session
+ok 6 - PM-04: the Android window is marked FLAG_SECURE once, and a template without onCreate fails the prebuild
+ok 7 - PM-05: lost connection, timeout, unreadable or gateway-timeout answers after a POST are 'may have been sent'
+ok 8 - PM-05 en: an unanswered booking says it may have been sent, re-reads the list and keeps one key for the retry
+ok 9 - PM-05 fr: an unanswered booking says it may have been sent, re-reads the list and keeps one key for the retry
+ok 10 - PM-05: the 'may have been sent' wording exists in EN and FR
+ok 11 - PM-06: the patient app needs the portal settings, not the offline settings
+ok 12 - OS-01: after a complete erase the enrolment record is deleted and the phone can enrol again
+ok 13 - OS-01: an incomplete erase keeps the enrolment record, so nothing re-enrols over data still on the phone
+ok 14 - OS-04 / PM-09: codes read as EN/FR labels; unknown reasons never show the code
+ok 15 - OS-04 / PM-09: the patient and staff screens use the label tables, not words() or raw codes
+ok 16 - PM-09 en: appointments show the service and decline reason in the screen language
+ok 17 - PM-09 fr: appointments show the service and decline reason in the screen language
+# tests 17
+# pass 17
+# fail 0
+# skipped 0

@@ -30,7 +30,7 @@ The acceptance CI workflow now runs on every PR. Any changes to application sour
 
 ## Authoritative source-extracted acceptance specification
 
-The complementary specification package lives in `registers/acceptance/specifications/M01.json` through `M40.json`, with `platform.json`, `status.json`, and `dispatch.json`. Each item has an immutable requirement ID and a line-specific verbatim reference to architecture v2.1 or UI/UX v1.1. `python3 tools/verify_spec_extraction.py` enforces that source text remains aligned, all 249 module screens have a field contract and primary-action contract, and no automated extraction claims certification.
+The complementary specification package lives in `registers/acceptance/specifications/patient-registration.json` through `reliability-and-recovery.json`, with `platform.json`, `status.json`, and `dispatch.json`. Each item has an immutable requirement ID and a line-specific verbatim reference to architecture v2.1 or UI/UX v1.1. `python3 tools/verify_spec_extraction.py` enforces that source text remains aligned, all 249 module screens have a field contract and primary-action contract, and no automated extraction claims certification.
 
 The sourced inventory comprises 1,090 module-specific entries and 72 platform-level entries. It covers explicit module workflows, eligible personas, fields/actions, cross-module journeys, hazards, prints and UX acceptance gates. **It is NOT a claim of exhaustive semantic extraction.** Implicit clauses, complete per-field validation dictionaries, clinical protocols, specialty approval and exact API/DB implementation still need accountable whole-spec review and evidence. Where no source attribution was verified for current HEAD, retain `unverified` and flag that module. Do not invent clinical thresholds, business data, source ownership or negative tests.
 
@@ -38,7 +38,7 @@ All workers MUST read both the seeded canonical acceptance matrix and the additi
 
 ## Full source-to-scored-acceptance crosswalk (2026-11-08)
 
-All 1,090 source-extracted module requirement IDs are now represented in the 40 authoritative `registers/acceptance/modules/MXX.json` matrices, in addition to the original seeded 729 module-level checks. The 72 platform-level requirements are represented in `registers/acceptance/platform.json`, while the 12 shared screens remain separately tracked. The total **1,903 uniquely tracked acceptance entries** is a counting baseline, not evidence that the specification is semantically exhaustive.
+All 1,090 source-extracted module requirement IDs are now represented in the 40 authoritative `registers/acceptance/modules/<fileStem>.json` matrices, in addition to the original seeded 729 module-level checks. The 72 platform-level requirements are represented in `registers/acceptance/platform.json`, while the 12 shared screens remain separately tracked. The total **1,903 uniquely tracked acceptance entries** is a counting baseline, not evidence that the specification is semantically exhaustive.
 
 Run `python3 tools/verify_acceptance_crosswalk.py`, `python3 tools/verify_module_acceptance.py` and `python3 tools/refresh_acceptance_status.py --check`. The source crosswalk must fail if an extracted item is omitted or its source citation is altered without updating the canonical specification.
 

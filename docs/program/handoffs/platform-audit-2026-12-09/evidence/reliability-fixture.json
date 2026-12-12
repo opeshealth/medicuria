@@ -1,0 +1,77 @@
+{
+  "started": "2026-12-09T12:44:05.956708+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "reliability-core",
+      "modulesInScope": [
+        "M40"
+      ],
+      "selector": "BackupTargetsContextTest,DomainRulesTest",
+      "started": "2026-12-09T12:44:15.688589+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.reliability.BackupTargetsContextTest",
+          "test": "",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "signalThresholds",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "acknowledgementSla",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "achievedRpoIsTheGapToTheLastEvidencedTransactionRoundedUpAndOtherwiseUnknown",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "unknownIsNeverHealthy",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "vocabulary",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "walContinuityFindsTheFirstGap",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "postureConditionsAndWindowsArePureAndFailClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "redactionRemovesIdentifiersSecretsAndLongNumbers",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "recoveryLineHasNoShortcuts",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.reliability.DomainRulesTest",
+          "test": "healthCombinesSignalsAndHardDependenciesOnly",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:44:57.723526+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:45:00.008069+00:00"
+}

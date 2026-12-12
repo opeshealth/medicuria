@@ -1,0 +1,86 @@
+[
+  {
+    "file": "apps/deployment-manager/tests/api.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "apps/deployment-manager/tests/configuration.test.mjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "apps/deployment-manager/tests/model.test.mjs",
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "apps/deployment-manager/tests/openapi.test.mjs",
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "apps/deployment-manager/tests/style-language.test.mjs",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/hidden_ui_reachability.test.mjs",
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/kit_accessibility.test.mjs",
+    "passed": 27,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/print_bound_sources.test.mjs",
+    "passed": 17,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/print_catalog_contracts.test.mjs",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/print_french_completeness.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/print_source_links.test.mjs",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  {
+    "file": "tests/programmes_exchange_web.test.mjs",
+    "passed": 14,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  }
+]

@@ -1,0 +1,1748 @@
+{
+  "origin": "https://medicuria.hospital:13443",
+  "started": "2026-12-09T16:53:00.224Z",
+  "earlierActionCards": [
+    "accountant",
+    "adjudication-checker",
+    "admission-approver",
+    "allergy-checker",
+    "allergy-recorder",
+    "anaesthetist",
+    "analytics-engineer",
+    "asset-approver",
+    "asset-manager",
+    "asset-officer",
+    "audit-clerk",
+    "auditor",
+    "billing-approver",
+    "billing-supervisor",
+    "biomedical-technician",
+    "blood-bank-technician",
+    "buyer",
+    "care-planner",
+    "cashier",
+    "claims-adjudicator",
+    "claims-officer",
+    "clinical-dietitian",
+    "consent-clerk",
+    "content-author",
+    "content-clinical-reviewer",
+    "content-policy-reviewer",
+    "custody-receiver",
+    "device-approver",
+    "device-enrolment",
+    "device-reviewer",
+    "device-technician",
+    "diet-checker",
+    "diet-planner",
+    "dietitian",
+    "dispatcher",
+    "doctor",
+    "document-author",
+    "dose-witness",
+    "driver",
+    "emergency-physician",
+    "evidence-issuer",
+    "evidence-requester",
+    "facilities",
+    "facility-admin",
+    "facility-approver",
+    "fleet-approver",
+    "fleet-operator",
+    "gate-attendant",
+    "goods-receiver",
+    "hospital-director",
+    "hr-approver",
+    "hr-manager",
+    "hr-officer",
+    "identity-verifier",
+    "imaging-config-maker",
+    "imaging-orderer",
+    "insurance-clerk",
+    "integration-approver",
+    "integration-engineer",
+    "integration-operator",
+    "it-admin",
+    "kitchen",
+    "kitchen-staff",
+    "lab-config-checker",
+    "lab-config-maker",
+    "lab-orderer",
+    "lab-specimen-receiver",
+    "lab-technician",
+    "lab-verifier",
+    "labour-rules-checker",
+    "labour-rules-maker",
+    "maintenance-approver",
+    "meal-porter",
+    "medication-config-checker",
+    "medication-config-maker",
+    "medication-nurse",
+    "mortality-reference",
+    "mortuary",
+    "mortuary-attendant",
+    "mortuary-authorizer",
+    "mortuary-custody",
+    "mortuary-evidence-issuer",
+    "mortuary-evidence-requester",
+    "mortuary-handover",
+    "mortuary-intake",
+    "mortuary-reviewer",
+    "notification-composer",
+    "notification-recipient",
+    "nurse",
+    "nutrition-approver",
+    "offline-checker",
+    "offline-clerk",
+    "offline-contract-author",
+    "offline-device-operator",
+    "offline-device-verifier",
+    "offline-supervisor",
+    "payer-activator",
+    "payer-configurer",
+    "payroll-approver",
+    "payroll-officer",
+    "pharmacist",
+    "pharmacy-technician",
+    "portal-activator",
+    "portal-admin",
+    "portal-support",
+    "portal-verifier",
+    "prescription-authorizer",
+    "prices-approver",
+    "prices-proposer",
+    "privacy-evidence-requester",
+    "privacy-intake",
+    "privacy-reviewer",
+    "procurement",
+    "procurement-approver",
+    "programmes-coverage",
+    "programmes-coverage-checker",
+    "programmes-finance",
+    "radiographer",
+    "radiologist-verifier",
+    "receiving-clinician",
+    "receptionist",
+    "referral-authorizer",
+    "referral-clerk",
+    "referral-evidence-issuer",
+    "reliability-approver",
+    "reliability-operator",
+    "roster-planner",
+    "roster-reviewer",
+    "route-proposer",
+    "scheduler",
+    "scheduling-supervisor",
+    "second-doctor",
+    "specialty-clinician",
+    "specialty-config-checker",
+    "specialty-config-maker",
+    "specialty-physician",
+    "statistician",
+    "statistics-approver",
+    "stock-approver",
+    "stores",
+    "stores-approver",
+    "stores-clerk",
+    "stores-supervisor",
+    "supplier-qualifier",
+    "surgeon",
+    "template-approver",
+    "theatre-booker",
+    "theatre-config-maker",
+    "theatre-emergency-approver",
+    "theatre-nurse",
+    "theatre-receiver",
+    "transfusion-nurse",
+    "transport-desk",
+    "transport-supervisor",
+    "triage-nurse",
+    "waitlist-coordinator",
+    "ward-clerk",
+    "ward-manager"
+  ],
+  "rows": [
+    {
+      "card": "transfusion-physician",
+      "started": "2026-12-09T16:53:00.567Z",
+      "tasks": [
+        {
+          "id": "M15-S01",
+          "started": "2026-12-09T16:53:03.640Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/m15/proxy/* 200": 7,
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/operations/proxy/*/* 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 1,
+            "enabledButtons": 1,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:53:05.642Z"
+        },
+        {
+          "id": "M15-S06",
+          "started": "2026-12-09T16:53:06.890Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/operations/proxy/*/* 200": 1,
+            "GET api/m15/proxy/* 200": 3
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "type": "worklist tab",
+          "clicked": true,
+          "selected": "false",
+          "reached": "M15-S06",
+          "afterAction": {},
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:53:07.787Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M15-S01",
+        "M15-S06",
+        "M15-S05",
+        "M15-S03",
+        "M15-S02",
+        "M15-S04"
+      ],
+      "finished": "2026-12-09T16:53:07.799Z"
+    },
+    {
+      "card": "care-plan-checker",
+      "started": "2026-12-09T16:53:07.801Z",
+      "tasks": [
+        {
+          "id": "M10-S01",
+          "started": "2026-12-09T16:53:10.373Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/nursing/proxy/* 200": 7,
+            "GET api/hr/proxy/* 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 5,
+            "enabledButtons": 5,
+            "alerts": 0
+          },
+          "type": "worklist tab",
+          "clicked": true,
+          "selected": "false",
+          "reached": "M10-S01",
+          "afterAction": {
+            "GET api/beds/proxy/occupancy 403": 1
+          },
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:53:12.602Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M10-S01",
+        "M10-S02",
+        "M10-S04",
+        "M04-S04",
+        "M37-S01",
+        "M04-S01"
+      ],
+      "finished": "2026-12-09T16:53:12.617Z"
+    },
+    {
+      "card": "theatre-config-checker",
+      "started": "2026-12-09T16:57:05.405Z",
+      "tasks": [
+        {
+          "id": "M14-S01",
+          "started": "2026-12-09T16:57:09.056Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 2,
+            "GET api/operations/proxy/*/* 200": 3,
+            "GET api/operations/proxy/*/*/status 200": 2
+          },
+          "area": "registered task",
+          "inventory": {
+            "rows": 0,
+            "buttons": 10,
+            "enabledButtons": 10,
+            "alerts": 1
+          },
+          "type": "read control",
+          "label": "Refresh",
+          "clicked": true,
+          "reached": "M14-S01",
+          "afterAction": {
+            "GET api/operations/proxy/*/* 200": 1,
+            "GET api/operations/proxy/*/*/status 200": 1
+          },
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:57:10.290Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M14-S01"
+      ],
+      "finished": "2026-12-09T16:57:10.315Z"
+    },
+    {
+      "card": "referral-evidence-requester",
+      "started": "2026-12-09T16:53:15.329Z",
+      "tasks": [
+        {
+          "id": "M16-S01",
+          "started": "2026-12-09T16:53:17.677Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/referrals/proxy/* 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 8,
+            "enabledButtons": 8,
+            "alerts": 0
+          },
+          "type": "read control",
+          "label": "Refresh",
+          "clicked": true,
+          "reached": "M16-S01",
+          "afterAction": {
+            "GET api/referrals/proxy/* 200": 1
+          },
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:53:20.020Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M16-S01"
+      ],
+      "finished": "2026-12-09T16:53:20.033Z"
+    },
+    {
+      "card": "patient",
+      "started": "2026-12-09T16:59:16.307Z",
+      "tasks": [
+        {
+          "id": "patient-portal-home",
+          "started": "2026-12-09T16:59:19.882Z",
+          "atTask": true,
+          "onOpen": {},
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 12,
+            "enabledButtons": 12,
+            "alerts": 0
+          },
+          "type": "open own health record",
+          "expectedDestination": "M18-S02",
+          "clicked": true,
+          "reached": "M18-S02",
+          "recordStates": [
+            "forbidden"
+          ],
+          "afterAction": {
+            "GET api/m18/patient/* 403": 1
+          },
+          "outcome": "Opened the offered assigned task",
+          "finished": "2026-12-09T16:59:20.701Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "patient-portal-home"
+      ],
+      "finished": "2026-12-09T16:59:20.730Z"
+    },
+    {
+      "card": "radiologist",
+      "started": "2026-12-09T16:53:22.551Z",
+      "tasks": [
+        {
+          "id": "M12-S01",
+          "started": "2026-12-09T16:53:25.020Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/imaging/proxy/worklists/requests 200": 2,
+            "GET api/imaging/proxy/worklists/* 200": 2,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/operations/proxy/*/*/* 200": 1,
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/imaging/proxy/worklists/results 200": 1,
+            "GET api/registry/proxy/*/* 200": 6
+          },
+          "inventory": {
+            "rows": 11,
+            "buttons": 14,
+            "enabledButtons": 14,
+            "alerts": 0
+          },
+          "type": "worklist tab",
+          "clicked": true,
+          "selected": "false",
+          "reached": "M12-S01",
+          "afterAction": {},
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:53:27.753Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M12-S01",
+        "M12-S05",
+        "M12-S06",
+        "M04-S02",
+        "M12-S04",
+        "M12-S02",
+        "M12-S07"
+      ],
+      "finished": "2026-12-09T16:53:27.764Z"
+    },
+    {
+      "card": "imaging-config-checker",
+      "started": "2026-12-09T16:53:27.765Z",
+      "tasks": [
+        {
+          "id": "M12-S05",
+          "started": "2026-12-09T16:53:30.570Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/imaging/proxy/worklists/requests 200": 2,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/imaging/proxy/worklists/* 200": 2,
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/imaging/proxy/*/* 200": 1,
+            "GET api/registry/proxy/*/* 200": 6
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 1,
+            "enabledButtons": 1,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:53:32.879Z"
+        },
+        {
+          "id": "M12-S04",
+          "started": "2026-12-09T16:53:34.087Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/imaging/proxy/worklists/* 200": 2
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 1,
+            "enabledButtons": 1,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:53:34.593Z"
+        },
+        {
+          "id": "M12-S02",
+          "started": "2026-12-09T16:53:35.720Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/imaging/* 403": 1,
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/imaging/proxy/worklists/* 200": 1,
+            "GET api/imaging/proxy/*/* 200": 1,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/registry/proxy/*/* 200": 4
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 5,
+            "enabledButtons": 4,
+            "alerts": 0
+          },
+          "type": "expand task details",
+          "clicked": true,
+          "expanded": null,
+          "reached": "M12-S02",
+          "afterAction": {
+            "GET api/registry/proxy/*/* 200": 24
+          },
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:53:37.436Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M12-S05",
+        "M12-S04",
+        "M12-S02",
+        "M12-S01",
+        "M12-S07"
+      ],
+      "finished": "2026-12-09T16:53:37.447Z"
+    },
+    {
+      "card": "blood-bank-reviewer",
+      "started": "2026-12-09T16:53:37.463Z",
+      "tasks": [
+        {
+          "id": "M15-S01",
+          "started": "2026-12-09T16:53:39.714Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/m15/proxy/* 200": 7,
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/operations/proxy/*/* 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 1,
+            "enabledButtons": 1,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:53:41.439Z"
+        },
+        {
+          "id": "M15-S04",
+          "started": "2026-12-09T16:53:42.438Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/m15/proxy/* 403": 1,
+            "GET api/m15/proxy/* 200": 3,
+            "GET api/operations/proxy/*/* 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "type": "worklist tab",
+          "clicked": true,
+          "selected": "false",
+          "reached": "M15-S04",
+          "afterAction": {},
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:53:43.454Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M15-S01",
+        "M15-S04",
+        "M15-S05",
+        "M15-S03",
+        "M15-S06"
+      ],
+      "finished": "2026-12-09T16:53:43.464Z"
+    },
+    {
+      "card": "blood-bank-officer",
+      "started": "2026-12-09T16:53:43.466Z",
+      "tasks": [
+        {
+          "id": "M15-S01",
+          "started": "2026-12-09T16:53:46.041Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/m15/proxy/* 200": 7,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/operations/proxy/*/* 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 1,
+            "enabledButtons": 1,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:53:48.025Z"
+        },
+        {
+          "id": "M15-S04",
+          "started": "2026-12-09T16:53:48.972Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/m15/proxy/* 200": 4,
+            "GET api/operations/proxy/*/* 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "type": "worklist tab",
+          "clicked": true,
+          "selected": "false",
+          "reached": "M15-S04",
+          "afterAction": {},
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:53:49.903Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M15-S01",
+        "M15-S04",
+        "M15-S06",
+        "M15-S03"
+      ],
+      "finished": "2026-12-09T16:53:49.914Z"
+    },
+    {
+      "card": "blood-bank-senior-reviewer",
+      "started": "2026-12-09T16:53:49.916Z",
+      "tasks": [
+        {
+          "id": "M15-S01",
+          "started": "2026-12-09T16:53:52.661Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/m15/proxy/* 200": 7,
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/operations/proxy/*/* 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 1,
+            "enabledButtons": 1,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:53:54.415Z"
+        },
+        {
+          "id": "M15-S04",
+          "started": "2026-12-09T16:53:55.504Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/m15/proxy/* 403": 1,
+            "GET api/m15/proxy/* 200": 3,
+            "GET api/operations/proxy/*/* 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "type": "worklist tab",
+          "clicked": true,
+          "selected": "false",
+          "reached": "M15-S04",
+          "afterAction": {},
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:53:56.368Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M15-S01",
+        "M15-S04",
+        "M15-S05",
+        "M15-S03",
+        "M15-S06"
+      ],
+      "finished": "2026-12-09T16:53:56.383Z"
+    },
+    {
+      "card": "credential-recorder",
+      "started": "2026-12-09T16:57:13.845Z",
+      "tasks": [],
+      "signedIn": true,
+      "offeredTasks": [],
+      "finished": "2026-12-09T16:57:16.921Z"
+    },
+    {
+      "card": "credential-verifier",
+      "started": "2026-12-09T16:57:16.923Z",
+      "tasks": [],
+      "signedIn": true,
+      "offeredTasks": [],
+      "finished": "2026-12-09T16:57:19.714Z"
+    },
+    {
+      "card": "statistics-submitter",
+      "started": "2026-12-09T16:54:01.000Z",
+      "tasks": [
+        {
+          "id": "M28-S21",
+          "started": "2026-12-09T16:54:03.463Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 2,
+            "GET api/*/proxy/*/* 403": 4,
+            "GET api/operations/proxy/*/facility-profile/display 403": 2,
+            "GET api/analytics/proxy/dashboard 403": 1,
+            "GET api/analytics/proxy/* 200": 4,
+            "GET api/statistics/triage 200": 1,
+            "GET api/statistics/* 200": 5,
+            "GET api/statistics/imaging 200": 1,
+            "GET api/statistics/* 403": 3,
+            "GET api/statistics/finance 403": 1,
+            "GET api/statistics/laboratory 200": 1,
+            "GET api/statistics/pharmacy 403": 1,
+            "GET api/statistics/appointments 403": 1,
+            "GET api/statistics/referrals 403": 1,
+            "GET api/statistics/specialty 403": 1
+          },
+          "inventory": {
+            "rows": 16,
+            "buttons": 1,
+            "enabledButtons": 1,
+            "alerts": 1
+          },
+          "type": "linked assigned task",
+          "expectedDestination": "M28-S24",
+          "clicked": true,
+          "reached": "M28-S24",
+          "afterAction": {
+            "GET api/operations/proxy/*/facility-profile/display 403": 1,
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/analytics/proxy/* 200": 7
+          },
+          "outcome": "Opened the offered assigned task",
+          "finished": "2026-12-09T16:54:09.072Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M28-S21",
+        "M28-S22",
+        "M28-S23",
+        "M28-S24",
+        "M28-S01"
+      ],
+      "finished": "2026-12-09T16:54:09.081Z"
+    },
+    {
+      "card": "report-designer",
+      "started": "2026-12-09T16:57:19.716Z",
+      "tasks": [
+        {
+          "id": "M28-S01",
+          "started": "2026-12-09T16:57:24.571Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/analytics/proxy/dashboard 403": 1
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:57:26.346Z"
+        },
+        {
+          "id": "M28-S24",
+          "started": "2026-12-09T16:57:28.704Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 1,
+            "GET api/analytics/proxy/* 403": 7
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 7,
+            "enabledButtons": 7,
+            "alerts": 0
+          },
+          "type": "worklist tab",
+          "clicked": true,
+          "selected": "true",
+          "reached": "M28-S24",
+          "afterAction": {},
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:57:30.569Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M28-S01",
+        "M28-S24",
+        "M28-S22",
+        "M28-S23"
+      ],
+      "finished": "2026-12-09T16:57:30.579Z"
+    },
+    {
+      "card": "directive-maker",
+      "started": "2026-12-09T16:57:30.581Z",
+      "tasks": [
+        {
+          "id": "M32-S01",
+          "started": "2026-12-09T16:57:35.554Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/privacy/proxy/* 403": 1
+          },
+          "area": "registered task",
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:57:37.303Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M32-S01"
+      ],
+      "finished": "2026-12-09T16:57:37.314Z"
+    },
+    {
+      "card": "directive-checker",
+      "started": "2026-12-09T16:57:37.316Z",
+      "tasks": [
+        {
+          "id": "M32-S01",
+          "started": "2026-12-09T16:57:42.013Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/privacy/proxy/* 403": 1
+          },
+          "area": "registered task",
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:57:44.125Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M32-S01"
+      ],
+      "finished": "2026-12-09T16:57:44.138Z"
+    },
+    {
+      "card": "directive-activator",
+      "started": "2026-12-09T16:57:44.141Z",
+      "tasks": [
+        {
+          "id": "M32-S01",
+          "started": "2026-12-09T16:57:49.657Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/privacy/proxy/* 403": 1
+          },
+          "area": "registered task",
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:57:51.711Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M32-S01"
+      ],
+      "finished": "2026-12-09T16:57:51.722Z"
+    },
+    {
+      "card": "privacy-evidence-issuer",
+      "started": "2026-12-09T16:55:19.179Z",
+      "tasks": [
+        {
+          "id": "M32-S01",
+          "started": "2026-12-09T16:55:21.822Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 2,
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/privacy/proxy/* 200": 3,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/registry/proxy/*/* 200": 7
+          },
+          "inventory": {
+            "rows": 7,
+            "buttons": 10,
+            "enabledButtons": 10,
+            "alerts": 0
+          },
+          "type": "read control",
+          "label": "Refresh",
+          "clicked": true,
+          "reached": "M32-S01",
+          "afterAction": {
+            "GET api/privacy/proxy/* 200": 1
+          },
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:55:24.404Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M32-S01",
+        "M32-S05"
+      ],
+      "finished": "2026-12-09T16:55:24.415Z"
+    },
+    {
+      "card": "access-approver",
+      "started": "2026-12-09T16:57:51.725Z",
+      "tasks": [],
+      "signedIn": true,
+      "offeredTasks": [],
+      "finished": "2026-12-09T16:57:55.226Z"
+    },
+    {
+      "card": "audit-reviewer",
+      "started": "2026-12-09T16:55:27.153Z",
+      "tasks": [
+        {
+          "id": "M34-S01",
+          "started": "2026-12-09T16:55:29.379Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 2,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/*/proxy/*/* 403": 4,
+            "GET api/audit/proxy/* 403": 2,
+            "GET api/audit/proxy/* 200": 2,
+            "GET api/audit/proxy/*/reviews 200": 1,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "type": "read control",
+          "label": "Refresh",
+          "clicked": true,
+          "reached": "M34-S01",
+          "afterAction": {
+            "GET api/audit/proxy/* 200": 1
+          },
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:55:31.573Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M34-S01",
+        "M34-S04"
+      ],
+      "finished": "2026-12-09T16:55:31.584Z"
+    },
+    {
+      "card": "notification-approver",
+      "started": "2026-12-09T16:55:31.586Z",
+      "tasks": [
+        {
+          "id": "M37-S01",
+          "started": "2026-12-09T16:55:34.463Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 2,
+            "GET api/operations/proxy/*/*/* 403": 4,
+            "GET api/operations/proxy/*/*/queue 403": 3,
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 1
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:55:37.777Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M37-S01"
+      ],
+      "finished": "2026-12-09T16:55:37.787Z"
+    },
+    {
+      "card": "route-activator",
+      "started": "2026-12-09T16:55:37.798Z",
+      "tasks": [
+        {
+          "id": "M37-S01",
+          "started": "2026-12-09T16:55:40.216Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 2,
+            "GET api/operations/proxy/*/*/* 403": 4,
+            "GET api/operations/proxy/*/*/queue 200": 3,
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 5,
+            "buttons": 6,
+            "enabledButtons": 6,
+            "alerts": 0
+          },
+          "type": "read control",
+          "label": "Refresh",
+          "clicked": true,
+          "reached": "M37-S01",
+          "afterAction": {
+            "GET api/operations/proxy/*/*/queue 200": 1
+          },
+          "outcome": "Read control activated",
+          "finished": "2026-12-09T16:55:45.973Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M37-S01"
+      ],
+      "finished": "2026-12-09T16:55:45.986Z"
+    },
+    {
+      "card": "programmes-finance-checker",
+      "started": "2026-12-09T16:59:20.733Z",
+      "tasks": [
+        {
+          "id": "FIN-F-P01",
+          "started": "2026-12-09T16:59:25.592Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 200": 1
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:59:26.978Z"
+        },
+        {
+          "id": "X-F-P06",
+          "started": "2026-12-09T16:59:29.304Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 200": 1
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:59:30.516Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "FIN-F-P01",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T16:59:30.526Z"
+    },
+    {
+      "card": "programmes-surveillance",
+      "started": "2026-12-09T16:59:30.528Z",
+      "tasks": [
+        {
+          "id": "SUR-F-P02",
+          "started": "2026-12-09T16:59:35.441Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/*/proxy/*/* 200": 3,
+            "GET api/registry/proxy/*/* 200": 25
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 5,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "type": "inspect offered programme form",
+          "clicked": true,
+          "reached": "SUR-F-P02",
+          "dialogOpened": true,
+          "afterAction": {},
+          "outcome": "Inspected the offered form without submitting it",
+          "finished": "2026-12-09T16:59:37.691Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "SUR-F-P02",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T16:59:37.701Z"
+    },
+    {
+      "card": "programmes-surveillance-checker",
+      "started": "2026-12-09T16:59:37.704Z",
+      "tasks": [
+        {
+          "id": "SUR-F-P02",
+          "started": "2026-12-09T16:59:42.795Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/*/proxy/*/* 200": 3,
+            "GET api/registry/proxy/*/* 200": 25
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 5,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "type": "inspect offered programme form",
+          "clicked": true,
+          "reached": "SUR-F-P02",
+          "dialogOpened": true,
+          "afterAction": {},
+          "outcome": "Inspected the offered form without submitting it",
+          "finished": "2026-12-09T16:59:44.973Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "SUR-F-P02",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T16:59:44.983Z"
+    },
+    {
+      "card": "programmes-exchange-maker",
+      "started": "2026-12-09T16:56:38.119Z",
+      "tasks": [
+        {
+          "id": "X-F-P01",
+          "started": "2026-12-09T16:56:41.066Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/*/proxy/*/* 200": 2,
+            "GET api/*/proxy/* 200": 3,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 17,
+            "buttons": 19,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "type": "linked assigned task",
+          "expectedDestination": "X-F-P04",
+          "clicked": true,
+          "reached": "X-F-P04",
+          "afterAction": {
+            "GET api/*/proxy/* 200": 1
+          },
+          "outcome": "Opened the offered assigned task",
+          "finished": "2026-12-09T16:56:43.002Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "X-F-P01",
+        "X-F-P04",
+        "X-F-P07"
+      ],
+      "finished": "2026-12-09T16:56:43.018Z"
+    },
+    {
+      "card": "programmes-exchange-checker",
+      "started": "2026-12-09T16:56:43.020Z",
+      "tasks": [
+        {
+          "id": "X-F-P01",
+          "started": "2026-12-09T16:56:45.535Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/*/proxy/*/* 200": 2,
+            "GET api/*/proxy/* 200": 3,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 17,
+            "buttons": 19,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "type": "linked assigned task",
+          "expectedDestination": "X-F-P04",
+          "clicked": true,
+          "reached": "X-F-P04",
+          "afterAction": {
+            "GET api/*/proxy/* 200": 1
+          },
+          "outcome": "Opened the offered assigned task",
+          "finished": "2026-12-09T16:56:47.453Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "X-F-P01",
+        "X-F-P04",
+        "X-F-P07"
+      ],
+      "finished": "2026-12-09T16:56:47.469Z"
+    },
+    {
+      "card": "programmes-feedback-owner",
+      "started": "2026-12-09T16:59:44.984Z",
+      "tasks": [
+        {
+          "id": "X-F-P06",
+          "started": "2026-12-09T16:59:49.883Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 200": 1
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:59:51.049Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T16:59:51.060Z"
+    }
+  ],
+  "finished": "2026-12-09T16:59:51.246Z",
+  "earlierAttempts": [
+    {
+      "card": "theatre-config-checker",
+      "started": "2026-12-09T16:53:12.619Z",
+      "tasks": [
+        {
+          "id": "M14-S01",
+          "started": "2026-12-09T16:53:15.235Z",
+          "outcome": "Task entry no longer offered",
+          "finished": "2026-12-09T16:53:15.312Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M14-S01"
+      ],
+      "finished": "2026-12-09T16:53:15.324Z"
+    },
+    {
+      "card": "patient",
+      "started": "2026-12-09T16:53:20.035Z",
+      "tasks": [],
+      "signedIn": true,
+      "offeredTasks": [],
+      "finished": "2026-12-09T16:53:22.549Z"
+    },
+    {
+      "card": "credential-recorder",
+      "started": "2026-12-09T16:53:56.388Z",
+      "tasks": [],
+      "signedIn": true,
+      "offeredTasks": [],
+      "finished": "2026-12-09T16:53:58.914Z"
+    },
+    {
+      "card": "credential-verifier",
+      "started": "2026-12-09T16:53:58.916Z",
+      "tasks": [],
+      "signedIn": true,
+      "offeredTasks": [],
+      "finished": "2026-12-09T16:54:00.999Z"
+    },
+    {
+      "card": "report-designer",
+      "started": "2026-12-09T16:54:09.083Z",
+      "tasks": [
+        {
+          "id": "M28-S01",
+          "started": "2026-12-09T16:54:11.453Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 2,
+            "GET api/*/proxy/*/* 403": 4,
+            "GET api/analytics/proxy/dashboard 403": 2,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:54:13.352Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M28-S01",
+        "M28-S24",
+        "M28-S22",
+        "M28-S23"
+      ],
+      "error": "timeout",
+      "finished": "2026-12-09T16:54:25.370Z"
+    },
+    {
+      "card": "directive-maker",
+      "started": "2026-12-09T16:54:25.373Z",
+      "tasks": [
+        {
+          "id": "M32-S01",
+          "started": "2026-12-09T16:54:28.344Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 2,
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/privacy/proxy/* 403": 3,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:54:30.283Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M32-S01",
+        "M32-S05"
+      ],
+      "error": "timeout",
+      "finished": "2026-12-09T16:54:42.300Z"
+    },
+    {
+      "card": "directive-checker",
+      "started": "2026-12-09T16:54:42.301Z",
+      "tasks": [
+        {
+          "id": "M32-S01",
+          "started": "2026-12-09T16:54:48.163Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 2,
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/privacy/proxy/* 403": 3,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:54:50.106Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M32-S01",
+        "M32-S05"
+      ],
+      "error": "timeout",
+      "finished": "2026-12-09T16:55:02.127Z"
+    },
+    {
+      "card": "directive-activator",
+      "started": "2026-12-09T16:55:02.129Z",
+      "tasks": [
+        {
+          "id": "M32-S01",
+          "started": "2026-12-09T16:55:05.072Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 2,
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/privacy/proxy/* 403": 3,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:55:07.154Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "M32-S01",
+        "M32-S05"
+      ],
+      "error": "timeout",
+      "finished": "2026-12-09T16:55:19.177Z"
+    },
+    {
+      "card": "access-approver",
+      "started": "2026-12-09T16:55:24.420Z",
+      "tasks": [],
+      "signedIn": true,
+      "offeredTasks": [],
+      "finished": "2026-12-09T16:55:27.151Z"
+    },
+    {
+      "card": "programmes-finance-checker",
+      "started": "2026-12-09T16:55:45.988Z",
+      "tasks": [
+        {
+          "id": "FIN-F-P01",
+          "started": "2026-12-09T16:55:48.834Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 403": 4,
+            "GET api/*/proxy/* 403": 1,
+            "GET api/*/proxy/* 200": 1,
+            "GET api/*/proxy/*/* 200": 2,
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:55:50.848Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "FIN-F-P01",
+        "X-F-P06"
+      ],
+      "error": "timeout",
+      "finished": "2026-12-09T16:56:02.881Z"
+    },
+    {
+      "card": "programmes-surveillance",
+      "started": "2026-12-09T16:56:02.884Z",
+      "tasks": [
+        {
+          "id": "SUR-F-P02",
+          "started": "2026-12-09T16:56:05.484Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 1,
+            "GET api/*/proxy/*/* 403": 3,
+            "GET api/*/proxy/*/* 200": 5,
+            "GET api/*/proxy/* 200": 1,
+            "GET api/registry/proxy/* 200": 2,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/registry/proxy/*/* 200": 25
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 5,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:56:07.611Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "SUR-F-P02",
+        "X-F-P06"
+      ],
+      "error": "timeout",
+      "finished": "2026-12-09T16:56:19.631Z"
+    },
+    {
+      "card": "programmes-surveillance-checker",
+      "started": "2026-12-09T16:56:19.633Z",
+      "tasks": [
+        {
+          "id": "SUR-F-P02",
+          "started": "2026-12-09T16:56:22.956Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/*/proxy/*/* 200": 3,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1,
+            "GET api/registry/proxy/*/* 200": 25
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 5,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:56:26.103Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "SUR-F-P02",
+        "X-F-P06"
+      ],
+      "error": "timeout",
+      "finished": "2026-12-09T16:56:38.117Z"
+    },
+    {
+      "card": "patient",
+      "started": "2026-12-09T16:57:10.317Z",
+      "tasks": [
+        {
+          "id": "patient-portal-home",
+          "started": "2026-12-09T16:57:13.482Z",
+          "atTask": true,
+          "onOpen": {},
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 12,
+            "enabledButtons": 12,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:57:13.835Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "patient-portal-home"
+      ],
+      "finished": "2026-12-09T16:57:13.843Z"
+    },
+    {
+      "card": "programmes-finance-checker",
+      "started": "2026-12-09T16:57:55.229Z",
+      "tasks": [
+        {
+          "id": "FIN-F-P01",
+          "started": "2026-12-09T16:57:59.961Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/*/* 200": 1
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 0,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:58:01.343Z"
+        },
+        {
+          "id": "X-F-P06",
+          "started": "2026-12-09T16:58:03.727Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 200": 1
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:58:04.914Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "FIN-F-P01",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T16:58:04.926Z"
+    },
+    {
+      "card": "programmes-surveillance",
+      "started": "2026-12-09T16:58:04.928Z",
+      "tasks": [
+        {
+          "id": "SUR-F-P02",
+          "started": "2026-12-09T16:58:09.912Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/*/proxy/*/* 200": 3,
+            "GET api/registry/proxy/*/* 200": 25
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 5,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:58:11.727Z"
+        },
+        {
+          "id": "X-F-P06",
+          "started": "2026-12-09T16:58:14.071Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 200": 1
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:58:15.266Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "SUR-F-P02",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T16:58:15.276Z"
+    },
+    {
+      "card": "programmes-surveillance-checker",
+      "started": "2026-12-09T16:58:15.278Z",
+      "tasks": [
+        {
+          "id": "SUR-F-P02",
+          "started": "2026-12-09T16:58:20.016Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/registry/proxy/* 200": 1,
+            "GET api/*/proxy/*/* 200": 3,
+            "GET api/registry/proxy/*/* 200": 25
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 5,
+            "enabledButtons": 2,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:58:21.742Z"
+        },
+        {
+          "id": "X-F-P06",
+          "started": "2026-12-09T16:58:24.054Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 200": 1
+          },
+          "area": "main content",
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:58:25.272Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "SUR-F-P02",
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T16:58:25.282Z"
+    },
+    {
+      "card": "programmes-feedback-owner",
+      "started": "2026-12-09T16:56:47.473Z",
+      "tasks": [
+        {
+          "id": "X-F-P06",
+          "started": "2026-12-09T16:56:50.009Z",
+          "atTask": true,
+          "onOpen": {
+            "GET api/*/proxy/* 403": 1,
+            "GET api/*/proxy/*/* 403": 5,
+            "GET api/*/proxy/* 200": 2,
+            "GET api/operations/proxy/*/facility-profile/display 200": 1
+          },
+          "inventory": {
+            "rows": 0,
+            "buttons": 2,
+            "enabledButtons": 0,
+            "alerts": 0
+          },
+          "outcome": "No eligible read or linked task control was offered",
+          "finished": "2026-12-09T16:56:51.569Z"
+        }
+      ],
+      "signedIn": true,
+      "offeredTasks": [
+        "X-F-P06"
+      ],
+      "finished": "2026-12-09T16:56:51.580Z"
+    }
+  ]
+}

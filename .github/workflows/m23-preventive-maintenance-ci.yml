@@ -79,7 +79,7 @@ jobs:
           MEDICURIA_OPS_TEST_ADMIN_PASSWORD: ops-ci-admin
         run: mvn -B -ntp -Dtest='MaintenanceRulesTest,MaintenancePgIntegrationTest,OperationsBusinessPgIntegrationTest' test
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
-        run: python3 tools/assert_surefire_ran.py services/operations-core/target/surefire-reports --required tools/pg_required/ops-m23.txt --allow tools/pg_skip_allowlist.txt
+        run: python3 tools/assert_surefire_ran.py services/operations-core/target/surefire-reports --required tools/pg_required/assets-and-maintenance.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/operations-core/target/surefire-reports/*.txt || true

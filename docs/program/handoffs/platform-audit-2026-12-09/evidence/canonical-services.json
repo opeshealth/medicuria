@@ -1,0 +1,471 @@
+{
+  "started": "2026-12-09T12:34:56.193668+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "nutrition-core",
+      "modulesInScope": [
+        "M26"
+      ],
+      "selector": "NutritionPgIntegrationTest",
+      "started": "2026-12-09T12:35:11.860412+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "concurrentDuplicateRequestsYieldExactlyOneWinner",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "revokedDietaryOrderHoldsPlannedMealsAndBlocksDelivery",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "resolvingAnEscalatedIncidentKeepsTheOriginalEscalation",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "releaseHoldsLinesWhoseDietChangedSincePlanning",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "incidentsEscalateAndResolveWithIndependence",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "concurrentApprovalsAreSerialisedByOptimisticVersion",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "amendmentSupersedesAtomicallyAndOrderHistoryIsImmutable",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "mistakenPatientIdentityIsRejectedAndEscalated",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "upgradeLeavesEarlierResolvedRowsUntouched",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "invalidStateCodeCombinationsCannotCreateOrReplaceAnAssessment",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "concurrentSweepsExpireEachOrderExactlyOnce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "refusedM32DecisionStopsPatientReadAndBothPrintModels",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "kitchenStaffCannotCreateOrChangeClinicalPrescriptions",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "resolvingANeverEscalatedIncidentRecordsNoEscalation",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "expirySweepPersistsExpiredOnceWithAuditOutboxAndHoldsMeals",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "dietSafetyLimitsAreTwoPersonSettingsWithNoClinicalDefault",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "activeFastingExcludesPatientFromPlanAndBlocksLater",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "allergyAddedAfterApprovalBlocksUntilClinicallyReconciled",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "dispatchApprovalMustBeIndependentAndSubstitutionsMustBeDecided",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "hospitalSettingIsVersionedPermissionedAndScoped",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "allergyAddedAfterPlanningHoldsOnlyAffectedUndeliveredMeals",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "feedRejectsStaleAndUnknownPatients",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "runtimeRoleIsLeastPrivilegedAndRlsIsForcedEverywhere",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "idempotentReplayAndKeyReuseWithDifferentPayload",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "dischargeHoldsUndeliveredMealsAndDeliveredMealsAreLeftAlone",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "prescriberCannotApproveOwnOrderAndApprovalNeedsFreshAllergyReconciliation",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "fullLifecyclePrescribedCheckedPreparedDeliveredAcknowledged",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "worklistFiltersSortsPagesAndFlagsExceptions",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "conflictingDietInstructionsAreRejectedByDomainAndByDatabase",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "expirySweepIsPermissionedScopedAndBounded",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "fastingStartedAfterDispatchApprovalBlocksTrayLoad",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "bedMoveDischargeAndNewFastingAreReviewedAtFeedTimeNotAtTheDoor",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "dietOrderPrintModelIsBoundToTheCatalogAndNeverIssuable",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "duplicateMealIssuanceIsImpossible",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "cutoffIsEnforced",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "databaseRefusesPartialOrMissingEscalationFacts",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "outdatedAllergyInformationBlocksProductionAndDelivery",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "withdrawalHoldsOnlyUndeliveredMealsAndCannotBeReplayedAcrossPatients",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "crossHospitalAndCrossFacilityAccessIsImpossible",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "sweepRacingRevokeProducesExactlyOneTerminalTransition",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "trayPrintModelIsBoundShowsSafetyBlocksAndRespectsScope",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "revokeRacingTheDeliveryGateNeverShipsRevokedDiet",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "substitutionWithPatientAllergenCannotBeApproved",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.nutrition.NutritionPgIntegrationTest",
+          "test": "invalidHandoversAreRefused",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T12:37:33.068526+00:00"
+    },
+    {
+      "service": "clinical-core",
+      "modulesInScope": [
+        "M08",
+        "M12"
+      ],
+      "selector": "ImagingConnectedPgIntegrationTest,ImagingHttpPgIntegrationTest,MedicationPgIntegrationTest",
+      "started": "2026-12-09T12:37:33.148665+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.imaging.ImagingConnectedPgIntegrationTest",
+          "test": "theDatabaseItselfRefusesABookingOnAResourceNotApprovedForTheProcedure",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingConnectedPgIntegrationTest",
+          "test": "aRefusedLaunchCommandMaySucceedOnceAndEveryOutcomeIsAudited",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingConnectedPgIntegrationTest",
+          "test": "concurrentCallsWithOneCommandHandOutAtMostOneToken",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingConnectedPgIntegrationTest",
+          "test": "aRepeatedLaunchCommandNeverHandsOutASecondToken",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingConnectedPgIntegrationTest",
+          "test": "theStudyViewerOpensThroughDicomwebAndInvokeImageDisplayAndSurvivesAPacsOutage",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingConnectedPgIntegrationTest",
+          "test": "aVerifiedAmendmentIsDeliveredToTheRequestingClinicianAndNeedsItsOwnReceipt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingConnectedPgIntegrationTest",
+          "test": "theNativeM02AppointmentIsReadLiveForTheSamePatientProcedureStatusAndFacility",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingHttpPgIntegrationTest",
+          "test": "fullWorkflowOverRealHttpAndPostgres",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.imaging.ImagingHttpPgIntegrationTest",
+          "test": "theBoundaryFailsClosedAndScopeIsNeverReadFromTheCaller",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "everyCommandStaysInsideTheCareScopeOfTheSession",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "r01HundredPairedAllergyUpdatesAndOrderAuthorizations",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "replayReturnsTheOriginalAndADifferentRequestConflicts",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "darkByDefaultAndEnablingNeedsBothFlagAndReference",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "cancelBeforeConsumeDenies",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "rejectAndReviewAndOverride",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "highAlertNeedsAnIndependentCheckOfThatExactVersion",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "ticketIsOneUseAndReplaysAndABindingMismatchDoesNotBurnIt",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "issueRefusesReviewRequiredInactiveAndBadQuantities",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "shippedConfigurationIsEmptyAndRefuses",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "dosesAreMintedByTheOrderOwnerAndReplay",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "lifecycleIsEnforcedAndCancelOfADraftAdvancesNothing",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "reassessmentQueueIsDrivenByTheRevisionAndClearsOnlyOnPass",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "reconciliationIsMakerCheckerAndUnresolvedLinesBlock",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "expiryDeniesAndIsDurable",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "cancelAfterConsumeRaisesAStopAndItResolvesOnce",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "authorizeRecordsRevisionAndInputVersionsAndAdvances",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "issueRefusesWithoutAReleasePolicy",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "theDatabaseRefusesBypassesEvenForTheRuntimeRole",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "crossFacilityAndWrongRoleAndForgedPatient",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "incompleteSnapshotRoutesToReviewAndCannotBeAuthorized",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "r01ForcedSerialOrderOrderThenAllergy",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "configurationIsMakerCheckerAndValidated",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "anActorReplaysOnlyItsOwnCommandAfterThePatientLeftItsList",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "r01ForcedSerialOrderAllergyThenOrder",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "lockDoseLocksTheOrderOnTheCallersTransactionAndDueDosesIsScoped",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "safetyChangeBeforeConsumeDeniesAndAfterConsumeRaisesAStop",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "crashBeforeCommitLeavesNothing",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "staleBasisRevisionRefuses",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "dosesRefuseDraftsAndReviewRequiredOrders",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "handoverNeedsAnAuthorizedDecisionAndFitsTheTicket",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "concurrentConsumesProduceOneDecision",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "lockDoseReportsTheHighAlertFlagAndRefusesWhenDark",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+          "test": "theDoctorSeesTheHandoverOfPatientsInTheCareScopeAndNothingElse",
+          "outcome": "error"
+        }
+      ],
+      "schedulingPeerPackageExit": 0,
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:41:19.605544+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:41:22.623676+00:00"
+}

@@ -1,0 +1,38 @@
+{
+  "verifiedUTC": "2026-12-09T17:59:03.302727+00:00",
+  "sourceCommit": "c30e2303787093fae333226dcc6da02bb526785b",
+  "accounts": 186,
+  "observedGrantCombinations": 2194,
+  "previousOpenCombinationsReviewed": 326,
+  "currentSource": 314,
+  "removedFromSourceStillConfigured": 12,
+  "affectedAccounts": 7,
+  "installedAccountsExercised": 9,
+  "additionalFreshSignIns": 1,
+  "ownerCasesPassed": {
+    "hr": 9,
+    "procurement": 8,
+    "theatre": 4
+  },
+  "allSelectedExecuted": true,
+  "offlineBrowserChecks": [
+    "186 account entries",
+    "search and expansion",
+    "retired surgeon permissions displayed",
+    "payroll signed-in permission table visible"
+  ],
+  "sha256": {
+    "account-access.html": "85dd8b3f529979e97c7646a1e841e9e1e345239af6f36bfcceff14930f363a1f",
+    "grant-trace.json": "2ad3d506891255a5876f18e36f6c25184499887de260ed62281203a9725695f1",
+    "hr-owner-results.json": "e799de8498c3400d9f36652b8b91917d5aeba3a05c38a4dcbf84fca3f2d917f4",
+    "hr-repeat-workflow.json": "3325e7a90497d8ef3a69b1e505fa46bb47c3ca2ebe3f30f222fcf3f0a73b1703",
+    "installed-workflows.cjs": "373fca124d2175b5d93ce9985276168bfd59bb0bb8e769a31c420b81047a2a47",
+    "installed-workflows.json": "8bf50fd6e8901f52970b6ff8a486ddce92a05d6c7529b2138e7408a6f098177c",
+    "owner-workflows.py": "8f006a6e5350b38bddceed7946cae2cf4c1104565dd56dcb066738dd406a4c7c",
+    "procurement-owner-results.json": "62aabedb914eaba6bb5209ef84e7ee13e5139617b947f325bac727f5a61f49e3",
+    "publish-accounts.py": "d3046c6b295209562c6bb0fac584141b049df214a8271b6656b47f13d773bafe",
+    "README.md": "d31541aec22a405f5094f443cf736c2baabebd364be967252518c6dd6a5d3e91",
+    "theatre-owner-results.json": "b5eff9be51ce6308e8263e2aade645a9ef75dfed1955aad29272b6355e1f1808",
+    "trace-grants.py": "fe13ae77403541e9446f429931c514f868d55f7f97a5b81dd0608ce4797ab210"
+  }
+}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // SYNTHETIC-DATA ONLY navigation evidence for M04 (Encounters, admission and beds), worker w4.
 // Drives system Chrome through the deploy/synthetic stack (compose.yaml + compose.e2e.yaml). For every M04 screen it clicks
 // group -> module -> screen in the app shell, checks the real task renders (not the unintegrated placeholder), deep link, refresh,
@@ -37,7 +38,7 @@ async function run(id, fn) {
     else record(id, "NOT_VERIFIED", "runner error: " + String(e.message).slice(0, 300));
   }
 }
-const shot = async (page, name) => { try { await page.screenshot({ path: path.join(OUT, name + ".png"), fullPage: false }); } catch { /* evidence only */ } };
+const shot = async (page, name) => { try { await page.screenshot({ path: path.join(OUT, screenEvidenceName(name + ".png")), fullPage: false }); } catch { /* evidence only */ } };
 
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });

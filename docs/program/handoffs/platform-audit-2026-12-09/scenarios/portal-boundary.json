@@ -1,0 +1,88 @@
+{
+  "started": "2026-12-09T13:29:04.701Z",
+  "context": "fresh browser with no patient or staff sign-in",
+  "rows": [
+    {
+      "id": "M18-S01",
+      "when": "2026-12-09T13:29:12.226Z",
+      "addressReturned": true,
+      "status": 200,
+      "ownerResponses": {},
+      "signInLink": true,
+      "sessionNotice": false
+    },
+    {
+      "id": "M18-S02",
+      "when": "2026-12-09T13:29:14.985Z",
+      "addressReturned": true,
+      "status": 200,
+      "ownerResponses": {},
+      "signInLink": true,
+      "sessionNotice": false
+    },
+    {
+      "id": "M18-S03",
+      "when": "2026-12-09T13:29:17.926Z",
+      "addressReturned": true,
+      "status": 200,
+      "ownerResponses": {},
+      "signInLink": true,
+      "sessionNotice": false
+    },
+    {
+      "id": "M18-S04",
+      "when": "2026-12-09T13:29:21.903Z",
+      "addressReturned": true,
+      "status": 200,
+      "ownerResponses": {},
+      "signInLink": true,
+      "sessionNotice": false
+    },
+    {
+      "id": "M18-S05",
+      "when": "2026-12-09T13:29:24.358Z",
+      "addressReturned": true,
+      "status": 200,
+      "ownerResponses": {},
+      "signInLink": true,
+      "sessionNotice": false
+    },
+    {
+      "id": "M18-S06",
+      "when": "2026-12-09T13:29:27.195Z",
+      "addressReturned": true,
+      "status": 200,
+      "ownerResponses": {},
+      "signInLink": true,
+      "sessionNotice": false
+    },
+    {
+      "id": "M18-S07",
+      "when": "2026-12-09T13:29:32.468Z",
+      "addressReturned": false,
+      "status": 200,
+      "ownerResponses": {},
+      "signInLink": false,
+      "sessionNotice": false
+    },
+    {
+      "id": "M18-S08",
+      "when": "2026-12-09T13:29:36.679Z",
+      "addressReturned": true,
+      "status": 200,
+      "ownerResponses": {},
+      "signInLink": true,
+      "sessionNotice": false
+    },
+    {
+      "id": "M18-S09",
+      "when": "2026-12-09T13:29:41.169Z",
+      "addressReturned": true,
+      "status": 200,
+      "ownerResponses": {},
+      "signInLink": true,
+      "sessionNotice": false
+    }
+  ],
+  "finished": "2026-12-09T13:29:48.498Z"
+}

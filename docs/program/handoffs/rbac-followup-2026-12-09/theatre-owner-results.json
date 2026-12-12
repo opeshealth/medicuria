@@ -1,0 +1,58 @@
+{
+  "sourceCommit": "c30e2303787093fae333226dcc6da02bb526785b",
+  "lane": "theatre",
+  "startedUTC": "2026-12-09T17:55:51.795151+00:00",
+  "expectedCases": {
+    "M14SurgeryPgTest": [
+      "configurationIsMakerCheckerAndFrozen",
+      "emergencyExceptionNeedsIndependentApprovalAndAnEmergencyCase",
+      "receivingSessionMustAuthenticateAndKeepItsCurrentGrant",
+      "theResponsibleSurgeonSignsTheExactOperativeSummaryAndACorrectionNeedsANewSignature"
+    ]
+  },
+  "invocation": [
+    "mvn",
+    "-o",
+    "-B",
+    "-ntp",
+    "-Dmaven.repo.local=/cache",
+    "-DargLine=-Xmx220m",
+    "-Dtest=M14SurgeryPgTest#configurationIsMakerCheckerAndFrozen+emergencyExceptionNeedsIndependentApprovalAndAnEmergencyCase+receivingSessionMustAuthenticateAndKeepItsCurrentGrant+theResponsibleSurgeonSignsTheExactOperativeSummaryAndACorrectionNeedsANewSignature",
+    "test"
+  ],
+  "runnerImage": "maven:3.9-eclipse-temurin-25",
+  "databaseImage": "postgres:18.6",
+  "databaseNetwork": "private container namespace with no published ports",
+  "cases": [
+    {
+      "class": "M14SurgeryPgTest",
+      "test": "theResponsibleSurgeonSignsTheExactOperativeSummaryAndACorrectionNeedsANewSignature",
+      "outcome": "pass",
+      "seconds": "7.024"
+    },
+    {
+      "class": "M14SurgeryPgTest",
+      "test": "receivingSessionMustAuthenticateAndKeepItsCurrentGrant",
+      "outcome": "pass",
+      "seconds": "15.807"
+    },
+    {
+      "class": "M14SurgeryPgTest",
+      "test": "emergencyExceptionNeedsIndependentApprovalAndAnEmergencyCase",
+      "outcome": "pass",
+      "seconds": "0.763"
+    },
+    {
+      "class": "M14SurgeryPgTest",
+      "test": "configurationIsMakerCheckerAndFrozen",
+      "outcome": "pass",
+      "seconds": "0.207"
+    }
+  ],
+  "databaseVersion": "18.6 (Debian 18.6-1.pgdg13+2)",
+  "migrationsApplied": 90,
+  "mavenExit": 0,
+  "allSelectedExecuted": true,
+  "privateDatabaseRemoved": true,
+  "finishedUTC": "2026-12-09T17:58:16.091566+00:00"
+}

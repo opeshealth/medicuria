@@ -24,6 +24,6 @@ The M03-S03 route also already has Sign: `TriageCommandPanel` (`components/triag
 
 **Changed:** the M03-S03 `limitsEn`/`limitsFr` in `ClinicalReadWorkspace.tsx`. The old text said that observations, priority, sign-off and handover were not enabled, which was false. It now says the screen shows case status, that observations, signing and priority are in the panel below, and that handover is on the handover screen. No test pinned the old text.
 
-**Tests:** `node --test` on canonical_261_route_registry, facility_zone_screens, m01_s01_s03_web, m03_connected_screens_web and r05_triage_officer_patterns gave 24 pass, 0 fail. The browser suites (`nav_m03_triage_browser.cjs`, `r05_triage_officer.browser.mjs`, `real_clinical_screen_browser.mjs`) need a running stack and were not run.
+**Tests:** `node --test` on canonical_261_route_registry, facility_zone_screens, patient-search-and-identity-profile, m03_connected_screens_web and r05_triage_officer_patterns gave 24 pass, 0 fail. The browser suites (`nav_m03_triage_browser.cjs`, `r05_triage_officer.browser.mjs`, `real_clinical_screen_browser.mjs`) need a running stack and were not run.
 
 **Decision for the coordinator:** either fold this component's step layout into TriageCommandPanel (its owner), or approve a cookie-BFF transport adapter in ux-core. Until then this component stays unmounted.

@@ -1,9 +1,9 @@
 /** Data-bound previews of the print register (P01, P02, P03, P04, P05, P08, P09, P13, P14 and the blood bank forms HT-BLO-005/006/008). Values come only from the module's own authorized BFF routes.
  * A document whose main record is missing, refused, closed or not final is refused as a whole. A field without a value always says why;
  * it is never left blank. Release is never decided here: the issuance gate has no evidence and always blocks. */
-import {loadP03,presentP03} from "../lab/print-p03.ts";
-import {loadP04,presentP04} from "../lab/print-p04.ts";
-import {loadP05,presentP05} from "../imaging/print-p05.ts";
+import {loadP03,presentP03} from "../lab/specimen-collection-label.ts";
+import {loadP04,presentP04} from "../lab/laboratory-result-report.ts";
+import {loadP05,presentP05} from "../imaging/radiology-report.ts";
 import {bloodCode,loadBlood,presentBlood} from "../m15/print-blood.ts";
 export type Locale="en"|"fr";
 export type Json=Record<string,unknown>;

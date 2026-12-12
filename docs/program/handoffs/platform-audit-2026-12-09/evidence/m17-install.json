@@ -1,0 +1,27 @@
+{
+  "started": "2026-12-09T12:28:04.673300+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "specialty-core",
+      "modulesInScope": [
+        "M17"
+      ],
+      "selector": "PackageInstallerPgIntegrationTest",
+      "started": "2026-12-09T12:28:41.381885+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.specialty.install.PackageInstallerPgIntegrationTest",
+          "test": "freshMigrationScopedInstallReplayImmutabilityAndWriteFence",
+          "outcome": "failure"
+        }
+      ],
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:30:56.717914+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:31:00.767288+00:00"
+}

@@ -22,7 +22,7 @@ class WiringV3Tests(unittest.TestCase):
         self.root = Path(self.temp.name)
         mids = [f"M{i:02d}" for i in range(1, 41)]
         self.assertEqual(sum(COUNTS), 249)
-        modules = [{"id": m} for m in mids]
+        modules = [{"id": m, "fileStem": "patient-portal" if m == "M18" else m} for m in mids]
         screens = []; navs = []
         for module, count in zip(mids, COUNTS):
             for i in range(1, count+1):
@@ -61,7 +61,7 @@ class WiringV3Tests(unittest.TestCase):
 
     def test_route_drift_is_rejected(self):
         self.call('scaffold')
-        p=self.root/'wiring guide/manifests/M18.json'
+        p=self.root/'wiring guide/manifests/patient-portal.json'
         d=json.loads(p.read_text());d['screens'][0]['route']='/workforce/clinical/M18-S01'
         write(p,d)
         res=self.call('audit','--mode','structure','--module','M18')

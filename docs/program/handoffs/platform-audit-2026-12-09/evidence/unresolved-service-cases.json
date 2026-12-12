@@ -1,0 +1,478 @@
+[
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.imaging.ImagingHttpPgIntegrationTest",
+    "case": "fullWorkflowOverRealHttpAndPostgres",
+    "outcome": "failure",
+    "diagnostic": "The active imaging configuration response missed the test\u2019s expected serialized JSON substring. The end-to-end workflow stopped there.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "failure"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "failure"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "everyCommandStaysInsideTheCareScopeOfTheSession",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "cancelBeforeConsumeDenies",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "ticketIsOneUseAndReplaysAndABindingMismatchDoesNotBurnIt",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "issueRefusesReviewRequiredInactiveAndBadQuantities",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "expiryDeniesAndIsDurable",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "cancelAfterConsumeRaisesAStopAndItResolvesOnce",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "safetyChangeBeforeConsumeDeniesAndAfterConsumeRaisesAStop",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "handoverNeedsAnAuthorizedDecisionAndFitsTheTicket",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "concurrentConsumesProduceOneDecision",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "clinical-core",
+    "class": "org.medicuria.medication.MedicationPgIntegrationTest",
+    "case": "theDoctorSeesTheHandoverOfPatientsInTheCareScopeAndNothingElse",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "error"
+      },
+      {
+        "source": "clinical-followup",
+        "outcome": "error"
+      },
+      {
+        "source": "canonical-services",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "operations-core",
+    "class": "org.medicuria.operations.billing.BillingPgTest",
+    "case": "chargeReversalInvoiceCancellationDiscountAndZeroValueRules",
+    "outcome": "failure",
+    "diagnostic": "The command was denied on capabilities before the test reached its expected domain outcome.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "failure"
+      },
+      {
+        "source": "additional-services",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "operations-core",
+    "class": "org.medicuria.operations.billing.BillingPgTest",
+    "case": "ledgerIsAppendOnlyBalancedAndScopedByForceRls",
+    "outcome": "failure",
+    "diagnostic": "Assertion expected 34 and observed 40. Verify the expected count or state against the current schema.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "failure"
+      },
+      {
+        "source": "additional-services",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "operations-core",
+    "class": "org.medicuria.operations.blood.BloodApiPgTest",
+    "case": "labResultsRecordedByOneVerifiedByAnotherUnlockReservation",
+    "outcome": "failure",
+    "diagnostic": "The workflow expected HTTP 201 and received HTTP 409.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "failure"
+      },
+      {
+        "source": "additional-services",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "referrals-core",
+    "class": "org.medicuria.referrals.ReferralPgIntegrationTest",
+    "case": "isolationIdempotencyAndDatabaseForgeryDenials",
+    "outcome": "failure",
+    "diagnostic": "Assertion expected 12 and observed 13. Verify the expected count or state against the current schema.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "specialty-core",
+    "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+    "case": "everyTableForcesRlsAndRuntimeRoleIsRestricted",
+    "outcome": "failure",
+    "diagnostic": "Assertion expected 17 and observed 18. Verify the expected count or state against the current schema.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "failure"
+      },
+      {
+        "source": "client-retests",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "reliability-core",
+    "class": "org.medicuria.reliability.DomainRulesTest",
+    "case": "vocabulary",
+    "outcome": "failure",
+    "diagnostic": "The test expected 22 reliability permissions. The permission vocabulary contained 24. Reconcile the new permissions and their coverage.",
+    "runs": [
+      {
+        "source": "service-db",
+        "outcome": "failure"
+      },
+      {
+        "source": "reliability-fixture",
+        "outcome": "failure"
+      },
+      {
+        "source": "reliability-mounted",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "audit-relay",
+    "class": "org.medicuria.auditrelay.SourceRegistryCoverageTest",
+    "case": "everyAuditTableIsMappedOrExplicitlyExcluded",
+    "outcome": "failure",
+    "diagnostic": "The relay coverage check listed consultation_audit, medicuria_signin.audit and public.statistics_record_read_audit without forwarding or exclusion decisions.",
+    "runs": [
+      {
+        "source": "supporting-db",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "content-client",
+    "class": "org.medicuria.contentclient.ContentActivationsHttpIntegrationTest",
+    "case": "anotherFacilitysActivationIsInvisible",
+    "outcome": "failure",
+    "diagnostic": "The content client withheld data with content_unavailable. The case expected no_active_content.",
+    "runs": [
+      {
+        "source": "client-retests",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "pharmacy-core",
+    "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+    "case": "locallyExpiredTicketIsNotSentToM08",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "pharmacy-peer",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "pharmacy-core",
+    "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+    "case": "lostIssueResponseReplaysTheSameTicket",
+    "outcome": "failure",
+    "diagnostic": "The test expected one issued release ticket after a lost response. The observed count was zero.",
+    "runs": [
+      {
+        "source": "pharmacy-peer",
+        "outcome": "failure"
+      }
+    ]
+  },
+  {
+    "service": "pharmacy-core",
+    "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+    "case": "lostConsumeResponseIsResolvedByLookupAndNeverRepeated",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "pharmacy-peer",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "pharmacy-core",
+    "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+    "case": "replayReturnsTheOriginalResultAndAConflictingBodyIsRefused",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "pharmacy-peer",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "pharmacy-core",
+    "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+    "case": "crossFacilityIsRefusedAtTheExchangeAndHiddenByM08",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "pharmacy-peer",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "pharmacy-core",
+    "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+    "case": "fullLifecycleOverHttpKeepsTheActingUserInM08Audit",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "pharmacy-peer",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "pharmacy-core",
+    "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+    "case": "expiredTicketIsDeniedByM08WithoutTrustingM13sClock",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "pharmacy-peer",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "pharmacy-core",
+    "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+    "case": "concurrentConsumeProducesOneDecision",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "pharmacy-peer",
+        "outcome": "error"
+      }
+    ]
+  },
+  {
+    "service": "pharmacy-core",
+    "class": "org.medicuria.pharmacy.ReleaseAuthorityRealM08PgIntegrationTest",
+    "case": "aLostStopReceiptIsRecoveredUnderTheNextShiftWithoutRepeatingDispensing",
+    "outcome": "error",
+    "diagnostic": "The medication interaction review was required before the scenario could reach its intended assertions.",
+    "runs": [
+      {
+        "source": "pharmacy-peer",
+        "outcome": "error"
+      }
+    ]
+  }
+]

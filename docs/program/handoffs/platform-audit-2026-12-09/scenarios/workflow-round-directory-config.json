@@ -1,0 +1,10 @@
+{
+  "time": "2026-12-09T16:38:52.788749+00:00",
+  "method": "Presence of named directory connection and audience settings in the installed web service. Only booleans were returned.",
+  "settings": {
+    "directoryConnectionConfigured": false,
+    "grantAdministrationConnectionConfigured": false,
+    "audienceConfigured": true,
+    "syntheticInProcessRequested": false
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "sourceDigest": "43fc6f6e42901c70532ec5f1c13954b4ceca2d9e2b9e2f793a1c56969e78e8f0",
+  "origin": "https://web-synthetic.test:20443",
+  "started": "2026-12-09T15:37:59.454Z",
+  "results": [
+    {
+      "key": "M04 doctor requests admission",
+      "started": "2026-12-09T15:38:07.190Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        }
+      ],
+      "steps": [
+        {
+          "operation": "encounter.request_admission",
+          "status": 200,
+          "code": null,
+          "expectedRevision": 2
+        }
+      ],
+      "reads": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 200,
+          "code": null
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M04-S03",
+      "atTask": true,
+      "phase": "submit admission request",
+      "sameVisit": true,
+      "persisted": true,
+      "revision": 3,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:38:30.672Z"
+    },
+    {
+      "key": "M04 independent admission approver decides",
+      "started": "2026-12-09T15:38:30.786Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        }
+      ],
+      "steps": [
+        {
+          "operation": "encounter.approve_admission",
+          "status": 200,
+          "code": null,
+          "expectedRevision": 3
+        }
+      ],
+      "reads": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 200,
+          "code": null
+        }
+      ],
+      "card": "admission-approver",
+      "home": true,
+      "screen": "M04-S03",
+      "atTask": true,
+      "phase": "approve previously submitted admission",
+      "sameVisit": true,
+      "persisted": true,
+      "revision": 4,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:38:49.604Z"
+    },
+    {
+      "key": "M05 signed-in doctor saves draft through owner",
+      "started": "2026-12-09T15:38:49.633Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        }
+      ],
+      "steps": [
+        {
+          "operation": "note.create_draft",
+          "status": 200,
+          "code": null,
+          "expectedRevision": 4
+        },
+        {
+          "operation": "note.write_draft",
+          "status": 200,
+          "code": null,
+          "expectedRevision": 5
+        }
+      ],
+      "reads": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 200,
+          "code": null
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M05-S02",
+      "atTask": true,
+      "phase": "draft and save text",
+      "sameVisit": true,
+      "saved": true,
+      "draft": true,
+      "sameNote": true,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:39:06.912Z"
+    },
+    {
+      "key": "M06 signed-in doctor records measurement through owner",
+      "started": "2026-12-09T15:39:06.924Z",
+      "http": [
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "POST",
+          "status": 200,
+          "service": "clinical"
+        },
+        {
+          "method": "GET",
+          "status": 200,
+          "service": "registry"
+        }
+      ],
+      "steps": [
+        {
+          "operation": "observation.capture_text",
+          "status": 200,
+          "code": null,
+          "expectedRevision": 6
+        }
+      ],
+      "reads": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 200,
+          "code": null
+        }
+      ],
+      "card": "doctor",
+      "home": true,
+      "screen": "M06-S01",
+      "atTask": true,
+      "phase": "record and read measurement",
+      "sameVisit": true,
+      "match": true,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:39:22.709Z"
+    },
+    {
+      "key": "M04 worklist filter coverage on an assigned visit",
+      "started": "2026-12-09T15:39:22.729Z",
+      "http": [],
+      "card": "doctor",
+      "home": true,
+      "screen": "M04-S01",
+      "atTask": true,
+      "first": {
+        "date": false,
+        "provider": false,
+        "visitType": false,
+        "moreFilters": false,
+        "selects": 0,
+        "tabs": 7,
+        "rows": 1
+      },
+      "second": {
+        "date": false,
+        "provider": false,
+        "visitType": false,
+        "moreFilters": false,
+        "selects": 0,
+        "tabs": 7,
+        "rows": 1
+      },
+      "assignedRow": true,
+      "result": "PASSED",
+      "finished": "2026-12-09T15:39:42.864Z"
+    }
+  ],
+  "existingScopedDirective": true,
+  "finished": "2026-12-09T15:39:45.169Z"
+}

@@ -1,0 +1,11 @@
+{
+  "commit": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "exit": 0,
+  "test": "operations-core admits a permission-less member on the display route only",
+  "receipt": [
+    "ok 1 - operations-core admits a permission-less member on the display route only",
+    "# pass 1",
+    "# fail 0",
+    "# skipped 0"
+  ]
+}

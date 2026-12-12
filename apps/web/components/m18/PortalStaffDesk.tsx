@@ -16,7 +16,7 @@ import {api as schedulingApi} from "../../lib/scheduling/client";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {Badge,Button,ConfirmDialog,Field,FormError,FormSection,Panel,StateMessage,TabList,TabPanel,WorklistTable,type Column,type Tone} from "../dashboards/kit";
 import {DetailPanel} from "../ui/DetailPanel";
-import styles from "./m18.module.css";
+import styles from "./portal-support-desk.module.css";
 
 type Lang="en"|"fr";
 export type DeskSection="ACCOUNTS"|"MESSAGES"|"BOOKINGS"|"RELEASES"|"CORRECTIONS"|"SETTINGS";

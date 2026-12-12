@@ -1,0 +1,717 @@
+{
+  "started": "2026-12-09T12:09:38.931111+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "staff-signin",
+      "modulesInScope": [
+        "M33"
+      ],
+      "selector": "default test suite",
+      "started": "2026-12-09T12:10:00.683414+00:00",
+      "cases": [],
+      "mavenExit": 1,
+      "buildDiagnostic": "[ERROR] Plugin org.apache.maven.plugins:maven-resources-plugin:3.4.0 or one of its dependencies could not be resolved:",
+      "finished": "2026-12-09T12:10:12.222643+00:00"
+    },
+    {
+      "service": "programmes-core",
+      "modulesInScope": [
+        "PROGRAMMES"
+      ],
+      "selector": "default test suite",
+      "started": "2026-12-09T12:10:12.227553+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.programmes.DomainRulesTest",
+          "test": "canonicalFormIsStableAndRefusesDecimals",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.DomainRulesTest",
+          "test": "payloadKeysAreExactlyTheMinimumContract",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.DomainRulesTest",
+          "test": "everyDatasetHasAnOhnEventNameAndOnlyInboundDatasetsHaveAnOwner",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.DomainRulesTest",
+          "test": "oneFacilityCannotNameTheSecretOfAnother(Path)",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.DomainRulesTest",
+          "test": "addressesThatCouldReachInternalServicesAreRefused(Path)",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.DomainRulesTest",
+          "test": "backoffGrowsToTheCeiling",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "nothingIsConfiguredAndLocalWorkContinues",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "aRedirectIsNotFollowedAndARefusalIsQuarantined",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "unknownCodesAreQuarantinedAndNeverGuessed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "routineReportsCountCasesAttestZeroAndSupersedeLateRevisions",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "aStoppedPeerUsesNoAttemptAndPausesSending",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "theEnvelopeFollowsOhn24AndTheSpecificationAndIsSigned",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "signalsNeedAnApprovedConditionAndRuleAndNeverDuplicateACase",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "everyTableIsForcedAndAnotherFacilitySeesNothing",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "remittanceDifferencesWaitForASecondPersonAndCostSnapshotsSupersede",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "commandsAreIdempotentAuditedAndNeedTheirOwnPermission",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "foreignTamperedStaleAndGappedFeedbackIsQuarantined",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "notificationLeavesThroughTheOutboxAndCorrectionsSupersedeIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "ohnPlatformTokensAndFeedbackPagesAreFollowed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "twoWorkersSendEachMessageOnce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "preventionDeliveriesNeedAnApprovedProductAndTheObstetricEpisode",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "aDatasetStaysOffUntilTwoPeopleTurnItOn",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "aRealConnectionNeedsAClientCertificateThatIsStillValid",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "aRolledBackSourceChangeLeavesNoEvent",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "outcomesStayUnknownUntilReviewedAndNotifiedAttributionIsCorrected",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "realDataStaysClosedWithoutGateEvidenceAndDeploymentAuthorization",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "consentDatasetsFailClosedAndStatutoryOnesDoNotAsk",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "settingsAreBoundedVersionedAndInForceAtOnce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "malariaCareLinksKeepReferencesAndNeedApprovedCodes",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "connectionNeedsHandshakeAndASecondPerson",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "aLostAnswerResendsTheSameBytesOnce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "identityLinksNeedStrongAssuranceAndTwoPeople",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "coverageRequestsAreDecidedByAnotherPersonWithTheAuthorityReference",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "oneRouteForOnePeriodAndAFencedEpochCannotReport",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "outagesRetryWithoutLossThenQuarantineAndTwoPersonRedrive",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "ohnHealthIdsAreFoundLinkedByTwoPeopleAndRequestedNeverInvented",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "eventsAreIdempotentOrderedAndImmutable",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "commodityBalancesAreReadFromTheOwnersOnlyForApprovedCodesAndFailClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "aMonthClosesWithItsReportsByTwoPeopleAndIsThenLocked",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "theSpecificationProfileReachesAppliedAndReconciled",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "ohn24ReconciliationProvesStorageAndRestoresALostEvent",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "automaticRunsCoverEachDatasetOnce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "m01MergesAreToldToOhnOnceAndOhnDecisionsBecomeProposalsForASecondPerson",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "payerAgeingBandsOpenAllocationsByIssueDateAndFailsClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "thePeopleWhoSetUpTheConnectionAreToldBeforeItsCertificateExpires",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ExchangePgIntegrationTest",
+          "test": "feedbackIsVerifiedDeduplicatedAndRoutedToItsOwner",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.IndicatorsPgIntegrationTest",
+          "test": "onlyTheVocabularyOfThePageIsAccepted",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.IndicatorsPgIntegrationTest",
+          "test": "nothingShipsAndEveryPageSaysWhyThereIsNoNumber",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.IndicatorsPgIntegrationTest",
+          "test": "aRejectedDraftNeverCounts",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.IndicatorsPgIntegrationTest",
+          "test": "theRuntimeRoleCannotRewriteHistory",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.IndicatorsPgIntegrationTest",
+          "test": "permissionsFollowThePageAndRlsKeepsFacilitiesApart",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.IndicatorsPgIntegrationTest",
+          "test": "theFeedNeedsAnApprovedCrosswalkAndAnAnsweringLedger",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.IndicatorsPgIntegrationTest",
+          "test": "expenseAccountsAreCopiedMappedAndUnmappedOnesAreNamed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.IndicatorsPgIntegrationTest",
+          "test": "theProgrammeHashIsTheOneM28Recomputes",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.IndicatorsPgIntegrationTest",
+          "test": "aDefinitionNeedsASecondPersonAndOnlyOneIsInForce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.OwnerRecordsTest",
+          "test": "everyLinkedKindHasAnOwnerRead",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.OwnerRecordsTest",
+          "test": "unconfiguredPlainOrTokenlessOwnersAreUnavailable",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.OwnerRecordsTest",
+          "test": "anUnavailableOwnerIsAnOutageNotARefusal",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.OwnerRecordsTest",
+          "test": "ownerReadsFailClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsPgIntegrationTest",
+          "test": "aNotificationIsAcknowledgedOnlyWhenTheExchangeAnswered",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsPgIntegrationTest",
+          "test": "malariaTestsAreCountedByTestAndResultCodeAndPositivesOnlyFromTheApprovedList",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsPgIntegrationTest",
+          "test": "withNoApprovedConditionEveryCountIsZeroAndTheAnswerSaysWhy",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsPgIntegrationTest",
+          "test": "casesNotificationsReportsLinksOutcomesAndInterventionsAreCounted",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsPgIntegrationTest",
+          "test": "theReadNeedsItsOwnPermissionAndOpensNothingElse",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsTest",
+          "test": "countsAreDecimalStringsAndARateWithNoDenominatorIsUndefined",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsTest",
+          "test": "aPeriodIsWholeLocalDaysAndBadInputIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsTest",
+          "test": "permissionAreaAndPeriodAreCheckedBeforeAnyDatabaseAccess",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsTest",
+          "test": "theBuilderRefusesKeysOutsideTheContract",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsTest",
+          "test": "theCodeListRouteAcceptsTheListOfPositiveMalariaResults",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.ProgrammeStatisticsTest",
+          "test": "theAreaDeclaresItsIndicatorsAndWhatTheServiceCannotProduce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "registryFindsOneExactMatchAndSendsEverythingElseToReview",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "aBrokenClientCertificateIsUnknownNotAnAnswer",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "withoutAdapterOrApprovedTariffThereIsNoPrice",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "eligibilityRefusalTimeoutAndMalformedAnswersAreUnknown",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "payerTariffContract",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "authorityAnswerIsShownAndADeclinedRequestCannotBeApprovedHere",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "eligibilitySuccessIsAReferenceAndARepeatIsNotSentAgain",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "everyAdapterIsOffUntilTheSettingAndASecondPersonTurnItOn",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "configurationIsCheckedAndRealModeStaysClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.programmes.UhcAdaptersPgTest",
+          "test": "consumptionStaysClosedBecauseNoDatasetIsDefined",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T12:13:14.076456+00:00"
+    },
+    {
+      "service": "audit-relay",
+      "modulesInScope": [
+        "M34"
+      ],
+      "selector": "default test suite",
+      "started": "2026-12-09T12:13:14.080521+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "otherFacilityRowsAreInvisibleThroughForcedRls",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "attestedEventsReachM34InOrderAndTheChainVerifies",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "withoutAttestationNothingIsAdmittedAndTheBacklogIsVisible",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "aBlockedHeadStopsItsStreamAndNothingOvertakesIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "outageLosesNothingAndRetriesDeliver",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "rejectedCredentialIsRetriedAndVisibleNeverDropped",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "aRelayTokenForAnotherFacilityCannotAdmitTheEvent",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "operationsSettingsChangesAreReadForTheirOwnFacilityOnly",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "anUnusableSourceRowKeepsEarlierRowsAndReadsUnhealthyWithoutPassingOverIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "signatureVerifiesOverTheExactEvidence",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "replayAfterALostAcknowledgementIsIdempotent",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "aQuietSourceRequiresAnActualSuccessfulPollAndAgesOutAcrossRestart",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "wrongRoleCannotReadWriteOrForgeAnything",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "concurrentWorkersDeliverEachEventOnceInOrder",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.AuditRelayHttpIntegrationTest",
+          "test": "concurrentCaptureAssignsEachEventOneSequence",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.SourceRegistryCoverageTest",
+          "test": "mappedColumnsExistInTheRealTables",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.SourceRegistryCoverageTest",
+          "test": "unmappedSourceOutcomeIsRefusedNotAssumedSuccessful",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.SourceRegistryCoverageTest",
+          "test": "everyAuditTableIsMappedOrExplicitlyExcluded",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.auditrelay.SourceRegistryCoverageTest",
+          "test": "actionNormalisationMatchesM34AndRefusesUnusableCodes",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.SourceRegistryCoverageTest",
+          "test": "everyM34ResponseMapsToAStateAndNothingIsDropped",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.SourceRegistryCoverageTest",
+          "test": "rejectsMappingsThatCouldInjectSql",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.auditrelay.SourceRegistryCoverageTest",
+          "test": "unconfiguredRelayFailsClosed",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:14:26.028558+00:00"
+    },
+    {
+      "service": "analytics-feed",
+      "modulesInScope": [
+        "M28"
+      ],
+      "selector": "default test suite",
+      "started": "2026-12-09T12:14:26.031830+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "aPreMigrationWatermarkResumesAtTheInclusiveOverlapBoundary",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "aFixedScanCompletesDuringWritesAndTheNextScanFindsALateCommit",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "rereadingTheOverlapWindowDoesNotDoubleCount",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "outageKeepsTheWatermarkAndIsVisibleThenCatchesUp",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "aRunningWorkerFollowsApprovalAndSuspensionAndKeepsEveryEvent",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "concurrentWorkersDoNotDoubleCount",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "outboxEventsReachM28WithoutThePayload",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "wrongRoleCannotReachFeedStateOrWrite",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "everyOutboxIsMappedOrExcluded",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "proposedDefinitionsAreAcceptedAsDraftsAndNeverApprovedByTheFeed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "unregisteredSourceSendsNothingAndIsVisible",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "lateCommitsLargerThanAPageAreAllDeliveredOnceInOnePass",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "failureOnTheSecondPagePersistsOnlyTheFirstAcknowledgedPage",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "equalTimestampsAcrossPageBoundariesAreNotLostOrRepeated",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "unverifiedSourceIsRefusedAndVisible",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "theFacilitySettingsOfM28ApplyWithoutARestart",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "boundedPassesResumeEqualTimestampsAfterRestartAndOutage",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.AnalyticsFeedHttpIntegrationTest",
+          "test": "otherFacilityEventsAreNotRead",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.FeedTokensTest",
+          "test": "refusedEndpointFailsAndConfigIsRequired",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.FeedTokensTest",
+          "test": "renewsBeforeExpiryAndKeepsTokensPerFacility",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.GeneratedFeedConfigTest",
+          "test": "theRetiredBearerFileContractStillStopsTheProcess",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.GeneratedFeedConfigTest",
+          "test": "theReaderAcceptsWhatTheGeneratorWrites",
+          "outcome": "error"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.GeneratedFeedConfigTest",
+          "test": "aLateIssuerDelaysDeliveryAndEachRestartIsAcknowledgedOnce",
+          "outcome": "error"
+        }
+      ],
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:16:10.271906+00:00"
+    },
+    {
+      "service": "privacy-client",
+      "modulesInScope": [
+        "M32"
+      ],
+      "selector": "default test suite",
+      "started": "2026-12-09T12:16:10.301623+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateDeploymentSwitchTest",
+          "test": "inertUnlessExplicitlyOn",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.privacyclient.PrivacyGateDeploymentSwitchTest",
+          "test": "switchedOnWithoutConfigurationRefuses",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T12:16:55.068426+00:00"
+    },
+    {
+      "service": "content-client",
+      "modulesInScope": [
+        "M30"
+      ],
+      "selector": "default test suite",
+      "started": "2026-12-09T12:16:55.069478+00:00",
+      "cases": [],
+      "mavenExit": 0,
+      "buildDiagnostic": "no test receipt",
+      "finished": "2026-12-09T12:17:38.635774+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:17:43.886560+00:00"
+}

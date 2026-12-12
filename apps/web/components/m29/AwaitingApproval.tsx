@@ -14,7 +14,7 @@ import {Badge,ConfirmDialog,StateMessage} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
 import {plain,post,settingName,useReads,when} from "./SettingsRegister";
 import {AREA,fieldWord,fill,isId,person,type Locale} from "./text";
-import styles from "./m29.module.css";
+import styles from "./facility-configuration.module.css";
 
 type Item={id:string;recordType:string;status:string;version:number;createdBy?:string;lastActor?:string;fields:Record<string,string|number>};
 type Change={field:string;old:string;next:string};

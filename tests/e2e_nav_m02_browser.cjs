@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // SYNTHETIC-DATA ONLY navigation evidence for M02 (worker w2). Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml).
 // Every case reports exactly one of PASS, NOT_VERIFIED, BROKEN or BLOCKED. Nothing here is a clinical, security or production acceptance.
 // Usage: node tests/e2e_nav_m02_browser.cjs [--lang en|fr|both]
@@ -55,7 +56,7 @@ async function step(page, lang, screen, id, fn) {
     const status = e instanceof Blocked ? "BLOCKED" : e instanceof NotVerified ? "NOT_VERIFIED" : "BROKEN";
     record(lang, screen, id, status, String(e.message).slice(0, 300));
   }
-  await page.screenshot({ path: path.join(OUT, `${lang}-${screen}-${id}.png`.replace(/[^A-Za-z0-9._-]/g, "_")), fullPage: true }).catch(() => {});
+  await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lang}-${screen}-${id}.png`).replace(/[^A-Za-z0-9._-]/g, "_")), fullPage: true }).catch(() => {});
 }
 const awaitResponse = (page, match) => { const p = page.waitForResponse(match, { timeout: 20000 }); p.catch(() => {}); return p; };
 

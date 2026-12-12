@@ -1,4 +1,0 @@
-# Classes that must EXECUTE (tests>0, skipped=0) in the CI lanes that run them; see tools/assert_surefire_ran.py
-# m23-preventive-maintenance-ci.yml -Dtest subset
-MaintenancePgIntegrationTest
-OperationsBusinessPgIntegrationTest

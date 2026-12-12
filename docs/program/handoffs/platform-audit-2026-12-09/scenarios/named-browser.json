@@ -1,0 +1,123 @@
+{
+  "started": "2026-12-09T13:14:00.965Z",
+  "origin": "https://medicuria.hospital:13443",
+  "rows": [
+    {
+      "key": "preference-storage-unavailable",
+      "card": "receptionist",
+      "started": "2026-12-09T13:14:26.128Z",
+      "observed": {
+        "initialTheme": "light",
+        "sessionOnly": true,
+        "darkChoiceEnabled": true,
+        "darkApplied": true,
+        "defaultsAfterReload": true
+      },
+      "finishedProcedure": true,
+      "serviceResponses": {
+        "GET api/operations/proxy/*/facility-profile/display 200": 2,
+        "GET api/operations/proxy/*/*/* 200": 2,
+        "GET api/registry/proxy/* 200": 1,
+        "GET api/scheduling/proxy/*/* 200": 1,
+        "GET api/scheduling/proxy/appointments/* 200": 1
+      },
+      "finished": "2026-12-09T13:14:46.012Z"
+    },
+    {
+      "key": "help-search",
+      "card": "receptionist",
+      "started": "2026-12-09T13:14:46.811Z",
+      "observed": {
+        "supportTopic": true,
+        "actualInstructions": true,
+        "supportTicketSubmit": 0,
+        "noMatch": true
+      },
+      "finishedProcedure": true,
+      "serviceResponses": {
+        "GET api/operations/proxy/*/*/* 200": 2,
+        "GET api/registry/proxy/* 200": 1,
+        "GET api/scheduling/proxy/appointments/* 200": 1,
+        "GET api/operations/proxy/*/facility-profile/display 200": 2,
+        "GET api/scheduling/proxy/*/* 200": 1
+      },
+      "finished": "2026-12-09T13:15:07.147Z"
+    },
+    {
+      "key": "registry-search-open",
+      "card": "receptionist",
+      "started": "2026-12-09T13:15:27.068Z",
+      "observed": {
+        "searchStatus": 422
+      },
+      "finishedProcedure": true,
+      "serviceResponses": {
+        "GET api/registry/proxy/* 200": 1,
+        "GET api/operations/proxy/*/facility-profile/display 200": 2,
+        "GET api/operations/proxy/*/*/* 200": 2,
+        "POST api/registry/proxy/search 422": 1
+      },
+      "finished": "2026-12-09T13:15:43.305Z"
+    },
+    {
+      "key": "registry-known-subject",
+      "card": "receptionist",
+      "started": "2026-12-09T13:17:27.753Z",
+      "observed": {},
+      "blocker": "timeout",
+      "serviceResponses": {
+        "GET api/operations/proxy/*/facility-profile/display 200": 2,
+        "GET api/operations/proxy/*/*/* 200": 2,
+        "GET api/scheduling/proxy/appointments/* 200": 1,
+        "GET api/registry/proxy/* 200": 1,
+        "GET api/scheduling/proxy/*/* 200": 1
+      },
+      "finished": "2026-12-09T13:17:49.247Z"
+    },
+    {
+      "key": "preference-save",
+      "card": "receptionist",
+      "started": "2026-12-09T13:36:43.907Z",
+      "observed": {
+        "fieldGroups": 6,
+        "browserScope": true,
+        "timePreview": true,
+        "motionAndContrast": true,
+        "saveKeyboardFocused": true,
+        "saveReceipt": true,
+        "persisted": true,
+        "reset": true
+      },
+      "finishedProcedure": true,
+      "serviceResponses": {
+        "GET api/registry/proxy/* 200": 1,
+        "GET api/scheduling/proxy/appointments/* 200": 1,
+        "GET api/scheduling/proxy/*/* 200": 1,
+        "GET api/operations/proxy/*/facility-profile/display 200": 3,
+        "GET api/operations/proxy/*/*/* 200": 4
+      },
+      "finished": "2026-12-09T13:37:20.293Z"
+    },
+    {
+      "key": "retired-page-return",
+      "card": "receptionist",
+      "started": "2026-12-09T13:37:22.421Z",
+      "observed": {
+        "explained": true,
+        "helpLink": false,
+        "returnedToWork": true
+      },
+      "finishedProcedure": true,
+      "serviceResponses": {
+        "GET api/operations/proxy/*/facility-profile/display 503": 1,
+        "GET api/operations/proxy/*/*/* 200": 2,
+        "GET api/scheduling/proxy/*/* 200": 1,
+        "GET api/registry/proxy/* 200": 1,
+        "GET api/scheduling/proxy/appointments/* 200": 1,
+        "GET api/operations/proxy/*/facility-profile/display 200": 1
+      },
+      "finished": "2026-12-09T13:37:47.612Z"
+    }
+  ],
+  "finished": "2026-12-09T13:37:48.196Z"
+}

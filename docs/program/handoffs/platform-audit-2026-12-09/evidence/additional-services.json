@@ -1,0 +1,644 @@
+{
+  "started": "2026-12-09T12:17:44.546369+00:00",
+  "head": "e9b8f77d232422c19a4dc654d64fb8c0aacca9f2",
+  "network": "no external network or published ports",
+  "lanes": [
+    {
+      "service": "staff-signin",
+      "modulesInScope": [
+        "M33"
+      ],
+      "selector": "default test suite",
+      "started": "2026-12-09T12:18:06.214017+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "onlyHashesAreStoredAndAuditHasNoSecrets",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "changePinIsNotForFirstSignInOrPasswordOnlyAccounts",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "typedIdIsForgiving",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "accountTakesTheStaffIdHrGeneratedAndRefusesOthers",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "pinRefusedWhenNotAllowedForTheRoleOrHospital",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "settingsChangesAreKeptInHistory",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "firstSignInRequiresPasswordAndPinBeforeAnythingElse",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "unknownIdAndWrongSecretLookTheSame",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "lockoutSurvivesANewStoreAndNeedsAdminAfterTen",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "adminResetPinForcesANewPinAtNextPasswordSignIn",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "auditIsAppendOnlyAndHashColumnsRefusePlainText",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.CredentialStorePgTest",
+          "test": "changingThePinNeedsThePasswordAndWrongPasswordsCountTowardLockout",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.DemoAccountsPgTest",
+          "test": "seededAccountsStartWithTheFirstSignInStepAndAdminsArePasswordOnly",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.DemoAccountsPgTest",
+          "test": "everyPersonaGetsOneAccountAndARerunAddsNothing",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.PinPolicyTest",
+          "test": "refusesRepeatsAndRuns",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.PinPolicyTest",
+          "test": "acceptsAnOrdinaryPin",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.PinPolicyTest",
+          "test": "refusesWrongLengthAndNonDigits",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.PinPolicyTest",
+          "test": "refusesTheStaffIdDigits",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.PinPolicyTest",
+          "test": "lengthSettingIsLimitedToSixToEight",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SecretHasherTest",
+          "test": "dummyVerifyTakesTimeButNeverSucceeds",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SecretHasherTest",
+          "test": "hashIsArgon2idWithOwaspParameters",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SecretHasherTest",
+          "test": "samePinGivesDifferentHashes",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SecretHasherTest",
+          "test": "malformedStoredHashIsARefusalNotACrash",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SecretHasherTest",
+          "test": "verifiesOnlyTheRightSecret",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "changePinPageNeedsThePasswordAndSaysTheSameForEveryRefusal",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "pinAndPasswordBothSignIn",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "formsNeedTheirFlowCookieAndToken",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "behindTheEdgeEveryFormPostsUnderTheBasePath",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "tooManyAttemptsFromOneAddressAreSlowedDown",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "everyRefusalSaysTheSameThing",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "firstSignInCannotFinishWithoutSettingPasswordAndPin",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "startRefusesAMissingOrOddState",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "pinResetLeadsToTheSetPinPage",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "passwordOnlyAccountCannotUseAPin",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "redeemNeedsTheSharedSecret",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInHttpPgTest",
+          "test": "startPageIsBilingualFlatAndUncached",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInLimiterTest",
+          "test": "tenthFailureLocksUntilAdministratorUnlocks",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInLimiterTest",
+          "test": "thresholdsAreChecked",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInLimiterTest",
+          "test": "successResetsTheCount",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInLimiterTest",
+          "test": "fifthFailureLocksForFifteenMinutes",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInLimiterTest",
+          "test": "fourFailuresStillOpen",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInLimiterTest",
+          "test": "failuresWhileLockedDoNotExtendPastAdminThresholdSilently",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.SignInLimiterTest",
+          "test": "freshAccountIsOpen",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.StaffIdTest",
+          "test": "normaliseAcceptsLowerCaseAndMissingDashes",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.StaffIdTest",
+          "test": "prefixComesFromCallerAndIsChecked",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.StaffIdTest",
+          "test": "checkDigitCatchesSwappedNeighbours",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.StaffIdTest",
+          "test": "normaliseRefusesGarbageWithoutThrowing",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.StaffIdTest",
+          "test": "checkDigitCatchesAnySingleWrongDigit",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.StaffIdTest",
+          "test": "sequenceMustBeInRange",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.StaffIdTest",
+          "test": "distinctSequencesGiveDistinctIds",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.signin.StaffIdTest",
+          "test": "formatsPrefixSequenceAndCheckDigit",
+          "outcome": "pass"
+        }
+      ],
+      "buildGoals": [
+        "org.apache.maven.plugins:maven-resources-plugin:3.3.1:resources",
+        "org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile",
+        "org.apache.maven.plugins:maven-resources-plugin:3.3.1:testResources",
+        "org.apache.maven.plugins:maven-compiler-plugin:3.13.0:testCompile",
+        "org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test"
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T12:19:13.535273+00:00"
+    },
+    {
+      "service": "operations-core",
+      "modulesInScope": [
+        "M15",
+        "M19",
+        "M22",
+        "M23",
+        "M27",
+        "M29",
+        "M31"
+      ],
+      "selector": "EvidenceIssuancePgTest,MortuaryEvidenceIssuancePgTest,BillingPgTest,BloodApiPgTest",
+      "started": "2026-12-09T12:19:13.538702+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "fullLifecycleChargeToSettledWithBalancedLedgerGapFreeNumbersAndShiftReconciliation",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "gatewayTenderFailsClosedWhenNoProviderIsConfigured",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "chargeReversalInvoiceCancellationDiscountAndZeroValueRules",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "cashReceiptIsRefusedByADrawerInAnotherCurrencyAndANonCashRefundNeedsNoDrawer",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "closeOutIgnoresAnOlderRefundBookedInAnotherCurrency",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "makerCheckerOnConfigurationIsEnforcedByServiceAndDatabase",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "disputesNeedAnIndependentResolver",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "refusedRefundSettlementCanBeRetriedWithTheSameCommandOnceTheRightDrawerIsOpen",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "cashRefundSettlesOnlyFromAnOpenDrawerInTheRefundCurrency",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "admissionAcceptsOnlyCurrentM19WorkforceGrants",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "refundNeedsIndependentApprovalCannotExceedPaymentAndReopensTheInvoice",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "ledgerIsAppendOnlyBalancedAndScopedByForceRls",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "cashRefundCannotSlipIntoADrawerThatIsBeingClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "databaseRefusesCashAgainstAWrongClosedForeignOrMissingDrawer",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "commandsAndPaymentsAreIdempotent",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "tariffWindowsCannotOverlapAndMustMatchCurrency",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "payerLedgerPortForM20",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "gatewayDeclineAndNotFoundFreeTheBalanceAndCrashAfterProviderCallLeavesAResolvablePayment",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "gatewayTimeoutIsUnknownPendingLookupReservesTheAmountAndNeverChargesTwice",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "everythingFailsClosedWhenNothingIsConfigured",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.billing.BillingPgTest",
+          "test": "auditAndOutboxRollBackWithTheFailedStateChange",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "fullLifecycleWithIndependentChecksMismatchHardStopReactionAndTrace",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "administrationIsRefusedWhenTheCompatibilityPolicyWasWithdrawnAfterIssue",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "administrationIsRefusedWhenTheGroupingExpiredAfterIssue",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "aContradictoryGroupingThatRacesAStartCommitsAfterItAndSeesIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "anIncompatibleCrossmatchThatRacesAStartCommitsAfterItAndSeesIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "idempotentReplayAndStaleVersionAndCollision",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "aStartThatRacesAWithdrawalInProgressWaitsForItAndIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "aWithdrawalTheLaboratoryRollsBackDoesNotBlockTheStart",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "policyProposalsNeedASecondPersonAndOnlyThenChangeTheAuthority",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "aReplacementInOneTransactionRacingAStartNeverDeadlocks",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "administrationIsRefusedWhenANewerIncompatibleCrossmatchExists",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "administrationIsRefusedWhenTheCrossmatchWasWithdrawnAfterIssue",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "databaseRefusesIllegalTransitionsEvenForOwnerWrites",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "screeningFailureQuarantinesReturnRequiresIndependentReviewAndDiscard",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "aWithdrawalThatRacesAStartInProgressCommitsAfterItAndSeesIt",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "bedsideMismatchIsAHardStopForLaterChecksAndAdministration",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "returnReviewerMustDifferFromReturner",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "administrationIsRefusedWhenTheCrossmatchExpiredAfterIssue",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "labResultsRecordedByOneVerifiedByAnotherUnlockReservation",
+          "outcome": "failure"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "administrationIsRefusedWhenANewerGroupingContradictsTheReservedOne",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "anIncompatibleCrossmatchDoesNotBecomeCompatibleWhenItsValidityEnds",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "validAdministrationRecordsOneStartAndRetriesNeverAddAnother",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "issueIsRefusedWhenANewerResultContradictsTheReservation",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "unconfiguredPolicyFailsClosedAndEmptyStatusIsHonest",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "aStartThatRacesAnIncompatibleCrossmatchBeingRecordedWaitsAndIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "unrelatedSupersededOrAgreeingResultsDoNotBlockTheStart",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "aStartThatRacesAContradictoryGroupingBeingRecordedWaitsAndIsRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "administrationIsRefusedWhenTheReservedCrossmatchIsCorrectedInPlace",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.blood.BloodApiPgTest",
+          "test": "aRecordedCrossmatchCountsEvenWhenThePolicyDoesNotRequireOne",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.EvidenceIssuancePgTest",
+          "test": "unconfiguredIssuerFailsClosed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.EvidenceIssuancePgTest",
+          "test": "concurrentDecisionsIssueExactlyOnce",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.EvidenceIssuancePgTest",
+          "test": "crossFacilityIsConcealed",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.EvidenceIssuancePgTest",
+          "test": "runtimeRoleCannotWriteEvidenceOrReadRequests",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.EvidenceIssuancePgTest",
+          "test": "issuerLoginCannotBypassTheRequestLedgerOrEditDecidedRows",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.EvidenceIssuancePgTest",
+          "test": "m29PublishCompletesThroughRequestAndIndependentIssueWithAuditAndReplay",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.EvidenceIssuancePgTest",
+          "test": "m31SignAndM22AndM23EvidenceStepsAreIssuable",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.EvidenceIssuancePgTest",
+          "test": "wrongRoleAndSelfIssueAreRefused",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.EvidenceIssuancePgTest",
+          "test": "evidenceMustFitTheWorkflowAndTheCurrentVersion",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.MortuaryEvidenceIssuancePgTest",
+          "test": "settingsNeedTwoPeopleAndBindIssuerAndValidity",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.MortuaryEvidenceIssuancePgTest",
+          "test": "failsClosedWithoutLoginOrKey",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.MortuaryEvidenceIssuancePgTest",
+          "test": "issuedIntakeAndIdentityEvidenceOpenTheRealCustodyWorkflow",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.operations.MortuaryEvidenceIssuancePgTest",
+          "test": "databaseKeepsTheLedgerAppendOnlyAndTheRuntimeOut",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 1,
+      "finished": "2026-12-09T12:21:08.294620+00:00"
+    },
+    {
+      "service": "analytics-feed",
+      "modulesInScope": [
+        "M28"
+      ],
+      "selector": "GeneratedFeedConfigTest",
+      "started": "2026-12-09T12:21:08.296674+00:00",
+      "cases": [
+        {
+          "class": "org.medicuria.analyticsfeed.GeneratedFeedConfigTest",
+          "test": "theRetiredBearerFileContractStillStopsTheProcess",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.GeneratedFeedConfigTest",
+          "test": "theReaderAcceptsWhatTheGeneratorWrites",
+          "outcome": "pass"
+        },
+        {
+          "class": "org.medicuria.analyticsfeed.GeneratedFeedConfigTest",
+          "test": "aLateIssuerDelaysDeliveryAndEachRestartIsAcknowledgedOnce",
+          "outcome": "pass"
+        }
+      ],
+      "mavenExit": 0,
+      "finished": "2026-12-09T12:22:40.028885+00:00"
+    }
+  ],
+  "builderRemoved": true,
+  "databaseRemoved": true,
+  "finished": "2026-12-09T12:22:43.246089+00:00"
+}

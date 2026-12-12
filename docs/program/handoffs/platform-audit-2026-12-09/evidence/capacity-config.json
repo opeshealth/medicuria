@@ -1,0 +1,54 @@
+{
+  "utc": "2026-12-09T11:59:06.773847+00:00",
+  "docker": "8 CPUs, 8270798848 bytes",
+  "settings": {
+    "archive_mode": "off",
+    "hot_standby": "on",
+    "max_connections": "100",
+    "reserved_connections": "0",
+    "superuser_reserved_connections": "3",
+    "synchronous_commit": "on",
+    "synchronous_standby_names": "\"pg-a\"",
+    "wal_level": "replica"
+  },
+  "connections": [
+    {
+      "backend_type": "autovacuum launcher",
+      "count": 1
+    },
+    {
+      "backend_type": "background writer",
+      "count": 1
+    },
+    {
+      "backend_type": "checkpointer",
+      "count": 1
+    },
+    {
+      "backend_type": "client backend",
+      "count": 79
+    },
+    {
+      "backend_type": "io worker",
+      "count": 3
+    },
+    {
+      "backend_type": "logical replication launcher",
+      "count": 1
+    },
+    {
+      "backend_type": "walsender",
+      "count": 1
+    },
+    {
+      "backend_type": "walwriter",
+      "count": 1
+    }
+  ],
+  "replication": [
+    {
+      "state": "streaming",
+      "sync_state": "sync"
+    }
+  ]
+}

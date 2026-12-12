@@ -1,0 +1,457 @@
+{
+  "origin": "https://web-synthetic.test:20443",
+  "runs": [
+    {
+      "started": "2026-12-09T13:44:19.033Z",
+      "origin": "https://web-synthetic.test:20443",
+      "rows": [
+        {
+          "key": "create audit patient",
+          "card": "receptionist",
+          "screen": "M01-S02",
+          "started": "2026-12-09T13:44:20.820Z",
+          "observed": {},
+          "stage": "sign in",
+          "blocker": "timeout",
+          "finished": "2026-12-09T13:44:44.435Z"
+        },
+        {
+          "key": "look up the same patient",
+          "card": "receptionist",
+          "screen": "M01-S01",
+          "started": "2026-12-09T13:44:44.522Z",
+          "observed": {},
+          "stage": "sign in",
+          "blocker": "timeout",
+          "finished": "2026-12-09T13:45:21.487Z"
+        },
+        {
+          "key": "duplicate candidate without a second creation",
+          "card": "receptionist",
+          "screen": "M01-S02",
+          "started": "2026-12-09T13:45:21.614Z",
+          "observed": {
+            "home": true,
+            "atTask": true
+          },
+          "stage": "exercise control",
+          "blocker": "no registered patient from this run",
+          "completed": true,
+          "finished": "2026-12-09T13:45:31.416Z"
+        },
+        {
+          "key": "new scoped visit",
+          "card": "ward-clerk",
+          "screen": "M04-S01",
+          "started": "2026-12-09T13:45:31.530Z",
+          "observed": {
+            "home": true,
+            "atTask": true
+          },
+          "stage": "exercise control",
+          "blocker": "no registered patient from this run",
+          "completed": true,
+          "finished": "2026-12-09T13:45:49.193Z"
+        },
+        {
+          "key": "draft requisition",
+          "card": "procurement",
+          "screen": "M21-S02",
+          "started": "2026-12-09T13:45:49.512Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "status": 201,
+            "visibleAfterReload": false
+          },
+          "stage": "exercise control",
+          "completed": true,
+          "finished": "2026-12-09T13:46:14.416Z"
+        }
+      ],
+      "finished": "2026-12-09T13:46:15.070Z"
+    },
+    {
+      "started": "2026-12-09T13:46:28.722Z",
+      "origin": "https://web-synthetic.test:20443",
+      "rows": [
+        {
+          "key": "create audit patient",
+          "card": "receptionist",
+          "screen": "M01-S02",
+          "started": "2026-12-09T13:46:29.951Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "identityFirst": true,
+            "contactGroup": false,
+            "duplicateGroup": true
+          },
+          "stage": "name and duplicate review",
+          "blocker": "timeout",
+          "finished": "2026-12-09T13:46:58.043Z"
+        },
+        {
+          "key": "look up the same patient",
+          "card": "receptionist",
+          "screen": "M01-S01",
+          "started": "2026-12-09T13:46:58.165Z",
+          "observed": {
+            "home": true,
+            "atTask": true
+          },
+          "stage": "exercise control",
+          "blocker": "no registered patient from this run",
+          "completed": true,
+          "finished": "2026-12-09T13:47:12.673Z"
+        },
+        {
+          "key": "duplicate candidate without a second creation",
+          "card": "receptionist",
+          "screen": "M01-S02",
+          "started": "2026-12-09T13:47:12.718Z",
+          "observed": {
+            "home": true,
+            "atTask": true
+          },
+          "stage": "exercise control",
+          "blocker": "no registered patient from this run",
+          "completed": true,
+          "finished": "2026-12-09T13:47:30.092Z"
+        },
+        {
+          "key": "new scoped visit",
+          "card": "ward-clerk",
+          "screen": "M04-S01",
+          "started": "2026-12-09T13:47:30.111Z",
+          "observed": {
+            "home": true,
+            "atTask": true
+          },
+          "stage": "exercise control",
+          "blocker": "no registered patient from this run",
+          "completed": true,
+          "finished": "2026-12-09T13:47:42.879Z"
+        },
+        {
+          "key": "draft requisition",
+          "card": "procurement",
+          "screen": "M21-S02",
+          "started": "2026-12-09T13:47:42.896Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "status": 201,
+            "visibleAfterReload": false
+          },
+          "stage": "exercise control",
+          "completed": true,
+          "finished": "2026-12-09T13:47:55.514Z"
+        }
+      ],
+      "finished": "2026-12-09T13:47:55.945Z"
+    },
+    {
+      "started": "2026-12-09T13:48:20.210Z",
+      "origin": "https://web-synthetic.test:20443",
+      "rows": [
+        {
+          "key": "create audit patient",
+          "card": "receptionist",
+          "screen": "M01-S02",
+          "started": "2026-12-09T13:48:21.004Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "identityFirst": true,
+            "contactGroup": false,
+            "duplicateGroup": true,
+            "hasDuplicateControl": true
+          },
+          "stage": "await duplicate result",
+          "blocker": "timeout",
+          "serviceReplies": {
+            "GET operations other 200": 2,
+            "GET registry other 200": 4
+          },
+          "finished": "2026-12-09T13:48:44.694Z"
+        },
+        {
+          "key": "look up the same patient",
+          "card": "receptionist",
+          "screen": "M01-S01",
+          "started": "2026-12-09T13:48:44.720Z",
+          "observed": {
+            "home": true,
+            "atTask": true
+          },
+          "stage": "exercise control",
+          "blocker": "no registered patient from this run",
+          "completed": true,
+          "serviceReplies": {
+            "GET registry other 200": 1,
+            "GET operations other 200": 1
+          },
+          "finished": "2026-12-09T13:48:54.994Z"
+        },
+        {
+          "key": "duplicate candidate without a second creation",
+          "card": "receptionist",
+          "screen": "M01-S02",
+          "started": "2026-12-09T13:48:55.015Z",
+          "observed": {
+            "home": true,
+            "atTask": true
+          },
+          "stage": "exercise control",
+          "blocker": "no registered patient from this run",
+          "completed": true,
+          "serviceReplies": {
+            "GET registry other 200": 1,
+            "GET operations other 200": 1
+          },
+          "finished": "2026-12-09T13:49:05.047Z"
+        },
+        {
+          "key": "new scoped visit",
+          "card": "ward-clerk",
+          "screen": "M04-S01",
+          "started": "2026-12-09T13:49:05.069Z",
+          "observed": {
+            "home": true,
+            "atTask": true
+          },
+          "stage": "exercise control",
+          "blocker": "no registered patient from this run",
+          "completed": true,
+          "serviceReplies": {},
+          "finished": "2026-12-09T13:49:14.648Z"
+        },
+        {
+          "key": "draft requisition",
+          "card": "procurement",
+          "screen": "M21-S02",
+          "started": "2026-12-09T13:49:14.669Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "status": 201,
+            "visibleAfterReload": false
+          },
+          "stage": "exercise control",
+          "completed": true,
+          "serviceReplies": {
+            "GET operations capabilities 200": 2,
+            "GET operations other 200": 15,
+            "POST operations other 201": 1,
+            "GET diagnoses other 403": 1,
+            "GET operations other 403": 1
+          },
+          "finished": "2026-12-09T13:49:31.349Z"
+        }
+      ],
+      "finished": "2026-12-09T13:49:32.430Z"
+    },
+    {
+      "started": "2026-12-09T13:50:37.211Z",
+      "origin": "https://web-synthetic.test:20443",
+      "rows": [
+        {
+          "key": "create audit patient",
+          "card": "receptionist",
+          "screen": "M01-S02",
+          "started": "2026-12-09T13:50:37.922Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "identityFirst": true,
+            "contactGroup": true,
+            "duplicateGroup": true,
+            "hasDuplicateControl": true,
+            "duplicateReviewStatus": 200,
+            "candidates": 0,
+            "blockedBeforeAcknowledgement": true,
+            "registrationStatus": 201,
+            "validReceipt": true,
+            "confirmation": true
+          },
+          "stage": "registration decision",
+          "completed": true,
+          "serviceReplies": {
+            "GET registry other 200": 4,
+            "GET operations other 200": 2,
+            "POST registry search 200": 1,
+            "POST registry register 201": 1
+          },
+          "finished": "2026-12-09T13:50:53.919Z"
+        },
+        {
+          "key": "look up the same patient",
+          "card": "receptionist",
+          "screen": "M01-S01",
+          "started": "2026-12-09T13:50:53.964Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "status": 200,
+            "identityStatusColumn": true,
+            "registrationAlternative": true,
+            "correctIdentity": true,
+            "visible": true
+          },
+          "stage": "exercise control",
+          "completed": true,
+          "serviceReplies": {
+            "GET registry other 200": 3,
+            "GET operations other 200": 2
+          },
+          "finished": "2026-12-09T13:51:06.294Z"
+        },
+        {
+          "key": "duplicate candidate without a second creation",
+          "card": "receptionist",
+          "screen": "M01-S02",
+          "started": "2026-12-09T13:51:06.317Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "identityFirst": true,
+            "contactGroup": true,
+            "duplicateGroup": true,
+            "hasDuplicateControl": true,
+            "duplicateReviewStatus": 200,
+            "candidates": 1,
+            "matchedOwnRecord": true
+          },
+          "stage": "await duplicate result",
+          "completed": true,
+          "serviceReplies": {
+            "GET registry other 200": 4,
+            "GET operations other 200": 2,
+            "POST registry search 200": 1
+          },
+          "finished": "2026-12-09T13:51:25.668Z"
+        },
+        {
+          "key": "new scoped visit",
+          "card": "ward-clerk",
+          "screen": "M04-S01",
+          "started": "2026-12-09T13:51:25.702Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "status": 404
+          },
+          "stage": "exercise control",
+          "completed": true,
+          "serviceReplies": {
+            "GET registry other 200": 5,
+            "GET operations other 200": 2,
+            "GET beds other 200": 3,
+            "POST clinical provision 404": 1
+          },
+          "finished": "2026-12-09T13:51:47.274Z"
+        },
+        {
+          "key": "draft requisition",
+          "card": "procurement",
+          "screen": "M21-S02",
+          "started": "2026-12-09T13:51:47.297Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "status": 201,
+            "visibleAfterReload": true
+          },
+          "stage": "exercise control",
+          "completed": true,
+          "serviceReplies": {
+            "GET operations other 200": 12,
+            "GET operations capabilities 200": 3,
+            "POST operations other 201": 1,
+            "GET diagnoses other 403": 1,
+            "GET operations other 403": 1
+          },
+          "finished": "2026-12-09T13:52:13.136Z"
+        },
+        {
+          "key": "register provisional emergency arrival",
+          "card": "triage-nurse",
+          "screen": "M03-S02",
+          "started": "2026-12-09T13:52:13.163Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "status": 200,
+            "provisionalIdentity": true,
+            "version": true,
+            "assessmentBound": true,
+            "chartAvailable": true,
+            "assessmentOpened": true
+          },
+          "stage": "open the matching assessment",
+          "completed": true,
+          "serviceReplies": {
+            "GET operations other 200": 2,
+            "GET clinical other 200": 5,
+            "GET clinical other 404": 1,
+            "POST clinical other 200": 1
+          },
+          "finished": "2026-12-09T13:52:38.532Z"
+        },
+        {
+          "key": "ward manager worklist decision",
+          "card": "ward-manager",
+          "screen": "M04-S01",
+          "started": "2026-12-09T13:52:38.576Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "worklistState": "forbidden",
+            "rowCount": 0,
+            "refusalVisible": true
+          },
+          "stage": "exercise control",
+          "completed": true,
+          "serviceReplies": {
+            "GET nursing other 403": 5,
+            "GET beds other 403": 4,
+            "GET beds other 200": 6,
+            "GET operations other 200": 2
+          },
+          "finished": "2026-12-09T13:53:00.231Z"
+        }
+      ],
+      "finished": "2026-12-09T13:53:05.225Z"
+    },
+    {
+      "started": "2026-12-09T13:53:11.100Z",
+      "origin": "https://web-synthetic.test:20443",
+      "rows": [
+        {
+          "key": "open visit from published patient picker",
+          "card": "ward-clerk",
+          "screen": "M04-S01",
+          "started": "2026-12-09T13:53:12.108Z",
+          "observed": {
+            "home": true,
+            "atTask": true,
+            "selectablePatients": 3,
+            "selectedPublishedChoice": true,
+            "status": 404
+          },
+          "stage": "exercise control",
+          "completed": true,
+          "serviceReplies": {
+            "GET registry other 200": 6,
+            "GET operations other 200": 2,
+            "GET beds other 200": 3,
+            "POST clinical provision 404": 1
+          },
+          "finished": "2026-12-09T13:53:29.553Z"
+        }
+      ],
+      "finished": "2026-12-09T13:53:30.731Z"
+    }
+  ]
+}
