@@ -667,7 +667,7 @@ components:
                   required: [label, value, source]
                   properties:
                     label: {type: string}
-                    value: {nullable: true}
+                    value: {}
                     source: {type: string}
     Transition:
       type: object

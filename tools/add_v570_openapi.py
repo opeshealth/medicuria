@@ -1,6 +1,12 @@
+"""One-off v0.57.0 patch, applied on that checkpoint. It refuses to run again: a second run would add every path and schema twice.
+The text below is kept in the OpenAPI 3.1 form the contract now uses (a type list with 'null', never the 3.0 keyword nullable)."""
 from pathlib import Path
+import sys
 p=Path(__file__).resolve().parents[1]/'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml'
-s=p.read_text().replace('version: 0.56.0','version: 0.57.0')
+s=p.read_text()
+if 'TriageCaseSummary:' in s or '/cases/{caseId}/history:' in s:
+ sys.exit('add_v570_openapi.py was applied at v0.57.0 and must not be run again: '+p.name+' already has the case summary and history reads. Edit the contract directly.')
+s=s.replace('version: 0.56.0','version: 0.57.0')
 needle='components:\n  securitySchemes:'
 paths='''  /api/v1/triage/patients/{patientId}/cases/{caseId}:
     get:
@@ -75,8 +81,8 @@ append='''    TriageCaseSummary:
           type: string
           enum: [ARRIVED, WAITING, CALLED, ASSESSING, ASSESSED, PRIORITIZED, ASSIGNED, HANDED_OVER, CLOSED]
         revision: {type: integer, minimum: 1, maximum: 2147483647}
-        station: {type: string, format: uuid, nullable: true}
-        assignee: {type: string, format: uuid, nullable: true}
+        station: {type: [string, 'null'], format: uuid}
+        assignee: {type: [string, 'null'], format: uuid}
         arrivedAt: {type: string, format: date-time, description: UTC instant}
         paused: {type: boolean}
         safetyHold: {type: boolean}
@@ -99,7 +105,7 @@ append='''    TriageCaseSummary:
           type: array
           maxItems: 100
           items: {$ref: '#/components/schemas/TriageAuditEvent'}
-        nextAfterRevision: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+        nextAfterRevision: {type: [integer, 'null'], minimum: 1, maximum: 2147483647}
 '''
 s=s.rstrip()+'\n'+append
 p.write_text(s)

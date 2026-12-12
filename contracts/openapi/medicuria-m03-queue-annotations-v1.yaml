@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
   title: Medicuria M03 queue annotations and overdue reassessments (additive)
   version: 0.1.0
@@ -89,8 +89,7 @@ components:
       required: [policy, cases]
       properties:
         policy:
-          nullable: true
-          type: object
+          type: [object, 'null']
           additionalProperties: false
           required: [policyId, version]
           properties:
@@ -111,16 +110,15 @@ components:
           enum: [ARRIVED, WAITING, CALLED, ASSESSING, ASSESSED, PRIORITIZED, ASSIGNED, HANDED_OVER, CLOSED]
         revision: {type: integer, minimum: 1, maximum: 2147483647}
         arrivedAt: {type: string, format: date-time}
-        waitSeconds: {type: integer, minimum: 0, nullable: true, description: Seconds since arrival; null once handed over or closed}
+        waitSeconds: {type: [integer, 'null'], minimum: 0, description: Seconds since arrival; null once handed over or closed}
         priority:
-          nullable: true
-          type: object
+          type: [object, 'null']
           additionalProperties: false
           required: [code, rank, labelEn, labelFr]
           properties:
             code: {type: string, description: The label code a clinician recorded}
-            rank: {type: integer, nullable: true, description: null when the code is not in the ACTIVE policy}
-            labelEn: {type: string, nullable: true}
-            labelFr: {type: string, nullable: true}
-        reassessmentDueAt: {type: string, format: date-time, nullable: true, description: null when no interval is governed for the priority}
+            rank: {type: [integer, 'null'], description: null when the code is not in the ACTIVE policy}
+            labelEn: {type: [string, 'null']}
+            labelFr: {type: [string, 'null']}
+        reassessmentDueAt: {type: [string, 'null'], format: date-time, description: null when no interval is governed for the priority}
         overdue: {type: boolean}

@@ -27,4 +27,27 @@ class V560Contract(unittest.TestCase):
    for forbidden in ('actorId','tenantId','facilityId','recordedBy','patientDetails'):
     self.assertNotIn(forbidden,d['components']['schemas'][key]['properties'])
   self.assertEqual(d['components']['schemas']['TriageWorklist']['properties']['caseIds']['maxItems'],50)
+ def test_worklist_and_intake_answers_match_the_handlers(self):
+  d=yaml.safe_load((ROOT/'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml').read_text())
+  triage=ROOT/'services/clinical-core/src/main/java/org/medicuria/triage'
+  # The worklist answers {"cases":[summary,...]}, never the command receipt.
+  worklist=(triage/'TriageWorklistHttpHandler.java').read_text()
+  self.assertIn('ClinicalResponse.send(x,200,"{\\"cases\\":["',worklist)
+  ok=d['paths']['/api/v1/triage/patients/{patientId}/views/{view}']['post']['responses']['200']
+  schema=ok['content']['application/json']['schema']
+  self.assertEqual(schema['required'],['cases']);self.assertFalse(schema['additionalProperties']);self.assertEqual(list(schema['properties']),['cases'])
+  self.assertEqual(schema['properties']['cases']['items'],{'$ref':'#/components/schemas/TriageCaseSummary'})
+  self.assertEqual(schema['properties']['cases']['maxItems'],50)
+  self.assertEqual(ok['headers']['Cache-Control']['schema']['enum'],['no-store, private'])
+  for field in d['components']['schemas']['TriageCaseSummary']['properties']:self.assertIn('\\"%s\\":'%field,worklist)
+  # First arrival answers 201, or 200 for a replay of the same command, with the same receipt; it has no stale-revision answer.
+  intake=(triage/'TriageIntakeHttpHandler.java').read_text()
+  self.assertIn('result.replay()?200:201',intake);self.assertNotIn('412',intake)
+  answers=d['paths']['/api/v1/triage/patients/{patientId}/cases/{caseId}/intake']['post']['responses']
+  self.assertEqual(list(answers),['200','201','400','401','404','409','422','503'])
+  for code in ('200','201'):self.assertEqual(answers[code]['content']['application/json']['schema'],{'$ref':'#/components/schemas/TriageReceipt'})
+  for field in d['components']['schemas']['TriageReceipt']['properties']:self.assertIn('\\"%s\\":'%field,intake)
+  commands=(triage/'TriageCommandHttpHandler.java').read_text()
+  self.assertIn('ex.staleRevision()?412:409',commands)
+  self.assertIn('412',d['paths']['/api/v1/triage/patients/{patientId}/cases/{caseId}/commands']['post']['responses'])
 if __name__=='__main__':unittest.main()
