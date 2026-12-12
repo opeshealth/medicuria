@@ -159,3 +159,10 @@
 .pharmacy a,.pharmacy button,.pharmacy+div a,.pharmacy+div button{min-height:var(--control-height)}
 .pharmacy a,.pharmacy h4,.pharmacy span,.pharmacy strong,.pharmacy button,.pharmacy+div a,.pharmacy+div span,.pharmacy+div button,.pharmacy+div h4{font-size:max(1em,var(--type-helper))}
 .pharmacy table td>span{white-space:nowrap}
+
+/* Laboratory sample queue: keeps helper-size text and full-size controls. */
+.lab{display:grid;min-width:0}
+.lab>*{min-width:0}
+.lab span,.lab strong,.lab button,.lab a,.lab h4{font-size:max(1em,var(--type-helper))}
+.lab a,.lab button{min-height:var(--control-height)}
+.lab table td>span{white-space:nowrap}
