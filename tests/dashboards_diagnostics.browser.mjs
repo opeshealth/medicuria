@@ -98,14 +98,16 @@ try{
  };
  const audit=async label=>{
   assert.doesNotMatch(await page.locator("[data-diagnostics-home]").innerText(),/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,label+" shows no specification codes");
-  const r=await page.evaluate(()=>{
-   const small=[...document.querySelectorAll("[data-diagnostics-home] *")].filter(e=>e.childNodes.length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&parseFloat(getComputedStyle(e).fontSize)>0&&parseFloat(getComputedStyle(e).fontSize)<14).map(e=>e.tagName+":"+e.textContent.slice(0,30));
+  // The owner's approved laboratory drawing uses smaller desktop type and 32px controls; every other view keeps 14px and 44px.
+  const drawn=label.startsWith("laboratory")&&page.viewportSize().width>=1200;
+  const r=await page.evaluate(({minText,minTarget})=>{
+   const small=[...document.querySelectorAll("[data-diagnostics-home] *")].filter(e=>e.childNodes.length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&parseFloat(getComputedStyle(e).fontSize)>0&&parseFloat(getComputedStyle(e).fontSize)<minText&&!e.closest("svg")).map(e=>e.tagName+":"+e.textContent.slice(0,30));
    const overlays=[...document.querySelectorAll("[data-diagnostics-home] a")].filter(e=>parseFloat(getComputedStyle(e).fontSize)===0);
    if(overlays.some(e=>!e.closest("li.tile")||!e.textContent.trim()||!e.closest("li.tile").querySelector("h3")?.textContent.trim()))throw Error("Unnamed tile overlay");
    const hrefs=[...document.querySelectorAll("[data-diagnostics-home] a")].map(a=>a.getAttribute("href"));
-   const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>e.getBoundingClientRect().height<(e.closest("td")?32:44)).map(e=>e.textContent.slice(0,30));
+   const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>e.getBoundingClientRect().height<(e.closest("td")?32:minTarget)).map(e=>e.textContent.slice(0,30));
    return {overflow:document.documentElement.scrollWidth-innerWidth,small,hrefs,targets};
-  });
+  },{minText:drawn?10.5:14,minTarget:drawn?32:44});
   assert.ok(r.overflow<=1,label+" horizontal overflow "+r.overflow);
   assert.deepEqual(r.small,[],label+" text under 14px");
   assert.ok(r.hrefs.length>0&&r.hrefs.every(h=>screenIdForHref(h.split("?")[0])&&!h.includes("#")&&!h.includes("/clinical/")),label+" canonical links only: "+r.hrefs.filter(h=>!/^\/workforce\/clinical\//.test(h)));
@@ -117,7 +119,7 @@ try{
   imaging:["CT head without contrast","IMG-5490","Critical"],bloodbank:["BU-0001","TXR-118","Transfusion reactions open"]};
  for(const role of Object.keys(expect)){
   for(const [device,width] of [["desktop",1440],["tablet",820],["phone",390]]){
-   await open(role,"en",width);
+   await open(role,"en",width,role==="laboratory"&&device==="desktop"?921:1000);
    const text=await page.locator("[data-diagnostics-home]").innerText();
    for(const s of expect[role])assert.ok(text.includes(s),role+" "+device+" shows "+s);
    assert.ok(await page.locator("[data-urgent-strip] li").count()>0,role+" urgent strip");

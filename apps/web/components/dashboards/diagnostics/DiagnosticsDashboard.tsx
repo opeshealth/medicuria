@@ -3,7 +3,7 @@ import {createContext,useContext,useEffect,useMemo,useRef,useState,type MouseEve
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {plainCode} from "../../../lib/dashboards/plain-code";
-import {AlertTriangle,ArrowRight,CheckCircle2,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,FileCheck2,FlaskConical,Microscope,PackageX,Pill,ScanLine,Search,ShieldAlert,Siren,TestTubes,Warehouse,X} from "lucide-react";
+import {AlertTriangle,CalendarDays,Printer,ArrowRight,CheckCircle2,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,FileCheck2,FlaskConical,Microscope,PackageX,Pill,ScanLine,Search,ShieldAlert,Siren,TestTubes,Warehouse,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {handoffLabTask,handoffCriticalNotification} from "../../lab/lab-workflow";
@@ -19,6 +19,7 @@ import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,faile
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import styles from "./diagnostics.module.css";
+import lab from "./lab-home.module.css";
 import {PatientBanner} from "../kit";
 import {HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
@@ -443,152 +444,141 @@ function PatientTests({patient,name,t,lang,onClose}:{patient:string;name:string;
  </Panel>;
 }
 
-function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
- const fr=lang==="fr";
- const l=t.laboratory,c=l.cols,v=labView(reads,now),g=TARGETS.laboratory;
+// The owner's approved laboratory drawing, card for card. Figures come only from reads; what has no source says so.
+const WORK=[{key:"pending",en:"Pending",fr:"En attente",from:["REQUESTED","ACCEPTED","COLLECTED"]},{key:"progress",en:"In progress",fr:"En cours",from:["RECEIVED"]},
+ {key:"validate",en:"To validate",fr:"À valider",from:["PROCESSED"]},{key:"validated",en:"Validated",fr:"Validés",from:["VERIFIED"]},{key:"rejected",en:"Collect again",fr:"À reprélever",from:["RECOLLECT_REQUIRED"]}] as const;
+const clock=(v:unknown)=>parseMs(v)===null?"—":showTime(String(v),{part:"time"});
+const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
 
- const [critSearch,setCritSearch]=useState("");
- const [overdueOnly,setOverdueOnly]=useState(false);
- const [search,setSearch]=useState("");
- const [filter,setFilter]=useState<""|"urgent"|"routine"|"verify">("");
+/** The first result of each of the latest result orders: the list reads carry no values, so up to five are read one by one. */
+function useResultValues(orders:string[]){
+ const [values,setValues]=useState<Record<string,string>>({});
+ const key=orders.join(",");
+ useEffect(()=>{
+  const controller=new AbortController();
+  for(const id of key?key.split(","):[])
+   fetch("/api/lab/proxy/orders/"+id+"/results",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal:controller.signal})
+    .then(async res=>{const body=await res.json() as {results?:Row[]};const r=body.results?.[0];if(res.ok&&r)setValues(v=>({...v,[id]:[r.value,r.unit].filter(Boolean).join(" ")}));})
+    .catch(()=>{});
+  return ()=>controller.abort();
+ },[key]);
+ return values;
+}
+
+function LabHome({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
+ const fr=lang==="fr",w=(en:string,f:string)=>fr?f:en;
+ const l=t.laboratory,v=labView(reads,now),g=TARGETS.laboratory;
+ const facility=useFacilityProfile() as {name?:string|null};
+ const [filter,setFilter]=useState<""|"ROUTINE"|"URGENT"|"STAT">("");
  const [opened,setOpened]=useState("");
- const patientName=usePatientNames([...v.toCollect,...v.bench].map(r=>typeof r.patientId==="string"?r.patientId:null));
- const filteredCritical=useMemo(()=>{
-  const term=critSearch.trim().toLowerCase();
-  return v.critical.filter(r=>{
-   if(overdueOnly&&!r.overdue)return false;
-   if(!term)return true;
-   return [plainCode(r.interpretation,lang),plainCode(r.status,lang),show(r.accessionNo)].join(" ").toLowerCase().includes(term);
-  });
- },[v.critical,critSearch,overdueOnly]);
- const verifyPendingCount=useMemo(()=>v.bench.filter(r=>Number(r.enteredResults??0)>0).length,[v.bench]);
- // One sample queue (approved layout): samples to collect and samples on the bench, urgent first, each row with its one next step.
- const collectPhase=combinedPhase(reads,["orders-ACCEPTED","orders-RECOLLECT_REQUIRED"]);
- const queuePhase=combinedPhase(reads,["orders-ACCEPTED","orders-RECOLLECT_REQUIRED","bench"]);
- const queue=useMemo(()=>[...v.toCollect,...v.bench].sort((a,b)=>priorityRank(a.priority)-priorityRank(b.priority)),[v.toCollect,v.bench]);
+ const ordersOf=(status:string)=>{const r=reads[("orders-"+status) as keyof Reads] as Read|undefined;return r&&"rows" in r&&Array.isArray(r.rows)?r.rows as Row[]:[];};
+ const recent=[...ordersOf("PROCESSED"),...ordersOf("VERIFIED")].sort((a,b)=>String(b.requestedAt??"").localeCompare(String(a.requestedAt??""))).slice(0,5);
+ const values=useResultValues(recent.map(r=>String(r.orderId??"")).filter(x=>UUID_RE.test(x)));
+ const patientName=usePatientNames([...v.toCollect,...v.bench,...recent].map(r=>typeof r.patientId==="string"?r.patientId:null));
  const onBench=(r:Row)=>r.specimenId!==undefined&&r.specimenId!==null;
  const toVerify=(r:Row)=>onBench(r)&&Number(r.enteredResults??0)>0;
- const isUrgent=(r:Row)=>priorityRank(r.priority)<=1;
- const tests=(r:Row)=>(Array.isArray(r.testCodes)?r.testCodes:[]).map(x=>plainCode(x,lang)).join(", ")||"—";
- const stageOf=(r:Row)=>toVerify(r)?(fr?"À valider":"Awaiting verification"):onBench(r)?l.bench:(l.status as Record<string,string>)[String(r.status)]??plainCode(r.status,lang);
- const term=search.trim().toLowerCase();
- const shownRows=queue.filter(r=>{
-  if(filter==="verify"&&!toVerify(r))return false;
-  if((filter==="urgent"||filter==="routine")&&isUrgent(r)!==(filter==="urgent"))return false;
-  return !term||[show(r.accessionNo),patientName(r.patientId),show(r.specimenTypeCode),tests(r),show(r.priority)].join(" ").toLowerCase().includes(term);
- });
+ const queue=[...v.toCollect,...v.bench].sort((a,b)=>priorityRank(a.priority)-priorityRank(b.priority));
+ const of=(p:string)=>queue.filter(r=>String(r.priority)===p);
+ const shown=filter?of(filter):queue;
+ const tests=(r:Row)=>(Array.isArray(r.testCodes)?r.testCodes:[]).map(x=>plainCode(x,lang)).join(", ")||show(r.accessionNo);
+ const person=(r:Row)=>{
+  const id=String(r.patientId??""),name=UUID_RE.test(id)?patientName(id):show(r.accessionNo);
+  const body=<><span className={lab.lhAv} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}<small>{show(r.accessionNo)==="—"||show(r.accessionNo)===String(name)?"":show(r.accessionNo)}</small></span></>;
+  return UUID_RE.test(id)?<button type="button" className={lab.lhPerson} aria-pressed={opened===id} onClick={()=>setOpened(opened===id?"":id)}>{body}</button>:<span className={lab.lhPerson}>{body}</span>;
+ };
+ const stage=(r:Row)=>toVerify(r)?{label:w("Entered","Saisi"),tone:"warn"}:onBench(r)?{label:w("Received","Reçu"),tone:"info"}
+  :{label:(l.status as Record<string,string>)[String(r.status)]??plainCode(r.status,lang),tone:r.status==="RECOLLECT_REQUIRED"?"warn":"mute"};
  const nextStep=(r:Row)=>{
   const order=String(r.orderId??"");
   if(!UUID_RE.test(order))return <span>—</span>;
-  const variant=isUrgent(r)?"urgent" as const:"primary" as const;
   if(onBench(r)){
    const screen=toVerify(r)?"M11-S07":"M11-S06",specimen=String(r.specimenId);
    if(!UUID_RE.test(specimen))return <span>—</span>;
-   return <RowChip screen={screen} onNavigate={()=>handoffLabTask(screen,{order,specimen})} variant={variant}>{toVerify(r)?(fr?"Valider":"Verify"):(fr?"Saisir":"Enter")}<ArrowRight aria-hidden="true"/></RowChip>;
+   return <RowChip screen={screen} onNavigate={()=>handoffLabTask(screen,{order,specimen})} variant="secondary">{toVerify(r)?w("Validate","Valider"):w("Enter result","Saisir")}</RowChip>;
   }
   const patient=String(r.patientId??"");
   if(!UUID_RE.test(patient))return <span>—</span>;
-  // The patient and the order travel in memory only; the collection page opens on this patient, ready to call and collect.
-  return <PatientTaskLink screen="M11-S03" patient={patient} order={order} className={isUrgent(r)?styles.chipUrgent:styles.chipPrimary}>{l.collect}<ArrowRight aria-hidden="true"/></PatientTaskLink>;
+  return <PatientTaskLink screen="M11-S03" patient={patient} order={order} className={lab.lhNext}>{l.collect}</PatientTaskLink>;
  };
- const figure=(label:string,ph:string,count:number,screen:string,tone:Tone,capped?:boolean)=>ph==="denied"?null
-  :ph==="ready"||ph==="empty"?<StatTile label={label} value={countText(t,count,!!capped)} tone={count?tone:undefined} href={href(screen)} linkLabel={t.open}/>:<StatTile label={label} state={stateFor(ph,t)}/>;
+ const known=(ph:string)=>ph==="ready"||ph==="empty";
+ const verified=reads["orders-VERIFIED" as keyof Reads] as Read|undefined;
+ const count=(statuses:readonly string[])=>{let n=0;for(const status of statuses){
+  const c=status==="VERIFIED"?(known(verified?.phase??"loading")?ordersOf(status).length:null):v.statuses.find(x=>x.status===status)?.count??null;
+  if(c===null)return null;n+=c;}return n;};
+ const queuePhase=combinedPhase(reads,["orders-ACCEPTED","orders-RECOLLECT_REQUIRED","bench"]);
+ const work=WORK.map(x=>{const n=count(x.from),capped=v.statuses.some(s=>s.capped&&(x.from as readonly string[]).includes(s.status));return {...x,n,text:n===null?"—":capped?fill(t.atLeast,{n}):String(n)};});
+ const total=work.reduce((n,x)=>n+(x.n??0),0);
+ const link=(screen:string,label:ReactNode,className:string)=>{const to=href(screen);return to?<Link href={to} className={className} onClick={e=>workspaceNavigationIntent(e,to)}>{label}</Link>:null;};
+ const viewAll=(screen:string)=>link(screen,w("View All","Tout voir"),lab.lhLink);
+ const benchPhase=combinedPhase(reads,["bench"]);
+ const kpis=[
+  {title:w("Samples on bench","Échantillons reçus"),sub:w("Received","Reçus"),n:known(benchPhase)?v.bench.length:null,icon:FileCheck2,tone:lab.lhInfo,to:g.bench},
+  {title:w("Tests in progress","Examens en cours"),sub:w("Active","Actifs"),n:count(["RECEIVED","PROCESSED"]),icon:FlaskConical,tone:lab.lhOk,to:g.bench},
+  {title:w("Results validated","Résultats validés"),sub:w("Validated","Validés"),n:count(["VERIFIED"]),icon:ClipboardCheck,tone:lab.lhViolet,to:"M11-S09"},
+  {title:w("Pending","En attente"),sub:w("Before receipt","Avant réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED"]),icon:Clock,tone:lab.lhWarn,to:g.orders}];
+ const quick:[typeof Clock,string,string|null][]=[[ScanLine,w("Register Sample","Enregistrer"),"M11-S03"],[ScanLine,w("Scan Barcode","Scanner"),null],[Microscope,w("View Worklist","File de travail"),g.bench],
+  [FileCheck2,w("Enter Results","Saisir"),"M11-S06"],[CheckCircle2,w("Validate Results","Valider"),"M11-S07"],[Printer,w("Print Report","Imprimer"),"M11-S09"],[FlaskConical,w("Manage QC","Contrôle qualité"),null],[Search,w("Patient Search","Patients"),"M05-S01"]];
+ const retry=useContext(Retry);
+ const alerts=urgentItems("laboratory",reads,now);
+ const notConnected=(what:string)=><p className={lab.lhEmpty}>{what}</p>;
+ let offset=0;
 
- return <>
-  <div data-span={12} data-kpi-row><TileList label={fr?"Chiffres du laboratoire":"Laboratory figures"}>
-   {figure(l.toCollect,collectPhase,v.toCollect.length,"M11-S03","info" as Tone)}
-   {figure(l.bench,combinedPhase(reads,["bench"]),v.bench.length,g.bench,"info" as Tone,!!(reads.bench as Read)?.capped)}
-   {figure(fr?"À valider":"Awaiting verification",combinedPhase(reads,["bench"]),verifyPendingCount,"M11-S07","warning" as Tone,!!(reads.bench as Read)?.capped)}
-   {figure(l.critical,combinedPhase(reads,["critical"]),v.critical.length,g.critical,"urgent" as Tone,!!(reads.critical as Read)?.capped)}
-  </TileList></div>
-   <div className={styles.lab} data-span={12}>
-    <Panel id="diag-lab-critical" span={12} icon={AlertTriangle} tone={v.critical.length?"urgent":undefined} title={l.critical} description={l.criticalDesc} action={<Open screen={g.critical} t={t}/>}>
-     {v.critical.length>0&&<WorklistToolbar query={critSearch} onQuery={setCritSearch} lang={lang} placeholder={fr?"Rechercher résultat critique ou statut…":"Search critical finding or state…"}>
-      <button type="button" className={overdueOnly?styles.toggleChipActive:styles.toggleChip} aria-pressed={overdueOnly} onClick={()=>setOverdueOnly(o=>!o)}>
-       <Clock aria-hidden="true"/>{fr?`En retard (${v.overdue.length})`:`Overdue (${v.overdue.length})`}
-      </button>
-     </WorklistToolbar>}
-     <Rows t={t} lang={lang} screen={g.critical} phase={combinedPhase(reads,["critical"])} capped={(reads.critical as Read)?.capped} caption={l.critical} rows={filteredCritical}
-      filteredEmpty={v.critical.length>0&&filteredCritical.length===0} rowKey={r=>show(r.notificationId)} rowTone={r=>r.overdue?"urgent":undefined} columns={[
-      {key:"interpretation",label:c.interpretation,render:r=><strong>{plainCode(r.interpretation,lang)}</strong>},
-      {key:"raised",label:c.raised,render:r=>when(lang,r.createdAt)},
-      {key:"due",label:c.due,render:r=>{
-       const dueMs=parseMs(r.dueAt);
-       const diffMins=dueMs===null?null:Math.round((dueMs-now)/60000);
-       return <span className={styles.cell}>
-        <span>{when(lang,r.dueAt)}</span>
-        {r.overdue?<Badge tone="urgent">{diffMins!==null?(fr?`Retard ${formatDuration(diffMins,lang)}`:`Overdue ${formatDuration(diffMins,lang)}`):l.overdue}</Badge>
-         :diffMins!==null&&diffMins<=15?<Badge tone="warning">{fr?`Dans ${formatDuration(diffMins,lang)}`:`Due in ${formatDuration(diffMins,lang)}`}</Badge>:null}
-       </span>;
-      }},
-      {key:"state",label:c.state,render:r=>r.escalatedAt?<Badge tone="warning">{l.escalated}</Badge>:plainCode(r.status,lang)},
-      {key:"act",label:fr?"Action":"Action",render:r=><RowChip screen={g.critical} onNavigate={()=>handoffCriticalNotification(String(r.notificationId??""))} variant="urgent">{fr?"Acquitter":"Acknowledge"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
-    </Panel>
+ return <div className={lab.lhHome} lang={lang} data-diagnostics-home="laboratory">
+  <h1 className="visually-hidden">{l.title}</h1>
+  <section className={lab.lhWelcome}><span>{w("Welcome back,","Bienvenue,")}</span><strong>{l.title}</strong><small>{facility.name??""}</small>
+   <small suppressHydrationWarning><CalendarDays aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</small></section>
+  {kpis.map((k,i)=>{const I=k.icon;return <section key={i} className={lab.lhKpi}>
+   <span className={lab.lhKpiIcon+" "+k.tone}><I aria-hidden="true"/></span><span className={lab.lhKpiText}><span>{k.title}</span><strong>{k.n===null?"—":k.n}</strong><small>{k.sub}</small></span></section>;})}
+
+  <section className={lab.lhQuick}><h2>{w("Quick Actions","Actions rapides")}</h2><div>
+   {quick.map(([I,label,screen])=>screen&&href(screen)?<Link key={label} href={href(screen)!} className={lab.lhTile} onClick={e=>workspaceNavigationIntent(e,href(screen)!)}><I aria-hidden="true"/>{label}</Link>
+    :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not built yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>)}
+  </div></section>
+
+  {v.critical.length>0&&<section id="diag-lab-critical" className={lab.lhCritical}><h2><AlertTriangle aria-hidden="true"/>{l.critical}</h2><ul>
+   {v.critical.map(r=><li key={String(r.notificationId)}><strong>{plainCode(r.interpretation,lang)}</strong><span>{w("due","échéance")} {when(lang,r.dueAt)}{r.overdue?" · "+l.overdue:""}</span>
+    <RowChip screen={g.critical} onNavigate={()=>handoffCriticalNotification(String(r.notificationId??""))} variant="urgent">{w("Acknowledge","Acquitter")}</RowChip></li>)}
+  </ul></section>}
+
+  <section id="diag-lab-bench" className={lab.lhQueue}><header><h2>{w("Today’s sample queue","File des échantillons")} <span>({queue.length})</span></h2>{viewAll(g.bench)}</header>
+   <div className={lab.lhChips} role="group" aria-label={w("Filter the queue","Filtrer la file")}>
+    {([["",w("All","Tous")],["ROUTINE",w("Routine","Normal")],["URGENT",w("Urgent","Urgent")],["STAT","STAT"]] as const).map(([value,label])=><button key={label} type="button" aria-pressed={filter===value} data-tone={value||undefined} onClick={()=>setFilter(value)}>{value==="URGENT"||value==="STAT"?<i aria-hidden="true"/>:null}{label} ({value?of(value).length:queue.length})</button>)}
    </div>
-   <div className={styles.lab} data-span={8}>
-    <Panel id="diag-lab-bench" span={8} icon={Microscope} title={fr?"File des échantillons":"Sample queue"} action={<Open screen={g.bench} t={t}/>}>
-     {queue.length>0&&<>
-      <FilterChips label={fr?"Filtrer la file":"Filter the queue"} lang={lang} active={filter} onSelect={x=>setFilter(x as typeof filter)} items={[
-       {value:"urgent",label:fr?"Urgent":"Urgent",count:queue.filter(isUrgent).length},
-       {value:"routine",label:fr?"Normal":"Routine",count:queue.filter(r=>!isUrgent(r)).length},
-       {value:"verify",label:fr?"À valider":"Awaiting verification",count:verifyPendingCount}].filter(x=>x.count>0)}/>
-      <WorklistToolbar query={search} onQuery={setSearch} lang={lang} placeholder={fr?"Rechercher patient, n° d'échantillon ou examen…":"Search patient, specimen number, or test…"}/>
-     </>}
-     <Rows t={t} lang={lang} screen={g.bench} phase={queuePhase} capped={(reads.bench as Read)?.capped} caption={fr?"File des échantillons":"Sample queue"} rows={shownRows}
-      filteredEmpty={queue.length>0&&shownRows.length===0} rowKey={r=>show(r.specimenId??r.orderId)} rowTone={r=>isUrgent(r)?"urgent":undefined} columns={[
-      {key:"priority",label:c.priority,render:r=><Priority value={r.priority} t={t}/>},
-      {key:"patient",label:l.patient,render:r=>{const id=String(r.patientId??"");return UUID_RE.test(id)
-       ?<button type="button" className={styles.pick} aria-pressed={opened===id} onClick={()=>setOpened(opened===id?"":id)}>{patientName(id)}</button>:<strong>{patientName(r.patientId)}</strong>;}},
-      {key:"tests",label:l.tests,render:r=>onBench(r)?<span className={styles.cell}><span className={styles.mono}>{show(r.accessionNo)}</span><span>{show(r.specimenTypeCode)}</span></span>:tests(r)},
-      {key:"status",label:c.state,render:stageOf},
-      {key:"waiting",label:l.waiting,numeric:true,render:r=>{const mins=elapsedMinutes(onBench(r)?r.receivedAt:r.requestedAt,now);return <span className={styles.waitValue}>{mins===null?"—":formatDuration(mins,lang)}</span>;}},
-      {key:"act",label:fr?"Prochaine étape":"Next step",render:nextStep}]}/>
-    </Panel>
-   </div>
-   {opened&&<div className={styles.lab} data-span={12}><PatientTests patient={opened} name={patientName(opened)} t={t} lang={lang} onClose={()=>setOpened("")}/></div>}
-   <Panel id="diag-lab-status" span={4} icon={TestTubes} title={l.statusTitle} description={l.statusDesc} action={<Open screen={g.orders} t={t}/>}>
-    <StatusRows label={l.statusTitle} t={t} rows={v.statuses.map(x=>({key:x.status,label:(l.status as Record<string,string>)[x.status]??x.status,phase:x.phase,count:x.count,capped:x.capped,
-     tone:x.stat?"urgent" as const:x.status==="RECOLLECT_REQUIRED"?"warning" as const:undefined,badge:x.stat?fill(l.statCount,{n:x.stat}):x.status==="RECOLLECT_REQUIRED"?t.check:undefined,
-     target:href(x.status==="RECEIVED"||x.status==="PROCESSED"?g.bench:x.status==="ACCEPTED"||x.status==="RECOLLECT_REQUIRED"?"M11-S03":x.status==="COLLECTED"?g.specimen:g.orders)}))}/>
-   </Panel>
-  {/* No turnaround target or QC schedule is configured in the laboratory service: say so instead of inventing targets or a browser-only QC sign-off. */}
-  <LabTatPanel bench={v.bench} critical={v.critical} benchPhase={combinedPhase(reads,["bench"])} criticalPhase={combinedPhase(reads,["critical"])} now={now} lang={lang} title={l.tat} gap={l.tatGap} t={t}/>
-  <LabQcPanel lang={lang} title={l.qc} gap={l.qcGap} screen={g.bench} t={t}/>
- </>;
+   <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Sample queue","File des échantillons")}><table className={lab.lhTable}><thead><tr><th>{w("Time","Heure")}</th><th>{l.patient}</th><th>{w("Test(s)","Examens")}</th><th>{w("Priority","Priorité")}</th><th>{w("Status","État")}</th><th>{w("Next step","Étape")}</th></tr></thead>
+    <tbody>{shown.map(r=>{const s=stage(r);return <tr key={String(r.specimenId??r.orderId)}><td>{clock(onBench(r)?r.receivedAt:r.requestedAt)}</td><td>{person(r)}</td><td title={tests(r)}>{tests(r)}</td>
+     <td><span className={lab.lhPill} data-tone={String(r.priority)}><i aria-hidden="true"/>{String(r.priority)==="STAT"?"STAT":plainCode(r.priority,lang)}</span></td><td><span className={lab.lhPill} data-tone={s.tone}>{s.label}</span></td><td>{nextStep(r)}</td></tr>;})}
+     {shown.length===0&&<tr><td colSpan={6}>{known(queuePhase)?w("No sample is waiting.","Aucun échantillon en attente."):<StateMessage {...stateFor(queuePhase,t)!}/>}</td></tr>}</tbody></table></div>
+  </section>
+
+  <section id="diag-lab-status" className={lab.lhWorkload}><header><h2>{w("Today’s workload","Charge du jour")}</h2></header><div>
+   <svg viewBox="0 0 42 42" role="img" aria-label={work.map(x=>`${w(x.en,x.fr)} ${x.n??"—"}`).join(", ")}><circle cx="21" cy="21" r="15.9" className={lab.lhTrack}/>
+    {work.map(x=>{const share=total?(x.n??0)/total*100:0;const c=<circle key={x.key} cx="21" cy="21" r="15.9" data-part={x.key} strokeDasharray={`${share} ${100-share}`} strokeDashoffset={25-offset}/>;offset+=share;return c;})}
+    <text x="21" y="21.5" className={lab.lhTotal}>{total}</text><text x="21" y="26.5" className={lab.lhUnit}>{w("Orders","Demandes")}</text></svg>
+   <ul>{work.map(x=><li key={x.key} data-part={x.key}><i aria-hidden="true"/><span>{w(x.en,x.fr)}</span><b>{x.text}</b></li>)}</ul></div></section>
+
+  <section className={lab.lhEquipment}><header><h2>{w("Equipment status","Équipements")}</h2></header>{notConnected(w("Not connected to the maintenance records yet.","Pas encore relié à la maintenance."))}</section>
+
+  <section className={lab.lhRecent}><header><h2>{w("Recent results","Résultats récents")}</h2>{viewAll("M11-S09")}</header>
+   <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Recent results","Résultats récents")}><table className={lab.lhTable}><thead><tr><th>{w("Time","Heure")}</th><th>{l.patient}</th><th>{w("Test(s)","Examens")}</th><th>{w("Result","Résultat")}</th><th>{w("Status","État")}</th><th><span className="visually-hidden">{t.open}</span></th></tr></thead>
+    <tbody>{recent.map(r=>{const id=String(r.orderId??"");return <tr key={id}><td>{clock(r.requestedAt)}</td><td>{person(r)}</td><td title={tests(r)}>{tests(r)}</td><td>{values[id]??"—"}</td>
+     <td><span className={lab.lhPill} data-tone={r.status==="VERIFIED"?"ok":"warn"}>{r.status==="VERIFIED"?w("Validated","Validé"):w("Entered","Saisi")}</span></td>
+     <td>{UUID_RE.test(id)?<Link className={lab.lhLink} href={"/workforce/laboratory/orders/"+id}>{t.open}</Link>:null}</td></tr>;})}
+     {recent.length===0&&<tr><td colSpan={6}>{w("No result yet.","Aucun résultat.")}</td></tr>}</tbody></table></div></section>
+
+  <section className={lab.lhStock}><header><h2>{w("Stock & reagents","Stock et réactifs")}</h2></header>{notConnected(w("Not connected to the stores yet.","Pas encore relié au magasin."))}</section>
+
+  <section id="diag-urgent" className={lab.lhAlerts} data-urgent-strip><header><h2>{w("Alerts & notifications","Alertes")}</h2></header><h3 className="visually-hidden">{t.urgentTitle}</h3>
+   {failedReads("laboratory",reads)>0&&<HomeFailed lang={lang} onRetry={retry.refresh}/>}
+   {alerts.length===0?notConnected(w("Nothing needs attention now.","Rien à traiter.")):<ul>{alerts.map(a=>{const red=a.id.startsWith("critical"),to=href(a.target);
+    const body=<><span className={red?lab.lhRed:lab.lhBlue}><AlertTriangle aria-hidden="true"/></span><span>{(a.capped?fill(t.atLeast,{n:a.count}):a.count)+" "+(t.urgent as Record<string,string>)[a.id]}</span></>;
+    return <li key={a.id}>{to?<Link href={to} className={lab.lhAlert} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span className={lab.lhAlert}>{body}</span>}</li>;})}</ul>}
+  </section>
+
+  {opened&&<div className={lab.lhPatient}><PatientTests patient={opened} name={patientName(opened)} t={t} lang={lang} onClose={()=>setOpened("")}/></div>}
+ </div>;
 }
 
 /** A source that is not connected: stated in words, never shown as zero or as a made-up value. */
-/**
- * Owner's live turnaround tiles (7-8 Dec design): elapsed bench time measured from specimen receipt. Merged with main's safety rule: no
- * turnaround target is configured in the laboratory service, so no tile is coloured against a target and no "over target" count is invented.
- */
-function LabTatPanel({bench,critical,benchPhase,criticalPhase,now,lang,title,gap,t}:{bench:Row[];critical:Row[];benchPhase:string;criticalPhase:string;now:number;lang:Lang;title:string;gap:string;t:T}){
- // A read that is still loading, refused or failed is stated, never shown as zero.
- const known=(ph:string)=>ph==="ready"||ph==="empty";
- const tile=(ph:string,label:string,value:string,tone?:Tone)=>known(ph)?<StatTile label={label} value={value} tone={tone}/>:ph==="denied"?null:<StatTile label={label} state={stateFor(ph,t)}/>;
- const elapsedMins=bench.map(r=>elapsedMinutes(r.receivedAt,now)).filter((x):x is number=>x!==null).sort((a,b)=>a-b);
- const median=elapsedMins.length?elapsedMins[Math.floor(elapsedMins.length/2)]:null;
- const oldest=elapsedMins.length?elapsedMins[elapsedMins.length-1]:null;
- const statOnBench=bench.filter(r=>priorityRank(r.priority)<=1).length;
- return <Panel id="diag-lab-tat" span={6} icon={Clock} title={title} description={lang==="fr"?"Délais en cours calculés depuis la réception des échantillons.":"Live elapsed turnaround from specimen receipt."}>
-  <TileList label={title}>
-   {tile(benchPhase,lang==="fr"?"Temps médian sur paillasse":"Median bench wait",median===null?"—":formatDuration(median,lang))}
-   {tile(benchPhase,lang==="fr"?"Échantillon le plus ancien":"Oldest active specimen",oldest===null?"—":formatDuration(oldest,lang))}
-   {tile(benchPhase,lang==="fr"?"STAT sur paillasse":"STAT on the bench",String(statOnBench),statOnBench>0?"urgent":undefined)}
-   {tile(criticalPhase,lang==="fr"?"Alertes critiques actives":"Active critical alerts",String(critical.length),critical.length>0?"urgent":undefined)}
-  </TileList>
-  <Gap t={t}>{gap}</Gap>
- </Panel>;
-}
-/**
- * Owner's daily QC panel (ac03920fc). Merged with main's safety rule: QC is not configured in the laboratory service, so no analyser list is
- * invented and no browser-only sign-off is offered (it would look like a QC record without being one). The panel says so and opens the bench.
- */
-function LabQcPanel({lang,title,gap,screen,t}:{lang:Lang;title:string;gap:string;screen:string;t:T}){
- return <Panel id="diag-lab-qc" span={6} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs.":"Daily bench analyser quality control."} action={<Open screen={screen} t={t}/>}>
-  <Gap t={t}>{gap}</Gap>
- </Panel>;
-}
 function Gap({children,t}:{children:ReactNode;t:T}){
  return <div className={styles.gap} data-gap><p><Badge tone="info">{t.notConnected}</Badge> {children}</p></div>;
 }
@@ -799,12 +789,12 @@ export function DiagnosticsView({role,lang,reads,readAt,refresh,now=Date.now()}:
  const t=DIAGNOSTICS_TEXT[lang] as T,head=t[role];
  // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
  const actions:HomeAction[]=Object.entries((head.actions??{}) as Record<string,string>).flatMap(([key,label])=>{const target=href(TARGETS[role][key]);return target?[{key,label,href:target,icon:ROLE_ICON[role]}]:[];});
+ if(role==="laboratory")return <Retry.Provider value={{refresh,lang}}><LabHome reads={reads} t={t} lang={lang} now={now}/></Retry.Provider>;
  return <RoleHome lang={lang} now={new Date(now)} role={`${head.title} · ${head.subtitle}`} note={readAt!==null?fill(t.updated,{t:when(lang,readAt)}):undefined} actions={actions} onRefresh={refresh}
   attributes={{"data-diagnostics-home":role}}>
   <Retry.Provider value={{refresh,lang}}><DashboardGrid>
    <UrgentStrip role={role} reads={reads} t={t} now={now}/>
    {role==="pharmacy"?<PharmacyPanels reads={reads} t={t} lang={lang} now={now}/>
-    :role==="laboratory"?<LabPanels reads={reads} t={t} lang={lang} now={now}/>
     :role==="imaging"?<ImagingPanels reads={reads} t={t} lang={lang}/>
     :<BloodPanels reads={reads} t={t} lang={lang} now={now}/>}
   </DashboardGrid></Retry.Provider>

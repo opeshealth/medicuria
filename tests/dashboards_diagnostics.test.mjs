@@ -206,8 +206,7 @@ test("each home renders real rows, links to canonical screens and its urgent str
  }
  // Page actions sit in the role home frame (RoleHome, at most three, first one primary).
  const nav=html=>{const from=html.indexOf("data-home-actions");return from<0?"":html.slice(from,html.indexOf("</nav>",from));};
- const quick=[["pharmacy",pharmacyReads(),"M13-S02","Prepare dispensing","Préparer la dispensation",5],["laboratory",labReads(),"M11-S06","Enter results","Saisir les résultats",5],
-  ["laboratory",labReads(),"M11-S04","Review specimen","Examiner l’échantillon",5],["imaging",imagingReads(),"M12-S02","Review screening","Examiner le dépistage",5],
+ const quick=[["pharmacy",pharmacyReads(),"M13-S02","Prepare dispensing","Préparer la dispensation",5],["imaging",imagingReads(),"M12-S02","Review screening","Examiner le dépistage",5],
   ["imaging",imagingReads(),"M12-S05","Open study","Ouvrir l’étude",5],["bloodbank",bloodReads(),"M15-S03","Check compatibility and reserve","Vérifier la compatibilité et réserver",4],
   ["bloodbank",bloodReads(),"M15-S05","Bedside check before transfusion","Contrôle au chevet avant transfusion",4]];
  for(const [role,reads,screen,en,fr,count] of quick){
@@ -218,7 +217,9 @@ test("each home renders real rows, links to canonical screens and its urgent str
  }
  assert.ok(nav(view("pharmacy","en",pharmacyReads())).indexOf("Open the dispensing queue")<nav(view("pharmacy","en",pharmacyReads())).indexOf("Prepare dispensing"),"the primary action stays first");
  const lab=view("laboratory","en",labReads());
- assert.match(lab,/Turnaround time breaches/);assert.match(lab,/Quality control due/);assert.equal((lab.match(/data-gap/g)||[]).length,2);assert.match(lab,/Not connected/);
+ // Owner's approved laboratory drawing (12 December): its quick actions open real screens; what has no source says so and no button pretends to work.
+ for(const screen of ["M11-S03","M11-S05","M11-S06","M11-S07","M11-S09"])assert.ok(lab.includes('href="'+screenPath(screen)+'"'),"laboratory quick action opens "+screen);
+ assert.equal((lab.match(/Not connected/g)||[]).length,2);assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,2);
  assert.match(view("pharmacy","en",pharmacyReads()),/controlled-drug register view is not connected/);
  assert.match(view("bloodbank","fr",bloodReads()),/Non connecté/);
 });
@@ -270,7 +271,7 @@ test("styles use shared tokens only: no hex colours, shadows or gradients; UI/UX
 
 test("v2.2 diagnostics priority matches DOM order, with operational queues before secondary counts",()=>{
  for(const lang of ["en","fr"]){
-  const cases=[["laboratory",labReads(),["diag-urgent","diag-lab-critical","diag-lab-bench"],'id="diag-lab-status"'],["bloodbank",bloodReads(),["diag-urgent","diag-blood-expiry","diag-blood-reserved","diag-blood-quarantine"],'id="diag-blood-states"']];
+  const cases=[["laboratory",labReads(),["diag-lab-critical","diag-lab-bench","diag-lab-status"],'id="diag-urgent"'],["bloodbank",bloodReads(),["diag-urgent","diag-blood-expiry","diag-blood-reserved","diag-blood-quarantine"],'id="diag-blood-states"']];
   for(const [role,reads,panels,last] of cases){
    const html=view(role,lang,reads);
    const order=[...panels.map(id=>html.indexOf('id="'+id+'"')),html.indexOf(last)];
