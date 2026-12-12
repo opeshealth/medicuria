@@ -2,6 +2,7 @@ import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
+import {upstreamRoute} from "../../../../../lib/hospital-settings/proxy-policy";
 /**
  * Hospital workflow rules (clinical-core V504), for the settings screen (operations session, as every settings row).
  *   GET  -> GET  /api/v1/clinical/workflow-rules          every triage blocker with its value in force
@@ -9,7 +10,6 @@ import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../l
  * The rule is named in the body because the screen posts every rule to this one path. No query, no scope from the browser: the clinical service
  * checks the clinical:workflow_rules right, the facility scope and the stale version (contracts/openapi/medicuria-clinical-workflow-rules-v1.json).
  */
-const RULE=/^[a-z][a-z0-9_]{1,30}\.[a-z][a-z0-9_]{2,62}$/;
 const UUID=/^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/;
 function fail(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 function origin(){
@@ -27,7 +27,7 @@ async function proxy(request:NextRequest,method:"GET"|"POST"){
  if(!exchange.ok)return fail(exchange.error,exchange.status);
  const access=exchange.token;
  if(!access||access.length<80||access.length>16000)return fail("identity_denied",401);
- let path="/api/v1/clinical/workflow-rules";
+ let path=upstreamRoute("GET","workflow-rules") as string;
  let body:string|undefined;
  const headers:Record<string,string>={"Accept":"application/json","Authorization":"Bearer "+access};
  if(method==="POST"){
@@ -39,8 +39,9 @@ async function proxy(request:NextRequest,method:"GET"|"POST"){
   if(!read.ok)return fail(read.status===413?"payload_too_large":"malformed_request",read.status);
   let value:Record<string,unknown>;
   try{const x=JSON.parse(read.text);if(x===null||typeof x!=="object"||Array.isArray(x))throw Error();value=x;}catch{return fail("invalid_json",400);}
-  if(typeof value.key!=="string"||!RULE.test(value.key))return fail("route_denied",404);
-  path+="/"+value.key;
+  const ruleUpstream=upstreamRoute("POST","workflow-rules",typeof value.key==="string"?value.key:undefined);
+  if(!ruleUpstream)return fail("route_denied",404);
+  path=ruleUpstream;
   const {key:_rule,...rest}=value;
   body=JSON.stringify(rest);
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";

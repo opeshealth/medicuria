@@ -8,8 +8,8 @@
   },
   "servers": [
     {
-      "url": "https://{cellHost}/api/v1",
-      "description": "The hospital's clinical service. All paths below are under /api/v1.",
+      "url": "https://{cellHost}",
+      "description": "The hospital's clinical service. Paths below are complete.",
       "variables": {
         "cellHost": {
           "default": "hospital.example.invalid"
@@ -29,7 +29,7 @@
     }
   ],
   "paths": {
-    "/clinical/workflow-rules": {
+    "/api/v1/clinical/workflow-rules": {
       "get": {
         "operationId": "listWorkflowRules",
         "tags": [
@@ -163,7 +163,7 @@
         }
       }
     },
-    "/clinical/workflow-rules/{ruleKey}": {
+    "/api/v1/clinical/workflow-rules/{ruleKey}": {
       "parameters": [
         {
           "name": "ruleKey",
