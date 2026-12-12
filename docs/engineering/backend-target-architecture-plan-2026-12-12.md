@@ -127,7 +127,7 @@ Each slice follows the same steps, then ships on its own:
 5. merge;
 6. deploy to the demo and live.
 
-Sizes: S = a day or two, M = about a week, L = several weeks. Order matters inside each phase; phases B–E can overlap once A is done.
+Sizes: S = a day or two, M = about a week, L = several weeks. Order matters inside each phase; phases B–F can overlap once A is done.
 
 ### Phase A: guardrails (S–M, first)
 1. **ADRs** in `docs/architecture/decisions/`:
@@ -249,6 +249,35 @@ Sizes: S = a day or two, M = about a week, L = several weeks. Order matters insi
 4. **Triage queue read model**, written in the same transaction, with non-clinical fields only (stage, station, assignee, priority code, arrival time, payment state). Add a batched consent check. This removes the per-patient decrypt and HTTP calls on every queue read. (M)
 5. **Statistics off the transactional tables:** feed clinical events into analytics-core's existing facts store, or use summary tables (architecture §10 and §21). (M)
 6. **Encounter aggregate boundary** (encounter, notes and observations share one revision): measure conflicts first; change only if the numbers show a problem. (S to measure)
+
+### Phase F: every hospital configured at installation (M, owner decision 12 December)
+
+Medicuria is installed in many hospitals, each with its own configuration. No workflow is forced by code: every blocker, two-person check, approval and hospital value is a setting with an industry-standard default. It is chosen at installation and changed later by administrators on the settings dashboard.
+
+**What exists:**
+- The installer (`apps/deployment-manager`, wizard step `hospital`) records the hospital name, country, time zone and languages.
+- `registers/facility-settings.json` lists 63 settings, each with an owner service, read and write API, permission and default. They are built from `registers/facility-settings.d/*.json`.
+- `tools/check_hardcoded_settings.py` catches values written in code.
+
+**What is missing:**
+- The installer cannot set any of the 63 settings, or the checks and blockers being made configurable, for a particular hospital.
+- One hospital's configuration cannot be copied to another.
+
+**Work:**
+1. **One settings catalogue.** Every new check or blocker is registered in `registers/facility-settings.d/` in the same change that adds it (the configurable workflow rules work does this first). A CI check fails when code reads a setting the catalogue does not list.
+2. **Installation profile.** Add an installer step that shows the catalogue grouped by area (triage, orders, pharmacy, billing, staff, prints), with the defaults pre-filled. The administrator's choices are saved in the installation plan.
+3. **Applied through the services' own APIs.** On first start, the installer writes each chosen value through the owner service's write API as a recorded, audited settings change. Nothing is written directly to databases, so installation goes through the same permission, versioning and audit rules as later changes.
+4. **Export and import.** A hospital's settings can be exported to a file and imported into another installation. Import reviews each difference before applying it, so a second hospital starts from the first one's configuration.
+5. **Ready-made starting profiles:**
+   - shortest real path, the default;
+   - teaching hospital with extra checks;
+   - small clinic.
+
+   They are plain files in the repository that an administrator can pick and then adjust.
+
+**Limits:**
+- Security controls (role-based access, tenant isolation, audit, sign-in) and the Issue #71 release gates are not hospital settings.
+- Turning a safety check off is allowed: it is an administrator's decision, recorded in the audit log.
 
 ---
 
