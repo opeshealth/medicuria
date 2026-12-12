@@ -1,3 +1,9 @@
+# READ FIRST: what we are building (12 December 2026)
+
+Read [docs/WHAT-WE-ARE-BUILDING.md](docs/WHAT-WE-ARE-BUILDING.md) before any work. It sets the product, the mandatory stack (Java with Spring Boot, and PostgreSQL), the deliverables, which document wins, and the one-folder, one-repository and cleanup rules. **It supersedes every conflicting instruction below**, including older UI/UX version, screen count, ownership, branch and folder rules. The blocks below are kept as history and detail. Clinical, security and release controls stay in force.
+
+---
+
 # CURRENT OWNER COMPLETION ASSIGNMENT — 2026-12-05
 
 Read [the full Claude UI/UX and specialty completion instructions](docs/engineering/CLAUDE-UIUX-SPECIALTY-COMPLETION-INSTRUCTIONS.md) and [CLAUDE_CONTINUE.md](CLAUDE_CONTINUE.md). This is the current owner-authorized engineering assignment, including real operational pages and human-readable addresses instead of staff-visible specification codes. Preserve concurrent work and existing clinical/security release controls.
