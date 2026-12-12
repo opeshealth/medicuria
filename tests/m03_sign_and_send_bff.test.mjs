@@ -71,6 +71,11 @@ test("signed without a readable handoff answers as signed, never as sent and nev
  }
 });
 
+test("a signature answered with CONSULTED is passed on as the contract describes it",async()=>{
+ const a=await answerTo(sign({reference:point}),json(receipt({handoff:{outcome:"CONSULTED",pointId:point}})));
+ assert.equal(a.r.status,200);assert.deepEqual(a.body.handoff,{outcome:"CONSULTED",pointId:point});
+});
+
 test("the handoff belongs to signing only, and the receipt stays strict",async()=>{
  const other=await answerTo({screen:"M03-S03",commandId:cmdId,expectedRevision:3,action:"ASSESSMENT_BEGIN"},json(receipt({revision:4,handoff:{outcome:"QUEUED",pointId:point}})));
  assert.equal(other.r.status,200);assert.ok(!("handoff" in other.body));
@@ -113,7 +118,9 @@ const STEM="/api/v1/triage/patients/"+patient+"/cases/"+kase;
 
 test("the handoff read is forwarded to the contract's path and answers exactly what the service said",async()=>{
  for(const state of [{handoff:{outcome:"HELD",pointId:point,waitingReason:"AWAITING_PAYMENT"},ticketState:null},{handoff:{outcome:"QUEUED",pointId:point},ticketState:"WAITING"},
-  {handoff:{outcome:"QUEUED",pointId:point},ticketState:"CALLED"},{handoff:{outcome:"QUEUED",pointId:point},ticketState:"IN_CONSULTATION"},{handoff:{outcome:"NONE",pointId:null},ticketState:null}]){
+  {handoff:{outcome:"QUEUED",pointId:point},ticketState:"CALLED"},{handoff:{outcome:"QUEUED",pointId:point},ticketState:"IN_CONSULTATION"},{handoff:{outcome:"NONE",pointId:null},ticketState:null},
+  // Found by the signed-in journey: once the doctor has finished, the service says CONSULTED and the web service refused it as unreadable.
+  {handoff:{outcome:"CONSULTED",pointId:point},ticketState:null}]){
   const a=await readOf(readTriageHandoff,"handoff",json(state));
   assert.equal(a.r.status,200,JSON.stringify(state));
   assert.deepEqual(a.body,state);
@@ -125,7 +132,8 @@ test("the handoff read is forwarded to the contract's path and answers exactly w
 test("a handoff the contract does not describe is refused, never guessed",async()=>{
  for(const bad of [{handoff:{outcome:"QUEUED",pointId:point}},{handoff:{outcome:"QUEUED",pointId:point},ticketState:null},{handoff:{outcome:"QUEUED",pointId:point},ticketState:"DONE"},
   {handoff:{outcome:"HELD",pointId:point,waitingReason:"AWAITING_PAYMENT"},ticketState:"WAITING"},{handoff:{outcome:"HELD",pointId:point},ticketState:null},{handoff:{outcome:"NONE",pointId:point},ticketState:null},
-  {handoff:{outcome:"NONE",pointId:null},ticketState:null,doctor:actor},{handoff:{outcome:"SENT",pointId:point},ticketState:null},{ticketState:null}]){
+  {handoff:{outcome:"NONE",pointId:null},ticketState:null,doctor:actor},{handoff:{outcome:"SENT",pointId:point},ticketState:null},{ticketState:null},
+  {handoff:{outcome:"CONSULTED",pointId:point},ticketState:"WAITING"},{handoff:{outcome:"CONSULTED",pointId:null},ticketState:null},{handoff:{outcome:"CONSULTED",pointId:point,waitingReason:"AWAITING_PAYMENT"},ticketState:null}]){
   const a=await readOf(readTriageHandoff,"handoff",json(bad));
   assert.equal(a.r.status,503,JSON.stringify(bad));assert.equal(a.body.code,"invalid_source_record");
  }

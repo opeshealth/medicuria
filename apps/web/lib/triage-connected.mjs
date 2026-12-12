@@ -95,8 +95,8 @@ export function parseTriageCommand(v){
 }
 const HELD_REASONS=["AWAITING_TRIAGE","AWAITING_VITALS","AWAITING_PAYMENT"];
 /**
- * The handoff of a signed assessment exactly as the contract describes it, or null. QUEUED and HELD name the point, HELD says what is
- * awaited, NONE names nothing. Anything else is left out of the answer: the assessment is signed all the same, and the screen then reads
+ * The handoff of a signed assessment exactly as the contract describes it, or null. QUEUED, CONSULTED and HELD name the point, HELD says
+ * what is awaited, NONE names nothing. Anything else is left out of the answer: the assessment is signed all the same, and the screen then reads
  * the queue instead of being told the patient was sent.
  */
 export function verifiedHandoff(h){
@@ -105,6 +105,8 @@ export function verifiedHandoff(h){
  if(h.outcome==="NONE")return keys==="outcome,pointId"&&h.pointId===null?{outcome:"NONE",pointId:null}:null;
  if(!validUuid(h.pointId))return null;
  if(h.outcome==="QUEUED")return keys==="outcome,pointId"?{outcome:"QUEUED",pointId:h.pointId}:null;
+ // A doctor has finished the consultation of this triage case, at this point: nothing is left to send.
+ if(h.outcome==="CONSULTED")return keys==="outcome,pointId"?{outcome:"CONSULTED",pointId:h.pointId}:null;
  if(h.outcome==="HELD")return keys==="outcome,pointId,waitingReason"&&HELD_REASONS.includes(h.waitingReason)?{outcome:"HELD",pointId:h.pointId,waitingReason:h.waitingReason}:null;
  return null;
 }
