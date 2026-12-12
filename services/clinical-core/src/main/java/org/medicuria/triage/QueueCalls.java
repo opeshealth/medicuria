@@ -90,7 +90,8 @@ public final class QueueCalls {
  }
 
  private static Call record(Connection c,TrustedAccessContext a,UUID command,String stage,UUID subject,UUID patient,UUID point,String outcome,Instant now) throws SQLException {
-  String door=point==null?null:SafetySql.one(c,"SELECT door_label FROM consultation_points WHERE point_id=?",r->r.getString(1),point).orElse(null);
+  // A point without a door label is legal (V490). SafetySql.one cannot carry a null column, so the label is read as a list.
+  String door=point==null?null:SafetySql.query(c,"SELECT door_label FROM consultation_points WHERE point_id=?",r->r.getString(1),point).stream().filter(Objects::nonNull).findFirst().orElse(null);
   Integer number=number(c,patient,point,now);
   UUID id=UUID.randomUUID();
   SafetySql.exec(c,"INSERT INTO consultation_queue_calls (tenant_id,facility_id,call_id,command_id,stage,subject_id,patient_id,point_id,queue_number,door_label,outcome,called_by,called_at) "

@@ -52,6 +52,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock --ignore-scripts pg@8.23.1
-      - run: node --test tests/m33_screens_frontend.test.mjs tests/m33_screens_postgres.test.mjs
+      - run: node --test tests/m33_screens_frontend.test.mjs tests/m33_screens_read_authority.test.mjs tests/m33_screens_postgres.test.mjs
         env:
           MEDICURIA_POSTGRES_INTEGRATION: '1'

@@ -28,6 +28,6 @@ for phase in ph['phases']:
  assert phase['certification']!='certified'
 checkpoint_current.assert_release_gates_closed()
 assert len(load('registers/canonical-modules.json')['module_register'])==40
-assert len(load('registers/canonical-screens.json')['screen_register'])==261
+assert len(load('registers/canonical-screens.json')['screen_register'])==load('registers/canonical-screens.json')['total_screens']>=261  # 261 at this checkpoint; approved screens added since
 checkpoint_current.assert_workspace_versions_aligned()
 print('PASS v0.23.0: 10 verified batches, 40 modules, 261 screens, no clinical certification')

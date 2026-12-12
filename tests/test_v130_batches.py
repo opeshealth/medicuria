@@ -16,7 +16,11 @@ for x in e['results']:
  assert all((r/f).is_file() for f in x['source_files'])
 for phase in p['phases']:
  assert phase['batches_completed']==sum(b['id'].startswith(phase['id']+'-') and not b['status'].startswith('blocked') for b in l['batches'])
-assert len(json.loads((r/'registers/canonical-screens.json').read_text())['screen_register'])==261
-assert all(s['code_status']=='not_implemented' for s in json.loads((r/'registers/canonical-screens.json').read_text())['screen_register'])
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import checkpoint_current
+# Point in time: every screen was unimplemented then. The register no longer carries code_status; the lasting fact is that no
+# screen is clinically reviewed, accepted or certified by source alone.
+checkpoint_current.assert_release_gates_closed()
 assert len(json.loads((r/'registers/canonical-modules.json').read_text())['module_register'])==40
 print('PASS v0.13.0: 10 tested increments, canonical inventory and fail-closed clinical gates')

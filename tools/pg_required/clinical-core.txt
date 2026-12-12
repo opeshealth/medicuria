@@ -90,3 +90,4 @@ TriageAreaPgTest
 TriageOpenPatientIndexPgIntegrationTest
 WorkforceGrantRosterEmergencyPgTest
 ClinicalReadAuditRuntimeScopePgIntegrationTest
+ConsultationMissedCallPgIntegrationTest

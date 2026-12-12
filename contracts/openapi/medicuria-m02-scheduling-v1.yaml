@@ -129,7 +129,7 @@ components:
       properties:
         appointmentId: {type: string, format: uuid}
         startsAtUtc: {type: string, format: date-time}
-        facilityTimeZone: {type: string, nullable: true}
+        facilityTimeZone: {type: [string, 'null']}
         cell: {type: string, format: uuid}
         facility: {type: string, format: uuid}
 paths:

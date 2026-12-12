@@ -162,6 +162,7 @@ jobs:
             tests/synthetic_edge_routes.test.mjs \
             tests/synthetic_personas_single_source.test.mjs \
             tests/synthetic_portal_activation.test.mjs \
+            tests/synthetic_wipe_guard.test.mjs \
             tests/triage_acuity_policy_bff.test.mjs \
             tests/triage_dashboard.test.mjs \
             tests/triage_stations.test.mjs \
@@ -231,6 +232,7 @@ jobs:
             test_v410_idempotency_sql.py \
             test_v410_schema_alignment.py \
             test_v560_triage_contract.py \
+            test_openapi_versions.py \
             test_v630_outbox.py \
             hash_pinned_artifacts_eol_test.py \
             image_revision_label_test.py \

@@ -9,6 +9,9 @@ j=json.loads((r/'registers/batch-ledger.json').read_text());assert tuple(map(int
 ids={x['id'] for x in j['batches']}
 assert all(f'P06-B{i:04d}' in ids for i in range(10,20))
 assert len(ids)==len(j['batches'])
-assert len(json.loads((r/'registers/canonical-screens.json').read_text())['screen_register'])==261
+# The screen register grows as approved screens are added (261 at v0.27.1); it must stay self-consistent and never shrink below that baseline.
+screens=json.loads((r/'registers/canonical-screens.json').read_text())
+assert len(screens['screen_register'])==screens['total_screens']>=261
+assert len({s['id'] for s in screens['screen_register']})==len(screens['screen_register'])
 assert len(json.loads((r/'registers/canonical-modules.json').read_text())['module_register'])==40
 print('PASS v0.27.1 DDL quarantined, composite scope keys, no RLS allow, canonical counts, ten unique recovery batch IDs')

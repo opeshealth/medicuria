@@ -4,7 +4,10 @@ import sys
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 css=(root/'apps/web/app/globals.css').read_text()
-source=(root/'apps/web/components/ShellFrame.tsx').read_text()
+# ShellFrame.tsx, the only source that used the More disclosure, was removed as unused on 2026-12-07 (56979e4d4). The specimen and the
+# controller module are still tested here; the staff shell itself (AppShell) is covered by tests/app_shell_web.test.mjs.
+assert not (root/'apps/web/components/ShellFrame.tsx').exists()
+controller=(root/'apps/web/lib/mobile-more-controller.ts').read_text()
 html=(root/'preview/operational-shell.html').read_text().replace('<link rel="stylesheet" href="../apps/web/app/globals.css">','<style>'+css+'</style>')
 batch=sys.argv[1];count=0
 def ok(condition,label):
@@ -17,8 +20,8 @@ with sync_playwright() as p:
   page=browser.new_page(viewport={'width':390,'height':844})
   page.set_content(html,wait_until='load')
   if batch=='P02-B0084':
-   ok('aria-controls="mobile-more-panel"' in source,'Next source missing More semantics')
-   ok('attachMobileMoreDisclosure' in source and 'Escape' in (root/'apps/web/lib/mobile-more-controller.ts').read_text(),'Next source missing Escape')
+   ok('aria-controls="mobile-more-panel"' in html,'specimen missing More semantics')
+   ok('export function attachMobileMoreDisclosure' in controller and 'Escape' in controller,'controller missing Escape')
    ok(page.locator('#bottom').locator('a,span,button').count()==4,'too many mobile destinations')
    ok(page.locator('#mobile-more-panel').is_hidden(),'More visible initially')
    page.locator('#more').click()

@@ -10,8 +10,8 @@ with tempfile.TemporaryDirectory() as temp:
     assert result.returncode==0,result.stderr
     js=(Path(temp)/'mobile-more-controller.js').read_text().replace('export function','function')
     js+='\nwindow.attachMobileMoreDisclosure=attachMobileMoreDisclosure;'
-    shell=(root/'apps/web/components/ShellFrame.tsx').read_text()
-    assert 'attachMobileMoreDisclosure(moreButton.current,morePanel.current' in shell
+    # ShellFrame.tsx, the only source that used the More disclosure, was removed as unused on 2026-12-07 (56979e4d4). The specimen and the
+    # controller module are still tested here; the staff shell itself (AppShell) is covered by tests/app_shell_web.test.mjs.
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
         try:

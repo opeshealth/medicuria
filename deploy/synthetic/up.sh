@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Builds and boots the synthetic stack from a clean slate, seeds synthetic data and health-checks every service.
+# Builds and boots the synthetic stack, seeds synthetic data and health-checks every service. A stack that already exists keeps its data.
 # Exit 0 only if every started service is healthy, seeding worked and the clinical auth probe passed.
 #   up.sh           leave the stack running
-#   up.sh --down    tear it down (with its volumes) afterwards
+#   up.sh --down    tear it down (with its volumes) afterwards; refused on a stack that already holds data
+#   MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything up.sh    delete the existing stack and its data first, then start from nothing
 # Only ever touches the compose project "medicuria-synthetic".
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -29,12 +30,21 @@ if [ "${MEDICURIA_M13_ENABLED:-}" = true ]; then TARGETS+=(pharmacy-core); PROFI
 if [ "${MEDICURIA_M17_ENABLED:-}" = true ]; then TARGETS+=(specialty-core); PROFILES+=(--profile m17-specialty); fi
 if [ "${MEDICURIA_M20_ENABLED:-}" = true ]; then TARGETS+=(insurance-core); PROFILES+=(--profile m20-insurance); fi
 
-# A stack that people are using holds data they entered. The file .pilot-keep (made by hand: touch deploy/synthetic/.pilot-keep) stops this
-# script, because it starts by deleting the database, the backups and the backup key. Use upgrade.sh to update such a stack.
-if [ -f ./.pilot-keep ] && [ "${MEDICURIA_SYNTHETIC_WIPE:-}" != yes-delete-everything ]; then
-  echo "refused: .pilot-keep is present, so this stack keeps its data. Use upgrade.sh, or set MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything to wipe it."; exit 2
+# This script never deletes a stack's data by itself (data-guards.sh). A stack that already exists is kept and refreshed. Only
+# MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything deletes the database, the secrets, the backups and the backup key first, and the live
+# hospital stack also needs MEDICURIA_LIVE_WIPE=yes-delete-the-live-hospital-data. The hand-made file .pilot-keep still stops this
+# script altogether. Use upgrade.sh to update a stack that people are using.
+. ./data-guards.sh
+medicuria_decide_wipe
+if [ "${1:-}" = "--down" ] && [ "$MEDICURIA_HAD_DATA" = 1 ] && [ "$MEDICURIA_WIPE" != 1 ]; then
+  echo "refused: --down removes the stack with its volumes afterwards, and this stack already holds data. Nothing was changed."; exit 2
 fi
-"${DC[@]}" --profile tools --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
+medicuria_refuse_unmoved_pgdata
+# The database lives in the named volume "pgdata" once that volume exists (compose.pgdata.yaml): then every compose call must name it.
+if medicuria_uses_pgdata; then DC+=(-f compose.pgdata.yaml); fi
+if [ "$MEDICURIA_WIPE" = 1 ]; then
+  "${DC[@]}" --profile tools --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
+fi
 
 echo "== build (one image at a time)"
 for s in "${TARGETS[@]}"; do
@@ -68,6 +78,7 @@ if "${DC[@]}" --profile tools run --rm --no-deps seed; then report seed OK; else
 echo "== clinical-core authenticated probe"
 if "${DC[@]}" --profile tools run --rm --no-deps clinical-probe; then report clinical-probe OK; else report clinical-probe FAILED; fail=1; fi
 
+# Reached only on a stack this run created, or after the wipe was asked for (see the refusal above).
 if [ "${1:-}" = "--down" ]; then "${DC[@]}" --profile tools --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1; fi
 echo "== result: $([ "$fail" = 0 ] && echo PASS || echo FAIL) (blocked by governed configuration: ${#BLOCKED[@]})"
 exit "$fail"

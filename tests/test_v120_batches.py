@@ -14,6 +14,11 @@ for row in details['results']:
 for phase in phases['phases']:
  if phase['id'] in ('P01','P02','P03','P04','P05'):
   assert phase['batches_completed']==sum(x['id'].startswith(phase['id']+'-') and not x['status'].startswith('blocked') for x in ledger['batches'])
-assert len(screens)==261 and all(x['code_status']=='not_implemented' for x in screens)
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import checkpoint_current
+# Point in time: every screen was unimplemented then. The register no longer carries code_status; the lasting fact is that no
+# screen is clinically reviewed, accepted or certified by source alone.
+checkpoint_current.assert_release_gates_closed()
 assert ledger['release_status']=='NOT_CERTIFIED'
 print('PASS v0.12.0: 10 distinct source/unit batches, 261 clinical screens still unimplemented and release gates closed')

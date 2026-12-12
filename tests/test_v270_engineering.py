@@ -21,7 +21,7 @@ class Engineering(unittest.TestCase):
    self.assertIn('missing_or_invalid_lockfile',lock(fixture))
   with tempfile.TemporaryDirectory() as tmp:
    r=pathlib.Path(tmp);shutil.copy(ROOT/'package.json',r/'package.json');packages={'':{'version':json.loads((ROOT/'package.json').read_text())['version']}}
-   for w in ('apps/web','apps/staff-mobile','apps/patient-mobile','packages/ux-core','packages/image-size-adapter'):
+   for w in ('apps/deployment-manager','apps/web','apps/staff-mobile','apps/patient-mobile','packages/ux-core','packages/image-size-adapter'):
     (r/w).mkdir(parents=True);shutil.copy(ROOT/w/'package.json',r/w/'package.json');packages[w]=json.loads((r/w/'package.json').read_text())
    packages['node_modules/synthetic']={'version':'1.0.0','integrity':'sha512-QUJDRA==','resolved':'https://registry.npmjs.org/synthetic/-/synthetic-1.0.0.tgz'}
    (r/'package-lock.json').write_text(json.dumps({'lockfileVersion':3,'packages':packages}))

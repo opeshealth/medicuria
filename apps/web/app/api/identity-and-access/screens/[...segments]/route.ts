@@ -9,8 +9,9 @@ import {syntheticScreensService} from "../../../../../lib/synthetic-preview/iden
 
 /**
  * M33 screens API (accounts, privileges, sessions, break-glass review). Server-side only: verified staff session -> admin id and
- * cell/facility; request bodies can never supply them. Authority (can_request/approve/revoke)
- * is enforced by the database, not here. Fails closed (503) when not configured.
+ * cell/facility; request bodies can never supply them. Authority for every action (can_request/approve/revoke)
+ * is enforced by the database, not here; every list read is refused by handleScreens without a fitting
+ * authority of the signed-in person. Fails closed (503) when not configured.
  */
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

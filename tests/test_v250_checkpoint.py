@@ -24,7 +24,7 @@ for p in phases['phases']:
  assert p['certification']!='certified'
 checkpoint_current.assert_release_gates_closed()
 assert len(load('registers/canonical-modules.json')['module_register'])==40
-assert len(load('registers/canonical-screens.json')['screen_register'])==261
+assert len(load('registers/canonical-screens.json')['screen_register'])==load('registers/canonical-screens.json')['total_screens']>=261  # 261 at this checkpoint; approved screens added since
 checkpoint_current.assert_workspace_versions_aligned()
 for f in ('docs/authority/MEDICURIA_Platform_Architecture_v2.1.md','docs/authority/MEDICURIA_UIUX_Master_v1.1.md'):
  assert (r/f).exists()
