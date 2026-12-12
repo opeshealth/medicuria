@@ -115,6 +115,8 @@ const SELECTORS = {
   assessSave: { owner: F.assessment, role: "button", name: /^(Save complaint and vital signs|Enregistrer le motif et les signes vitaux)$/ },
   assessSaved: { owner: F.assessment, css: '[role="status"]', text: /(Saved to the patient's triage record\.|Enregistré dans le dossier de triage du patient\.)/ },
   signCard: { owner: F.assessment, css: "#m03-s03-sign" },
+  recordedReady: { owner: F.assessment, css: 'section[data-m03-recorded="ready"]' },
+  recordedSign: { owner: F.assessment, css: "li[data-m03-recorded-sign]" },
   signPoint: { owner: F.assessment, css: "#m03-s03-send-point" },
   signSend: { owner: F.assessment, role: "button", name: SIGN_SEND },
   signOutcomeQueued: { owner: F.assessment, css: '[data-m03-outcome="queued"]', text: /(is now waiting for|est maintenant en attente pour)/ },
@@ -137,6 +139,7 @@ const SELECTORS = {
   chart: { owner: F.chart, css: "section.cvw" },
   chartWriteNote: { owner: F.chart, css: 'button[data-open-drawer="note"]' },
   chartNoteTitles: { owner: F.chart, css: ".cvw-note-title" },
+  chartNotesTab: { owner: F.chart, role: "tab", name: /^(Notes and diagnoses|Notes et diagnostics)/ },
   noteTitle: { owner: F.drawers, role: "textbox", name: /^(Note title|Titre de la note)/ },
   noteSubjective: { owner: F.drawers, role: "textbox", name: /^(Subjective|Subjectif)\b/ },
   noteSave: { owner: F.drawers, role: "button", name: /^(Save SOAP Note|Enregistrer la note SOAP)$/ },
@@ -352,7 +355,7 @@ const current = { step: "setup" };
 let broken = false, browser = null, accounts = new Map();
 const sessions = new Map();   // persona -> {persona, ctx, page}
 const RECORD = { contract: path.join(OUT, "http-contract.jsonl"), other: path.join(OUT, "http-other.jsonl") };
-const counts = { contract: 0, other: 0 };
+const counts = { contract: 0, other: 0, unread: 0 };
 
 function attachRecorder(ctx, persona) {
   ctx.on("response", response => {
@@ -360,10 +363,17 @@ function attachRecorder(ctx, persona) {
     if (u.origin !== WEB || !RECORDED_PREFIXES.some(p => u.pathname.startsWith(p))) return;
     const request = response.request(), at = current.step;
     pending.push((async () => {
-      let responseBody = null, requestBody = null;
-      try { const text = await response.text(); try { responseBody = JSON.parse(text); } catch { responseBody = text.slice(0, 2000); } } catch { responseBody = null; }
+      let responseBody = null, requestBody = null, unread = false;
+      // A page that moves on drops the answers it was still waiting for: the browser then has no body to give. That is not an empty answer.
+      try { const text = await response.text(); try { responseBody = JSON.parse(text); } catch { responseBody = text.slice(0, 2000); } } catch { unread = true; }
       const sent = request.postData();
       if (sent) { try { requestBody = JSON.parse(sent); } catch { requestBody = sent.slice(0, 2000); } }
+      if (unread) {
+        // Kept apart from the contract evidence: only an answer that was read in full is checked against the contract.
+        fs.appendFileSync(RECORD.other, JSON.stringify({ persona, step: at, method: request.method(), path: u.pathname + u.search, status: response.status(), requestBody, responseBody: null, reason: "the page moved on before this answer was read; the browser kept no body" }) + "\n");
+        counts.other++; counts.unread++;
+        return;
+      }
       const t = translate({ method: request.method(), pathname: u.pathname, search: u.search, status: response.status(), requestBody, responseBody }, { persona, step: at });
       const kind = t.contract ? "contract" : "other";
       fs.appendFileSync(RECORD[kind], JSON.stringify(t[kind]) + "\n");
@@ -404,6 +414,10 @@ async function step(id, title, pageOf, run, { independent = false } = {}) {
   } finally { await shot(pageOf && pageOf(), id); }
 }
 /** A soft observation is reported; it fails the journey only with MEDICURIA_T2C_STRICT=1. */
+/** The patient's name where staff can see it. Hidden text (screen-reader announcements) carries the name too and does not count. */
+function seenName(page, name) {
+  return page.getByText(new RegExp(escapeRe(name))).locator("visible=true").first().waitFor({ state: "visible", timeout: 20000 });
+}
 function observe(name, value, note) {
   observations[name] = { value, note };
   if (STRICT && value === false) throw new Error(`strict: ${name}: ${note}`);
@@ -748,10 +762,23 @@ async function ensureDirective(patientId) {
       await el(page, "assessment").waitFor({ state: "visible", timeout: 30000 });
       const stored = await readCase(page, A.id, A.caseId);
       must(stored.stage === "ASSESSING" && stored.revision === lastRevision, `after reload the case is at ${stored.stage} revision ${stored.revision}, expected ASSESSING revision ${lastRevision}`);
+      // By design (owner request of 9 December, lib/patient-context/active-patient.ts) the patient is never kept in the address or in browser storage:
+      // after a reload the nurse chooses the patient again from her own queue.
+      const kept = await el(page, "assessCase").inputValue() === A.caseId;
+      observe("nurseKeepsPatientAfterReload", kept, "after a reload the assessment page still has the patient chosen (false: she chooses the patient again from her queue, as designed)");
+      if (!kept) await el(page, "assessCase").selectOption(A.caseId, { timeout: 30000 });
       await el(page, "signCard").waitFor({ state: "visible", timeout: 30000 });
-      const shown = await page.evaluate(v => [...document.querySelectorAll("input")].some(i => i.value === v) || document.body.innerText.includes(v), ui.entered.temperature);
-      observe("nurseScreenShowsSavedVitalsAfterReload", shown, "after save and reload the nurse's assessment screen shows the saved values (the stored values are asserted through the doctor's triage read in step 5 either way)");
-      return `7 commands answered 200; after reload the case is ASSESSING at revision ${lastRevision}; saved values on the nurse's screen after reload: ${shown ? "shown" : "NOT shown (form is blank)"}`;
+      // "Recorded for this visit" is read back from the service: it is what the nurse signs. It must hold what she saved, after the reload.
+      const recorded = el(page, "recordedReady");
+      await recorded.waitFor({ state: "visible", timeout: 45000 });
+      const onScreen = await el(recorded, "recordedSign").evaluateAll(items => items.map(li => ({ sign: li.getAttribute("data-m03-recorded-sign"), text: (li.children[1] || li).innerText })));   // the second child is the value; the label (e.g. "SpO2") has digits of its own
+      const numberIn = text => { const m = /-?\d+(?:[.,]\d+)?/.exec(text); return m ? Number(m[0].replace(",", ".")) : NaN; };
+      for (const [code, value] of Object.entries(want)) {
+        const item = onScreen.find(s => s.sign === code || code.startsWith(s.sign + "_"));
+        must(item && numberIn(item.text) === Number(value), `after the reload "Recorded for this visit" does not show ${code} = ${value} (it shows ${JSON.stringify(onScreen)})`);
+      }
+      must((await recorded.innerText()).includes("Fever and headache for two days (SYNTHETIC)"), "after the reload \"Recorded for this visit\" does not show the presenting complaint");
+      return `7 commands answered 200; after reload the case is ASSESSING at revision ${lastRevision}; the nurse chooses the patient again (by design) and "Recorded for this visit" shows the complaint and the six measurements she saved`;
     });
 
     // ---- Step 3 ------------------------------------------------------------------------------------------------------------------------
@@ -860,7 +887,7 @@ async function ensureDirective(patientId) {
       await el(page, "visit").waitFor({ state: "visible", timeout: 30000 });
       await el(page, "visitReady").first().waitFor({ state: "attached", timeout: 45000 });
       await el(page, "chart").waitFor({ state: "visible", timeout: 30000 });
-      await page.getByText(new RegExp(escapeRe(A.name))).first().waitFor({ state: "visible", timeout: 20000 });
+      await seenName(page, A.name);
       const summary = (await get(page, `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/summary`, "visit summary")).data;
       must(summary.encounterId === ui.encounterA && summary.stage === "ACTIVE", `the visit summary says ${summary.stage}`);
       const again = await api(page, "POST", actions, ui.start.text, ui.start.key ? { "Idempotency-Key": ui.start.key } : {});
@@ -895,7 +922,12 @@ async function ensureDirective(patientId) {
         return false;
       }, { timeout: 45000, interval: 1000 });
       await el(fresh, "visitReady").first().waitFor({ state: "attached", timeout: 45000 });
-      await fresh.getByText(new RegExp(escapeRe(A.name))).first().waitFor({ state: "visible", timeout: 20000 });
+      await seenName(fresh, A.name);
+      // The chart opens on its first tab; the notes of the visit are under "Notes and diagnoses", whose count already says one is there.
+      const notesTab = el(fresh, "chartNotesTab").first();
+      await notesTab.waitFor({ state: "visible", timeout: 30000 });
+      must(/\b1\b/.test(await notesTab.innerText()), `the "Notes and diagnoses" tab does not count the saved note: ${await notesTab.innerText()}`);
+      await notesTab.click();
       await el(fresh, "chartNoteTitles").filter({ hasText: title }).first().waitFor({ state: "visible", timeout: 30000 });
       await el(fresh, "visitFinish").first().waitFor({ state: "visible", timeout: 20000 });
       const index = (await get(fresh, `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/note-index`, "note index")).data.notes;
@@ -948,6 +980,8 @@ async function ensureDirective(patientId) {
             await page.goto(`${WEB}${ROUTES.assessment}?patient=${D.id}&case=${D.caseId}`, { waitUntil: "domcontentloaded" });
             await ensureLang(page, lang);
             await el(page, "assessment").waitFor({ state: "visible", timeout: 30000 });
+            // A new window starts with no patient chosen (by design, see step 02): the nurse picks the patient from her own list.
+            if (await el(page, "assessCase").inputValue() !== D.caseId) await el(page, "assessCase").selectOption(D.caseId, { timeout: 30000 });
             const button = el(el(page, "signCard"), "signSend").first();
             await reachable(button, `nurse ${tag}: Sign and send to the doctor`);
             must((await button.innerText()).trim() === (lang === "fr" ? "Signer et envoyer au médecin" : "Sign and send to the doctor"), `nurse ${tag}: the main action is not in ${lang}`);
@@ -994,6 +1028,9 @@ async function ensureDirective(patientId) {
       must(doctor, "the doctor never signed in");
       const { ctx, page } = doctor;
       await page.goto(WEB + ROUTES.doctor, { waitUntil: "domcontentloaded" });
+      // The queue is drawn by the running page: once it is there, the page's buttons answer. A press on the sign-out button before that
+      // does nothing (run 48929340442: no sign-out request left the browser).
+      await el(page, "doctorQueue").waitFor({ state: "visible", timeout: 30000 });
       const [out] = await Promise.all([
         page.waitForResponse(r => isPost(r, "/api/operations/auth/logout"), { timeout: 30000 }),
         el(page, "shellSignOut").first().click()]);
@@ -1031,7 +1068,7 @@ async function ensureDirective(patientId) {
   const v = runValidator(RECORD.contract);
   fs.writeFileSync(path.join(OUT, "http-contract-validation.txt"), v.output);
   results.push({ id: "14-contract", title: "Recorded API exchanges match the contract (tools/validate_recorded_http.py)", status: v.status === 0 ? "PASS" : "FAIL",
-    detail: `${counts.contract} contract exchanges, ${counts.other} others; validator exit ${v.status}${v.status === 0 ? "" : ": " + v.output.trim().split(/\r?\n/).slice(-6).join(" | ").slice(0, 700)}` });
+    detail: `${counts.contract} contract exchanges, ${counts.other} others (${counts.unread} of them dropped by a page that moved on, not checked); validator exit ${v.status}${v.status === 0 ? "" : ": " + v.output.trim().split(/\r?\n/).slice(-6).join(" | ").slice(0, 700)}` });
   console.log(`14-contract ${v.status === 0 ? "PASS" : "FAIL"} ${counts.contract} contract exchanges, ${counts.other} others; validator exit ${v.status}`);
 
   const count = s => results.filter(r => r.status === s).length;

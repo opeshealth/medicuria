@@ -131,6 +131,26 @@ try{
   },{P1,V1,T1});
   assert.deepEqual(kept,{address:"/"+lang,stored:false},"no identifier in the address or in browser storage");
 
+  // 1b. Found by the signed-in journey: the first thing a doctor entered in a consultation drawer was thrown away (the first key press of
+  //     a typed title; the whole text when it was pasted or filled in one go). Every character stays, and the unsaved-input guard is armed.
+  {
+   const noteTitle=page.getByRole("textbox",{name:word(/^Note title/,/^Titre de la note/)}),subjective=page.getByRole("textbox",{name:word(/^Subjective/,/^Subjectif/)});
+   const drawer=page.locator('[data-clinical-drawer="note"]');
+   await page.locator('button[data-open-drawer="note"]').first().click();
+   await noteTitle.click();
+   await page.keyboard.type("Fever",{delay:20});
+   assert.equal(await noteTitle.inputValue(),"Fever",lang+": every key press in the note title is kept, the first included");
+   await page.keyboard.press("Escape");
+   await page.getByRole("button",{name:word("Keep editing","Continuer la saisie"),exact:true}).waitFor();
+   assert.equal(await drawer.count(),1,lang+": Escape does not throw typed text away");
+   // A reload is the clean way out here: nothing was saved, and the next drawer starts from nothing typed.
+   await page.reload();await finish.waitFor();
+   await page.locator('button[data-open-drawer="note"]').first().click();
+   await subjective.fill("Headache for two days");
+   assert.equal(await subjective.inputValue(),"Headache for two days",lang+": text entered in one go (paste, autofill) is kept");
+   await page.reload();await finish.waitFor();
+  }
+
   // 2. Finish after the reload, the reply lost twice: one automatic retry, then "Try again"; the three requests are the identical command.
   //    Finish is outlined (the chart's filled action is the next step of the consultation); its question names the patient.
   assert.equal(await finish.getAttribute("class"),"button-secondary");

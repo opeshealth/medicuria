@@ -30,6 +30,14 @@ test("InFrontDialog is a native modal dialog: inert page, labelled, Tab containe
  assert.equal(component.match(/useConfirmDialog\(/g)?.length,1,"only the page fallback of useInFrontAwareConfirm");
 });
 
+// A render in the capture phase of an input event puts the old value back into a controlled field before the field's own change handler
+// has run: React then sees no change and the first key press (or a whole pasted text) is lost. Found by the triage-to-consultation journey.
+test("InFrontDialog never renders in the capture phase of an input event",()=>{
+ const capture=component.match(/on(?:Input|Change|BeforeInput|KeyDown)Capture:[^\n]*/g)??[];
+ for(const handler of capture)assert.doesNotMatch(handler,/\bset[A-Z]\w*\(/,"a capture-phase handler sets state: "+handler);
+ assert.match(component,/\bonInput:\(\)=>\{[^}]*setTyped\(true\)/,"typed input is noted as state in the bubble phase, in the same pass as the field's own change");
+});
+
 test("InFrontDialog look: flat, tokens only, below the top bar, full screen with 48px controls at 600px and below",()=>{
  const rules=css.replace(/\/\*[\s\S]*?\*\//g,"");
  assert.doesNotMatch(rules,/box-shadow|backdrop-filter|gradient\(/,"no shadow, blur or gradient");
