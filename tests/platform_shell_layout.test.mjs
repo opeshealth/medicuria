@@ -185,7 +185,8 @@ test("all configured workforce roles keep their task links out of the sidebar",(
    const auth={...state,signedIn:true,identityReady:true,user:role.name,scopeKey:"synthetic-only",statuses};
    for(const group of role.groups){
     if(group.ids.includes("G-S04"))continue;
-    const paths=group.ids.map(id=>screens.get(id)).filter(p=>p?.startsWith("/workforce/"));
+    // The patient page (M05-S01) carries its own section tabs and shows no row of sibling links, so it is not the page opened here.
+    const paths=group.ids.filter(id=>id!=="M05-S01").map(id=>screens.get(id)).filter(p=>p?.startsWith("/workforce/"));
     if(paths.length<2)continue;
     currentPath=paths[0];
     const html=renderToStaticMarkup(React.createElement(AppShell,{shell:"workforce",state:auth,roleHint:area},React.createElement("h1",null,"Work area")));

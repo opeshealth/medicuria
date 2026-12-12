@@ -97,6 +97,7 @@ jobs:
             tests/consultation_encounter_triage_bff.test.mjs \
             tests/consultation_lab_test_names.test.mjs \
             tests/consultation_patient_summary.test.mjs \
+            tests/consultation_patient_card.test.mjs \
             tests/consultation_progress.test.mjs \
             tests/consultation_doctor_screens_web.test.mjs \
             tests/consultation_queue_commands.test.mjs \

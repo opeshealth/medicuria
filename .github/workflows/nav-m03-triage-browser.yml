@@ -67,7 +67,7 @@ jobs:
           set -euo pipefail
           dir="$RUNNER_TEMP/consultation-browser"
           mkdir -p "$dir"
-          mapfile -t packages < <(node -e 'const lock=require("./package-lock.json").packages; for(const name of ["next","react","react-dom","lucide-react","typescript"]) console.log(name+"@"+lock["node_modules/"+name].version)')
+          mapfile -t packages < <(node -e 'const lock=require("./package-lock.json").packages; for(const name of ["next","react","react-dom","lucide-react","typescript","qrcode-generator"]) console.log(name+"@"+lock["node_modules/"+name].version)')
           npm install --prefix "$dir" --no-save --package-lock=false --no-audit --no-fund "${packages[@]}" playwright-core@1.48.2
           ln -s "$dir/node_modules" node_modules
       - name: Call, record no answer, reload and recall in English and French
@@ -78,6 +78,10 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node tests/m05_consultation_restore.browser.mjs
+      - name: Patient page summary card, action row and eight tabs at five widths, English and French
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tests/m05_patient_page.browser.mjs
   sign-and-send:
     runs-on: ubuntu-latest
     timeout-minutes: 30
