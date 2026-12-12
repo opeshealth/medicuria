@@ -30,11 +30,17 @@ final class TriageRecordView {
   return map("code",o.code(),"value",o.value(),"unit",o.unit(),"takenAt",o.takenAt());
  }
 
- /** The doctor's read: the latest version of each measurement (a corrected measurement is replaced by its correction) and the visit linked to the ticket. */
+ /** The measurements recorded as not taken, each with the reason given (owner decision 2026-12-12: the doctor sees them too, so a missing value is never read as normal). */
+ private static List<Map<String,Object>> declined(TriageCase c){
+  return c.metadata().entrySet().stream().filter(m->m.getKey().startsWith("declined-"))
+    .map(m->map("code",m.getKey().substring("declined-".length()),"reason",m.getValue())).toList();
+ }
+
+ /** The doctor's read: the latest version of each measurement (a corrected measurement is replaced by its correction), the measurements declined with their reasons, and the visit linked to the ticket. */
  static Map<String,Object> forTicket(TriageCase c,UUID patient,UUID encounter){
   var corrected=corrections(c);
   return map("caseId",c.id(),"patientId",patient,"encounterId",encounter,"signed",c.assessedSigned(),"arrivalReason",c.metadata().get("arrivalReason"),"narrative",c.metadata().get("assessmentNarrative"),
-    "addenda",addenda(c),"priorityCode",c.clinicianPriority(),
+    "addenda",addenda(c),"declinedMeasurements",declined(c),"priorityCode",c.clinicianPriority(),
     "observations",ordered(c).stream().filter(o->!corrected.containsKey(o.id())).map(TriageRecordView::measurement).toList());
  }
 
@@ -44,8 +50,7 @@ final class TriageRecordView {
   */
  static Map<String,Object> forCase(TriageCase c){
   var corrected=corrections(c);
-  var declined=c.metadata().entrySet().stream().filter(m->m.getKey().startsWith("declined-"))
-    .map(m->map("code",m.getKey().substring("declined-".length()),"reason",m.getValue())).toList();
+  var declined=declined(c);
   var observations=ordered(c).stream().map(o->{
    var row=new LinkedHashMap<String,Object>();
    row.put("id",o.id());

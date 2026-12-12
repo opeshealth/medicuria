@@ -29,12 +29,14 @@ test("every command action mirrors the Java capability map and carries no clinic
   const line=java.split("\n").find(l=>l.includes('"'+action+'"')&&l.includes("-> \"triage:"));
   assert.ok(line,action);assert.ok(line.includes('-> "'+spec.cap+'"'),action+" capability");
  }
- assert.ok(!Object.keys(TRIAGE_ACTIONS).some(a=>/^(QUEUE_(?!ENQUEUE$|CALL$|PATIENT_UNAVAILABLE$)|SAFETY|ESCALATION|TRIAGE_CLOSED|ARRIVAL(?!_REASON$))/.test(a)),"only the S01-S05 screen actions are exposed");
+ assert.ok(!Object.keys(TRIAGE_ACTIONS).some(a=>/^(QUEUE_(?!ENQUEUE$|CALL$|PATIENT_UNAVAILABLE$)|SAFETY|ESCALATION_(?!RAISED$)|TRIAGE_CLOSED|ARRIVAL(?!_REASON$))/.test(a)),"only the S01-S05 screen actions are exposed");
 });
 test("parseTriageCommand refuses scope, time, other-screen actions and malformed members",()=>{
  assert.ok(parseTriageCommand(cmd()));
  assert.ok(parseTriageCommand(cmd({action:"OBSERVATION_RECORD",observation:{id:obsId,code:"syn-obs",value:"1",unit:"syn-unit",takenAt:"2026-01-01T00:00:00Z"}})));
  assert.ok(parseTriageCommand(cmd({screen:"M03-S04",action:"REASSESSMENT_REQUESTED",rationale:"reason"})));
+ assert.ok(parseTriageCommand(cmd({action:"ESCALATION_RAISED",rationale:"NEWS2 7"})));
+ assert.equal(parseTriageCommand(cmd({action:"ESCALATION_RAISED"})),null,"an escalation needs its reason");
  assert.ok(parseTriageCommand(cmd({screen:"M03-S05",action:"CLINICIAN_ASSIGNMENT",reference:actor})));
  for(const extra of [{tenantId:tenant},{facilityId:facility},{actorId:actor},{patientId:patient},{at:"2026-01-01T00:00:00Z"},{appointment:patient},{text:"x"},{reference:actor}])
   assert.equal(parseTriageCommand(cmd(extra)),null,Object.keys(extra)[0]);

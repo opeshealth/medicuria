@@ -314,6 +314,10 @@
           "type": "string",
           "maxLength": 400
          },
+         "triageSecondCheck": {
+          "type": "string",
+          "maxLength": 400
+         },
          "version": {
           "type": "string",
           "maxLength": 400

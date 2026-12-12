@@ -25,8 +25,8 @@ test("every EN text key has an FR translation and vice versa",()=>{
 test("the signer is never offered a priority action",()=>{
  assert.doesNotMatch(src,/CLINICIAN_PRIORITY|acuity-labels/);
  for(const a of [...src.matchAll(/action:"([A-Z_]+)"/g)].map(m=>m[1]))
-  assert.ok(["ASSESSMENT_BEGIN","ASSESSMENT_NARRATIVE","OBSERVATION_RECORD","ASSESSMENT_ATTEST"].includes(a),a);
- assert.match(src,/checker:"Priority is set by a second clinician/);
+  assert.ok(["ASSESSMENT_BEGIN","ASSESSMENT_NARRATIVE","OBSERVATION_RECORD","ASSESSMENT_ATTEST","ESCALATION_RAISED"].includes(a),a);
+ assert.match(src,/checker:"Priority is set by a clinician\. If your hospital requires a second clinician/);
 });
 
 test("no UUIDs or demo text are rendered",()=>{

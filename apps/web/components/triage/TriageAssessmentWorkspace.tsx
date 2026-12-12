@@ -13,7 +13,7 @@ import {setPatientHandoff} from "../encounters/patient-handoff";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {isEncounterNavigation} from "../encounters/encounter-context";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
-import {Activity,BedDouble,CircleAlert,CircleCheck,ClipboardCheck,ClipboardList,CreditCard,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Send,Stethoscope,TriangleAlert,Users} from "lucide-react";
+import {Activity,BedDouble,CircleAlert,CircleCheck,ClipboardCheck,ClipboardList,CreditCard,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Send,Siren,Stethoscope,TriangleAlert,Users} from "lucide-react";
 import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
 import {arrivalPoint,commandLedger,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
@@ -50,7 +50,7 @@ export const ASSESSMENT_TEXT={
   hold:"Safety hold",paused:"Queue paused",escalated:"Escalated",
   stageCalled:"The patient has been called. Start the assessment to record findings.",begin:"Start assessment",
   stageOther:"This patient is not at the assessment step. Assessment opens once the patient is called from the queue.",
-  stageSigned:"The assessment is signed. A second clinician now sets the priority.",
+  stageSigned:"The assessment is signed. The priority can be set now.",
   complaintHeading:"Presenting complaint",complaint:"Presenting complaint and symptoms",complaintHint:"In the patient's words where possible. Up to 2000 characters.",
   vitalsHeading:"Vital signs",vitalsHint:"Fill in the measurements you took. Leave a field empty if it was not measured.",
   takenAt:"Time taken",takenAtHint:"Leave empty to use the current time.",
@@ -60,14 +60,14 @@ export const ASSESSMENT_TEXT={
   pain:"Pain score (0 none, 10 worst)",glucose:"Blood glucose",weight:"Weight",height:"Height",oxygenFlow:"Oxygen flow rate",range:"Accepted range: {range}",
   redFlags:"Red flags observed",redFlagsHint:"Danger signs you saw or were told about. Up to 500 characters. Saving again replaces the earlier complaint and red flags.",redFlagsPrefix:"Red flags: ",
   groupCirculation:"Circulation and breathing",groupNeuro:"Temperature, consciousness and pain",groupBody:"Glucose and body measurements",bmi:"Body mass index (calculated, not saved)",bmiNone:"Enter weight and height",
-  newsScore:"NEWS2: {total} · {band}",newsHeading:"NEWS2 early-warning score, shown as a guide only. A second clinician sets the priority.",newsExtreme:"Single parameter score ≥ 3",newsBands:{low:"Low risk",["low-medium"]:"Low-medium risk",medium:"Medium risk",high:"High risk"} as Record<string,string>,
+  newsScore:"NEWS2: {total} · {band}",newsHeading:"NEWS2 early-warning score, shown as a guide only. A clinician sets the priority.",escSaveFirst:"Save the vital signs, then escalate from the record below.",escTitle:"Escalate this patient",escButton:"Escalate now",escDone:"Escalated. The patient is marked urgent in every queue, and the priority can be set now.",escReasonLabel:"Why you are escalating",escReasonHint:"Danger signs, the NEWS2 score, or what worries you. Up to 500 characters.",escReasonAuto:"NEWS2 {total}: {response}",escOther:"Escalate for another reason",escFailed:"The escalation was not recorded. Try again; if it fails, call the doctor directly.",escalatedNow:"Escalated",escNeedReason:"Say why you are escalating.",newsExtreme:"Single parameter score ≥ 3",newsBands:{low:"Low risk",["low-medium"]:"Low-medium risk",medium:"Medium risk",high:"High risk"} as Record<string,string>,
   handoffLabel:"Next steps for this patient",toHandover:"Handover",toChart:"Consultation chart",toBeds:"Bed board",stageUnknown:"In triage",
   errFlow:"A flow rate applies only when the patient is on oxygen.",errArrival:"The time is before the patient arrived.",errComplaint:"Enter the presenting complaint with the red flags (2000 characters in total at most).",
   errRange:"Outside the accepted range. Check the value.",errNumber:"Enter a number.",errInteger:"Enter a whole number.",errPair:"Enter both systolic and diastolic, with diastolic lower than systolic.",
   errOxygen:"Say whether the patient is on room air or on oxygen.",errTime:"Enter a valid time that is not in the future.",errEmpty:"Enter the complaint or at least one vital sign.",
   save:"Save complaint and vital signs",saving:"Saving…",saved:"Saved to the patient's triage record.",
   signHeading:"Sign the assessment",signHint:"Signing confirms the documented complaint and vital signs. After signing, entries can only be added as an addendum.",sign:"Sign assessment",signing:"Signing…",signed:"Assessment signed.",signConfirm:"Sign the triage assessment for {name}? After signing, entries can only be added as an addendum.",
-  checker:"Priority is set by a second clinician. The nurse who signs this assessment cannot also set the priority.",
+  checker:"Priority is set by a clinician. If your hospital requires a second clinician, the nurse who signed this assessment cannot also set it.",
   e401:"Your session has ended. Sign in again.",e404:"Your role cannot perform this step, or the patient is no longer in your care area.",e409:"The patient's record is not at a step that allows this. The queue has been updated.",
   e412:"Someone else updated this record. The queue has been updated; review before retrying.",e422:"The values were refused. Check them and try again.",e503:"The service is unavailable. Your entries are kept; try again.",
   partial:"Some entries were saved before the error. Review the updated queue before retrying.",
@@ -105,7 +105,7 @@ export const ASSESSMENT_TEXT={
   hold:"Blocage de sécurité",paused:"File suspendue",escalated:"Escaladé",
   stageCalled:"Le patient a été appelé. Commencez l'évaluation pour saisir les constats.",begin:"Commencer l'évaluation",
   stageOther:"Ce patient n'est pas à l'étape d'évaluation. L'évaluation s'ouvre dès que le patient est appelé depuis la file.",
-  stageSigned:"L'évaluation est signée. Un second clinicien définit maintenant la priorité.",
+  stageSigned:"L'évaluation est signée. La priorité peut être définie maintenant.",
   complaintHeading:"Motif de consultation",complaint:"Motif de consultation et symptômes",complaintHint:"Avec les mots du patient si possible. 2000 caractères maximum.",
   vitalsHeading:"Signes vitaux",vitalsHint:"Saisissez les mesures effectuées. Laissez vide ce qui n'a pas été mesuré.",
   takenAt:"Heure de la mesure",takenAtHint:"Laisser vide pour utiliser l'heure actuelle.",
@@ -115,14 +115,14 @@ export const ASSESSMENT_TEXT={
   pain:"Score de douleur (0 aucune, 10 maximale)",glucose:"Glycémie",weight:"Poids",height:"Taille",oxygenFlow:"Débit d'oxygène",range:"Plage acceptée\u00a0: {range}",
   redFlags:"Signes d'alarme observés",redFlagsHint:"Signes de danger observés ou rapportés. 500 caractères maximum. Un nouvel enregistrement remplace le motif et les signes d'alarme précédents.",redFlagsPrefix:"Signes d'alarme : ",
   groupCirculation:"Circulation et respiration",groupNeuro:"Température, conscience et douleur",groupBody:"Glycémie et mesures corporelles",bmi:"Indice de masse corporelle (calculé, non enregistré)",bmiNone:"Saisissez le poids et la taille",
-  newsScore:"NEWS2\u00a0: {total} · {band}",newsHeading:"Score d'alerte précoce NEWS2, affiché à titre indicatif. Un second clinicien définit la priorité.",newsExtreme:"Paramètre isolé ≥ 3",newsBands:{low:"Risque faible",["low-medium"]:"Risque faible-modéré",medium:"Risque modéré",high:"Risque élevé"} as Record<string,string>,
+  newsScore:"NEWS2\u00a0: {total} · {band}",newsHeading:"Score d'alerte précoce NEWS2, affiché à titre indicatif. Un clinicien définit la priorité.",escSaveFirst:"Enregistrez les signes vitaux, puis escaladez depuis le dossier ci-dessous.",escTitle:"Escalader ce patient",escButton:"Escalader maintenant",escDone:"Escalade enregistrée. Le patient est marqué urgent dans toutes les files et la priorité peut être définie maintenant.",escReasonLabel:"Pourquoi vous escaladez",escReasonHint:"Signes de danger, score NEWS2 ou ce qui vous inquiète. 500 caractères au plus.",escReasonAuto:"NEWS2 {total}\u00a0: {response}",escOther:"Escalader pour une autre raison",escFailed:"L’escalade n’a pas été enregistrée. Réessayez\u00a0; en cas d’échec, appelez directement le médecin.",escalatedNow:"Escaladé",escNeedReason:"Indiquez pourquoi vous escaladez.",newsExtreme:"Paramètre isolé ≥ 3",newsBands:{low:"Risque faible",["low-medium"]:"Risque faible-modéré",medium:"Risque modéré",high:"Risque élevé"} as Record<string,string>,
   handoffLabel:"Étapes suivantes pour ce patient",toHandover:"Transmission",toChart:"Dossier consultation",toBeds:"Tableau des lits",stageUnknown:"Au triage",
   errFlow:"Un débit ne s'applique que si le patient est sous oxygène.",errArrival:"L'heure précède l'arrivée du patient.",errComplaint:"Saisissez le motif de consultation avec les signes d'alarme (2000 caractères au total au maximum).",
   errRange:"Hors de la plage acceptée. Vérifiez la valeur.",errNumber:"Saisissez un nombre.",errInteger:"Saisissez un nombre entier.",errPair:"Saisissez la systolique et la diastolique, la diastolique étant inférieure.",
   errOxygen:"Indiquez si le patient est à l'air ambiant ou sous oxygène.",errTime:"Saisissez une heure valide qui n'est pas dans le futur.",errEmpty:"Saisissez le motif ou au moins un signe vital.",
   save:"Enregistrer le motif et les signes vitaux",saving:"Enregistrement…",saved:"Enregistré dans le dossier de triage du patient.",
   signHeading:"Signer l'évaluation",signHint:"La signature confirme le motif et les signes vitaux saisis. Après signature, seul un addendum est possible.",sign:"Signer l'évaluation",signing:"Signature…",signed:"Évaluation signée.",signConfirm:"Signer l'évaluation de triage de {name}\u00a0? Après signature, seul un addendum est possible.",
-  checker:"La priorité est définie par un second clinicien. L'infirmier ou l'infirmière qui signe cette évaluation ne peut pas aussi définir la priorité.",
+  checker:"La priorité est définie par un clinicien. Si votre hôpital exige un second clinicien, l'infirmier ou l'infirmière qui a signé cette évaluation ne peut pas aussi la définir.",
   e401:"Votre session a expiré. Reconnectez-vous.",e404:"Votre rôle ne permet pas cette étape, ou le patient n'est plus dans votre secteur de soins.",e409:"Le dossier du patient n'est pas à une étape qui permet cette action. La file a été mise à jour.",
   e412:"Quelqu'un d'autre a modifié ce dossier. La file a été mise à jour\u00a0; vérifiez avant de réessayer.",e422:"Les valeurs ont été refusées. Vérifiez-les et réessayez.",e503:"Le service est indisponible. Vos saisies sont conservées\u00a0; réessayez.",
   partial:"Certaines saisies ont été enregistrées avant l'erreur. Vérifiez la file mise à jour avant de réessayer.",
@@ -187,6 +187,10 @@ function newsPoints(sign:string,value:string):number{
   :sign==="HEART_RATE"?calculateNews2({heartRate:n}).total:sign==="BODY_TEMPERATURE"?calculateNews2({temperatureC:n}).total:0;
 }
 const READ={credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}} as const;
+/** The case this tab is assessing, kept for this tab only so a reload reopens it (sessionStorage: cleared with the tab, never in the URL). */
+const KEPT="medicuria.m03-s03.case";
+function keepCase(caseId:string){try{if(caseId)sessionStorage.setItem(KEPT,caseId);else sessionStorage.removeItem(KEPT);}catch{/* storage off: a reload starts empty */}}
+function keptCase():string{try{return sessionStorage.getItem(KEPT)??"";}catch{return "";}}
 const CONSULTATION="/api/clinical/triage/consultation";
 /** Longer than the web service waits for clinical-core, so its own answer normally arrives first. */
 const REPLY_WAIT_MS=20_000;
@@ -223,7 +227,8 @@ export function TriageAssessmentWorkspace(){
  const [caseId,setCaseId]=useState("");
  const [form,setForm]=useState<Form>(blank);
  const [errors,setErrors]=useState<Record<string,string>>({});
- const [busy,setBusy]=useState<""|"begin"|"save"|"sign">("");
+ const [busy,setBusy]=useState<""|"begin"|"save"|"sign"|"escalate">("");
+ const [escalation,setEscalation]=useState<{caseId:string;state:"done"|"failed"}|null>(null);
  const [notice,setNotice]=useState<Notice|null>(null);
  const noticeRef=useRef<HTMLParagraphElement>(null);
  /** An unchanged measurement keeps its id and time across retries, so a retry replays instead of recording it twice. */
@@ -270,10 +275,12 @@ export function TriageAssessmentWorkspace(){
   const legacy=typeof window==="undefined"?null:readDeepLink(window.location.search);
   const handed=takeActivePatient(legacy?{patient:legacy.patientId,triageCase:legacy.caseId}:null);
   const open=await loadQueue();
-  if(!open||!handed)return;
+  if(!open)return;
+  // After a reload this tab reopens on the patient it was assessing, if that case is still open (never across tabs, never in the address).
+  if(!handed){const kept=keptCase();const again=kept?open.find(r=>r.caseId===kept):undefined;if(again)setCaseId(again.caseId);return;}
   const matched=(handed.triageCase?open.find(r=>r.caseId===handed.triageCase&&r.patientId.toLowerCase()===handed.patient):undefined)
    ??open.find(r=>r.patientId.toLowerCase()===handed.patient);
-  if(matched)setCaseId(matched.caseId);
+  if(matched){setCaseId(matched.caseId);keepCase(matched.caseId);}
   // A case that is no longer open for assessment was handed over to be sent: the form below takes it once its list holds the case.
   else if(handed.triageCase)setSendCase({caseId:handed.triageCase,token:Date.now()});
  })();},[loadQueue]);
@@ -382,6 +389,16 @@ export function TriageAssessmentWorkspace(){
    }
   }finally{holdRecorded.current=false;setBusy("");}
  }
+ /** Raises an escalation on the case (owner decision 2026-12-12): an urgent or emergency NEWS2 prompts it, and the nurse may escalate for any reason. */
+ async function escalate(reason:string){
+  const text=reason.trim().slice(0,500);
+  if(busy||!row||!text)return;
+  setBusy("escalate");setEscalation(null);
+  try{
+   const {result}=await run(row,[{action:"ESCALATION_RAISED",extra:{rationale:text}}]);
+   setEscalation({caseId:row.caseId,state:result.kind==="done"?"done":"failed"});
+  }finally{setBusy("");}
+ }
  async function sign(){
   if(busy||!row)return;
   // Signing does not save: entries still in the form would be left out of the signed record.
@@ -432,7 +449,7 @@ export function TriageAssessmentWorkspace(){
   // A signing press still waiting for its answer keeps its request until "Try again" settles it.
   if(caseId&&!lostSigns.some(x=>x.caseId===caseId))ledger.forget(caseId);
   locateOrder.start();
-  setCaseId(next);setForm(blank());setErrors({});setNotice(null);setOutcome(null);setStanding(null);setPointMissing(false);setSendCase(null);
+  setCaseId(next);keepCase(next);setForm(blank());setErrors({});setNotice(null);setOutcome(null);setStanding(null);setPointMissing(false);setSendCase(null);
  }
 
  const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
@@ -554,6 +571,7 @@ export function TriageAssessmentWorkspace(){
          {newsPreview.hasExtremeSingleParameter&&<Badge tone="urgent">{t.newsExtreme}</Badge>}
         </div>
         <p className={styles.newsCue}>{newsPreview.clinicalResponse[locale]}</p>
+        {(newsPreview.total>=5||newsPreview.hasExtremeSingleParameter)&&<p className={styles.newsCue}><Siren aria-hidden="true"/> {t.escSaveFirst}</p>}
         <p className={styles.hint}>{t.newsHeading}</p>
        </aside>
       )}
@@ -586,7 +604,8 @@ export function TriageAssessmentWorkspace(){
       {noticeLine("save")}
      </div>
     </form>
-    <RecordedForVisit t={t} locale={locale} recorded={recorded&&recorded.caseId===row.caseId?recorded:null} onRetry={()=>void loadRecorded(row.patientId,row.caseId)}/>
+    <RecordedForVisit t={t} locale={locale} recorded={recorded&&recorded.caseId===row.caseId?recorded:null} onRetry={()=>void loadRecorded(row.patientId,row.caseId)}
+     escalation={{escalated:row.manualEscalation===true||(escalation?.caseId===row.caseId&&escalation.state==="done"),failed:escalation?.caseId===row.caseId&&escalation.state==="failed",busy:busy==="escalate",disabled:!!busy,onEscalate:reason=>void escalate(reason)}}/>
     {signCardShown&&<div className={styles.card} id="m03-s03-sign"><h2><PenLine aria-hidden="true"/>{sendMode||pointsPending?t.signSendHeading:t.signHeading}</h2><p className={styles.hint}>{t.signHint}</p>
      {pointsPending&&<div id="m03-s03-sign-wait"><StateMessage kind="loading" message={t.pointsLoading}/></div>}
      {sendMode&&<div className={styles.field}><label htmlFor="m03-s03-send-point">{t.point}</label>
@@ -620,7 +639,9 @@ export function TriageAssessmentWorkspace(){
  * signs a record she can see. The latest value of each vital sign with its unit and the hospital time it was taken, earlier and corrected
  * values behind a disclosure, and the same NEWS2 guide the form shows, flagged in words. Read only.
  */
-function RecordedForVisit({t,locale,recorded,onRetry}:{t:T;locale:Locale;recorded:Recorded|null;onRetry:()=>void}){
+type Escalation={escalated:boolean;failed:boolean;busy:boolean;disabled:boolean;onEscalate:(reason:string)=>void};
+function RecordedForVisit({t,locale,recorded,onRetry,escalation}:{t:T;locale:Locale;recorded:Recorded|null;onRetry:()=>void;escalation:Escalation}){
+ const [other,setOther]=useState(false),[reason,setReason]=useState(""),[reasonMissing,setReasonMissing]=useState(false);
  const labels=t as unknown as Record<string,string>;
  const labelOf=(sign:string)=>{const field=sign==="SPO2"?"spo2":sign==="AVPU"?"avpu":VITAL_FIELDS.find(f=>f.code===sign||f.code.endsWith("_"+sign))?.key;return (field&&labels[field])||t.recOther;};
  const shown=(sign:string,o:RecordedObservation)=>sign==="AVPU"?(labels["avpu"+o.value]??o.value)
@@ -636,6 +657,7 @@ function RecordedForVisit({t,locale,recorded,onRetry}:{t:T;locale:Locale;recorde
   const scored={respiratoryRate:number("RESPIRATORY_RATE"),spo2:number("SPO2"),onSupplementalOxygen:latest("SPO2")?.code==="SPO2_ON_OXYGEN",systolicBp:number("BP_SYSTOLIC"),heartRate:number("HEART_RATE"),temperatureC:number("BODY_TEMPERATURE"),
    avpu:awareness&&(AVPU as readonly string[]).includes(awareness)?awareness as AvpuLevel:undefined};
   const news=Object.values(scored).some(v=>v!==null&&v!==undefined&&v!==false)?calculateNews2(scored):null;
+  const urgent=!!news&&(news.total>=5||news.hasExtremeSingleParameter);
   const earlier=signs.flatMap(s=>s.earlier.map(o=>({sign:s.sign,o})));
   return <>
    <div><p className={styles.recordedTerm}>{t.complaintHeading}</p><p className={styles.recordedText}>{complaint||t.recNoComplaint}</p></div>
@@ -654,6 +676,26 @@ function RecordedForVisit({t,locale,recorded,onRetry}:{t:T;locale:Locale;recorde
     <p className={styles.newsCue}>{news.clinicalResponse[locale]}</p>
     <p className={styles.hint}>{t.recNews} {t.newsHeading}</p>
    </aside>}
+   {/* Owner decision 2026-12-12: an urgent or emergency score asks the nurse to escalate at once; any other worry can be escalated with a reason. */}
+   <div className={styles.escalate} data-escalate-prompt={urgent?"urgent":"offer"}>
+    {escalation.escalated?<p className={styles.ok} role="status"><Siren aria-hidden="true"/>{t.escDone}</p>:<>
+     {urgent&&news&&<p className={styles.escalateCue} role="alert"><Siren aria-hidden="true"/><strong>{t.escTitle}</strong></p>}
+     {urgent&&news&&!other?<div className={styles.actions}>
+       <button type="button" className={styles.primary} disabled={escalation.disabled} aria-busy={escalation.busy||undefined}
+        onClick={()=>escalation.onEscalate(fill(t.escReasonAuto,{total:String(news.total),response:news.clinicalResponse[locale]}))}><Siren aria-hidden="true"/>{t.escButton}</button>
+       <button type="button" className={styles.secondary} disabled={escalation.disabled} onClick={()=>setOther(true)}><PenLine aria-hidden="true"/>{t.escOther}</button></div>
+     :!other?<div className={styles.actions}><button type="button" className={styles.secondary} disabled={escalation.disabled} onClick={()=>setOther(true)}><Siren aria-hidden="true"/>{t.escOther}</button></div>
+     :<form className={styles.field} onSubmit={e=>{e.preventDefault();if(!reason.trim()){setReasonMissing(true);return;}escalation.onEscalate(reason);}} noValidate>
+       <label htmlFor="m03-s03-esc-reason">{t.escReasonLabel}</label>
+       <textarea id="m03-s03-esc-reason" rows={2} maxLength={500} value={reason} onChange={e=>{setReason(e.target.value);setReasonMissing(false);}}
+        aria-invalid={reasonMissing||undefined} aria-describedby={"m03-s03-esc-hint"+(reasonMissing?" m03-s03-esc-err":"")}/>
+       <span id="m03-s03-esc-hint" className={styles.hint}>{t.escReasonHint}</span>
+       {reasonMissing&&<span id="m03-s03-esc-err" className={styles.alert}>{t.escNeedReason}</span>}
+       <div className={styles.actions}><button type="submit" className={styles.primary} disabled={escalation.disabled} aria-busy={escalation.busy||undefined}><Siren aria-hidden="true"/>{t.escButton}</button></div>
+      </form>}
+     {escalation.failed&&<p className={styles.alert} role="alert"><CircleAlert aria-hidden="true"/>{t.escFailed}</p>}
+    </>}
+   </div>
    {record.declinedMeasurements.length>0&&<div><p className={styles.recordedTerm}>{t.recDeclined}</p>
     <ul className={styles.recordedPlain}>{record.declinedMeasurements.map((d,i)=><li key={i}>{labelOf(d.code)} · {d.reason}</li>)}</ul></div>}
    {earlier.length>0&&<details className={styles.recordedEarlier}><summary>{fill(t.recEarlier,{n:String(earlier.length)})}</summary>

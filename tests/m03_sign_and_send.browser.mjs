@@ -10,7 +10,9 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{
 try{
  const passed=await runSignAndSendCases(async({width,height})=>{
   const page=await browser.newPage({viewport:{width,height}});
-  return {goto:url=>page.goto(url),evaluate:expression=>page.evaluate(expression),close:()=>page.close()};
+  // SHOTS_DIR set: a case may save a full-page screenshot for review.
+  return {goto:url=>page.goto(url),evaluate:expression=>page.evaluate(expression),close:()=>page.close(),
+   shot:name=>process.env.SHOTS_DIR?page.screenshot({path:process.env.SHOTS_DIR+"/"+name+".png",fullPage:true}):Promise.resolve()};
  });
  console.log(passed+" sign-and-send cases passed (English at 1280px, French at 375px).");
 }finally{await browser.close();}
