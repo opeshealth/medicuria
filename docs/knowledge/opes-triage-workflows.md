@@ -19,6 +19,17 @@ States in the manual: self-registered → awaiting vitals → awaiting consultat
 
 **Danger signs** (any one makes an emergency ticket): chest pain, difficulty breathing, severe bleeding, loss of consciousness, severe injury, stroke signs.
 
+### Check-in by consult-point QR (confirmed by the owner, 12 December 2026)
+
+Patients are **not obliged to create an account**.
+
+1. An administrator creates a consult point and generates its QR code.
+2. The patient scans the code and enters their information.
+3. The patient is added to the queue automatically.
+4. Staff see the patient and call them to have vitals taken.
+
+This is the owner's description; it was not run during the reading above.
+
 ## 3. Triage rules
 
 - Triage Early Warning Score (TEWS) from vitals by age band, then South African Triage Scale (SATS) discriminators; WHO ETAT emergency signs for children.
@@ -53,7 +64,7 @@ OpesCare (Health ID lookup and verification, record access, vitals written over 
 ## 6. Limits and inconsistencies seen
 
 - Offline: a banner and cached ticket page only; recording needs the connection. Medicuria's target is offline or hybrid.
-- The in-app manual says patients create an account to check in themselves; the site and check-in page say no account is needed.
+- The in-app manual is wrong where it says patients create an account to check in: no account is required (owner, 12 December 2026). The manual needs correcting.
 - A test entry, "QA MVSRXHKJ TYPE", shows as a visit type on the public check-in page.
 
 ## 7. Not checked
