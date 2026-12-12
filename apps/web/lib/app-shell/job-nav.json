@@ -22,13 +22,6 @@
       "M33-S06",
       "M33-S07"
      ]
-    },
-    {
-     "en": "Preferences",
-     "fr": "Préférences",
-     "ids": [
-      "G-S06"
-     ]
     }
    ]
   },
@@ -76,14 +69,6 @@
      "fr": "Médicaments",
      "ids": [
       "M08-S05"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     }
    ]
@@ -148,14 +133,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Insurance & claims",
      "fr": "Assurance et réclamations",
      "ids": [
@@ -195,13 +172,6 @@
       "M36-S03",
       "M36-S04"
      ]
-    },
-    {
-     "en": "Preferences",
-     "fr": "Préférences",
-     "ids": [
-      "G-S06"
-     ]
     }
    ]
   },
@@ -231,14 +201,6 @@
       "M15-S04",
       "M15-S05",
       "M15-S06"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     }
    ]
@@ -282,14 +244,6 @@
      "ids": [
       "M19-S07"
      ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
     }
    ]
   },
@@ -319,14 +273,6 @@
      "ids": [
       "M07-S01",
       "M04-S02"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     }
    ]
@@ -455,14 +401,6 @@
      "fr": "Soins infirmiers",
      "ids": [
       "M10-S01"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -651,14 +589,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Emergency queue",
      "fr": "File des urgences",
      "ids": [
@@ -760,14 +690,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Transport & dispatch",
      "fr": "Transport et régulation",
      "ids": [
@@ -841,14 +763,6 @@
       "M28-S03",
       "M28-S04",
       "M28-S05"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -1018,14 +932,6 @@
      "ids": [
       "M24-S01"
      ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
     }
    ]
   },
@@ -1072,14 +978,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Clinical privileges",
      "fr": "Privilèges cliniques",
      "ids": [
@@ -1119,13 +1017,6 @@
      ]
     },
     {
-     "en": "Preferences",
-     "fr": "Préférences",
-     "ids": [
-      "G-S06"
-     ]
-    },
-    {
      "en": "Payroll",
      "fr": "Paie",
      "ids": [
@@ -1139,13 +1030,6 @@
      "ids": [
       "M24-S01",
       "M24-S02"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S11"
      ]
     },
     {
@@ -1451,14 +1335,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Facility setup & governance",
      "fr": "Paramètres et gouvernance",
      "ids": [
@@ -1580,14 +1456,6 @@
      "ids": [
       "M26-S01"
      ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
     }
    ]
   },
@@ -1631,14 +1499,6 @@
        "en": "Laboratory settings",
        "fr": "Paramètres du laboratoire"
       }
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -1732,14 +1592,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Verification and release",
      "fr": "Validation et diffusion",
      "ids": [
@@ -1773,14 +1625,6 @@
       "M30-S03",
       "M30-S04",
       "M30-S05"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -2000,14 +1844,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Referrals & care transitions",
      "fr": "Références et transferts",
      "ids": [
@@ -2185,14 +2021,6 @@
       "M31-S04",
       "M31-S06"
      ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
     }
    ]
   },
@@ -2291,14 +2119,6 @@
      "ids": [
       "M15-S05",
       "M15-S06"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -2497,14 +2317,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Patient queue",
      "fr": "File des patients",
      "ids": [
@@ -2652,14 +2464,6 @@
       "M24-S01",
       "M24-S02"
      ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
     }
    ]
   },
@@ -2706,14 +2510,6 @@
      "ids": [
       "M13-S06",
       "M13-S07"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -2880,14 +2676,6 @@
      "ids": [
       "M13-S06",
       "M13-S07"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -3101,14 +2889,6 @@
      "ids": [
       "M21-S01"
      ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
     }
    ]
   },
@@ -3141,13 +2921,6 @@
      ]
     },
     {
-     "en": "Preferences",
-     "fr": "Préférences",
-     "ids": [
-      "G-S06"
-     ]
-    },
-    {
      "en": "Audit investigation",
      "fr": "Investigation d’audit",
      "ids": [
@@ -3162,13 +2935,6 @@
      "ids": [
       "M34-S04",
       "M34-S05"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S11"
      ]
     }
    ]
@@ -3201,13 +2967,6 @@
      "ids": [
       "M22-S01",
       "M22-S02"
-     ]
-    },
-    {
-     "en": "Preferences",
-     "fr": "Préférences",
-     "ids": [
-      "G-S06"
      ]
     }
    ]
@@ -3264,14 +3023,6 @@
        "fr": "Paramètres de l’imagerie"
       }
      ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
     }
    ]
   },
@@ -3313,14 +3064,6 @@
      "ids": [
       "M04-S02",
       "M05-S01"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -3397,14 +3140,6 @@
      "ids": [
       "M04-S02",
       "M05-S01"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -3550,14 +3285,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Appointments & scheduling",
      "fr": "Rendez-vous et agenda",
      "ids": [
@@ -3694,14 +3421,6 @@
       "M31-S05",
       "M31-S06"
      ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
     }
    ]
   },
@@ -3809,14 +3528,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Settings to approve",
      "fr": "Paramètres à approuver",
      "ids": [
@@ -3918,14 +3629,6 @@
      "fr": "Mon travail",
      "ids": [
       "G-S04"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -4113,13 +3816,6 @@
      "ids": [
       "M21-S05"
      ]
-    },
-    {
-     "en": "Preferences",
-     "fr": "Préférences",
-     "ids": [
-      "G-S06"
-     ]
     }
    ]
   },
@@ -4200,14 +3896,6 @@
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -4297,14 +3985,6 @@
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
@@ -4402,14 +4082,6 @@
      ]
     },
     {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
-     ]
-    },
-    {
      "en": "Theatre configuration",
      "fr": "Configuration du bloc opératoire",
      "ids": [],
@@ -4449,13 +4121,6 @@
      "fr": "Véhicules et maintenance",
      "ids": [
       "M23-S01"
-     ]
-    },
-    {
-     "en": "Preferences",
-     "fr": "Préférences",
-     "ids": [
-      "G-S06"
      ]
     }
    ]
@@ -4501,14 +4166,6 @@
      "ids": [
       "M01-S01",
       "M01-S03"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     }
    ]
@@ -4574,14 +4231,6 @@
      "ids": [
       "M24-S03",
       "M24-S04"
-     ]
-    },
-    {
-     "en": "My workday, preferences and help",
-     "fr": "Ma journée, préférences et aide",
-     "ids": [
-      "G-S06",
-      "G-S11"
      ]
     },
     {
