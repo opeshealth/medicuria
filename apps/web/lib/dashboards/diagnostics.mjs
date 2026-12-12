@@ -13,6 +13,14 @@ export function diagnosticsRole(workArea,statuses){
  const status=statuses?.[workArea];
  return status==="available"||status==="check"?DIAGNOSTICS_AREAS[workArea]:null;
 }
+/**
+ * The diagnostics area of "My work" opened without ?area= (sign-in lands on /workforce): the home area of the person's
+ * confirmed role (role-nav "homes"/"areas", job menus included) when that is a diagnostics area, otherwise null. A person
+ * whose role is unknown keeps the general home. diagnosticsRole still checks the module is one this session may open.
+ */
+export function diagnosticsHomeArea(statuses,profileArea){
+ return profileArea&&Object.hasOwn(DIAGNOSTICS_AREAS,profileArea)&&diagnosticsRole(profileArea,statuses)?profileArea:null;
+}
 
 export const LAB_ORDER_STATUSES=Object.freeze(["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","RECOLLECT_REQUIRED"]);
 export const BLOOD_STATES=Object.freeze(["AVAILABLE","RESERVED","QUARANTINED","RECEIVED","ISSUED"]);

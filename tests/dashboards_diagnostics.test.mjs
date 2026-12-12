@@ -11,7 +11,8 @@ const appRequire=createRequire(path.join(root,"apps/web/package.json"));
 const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=appRequire("typescript");
 const diag=await import(pathToFileURL(path.join(root,"apps/web/lib/dashboards/diagnostics.mjs")).href);
 const dash=await import(pathToFileURL(path.join(root,"apps/web/lib/app-shell/role-dashboard.mjs")).href);
-const {DEMO_ROLES}=await import(pathToFileURL(path.join(root,"apps/web/lib/demo-login.mjs")).href);
+const {DEMO_ROLES,JOB_ROLES}=await import(pathToFileURL(path.join(root,"apps/web/lib/demo-login.mjs")).href);
+const {profileHome}=await import(pathToFileURL(path.join(root,"apps/web/lib/app-shell/role-profile.mjs")).href);
 const catalog=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8"));
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 const cache=new Map();
@@ -257,6 +258,32 @@ test("the role home shows the diagnostics home instead of the generic cards for 
  assert.doesNotMatch(other,/data-diagnostics-home/);
  const src=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
  assert.ok(src.split("\n").filter(l=>/[Dd]iagnostics/.test(l)).length<=8,"the hook stays small");
+});
+test("My work without an area (where sign-in lands) shows a department person's own diagnostics home",()=>{
+ const open={M11:"available",M12:"check",M13:"available",M15:"available"};
+ const menu=id=>[...JOB_ROLES,...DEMO_ROLES].find(r=>r.id===id).menu;
+ // The confirmed role decides first, designed and job menus alike, even when other diagnostics areas are open.
+ for(const [id,role] of [["pharmacist","pharmacy"],["pharmacy-technician","pharmacy"],["lab-technician","laboratory"],["lab-verifier","laboratory"],["radiographer","imaging"],["radiologist","imaging"],["blood-bank-technician","bloodbank"],
+  ["job-pharmacist","pharmacy"],["job-pharmacytechnician","pharmacy"],["job-laboratoryscientist","laboratory"],["job-laboratorymanager","laboratory"],["job-radiographer","imaging"],["job-radiologist","imaging"],["job-bloodbankscientist","bloodbank"]])
+  assert.equal(diag.diagnosticsRole(diag.diagnosticsHomeArea(open,profileHome(menu(id))),open),role,id);
+ // A role whose home is elsewhere keeps its own home, even with one diagnostics area open (a doctor who orders tests).
+ for(const id of ["doctor","job-doctor","nurse","receptionist","stores"])assert.equal(diag.diagnosticsHomeArea({M11:"available"},profileHome(menu(id))),null,id);
+ assert.equal(diag.diagnosticsHomeArea({M11:"available"},null),null);
+ for(const a of ["__proto__","toString","M05",""])assert.equal(diag.diagnosticsHomeArea(open,a),null,a);
+ // The role's own area must still be open to this session.
+ for(const s of ["role","off","setup","unreachable","signin",undefined])assert.equal(diag.diagnosticsRole(diag.diagnosticsHomeArea({M13:s},"M13"),{M13:s}),null,String(s));
+ // Role unknown: the general home stays, whatever is open.
+ for(const st of [{M13:"available",M01:"available",M05:"available"},{M11:"check"},{M11:"available",M13:"available"},{M01:"available"},undefined])assert.equal(diag.diagnosticsHomeArea(st),null,JSON.stringify(st));
+ // Rendered My work: no area given.
+ const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
+ const base={signedIn:true,identityReady:true,user:"u",facility:"f"};
+ const render=state=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state}));
+ assert.match(render({...base,roleProfile:"R11",statuses:{M13:"available",M11:"available"}}),/data-diagnostics-home="pharmacy"/);
+ assert.match(render({...base,roleProfile:"JOB-LABORATORYSCIENTIST",statuses:{M11:"available",M01:"available"}}),/data-diagnostics-home="laboratory"/);
+ for(const state of [{...base,statuses:{M12:"available",M01:"available"}},{...base,statuses:{M13:"available",M11:"available"}},{...base,statuses:{M01:"available"}},{...base,roleProfile:"R01",statuses:{M11:"available",M05:"available",M08:"available"}},
+  {...base,roleProfile:"R11",statuses:{M13:"role",M11:"available"}}])
+  assert.doesNotMatch(render(state),/data-diagnostics-home/,JSON.stringify(state));
+ assert.doesNotMatch(renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{...base,signedIn:false,roleProfile:"R11",statuses:{M13:"available"}}})),/data-diagnostics-home/);
 });
 test("styles use shared tokens only: no hex colours, shadows or gradients; UI/UX v1.1 section 6 type sizes; layout is responsive",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/diagnostics.module.css"),"utf8");
