@@ -270,7 +270,7 @@ test("styles use shared tokens only: no hex colours, shadows or gradients; UI/UX
 
 test("v2.2 diagnostics priority matches DOM order, with operational queues before secondary counts",()=>{
  for(const lang of ["en","fr"]){
-  const cases=[["pharmacy",pharmacyReads(),["diag-urgent","diag-queue","diag-interventions"],"data-kpi-row"],["laboratory",labReads(),["diag-urgent","diag-lab-critical","diag-lab-bench"],'id="diag-lab-status"'],["bloodbank",bloodReads(),["diag-urgent","diag-blood-expiry","diag-blood-reserved","diag-blood-quarantine"],'id="diag-blood-states"']];
+  const cases=[["laboratory",labReads(),["diag-urgent","diag-lab-critical","diag-lab-bench"],'id="diag-lab-status"'],["bloodbank",bloodReads(),["diag-urgent","diag-blood-expiry","diag-blood-reserved","diag-blood-quarantine"],'id="diag-blood-states"']];
   for(const [role,reads,panels,last] of cases){
    const html=view(role,lang,reads);
    const order=[...panels.map(id=>html.indexOf('id="'+id+'"')),html.indexOf(last)];
@@ -284,5 +284,15 @@ test("v2.2 diagnostics priority matches DOM order, with operational queues befor
 test("diagnostics dashboard copy hides specification IDs in both languages",()=>{
  for(const [language,copy] of Object.entries(diag.DIAGNOSTICS_TEXT)){
   assert.doesNotMatch(JSON.stringify(copy),/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,language);
+ }
+});
+
+test("pharmacist home follows the owner's layout: four figures, the queue as separate rows beside the chosen prescription, then stock and problems",()=>{
+ for(const lang of ["en","fr"]){
+  const html=view("pharmacy",lang,pharmacyReads());
+  const order=["data-kpi-row",'id="diag-queue"','id="diag-detail"','id="diag-stock"','id="diag-interventions"','id="diag-register"'].map(s=>html.indexOf(s));
+  assert.ok(order.every((i,n)=>i>=0&&(n===0||i>order[n-1])),lang+": "+order);
+  assert.match(html,/class="list-rows"/);assert.doesNotMatch(html,/role="tablist"/,"everything is on one page, not behind tabs");
+  assert.equal((html.match(/aria-pressed="true"[^>]*data-pick/g)||[]).length,1,"one prescription is chosen and shown");
  }
 });
