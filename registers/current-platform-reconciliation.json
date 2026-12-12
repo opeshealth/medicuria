@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-11T18:23:50+00:00",
-  "mainShaInspected": "233637102a18514b218bfe08bc937fd9df2d2dff",
+  "generatedAtUtc": "2026-12-12T00:24:19+00:00",
+  "mainShaInspected": "739a8c429c29c0eae398f7aed1090d90058ca9dd",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 4
   },
   "activeWork": {
     "claude": {
@@ -233,6 +233,30 @@
       "branch": "claude/main-ci-fixes",
       "base": "main",
       "draft": true
+    },
+    {
+      "number": 615,
+      "title": "Persona table gate passes; triage lane covers three more queue tests",
+      "head": "13e1b131fc6476ba82c497e09b2aa2424e07bd41",
+      "branch": "claude/fix-e2e-personas-gate",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 616,
+      "title": "fix(deploy): start scripts keep a stack's data; backups encrypted and checked",
+      "head": "9f82aa2c3317e6b2af61eff8d94c26918e4474c2",
+      "branch": "claude/fix-data-loss-guards",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 617,
+      "title": "feat(contracts): every OpenAPI contract is 3.1",
+      "head": "6a9576a4cf4018135841209b7a33109ec5dbdf33",
+      "branch": "claude/openapi-31-migration",
+      "base": "main",
+      "draft": false
     }
   ],
   "modules": [
