@@ -352,7 +352,7 @@ const current = { step: "setup" };
 let broken = false, browser = null, accounts = new Map();
 const sessions = new Map();   // persona -> {persona, ctx, page}
 const RECORD = { contract: path.join(OUT, "http-contract.jsonl"), other: path.join(OUT, "http-other.jsonl") };
-const counts = { contract: 0, other: 0 };
+const counts = { contract: 0, other: 0, unread: 0 };
 
 function attachRecorder(ctx, persona) {
   ctx.on("response", response => {
@@ -360,10 +360,17 @@ function attachRecorder(ctx, persona) {
     if (u.origin !== WEB || !RECORDED_PREFIXES.some(p => u.pathname.startsWith(p))) return;
     const request = response.request(), at = current.step;
     pending.push((async () => {
-      let responseBody = null, requestBody = null;
-      try { const text = await response.text(); try { responseBody = JSON.parse(text); } catch { responseBody = text.slice(0, 2000); } } catch { responseBody = null; }
+      let responseBody = null, requestBody = null, unread = false;
+      // A page that moves on drops the answers it was still waiting for: the browser then has no body to give. That is not an empty answer.
+      try { const text = await response.text(); try { responseBody = JSON.parse(text); } catch { responseBody = text.slice(0, 2000); } } catch { unread = true; }
       const sent = request.postData();
       if (sent) { try { requestBody = JSON.parse(sent); } catch { requestBody = sent.slice(0, 2000); } }
+      if (unread) {
+        // Kept apart from the contract evidence: only an answer that was read in full is checked against the contract.
+        fs.appendFileSync(RECORD.other, JSON.stringify({ persona, step: at, method: request.method(), path: u.pathname + u.search, status: response.status(), requestBody, responseBody: null, reason: "the page moved on before this answer was read; the browser kept no body" }) + "\n");
+        counts.other++; counts.unread++;
+        return;
+      }
       const t = translate({ method: request.method(), pathname: u.pathname, search: u.search, status: response.status(), requestBody, responseBody }, { persona, step: at });
       const kind = t.contract ? "contract" : "other";
       fs.appendFileSync(RECORD[kind], JSON.stringify(t[kind]) + "\n");
@@ -748,6 +755,11 @@ async function ensureDirective(patientId) {
       await el(page, "assessment").waitFor({ state: "visible", timeout: 30000 });
       const stored = await readCase(page, A.id, A.caseId);
       must(stored.stage === "ASSESSING" && stored.revision === lastRevision, `after reload the case is at ${stored.stage} revision ${stored.revision}, expected ASSESSING revision ${lastRevision}`);
+      // By design (owner request of 9 December, lib/patient-context/active-patient.ts) the patient is never kept in the address or in browser storage:
+      // after a reload the nurse chooses the patient again from her own queue.
+      const kept = await el(page, "assessCase").inputValue() === A.caseId;
+      observe("nurseKeepsPatientAfterReload", kept, "after a reload the assessment page still has the patient chosen (false: she chooses the patient again from her queue, as designed)");
+      if (!kept) await el(page, "assessCase").selectOption(A.caseId, { timeout: 30000 });
       await el(page, "signCard").waitFor({ state: "visible", timeout: 30000 });
       const shown = await page.evaluate(v => [...document.querySelectorAll("input")].some(i => i.value === v) || document.body.innerText.includes(v), ui.entered.temperature);
       observe("nurseScreenShowsSavedVitalsAfterReload", shown, "after save and reload the nurse's assessment screen shows the saved values (the stored values are asserted through the doctor's triage read in step 5 either way)");
@@ -1031,7 +1043,7 @@ async function ensureDirective(patientId) {
   const v = runValidator(RECORD.contract);
   fs.writeFileSync(path.join(OUT, "http-contract-validation.txt"), v.output);
   results.push({ id: "14-contract", title: "Recorded API exchanges match the contract (tools/validate_recorded_http.py)", status: v.status === 0 ? "PASS" : "FAIL",
-    detail: `${counts.contract} contract exchanges, ${counts.other} others; validator exit ${v.status}${v.status === 0 ? "" : ": " + v.output.trim().split(/\r?\n/).slice(-6).join(" | ").slice(0, 700)}` });
+    detail: `${counts.contract} contract exchanges, ${counts.other} others (${counts.unread} of them dropped by a page that moved on, not checked); validator exit ${v.status}${v.status === 0 ? "" : ": " + v.output.trim().split(/\r?\n/).slice(-6).join(" | ").slice(0, 700)}` });
   console.log(`14-contract ${v.status === 0 ? "PASS" : "FAIL"} ${counts.contract} contract exchanges, ${counts.other} others; validator exit ${v.status}`);
 
   const count = s => results.filter(r => r.status === s).length;
