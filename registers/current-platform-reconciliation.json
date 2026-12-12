@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T13:01:11+00:00",
-  "mainShaInspected": "decadcc0f3661bc4cfb2c41ab29132079bfc8da5",
+  "generatedAtUtc": "2026-12-12T13:08:03+00:00",
+  "mainShaInspected": "5ea6ac1cdb493356836706b2518132942f1222f7",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -231,14 +231,6 @@
       "title": "fix(triage): assessment form cards full width at 1024px+, acuity policy card matches the others",
       "head": "57474ba022098a74c817f76632f042fd14f56e9f",
       "branch": "claude/triage-assessment-responsive",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 626,
-      "title": "Patient page in the clinical workspace",
-      "head": "0132b09cc60132e1becffecd1a1f764750aa6b2c",
-      "branch": "claude/patient-page",
       "base": "main",
       "draft": false
     }
