@@ -44,7 +44,7 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-62 other contract files are in `contracts/openapi`: 55 written as OpenAPI 3.1.0 and 7 written as OpenAPI 3.0.3.
+62 other contract files are in `contracts/openapi`: 62 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
@@ -55,21 +55,21 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m01-patient-attributes-v1.json`](../../contracts/openapi/medicuria-m01-patient-attributes-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m01-patient-registry-v1.json`](../../contracts/openapi/medicuria-m01-patient-registry-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m02-scheduling-v1.yaml`](../../contracts/openapi/medicuria-m02-scheduling-v1.yaml) | 3.1.0 | 1.0.0 |
-| [`medicuria-m03-acuity-policy-v1.yaml`](../../contracts/openapi/medicuria-m03-acuity-policy-v1.yaml) | 3.0.3 | 0.1.0 |
-| [`medicuria-m03-emergency-intake-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-intake-v1.yaml) | 3.0.3 | 0.1.0 |
-| [`medicuria-m03-queue-annotations-v1.yaml`](../../contracts/openapi/medicuria-m03-queue-annotations-v1.yaml) | 3.0.3 | 0.1.0 |
-| [`medicuria-m03-triage-restricted-v1.yaml`](../../contracts/openapi/medicuria-m03-triage-restricted-v1.yaml) | 3.0.3 | 0.57.0 |
+| [`medicuria-m03-acuity-policy-v1.yaml`](../../contracts/openapi/medicuria-m03-acuity-policy-v1.yaml) | 3.1.0 | 0.1.0 |
+| [`medicuria-m03-emergency-intake-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-intake-v1.yaml) | 3.1.0 | 0.1.0 |
+| [`medicuria-m03-queue-annotations-v1.yaml`](../../contracts/openapi/medicuria-m03-queue-annotations-v1.yaml) | 3.1.0 | 0.1.0 |
+| [`medicuria-m03-triage-restricted-v1.yaml`](../../contracts/openapi/medicuria-m03-triage-restricted-v1.yaml) | 3.1.0 | 0.57.0 |
 | [`medicuria-m04-adt-workflow-v1.json`](../../contracts/openapi/medicuria-m04-adt-workflow-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m04-bed-occupancy-v1.json`](../../contracts/openapi/medicuria-m04-bed-occupancy-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m040506-restricted-v1.json`](../../contracts/openapi/medicuria-m040506-restricted-v1.json) | 3.0.3 | 0.62.0 |
+| [`medicuria-m040506-restricted-v1.json`](../../contracts/openapi/medicuria-m040506-restricted-v1.json) | 3.1.0 | 0.62.0 |
 | [`medicuria-m05-attachments-authority-v1.json`](../../contracts/openapi/medicuria-m05-attachments-authority-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m05-diagnoses-v1.json`](../../contracts/openapi/medicuria-m05-diagnoses-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m05-note-signature-worklist-v1.json`](../../contracts/openapi/medicuria-m05-note-signature-worklist-v1.json) | 3.0.3 | 1.0.0 |
+| [`medicuria-m05-note-signature-worklist-v1.json`](../../contracts/openapi/medicuria-m05-note-signature-worklist-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m05-practitioner-registry-v1.json`](../../contracts/openapi/medicuria-m05-practitioner-registry-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m06-observation-governance-v1.json`](../../contracts/openapi/medicuria-m06-observation-governance-v1.json) | 3.1.0 | 0.1.0 |
 | [`medicuria-m07-allergies-v1.json`](../../contracts/openapi/medicuria-m07-allergies-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-m08-medication-v1.json`](../../contracts/openapi/medicuria-m08-medication-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m09-medication-administration-v1.json`](../../contracts/openapi/medicuria-m09-medication-administration-v1.json) | 3.0.3 | 1.0.0 |
+| [`medicuria-m09-medication-administration-v1.json`](../../contracts/openapi/medicuria-m09-medication-administration-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m10-nursing-v1.json`](../../contracts/openapi/medicuria-m10-nursing-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m11-laboratory-v1.json`](../../contracts/openapi/medicuria-m11-laboratory-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m12-imaging-v1.json`](../../contracts/openapi/medicuria-m12-imaging-v1.json) | 3.1.0 | 1.0.0 |
