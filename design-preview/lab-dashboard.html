@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laboratory dashboard (design preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,sans-serif;color:#172B4D;background:#F7F5F0;overflow-x:hidden}
+#app{width:1461px;height:921px;position:relative;transform-origin:0 0;background:#F7F5F0;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;text-align:left}
+button:hover{filter:brightness(.95)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #0B4AA2;outline-offset:1px}
+.side{position:absolute;left:0;top:0;width:185px;height:921px;background:#073656;color:#fff;overflow:hidden}
+.nav{width:177px;margin:0 0 6px 0;height:56px;display:flex;align-items:center;gap:16px;padding:0 10px 0 24px;color:#fff;font-size:14px;font-weight:500;border-radius:0 8px 8px 0;line-height:1.25}
+.nav i{font-size:25px}.nav.on{background:#1F6F94}
+.mini .side{width:64px}.mini .nav{width:56px;padding:0 0 0 16px}.mini .nav span{display:none}
+.top{position:absolute;left:185px;top:0;width:1276px;height:90px;background:#fff;border-bottom:1px solid #D9E0E7}
+.a{position:absolute}.f{display:flex;align-items:center}
+.card{position:absolute;background:#fff;border:1px solid #D9E0E7;border-radius:10px;overflow:hidden}
+.h{font-size:17px;font-weight:700;white-space:nowrap}.g{color:#526174}.blue{color:#0B4AA2}.red{color:#B42318;font-weight:700}
+.link{color:#0B4AA2;font-weight:600;font-size:12.5px;min-height:32px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:600;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+.Urgent,.bad{background:#FDECEC;color:#B42318}.Normal,.info,.Routine{background:#E8F0FE;color:#0B4AA2}.STAT{background:#F1E9FE;color:#5B21B6}
+.warn{background:#FFF4D6;color:#854D0E}.ok{background:#E8F5EC;color:#166534}.mute{background:#EDF1F5;color:#475569}
+.av{width:28px;height:28px;border-radius:50%;background:#E8F0FE;color:#0B4AA2;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;flex:none}
+.rows{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.rows th{text-align:left;font-size:11.5px;font-weight:600;color:#526174;background:#F3F5F7;height:26px;padding:0 6px}
+.rows td{padding:0 6px;border-top:1px solid #EDF1F5;height:32px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rows .chip{padding:0;width:100%;justify-content:center}.chip{height:32px;padding:0 14px;border:1px solid #CBD2D5;border-radius:7px;background:#fff;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.chip.on,.chip.p{background:#073656;border-color:#073656;color:#fff}
+.in{font-size:13px}.page{position:absolute;left:199px;top:104px;width:1248px;height:803px;overflow:auto;padding-right:4px}
+.page h2{font-size:22px;margin-bottom:4px}.sub{color:#526174;font-size:13px;margin-bottom:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.row{display:grid;gap:14px;align-items:center;background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:10px 14px;margin-bottom:8px;font-size:13px}
+.row small,.m small{display:block;color:#526174;font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.tile{background:#fff;border:1px solid #D9E0E7;border-radius:10px;padding:12px 14px}.tile b{display:block;font-size:25px}.tile span{font-size:12.5px;color:#526174}
+.steps{display:flex;gap:4px;margin:8px 0 14px}.steps div{flex:1;border-top:4px solid #D9E0E7;padding-top:5px;font-size:11px;color:#526174;font-weight:600}
+.steps div.done{border-color:#166534;color:#166534}.steps div.now{border-color:#073656;color:#073656}
+#veil{position:absolute;inset:0;background:rgba(15,23,42,.48);display:none;z-index:5}
+#box{position:absolute;right:0;top:0;bottom:0;width:580px;background:#fff;padding:20px 26px;overflow:auto;font-size:13.5px}
+.w{border-radius:8px;padding:10px 12px;margin:10px 0;display:flex;gap:9px;font-size:13px}.w.r{background:#FDECEC;color:#B42318}.w.k{background:#E8F5EC;color:#166534}.w.y{background:#FFF4D6;color:#854D0E}.w.b{background:#E8F0FE;color:#0B4AA2}
+.m{border:1px solid #D9E0E7;border-radius:8px;padding:10px 12px;margin-bottom:8px}
+label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px}
+.in{width:100%;height:34px;border:1px solid #CBD2D5;border-radius:6px;padding:0 10px;background:#fff}
+.new{font-size:10px;border:1px dashed #854D0E;color:#854D0E;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:600;background:#FFFBEB;vertical-align:middle}
+.hide .new{display:none}
+#toast{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:#172B4D;color:#fff;padding:10px 18px;border-radius:8px;font-size:13.5px;display:none;z-index:9;white-space:nowrap}
+#mark{position:fixed;right:10px;bottom:10px;z-index:20;background:#fff;border:1px solid #CBD2D5;box-shadow:none}
+</style></head><body>
+<div id="app"></div><button id="mark" class="chip">Hide "new" labels</button>
+<script>
+const S={p:"Dashboard",f:"All",q:"",mini:false,bench:"All",rtab:"To validate",ctab:"Tests",rep:"Today",sec:false};
+const I=n=>`<i class="ti ti-${n}" aria-hidden="true"></i>`;
+const N=`<span class="new">new</span>`;
+// stage: 0 requested 1 to collect 2 collected 3 received 4 result entered 5 validated 6 released; rej = rejected
+const T=["Requested","To collect","Collected","Received","Entered","Validated","Released"],TC=["mute","warn","info","info","warn","ok","ok"];
+const Q=[
+["08:12","AT","Alice T. Mbarga","001","FBC, CRP","Urgent",3,"Blood (EDTA)","","Female, 32"],
+["08:25","JN","Jean N. Kaya","002","RBS, HbA1c","Routine",4,"Blood (fluoride)","5.6","Male, 54"],
+["08:47","LM","Lucie M. Tchinda","003","LFT, U&E","Routine",3,"Serum","","Female, 41"],
+["09:03","PT","Patrick T. Ewane","004","Malaria, FBC","Urgent",2,"Blood (EDTA)","","Male, 27"],
+["09:18","SM","Sandra M. Ebong","005","HIV, CD4","STAT",4,"Blood (EDTA)","Non-reactive","Female, 36"],
+["09:26","EN","Eric N. Fotso","006","Urinalysis","Routine",1,"Urine","","Male, 45"],
+["09:31","GA","Grace A. Njoya","007","Haemoglobin","STAT",1,"Blood (EDTA)","","Female, 29"],
+["09:40","BK","Bernard K. Atangana","008","Creatinine","Urgent",0,"Serum","","Male, 63"],
+["07:50","MK","Mireille K. Onana","009","Potassium","Urgent",5,"Serum","6.8","Female, 58"],
+["07:35","DF","Daniel F. Biya","010","FBC","Routine",6,"Blood (EDTA)","Normal","Male, 19"]].map(r=>({t:r[0],av:r[1],n:r[2],id:"P-20261212-"+r[3],tests:r[4],pr:r[5],st:r[6],sp:r[7],res:r[8],who:r[9],rej:false}));
+const EQ=[["device-desktop-analytics","Hematology analyzer","Online","Normal"],["flask","Biochemistry analyzer","Online","Normal"],["test-pipe","Immunoassay analyzer","In use","Busy"],["dna-2","PCR machine","Online","Normal"],["microscope","Microscope","Online","Normal"],["fridge","Refrigerator (2–8°C)","Online","4.2°C"]];
+const RG=[["CRP kit","CR-2231","2 tests","Low","03/2027"],["Malaria RDT","MR-118","14 tests","Low","02/2027"],["Glucose reagent","GL-902","310 tests","OK","11/2027"],["HIV test strips","HV-77","180 tests","OK","01/2027"],["EDTA tubes","ET-550","40 units","Low","09/2028"],["Liver panel reagent","LF-014","120 tests","Expiring","28/12/2026"],["Urine strips","US-31","0 usable","Expired","30/11/2026"]];
+const CAT=[["FBC","Full blood count","Blood (EDTA)","Hematology","4 000","2 h"],["CRP","C-reactive protein","Serum","Biochemistry","5 000","3 h"],["RBS","Random blood sugar","Blood (fluoride)","Biochemistry","1 500","1 h"],["HbA1c","Glycated haemoglobin","Blood (EDTA)","Biochemistry","8 000","24 h"],["LFT","Liver function tests","Serum","Biochemistry","12 000","4 h"],["MAL","Malaria test","Blood (EDTA)","Parasitology","2 000","1 h"],["HIV","HIV screening","Blood (EDTA)","Serology","Free","1 h"],["UA","Urinalysis","Urine","Microscopy","2 500","2 h"]];
+const AL=[["alert-triangle","#B42318","STAT samples waiting","Need immediate attention","10:05","Worklist"],["alert-triangle","#B98900","2 samples past time","Check the worklist","09:57","Worklist"],["shield-check","#0B4AA2","Quality control due today","Run the daily control","08:30","Quality Control"],["package","#C2620E","Reagent low: CRP kit","2 tests remaining","08:12","Reagents & Inventory"],["tool","#0B4AA2","Maintenance today","Biochemistry analyzer, 14:00","07:45","Equipment"]];
+const NAV=[["Dashboard","home"],["Samples","test-pipe"],["Worklist","list-details"],["Results","file-text"],["Patients","user"],["Test Catalog","flask"],["Quality Control","shield-check"],["Equipment","device-desktop"],["Reagents & Inventory","package"],["Reports","chart-bar"],["Team & Tasks","users-group"],["Settings","settings"]];
+const av=q=>`<span class="av">${q.av}</span>`;
+const prio=p=>`<span class="pill ${p}"><span class="dot"></span>${p}</span>`;
+const stage=q=>q.rej?`<span class="pill bad">Rejected</span>`:`<span class="pill ${TC[q.st]}">${T[q.st]}</span>`;
+const count=f=>Q.filter(f).length;
+const open=()=>Q.filter(q=>q.st<6&&!q.rej);
+// ---- lab Major (head technician): tasks and timetable for the technicians of the laboratory
+const STAFF=["Marie N. Tchinda","Joseph A. Fon","Brenda K. Ndi","Samuel E. Mbah"];
+const SH={M:["07:00–15:00","ok"],A:["14:00–22:00","info"],N:["22:00–07:00","warn"],Off:["Day off","mute"],Leave:["Leave","bad"]};
+const DAYS=["Mon 7","Tue 8","Wed 9","Thu 10","Fri 11","Sat 12","Sun 13"];
+const ROTA=[["M","M","M","M","M","M","Off"],["A","A","A","Off","A","A","A"],["N","N","Off","Off","M","A","M"],["M","Off","Leave","Leave","N","N","N"]];
+const TASKS=[["Run daily control, biochemistry analyzer",1,"07:55","Done","Routine"],["Haematology bench, morning",0,"15:00","In progress","Routine"],["Collect STAT samples on the wards",2,"10:30","Assigned","STAT"],["Stock count, reagents",3,"14:00","Assigned","Routine"],["Biochemistry maintenance with technician",-1,"14:00","Not assigned","Urgent"]];
+const NAVX=0;
+const NEXT=["Accept","Collect","Receive","Enter result","Validate","Release","View report"];
+const nextBtn=(q,i,p)=>`<button class="chip ${p?"p":""}" data-s="${i}">${q.rej?"Collect again":NEXT[q.st]}</button>`;
+const flagged=q=>q.res==="6.8"?'<span class="red">6.8 mmol/L · Critical high</span>':q.res?(q.res==="5.6"?"5.6 mmol/L":q.res):"—";
+
+function side(){return `<div class="side"><button class="nav" data-mini aria-label="Menu" style="height:62px">${I("menu-2")}</button>
+${NAV.map(([n,i])=>`<button class="nav ${S.p===n?"on":""}" data-p="${n}" aria-label="${n}">${I(i)}<span>${n}</span></button>`).join("")}
+<div style="border-top:1px solid #1F5378;margin:14px 20px 0;padding-top:20px;text-align:center;font-size:40px;color:#7FB2D4">${I("microscope")}</div></div>`}
+function head0(){return `<div class="top"></div>
+<div class="a f" style="left:214px;top:14px;gap:10px"><span class="f" style="justify-content:center;width:60px;height:60px;border-radius:50%;background:#073656;color:#fff;font-size:34px">${I("microscope")}</span><span style="white-space:nowrap"><b style="font-size:25px;color:#073656;letter-spacing:-.3px">MEDICURIA <span style="color:#1F6F94">LAB</span></b><br><span class="g" style="font-size:12.5px">Padre Pio Hospital</span></span></div>
+<div class="a f" style="left:577px;top:24px;width:537px;height:44px;border:1px solid #CBD2D5;border-radius:8px;background:#F3F5F7;padding:0 14px;gap:12px"><span class="blue" style="font-size:22px">${I("search")}</span><input id="q" value="${S.q}" placeholder="Search patient, sample, test, or barcode..." aria-label="Search" style="flex:1;border:0;background:none;font-size:13.5px;outline:0"><button data-w="scan" aria-label="Scan barcode" style="font-size:24px;width:32px;height:32px">${I("qrcode")}</button></div>
+<button class="a" data-w="notes" aria-label="5 notifications" style="left:1156px;top:28px;font-size:30px;width:36px;height:36px">${I("bell")}<b style="position:absolute;left:20px;top:-4px;background:#B42318;color:#fff;border-radius:9px;font-size:11px;padding:0 5px">5</b></button>
+<button class="a f" data-w="me" style="left:1220px;top:20px;gap:12px"><span class="av" style="width:50px;height:50px;font-size:15px;background:#073656;color:#fff">MT</span><span style="font-size:13px;font-weight:600;width:130px">Marie N. Tchinda<br><span class="g" style="font-weight:400;font-size:12px">Lab technician</span></span>${I("chevron-down")}</button>`}
+
+function kpi(x,icon,bg,fg,title,n,trend,sub,go,bad){return `<button class="card" data-p="${go}" style="left:${x}px;top:105px;width:218px;height:121px"><span class="a f" style="justify-content:center;left:15px;top:14px;width:62px;height:62px;border-radius:50%;background:${bg};color:${fg};font-size:32px">${I(icon)}</span><span class="a" style="left:93px;top:17px;font-size:12.5px;font-weight:600;white-space:nowrap">${title}</span><b class="a" style="left:93px;top:40px;font-size:31px">${n}</b><span class="a" style="left:142px;top:52px;font-size:12px;font-weight:700;white-space:nowrap;color:${bad?"#B42318":"#166534"}">${I("arrow-up-right")} ${trend.replace(N,"")}</span><span class="a g" style="left:93px;top:88px;font-size:12px">${sub}${trend.includes("new")?" · trend"+N:""}</span></button>`}
+const QA=[["barcode","Register Sample","register"],["qrcode","Scan Barcode","scan"],["list-details","View Worklist","p:Worklist"],["file-text","Enter Results","enter"],["circle-check","Validate Results","validate"],["printer","Print Report","print"],["chart-line","Manage QC","p:Quality Control"],["search","Patient Search","p:Patients"]];
+const head=(t,go,x=16)=>`<b class="a h" style="left:${x}px;top:13px">${t}</b>${go?`<button class="a link" data-p="${go}" style="right:14px;top:7px">View All</button>`:""}`;
+
+function dash(){
+const list=open().filter(q=>(S.f==="All"||q.pr===S.f)&&(q.n+q.id+q.tests).toLowerCase().includes(S.q.toLowerCase()));
+const c=[["Released",count(q=>q.st===6),"#166534"],["In progress",count(q=>q.st===3||q.st===4),"#0B4AA2"],["Pending",count(q=>q.st<3&&!q.rej),"#D9A400"],["Validated",count(q=>q.st===5),"#1F6F94"],["Rejected",count(q=>q.rej),"#B42318"]];
+const tot=Q.length;let a=0;const ring=c.map(([,n,col])=>{const s=a;a+=n/tot*100;return `${col} ${s}% ${a}%`}).join(",");
+return `<div class="card" style="left:203px;top:105px;width:298px;height:121px;background:#E8F0FE;border-color:#E8F0FE;padding:13px 26px"><div style="font-size:15px">Welcome back,</div><div style="font-size:27px;font-weight:800;white-space:nowrap;line-height:1.25">Marie N. Tchinda</div><div class="g" style="font-size:12.5px">Lab technician &nbsp;|&nbsp; Central laboratory</div><div class="g" style="font-size:12.5px;margin-top:6px">${I("calendar")} Saturday, 12 December 2026</div></div>
+${kpi(505,"file-text","#E8F0FE","#0B4AA2","Samples received",count(q=>q.st>=3),"+14%"+N,"Today","Samples")}
+${kpi(731,"flask","#E8F5EC","#166534","Tests in progress",count(q=>q.st===3||q.st===4),"+6%"+N,"Active","Worklist")}
+${kpi(967,"checkbox","#F1E9FE","#5B21B6","Results validated",count(q=>q.st>=5),"+20%"+N,"Today","Results")}
+${kpi(1203,"clock","#FFF4D6","#C2620E","Pending (time)",count(q=>q.st<4),"2 late"+N,"Since receipt","Worklist",true)}
+<div class="card" style="left:203px;top:240px;width:1242px;height:127px">${head("Quick Actions")}
+${QA.map(([i,n,w],k)=>`<button class="a" ${w.startsWith("p:")?`data-p="${w.slice(2)}"`:`data-w="${w}"`} style="left:${14+k*152}px;top:35px;width:141px;height:78px;border:1px solid #D9E0E7;border-radius:7px;background:#F8FAFC;text-align:center;font-size:12.5px;font-weight:600"><span class="blue" style="display:block;font-size:31px">${I(i)}</span>${n}${k===1||k===6?N:""}</button>`).join("")}</div>
+<div class="card" style="left:203px;top:380px;width:602px;height:278px">${head("Today's sample queue <span style='font-weight:400'>("+open().length+")</span>","Samples")}
+<div class="a" style="left:16px;top:38px;display:flex;gap:8px">${["All","Routine","Urgent","STAT"].map(f=>`<button class="chip ${S.f===f?"on":""}" data-f="${f}">${f==="Urgent"||f==="STAT"?`<span class="dot" style="color:${f==="STAT"?"#5B21B6":"#B42318"}"></span>`:""}${f} (${f==="All"?open().length:open().filter(q=>q.pr===f).length})</button>`).join("")}</div>
+<div class="a" style="left:12px;right:12px;top:78px;height:192px;overflow:auto"><table class="rows"><colgroup><col style="width:50px"><col style="width:145px"><col><col style="width:90px"><col style="width:88px"><col style="width:110px"></colgroup><tr><th>Time</th><th>Patient</th><th>Test(s)</th><th>Priority</th><th>Status</th><th>Next step</th></tr>
+${list.map(q=>{const i=Q.indexOf(q);return `<tr><td>${q.t}</td><td><button class="f" data-w="pat" data-i="${i}" style="gap:6px">${av(q)}<span style="font-weight:600">${q.n}<br><span class="g" style="font-weight:400;font-size:10.5px">${q.id}</span></span></button></td><td title="${q.tests}">${q.tests}</td><td>${prio(q.pr)}</td><td>${stage(q)}</td><td>${nextBtn(q,i)}</td></tr>`}).join("")||`<tr><td colspan="6" class="g">No sample matches.</td></tr>`}</table></div></div>
+<div class="card" style="left:819px;top:380px;width:302px;height:278px">${head("Today's workload","Reports")}
+<div class="a f" style="justify-content:center;left:14px;top:74px;width:140px;height:140px;border-radius:50%;background:conic-gradient(${ring})"><span style="width:100px;height:100px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:26px">${tot}</b><span class="g" style="font-size:12px">Samples</span></span></div>
+<div class="a" style="left:168px;top:64px;width:118px;font-size:12px">${c.map(([n,v,col])=>`<div class="f" style="gap:7px;height:30px"><span class="dot" style="color:${col}"></span><span class="g" style="flex:1">${n}</span><b>${v}</b></div>`).join("")}</div></div>
+<div class="card" style="left:1134px;top:380px;width:311px;height:278px">${head("Equipment status"+N,"Equipment")}
+<div class="a" style="left:12px;right:12px;top:44px">${EQ.map((e,i)=>`<button data-w="eq" data-i="${i}" class="f" style="width:100%;height:38px;gap:7px;font-size:11.5px"><span class="blue" style="font-size:22px">${I(e[0])}</span><span style="flex:1;font-weight:500">${e[1]}</span><span class="dot" style="color:${e[2]==="In use"?"#D9A400":"#166534"}"></span><span class="pill ${e[3]==="Busy"?"bad":"ok"}">${e[3]}</span></button>`).join("")}</div></div>
+<div class="card" style="left:203px;top:672px;width:602px;height:237px">${head("Recent results","Results")}
+<div class="a" style="left:12px;right:12px;top:40px"><table class="rows"><colgroup><col style="width:46px"><col style="width:160px"><col style="width:96px"><col><col style="width:90px"><col style="width:74px"></colgroup><tr><th>Time</th><th>Patient</th><th>Test(s)</th><th>Result</th><th>Status</th><th></th></tr>
+${Q.map((q,i)=>[q,i]).filter(([q])=>q.st>=4&&!q.rej).slice(0,5).map(([q,i])=>`<tr><td>${q.t}</td><td><span class="f" style="gap:6px">${av(q)}${q.n}</span></td><td>${q.tests}</td><td>${flagged(q)}</td><td>${stage(q)}</td><td><button class="link" data-s="${i}">Open</button></td></tr>`).join("")}</table></div></div>
+<div class="card" style="left:819px;top:672px;width:268px;height:237px">${head("Stock & reagents","Reagents & Inventory")}
+<div class="a" style="left:16px;right:16px;top:44px">${[["flask","#0B4AA2","Reagents in stock",RG.filter(r=>r[3]==="OK").length],["alert-triangle","#C2620E","Low stock",RG.filter(r=>r[3]==="Low").length],["calendar-x","#B42318","Expired",1],["calendar-time","#B98900","Expiring within 30 days",1]].map(([i,c,n,v])=>`<button class="f" data-p="Reagents & Inventory" style="width:100%;height:46px;gap:12px;border-bottom:1px solid #EDF1F5"><span class="f" style="justify-content:center;width:34px;height:34px;border-radius:7px;background:${c};color:#fff;font-size:20px">${I(i)}</span><span style="flex:1;font-size:12.5px;font-weight:600">${n}</span><b style="font-size:17px">${v}</b></button>`).join("")}</div></div>
+<div class="card" style="left:1100px;top:672px;width:345px;height:237px">${head("Alerts & notifications","")}<button class="a link" data-w="notes" style="right:14px;top:7px">View All</button>
+<div class="a" style="left:14px;right:14px;top:44px">${AL.map(([i,c,t,s,h,go])=>`<button class="f" data-p="${go}" style="width:100%;height:38px;gap:10px"><span class="f" style="justify-content:center;width:28px;height:28px;border-radius:7px;background:${c};color:#fff;font-size:17px">${I(i)}</span><span style="flex:1;font-size:12px;font-weight:600">${t}<br><span class="g" style="font-weight:400;font-size:11px">${s}</span></span><span class="g" style="font-size:11px">${h}</span></button>`).join("")}</div></div>`}
+
+const page=(t,sub,body)=>`<div class="page"><h2>${t}</h2><div class="sub">${sub}</div>${body}</div>`;
+const tabs=(key,list)=>`<div class="bar">${list.map(([n,c])=>`<button class="chip ${S[key]===n?"on":""}" data-k="${key}" data-v="${n}">${n}${c===undefined?"":` (${c})`}</button>`).join("")}</div>`;
+const tiles=a=>`<div class="tiles">${a.map(([n,l])=>`<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>`;
+const row=(cols,cells)=>`<div class="row" style="grid-template-columns:${cols}">${cells.map(c=>`<div>${c}</div>`).join("")}</div>`;
+const who=q=>`<button class="f" data-w="pat" data-i="${Q.indexOf(q)}" style="gap:9px">${av(q)}<span><b>${q.n}</b><small>${q.id} · ${q.who}</small></span></button>`;
+const sample=q=>row("250px 1fr 100px 120px 190px",[who(q),`<b>${q.tests}</b><small>${q.sp} · requested ${q.t}</small>`,prio(q.pr),stage(q),`${nextBtn(q,Q.indexOf(q),true)} ${q.st===2?`<button class="chip" data-w="reject" data-i="${Q.indexOf(q)}">Reject</button>`:""}`]);
+
+const PAGES={
+"Samples":()=>{const G={All:q=>q.st<3||q.rej,"New requests":q=>q.st===0,"To collect":q=>q.st===1||q.rej,"To receive":q=>q.st===2&&!q.rej,Received:q=>q.st>=3};S.stab=S.stab||"All";const l=Q.filter(G[S.stab]);
+return page("Samples","From the doctor's request to the sample arriving on the bench.",`<div class="bar">${Object.keys(G).map(n=>`<button class="chip ${S.stab===n?"on":""}" data-k="stab" data-v="${n}">${n} (${count(G[n])})</button>`).join("")}<span style="flex:1"></span><button class="chip" data-w="scan">${I("qrcode")}Scan${N}</button><button class="chip p" data-w="register">${I("plus")}Register sample</button></div>${flow(1)}${l.map(sample).join("")||"<p class='g'>Nothing here.</p>"}`)},
+"Worklist":()=>{const G={All:q=>q.st===3||q.st===4,"To enter":q=>q.st===3,"To validate":q=>q.st===4,"STAT and urgent":q=>(q.st===3||q.st===4)&&q.pr!=="Routine"};const l=Q.filter(q=>G[S.bench](q)&&!q.rej).sort((a,b)=>["STAT","Urgent","Routine"].indexOf(a.pr)-["STAT","Urgent","Routine"].indexOf(b.pr));
+return page("Bench worklist","Samples on the bench, STAT first, then longest waiting.",`<div class="bar">${Object.keys(G).map(n=>`<button class="chip ${S.bench===n?"on":""}" data-k="bench" data-v="${n}">${n} (${count(q=>G[n](q)&&!q.rej)})</button>`).join("")}<span style="flex:1"></span><button class="chip" data-w="print">${I("printer")}Print worklist${N}</button></div>${flow(3)}${l.map(sample).join("")||"<p class='g'>Nothing here.</p>"}`)},
+"Results":()=>{const G={"To validate":q=>q.st===4,"To release":q=>q.st===5,Released:q=>q.st===6,Critical:q=>q.res==="6.8"};const l=Q.filter(G[S.rtab]);
+return page("Results","Validate, release, call critical values and correct a report.",`${tabs("rtab",Object.keys(G).map(n=>[n,count(G[n])]))}${S.rtab==="Critical"?`<div class="w r">${I("phone")}<span>A critical result must be told to the requesting doctor and acknowledged.</span></div>`:""}${flow(4)}
+${l.map(q=>{const i=Q.indexOf(q);return row("250px 1fr 180px 130px 260px",[who(q),`<b>${q.tests}</b><small>${q.sp}</small>`,flagged(q),stage(q),`${nextBtn(q,i,true)} ${q.res==="6.8"?`<button class="chip" data-w="crit" data-i="${i}">Call doctor</button>`:""} ${q.st===6?`<button class="chip" data-w="amend" data-i="${i}">Correct</button>`:""} <button class="chip" data-w="rep" data-i="${i}">Preview</button>`])}).join("")||"<p class='g'>Nothing here.</p>"}`)},
+"Patients":()=>page("Patients","Find a patient to see their requests, samples and results.",`<div class="bar"><input id="q2" class="in" style="width:420px" placeholder="Name or patient number" value="${S.q}"></div>${Q.filter(q=>(q.n+q.id).toLowerCase().includes(S.q.toLowerCase())).map(q=>row("280px 1fr 120px 200px",[who(q),`<b>${q.tests}</b><small>Today ${q.t}</small>`,stage(q),`<button class="chip" data-w="pat" data-i="${Q.indexOf(q)}">Open history</button>`])).join("")}`),
+"Test Catalog":()=>page("Test catalog","Tests the laboratory offers, the sample needed, price and expected time.",`${tabs("ctab",[["Tests",CAT.length],["Sample types"],["Reference ranges"]])}
+${S.ctab==="Tests"?`<div class="bar"><span style="flex:1"></span><button class="chip p" data-w="test">${I("plus")}Add test</button></div>${CAT.map(c=>row("80px 1fr 170px 140px 110px 90px 90px",[`<b>${c[0]}</b>`,c[1],c[2],c[3],c[4]+(c[4]==="Free"?"":" FCFA"),c[5]+N,`<button class="chip" data-w="test">Edit</button>`])).join("")}`:S.ctab==="Sample types"?[["Blood (EDTA)","Purple tube","3 mL"],["Serum","Red tube","5 mL"],["Blood (fluoride)","Grey tube","2 mL"],["Urine","Sterile cup","20 mL"]].map(c=>row("1fr 1fr 100px 90px",[`<b>${c[0]}</b>`,c[1],c[2],`<button class="chip" data-w="test">Edit</button>`])).join(""):[["Haemoglobin","Female 12.0–16.0 · Male 13.0–17.0 g/dL","Below 7.0"],["Potassium","3.5–5.1 mmol/L","Above 6.5"],["Random glucose","3.9–7.8 mmol/L","Below 2.5 or above 25"]].map(c=>row("220px 1fr 220px 90px",[`<b>${c[0]}</b>`,c[1],`Critical: ${c[2]}`,`<button class="chip" data-w="test">Edit</button>`])).join("")}`),
+"Quality Control":()=>page("Quality control"+N,"Run the daily controls before patient samples; a failed control stops that analyzer.",`${tiles([["4 of 5","Controls run today"],["1","Due now"],["0","Failed today"],["2","Warnings this week"]])}
+${[["Hematology analyzer","Level 1 and 2","07:40","Passed","ok"],["Biochemistry analyzer","Glucose, creatinine","07:55","Passed","ok"],["Immunoassay analyzer","HIV positive / negative","08:05","Passed","ok"],["PCR machine","Extraction control","08:20","Passed","ok"],["Microscope","Malaria slide check","—","Due","warn"]].map(c=>row("240px 1fr 100px 100px 220px",[`<b>${c[0]}</b>`,c[1],c[2],`<span class="pill ${c[4]}">${c[3]}</span>`,`<button class="chip p" data-w="qc">Record control</button> <button class="chip" data-w="chart">Chart</button>`])).join("")}`),
+"Equipment":()=>page("Equipment"+N,"State of each machine, faults and planned maintenance.",`${tiles([["5","Online"],["1","In use"],["0","Out of service"],["1","Maintenance today"]])}${EQ.map((e,i)=>row("40px 1fr 110px 90px 190px 220px",[`<span class="blue" style="font-size:24px">${I(e[0])}</span>`,`<b>${e[1]}</b><small>Central laboratory</small>`,e[2],`<span class="pill ${e[3]==="Busy"?"bad":"ok"}">${e[3]}</span>`,i===1?"Maintenance today 14:00":"Next service 03/2027",`<button class="chip" data-w="eq" data-i="${i}">Log</button> <button class="chip" data-w="fault" data-i="${i}">Report fault</button>`])).join("")}`),
+"Reagents & Inventory":()=>page("Reagents and inventory","Laboratory stock with lot and expiry. Requests go to the hospital store.",`<div class="bar"><button class="chip" data-w="count">${I("clipboard-check")}Stock count</button><button class="chip" data-w="recv">${I("package-import")}Receive delivery</button><span style="flex:1"></span><button class="chip p" data-w="request">${I("send")}Request from store</button></div>
+${RG.map((r,i)=>row("1fr 120px 130px 110px 130px 150px",[`<b>${r[0]}</b>`,"Lot "+r[1],r[2],`<span class="pill ${r[3]==="OK"?"ok":r[3]==="Expired"?"bad":"warn"}">${r[3]}</span>`,"Exp "+r[4],r[3]==="Expired"?`<button class="chip" data-w="discard" data-i="${i}">Discard</button>`:`<button class="chip" data-w="request" data-i="${i}">Request more</button>`])).join("")}`),
+"Reports":()=>{const m={Today:[10,1],"This week":[68,7],"This month":[294,31]}[S.rep]||[10,1];return page("Reports"+N,"What the laboratory did, by section, priority and time taken.",`<div class="bar">${["Today","This week","This month"].map(n=>`<button class="chip ${S.rep===n?"on":""}" data-k="rep" data-v="${n}">${n}</button>`).join("")}<span style="flex:1"></span><button class="chip" data-w="print">${I("printer")}Print</button><button class="chip" data-toast="Spreadsheet downloaded (preview)">${I("download")}Export</button></div>
+${tiles([[m[0],"Samples received"],[Math.round(m[0]*.82),"Results released"],["1 h 48","Median time, receipt to release"],[m[1],"Samples rejected"]])}
+${[["Hematology",34,"1 h 20"],["Biochemistry",31,"2 h 35"],["Parasitology",18,"0 h 55"],["Serology",11,"1 h 05"],["Microscopy",6,"1 h 40"]].map(r=>row("200px 1fr 70px 130px",[`<b>${r[0]}</b>`,`<div style="height:12px;border-radius:6px;background:#EDF1F5"><div style="height:12px;border-radius:6px;background:#1F6F94;width:${r[1]*2.6}%"></div></div>`,r[1]+"%","Median "+r[2]])).join("")}`)},
+"Team & Tasks":()=>{S.ttab=S.ttab||"Tasks";const load=i=>TASKS.filter(t=>t[1]===i&&t[3]!=="Done").length;
+return page("Team and tasks"+N,"Seen by the laboratory Major: who works when, and who does what. Each technician sees their own tasks and hours.",`${tabs("ttab",[["Tasks",TASKS.filter(t=>t[3]!=="Done").length],["Timetable"],["Technicians",STAFF.length]])}
+${S.ttab==="Tasks"?`<div class="bar"><span style="flex:1"></span><button class="chip p" data-w="task">${I("plus")}Assign a task</button></div>${TASKS.map(t=>row("1fr 220px 90px 140px 110px",[`<b>${t[0]}</b>`,t[1]<0?`<span class="red">Nobody yet</span>`:STAFF[t[1]],"by "+t[2],`<span class="pill ${t[3]==="Done"?"ok":t[1]<0?"bad":"info"}">${t[3]}</span>`,`<button class="chip" data-w="task">${t[1]<0?"Assign":"Change"}</button>`])).join("")}`
+:S.ttab==="Timetable"?`<div class="bar"><button class="chip" data-w="shift">${I("calendar-plus")}Set a shift</button><span style="flex:1"></span><button class="chip">Week of 7–13 December</button><button class="chip p" data-w="publish">${I("send")}Send for approval</button></div>${row("210px repeat(7,1fr)",["<b>Technician</b>",...DAYS.map(d=>`<b>${d}</b>`)])}${STAFF.map((n,i)=>row("210px repeat(7,1fr)",[`<b>${n}</b>`,...ROTA[i].map(c=>`<button class="pill ${SH[c][1]}" data-w="shift" title="${SH[c][0]}">${c}</button>`)])).join("")}<div class="w b">${I("info-circle")}<span>M 07:00–15:00 · A 14:00–22:00 · N 22:00–07:00. A week is used after the person who approves rosters accepts it.</span></div>`
+:STAFF.map((n,i)=>row("1fr 180px 160px 120px",[`<b>${n}</b>`,i===0?"Lab technician, haematology":"Lab technician",SH[ROTA[i][5]][0]+" today",load(i)+" open task(s)"])).join("")}`)},
+"Settings":()=>page("Laboratory settings","Each hospital sets these; nothing is fixed in the program.",[["Second person must receive a sample","Someone other than the collector","On"],["Second person must validate a result","Someone other than who entered it","On"],["Allow one-person laboratory","Small sites: record the reason instead","Off"],["Critical result must be acknowledged within","Then escalate to the department head","30 min"],["Turnaround target for STAT","Colours a late sample red","1 h"],["Stop patient results when a control fails","Per analyzer","On"],["Report header, stamp and signature","From document templates","Set"]].map(s=>row("1fr 90px 90px",[`<b>${s[0]}</b><small>${s[1]}</small>`,`<span class="pill ${s[2]==="Off"?"mute":"ok"}">${s[2]}</span>`,`<button class="chip" data-toast="Change saved for approval (preview)">Change</button>`])).join(""))
+};
+
+function flow(now){return `<div class="steps">${["1 Request","2 Collect","3 Receive","4 Enter result","5 Validate","6 Release"].map((n,i)=>`<div class="${i<now?"done":i===now?"now":""}">${n}</div>`).join("")}</div>`}
+
+function draw(){const f=document.activeElement&&document.activeElement.id;
+document.getElementById("app").className=(S.mini?"mini":"")+(S.hide?" hide":"");
+document.getElementById("app").innerHTML=side()+head0()+(S.p==="Dashboard"?dash():PAGES[S.p]())+`<div id="veil"><div id="box" role="dialog" aria-modal="true"></div></div><div id="toast"></div>`;
+if(f==="q"||f==="q2"||f==="q3"){const e=document.getElementById(f);if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}}}
+let tt;function toast(m){const e=document.getElementById("toast");e.textContent=m;e.style.display="block";clearTimeout(tt);tt=setTimeout(()=>e.style.display="none",2600)}
+function panel(title,body,btns){document.getElementById("box").style.width="";document.getElementById("box").innerHTML=`<div class="f" style="justify-content:space-between"><b style="font-size:19px">${title}</b><button class="chip" data-x aria-label="Close">${I("x")}</button></div>${body}<div class="bar" style="margin-top:16px">${btns||""}</div>`;document.getElementById("veil").style.display="block"}
+const act=(n,a,p=true)=>`<button class="chip ${p?"p":""}" data-a="${a}">${n}</button>`;
+const id=(q)=>`<div class="m f" style="gap:10px">${av(q)}<div style="flex:1"><b>${q.n}</b><small>${q.id} · ${q.who} · ${q.tests}</small></div>${prio(q.pr)}</div>`;
+const field=(l,v="",ph="")=>`<label>${l}</label><input class="in" value="${v}" placeholder="${ph}">`;
+const sel=(l,o)=>`<label>${l}</label><select class="in">${o.map(x=>`<option>${x}</option>`).join("")}</select>`;
+let cur=0;
+function step(i){cur=i;const q=Q[i];
+if(q.rej){q.rej=false;q.st=1}
+const st=q.st,fl=st<6?flow(st===0?0:st):flow(6);
+if(st===0)return panel("Accept request",fl+id(q)+`<div class="m"><b>Requested by Dr. Paul Essomba</b><small>Outpatients · ${q.t} · "Follow-up, fatigue"</small></div><div class="w b">${I("cash")}<span>Payment: cleared. Urgent and STAT are never held for payment.</span></div>`,act("Accept","adv")+act("Return to doctor","back",false));
+if(st===1)return panel("Collect sample",fl+id(q)+`<div class="w y">${I("id-badge")}<span>Check identity with the patient. Tick at least two.</span></div>${["Full name","Date of birth","Hospital number","National identity number"].map((c,k)=>`<label style="font-weight:400;margin:4px 0"><input type="checkbox" ${k<2?"checked":""}> ${c}</label>`).join("")}${sel("Sample type",[q.sp,"Serum","Urine","Swab"])}${field("Container used",q.sp.includes("EDTA")?"Purple tube (EDTA)":"Red tube")}${field("Collection time","09:52")}<div class="m" style="margin-top:10px;text-align:center"><div style="font:700 34px monospace;letter-spacing:-3px">||||| || |||| |||</div><small>LAB-26-${String(100+i)} · ${q.n} · ${q.sp}</small></div>${field("Specimen number read from the label","LAB-26-"+(100+i))}`,act("Call patient","call",false)+act("No answer","noans",false)+act("Cancel order","cancelq",false)+act("Print label","label",false)+act("Collected","adv"));
+if(st===2)return panel("Receive sample",fl+id(q)+`<div class="m"><b>LAB-26-${100+i} · ${q.sp}</b><small>Collected by Marie N. Tchinda</small></div><div class="w y">${I("users")}<span>A second person receives what you collected. In this preview you are signing as Paul A. (technician).</span></div>${["Label matches the request","Enough volume","No clot or haemolysis"].map(c=>`<label style="font-weight:400"><input type="checkbox" checked> ${c}</label>`).join("")}`,act("Record receipt","adv")+act("Reject sample","rej",false));
+if(st===3)return panel("Enter result",fl+id(q)+q.tests.split(", ").map(t=>field(t+" result","",t==="RBS"?"mmol/L  (3.9–7.8)":"value and unit")).join("")+sel("Analyzer"+N,["Hematology analyzer","Biochemistry analyzer","Manual"])+sel("Result type",["Number","Text","Not done (give reason)"])+field("Method","","optional")+field("Measured at","10:02"),act("Submit for verification","save"));
+if(st===4)return panel("Validate result",fl+id(q)+`<div class="m"><b>${q.tests}: ${flagged(q)}</b><small>Entered by Marie N. Tchinda · previous: none</small></div><div class="w y">${I("users")}<span>A second person validates. In this preview you are signing as Dr. Ngo (biologist).</span></div>`,act("Verify","adv")+act("Verify all entered results","all",false)+act("Return for re-entry","undo",false));
+if(st===5)return panel("Release result",fl+id(q)+`<div class="m"><b>${q.tests}: ${flagged(q)}</b><small>Validated by Dr. Ngo</small></div><div class="w b">${I("send")}<span>The doctor sees it at once. The patient sees it when the hospital allows it.</span></div>`,act("Release to doctor","adv"));
+return report(q)}
+
+const FORMS={
+task:()=>["Assign a task"+N,field("What to do")+sel("Kind",["Bench for the shift","Samples or tests","Quality control","Equipment","Stock","Other"])+sel("Technician",STAFF)+sel("Priority",["Routine","Urgent","STAT"])+field("Due","Today 15:00")+field("Note")+`<div class="w b">${I("info-circle")}<span>The technician sees it on their dashboard and marks it done.</span></div>`,"Assign"],
+shift:()=>["Set a shift"+N,sel("Technician",STAFF)+sel("Day",DAYS)+sel("Shift",Object.entries(SH).map(([k,v])=>k+" · "+v[0]))+field("Note"),"Save"],
+publish:()=>["Send week for approval",`<div class="m"><b>Week of 7–13 December</b><small>${STAFF.length} technicians</small></div><div class="w y">${I("users")}<span>Someone other than you approves the roster.</span></div>`,"Send"],
+register:()=>["Register sample",flow(1)+field("Patient","","Search by name or number")+sel("Tests",CAT.map(c=>c[1]))+sel("Priority",["Routine","Urgent","STAT"])+sel("Sample type",["Blood (EDTA)","Serum","Urine","Swab"])+`<div class="w b">${I("info-circle")}<span>Normally the doctor's request is already here. Use this only for a walk-in or paper request.</span></div>`,"Register and print label"],
+scan:()=>["Scan barcode"+N,`<div class="m" style="height:200px;display:flex;align-items:center;justify-content:center;font-size:90px;color:#526174">${I("scan")}</div>`+field("Or type the sample number","","LAB-26-104"),"Find sample"],
+test:()=>["Test details",field("Name")+field("Code")+sel("Sample type",["Blood (EDTA)","Serum","Urine"])+field("Price (FCFA)")+field("Expected time")+field("Reference range")+field("Critical limits"),"Save for approval"],
+qc:()=>["Record control"+N,sel("Control level",["Level 1","Level 2"])+field("Control lot","QC-4471")+field("Measured value","","target 5.5 ± 0.3")+`<div class="w y">${I("alert-triangle")}<span>Out of range stops patient results on this analyzer until a repeat passes.</span></div>`,"Save control"],
+chart:()=>["Control chart, last 10 days"+N,`<svg viewBox="0 0 500 200" style="width:100%;margin-top:14px"><g stroke="#CBD2D5"><path d="M0 40H500M0 100H500M0 160H500"/></g><polyline fill="none" stroke="#1F6F94" stroke-width="3" points="10,105 65,90 120,112 175,98 230,80 285,108 340,120 395,95 450,88 490,102"/><text x="4" y="34" font-size="11">+2 SD</text><text x="4" y="176" font-size="11">−2 SD</text></svg>`,""],
+count:()=>["Stock count",RG.slice(0,5).map(r=>field(`${r[0]} (lot ${r[1]}) — system says ${r[2]}`,"","counted")).join(""),"Save count"],
+recv:()=>["Receive delivery",sel("Item",RG.map(r=>r[0]))+field("Lot number")+field("Expiry date","","MM/YYYY")+field("Quantity"),"Add to stock"],
+request:()=>["Request from store",sel("Item",RG.map(r=>r[0]))+field("Quantity")+sel("Needed",["This week","Today"])+field("Note"),"Send request"],
+discard:()=>["Discard expired item",`<div class="w r">${I("trash")}<span>Urine strips, lot US-31, expired 30/11/2026.</span></div>`+field("Reason","Expired")+field("Witness"),"Record discard"],
+fault:()=>["Report a fault"+N,sel("Machine",EQ.map(e=>e[1]))+field("What happened")+sel("Can it still be used?",["No, take out of service","Yes, with care"]),"Send to maintenance"],
+eq:()=>["Machine log"+N,[["07:40","Daily control passed"],["Yesterday","Cleaned"],["02/12","Reagent lot changed"],["14/11","Service visit"]].map(l=>`<div class="m"><b>${l[1]}</b><small>${l[0]} · Marie N. Tchinda</small></div>`).join(""),""],
+enter:()=>["Enter results",Q.filter(q=>q.st===3).map(q=>`<div class="m f" style="gap:10px"><div style="flex:1"><b>${q.n}</b><small>${q.tests}</small></div>${nextBtn(q,Q.indexOf(q),true)}</div>`).join("")||"<p>No sample is waiting for a result.</p>",""],
+validate:()=>["Validate results",Q.filter(q=>q.st===4).map(q=>`<div class="m f" style="gap:10px"><div style="flex:1"><b>${q.n}</b><small>${q.tests}: ${flagged(q)}</small></div>${nextBtn(q,Q.indexOf(q),true)}</div>`).join("")||"<p>Nothing waits for validation.</p>",""],
+print:()=>["Print",sel("What",["Patient result report","Bench worklist","Sample labels","Daily laboratory report"])+sel("Patient",Q.filter(q=>q.st===6).map(q=>q.n))+sel("Printer",["Laboratory A4","Label printer"]),"Print"],
+notes:()=>["Alerts and notifications",AL.map(a=>`<button class="m f" data-p="${a[5]}" style="width:100%;gap:10px"><span style="color:${a[1]};font-size:22px">${I(a[0])}</span><span style="flex:1"><b>${a[2]}</b><small>${a[3]}</small></span><small>${a[4]}</small></button>`).join(""),""],
+me:()=>["Marie N. Tchinda",`<div class="m"><b>Lab technician</b><small>Central laboratory · shift 07:00–15:00</small></div><div class="m">${I("language")} Language: English / Français</div><div class="m">${I("key")} Change PIN</div><div class="m">${I("logout")} Sign out</div>`,""]};
+function work(w,i){if(i!==undefined)cur=+i;const q=Q[cur];
+if(w==="rep")return report(q);
+if(w==="pat")return panel("Patient",id(q)+`<div class="w r">${I("alert-triangle")}<span>Allergy: penicillin</span></div><b>Today</b><div class="m f"><div style="flex:1"><b>${q.tests}</b><small>${q.t} · ${q.sp}</small></div>${stage(q)}</div><b>Earlier results</b><div class="m"><b>FBC — Normal</b><small>14 October 2026</small></div><div class="m"><b>Malaria — Negative</b><small>02 August 2026</small></div>`,q.st<6?nextBtn(q,cur,true):"");
+if(w==="reject")return panel("Reject sample",id(q)+sel("Reason",["Haemolysed","Clotted","Not enough volume","Wrong tube","Label does not match"])+field("Note")+`<div class="w y">${I("refresh")}<span>The sample goes back to “Collect again” and the doctor is told.</span></div>`,act("Reject","rej"));
+if(w==="crit")return panel("Tell the doctor: critical result",id(q)+`<div class="w r">${I("alert-triangle")}<span><b>Potassium 6.8 mmol/L</b> — limit 6.5</span></div>`+`<div class="m"><b>Call back by 10:35</b><small>Contact attempts: 09:58 Telephone — no answer (Dr. Paul Essomba)</small></div>`+field("Who was reached","Dr. Paul Essomba")+sel("How you tried",["Telephone","Pager","In person","Secure message"])+sel("What happened",["Reached the clinician","No answer","Left a message","Wrong contact"])+`<label style="font-weight:400"><input type="checkbox"> The clinician read the result back correctly</label>`,act("Record attempt","attempt",false)+act("Record acknowledgement","ack"));
+if(w==="amend")return panel("Correct a released report",id(q)+field("New result")+sel("Reason",["Wrong value typed","Repeated analysis","Wrong patient sample"])+`<div class="w y">${I("history")}<span>The first report is kept. The new one is marked “Corrected” and the doctor is told.</span></div>`,act("Send for validation","amend"));
+const [t,b,ok]=FORMS[w]();panel(t,b,ok?act(ok,"done:"+w):"")}
+function apply(a){const q=Q[cur],done=m=>{draw();toast(m)};
+if(a==="adv"){q.st++;return done(`${q.n}: ${T[q.st].toLowerCase()}`)}
+if(a==="save"){const v=document.querySelector("#box .in").value;q.res=v||"Normal";q.st=4;return done("Result saved, waiting for a second person")}
+if(a==="rej"){q.rej=true;q.st=1;return done("Sample rejected, to be collected again")}
+if(a==="undo"){q.st=3;return done("Sent back to the bench")}
+if(a==="back")return done("Returned to the doctor")
+if(a==="amend"){q.st=4;return done("Correction waits for validation")}
+if(a==="attempt")return done("Contact attempt recorded")
+if(a==="ack")return done("Critical result recorded")
+if(a==="noans")return toast("Recorded: no answer")
+if(a==="cancelq"){Q.splice(cur,1);return done("Order cancelled with reason")}
+if(a==="all"){const n=Q.filter(x=>x.st===4);n.forEach(x=>x.st=5);return done(n.length+" results verified")}
+if(a==="call")return toast("Patient called to the collection room")
+if(a==="label")return toast("Label printed")
+if(a==="signoff")return toast("Signed off by Dr. Essomba at 10:20")
+if(a==="retest")return toast("Retest requested")
+if(a==="print")return toast("Sent to printer (preview)")
+done("Saved (preview)")}
+// ---- test catalog: the fields the laboratory settings hold today (code, name, terminology, specimen, analytes, ranges, critical limits, source, two-person approval)
+const TESTS=[["FBC","Full blood count","58410-2","Blood (EDTA)","Hematology",4000,"2 h",[["Haemoglobin","g/dL","12.0–17.0","<7.0 or >20"],["White cells","10⁹/L","4.0–11.0","<1.0 or >30"],["Platelets","10⁹/L","150–400","<20 or >1000"]]],
+["HB","Haemoglobin","718-7","Blood (EDTA)","Hematology",1500,"1 h",[["Haemoglobin","g/dL","12.0–17.0","<7.0 or >20"]]],
+["ESR","Sedimentation rate","4537-7","Blood (EDTA)","Hematology",2000,"2 h",[["ESR","mm/h","0–20","—"]]],
+["BG","Blood group and Rhesus","882-1","Blood (EDTA)","Blood bank",3000,"1 h",[["ABO / RhD","—","—","—"]]],
+["CRP","C-reactive protein","1988-5","Serum","Biochemistry",5000,"3 h",[["CRP","mg/L","0–5","—"]]],
+["RBS","Random blood sugar","2345-7","Blood (fluoride)","Biochemistry",1500,"1 h",[["Glucose","mmol/L","3.9–7.8","<2.5 or >25"]]],
+["FBS","Fasting blood sugar","1558-6","Blood (fluoride)","Biochemistry",1500,"1 h",[["Glucose","mmol/L","3.9–5.6","<2.5 or >25"]]],
+["HBA1C","Glycated haemoglobin","4548-4","Blood (EDTA)","Biochemistry",8000,"24 h",[["HbA1c","%","4.0–5.6","—"]]],
+["UE","Urea and electrolytes","24320-4","Serum","Biochemistry",9000,"3 h",[["Sodium","mmol/L","135–145","<120 or >160"],["Potassium","mmol/L","3.5–5.1","<2.8 or >6.5"],["Urea","mmol/L","2.5–7.8","—"]]],
+["CREA","Creatinine","2160-0","Serum","Biochemistry",3000,"2 h",[["Creatinine","µmol/L","45–110","—"]]],
+["LFT","Liver function tests","24325-3","Serum","Biochemistry",12000,"4 h",[["ALT","U/L","0–40","—"],["AST","U/L","0–40","—"],["Bilirubin","µmol/L","3–21","—"]]],
+["LIPID","Lipid profile","57698-3","Serum","Biochemistry",10000,"4 h",[["Cholesterol","mmol/L","<5.2","—"],["Triglycerides","mmol/L","<1.7","—"]]],
+["MAL","Malaria test","70569-9","Blood (EDTA)","Parasitology",2000,"1 h",[["Parasites","—","Not seen","—"]]],
+["STOOL","Stool examination","10701-1","Stool","Parasitology",2500,"2 h",[["Ova and parasites","—","Not seen","—"]]],
+["HIV","HIV screening","75622-1","Blood (EDTA)","Serology",0,"1 h",[["HIV 1/2","—","Non-reactive","—"]]],
+["HBSAG","Hepatitis B antigen","5196-1","Serum","Serology",3500,"1 h",[["HBsAg","—","Negative","—"]]],
+["WIDAL","Typhoid (Widal)","22595-3","Serum","Serology",3000,"2 h",[["Titre","—","<1/80","—"]]],
+["CD4","CD4 count","24467-3","Blood (EDTA)","Serology",0,"24 h",[["CD4","cells/µL","500–1500","<200"]]],
+["UA","Urinalysis","24356-8","Urine","Microscopy",2500,"2 h",[["Protein","—","Negative","—"],["Glucose","—","Negative","—"]]],
+["UCULT","Urine culture","630-4","Urine","Microbiology",7500,"72 h",[["Growth","—","No growth","—"]]],
+["BCULT","Blood culture","600-7","Blood culture bottle","Microbiology",15000,"5 days",[["Growth","—","No growth","Any growth"]]],
+["PREG","Pregnancy test","2106-3","Urine","Serology",1500,"30 min",[["hCG","—","Negative","—"]]]];
+const money=v=>v?v.toLocaleString("fr-FR")+" FCFA":"Free";
+const tbl=(heads,rows,foot)=>`<div style="background:#fff;border:1px solid #D9E0E7;border-radius:9px;overflow:hidden;margin-bottom:14px"><table class="rows" style="table-layout:auto;font-size:13px"><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}${foot?`<tr style="background:#F3F5F7;font-weight:700">${foot.map(c=>`<td>${c}</td>`).join("")}</tr>`:""}</table></div>`;
+PAGES["Test Catalog"]=()=>{S.sec=S.sec||"All sections";S.cq=S.cq||"";const secs=["All sections",...new Set(TESTS.map(t=>t[4]))];
+const l=TESTS.filter(t=>(S.sec==="All sections"||t[4]===S.sec)&&(t[0]+t[1]+t[2]).toLowerCase().includes(S.cq.toLowerCase()));
+const rng=crit=>tbl(["Test","Analyte","Unit",crit?"Critical when":"Reference range","Source","State",""],l.flatMap(t=>t[7].filter(a=>!crit||a[3]!=="—").map(a=>[`<b>${t[0]}</b>`,a[0],a[1],crit?`<span class="red">${a[3]}</span>`:a[2],"Laboratory committee",`<span class="pill ok">Active</span>`,`<button class="chip" data-w="range">Propose change</button>`])));
+const body={Tests:()=>tbl(["Code","Test","Section","Sample","Analytes","Price","Ready in"+N,"State",""],l.map(t=>[`<b>${t[0]}</b>`,t[1],t[4],t[3],t[7].length,money(t[5]),t[6],`<span class="pill ok">Active</span>`,`<button class="chip" data-w="tdet" data-i="${TESTS.indexOf(t)}">Open</button>`])),
+"Reference ranges":()=>rng(false),"Critical limits":()=>rng(true),
+"Rejection reasons":()=>tbl(["Code","Reason shown to staff","State",""],[["HEM","Haemolysed"],["CLOT","Clotted"],["VOL","Not enough volume"],["TUBE","Wrong tube"],["LABEL","Label does not match"]].map(x=>[x[0],x[1],`<span class="pill ok">Active</span>`,`<button class="chip" data-w="reason">Propose change</button>`])),
+"Escalation timer":()=>tbl(["Critical result not acknowledged after","Escalate to","State",""],[["30 minutes","Department head",`<span class="pill ok">Active</span>`,`<button class="chip" data-w="timer">Propose change</button>`]]),
+"Waiting for approval":()=>tbl(["What","Proposed change","Proposed by","Source",""],[["Critical limit","Potassium above 6.2 (now 6.5)","Dr. Ngo","Committee minutes 03/12/2026",`<button class="chip p" data-toast="Approved (preview)">Approve</button> <button class="chip" data-toast="Rejected with reason (preview)">Reject</button>`],["Test","Add C-peptide","Marie N. Tchinda","Department request",`<span class="g">Another person must approve your own proposal</span>`]])};
+return page("Test catalog","Everything the laboratory can do. A change is proposed with its source and approved by a second person.",`${tabs("ctab",Object.keys(body).map(n=>n==="Tests"?[n,TESTS.length]:n==="Waiting for approval"?[n,2]:[n]))}
+<div class="bar"><input id="q3" class="in" style="width:300px" placeholder="Find by code, name or LOINC" value="${S.cq}">${secs.map(x=>`<button class="chip ${S.sec===x?"on":""}" data-k="sec" data-v="${x}">${x}</button>`).join("")}<span style="flex:1"></span><button class="chip p" data-w="test">${I("plus")}Propose new test</button></div>${(body[S.ctab]||body.Tests)()}`)};
+FORMS.tdet=()=>{const t=TESTS[cur];return [t[1],`<div class="m"><b>${t[0]} · LOINC ${t[2]}</b><small>${t[4]} · ${t[3]} · ${money(t[5])} (price from billing) · ready in ${t[6]}</small></div><b>Analytes</b>${tbl(["Analyte","Unit","Reference range","Critical"],t[7].map(a=>[a[0],a[1],a[2],a[3]]))}<div class="m"><b>How to collect</b><small>${t[3]}. Label at the bedside. Send within 1 hour.</small></div><div class="m"><b>History</b><small>Version 2 · approved 04/12/2026 by Dr. Ngo · source: laboratory committee</small></div><button class="chip" data-w="range">Propose new range</button> <button class="chip" data-w="retire">Propose to retire</button>`,""]};
+const source=()=>field("Source of the value (document or committee decision)");
+FORMS.test=()=>["Propose a test",field("Test code")+field("Name shown to staff")+field("Terminology system","LOINC")+field("Terminology code")+sel("Specimen type",["Blood (EDTA)","Serum","Blood (fluoride)","Urine","Stool"])+field("Analyte codes, separated by commas")+source(),"Send for approval"];
+FORMS.range=()=>["Propose a range or critical limit",sel("Kind",["Reference range","Critical limit"])+sel("Test",TESTS.map(t=>t[0]))+field("Analyte code")+field("Unit")+field("Lower limit")+field("Upper limit")+source(),"Send for approval"];
+FORMS.reason=()=>["Propose a rejection reason",field("Code")+field("Name shown to staff")+source(),"Send for approval"];
+FORMS.timer=()=>["Propose escalation timer",field("Minutes before escalation","30")+sel("Role to escalate to",["Department head","Medical director"])+source(),"Send for approval"];
+FORMS.retire=()=>["Propose to retire",source()+field("Note"),"Send for approval"];
+
+// ---- detailed reports
+const REP=["Daily summary","Tests done","Time taken","Rejected samples","Critical results","Still pending","Staff activity","Quality control","Reagent use","Money"];
+PAGES["Reports"]=()=>{S.rname=S.rname||REP[0];const k=S.rep==="This week"?7:S.rep==="This month"?26:1,n=v=>(v*k).toLocaleString("fr-FR");
+const secs=[["Hematology",22,21,"1 h 20",0],["Biochemistry",19,16,"2 h 35",1],["Parasitology",12,12,"0 h 55",0],["Serology",8,7,"1 h 05",0],["Microscopy",4,3,"1 h 40",0],["Microbiology",2,0,"48 h",0]];
+const sum=i=>secs.reduce((a,x)=>a+x[i],0);
+const R={
+"Daily summary":()=>tiles([[n(sum(1)),"Tests requested"],[n(sum(2)),"Results released"],["1 h 48","Median time, receipt to release"],[n(sum(4)),"Samples rejected"]])+tbl(["Section","Requested","Released","Waiting","Rejected","Median time"],secs.map(x=>[`<b>${x[0]}</b>`,n(x[1]),n(x[2]),n(x[1]-x[2]),n(x[4]),x[3]]),["Total",n(sum(1)),n(sum(2)),n(sum(1)-sum(2)),n(sum(4)),"1 h 48"])+tbl(["Where the request came from","Requests","STAT","Urgent","Routine"],[["Outpatients",30,0,4,26],["Emergency",14,5,9,0],["Medical ward",11,0,3,8],["Maternity",9,1,2,6],["Walk-in",3,0,0,3]].map(x=>[x[0],n(x[1]),n(x[2]),n(x[3]),n(x[4])]),["Total",n(67),n(6),n(18),n(43)]),
+"Tests done":()=>tbl(["Code","Test","Section","Done","Abnormal","Critical","Not done"],TESTS.slice(0,14).map((t,i)=>[`<b>${t[0]}</b>`,t[1],t[4],n(14-i),n((14-i)>>2),n(i===8?1:0),n(i===10?1:0)])),
+"Time taken":()=>tbl(["Priority","Request → collect","Collect → receive","Receive → result","Result → verify","Verify → release","Total","Within target"+N],[["STAT","6 min","4 min","22 min","8 min","2 min","42 min","92%"],["Urgent","14 min","9 min","46 min","15 min","4 min","1 h 28","85%"],["Routine","31 min","18 min","1 h 22","34 min","9 min","2 h 54","—"]])+tbl(["Late sample","Test","Priority","Waited","Where it waited"],[["LAB-26-103 · Patrick T. Ewane","Malaria, FBC","Urgent","1 h 12","Waiting to be received"],["LAB-26-102 · Lucie M. Tchinda","LFT, U&E","Routine","4 h 05","On the bench"]]),
+"Rejected samples":()=>tbl(["Time","Sample","Patient","Reason","From","Rejected by","Collected again"],[["08:40","Blood (EDTA)","Eric N. Fotso","Clotted","Medical ward","Paul A.","09:15"],["Yesterday","Serum","Grace A. Njoya","Haemolysed","Emergency","Marie N. Tchinda","Yesterday"]])+tbl(["Reason","Count","Share"],[["Haemolysed",n(2),"40%"],["Clotted",n(2),"40%"],["Wrong tube",n(1),"20%"]]),
+"Critical results":()=>tbl(["Time","Patient","Result","Doctor reached","Attempts","Read back","Time to acknowledge","Escalated"],[["07:52","Mireille K. Onana","<span class='red'>Potassium 6.8</span>","Dr. P. Essomba","2","Yes","16 min","No"],["Yesterday 16:10","Bernard K. Atangana","<span class='red'>Glucose 2.1</span>","Dr. S. Mbah","1","Yes","5 min","No"],["10/12 22:31","Daniel F. Biya","<span class='red'>Haemoglobin 6.2</span>","Department head","3","Yes","41 min","Yes"]]),
+"Still pending":()=>tbl(["Specimen","Patient","Tests","Priority","Step","Waiting"],open().map(q=>[`LAB-26-${100+Q.indexOf(q)}`,q.n,q.tests,prio(q.pr),stage(q),"since "+q.t])),
+"Staff activity":()=>tbl(["Staff","Collected","Received","Results entered","Verified","Rejected","Critical calls"],[["Marie N. Tchinda",21,6,34,0,1,2],["Paul A.",9,28,18,0,1,0],["Dr. Ngo",0,0,2,49,0,1]].map(x=>[`<b>${x[0]}</b>`,...x.slice(1).map(n)])),
+"Quality control":()=>tbl(["Analyzer","Control","Runs","Passed","Warnings","Failed","Action taken"+N],[["Hematology","Level 1, 2",2,2,0,0,"—"],["Biochemistry","Glucose, creatinine",2,2,1,0,"Recalibrated"],["Immunoassay","HIV pos / neg",2,2,0,0,"—"],["Microscope","Malaria slide",0,0,0,0,"Due"]].map(x=>[x[0],x[1],...x.slice(2,6).map(n),x[6]])),
+"Reagent use":()=>tbl(["Reagent","Lot","Opening","Received","Used","Discarded","Left","Days left"+N],[["CRP kit","CR-2231",10,0,8,0,2,"1"],["Malaria RDT","MR-118",26,0,12,0,14,"1"],["Glucose reagent","GL-902",330,0,20,0,310,"16"],["HIV test strips","HV-77",188,0,8,0,180,"22"],["Urine strips","US-31",6,0,4,2,0,"0"]]),
+"Money":()=>tbl(["Section","Tests billed","Amount","Paid","Insurance","Waiting","Free programmes"+N],secs.map(x=>[x[0],n(x[2]),money(x[2]*3500*k),money(x[2]*2100*k),money(x[2]*1050*k),money(x[2]*350*k),n(x[0]==="Serology"?7:0)]),["Total",n(sum(2)),money(sum(2)*3500*k),money(sum(2)*2100*k),money(sum(2)*1050*k),money(sum(2)*350*k),n(7)])};
+return page("Reports"+N,"Pick a report and a period. Every report can be printed or exported.",`<div class="bar">${["Today","This week","This month"].map(x=>`<button class="chip ${S.rep===x?"on":""}" data-k="rep" data-v="${x}">${x}</button>`).join("")}<input class="in" type="date" aria-label="From" value="2026-12-12" style="width:150px"><input class="in" type="date" aria-label="To" value="2026-12-12" style="width:150px"><select class="in" aria-label="Section" style="width:160px"><option>All sections</option>${secs.map(x=>`<option>${x[0]}</option>`).join("")}</select><span style="flex:1"></span><button class="chip" data-w="print">${I("printer")}Print</button><button class="chip" data-toast="PDF saved (preview)">PDF</button><button class="chip" data-toast="Spreadsheet saved (preview)">${I("download")}Excel</button></div>
+<div class="bar">${REP.map(x=>`<button class="chip ${S.rname===x?"on":""}" data-k="rname" data-v="${x}">${x}</button>`).join("")}</div>${R[S.rname]()}<div class="sub">Padre Pio Hospital · Laboratory · ${S.rname} · ${S.rep} · prepared by Marie N. Tchinda</div>`)};
+
+// ---- follow-up of awaited results (exists today on the laboratory orders page)
+const results0=PAGES.Results;
+PAGES.Results=()=>{const bar=`<button class="chip ${S.fu?"on":""}" data-fu>${I("clock-hour-4")}Awaited results follow-up</button>`;
+if(!S.fu)return results0().replace('<div class="steps">',`<div class="bar">${bar}<button class="chip" data-toast="Overdue critical results escalated (preview)">Escalate overdue critical results</button></div><div class="steps">`);
+return page("Results I am waiting for","Each ordered test stays here until its report arrives.",`<div class="bar">${bar}</div>`+tbl(["Patient","Test","Due","State",""],[["Jean N. Kaya","HbA1c","13/12 12:00",`<span class="pill info">On time</span>`],["Grace A. Njoya","Urine culture","11/12 09:00",`<span class="pill bad">Late</span>`],["Eric N. Fotso","Test sent to an outside laboratory","Not set",`<span class="pill warn">No due date</span>`]].map(x=>[...x,`<button class="chip" data-w="due">Set due date</button> <button class="chip" data-w="chase">Record follow-up</button> <button class="chip" data-w="hand">Hand over</button>`])))};
+FORMS.due=()=>["Date the result is due",field("Due date and time","13/12/2026 12:00"),"Record due date"];
+FORMS.chase=()=>["Follow up with the laboratory",sel("What happened",["Laboratory contacted","No answer","Escalated"])+field("Note"),"Record follow-up"];
+FORMS.hand=()=>["Hand over to another clinician",sel("Receiving clinician",["Dr. P. Essomba","Dr. S. Mbah"])+`<div class="w b">${I("info-circle")}<span>It takes effect when they accept it.</span></div>`,"Offer hand-over"];
+
+
+// ---- printed result report: hospital letterhead, ranges, codes, QR. Address and telephone come from hospital settings, so none is invented here.
+function qr(seed){let h=7;for(const c of seed)h=(h*31+c.charCodeAt(0))>>>0;let r="";const N=25,eye=(x,y)=>(x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){h=(h*1103515245+12345)>>>0;if(!eye(x,y)&&(h>>>16)&1)r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+for(const [a,b] of [[0,0],[18,0],[0,18]])r+=`<path fill-rule="evenodd" d="M${a} ${b}h7v7h-7zM${a+1} ${b+1}v5h5v-5zM${a+2} ${b+2}h3v3h-3z"/>`;
+return `<svg viewBox="0 0 25 25" width="92" height="92" fill="#000" role="img" aria-label="QR code (sample)">${r}</svg>`}
+const SAMPLE={"Haemoglobin":"13.4","White cells":"6.2","Platelets":"254","CRP":"3","Glucose":"5.6","ALT":"92","AST":"31","Bilirubin":"12","Sodium":"139","Potassium":"6.8","Urea":"4.9","CD4":"812","HbA1c":"5.1"};
+function lines(q){return q.tests.split(", ").flatMap(n=>{const k={"U&E":"UE",Malaria:"MAL",Urinalysis:"UA",Haemoglobin:"HB",Creatinine:"CREA",Potassium:"UE"}[n]||n.toUpperCase();const t=TESTS.find(x=>x[0]===k);if(!t)return [];
+return t[7].filter(a=>n!=="Potassium"||a[0]==="Potassium").map(a=>{const v=SAMPLE[a[0]]||(a[2]==="—"?"—":a[2]),num=parseFloat(v),m=a[2].match(/^([\d.]+)–([\d.]+)$/);let f="";if(m&&!isNaN(num))f=num>+m[2]?(a[0]==="Potassium"&&num>6.5?"HH critical":"H"):num<+m[1]?"L":"";return {test:t[1],loinc:t[2],sp:t[3],a:a[0],v,u:a[1]==="—"?"":a[1],r:a[2],f}})})}
+function report(q){const l=lines(q),i=Q.indexOf(q),no="LAB-26-"+(100+i);let last="";
+const dt=(k,v)=>`<div><span style="color:#526174">${k}</span><br><b>${v}</b></div>`;
+panel("Print preview",`<div class="bar" style="margin:10px 0"><button class="chip on">English</button><button class="chip">Français</button><span style="flex:1"></span><button class="chip" data-w="amend" data-i="${i}">Correct report</button><button class="chip" data-a="signoff">Doctor: sign off</button><button class="chip p" data-a="print">${I("printer")}Print A4</button></div>
+<div id="sheet" style="width:794px;min-height:1123px;background:#fff;border:1px solid #CBD2D5;padding:40px 44px;font-size:12px;line-height:1.45;margin:0 auto;display:flex;flex-direction:column">
+<div style="display:flex;gap:14px;align-items:center;border-bottom:3px solid #073656;padding-bottom:12px"><span style="width:64px;height:64px;border-radius:50%;border:2px solid #073656;color:#073656;display:flex;align-items:center;justify-content:center;font-size:34px">${I("building-hospital")}</span>
+<div style="flex:1"><b style="font-size:21px;color:#073656">PADRE PIO HOSPITAL</b><br>Department of Laboratory<br><span style="color:#526174">Address · Telephone · Email: from the hospital settings</span></div>
+<div style="text-align:right"><b>LABORATORY RESULT REPORT</b><br>Report ${no} · version 1<br>Page 1 of 1</div></div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;border-bottom:1px solid #D9E0E7;padding:12px 0">${dt("Patient",q.n)}${dt("Hospital number",q.id)}${dt("Sex, age",q.who)}${dt("Visit","Outpatients")}${dt("Requested by","Dr. Paul Essomba")}${dt("Priority",q.pr)}${dt("Specimen",q.sp)}${dt("Specimen number",no)}${dt("Requested","12/12/2026 "+q.t)}${dt("Collected","12/12/2026 09:52")}${dt("Received","12/12/2026 10:00")}${dt("Released","12/12/2026 10:12")}</div>
+<table style="width:100%;border-collapse:collapse;margin-top:14px;font-size:12px"><tr style="background:#073656;color:#fff;text-align:left"><th style="padding:6px">Analyte</th><th style="padding:6px">Result</th><th style="padding:6px">Flag</th><th style="padding:6px">Unit</th><th style="padding:6px">Reference range</th></tr>
+${l.map(x=>{const h=x.test!==last?`<tr><td colspan="5" style="padding:9px 6px 3px"><b>${x.test}</b> <span style="color:#526174">LOINC ${x.loinc} · ${x.sp}</span></td></tr>`:"";last=x.test;return h+`<tr style="border-bottom:1px solid #EDF1F5"><td style="padding:5px 6px">${x.a}</td><td style="padding:5px 6px;font-weight:${x.f?700:500};color:${x.f?"#B42318":"inherit"}">${x.v}</td><td style="padding:5px 6px;color:#B42318;font-weight:700">${x.f}</td><td style="padding:5px 6px">${x.u}</td><td style="padding:5px 6px">${x.r}</td></tr>`}).join("")}</table>
+<p style="margin-top:12px;color:#526174">H: above range · L: below range · HH: critical value, told to the requesting doctor. Ranges are those approved by this hospital's laboratory.</p>
+<p style="margin-top:8px"><b>Comment:</b> ${q.res==="6.8"?"Critical potassium told to Dr. P. Essomba at 10:08, read back.":"—"}</p>
+<div style="flex:1"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:18px;align-items:end;border-top:1px solid #D9E0E7;padding-top:14px"><div>Entered by<br><b>Marie N. Tchinda</b><br>Lab technician<br><br>Signature: ________________</div><div>Verified and released by<br><b>Dr. Ngo</b><br>Biologist<br><br>Signature and stamp: ________________</div><div style="text-align:center">${qr(no+q.id)}<br>Scan to check this report<br><b>MDC-${no.slice(-3)}-7Q4K</b></div></div>
+<p style="border-top:1px solid #D9E0E7;margin-top:12px;padding-top:8px;color:#526174;font-size:10.5px">Confidential medical document. Printed 12/12/2026 10:15 by Marie N. Tchinda. SAMPLE — made-up data.</p></div>`);
+document.getElementById("box").style.width="890px"}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b){if(e.target.id==="veil")e.target.style.display="none";return}const d=b.dataset;
+if(b.id==="mark"){S.hide=!S.hide;b.textContent=S.hide?'Show "new" labels':'Hide "new" labels';return draw()}
+if("x" in d)return document.getElementById("veil").style.display="none";
+if("fu" in d){S.fu=!S.fu;return draw()}
+if("mini" in d){S.mini=!S.mini;return draw()}
+if(d.p){S.p=d.p;S.q="";return draw()}
+if(d.f){S.f=d.f;return draw()}
+if(d.k){S[d.k]=d.v;return draw()}
+if(d.s!==undefined)return step(+d.s);
+if(d.w)return work(d.w,d.i);
+if(d.a)return apply(d.a);
+if(d.toast)return toast(d.toast)});
+document.addEventListener("input",e=>{if(e.target.id==="q"||e.target.id==="q2"){S.q=e.target.value;draw()}else if(e.target.id==="q3"){S.cq=e.target.value;draw()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const v=document.getElementById("veil");if(v)v.style.display="none"}});
+function fit(){const s=Math.min(innerWidth/1461,1.3),a=document.getElementById("app");a.style.transform=`scale(${s})`;document.body.style.height=921*s+"px"}
+addEventListener("resize",fit);draw();fit();
+</script></body></html>
