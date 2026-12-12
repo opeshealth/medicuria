@@ -828,6 +828,7 @@
    "services/clinical-core/db/migration/V499__clinical_foreign_key_indexes.sql",
    "services/clinical-core/db/migration/V500__m03_one_live_ticket_and_queue_commands.sql",
    "services/clinical-core/db/migration/V501__m03_one_live_ticket_audit_backfill.sql",
+   "services/clinical-core/db/migration/V502__patient_reference_binding_for_queue_and_round_tables.sql",
    "services/insurance-core/db/migration/V130__m20_insurance_claims_schema.sql",
    "services/insurance-core/db/migration/V131__m20_lifecycle_and_immutability_guards.sql",
    "services/insurance-core/db/migration/V132__m39_cell_write_fence.sql",
@@ -1001,7 +1002,7 @@
    "services/staff-signin/db/migration/V002__password_only.sql",
    "services/staff-signin/db/migration/V003__row_security.sql"
   ],
-  "total": 393
+  "total": 394
  },
  "modules": [
   {
