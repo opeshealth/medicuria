@@ -30,6 +30,24 @@ check "globals file is not a dump" "globals" "$(set_member_kind medicuria-202612
 check "database list is not a dump" "databases" "$(set_member_kind medicuria-20261207T020001Z-databases.txt 20261207T020001Z)"
 check "dump is a dump" "dump" "$(set_member_kind medicuria-20261207T020001Z-audit_synthetic_test.dump 20261207T020001Z)"
 
+# Encrypted sets (backup-nightly.sh since 12 December 2026): the same kinds with .enc, plus the secrets archive.
+check "encrypted dump is a dump" "dump" "$(set_member_kind medicuria-20261207T020001Z-audit_synthetic_test.dump.enc 20261207T020001Z)"
+check "encrypted globals file is globals" "globals" "$(set_member_kind medicuria-20261207T020001Z-globals.sql.enc 20261207T020001Z)"
+check "secrets archive is secrets, not a dump" "secrets" "$(set_member_kind medicuria-20261207T020001Z-secrets.tar.gz.enc 20261207T020001Z)"
+check "an unencrypted secrets archive is not accepted" "unknown" "$(set_member_kind medicuria-20261207T020001Z-secrets.tar.gz 20261207T020001Z)"
+check "an encrypted dump counts for its database" "" "$(missing_databases $'audit_synthetic_test' 20261207T020001Z medicuria-20261207T020001Z-audit_synthetic_test.dump.enc)"
+check "database of an encrypted dump" "audit_synthetic_test" "$(dump_database medicuria-20261207T020001Z-audit_synthetic_test.dump.enc 20261207T020001Z)"
+check "database of an unencrypted dump" "audit_synthetic_test" "$(dump_database medicuria-20261207T020001Z-audit_synthetic_test.dump 20261207T020001Z)"
+# plain: an unencrypted member is passed through, an encrypted one is opened with the passphrase and refused with a wrong one.
+SCRATCH="$(mktemp -d)"; DIR="$SCRATCH"
+printf 'CREATE ROLE drill_check;\n' >"$SCRATCH/clear.sql"
+MEDICURIA_BACKUP_PASSPHRASE='drill test passphrase 2026' openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:MEDICURIA_BACKUP_PASSPHRASE <"$SCRATCH/clear.sql" >"$SCRATCH/sealed.sql.enc"
+DRILL_PASS=''; check "plain passes an unencrypted member through" "CREATE ROLE drill_check;" "$(plain clear.sql)"
+DRILL_PASS='drill test passphrase 2026'; check "plain opens an encrypted member" "CREATE ROLE drill_check;" "$(plain sealed.sql.enc)"
+DRILL_PASS='a wrong passphrase'; if plain sealed.sql.enc 2>/dev/null | grep -q 'CREATE ROLE'; then r=1; else r=0; fi
+check "plain does not open an encrypted member with a wrong passphrase" 0 "$r"
+rm -f -- "$SCRATCH/clear.sql" "$SCRATCH/sealed.sql.enc"; rmdir -- "$SCRATCH"
+
 grep -q 'docker rm -f -v' "$HERE/../restore-drill.sh"; check "cleanup removes the drill container's anonymous volume" 0 "$?"
 if grep -q -- '--no-owner\|--no-acl' "$HERE/../restore-drill.sh"; then r=1; else r=0; fi
 check "restores owners and grants (roles come from the globals export)" 0 "$r"
