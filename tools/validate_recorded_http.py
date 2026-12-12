@@ -27,8 +27,10 @@ A path called with a method the contract does not document is accepted only when
 `x-method-not-allowed` and the answer is exactly that status and code.
 
 --today      validate against the contract with every element marked `x-status: planned-first-delivery`
-             removed: use it to prove that the service as deployed before the delivery matches what the
-             contract says exists today. Without it, planned elements are allowed but never required.
+             removed: use it to prove that a service deployed before a delivery matches what the contract
+             says exists today. Without it, planned elements are allowed but never required. For a contract
+             in which nothing is marked planned (the triage-to-consultation contract since 1.1.0) the two
+             modes are the same check, and the summary line says so.
 --coverage   also list the operations and documented statuses that no record exercised (information only).
 
 Exit status: 0 all records conform; 1 at least one record fails (or the file holds no record); 2 usage error.
@@ -85,6 +87,15 @@ def strip_planned(node, mark=PLANNED):
         return out
 
     return walk(copy.deepcopy(node))
+
+
+def planned_count(node, mark=PLANNED):
+    """How many elements of the contract carry x-status == mark."""
+    if isinstance(node, dict):
+        return (1 if node.get("x-status") == mark else 0) + sum(planned_count(child, mark) for child in node.values())
+    if isinstance(node, list):
+        return sum(planned_count(child, mark) for child in node)
+    return 0
 
 
 def server_prefixes(doc):
@@ -476,6 +487,16 @@ def self_test():
         wrong.append("line reading: expected 3 records with lines 3 and 4 failing, got %d and %s" % (checked, [n for n, _, _ in failures]))
     if "owner" in json.dumps(contracts[True].doc) or "reused" in json.dumps(contracts[True].doc) or "owner" not in json.dumps(SELF_TEST_CONTRACT):
         wrong.append("today mode did not remove the planned elements, or changed the original contract")
+    if planned_count(SELF_TEST_CONTRACT) != 3 or planned_count(contracts[True].doc) != 0:
+        wrong.append("planned elements are miscounted")
+    # A contract in which nothing is marked planned: --today must be the same check as the normal mode.
+    settled = strip_planned(SELF_TEST_CONTRACT)
+    plain, today = Contract(settled), Contract(settled, today=True)
+    if planned_count(settled) != 0 or today.doc != settled:
+        wrong.append("today mode changed a contract in which nothing is planned")
+    for name, _, record in good + bad:
+        if check_record(plain, record) != check_record(today, record):
+            wrong.append("with nothing planned the two modes disagree: %s" % name)
     for line in wrong:
         print("SELF-TEST FAILED: " + line)
     print("self-test: %d good records, %d bad records, %d wrong outcome(s)" % (len(good), len(bad), len(wrong)))
@@ -517,7 +538,11 @@ def main(argv=None):
         print("not exercised by any record: %d documented operation/status pair(s)" % len(missing))
         for entry in missing:
             print("    . " + entry)
-    mode = "contract as it is today (planned elements removed)" if args.today else "full contract (planned elements allowed)"
+    planned = planned_count(doc)
+    if planned == 0:
+        mode = "contract (nothing in it is marked planned%s)" % (", so --today changes nothing" if args.today else "")
+    else:
+        mode = "contract as it is today (%d planned element(s) removed)" % planned if args.today else "full contract (%d planned element(s) allowed)" % planned
     print("%d record(s) checked against the %s: %d failed" % (checked, mode, len(failures)))
     if checked == 0:
         print("no record to check: this proves nothing")
