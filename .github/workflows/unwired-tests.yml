@@ -231,6 +231,7 @@ jobs:
             test_v410_idempotency_sql.py \
             test_v410_schema_alignment.py \
             test_v560_triage_contract.py \
+            test_openapi_versions.py \
             test_v630_outbox.py \
             hash_pinned_artifacts_eol_test.py \
             image_revision_label_test.py \

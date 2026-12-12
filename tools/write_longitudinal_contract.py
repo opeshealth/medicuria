@@ -9,6 +9,8 @@ params=[{'name':name,'in':'path','required':True,'schema':{'type':'string','form
 security=[{'bearerAuth':[]}]
 errors={'400':{'description':'Invalid request envelope'},'401':{'description':'Authentication required'},'404':{'description':'Unavailable or not disclosed'},'409':{'description':'Stale revision or invalid clinical transition'},'422':{'description':'Malformed or unsupported command'},'503':{'description':'Service unavailable'}}
 ids={'type':'string','format':'uuid'}
+# OpenAPI 3.1: null is a member of the type list; the 3.0 keyword nullable no longer exists.
+nullable_id={'type':['string','null'],'format':'uuid'}
 command={
  'type':'object','additionalProperties':False,
  'required':['commandId','expectedRevision','operation','inputs'],
@@ -24,7 +26,7 @@ def obj(props,required=None):
  return {'type':'object','additionalProperties':False,'required':required or list(props),'properties':props}
 obs_row={'id':ids,'code':{'type':'string','maxLength':128},'value':{'type':'string','maxLength':256},'unit':{'type':'string','maxLength':64},
  'measuredAt':{'type':'string','format':'date-time'},'status':{'type':'string','enum':OBS_STATUS},
- 'replaces':{**ids,'nullable':True},'sourceType':{'type':'string','enum':['DEVICE_VERIFIED','MANUAL_ENTRY','PATIENT_REPORTED','UNTYPED']},
+ 'replaces':nullable_id,'sourceType':{'type':'string','enum':['DEVICE_VERIFIED','MANUAL_ENTRY','PATIENT_REPORTED','UNTYPED']},
  'interpretation':{'type':'string','enum':['UNAVAILABLE','NOT_EVALUATED','NO_CRITICAL_LIMIT_BREACHED','CRITICAL_LOW','CRITICAL_HIGH']}}
 def ok(description,schema=None):
  r={'description':description}
@@ -32,12 +34,12 @@ def ok(description,schema=None):
  return r
 ok200={
  'observations':ok('Authorized bounded observation timeline ordered by measurement time then id; nextCursor is the id of the last row when more rows exist, else null',
-   obj({'observations':{'type':'array','maxItems':100,'items':obj(obs_row)},'nextCursor':{**ids,'nullable':True}})),
+   obj({'observations':{'type':'array','maxItems':100,'items':obj(obs_row)},'nextCursor':nullable_id})),
  'note-index':ok('Private note metadata only, no clinical body or unavailable confidential notes',
    obj({'notes':{'type':'array','maxItems':100,'items':obj({'id':ids,'status':{'type':'string','enum':['DRAFT','REVIEW','READY','SIGNED','AMENDED','ENTERED_IN_ERROR']},
-     'title':{'type':'string','maxLength':160},'confidential':{'type':'boolean'},'parent':{**ids,'nullable':True,'description':'The note this one amends, or null'}})},'nextId':{**ids,'nullable':True}})),
+     'title':{'type':'string','maxLength':160},'confidential':{'type':'boolean'},'parent':{**nullable_id,'description':'The note this one amends, or null'}})},'nextId':nullable_id})),
  'observations/{observationId}/lineage':ok('Private bounded correction lineage without narrative metadata',
-   obj({'lineage':{'type':'array','minItems':1,'maxItems':100,'items':obj({**obs_row,'verifier':{**ids,'nullable':True},'device':{'type':'string','maxLength':128,'nullable':True}})}})),
+   obj({'lineage':{'type':'array','minItems':1,'maxItems':100,'items':obj({**obs_row,'verifier':nullable_id,'device':{'type':['string','null'],'maxLength':128}})}})),
 }
 paths={}
 paths[root_route+'/commands']={'post':{'summary':'Authenticated clinical command; no client actor/tenant/facility grants','security':security,
@@ -61,7 +63,7 @@ for suffix,method,summary in views:
    {'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':100,'default':50}}])
  paths[root_route+'/'+suffix]={method:{'summary':summary,'security':security,'parameters':p,
    'responses':{'200':ok200.get(suffix,{'description':summary}),**errors}}}
-contract={'openapi':'3.0.3','info':{'title':'Medicuria M04–M06 restricted clinical HTTP','version':'0.62.0',
+contract={'openapi':'3.1.0','info':{'title':'Medicuria M04–M06 restricted clinical HTTP','version':'0.62.0',
  'description':'Implementation contract only; no live OIDC/PostgreSQL qualification or clinical certification'},
  'servers':[{'url':'https://hospital.example.invalid'}],
  'paths':paths,'components':{'securitySchemes':{'bearerAuth':{'type':'http','scheme':'bearer','bearerFormat':'opaque'}}}}

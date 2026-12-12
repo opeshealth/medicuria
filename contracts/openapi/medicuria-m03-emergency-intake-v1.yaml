@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
   title: Medicuria M03-S02 emergency intake contract
   version: 0.1.0
@@ -59,9 +59,9 @@ components:
         arrivalMode: {type: string, enum: [WALK_IN, APPOINTMENT, REFERRAL, TRANSFER]}
         birthInformation: {type: string, description: Existing M01 RegistrationDraft.BirthInformation value (for example UNKNOWN or ESTIMATED_AGE)}
         language: {type: string}
-        legalName: {type: string, nullable: true}
-        dateOfBirth: {type: string, format: date, nullable: true}
-        estimatedAgeYears: {type: integer, nullable: true}
+        legalName: {type: [string, 'null']}
+        dateOfBirth: {type: [string, 'null'], format: date}
+        estimatedAgeYears: {type: [integer, 'null']}
     EmergencyIntakeResult:
       type: object
       additionalProperties: false
