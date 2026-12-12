@@ -5,7 +5,7 @@ import java.time.Clock;
 import java.util.UUID;
 
 /**
- * Runs the staff sign-in pages. Everything hospital- or deployment-specific comes from the environment, provisioned as
+ * Runs the staff sign-in pages on Spring Boot (SignInApplication). Everything hospital- or deployment-specific comes from the environment, provisioned as
  * service secrets (never in code):
  * MEDICURIA_SIGNIN_JDBC_URL, _DB_USER, _DB_PASSWORD, _CELL (the hospital's cell id), _RETURN_URL (the issuer's https return
  * address), _REDEEM_SECRET (shared with the issuer, 32+ characters), _TRUST_FORWARDED (1 behind the hospital's reverse

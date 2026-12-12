@@ -171,6 +171,22 @@ class SignInHttpPgTest {
     assertThrows(IllegalArgumentException.class, () -> new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "https://evil.example"));
   }
 
+  /** The pages run on Spring Boot. Only the listed address and method pairs answer; anything else is the same plain 404 with the security headers. */
+  @Test void onlyThePagesAnswerAndEverythingElseIsAPlainNotFound() throws Exception {
+    for (var probe : new String[][] {{"GET", "/signin"}, {"GET", "/internal/redeem"}, {"POST", "/start"}, {"POST", "/healthz"}, {"GET", "/nothing-here"},
+        {"GET", "/error"}, {"GET", "/start/"}, {"DELETE", "/change-pin"}}) {
+      var r = page(http.send(HttpRequest.newBuilder(URI.create(base + probe[1])).method(probe[0], HttpRequest.BodyPublishers.noBody()).build(),
+          HttpResponse.BodyHandlers.ofString()), null);
+      assertEquals(404, r.status(), probe[0] + " " + probe[1]);
+      assertEquals("Not found", r.body(), probe[0] + " " + probe[1]);
+      assertEquals("no-store", r.headers().get("cache-control"));
+      assertTrue(r.headers().get("content-security-policy").contains("frame-ancestors 'none'"));
+    }
+    var health = http.send(HttpRequest.newBuilder(URI.create(base + "/healthz")).build(), HttpResponse.BodyHandlers.ofString());
+    assertEquals(200, health.statusCode());
+    assertEquals("ok", health.body());
+  }
+
   @Test void startPageIsBilingualFlatAndUncached() throws Exception {
     Page en = begin();
     assertTrue(en.body().contains("Staff ID") && en.body().contains("Password") && en.body().contains("PIN"));

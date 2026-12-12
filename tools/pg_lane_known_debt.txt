@@ -11,21 +11,16 @@ class:AuditManifestReadTest | services/audit-core: listed in tools/pg_required/a
 class:AuditPgIntegrationTest | services/audit-core: listed in tools/pg_required/audit-core.txt but no workflow passes a file naming it to the skip guard
 class:CellIsolationPgTest | services/cell-lifecycle-core: listed in tools/pg_required/cell-lifecycle-core.txt but no workflow passes a file naming it to the skip guard
 class:ContentPgIntegrationTest | services/clinical-content-core: listed in tools/pg_required/clinical-content-core.txt but no workflow passes a file naming it to the skip guard
-class:CredentialStorePgTest | services/staff-signin: listed in tools/pg_required/staff-signin.txt but no workflow passes a file naming it to the skip guard
-class:DemoAccountsPgTest | services/staff-signin: listed in tools/pg_required/staff-signin.txt but no workflow passes a file naming it to the skip guard
 class:FleetPgIntegrationTest | services/cell-lifecycle-core: listed in tools/pg_required/cell-lifecycle-core.txt but no workflow passes a file naming it to the skip guard
 class:GovernancePgIntegrationTest | services/clinical-content-core: listed in tools/pg_required/clinical-content-core.txt but no workflow passes a file naming it to the skip guard
 class:IntegrationPgTest | services/integration-management-core: listed in tools/pg_required/integration-management-core.txt but no workflow passes a file naming it to the skip guard
 class:OfflinePgIntegrationTest | services/offline-sync-core: listed in tools/pg_required/offline-sync-core.txt but no workflow passes a file naming it to the skip guard
 class:PackageInstallerPgIntegrationTest | services/specialty-core: listed in tools/pg_required/specialty-core.txt but no workflow passes a file naming it to the skip guard
 class:PgCellFenceLeaseIntegrationTest | services/cell-lifecycle-core: listed in tools/pg_required/cell-lifecycle-core.txt but no workflow passes a file naming it to the skip guard
-class:RowSecurityPgTest | services/staff-signin: listed in tools/pg_required/staff-signin.txt but no workflow passes a file naming it to the skip guard
 class:SdkInteropFixtureTest | services/offline-sync-core: listed in tools/pg_required/offline-sync-core.txt but no workflow passes a file naming it to the skip guard
-class:SignInHttpPgTest | services/staff-signin: listed in tools/pg_required/staff-signin.txt but no workflow passes a file naming it to the skip guard
 class:SpecialtyStatisticsPgIntegrationTest | services/specialty-core: listed in tools/pg_required/specialty-core.txt but no workflow passes a file naming it to the skip guard
 class:StockListPgIntegrationTest | services/clinical-content-core: listed in tools/pg_required/clinical-content-core.txt but no workflow passes a file naming it to the skip guard
 class:TypedRecordPgIntegrationTest | services/specialty-core: listed in tools/pg_required/specialty-core.txt but no workflow passes a file naming it to the skip guard
-switch:MEDICURIA_SIGNIN_PG_TEST | services/staff-signin tests read it; no workflow sets it, so those classes skip in every CI lane
 workflow:m30-content-ci.yml | sets a PG test switch and runs Maven without the skip guard; a skipped class leaves the lane green
 workflow:m34-audit-pg18.yml | sets a PG test switch and runs Maven without the skip guard; a skipped class leaves the lane green
 workflow:m35-integration-pg18.yml | sets a PG test switch and runs Maven without the skip guard; a skipped class leaves the lane green

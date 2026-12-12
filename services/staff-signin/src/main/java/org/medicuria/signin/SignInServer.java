@@ -1,9 +1,8 @@
 package org.medicuria.signin;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -16,8 +15,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
+import org.springframework.context.ConfigurableApplicationContext;
 
 /**
  * The staff sign-in pages (spec docs/specs/SPEC-staff-id-and-pin.md, D1, D5–D7).
@@ -29,6 +28,9 @@ import java.util.regex.Pattern;
  *
  * <p>Flows, codes and the per-address limit live in memory: one instance per hospital. Lockout per staff ID lives in the
  * database (CredentialStore), so a restart clears nothing that matters for safety.
+ *
+ * <p>Spring Boot is the web server (SignInApplication); SignInController maps each page to a step here. The JDK HTTP server this class
+ * used to start was removed on 2026-12-12.
  */
 public final class SignInServer {
   /** basePath: where the pages are served for the browser, "" at the root or for example "/staff-signin" behind the edge. */
@@ -76,7 +78,7 @@ public final class SignInServer {
   private final Map<String, Flow> flows = new ConcurrentHashMap<>();
   private final Map<String, Code> codes = new ConcurrentHashMap<>();
   private final AddressLimiter attempts;
-  private HttpServer http;
+  private ConfigurableApplicationContext http;
 
   public SignInServer(CredentialStore store, Config config, Clock clock) {
     this.store = store;
@@ -86,42 +88,47 @@ public final class SignInServer {
     this.attempts = new AddressLimiter(config.attemptsPerMinute(), AddressLimiter.DEFAULT_CAPACITY);
   }
 
-  /** Starts listening; returns the port (useful when 0 was asked for). */
-  public int start(String host, int port) throws IOException {
-    http = HttpServer.create(new InetSocketAddress(host, port), 64);
-    http.setExecutor(Executors.newFixedThreadPool(8));
-    http.createContext("/", this::route);
-    http.start();
-    return http.getAddress().getPort();
+  /** Starts the Spring Boot web server on this address; returns the port (useful when 0 was asked for). */
+  public int start(String host, int port) {
+    http = SignInApplication.start(this, host, port);
+    return SignInApplication.port(http);
   }
 
-  public void stop() { if (http != null) http.stop(0); }
+  public void stop() { if (http != null) http.close(); }
 
-  // ---- routing ---------------------------------------------------------------------------------------------------------------
+  // ---- routing (the paths and methods are mapped in SignInController) ------------------------------------------------------
 
-  private void route(HttpExchange x) throws IOException {
-    try (x) {
-      String path = x.getRequestURI().getPath(), method = x.getRequestMethod();
+  /** One request: the servlet request and response the controller was handed. */
+  record Exchange(HttpServletRequest request, HttpServletResponse response) {
+    String rawQuery() { return request.getQueryString(); }
+    String header(String name) { return request.getHeader(name); }
+  }
+
+  interface Page { void serve(Exchange x) throws Exception; }
+
+  /** Every page goes through here: expired flows and codes are dropped, and a failure answers 500 without logging the request. */
+  void serve(HttpServletRequest request, HttpServletResponse response, Page page) throws IOException {
+    Exchange x = new Exchange(request, response);
+    try {
       sweep();
-      if (path.equals("/start") && method.equals("GET")) start(x);
-      else if (path.equals("/signin") && method.equals("POST")) limited(x, () -> signIn(x));
-      else if (path.equals("/signin/first") && method.equals("POST")) limited(x, () -> setFirst(x));
-      else if (path.equals("/signin/pin") && method.equals("POST")) limited(x, () -> setPin(x));
-      else if (path.equals("/change-pin") && method.equals("GET")) changePinForm(x);
-      else if (path.equals("/change-pin") && method.equals("POST")) limited(x, () -> changePin(x));
-      else if (path.equals("/internal/redeem") && method.equals("POST")) redeem(x);
-      else if (path.equals("/healthz") && method.equals("GET")) send(x, 200, "text/plain; charset=utf-8", "ok");
-      else send(x, 404, "text/plain; charset=utf-8", "Not found");
+      page.serve(x);
     } catch (Exception e) {
       // Never include the request in the log: it may hold a secret.
       System.err.println("staff-signin: request failed: " + e.getClass().getSimpleName());
-      try { send(x, 500, "text/plain; charset=utf-8", "Sign-in is not available right now. Try again in a moment."); } catch (IOException ignored) { }
+      if (!response.isCommitted()) { response.reset(); send(x, 500, "text/plain; charset=utf-8", "Sign-in is not available right now. Try again in a moment."); }
     }
   }
 
+  void health(Exchange x) throws IOException { send(x, 200, "text/plain; charset=utf-8", "ok"); }
+
+  void notFound(Exchange x) throws IOException { send(x, 404, "text/plain; charset=utf-8", "Not found"); }
+
+  /** Steps that check a secret count against the per-address attempt limit first. */
+  Page limited(Page step) { return x -> limited(x, () -> step.serve(x)); }
+
   private interface Step { void run() throws Exception; }
 
-  private void limited(HttpExchange x, Step step) throws Exception {
+  private void limited(Exchange x, Step step) throws Exception {
     if (!allow(address(x))) {
       Flow f = flow(x);
       String lang = f == null ? "en" : f.lang;
@@ -133,21 +140,21 @@ public final class SignInServer {
 
   // ---- steps -----------------------------------------------------------------------------------------------------------------
 
-  private void start(HttpExchange x) throws Exception {
-    Map<String, String> q = form(x.getRequestURI().getRawQuery());
+  void start(Exchange x) throws Exception {
+    Map<String, String> q = form(x.rawQuery());
     String state = q.get("state");
     if (state == null || !STATE.matcher(state).matches()) {
       send(x, 400, "text/plain; charset=utf-8", "This sign-in link is not valid. Go back to Medicuria and start again.");
       return;
     }
-    String lang = lang(q.get("lang"), x.getRequestHeaders().getFirst("Accept-Language"));
+    String lang = lang(q.get("lang"), x.header("Accept-Language"));
     Flow f = new Flow(token(), state, token(), lang, clock.instant().plus(FLOW_TTL));
     flows.put(f.id, f);
-    x.getResponseHeaders().add("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
+    x.response().addHeader("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
     html(x, 200, Pages.signIn(f.lang, f.state, f.csrf, "", null));
   }
 
-  private void signIn(HttpExchange x) throws Exception {
+  void signIn(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.START);
     if (f == null) return;
@@ -165,7 +172,7 @@ public final class SignInServer {
     }
   }
 
-  private void setFirst(HttpExchange x) throws Exception {
+  void setFirst(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.FIRST);
     if (f == null) return;
@@ -182,7 +189,7 @@ public final class SignInServer {
     html(x, 422, Pages.first(f.lang, f.csrf, pinLength(), errors));
   }
 
-  private void setPin(HttpExchange x) throws Exception {
+  void setPin(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.PIN);
     if (f == null) return;
@@ -199,16 +206,16 @@ public final class SignInServer {
   }
 
   /** Change PIN, reached from My profile. A flow of its own: it signs nobody in and issues no code. */
-  private void changePinForm(HttpExchange x) throws Exception {
-    String lang = lang(form(x.getRequestURI().getRawQuery()).get("lang"), x.getRequestHeaders().getFirst("Accept-Language"));
+  void changePinForm(Exchange x) throws Exception {
+    String lang = lang(form(x.rawQuery()).get("lang"), x.header("Accept-Language"));
     Flow f = new Flow(token(), "", token(), lang, clock.instant().plus(FLOW_TTL));
     f.stage = Stage.CHANGE;
     flows.put(f.id, f);
-    x.getResponseHeaders().add("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
+    x.response().addHeader("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
     html(x, 200, Pages.changePin(f.lang, f.csrf, pinLength(), "", Map.of()));
   }
 
-  private void changePin(HttpExchange x) throws Exception {
+  void changePin(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.CHANGE);
     if (f == null) return;
@@ -228,8 +235,8 @@ public final class SignInServer {
     html(x, status, Pages.changePin(f.lang, f.csrf, pinLength(), typed, errors));
   }
 
-  private void redeem(HttpExchange x) throws Exception {
-    String auth = x.getRequestHeaders().getFirst("Authorization");
+  void redeem(Exchange x) throws Exception {
+    String auth = x.header("Authorization");
     if (auth == null || !auth.startsWith("Bearer ") || !MessageDigest.isEqual(auth.substring(7).getBytes(StandardCharsets.UTF_8), config.redeemSecret().getBytes(StandardCharsets.UTF_8))) {
       send(x, 401, "application/json", "{\"error\":\"unauthorized\"}");
       return;
@@ -245,17 +252,17 @@ public final class SignInServer {
 
   // ---- helpers ---------------------------------------------------------------------------------------------------------------
 
-  private void finish(HttpExchange x, Flow f, String staffId, UUID userRef) throws IOException {
+  private void finish(Exchange x, Flow f, String staffId, UUID userRef) throws IOException {
     flows.remove(f.id);
     String code = token();
     codes.put(code, new Code(staffId, userRef, clock.instant().plus(CODE_TTL)));
-    x.getResponseHeaders().add("Set-Cookie", COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
-    x.getResponseHeaders().add("Location", config.returnUrl() + "?code=" + code + "&state=" + f.state);
+    x.response().addHeader("Set-Cookie", COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+    x.response().setHeader("Location", config.returnUrl() + "?code=" + code + "&state=" + f.state);
     send(x, 303, "text/plain; charset=utf-8", "");
   }
 
   /** The flow for this browser, at the expected step, with the form's token; otherwise answers 403 and returns null. */
-  private Flow checked(HttpExchange x, Map<String, String> p, Stage stage) throws IOException {
+  private Flow checked(Exchange x, Map<String, String> p, Stage stage) throws IOException {
     Flow f = flow(x);
     String csrf = p.get("csrf");
     if (f == null || f.stage != stage || csrf == null || !MessageDigest.isEqual(csrf.getBytes(StandardCharsets.UTF_8), f.csrf.getBytes(StandardCharsets.UTF_8))) {
@@ -266,16 +273,16 @@ public final class SignInServer {
   }
 
   /** Pages post to absolute paths; they are moved under basePath here so the browser reaches this service behind the edge. */
-  private void html(HttpExchange x, int status, String page) throws IOException {
+  private void html(Exchange x, int status, String page) throws IOException {
     send(x, status, "text/html; charset=utf-8", page.replace(" action=\"/", " action=\"" + config.basePath() + "/"));
   }
 
-  private void forbidden(HttpExchange x) throws IOException {
+  private void forbidden(Exchange x) throws IOException {
     html(x, 403, Pages.message("en", "This sign-in page has expired", "Go back to Medicuria and start the sign-in again."));
   }
 
-  private Flow flow(HttpExchange x) {
-    String cookies = x.getRequestHeaders().getFirst("Cookie");
+  private Flow flow(Exchange x) {
+    String cookies = x.header("Cookie");
     if (cookies == null) return null;
     for (String part : cookies.split(";")) {
       String c = part.strip();
@@ -289,12 +296,12 @@ public final class SignInServer {
 
   private boolean allow(String address) { return attempts.allow(address, clock.instant()); }
 
-  private String address(HttpExchange x) {
+  private String address(Exchange x) {
     if (config.trustForwarded()) {
-      String fwd = x.getRequestHeaders().getFirst("X-Forwarded-For");
+      String fwd = x.header("X-Forwarded-For");
       if (fwd != null && !fwd.isBlank()) { String[] hops = fwd.split(","); return hops[hops.length - 1].strip(); }
     }
-    return x.getRemoteAddress().getAddress().getHostAddress();
+    return x.request().getRemoteAddr();
   }
 
   private void sweep() {
@@ -324,8 +331,8 @@ public final class SignInServer {
     return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
   }
 
-  private static Map<String, String> body(HttpExchange x) throws IOException {
-    return form(new String(x.getRequestBody().readNBytes(8192), StandardCharsets.UTF_8));
+  private static Map<String, String> body(Exchange x) throws IOException {
+    return form(new String(x.request().getInputStream().readNBytes(8192), StandardCharsets.UTF_8));
   }
 
   private static Map<String, String> form(String raw) {
@@ -347,15 +354,17 @@ public final class SignInServer {
     return "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self' " + config.returnOrigin() + "; base-uri 'none'; frame-ancestors 'none'";
   }
 
-  private void send(HttpExchange x, int status, String type, String body) throws IOException {
+  private void send(Exchange x, int status, String type, String body) throws IOException {
     byte[] b = body.getBytes(StandardCharsets.UTF_8);
-    var h = x.getResponseHeaders();
-    h.set("Content-Type", type);
-    h.set("Cache-Control", "no-store");
-    h.set("X-Content-Type-Options", "nosniff");
-    h.set("Referrer-Policy", "no-referrer");
-    h.set("Content-Security-Policy", policy);
-    x.sendResponseHeaders(status, b.length == 0 ? -1 : b.length);
-    if (b.length > 0) x.getResponseBody().write(b);
+    HttpServletResponse h = x.response();
+    h.setStatus(status);
+    h.setHeader("Content-Type", type);
+    h.setHeader("Cache-Control", "no-store");
+    h.setHeader("X-Content-Type-Options", "nosniff");
+    h.setHeader("Referrer-Policy", "no-referrer");
+    h.setHeader("Content-Security-Policy", policy);
+    h.setContentLength(b.length);
+    if (b.length > 0) h.getOutputStream().write(b);
+    h.flushBuffer();
   }
 }
