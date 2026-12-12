@@ -538,7 +538,7 @@ export function TriageAssessmentWorkspace(){
    {(row.stage==="ARRIVED"||row.stage==="WAITING")&&calm(Info,t.stageOther)}
    {row.stage==="ASSESSED"&&calm(CircleCheck,t.stageSigned)}
    {row.stage==="ASSESSING"&&<>
-    <form className={styles.root} onSubmit={e=>void save(e)} noValidate>
+    <form className={styles.formStack} onSubmit={e=>void save(e)} noValidate>
      <div className={styles.card}><h2><ClipboardList aria-hidden="true"/>{t.complaintHeading}</h2>
       <div className={styles.field}><label htmlFor="m03-s03-complaint">{t.complaint}</label>
        <textarea id="m03-s03-complaint" rows={3} maxLength={2000} value={form.complaint} onChange={set("complaint")} aria-invalid={errors.complaint?true:undefined} aria-describedby={"m03-s03-complaint-hint"+(errors.complaint?" m03-s03-complaint-err":"")}/>
