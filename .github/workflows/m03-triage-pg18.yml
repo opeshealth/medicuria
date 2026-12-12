@@ -4,6 +4,11 @@ on:
     paths:
       - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
       - 'services/clinical-core/src/it/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java'
+      - 'services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java'
+      - 'services/clinical-core/src/main/java/org/medicuria/facility/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/facility/**'
+      - 'contracts/openapi/medicuria-triage-to-consultation-v1.json'
       - 'services/clinical-core/src/it/java/org/medicuria/registration/EmergencyIntakePgIntegrationTest.java'
       - 'services/clinical-core/src/it/java/org/medicuria/registration/TriageArrivalGatePgIntegrationTest.java'
       - 'services/clinical-core/src/it/java/org/medicuria/registration/TriageEvidenceGatePgIntegrationTest.java'
@@ -27,6 +32,11 @@ on:
     paths:
       - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
       - 'services/clinical-core/src/it/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java'
+      - 'services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java'
+      - 'services/clinical-core/src/main/java/org/medicuria/facility/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/facility/**'
+      - 'contracts/openapi/medicuria-triage-to-consultation-v1.json'
       - 'services/clinical-core/src/it/java/org/medicuria/registration/EmergencyIntakePgIntegrationTest.java'
       - 'services/clinical-core/src/it/java/org/medicuria/registration/TriageArrivalGatePgIntegrationTest.java'
       - 'services/clinical-core/src/it/java/org/medicuria/registration/TriageEvidenceGatePgIntegrationTest.java'
@@ -102,7 +112,7 @@ jobs:
           MEDICURIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
           MEDICURIA_CC_TEST_ADMIN_USER: postgres
           MEDICURIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
-        run: mvn -B -ntp test -Dtest=ConsultationQueueOrderingPgIntegrationTest,ConsultationOneTicketPgIntegrationTest,TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,TriageSyntheticFlowPgIntegrationTest,TriageArrivalGatePgIntegrationTest,TriageEvidenceGatePgIntegrationTest,TriageCoordinatorGateMandatoryTest
+        run: mvn -B -ntp test -Dtest=ConsultationQueueOrderingPgIntegrationTest,ConsultationOneTicketPgIntegrationTest,TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,TriageSyntheticFlowPgIntegrationTest,TriageArrivalGatePgIntegrationTest,TriageEvidenceGatePgIntegrationTest,TriageCoordinatorGateMandatoryTest,TriageSignAndSendPgIntegrationTest,ConsultationVisitOpenerPgIntegrationTest,FacilityDayBoundaryPgIntegrationTest
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m03-triage.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence
