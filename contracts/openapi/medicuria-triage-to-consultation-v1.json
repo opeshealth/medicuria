@@ -5,7 +5,7 @@
     "title": "Medicuria: triage to doctor's queue to consultation",
     "version": "1.1.0",
     "summary": "The requests a nurse and a doctor's screens send from a patient's arrival at triage to a saved consultation.",
-    "description": "This contract describes the service as it behaves. Version 1.0.0 was written before the code of the first delivery; version 1.1.0 brings every element in line with the delivered code. What changed, including two changes of behaviour, is listed under `x-changelog`.\n\nWhat it covers: recording arrival, the triage steps (first look, queue, payment check, call, assessment, signing), sending the patient to a consultation point, the doctor's queue and its actions, the doctor's read of the triage record and of the patient, opening the visit, saving a consultation note and reading it back.\n\nMarks. An element marked `x-status: planned-first-delivery` is agreed but not yet implemented. No element carries that mark in this version. The service's inconsistencies are documented as they are, not corrected (for example a stale revision is answered 412 on a triage command and 409 on a queue ticket).\n\nRules that apply to every request:\n- The caller is identified only by the bearer token. The hospital, the facility, the staff member, the time and the proof of access to the patient are never taken from the request. A request carrying any of the headers Origin, Cookie, Expect, Transfer-Encoding, X-Tenant-Id, X-Facility-Id, X-Patient-Id, X-Actor-Id, X-Clinical-Evidence or X-Forwarded-User is refused with 400.\n- A request with a body must send exactly `Content-Type: application/json` (no charset parameter).\n- Identifiers are lowercase UUIDs.\n- Every answer, success or refusal, carries the header `X-Request-ID` and is never cached.\n- Every refusal has the same two-field body: `status` (the HTTP status) and `code`. Each operation lists the codes it can answer for each status.\n- A patient has at most one live consultation ticket (waiting, called or in consultation) in a facility.\n- A patient who is outside the caller's care, in another facility, or whom the caller's role may not see is answered as not found, so that nothing is disclosed.\n\nExtensions used on each operation: `x-required-capabilities` (the permissions checked by the service), `x-state-transitions` (what the request changes), `x-retry` (what to do after a lost reply). Each path also carries `x-method-not-allowed`: the answer when the path is called with a method this service does not accept there."
+    "description": "This contract describes the service as it behaves. Version 1.0.0 was written before the code of the first delivery; version 1.1.0 brings every element in line with the delivered code. What changed, including two changes of behaviour, is listed under `x-changelog`.\n\nWhat it covers: recording arrival, the triage steps (first look, queue, payment check, call, assessment, signing), reading again what was recorded on a case and where its patient stands for the doctor's queue, sending the patient to a consultation point, the doctor's queue and its actions, the doctor's read of the triage record and of the patient, opening the visit, saving a consultation note and reading it back.\n\nMarks. An element marked `x-status: planned-first-delivery` is agreed but not yet implemented. No element carries that mark in this version. The service's inconsistencies are documented as they are, not corrected (for example a stale revision is answered 412 on a triage command and 409 on a queue ticket).\n\nRules that apply to every request:\n- The caller is identified only by the bearer token. The hospital, the facility, the staff member, the time and the proof of access to the patient are never taken from the request. A request carrying any of the headers Origin, Cookie, Expect, Transfer-Encoding, X-Tenant-Id, X-Facility-Id, X-Patient-Id, X-Actor-Id, X-Clinical-Evidence or X-Forwarded-User is refused with 400.\n- A request with a body must send exactly `Content-Type: application/json` (no charset parameter).\n- Identifiers are lowercase UUIDs.\n- Every answer, success or refusal, carries the header `X-Request-ID` and is never cached.\n- Every refusal has the same two-field body: `status` (the HTTP status) and `code`. Each operation lists the codes it can answer for each status.\n- A patient has at most one live consultation ticket (waiting, called or in consultation) in a facility.\n- A patient who is outside the caller's care, in another facility, or whom the caller's role may not see is answered as not found, so that nothing is disclosed.\n\nExtensions used on each operation: `x-required-capabilities` (the permissions checked by the service), `x-state-transitions` (what the request changes), `x-retry` (what to do after a lost reply). Each path also carries `x-method-not-allowed`: the answer when the path is called with a method this service does not accept there."
   },
   "x-status-values": {
     "planned-first-delivery": "Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0."
@@ -15,14 +15,15 @@
       "version": "1.1.0",
       "summary": "The elements that 1.0.0 marked as planned are implemented and are now described as the service behaves. The change is additive: no member and no problem code was removed.",
       "Added": [
-        "Signing a triage assessment (ASSESSMENT_ATTEST) may name a consultation point in `reference`; the answer carries `handoff`.",
-        "Sending a patient to a consultation point answers `moved` on every answer, and can answer 409 `in_consultation` or 409 `already_consulted`.",
+        "Signing a triage assessment (ASSESSMENT_ATTEST) may name a consultation point in `reference`; the answer carries `handoff`. The request to send is recorded together with the signature: both, or neither.",
+        "Sending a patient to a consultation point answers `moved` and `pointId` (the point the patient is expected at) on every answer, and can answer 409 `in_consultation` or 409 `already_consulted`.",
         "The doctor's queue can be asked for `scope=mine-in-consultation`; every ticket carries `startedBy`.",
-        "An action on a ticket may carry `commandId`; its answer always carries `encounterId` and `replay`, and can answer 409 `command_id_reused`. START opens the visit the consultation is written in."
+        "An action on a ticket may carry `commandId`; its answer always carries `encounterId` and `replay`, and can answer 409 `command_id_reused`. START opens the visit the consultation is written in.",
+        "GET /triage/patients/{patientId}/cases/{caseId}/handoff reads again where a triage case's patient stands for the doctor's queue, and GET /triage/patients/{patientId}/cases/{caseId}/assessment reads what was recorded on the case. Both need `triage:read` and change nothing."
       ],
       "Behaviour changes": [
         "START and COMPLETE on a ticket now need the permission `triage:receive` and assignment to the ticket's consultation point. Before, `triage:queue` alone was enough. A caller without them is answered 403 `permission_denied`. CALL, NO_ANSWER and REMOVE keep their rule.",
-        "A patient now has one live ticket in a facility, not one per consultation point. Sending a waiting or called patient to another point closes the ticket there and opens a new one at the requested point; a patient in consultation is not moved (409 `in_consultation`); a triage case whose ticket was completed is not queued a second time (409 `already_consulted`). When the change was installed, a patient who was live at several points kept one ticket and the others were closed. A request to send a patient to one point also closes the patient's requests still held for other points."
+        "A patient now has one live ticket in a facility, not one per consultation point. When staff send a waiting or called patient to another point, the ticket there is closed and a new one is opened at the requested point; the patient's own check-in scan moves nobody and is answered with the ticket the patient has; a patient in consultation is not moved (409 `in_consultation`); a triage case whose ticket was completed is not queued a second time (409 `already_consulted`). When the change was installed, a patient who was live at several points kept one ticket and the others were closed. A patient has one held request at a time: a new one replaces the earlier ones, and a held request that has not become eligible within the hospital's hold period (24 hours unless the hospital set another) is closed."
       ],
       "Corrected against the planned description of 1.0.0": [
         "`moved` and `replay` are always present (1.0.0: optional).",
@@ -251,7 +252,7 @@
           "Triage"
         ],
         "summary": "Carry out one triage step on a case",
-        "description": "One request is one step, chosen by `action`. This contract describes only the eight actions this workflow uses: FIRST_LOOK, QUEUE_ENQUEUE, PAYMENT_CHECK, QUEUE_CALL, ASSESSMENT_BEGIN, ASSESSMENT_NARRATIVE, OBSERVATION_RECORD and ASSESSMENT_ATTEST. The service accepts other actions on this path (priority, reassessment, escalation, handover and more); they are described in medicuria-m03-triage-restricted-v1.yaml and are not part of this contract.\n\nEvery request names the case revision it was prepared against (`expectedRevision`). If the case has changed since, the request is refused with 412 and nothing is recorded. An accepted step raises the revision by one.\n\nThe body is limited to 16384 bytes, a text value to 4000 characters, and the request must send its Content-Length. Unknown members, a member an action does not take, or malformed JSON are refused with 422.\n\nCalling a routine patient (QUEUE_CALL) follows the hospital's payment rule: an emergency is always called; anyone else needs a recorded first look and a cleared payment, otherwise the call is refused with 409 and a code saying which is missing.\n\nSign and send. Signing the assessment (ASSESSMENT_ATTEST) may name a consultation point in `reference`. The caller then also needs the permission to send a patient (`triage:queue` or `triage:handover`); without it the answer is 404. A point that is unknown or closed is refused with 422, and a request to send that cannot be stored is answered 503; in both cases nothing is signed. Without `reference` the request signs only, and the patient goes to the point or points they were already held for, if any.\n\nThe request to send is stored before the signature is recorded, so a failure after the signature cannot lose it: the service keeps re-checking it until the patient is queued or the request is no longer needed. The usual rule decides when the patient appears in the doctor's queue (an emergency or the highest acuity at once; anyone else once the assessment is signed and payment is cleared).\n\nThe answer to a signature carries `handoff`: QUEUED (the patient has a live ticket, at `pointId`), HELD (the patient will be queued at `pointId` when `waitingReason` clears) or NONE (the patient is in no queue and nothing is held). `handoff` is left out when the queue could not be read after the signature was recorded; the signature stands, and the screen reads the queue instead.\n\nAs the service is written today, the request to send is stored before the signing request itself is checked. A signing request that names a point and is refused afterwards (for example 412 or 409) therefore still leaves its request to send: a patient who may be queued at once has already been queued or moved, and any other patient is held for that point and will be queued there once the assessment is signed. The same happens when an identical signing request is repeated: the patient is sent to the point again before the first answer is returned, which moves back a patient who was sent to another point in between, and queues again a patient whose ticket was removed in between. A screen should repeat a signing request only to recover a lost reply.",
+        "description": "One request is one step, chosen by `action`. This contract describes only the eight actions this workflow uses: FIRST_LOOK, QUEUE_ENQUEUE, PAYMENT_CHECK, QUEUE_CALL, ASSESSMENT_BEGIN, ASSESSMENT_NARRATIVE, OBSERVATION_RECORD and ASSESSMENT_ATTEST. The service accepts other actions on this path (priority, reassessment, escalation, handover and more); they are described in medicuria-m03-triage-restricted-v1.yaml and are not part of this contract.\n\nEvery request names the case revision it was prepared against (`expectedRevision`). If the case has changed since, the request is refused with 412 and nothing is recorded. An accepted step raises the revision by one.\n\nThe body is limited to 16384 bytes, a text value to 4000 characters, and the request must send its Content-Length. Unknown members, a member an action does not take, or malformed JSON are refused with 422.\n\nCalling a routine patient (QUEUE_CALL) follows the hospital's payment rule: an emergency is always called; anyone else needs a recorded first look and a cleared payment, otherwise the call is refused with 409 and a code saying which is missing.\n\nSign and send. Signing the assessment (ASSESSMENT_ATTEST) may name a consultation point in `reference`. The caller then also needs the permission to send a patient (`triage:queue` or `triage:handover`); without it the answer is 404. A point that is unknown or closed is refused with 422, and a request to send that cannot be recorded is answered 503; in both cases nothing is signed. Without `reference` the request signs only, and the patient goes to the point they were already held for, if any.\n\nThe request to send is recorded together with the signature, as one change: both are recorded, or neither. A signing request that is refused (for example 404, 409, 412 or 422) therefore leaves no request to send, and a repeated signing request records nothing a second time and moves nobody. The request to send replaces any request still held for the patient. A patient who is with a doctor, or whose triage case was already seen by a doctor, is not sent: the signature is recorded and no request to send is recorded with it.\n\nOnce the signature is recorded the service queues the patient at once when the usual rule allows it (an emergency or the highest acuity at once; anyone else once the assessment is signed and payment is cleared). Otherwise, and also if the service stops between the two steps, it keeps re-checking the request until the patient is queued, the request is no longer needed, or the hospital's hold period has passed (see sending a patient to a consultation point). A failure after the signature cannot lose the request.\n\nThe answer to a signature carries `handoff`: QUEUED (the patient has a live ticket, at `pointId`), HELD (the patient will be queued at `pointId` when `waitingReason` clears) or NONE (the patient is in no queue and nothing is held). `handoff` is read after the signature is recorded and reading it changes nothing; on a repeated request it reports where the patient is at that moment. It is left out when the queue could not be read after the signature was recorded; the signature stands, and the screen reads it with GET /triage/patients/{patientId}/cases/{caseId}/handoff instead.",
         "security": [
           {
             "bearerAuth": []
@@ -380,12 +381,12 @@
               "WAITING or CALLED at another point"
             ],
             "to": "WAITING at the destination point (handoff QUEUED), or a held request (handoff HELD)",
-            "condition": "The destination is the point given in reference; without one, the point or points the patient is already held for; otherwise none. With reference, the request is stored before the signature and re-checked until the patient is queued or the request is no longer needed; a patient with a live ticket at another point is moved as described for sending a patient. A patient who is with a doctor at another point, or whose triage case was already seen, is not sent."
+            "condition": "The destination is the point given in reference; without one, the point the patient is already held for; otherwise none. With reference, the request to send is recorded with the signature (both or neither), replaces any request held for the patient, and is re-checked until the patient is queued, the request is no longer needed or the hospital's hold period has passed; a patient with a live ticket at another point is moved as described for sending a patient. A patient who is with a doctor, or whose triage case was already seen, is not sent."
           }
         ],
         "x-retry": {
           "strategy": "replay-by-command-id",
-          "afterLostReply": "Send the identical request again (same command identifier, same expectedRevision, same content): the first receipt comes back with replay true, and for a signature handoff reports where the patient is at that moment; do not re-read the case and change expectedRevision, because the same command identifier with different content is answered 404."
+          "afterLostReply": "Send the identical request again (same command identifier, same expectedRevision, same content): the first receipt comes back with replay true and nothing is recorded or moved a second time, and for a signature handoff reports where the patient is at that moment; do not re-read the case and change expectedRevision, because the same command identifier with different content is answered 404."
         },
         "requestBody": {
           "required": true,
@@ -599,6 +600,233 @@
           },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/patients/{patientId}/cases/{caseId}/handoff": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "invalid_request",
+        "description": "Any method other than GET."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PatientId"
+        },
+        {
+          "$ref": "#/components/parameters/CaseId"
+        }
+      ],
+      "get": {
+        "operationId": "readTriageHandoff",
+        "tags": [
+          "Triage"
+        ],
+        "summary": "Read where a triage case's patient stands for the doctor's queue",
+        "description": "The `handoff` that the answer to a signature carries, read again at this moment, so that the nurse's screen can show it after a reload: QUEUED (the patient has a live ticket, at `pointId`), HELD (the patient will be queued at `pointId` when `waitingReason` clears) or NONE. When the patient is queued, `ticketState` says how far the ticket is: WAITING, CALLED or IN_CONSULTATION.\n\nThe read changes nothing: no ticket, held request or revision is touched, nothing is queued or released by it, and it may be repeated at will. The reason of a held request is worked out at the moment of the read (the stored reason is given when it cannot be worked out), so it follows the case: a request held before the assessment was signed reads AWAITING_PAYMENT once it is signed.\n\nAccess is that of reading the case itself. A live ticket is reported whichever triage case it was opened for, because a patient has one live ticket; a held request is reported only when it was made for this case or names no case.\n\nThe request has no body and no query string; a query string is answered 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "triage:read"
+          ],
+          "patientAccess": "The caller needs current access to this patient for triage:read; otherwise the answer is 404. A case of another patient or of another facility is answered 404 as well."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again; the read changes nothing."
+        },
+        "responses": {
+          "200": {
+            "description": "Where the patient stands at this moment.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageHandoffState"
+                },
+                "examples": {
+                  "heldForPayment": {
+                    "summary": "Signed; the patient waits for payment",
+                    "value": {
+                      "handoff": {
+                        "outcome": "HELD",
+                        "pointId": "00000000-0000-4000-8000-0000000000b1",
+                        "waitingReason": "AWAITING_PAYMENT"
+                      },
+                      "ticketState": null
+                    }
+                  },
+                  "queued": {
+                    "summary": "The patient is waiting in the doctor's queue",
+                    "value": {
+                      "handoff": {
+                        "outcome": "QUEUED",
+                        "pointId": "00000000-0000-4000-8000-0000000000b1"
+                      },
+                      "ticketState": "WAITING"
+                    }
+                  },
+                  "inConsultation": {
+                    "summary": "The doctor has started the consultation",
+                    "value": {
+                      "handoff": {
+                        "outcome": "QUEUED",
+                        "pointId": "00000000-0000-4000-8000-0000000000b1"
+                      },
+                      "ticketState": "IN_CONSULTATION"
+                    }
+                  },
+                  "none": {
+                    "summary": "The patient is in no queue and nothing is held",
+                    "value": {
+                      "handoff": {
+                        "outcome": "NONE",
+                        "pointId": null
+                      },
+                      "ticketState": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/patients/{patientId}/cases/{caseId}/assessment": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "invalid_request",
+        "description": "Any method other than GET."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PatientId"
+        },
+        {
+          "$ref": "#/components/parameters/CaseId"
+        }
+      ],
+      "get": {
+        "operationId": "readTriageAssessment",
+        "tags": [
+          "Triage"
+        ],
+        "summary": "Read what was recorded on a triage case",
+        "description": "What the nurse saved on the case, so that the assessment screen shows it after a reload: the reason for the visit, the assessment text, the texts added after signing, the measurements recorded as not taken, and every measurement with its identifier, the staff member who recorded it and its correction links. `stage`, `revision` and `signed` say where the case stands; `revision` is the value to send as `expectedRevision` with the next step.\n\nUnlike the doctor's read by ticket, every version of a measurement is listed: a corrected measurement stays in the list with `replacedBy` naming its correction, and the correction names it in `replaces`. The current values are those whose `replacedBy` is null.\n\n`recordedBy` is the staff identifier stored with the measurement. This contract has no operation that turns a staff identifier into a name: a screen shows a name only for an identifier it already knows, for example the signed-in user's own. The time a value was saved is not part of this answer; it exists only in the case's change history, which is outside this contract. `takenAt` is when the measurement was taken.\n\nThe read changes nothing and may be repeated at will. Access is that of reading the case itself. The request has no body and no query string; a query string is answered 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "triage:read"
+          ],
+          "patientAccess": "The caller needs current access to this patient for triage:read; otherwise the answer is 404. A case of another patient or of another facility is answered 404 as well."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again; the read changes nothing."
+        },
+        "responses": {
+          "200": {
+            "description": "What is saved on the case at this moment.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageAssessmentRecord"
+                },
+                "examples": {
+                  "withCorrection": {
+                    "summary": "An assessment in progress, with one corrected measurement",
+                    "value": {
+                      "caseId": "00000000-0000-4000-8000-0000000000c1",
+                      "patientId": "00000000-0000-4000-8000-0000000000a1",
+                      "stage": "ASSESSING",
+                      "revision": 9,
+                      "signed": false,
+                      "arrivalReason": "Headache",
+                      "narrative": "Headache for two days, no fever reported.",
+                      "addenda": [],
+                      "declinedMeasurements": [
+                        {
+                          "code": "WEIGHT",
+                          "reason": "Patient unable to stand"
+                        }
+                      ],
+                      "priorityCode": null,
+                      "observations": [
+                        {
+                          "id": "00000000-0000-4000-8000-0000000000f1",
+                          "code": "HEART_RATE",
+                          "value": "188",
+                          "unit": "/min",
+                          "takenAt": "2026-12-12T08:41:00Z",
+                          "recordedBy": "00000000-0000-4000-8000-0000000000d1",
+                          "replaces": null,
+                          "replacedBy": "00000000-0000-4000-8000-0000000000f2"
+                        },
+                        {
+                          "id": "00000000-0000-4000-8000-0000000000f2",
+                          "code": "HEART_RATE",
+                          "value": "88",
+                          "unit": "/min",
+                          "takenAt": "2026-12-12T08:41:00Z",
+                          "recordedBy": "00000000-0000-4000-8000-0000000000d1",
+                          "replaces": "00000000-0000-4000-8000-0000000000f1",
+                          "replacedBy": null
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -837,7 +1065,7 @@
           "Consultation queue"
         ],
         "summary": "Send a patient to a consultation point's queue",
-        "description": "Asks for the patient to be placed in the queue of one consultation point, named either by `pointId` or by the point's check-in token (`pointToken`); send exactly one of the two.\n\nWhether the patient enters the queue now is decided by the service, never by the caller: an emergency or a patient of the highest acuity is queued at once; anyone else is queued once the triage assessment is signed and payment is cleared. `priorityCode` and `emergency` are accepted for older screens and ignored.\n\nThe three success answers: 201, a new ticket was created; 200, the patient already had a live ticket: at this point (nothing is duplicated; the ticket is refreshed with what is newly known and its revision rises by one) or at another point (the patient is moved, see below); 202, the patient is not eligible yet, the request is held and re-checked by the service until it can be queued, and `state` says what is awaited.\n\nThe body is limited to 4096 bytes and a text value to 400 characters. Unknown members or malformed JSON are refused with 400. A query string is refused with 400.\n\nOne live ticket. A patient has at most one live ticket (waiting, called or in consultation) in the facility. If the patient is waiting or called at another point and may be queued now, that ticket is closed (REMOVED, with the reason \"moved to another consultation point\") and a new ticket is opened at the requested point: the answer is 200 with `created` false, `moved` true and the identifier of the new ticket. The new ticket waits (a call is not carried over) and keeps the time the patient first queued. A patient who is in consultation at another point is not moved and not held: the answer is 409 in_consultation. A triage case whose ticket was completed is not queued a second time: when the patient has no live ticket and would be queued now, the answer is 409 already_consulted (a request that is held instead is answered 202 and dropped when it is re-checked).\n\nA request for one point replaces the patient's requests still held for other points: they are closed as no longer needed.\n\nA held request is re-checked by the service. It is queued when its reason clears. It is dropped instead when the point has been closed, the triage case is closed or names another destination, or the triage case already has a ticket that was not removed, at any point.",
+        "description": "Asks for the patient to be placed in the queue of one consultation point, named either by `pointId` or by the point's check-in token (`pointToken`); send exactly one of the two.\n\nWhether the patient enters the queue now is decided by the service, never by the caller: an emergency or a patient of the highest acuity is queued at once; anyone else is queued once the triage assessment is signed and payment is cleared. `priorityCode` and `emergency` are accepted for older screens and ignored.\n\nThe three success answers: 201, a new ticket was created; 200, the patient already had a live ticket: at this point (nothing is duplicated; a waiting or called ticket is refreshed with what is newly known and its revision rises by one, a ticket in consultation is returned unchanged) or at another point (staff move the patient, the patient's own check-in does not; see below); 202, the patient is not eligible yet, the request is held and re-checked by the service until it can be queued, and `state` says what is awaited. Every answer carries `pointId`, the consultation point the patient is expected at.\n\nThe body is limited to 4096 bytes and a text value to 400 characters. Unknown members or malformed JSON are refused with 400. A query string is refused with 400.\n\nOne live ticket. A patient has at most one live ticket (waiting, called or in consultation) in the facility. If the patient is waiting or called at another point and may be queued now, a request by staff (source TRIAGE or REGISTRATION) moves the patient: that ticket is closed (REMOVED, with the reason \"moved to another consultation point\") and a new ticket is opened at the requested point: the answer is 200 with `created` false, `moved` true and the identifier of the new ticket. The new ticket waits (a call is not carried over). It keeps the time the patient first queued when both tickets belong to the same triage case; otherwise its wait starts now. A patient who is in consultation at another point is not moved and not held: the answer is 409 in_consultation. A triage case whose ticket was completed is not queued, moved or refreshed again: when the patient would be queued now, the answer is 409 already_consulted (a request that is held instead is answered 202 and closed when it is re-checked).\n\nThe patient's own check-in (source SCAN) never undoes where staff sent the patient. When the patient has a live ticket at another point, nothing is moved: the answer is 200 with that ticket (`created` false, `moved` false) and `pointId` is the point of that ticket, not the point scanned. When the patient has no ticket and staff hold a request for another point, nothing is replaced: the answer is 202 with the reason that request is waiting for, and `pointId` is its point. A patient who is in consultation at another point is answered 409 in_consultation, as for every source.\n\nOne held request. A patient has at most one held request. A request that is held replaces the patient's earlier held requests: those for other points, and one for the same point that names another triage case or was held for another reason. A ticket that is created, moved or refreshed closes the patient's held requests as well. This happens in the same change as the new request or ticket, so never when the request is refused. Repeating an identical request (same point, same triage case, same reason) changes nothing.\n\nA held request is re-checked by the service. It is queued when its reason clears. It is closed instead when the point has been closed, the triage case it names does not exist or is closed, the patient is with a doctor, the triage case was already seen by a doctor, or the request has waited longer than the hospital's hold period (24 hours unless the hospital set another; from 1 to 720 hours). After that the patient is sent again by staff if still expected. Every request held and every closing is written to the audit record, with the reason.",
         "security": [
           {
             "bearerAuth": []
@@ -885,7 +1113,7 @@
               "IN_CONSULTATION"
             ],
             "to": "unchanged",
-            "condition": "The patient already has a live ticket at this point (answer 200). The ticket's revision rises by one."
+            "condition": "The patient already has a live ticket at this point (answer 200). A waiting or called ticket is refreshed and its revision rises by one; a ticket in consultation is not changed."
           },
           {
             "resource": "held request",
@@ -895,7 +1123,7 @@
               "CALLED at another point"
             ],
             "to": "held: AWAITING_TRIAGE, AWAITING_VITALS or AWAITING_PAYMENT",
-            "condition": "The patient is not eligible yet (answer 202). A ticket at another point stays as it is. When the reason clears the patient is queued at the requested point, or moved there; the request is dropped instead when the same triage case already has a ticket that was not removed."
+            "condition": "The patient is not eligible yet (answer 202). A ticket at another point stays as it is. The request replaces the patient's earlier held requests. When the reason clears the patient is queued at the requested point, or moved there by a request from staff; the request is closed instead when it can no longer be queued (see the description) or when the hospital's hold period has passed."
           },
           {
             "resource": "consultation ticket",
@@ -904,15 +1132,24 @@
               "CALLED at another point"
             ],
             "to": "the ticket at the other point becomes REMOVED; a new ticket is WAITING at the requested point",
-            "condition": "The patient is eligible now (answer 200 with created false and moved true). The new ticket has a new identifier and keeps the time the patient first queued."
+            "condition": "The patient is eligible now and the request comes from staff, source TRIAGE or REGISTRATION (answer 200 with created false and moved true). The new ticket has a new identifier. It keeps the time the patient first queued when both tickets belong to the same triage case, and starts waiting now otherwise."
+          },
+          {
+            "resource": "consultation ticket",
+            "from": [
+              "WAITING at another point",
+              "CALLED at another point"
+            ],
+            "to": "unchanged",
+            "condition": "The request is the patient's own check-in, source SCAN (answer 200 with created false and moved false). The ticket stays where staff sent the patient and pointId names that point."
           },
           {
             "resource": "held request",
             "from": [
-              "held for another point"
+              "held for the patient, at any point"
             ],
-            "to": "closed as no longer needed",
-            "condition": "Done when the request is about to be queued or held, so also when it is then refused with already_consulted or a database conflict. Not done when the request is refused with in_consultation, point_inactive or 404."
+            "to": "closed: queued, or no longer needed",
+            "condition": "Done in the same change that stores the new held request or places the ticket, and written to the audit record. Never done when the request is refused."
           }
         ],
         "x-retry": {
@@ -942,7 +1179,7 @@
         },
         "responses": {
           "200": {
-            "description": "The patient already had a live ticket. `moved` false: it was at this point and is returned (nothing is duplicated). `moved` true: it was at another point; it was closed and `entryId` is the new ticket at the requested point.",
+            "description": "The patient already had a live ticket. `moved` false: it was at this point and is returned (nothing is duplicated), or the request was the patient's own check-in and the ticket stays at the point named by `pointId`. `moved` true: it was at another point; it was closed and `entryId` is the new ticket at the requested point.",
             "headers": {
               "X-Request-ID": {
                 "$ref": "#/components/headers/X-Request-ID"
@@ -959,7 +1196,8 @@
                       "entryId": "00000000-0000-4000-8000-0000000000e1",
                       "created": false,
                       "state": "WAITING",
-                      "moved": false
+                      "moved": false,
+                      "pointId": "00000000-0000-4000-8000-0000000000b1"
                     }
                   },
                   "moved": {
@@ -968,7 +1206,18 @@
                       "entryId": "00000000-0000-4000-8000-0000000000e2",
                       "created": false,
                       "state": "WAITING",
-                      "moved": true
+                      "moved": true,
+                      "pointId": "00000000-0000-4000-8000-0000000000b1"
+                    }
+                  },
+                  "checkInKeepsStaffChoice": {
+                    "summary": "The patient scanned at one point but staff sent them to another: nothing moves, and pointId is the point of the ticket",
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "created": false,
+                      "state": "WAITING",
+                      "moved": false,
+                      "pointId": "00000000-0000-4000-8000-0000000000b2"
                     }
                   }
                 }
@@ -993,7 +1242,8 @@
                       "entryId": "00000000-0000-4000-8000-0000000000e1",
                       "created": true,
                       "state": "WAITING",
-                      "moved": false
+                      "moved": false,
+                      "pointId": "00000000-0000-4000-8000-0000000000b1"
                     }
                   }
                 }
@@ -1001,7 +1251,7 @@
             }
           },
           "202": {
-            "description": "The patient is not eligible yet. The request is held; `state` gives the reason and there is no ticket.",
+            "description": "The patient is not eligible yet. The request is held; `state` gives the reason, `pointId` the point it is held for, and there is no ticket.",
             "headers": {
               "X-Request-ID": {
                 "$ref": "#/components/headers/X-Request-ID"
@@ -1018,7 +1268,8 @@
                       "entryId": null,
                       "created": false,
                       "state": "AWAITING_PAYMENT",
-                      "moved": false
+                      "moved": false,
+                      "pointId": "00000000-0000-4000-8000-0000000000b1"
                     }
                   }
                 }
@@ -1092,7 +1343,7 @@
           "Consultation queue"
         ],
         "summary": "List the live tickets of the doctor's consultation points",
-        "description": "Without a parameter: the live tickets (waiting, called, in consultation) of every point the caller is assigned to. With `pointId`: the live tickets of that one point.\n\nOrder: emergencies first, then the hospital's acuity rank (1 is the most urgent; unranked last), then the longest wait. At most 100 tickets are returned and `truncated` says when there were more. A ticket whose patient is outside the caller's care is never shown; `hidden` counts them.\n\nAge, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.\n\nWith `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 20 tickets, the earliest started first; `truncated` is always false for it, and `hidden` counts those whose patient the caller may no longer see.\n\nThe query string is absent, or exactly `pointId=<id>`, or exactly `scope=mine-in-consultation`; anything else, including the two together, is refused with 400.",
+        "description": "Without a parameter: the live tickets (waiting, called, in consultation) of every point the caller is assigned to. With `pointId`: the live tickets of that one point.\n\nOrder: emergencies first, then the hospital's acuity rank (1 is the most urgent; unranked last), then the longest wait. At most 100 tickets are returned and `truncated` says when there were more. A ticket whose patient is outside the caller's care is never shown; `hidden` counts them.\n\nAge, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.\n\nWith `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 20 tickets, the earliest started first; `truncated` says when the caller started more than 20, and `hidden` counts those whose patient the caller may no longer see.\n\nThe query string is absent, or exactly `pointId=<id>`, or exactly `scope=mine-in-consultation`; anything else, including the two together, is refused with 400.",
         "security": [
           {
             "bearerAuth": []
@@ -1269,7 +1520,7 @@
           "Consultation queue"
         ],
         "summary": "Call, record no answer, start, complete or remove a ticket",
-        "description": "One action on one ticket. `expectedRevision` is the ticket revision the screen last read; if the ticket has changed since, the request is refused with 409 stale_revision. An action that the ticket's state does not allow is refused with 409 state_conflict. REMOVE needs a `reason`. Calling a ticket that is already called is accepted and counts as calling again.\n\nThe body is limited to 4096 bytes. Unknown members or malformed JSON are refused with 400. A query string is refused with 400.\n\nWho may do what. START and COMPLETE are the receiving clinician's acts: they need `triage:receive` and assignment to the ticket's point, whatever else the caller holds. CALL, NO_ANSWER and REMOVE are open to whoever runs the queue (`triage:queue`), and to a receiving clinician assigned to the point. A caller who lacks these is answered 403.\n\nSTART opens the visit. Before the ticket changes, the service opens the visit (encounter) the consultation is written in, acting as the caller and with the caller's own permissions. It takes, in this order: the visit already on the ticket, if it is still open; the patient's visit that is planned or in progress and was used within the hospital's reuse period (24 hours unless the hospital set another), one in progress and the most recently used first; a new visit. The visit is checked in and made active, then linked to the ticket, and the caller is recorded as the one who started. When the caller is not allowed to read, open or start a visit, the consultation still starts and the ticket keeps the visit it had, usually none.\n\nEvery answer carries `encounterId` (the visit linked to the ticket, or null) and `replay`.\n\nSafe repeat. The request may carry a `commandId`. The same identifier with the identical request (same ticket, action, expectedRevision and reason, by the same person) returns the first answer with `replay` true and changes nothing. The same identifier with anything different is refused with 409 command_id_reused. Without a `commandId`, repeating an action that was already done is refused with 409 stale_revision, because the ticket's revision has moved on. A refused request stores nothing, so its `commandId` may be sent again with a corrected request. The caller's permission and assignment are checked before a repeat is answered.",
+        "description": "One action on one ticket. `expectedRevision` is the ticket revision the screen last read; if the ticket has changed since, the request is refused with 409 stale_revision. An action that the ticket's state does not allow is refused with 409 state_conflict. REMOVE needs a `reason`. Calling a ticket that is already called is accepted and counts as calling again.\n\nThe body is limited to 4096 bytes. Unknown members or malformed JSON are refused with 400. A query string is refused with 400.\n\nWho may do what. START and COMPLETE are the receiving clinician's acts: they need `triage:receive` and assignment to the ticket's point, whatever else the caller holds. CALL, NO_ANSWER and REMOVE are open to whoever runs the queue (`triage:queue`), and to a receiving clinician assigned to the point. A caller who lacks these is answered 403.\n\nSTART opens the visit. Before the ticket changes, the service opens the visit (encounter) the consultation is written in, acting as the caller and with the caller's own permissions. It takes, in this order: the visit already on the ticket, if it is still open; the patient's visit that is planned or in progress and was used within the hospital's reuse period (24 hours unless the hospital set another), one in progress and the most recently used first; a new visit. The visit is checked in and made active, then linked to the ticket, and the caller is recorded as the one who started. When the caller is not allowed to read, open or start a visit, the consultation still starts and the ticket keeps the visit it had, usually none.\n\nEvery answer carries `encounterId` (the visit linked to the ticket, or null) and `replay`.\n\nSafe repeat. The request may carry a `commandId`. The same identifier with the identical request (same ticket, action, expectedRevision and reason, by the same person) returns the first answer with `replay` true and changes nothing. The same identifier with anything different is refused with 409 command_id_reused. Without a `commandId`, repeating an action that was already done is refused with 409 stale_revision, because the ticket's revision has moved on. A refused request stores nothing, so its `commandId` may be sent again with a corrected request. A repeat is answered before the caller's permission and assignment are looked at again: only the person who sent the first request can receive its answer, so a repeat still succeeds after the ticket has moved on or the caller's assignment has changed, and it shows nothing that person was not already told.",
         "security": [
           {
             "bearerAuth": []
@@ -2962,7 +3213,7 @@
       },
       "Handoff": {
         "type": "object",
-        "description": "Where the patient is once the triage assessment is signed. QUEUED: the patient has a live consultation ticket; `pointId` is the point of that ticket, which is not always the point asked for (for example the patient is already with a doctor at another point). HELD: the patient will be queued at `pointId` when `waitingReason` clears. NONE: the patient is in no queue and nothing is held for them, because no consultation point was named or because the request was not needed (for example this triage case was already seen by a doctor).",
+        "description": "Where the patient of one triage case stands for the doctor's queue: on the answer to a signature, and when it is read again later. QUEUED: the patient has a live consultation ticket; `pointId` is the point of that ticket, which is not always the point asked for (for example the patient is already with a doctor at another point). HELD: the patient will be queued at `pointId` when `waitingReason` clears. NONE: the patient is in no queue and nothing is held for them, because no consultation point was named or because the request was not needed (for example this triage case was already seen by a doctor).",
         "additionalProperties": false,
         "required": [
           "outcome",
@@ -3040,6 +3291,62 @@
           }
         ]
       },
+      "TriageHandoffState": {
+        "type": "object",
+        "description": "Where the patient of one triage case stands for the doctor's queue, read at this moment.",
+        "additionalProperties": false,
+        "required": [
+          "handoff",
+          "ticketState"
+        ],
+        "properties": {
+          "handoff": {
+            "$ref": "#/components/schemas/Handoff"
+          },
+          "ticketState": {
+            "description": "The state of the patient's live ticket when handoff.outcome is QUEUED; null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "WAITING",
+              "CALLED",
+              "IN_CONSULTATION",
+              null
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "handoff": {
+                  "properties": {
+                    "outcome": {
+                      "const": "QUEUED"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "ticketState": {
+                  "type": "string"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "ticketState": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      },
       "CommandReceipt": {
         "type": "object",
         "description": "The answer to an accepted triage request. `revision` is the case revision after the step; `replay` is true when this answer repeats an earlier one for the same command identifier.",
@@ -3062,7 +3369,7 @@
             "type": "boolean"
           },
           "handoff": {
-            "description": "Only on the answer to ASSESSMENT_ATTEST. Left out when the queue could not be read after the signature was recorded. A repeat of the request reports where the patient is at that moment, not the first answer.",
+            "description": "Only on the answer to ASSESSMENT_ATTEST. It is read after the signature is recorded, and reading it changes nothing. Left out when the queue could not be read after the signature was recorded. A repeat of the request reports where the patient is at that moment, not the first answer.",
             "$ref": "#/components/schemas/Handoff"
           }
         }
@@ -3448,7 +3755,7 @@
       },
       "TriageAssessmentAttest": {
         "type": "object",
-        "description": "Sign the assessment. `reference` may name the consultation point to send the patient to; without it the patient goes to the point or points they are already held for, if any.",
+        "description": "Sign the assessment. `reference` may name the consultation point to send the patient to; without it the patient goes to the point they are already held for, if any.",
         "additionalProperties": false,
         "required": [
           "commandId",
@@ -3752,7 +4059,7 @@
           },
           "source": {
             "type": "string",
-            "description": "Who is sending the patient: the triage nurse (TRIAGE), the registration desk (REGISTRATION) or a check-in scan (SCAN).",
+            "description": "Who is sending the patient: the triage nurse (TRIAGE), the registration desk (REGISTRATION) or the patient's own check-in scan (SCAN). A check-in never moves a patient away from the point staff chose.",
             "enum": [
               "SCAN",
               "TRIAGE",
@@ -3855,7 +4162,8 @@
           "entryId",
           "created",
           "state",
-          "moved"
+          "moved",
+          "pointId"
         ],
         "properties": {
           "entryId": {
@@ -3869,6 +4177,10 @@
           },
           "moved": {
             "const": false
+          },
+          "pointId": {
+            "description": "The consultation point of the new ticket: the point asked for.",
+            "$ref": "#/components/schemas/Uuid"
           }
         }
       },
@@ -3879,7 +4191,8 @@
           "entryId",
           "created",
           "state",
-          "moved"
+          "moved",
+          "pointId"
         ],
         "properties": {
           "entryId": {
@@ -3900,7 +4213,11 @@
           },
           "moved": {
             "type": "boolean",
-            "description": "True when the patient's ticket was at another point: it was closed and a new ticket was opened at the requested point."
+            "description": "True when the patient's ticket was at another point and staff sent the patient here: it was closed and a new ticket was opened at the requested point. Never true for the patient's own check-in."
+          },
+          "pointId": {
+            "description": "The consultation point of the ticket, where the patient is expected. It is the point asked for, except after the patient's own check-in (source SCAN) at another point than the one staff sent them to.",
+            "$ref": "#/components/schemas/Uuid"
           }
         },
         "if": {
@@ -3928,7 +4245,8 @@
           "entryId",
           "created",
           "state",
-          "moved"
+          "moved",
+          "pointId"
         ],
         "properties": {
           "entryId": {
@@ -3942,6 +4260,10 @@
           },
           "moved": {
             "const": false
+          },
+          "pointId": {
+            "description": "The consultation point the request is held for. It is the point asked for, except after the patient's own check-in (source SCAN) while staff hold a request for another point.",
+            "$ref": "#/components/schemas/Uuid"
           }
         }
       },
@@ -4165,7 +4487,7 @@
           },
           "truncated": {
             "type": "boolean",
-            "description": "True when more than 100 tickets matched. Always false with scope=mine-in-consultation, which stops at 20."
+            "description": "True when more tickets matched than are returned: more than 100, or more than 20 with scope=mine-in-consultation."
           }
         }
       },
@@ -4330,7 +4652,7 @@
             ]
           },
           "observations": {
-            "description": "The measurements, oldest first. A corrected measurement is not listed; its correction is.",
+            "description": "The measurements, oldest first. A corrected measurement is not listed; its correction is. (The nurse's read of the case lists both.)",
             "type": "array",
             "items": {
               "type": "object",
@@ -4354,6 +4676,155 @@
                 "takenAt": {
                   "type": "string",
                   "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "TriageAssessmentRecord": {
+        "type": "object",
+        "description": "What is saved on one triage case, for the nurse who records it.",
+        "additionalProperties": false,
+        "required": [
+          "caseId",
+          "patientId",
+          "stage",
+          "revision",
+          "signed",
+          "arrivalReason",
+          "narrative",
+          "addenda",
+          "declinedMeasurements",
+          "priorityCode",
+          "observations"
+        ],
+        "properties": {
+          "caseId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/TriageStage"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "The case revision. Send it as expectedRevision with the next step."
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "True once the nurse has signed the assessment."
+          },
+          "arrivalReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "narrative": {
+            "description": "The nurse's assessment text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addenda": {
+            "description": "Texts added after signing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "declinedMeasurements": {
+            "description": "Measurements recorded as not taken, each with the reason given. Recording one is an action outside this contract; what was recorded is returned here.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "reason"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "What was not measured, for example WEIGHT."
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "priorityCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observations": {
+            "description": "Every measurement recorded on the case, oldest first, corrected ones included.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "code",
+                "value",
+                "unit",
+                "takenAt",
+                "recordedBy",
+                "replaces",
+                "replacedBy"
+              ],
+              "properties": {
+                "id": {
+                  "description": "The identifier the screen chose when it recorded the measurement. It does not change.",
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "takenAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "recordedBy": {
+                  "description": "The staff member who recorded it, as the staff identifier stored with the measurement. Not a name.",
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "replaces": {
+                  "description": "The earlier measurement this one corrects; null when it corrects none.",
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "replacedBy": {
+                  "description": "The later measurement that corrects this one; null when this is the current value.",
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }

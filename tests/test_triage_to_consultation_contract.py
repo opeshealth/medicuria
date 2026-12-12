@@ -54,6 +54,14 @@ HANDLERS = {
         "also": [("triage/TriageRoutineCallRefused.java", r'[A-Z_]+="([a-z_]+)"'), ("triage/TriageQueueService.java", r'POLICY_NOT_CONFIGURED="([a-z_]+)"')],
         "not_in_contract": {"payment_clearance_needed": "an internal signal between the case and the gateway; the gateway turns it into a clearance answer and never returns it"},
     },
+    # The case summary and its history are served by the same handler; they are described in the triage contract, not in this one.
+    "triage-read": {
+        "source": "triage/TriageReadHttpHandler.java",
+        "wired": 'route("triage-read",u->TriageReadHttpHandler.route(u)!=null,',
+        "paths": ["/triage/patients/{patientId}/cases/{caseId}/handoff", "/triage/patients/{patientId}/cases/{caseId}/assessment"],
+        "also": [],
+        "not_in_contract": {},
+    },
     "facility-queue": {
         "source": "triage/TriageFacilityQueueHttpHandler.java",
         "wired": 'route("triage-facility-queue",u->org.medicuria.triage.TriageFacilityQueueHttpHandler.handles(u.getRawPath()),',
@@ -101,6 +109,8 @@ PLANNED_CODES = {}
 OPERATION_IDS = {
     ("post", "/triage/patients/{patientId}/cases/{caseId}/intake"): "recordTriageArrival",
     ("post", "/triage/patients/{patientId}/cases/{caseId}/commands"): "sendTriageCommand",
+    ("get", "/triage/patients/{patientId}/cases/{caseId}/handoff"): "readTriageHandoff",
+    ("get", "/triage/patients/{patientId}/cases/{caseId}/assessment"): "readTriageAssessment",
     ("get", "/triage/facility-queue"): "listTriageQueue",
     ("get", "/triage/consultation-points"): "listConsultationPoints",
     ("post", "/triage/consultation-queue"): "sendToConsultationPoint",
@@ -316,9 +326,9 @@ class Shape(unittest.TestCase):
         for stated in ("START and COMPLETE", "triage:receive", "permission_denied", "one live ticket", "in_consultation", "already_consulted"):
             self.assertIn(stated, changes)
 
-    def test_the_operations_are_exactly_the_fourteen_of_the_workflow(self):
+    def test_the_operations_are_exactly_the_sixteen_of_the_workflow(self):
         self.assertEqual({(m, p): o.get("operationId") for p, m, o in ops()}, OPERATION_IDS)
-        self.assertEqual(len(set(OPERATION_IDS.values())), 14)
+        self.assertEqual(len(set(OPERATION_IDS.values())), 16)
         self.assertEqual({p for e in HANDLERS.values() for p in e["paths"]}, set(SPEC["paths"]))
 
     def test_every_reference_resolves_with_and_without_the_planned_elements(self):
@@ -456,7 +466,9 @@ class Shape(unittest.TestCase):
         # each new answer shape has its example, so a recorded-traffic reader sees one of every kind
         for path, method, status, names in (
                 ("/triage/patients/{patientId}/cases/{caseId}/commands", "post", "200", {"recorded", "signedAndQueued", "signedAndHeld", "signedNotSent"}),
-                ("/triage/consultation-queue", "post", "200", {"alreadyThere", "moved"}),
+                ("/triage/patients/{patientId}/cases/{caseId}/handoff", "get", "200", {"heldForPayment", "queued", "inConsultation", "none"}),
+                ("/triage/patients/{patientId}/cases/{caseId}/assessment", "get", "200", {"withCorrection"}),
+                ("/triage/consultation-queue", "post", "200", {"alreadyThere", "moved", "checkInKeepsStaffChoice"}),
                 ("/triage/consultation-queue", "get", "200", {"oneWaiting", "mineInConsultation"}),
                 ("/triage/consultation-queue/{entryId}", "post", "200", {"started", "startRepeated", "startedWithoutVisit"})):
             self.assertEqual(set(SPEC["paths"][path][method]["responses"][status]["content"]["application/json"]["examples"]), names, path)
@@ -492,6 +504,7 @@ class Routes(unittest.TestCase):
         gate = {
             "intake": ('if(!"POST".equals(x.getRequestMethod())){reply(x,405,"invalid_request",requestId);return;}', {"post"}, "invalid_request"),
             "commands": ('if(!"POST".equals(x.getRequestMethod()))return 405;', {"post"}, "invalid_request"),
+            "triage-read": ('if(!"GET".equals(x.getRequestMethod()))return 405;', {"get"}, "invalid_request"),
             "facility-queue": ('if(!"GET".equals(x.getRequestMethod())){fail(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
             "consultation": ('if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
             "consultation-patients": ('if(!"GET".equals(x.getRequestMethod())){refuse(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
@@ -635,8 +648,10 @@ class ProblemCodes(unittest.TestCase):
         self.assertEqual(codes("/triage/consultation-queue"), {"in_consultation", "already_consulted", "point_inactive", "conflict", "serialization_conflict"})
         self.assertIn('if(live.isPresent()&&live.get().state().equals("IN_CONSULTATION")&&!live.get().pointId().equals(e.pointId()))throw new ConsultationJdbc.Refused("in_consultation");', eligibility)
         self.assertIn('if(elsewhere.state().equals("IN_CONSULTATION"))throw new Refused("in_consultation");', store)
-        # already_consulted: only for a patient without a live ticket whose triage case has a completed ticket
-        self.assertIn("if(live.isEmpty()&&e.triageCaseId()!=null&&SafetySql.one(c,\"SELECT 1 FROM consultation_queue_entries WHERE patient_id=? AND triage_case_id=? AND state='COMPLETED' LIMIT 1\",r->1,e.patient(),e.triageCaseId()).isPresent())\n    throw new Refused(\"already_consulted\");", store)
+        # already_consulted: a triage case that has a completed ticket is not queued, moved or refreshed again. Asked once, used on the three paths.
+        seen = "boolean seen=e.triageCaseId()!=null&&SafetySql.one(c,\"SELECT 1 FROM consultation_queue_entries WHERE patient_id=? AND triage_case_id=? AND state='COMPLETED' LIMIT 1\",r->1,e.patient(),e.triageCaseId()).isPresent();"
+        self.assertEqual((store.count(seen), store.count('if(seen)throw new Refused("already_consulted");')), (1, 3))
+        self.assertIn("is not queued, moved or refreshed again", SPEC["paths"]["/triage/consultation-queue"]["post"]["description"])
         # acting on a ticket: the same command identifier with a different request is refused; the identical request gets the first answer
         self.assertEqual(codes("/triage/consultation-queue/{entryId}"), {"stale_revision", "state_conflict", "command_id_reused", "conflict", "serialization_conflict"})
         reused = 'if(!entryId.equals(p[0])||!digest.equals(p[1]))throw new Refused("command_id_reused");'
@@ -648,7 +663,23 @@ class ProblemCodes(unittest.TestCase):
         self.assertLess(store.index(reused), store.index(stale))
         # what makes two requests the same: ticket, action, expected revision, reason and the person
         self.assertIn('TriageAudit.hash("consultation-queue-v1|"+entryId+"|"+action+"|"+expected+"|"+(reason==null?"":reason.length()+":"+reason)+"|"+a.actorId())', store)
-        self.assertIn("same ticket, action, expectedRevision and reason, by the same person", SPEC["paths"]["/triage/consultation-queue/{entryId}"]["post"]["description"])
+        description = SPEC["paths"]["/triage/consultation-queue/{entryId}"]["post"]["description"]
+        self.assertIn("same ticket, action, expectedRevision and reason, by the same person", description)
+        # the same identifier sent for two tickets at the same moment: the second receipt is not stored, and the answer is the same refusal
+        self.assertIn('+"VALUES (?,?,?,?,?,?,?,?,?::uuid,?,?) ON CONFLICT (tenant_id,facility_id,command_id) DO NOTHING",', store)
+        self.assertIn('==0)throw new Refused("command_id_reused");', store)
+        # a repeat is answered from the receipt before permission and assignment are looked at again, and only to the person who sent the
+        # first request: the receipt must match the identifier, the ticket, the request and that person
+        handler = java("triage/ConsultationHttpHandler.java")
+        repeat = "var repeat=db.replayed(a,entryId,action,expected,reason,command);"
+        self.assertEqual(handler.count(repeat), 1)
+        self.assertLess(handler.index(repeat), handler.index('if(clinicians)need(a,"triage:receive");else need(a,"triage:queue","triage:receive");'))
+        self.assertIn("WHERE command_id=? AND entry_id=? AND request_digest=? AND actor_id=?", store)
+        self.assertIn("command,entryId,requestDigest(a,entryId,action,expected,reason),a.actorId()));", store)
+        self.assertIn("A repeat is answered before the caller's permission and assignment are looked at again", description)
+        # only a removal leaves its reason on the ticket
+        self.assertIn("end_reason=CASE WHEN ? THEN ?::text ELSE end_reason END", store)
+        self.assertIn('action.equals("REMOVE"),action.equals("REMOVE")?reason:null', store)
         # no other operation of the queue answers these codes
         for path, method, op in ops():
             if op["operationId"] not in ("sendToConsultationPoint", "actOnConsultationTicket"):
@@ -695,10 +726,31 @@ class Enumerations(unittest.TestCase):
         self.assertIn("ALTER TABLE consultation_queue_entries ADD COLUMN started_by uuid;", migration)
         # a move: the earlier ticket is closed with this reason and a new ticket waits, answered as not created and moved
         self.assertIn("SET state='REMOVED',ended_at=?,end_reason='moved to another consultation point',revision=revision+1", store)
-        self.assertIn('return new Enqueued(id,false,"WAITING",true);', store)
-        self.assertIn("public Enqueued(UUID entryId,boolean created,String state){this(entryId,created,state,false);}", store)
+        self.assertIn('return new Enqueued(id,false,"WAITING",true,e.pointId());', store)
+        self.assertIn("public record Enqueued(UUID entryId,boolean created,String state,boolean moved,UUID pointId){}", store)
         send = SPEC["paths"]["/triage/consultation-queue"]["post"]
         self.assertIn('"moved to another consultation point"', send["description"])
+        # the wait already served counts at the new point only within one triage case
+        self.assertIn("Instant waitingSince=Objects.equals(triageCase,elsewhere.triageCaseId())?elsewhere.queuedAt():now;", store)
+        self.assertIn("It keeps the time the patient first queued when both tickets belong to the same triage case; otherwise its wait starts now.", send["description"])
+        # a ticket in consultation is answered as it is: no refresh, no new revision
+        self.assertIn('if(!elsewhere.state().equals("IN_CONSULTATION")){\n     if(seen)throw new Refused("already_consulted");', store)
+        self.assertIn("a ticket in consultation is returned unchanged", send["description"])
+        # the patient's own check-in never moves a ticket: the store answers the ticket the patient has, before the move
+        scan = 'if(e.source().equals("SCAN"))return new Enqueued(elsewhere.entryId(),false,elsewhere.state(),false,elsewhere.pointId());'
+        self.assertEqual(store.count(scan), 1)
+        self.assertLess(store.index(scan), store.index("SET state='REMOVED',ended_at=?,end_reason='moved to another consultation point',revision=revision+1"))
+        eligibility = java("triage/ConsultationEligibility.java")
+        self.assertIn('if(live.isPresent()&&!live.get().pointId().equals(e.pointId()))return new ConsultationJdbc.Enqueued(live.get().entryId(),false,live.get().state(),false,live.get().pointId());', eligibility)
+        self.assertIn('if(!held.point().equals(e.pointId())&&!held.source().equals("SCAN"))return new ConsultationJdbc.Enqueued(null,false,waitingNow(a,held,null),false,held.point());', eligibility)
+        self.assertIn("The patient's own check-in (source SCAN) never undoes where staff sent the patient.", send["description"])
+        # one held request per patient, closed in the change that replaces it, expiring after the hospital's hold period (a setting)
+        self.assertIn("if(hours==null||hours.isBlank())return Duration.ofHours(24);", eligibility)
+        self.assertIn('ConsultationEligibility.holdPeriod(env.get("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS"))', COMPOSITION)
+        self.assertIn('drop(a,event.aggregateId(),patient,"hold.expired","not eligible within the hold period");', eligibility)
+        self.assertIn("the hospital's hold period (24 hours unless the hospital set another; from 1 to 720 hours)", send["description"])
+        for action in ("hold.recorded", "hold.queued", "hold.superseded", "hold.dropped", "hold.expired"):
+            self.assertIn('"%s"' % action, store + eligibility)
         existing = self.schemas["QueueAdmissionExisting"]
         self.assertEqual((existing["if"], existing["then"]), ({"properties": {"moved": {"const": True}}, "required": ["moved"]}, {"properties": {"state": {"const": "WAITING"}}}))
         self.assertEqual((self.schemas["QueueAdmissionCreated"]["properties"]["moved"], self.schemas["QueueAdmissionHeld"]["properties"]["moved"]), ({"const": False}, {"const": False}))
@@ -744,19 +796,33 @@ class Enumerations(unittest.TestCase):
         # with a point, the caller must also be allowed to send a patient; the refusal is the 404 that discloses nothing
         self.assertEqual(op["x-required-capabilities"]["conditional"], [{"when": "ASSESSMENT_ATTEST names a consultation point in reference", "anyOf": ["triage:queue", "triage:handover"]}])
         self.assertIn('if(!actor.capabilities().contains("triage:queue")&&!actor.capabilities().contains("triage:handover"))throw new SecurityException("clinical resource unavailable");', gateway)
-        # an unknown or closed point refuses the signature with 422
-        self.assertIn('if(db.point(pointId).filter(ConsultationJdbc.Point::active).isEmpty())throw new IllegalArgumentException("consultation point unknown or closed");', eligibility)
+        # an unknown or closed point refuses the signature with 422. The refusal is worked out before the case is locked and thrown inside
+        # the signing transaction, after the case was found, a repeat answered and the revision compared, and before the signature is applied.
+        self.assertIn('if(stores.apply(a).point(pointId).filter(ConsultationJdbc.Point::active).isEmpty())return new IllegalArgumentException("consultation point unknown or closed");', eligibility)
+        refusal = "final RuntimeException refused=to.refusal(actor,input.reference());"
+        self.assertEqual(gateway.count(refusal), 1)
+        self.assertLess(gateway.index('throw new SecurityException("clinical resource unavailable");'), gateway.index(refusal))
+        self.assertIn("attest=c->{if(refused!=null)throw refused;return sign.apply(c);};", gateway)
         self.assertIn('}catch(IllegalArgumentException ex){reply(x,422,"invalid_request",requestId);}', handler)
-        # a patient who is with a doctor elsewhere, or was already seen, is not sent, and the signature is not refused for it
-        self.assertIn('if(!r.code().equals("in_consultation")&&!r.code().equals("already_consulted"))throw r;', eligibility)
-        # The contract states that the request to send is stored BEFORE the signing request is checked, and what follows from it for a
-        # refused or repeated request. If this order changes, that paragraph of the operation description must change with it.
-        send = "to.intend(actor,scope.patient(),scope.caseId(),input.reference());"
-        sign = "var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->signed[0]=attest.apply(c));"
-        self.assertEqual((gateway.count(send), gateway.count(sign)), (1, 1))
-        self.assertLess(gateway.index(send), gateway.index(sign))
-        self.assertIn("the request to send is stored before the signing request itself is checked", op["description"])
-        self.assertIn(".sendingSignedTo(eligibility::intend)", COMPOSITION)
+        # The contract states that the request to send is recorded together with the signature, both or neither. It is written on the
+        # signature's own database transaction, after the case, its audit event and its receipt, and only for a command that is carried
+        # out: a refused or repeated signature never reaches it. If this changes, that paragraph of the description must change with it.
+        join = "send=(transaction,after)->to.record(transaction,actor,after,input.reference(),command.trustedNow());"
+        sign = "var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->signed[0]=checked.apply(c),send);"
+        self.assertEqual((gateway.count(join), gateway.count(sign)), (1, 1))
+        coordinator = java("triage/TriageCommandCoordinator.java")
+        receipt = "tx.saveReceipt(scope,new TriagePersistencePort.Receipt(command.commandId(),expectedFingerprint,after.revision(),last.digest(),command.trustedNow()));\n   if(joined!=null)try{joined.with(transaction,after);}"
+        self.assertEqual(coordinator.count(receipt), 1)
+        self.assertIn("return joined==null?database.transaction(tx->work.apply(null,tx)):database.transactionWithConnection(work);", coordinator)
+        self.assertIn("ScopedDbTransaction.bind(signature,a);\n  ConsultationJdbc.lockPatient(signature,a,signed.patient());", eligibility)
+        self.assertIn('writeHold(signature,a,signed.patient(),pointId,"TRIAGE",signed.id(),null,AWAITING_PAYMENT,now);', eligibility)
+        # a patient who is with a doctor, or whose case was already seen, is not sent, and the signature is not refused for it
+        self.assertIn("WHERE patient_id=? AND (state='IN_CONSULTATION' OR state='COMPLETED' AND triage_case_id=?) LIMIT 1\",r->1,signed.patient(),signed.id()).isPresent())return;", eligibility)
+        # queueing a patient who is already eligible happens after the commit, never for a repeat
+        self.assertIn("if(signed[0]!=null&&follow!=null)try{follow.signed(actor,signed[0],command.trustedNow());}", gateway)
+        self.assertIn("The request to send is recorded together with the signature, as one change: both are recorded, or neither.", op["description"])
+        self.assertIn("a repeated signing request records nothing a second time and moves nobody", op["description"])
+        self.assertIn(".sendingSignedTo(eligibility)\n", COMPOSITION)
         # no status or code was added to the operation for it
         self.assertEqual(set(op["responses"]), {"200", "400", "401", "404", "406", "409", "412", "413", "415", "422", "503"})
 
@@ -773,14 +839,81 @@ class Enumerations(unittest.TestCase):
         self.assertIn('+(input.action().equals("ASSESSMENT_ATTEST")?handoff(actor.get(),r.patient(),r.caseId()):"")+"}",requestId);', handler)
         self.assertIn('}catch(RuntimeException e){System.err.println("triage handoff not reported: "+e.getClass().getSimpleName());return "";}', handler)
         self.assertEqual(sorted(self.schemas["CommandReceipt"]["required"]), ["eventDigest", "replay", "revision"])
-        self.assertIn(".reportingHandoff((a,patient,caseId)->{var h=eligibility.handoffAfterSign(a,patient,caseId);return new TriageCommandHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason());});", COMPOSITION)
-        # the three outcomes as the eligibility check produces them: a live ticket wherever it is, else a held request, else none
-        queued = 'if(live.isPresent())return new Handoff("QUEUED",live.get().pointId(),live.get().entryId(),null);'
-        held = 'if(r.waits()){if(held==null)held=new Handoff("HELD",h.point(),null,r.waiting());continue;}'
+        self.assertIn(".reportingHandoff((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageCommandHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason());});", COMPOSITION)
+        # the three outcomes as the eligibility check produces them: a live ticket wherever it is, else the request held for this case, else
+        # none. It reads only: the same method answers a signature, its repeat and the read of the handoff.
+        queued = 'if(live.isPresent())return new Handoff("QUEUED",live.get().pointId(),live.get().entryId(),null,live.get().state());'
+        held = 'return new Handoff("HELD",held.point(),null,waitingNow(a,held,caseId),null);'
         self.assertEqual((eligibility.count(queued), eligibility.count(held)), (1, 1))
         self.assertLess(eligibility.index(queued), eligibility.index(held))
-        self.assertIn('static final Handoff NONE=new Handoff("NONE",null,null,null);', eligibility)
+        self.assertIn('static final Handoff NONE=new Handoff("NONE",null,null,null,null);', eligibility)
+        self.assertNotIn("handoffAfterSign", eligibility + COMPOSITION)
         self.assertIn("which is not always the point asked for", handoff["description"])
+
+    def test_the_handoff_can_be_read_again_and_reading_changes_nothing(self):
+        read, eligibility = java("triage/TriageReadHttpHandler.java"), java("triage/ConsultationEligibility.java")
+        op = SPEC["paths"]["/triage/patients/{patientId}/cases/{caseId}/handoff"]["get"]
+        state = self.schemas["TriageHandoffState"]
+        self.assertEqual((set(state["properties"]), set(state["required"])), ({"handoff", "ticketState"}, {"handoff", "ticketState"}))
+        self.assertEqual(state["properties"]["handoff"], {"$ref": "#/components/schemas/Handoff"})
+        self.assertEqual(state["properties"]["ticketState"]["enum"], ["WAITING", "CALLED", "IN_CONSULTATION", None])
+        self.assertEqual(op["responses"]["200"]["content"]["application/json"]["schema"], {"$ref": "#/components/schemas/TriageHandoffState"})
+        # the rule of the answer to a signature, not a second version of it
+        self.assertIn(".reportingHandoff((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});", COMPOSITION)
+        # the case is read first, under the rule of the case summary, so a case the caller may not read is 404 before the queue is looked at
+        self.assertIn("reader.read(actor.get(),proof.get(),r.patient(),List.of(r.caseId()),TriageAuthenticatedReadGateway.View.CASE_SUMMARY,now,null,null);\n"
+                      "        ClinicalResponse.send(x,200,handoff(source.of(actor.get(),r.patient(),r.caseId())),requestId);", read)
+        self.assertIn(r'''return "{\"handoff\":{\"outcome\":\""+h.outcome()+"\",\"pointId\":"+safeId(h.pointId())''', read)
+        self.assertIn(r'''+",\"ticketState\":"+(queued?"\""+h.ticketState()+"\"":"null")+"}";''', read)
+        # nothing in the method that answers it writes: it has no statement that inserts, updates or queues
+        body = eligibility[eligibility.index("public Handoff handoff(TrustedAccessContext a,UUID patient,UUID caseId){"):eligibility.index("private void hold(")]
+        for writing in ("INSERT", "UPDATE", "enqueue(", "closeHold(", "writeHold(", "drop(", "recheck("):
+            self.assertNotIn(writing, body)
+        self.assertIn("The read changes nothing", op["description"])
+
+    def test_what_was_recorded_on_a_case_is_read_with_the_builder_of_the_doctor_s_read(self):
+        read, gateway, view, consultation = (java("triage/TriageReadHttpHandler.java"), java("triage/TriageAuthenticatedReadGateway.java"),
+                                             java("triage/TriageRecordView.java"), java("triage/ConsultationHttpHandler.java"))
+        # both reads of a case need the permission of the existing case reads, and current access to the patient: no new permission name
+        for part in ("handoff", "assessment"):
+            op = SPEC["paths"]["/triage/patients/{patientId}/cases/{caseId}/" + part]["get"]
+            self.assertEqual(op["x-required-capabilities"]["allOf"], ["triage:read"])
+            self.assertEqual(set(op["x-required-capabilities"]), {"allOf", "patientAccess"})
+            self.assertEqual(set(op["responses"]), {"200", "400", "401", "404", "406", "503"})
+            self.assertEqual(op["tags"], ["Triage"])
+        self.assertIn('var proof=evidence.resolve(actor.get(),r.patient(),"triage:read",now);\n      if(proof==null||proof.isEmpty()){reply(x,404,"not_found",requestId);return;}', read)
+        self.assertIn('TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);\n  return port.transaction(tx->{\n'
+                      "   var c=tx.loadShared(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));\n"
+                      '   if(c==null)throw new SecurityException("triage resource unavailable");', gateway)
+        self.assertIn('"/api/v1/triage/patients/([0-9a-f-]{36})/cases/([0-9a-f-]{36})(/history|/handoff|/assessment)?"', read)
+        # one builder for the doctor's read by ticket and the nurse's read by case, so the two answers cannot drift
+        self.assertIn("send(x,200,TriageRecordView.forTicket(c,e.patient(),e.encounterId()),rid);", consultation)
+        self.assertIn("ClinicalResponse.send(x,200,ConsultationHttpHandler.json(TriageRecordView.forCase(reader.readCase(actor.get(),proof.get(),r.patient(),r.caseId(),now))),requestId);", read)
+        doctor, nurse = self.schemas["TriageRecordForDoctor"], self.schemas["TriageAssessmentRecord"]
+
+        def written(method):
+            body = view[view.index("static Map<String,Object> " + method + "("):].split("\n }\n")[0]
+            return set(re.findall(r'"([A-Za-z]+)"', body))
+        measurement = written("measurement")
+        self.assertEqual(measurement, set(doctor["properties"]["observations"]["items"]["properties"]))
+        self.assertEqual(written("forTicket") - {"assessmentNarrative"}, set(doctor["properties"]))
+        self.assertEqual(set(doctor["required"]), set(doctor["properties"]))
+        self.assertEqual(written("forCase") - {"assessmentNarrative", "code", "reason", "id", "recordedBy", "replaces", "replacedBy"}, set(nurse["properties"]))
+        self.assertEqual(set(nurse["required"]), set(nurse["properties"]))
+        entry = nurse["properties"]["observations"]["items"]
+        self.assertEqual(set(entry["properties"]), measurement | {"id", "recordedBy", "replaces", "replacedBy"})
+        self.assertEqual(set(entry["required"]), set(entry["properties"]))
+        self.assertEqual(set(nurse["properties"]["declinedMeasurements"]["items"]["properties"]), {"code", "reason"})
+        for member in ("id", "recordedBy", "replaces", "replacedBy", "declinedMeasurements", "stage", "revision"):
+            self.assertIn('"%s"' % member, view)
+        # the doctor sees the latest version of each measurement; the nurse's read lists every version with its links
+        self.assertIn("ordered(c).stream().filter(o->!corrected.containsKey(o.id())).map(TriageRecordView::measurement).toList()", view)
+        self.assertIn('row.put("recordedBy",o.recordedBy());row.put("replaces",o.replaces());row.put("replacedBy",corrected.get(o.id()));', view)
+        # the time a value was saved is only in the change history, and no name is made up for the staff identifier
+        self.assertNotIn("savedAt", json.dumps(nurse))
+        description = SPEC["paths"]["/triage/patients/{patientId}/cases/{caseId}/assessment"]["get"]["description"]
+        self.assertIn("This contract has no operation that turns a staff identifier into a name", description)
+        self.assertIn("The time a value was saved is not part of this answer", description)
 
     def test_the_four_note_operations_exist_with_their_inputs(self):
         mapping = self.schemas["NoteCommand"]["discriminator"]["mapping"]
@@ -821,7 +954,7 @@ class Enumerations(unittest.TestCase):
     def test_answer_members_are_those_the_handlers_write(self):
         handler = java("triage/ConsultationHttpHandler.java")
         cases = {
-            "QueueAdmissionCreated": 'map("entryId",r.entryId(),"created",r.created(),"state",r.state(),"moved",r.moved())',
+            "QueueAdmissionCreated": 'map("entryId",r.entryId(),"created",r.created(),"state",r.state(),"moved",r.moved(),"pointId",r.pointId())',
             "QueueActionResult": 'map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay())',
             "ConsultationQueuePage": 'map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"truncated",truncated)',
         }
@@ -833,19 +966,22 @@ class Enumerations(unittest.TestCase):
                 # the handler writes every member on every answer, so every member is required
                 self.assertEqual(set(self.schemas[schema]["required"]), members)
         for schema in ("QueueAdmissionExisting", "QueueAdmissionHeld"):
-            self.assertEqual(set(self.schemas[schema]["properties"]), {"entryId", "created", "state", "moved"})
-            self.assertEqual(set(self.schemas[schema]["required"]), {"entryId", "created", "state", "moved"})
+            self.assertEqual(set(self.schemas[schema]["properties"]), {"entryId", "created", "state", "moved", "pointId"})
+            self.assertEqual(set(self.schemas[schema]["required"]), {"entryId", "created", "state", "moved", "pointId"})
         self.assertIn("r.entryId()==null?202:r.created()?201:200", handler)
-        # the caller's own consultations: the whole query string, the same page members, at most 20, never marked truncated
+        # the caller's own consultations: the whole query string, the same page members, at most 20, and truncated says when there were more
         self.assertIn('if("scope=mine-in-consultation".equals(query)){ownConsultations(x,a,db,now,rid);return;}', handler)
         self.assertIn('if(query!=null){if(!query.matches("pointId="+U)){refuse(x,400,"invalid_request",rid);return;}only=UUID.fromString(query.substring(8));}', handler)
-        own = 'send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"truncated",false),rid);'
+        own = 'send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"truncated",truncated),rid);'
         self.assertIn(own, handler)
         self.assertEqual(set(re.findall(r'"([A-Za-z]+)",', own)), set(self.schemas["ConsultationQueuePage"]["properties"]))
-        self.assertIn('need(a,"triage:read");\n  var started=db.inConsultationBy(a.actorId());', handler)
-        self.assertIn("WHERE e.state='IN_CONSULTATION' AND e.started_by=? ORDER BY e.started_at,e.entry_id LIMIT 20", java("triage/ConsultationJdbc.java"))
+        self.assertIn('need(a,"triage:read");\n  var found=db.inConsultationBy(a.actorId());', handler)
+        # one more than is shown is read, so that the answer can say there were more
+        self.assertIn("boolean truncated=found.size()>ConsultationJdbc.OWN_CONSULTATIONS;\n  var started=truncated?found.subList(0,ConsultationJdbc.OWN_CONSULTATIONS):found;", handler)
+        self.assertIn("public static final int OWN_CONSULTATIONS=20;", java("triage/ConsultationJdbc.java"))
+        self.assertIn("WHERE e.state='IN_CONSULTATION' AND e.started_by=? ORDER BY e.started_at,e.entry_id LIMIT \"+(OWN_CONSULTATIONS+1)", java("triage/ConsultationJdbc.java"))
         listing = SPEC["paths"]["/triage/consultation-queue"]["get"]
-        self.assertIn("at most 20 tickets, the earliest started first", listing["description"])
+        self.assertIn("at most 20 tickets, the earliest started first; `truncated` says when the caller started more than 20", listing["description"])
         self.assertEqual([(p["name"], p["required"]) for p in listing["parameters"]], [("pointId", False), ("scope", False)])
         self.assertEqual(listing["parameters"][1]["schema"]["enum"], ["mine-in-consultation"])
         row = self.schemas["ConsultationQueueEntry"]
@@ -859,7 +995,7 @@ class Enumerations(unittest.TestCase):
         self.assertEqual(always - set(row["required"]), set())
         self.assertEqual(set(row["properties"]) - set(row["required"]), {"ageYears", "ageEstimated", "administrativeSex"})
         for member in self.schemas["TriageRecordForDoctor"]["properties"]:
-            self.assertIn('"%s"' % member, handler)
+            self.assertIn('"%s"' % member, java("triage/TriageRecordView.java"))
         summary = java("longitudinal/LongitudinalHttpHandler.java")
         for schema in ("EncounterSummary", "NoteIndexEntry", "NoteIndexPage", "Note", "EncounterCommandReceipt"):
             for member in self.schemas[schema]["properties"]:
@@ -896,7 +1032,7 @@ class Permissions(unittest.TestCase):
 
     def test_every_named_permission_is_checked_somewhere_in_its_handler_group(self):
         sources = {
-            "intake": ["triage"], "commands": ["triage"], "facility-queue": ["triage"], "consultation": ["triage"], "consultation-patients": ["triage"],
+            "intake": ["triage"], "commands": ["triage"], "triage-read": ["triage"], "facility-queue": ["triage"], "consultation": ["triage"], "consultation-patients": ["triage"],
             "provisioning": ["longitudinal"], "encounter": ["longitudinal"],
         }
         text = {folder: "".join(p.read_text(encoding="utf-8") for p in sorted((JAVA / folder).glob("*.java"))) for folder in ("triage", "longitudinal")}
@@ -942,6 +1078,13 @@ class Permissions(unittest.TestCase):
             self.assertIn('evidence.resolve(actor,patient,"%s",now)' % permission, opener)
             self.assertIn(permission, op["x-required-capabilities"]["description"])
         self.assertIn("}catch(SecurityException denied){return null;}", opener)
+        # nor does any other failure to open or find a visit stop the consultation: it ends without a visit, and only the kind of failure is logged
+        self.assertIn('catch(RuntimeException failed){\n   // The ticket still starts, without a visit. Only the kind of failure is logged: no patient, ticket or visit identifier.\n'
+                      '   System.err.println("consultation visit not opened: "+failed.getClass().getSimpleName());\n   return null;\n  }', opener)
+        self.assertIn("final Instant now=at.truncatedTo(java.time.temporal.ChronoUnit.MICROS);", opener)
+        # a stay in hospital is not continued as a consultation visit, unless the ticket itself names it
+        self.assertIn("if(outpatientOnly&&s.admissionApproved())return null;", opener)
+        self.assertIn("activate(actor,patient,candidate,read.get(),now,!candidate.equals(ticketVisit));", opener)
         # the visit reused: planned or in progress, used within the reuse period, a hospital setting with a default of 24 hours
         self.assertIn("if(hours==null||hours.isBlank())return Duration.ofHours(24);", opener)
         self.assertIn("WHERE patient_id=? AND stage IN ('PLANNED','ACTIVE') AND updated_at>=? ", opener)
