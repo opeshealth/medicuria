@@ -22,7 +22,7 @@ Background knowledge, including the workflows of the owner's OPES Triage product
 - **Migrating existing services:** in stages, keeping clinical rules, API behaviour, database schema, row-level security, transactions, audit and outbox. Prove the same behaviour before switching. Do not delay a broken workflow for the migration.
 - No Kafka or service splits without a real need.
 
-**State on 12 December (`main` at `ea1e07294`), by source inspection:** `clinical-core` still starts the plain Java server unless `MEDICURIA_CLINICAL_RUNTIME=spring` is set, so this requirement is not yet met there. `analytics-feed`, `audit-relay` and `staff-signin` have no Spring Boot application class. Check each service before calling the backend migrated.
+**State on 12 December, evening (`main` at `11336f0dc`), by source inspection:** `clinical-core` runs only on Spring Boot (the plain Java server was removed), but its handlers still use the old JDK handler interface behind an adapter. `staff-signin` moves to Spring Boot in PR 631. `analytics-feed` and `audit-relay` still have no Spring Boot application class, and the identity backend (M33 administration and staff login) lives in the Next.js app. The audit and the plan to finish: [backend target architecture plan](engineering/backend-target-architecture-plan-2026-12-12.md).
 
 ## 3. What must be delivered
 
