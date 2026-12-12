@@ -14,7 +14,9 @@ import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import {createRequire} from "node:module";
 import {tmpdir} from "node:os";
 import path from "node:path";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath} from "node:url";
+// The hospital profile arrives after the first paint, so a time is read until it is the hospital's.
+const shows=async(cell,expected)=>{for(let i=0;i<60&&!expected.test(await cell.innerText());i++)await new Promise(r=>setTimeout(r,100));assert.match(await cell.innerText(),expected);};
 
 const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -67,7 +69,9 @@ try{
 
  // The second page: three patients, a registry that answers when the test lets it, and a queue the test changes between reads.
  async function reviewed(lang,phone){
-  const page=await browser.newPage({viewport:{width:phone?375:1280,height:900}});
+  // The device is set to another time zone than the hospital: times on the screen must be the hospital's (M02 setting), not the device's.
+  const page=await browser.newPage({viewport:{width:phone?375:1280,height:900},timezoneId:"America/Bogota"});
+  await page.route("**/api/operations/proxy/M29/facility-profile/display",r=>r.fulfill({json:{configured:false,timeZone:"Africa/Douala",values:{}}}));
   const errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(4500);
   const word=(en,fr)=>phone?fr:en;
   const ticket=(n,extra)=>({entryId:n+"1111111-1111-4111-8111-111111111111",patientId:n+"2222222-2222-4222-8222-222222222222",pointId:"33333333-3333-4333-8333-333333333333",
@@ -176,7 +180,7 @@ try{
   await readAgain();
   const finish=inRow(A,"Finish","Terminer"),dialog=page.getByRole("dialog");
   await finish.waitFor();
-  assert.match(await rowOf(A).locator("td").nth(1).innerText(),phone?/Pris en charge\s+Depuis .*11:42/:/Being seen\s+Since .*11:42/);
+  await shows(rowOf(A).locator("td").nth(1),phone?/Pris en charge\s+Depuis .*11:42/:/Being seen\s+Since .*11:42/);
   assert.doesNotMatch(await rowOf(A).locator("td").nth(1).innerText(),/\d min/);
   await finish.click();
   await dialog.waitFor();
@@ -308,7 +312,9 @@ try{
  }
  for(const lang of ["en","fr"]){
   const phone=lang==="fr";
-  const page=await browser.newPage({viewport:{width:phone?375:1280,height:900}});
+  // The device is set to another time zone than the hospital: times on the screen must be the hospital's (M02 setting), not the device's.
+  const page=await browser.newPage({viewport:{width:phone?375:1280,height:900},timezoneId:"America/Bogota"});
+  await page.route("**/api/operations/proxy/M29/facility-profile/display",r=>r.fulfill({json:{configured:false,timeZone:"Africa/Douala",values:{}}}));
   const errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(4500);
   // A ticket as triage or registration queues it: no visit yet, nobody has started it.
   const row={entryId:"11111111-1111-4111-8111-111111111111",patientId:"22222222-2222-4222-8222-222222222222",pointId:"33333333-3333-4333-8333-333333333333",
@@ -422,7 +428,7 @@ try{
   const colleague=page.locator("[data-with-colleague]");
   await colleague.filter({hasText:"Synthetic colleague"}).waitFor();
   assert.match(await colleague.innerText(),phone?/^Avec un autre clinicien\s: Synthetic colleague$/:/^With another clinician: Synthetic colleague \(General practitioner\)$/);
-  assert.match(await page.locator("tr[data-state='IN_CONSULTATION'] td").nth(1).innerText(),phone?/Pris en charge\s+Depuis .*11:42/:/Being seen\s+Since .*11:42/);
+  await shows(page.locator("tr[data-state='IN_CONSULTATION'] td").nth(1),phone?/Pris en charge\s+Depuis .*11:42/:/Being seen\s+Since .*11:42/);
   assert.equal(await resume.count(),0);assert.equal(await start.count(),0);
   assert.equal(await button("Finish","Terminer").count(),0);
   assert.equal(await layout("with a colleague"),0);

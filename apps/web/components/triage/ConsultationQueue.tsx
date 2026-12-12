@@ -108,7 +108,7 @@ function RowButton({className,icon:I,children,label,describedBy,main=false,remov
 
 export function ConsultationQueue({lang}:{lang:Lang}){
  // Times are shown on the hospital's clock: the list renders again when the hospital profile arrives.
- useFacilityProfile();
+ const hospital=useFacilityProfile();
  const t=TEXT[lang],me=useCurrentStaff(),ids=useId();
  // One read of the staff directory for the whole queue, to name the colleague a patient is with.
  const directory=useStaffDirectory();
@@ -246,7 +246,11 @@ export function ConsultationQueue({lang}:{lang:Lang}){
  const retry=<button type="button" className="button-secondary" onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
  const title=ids+"-title";
  /** Today at the hospital is said as a time; any other day carries its date. The whole moment stays on one line. */
- const moment=(value:string)=><span className={q.nowrap}>{showTime(value,showTime(value,{part:"date"})===showTime(at||Date.now(),{part:"date"})?{part:"time"}:{})}</span>;
+ // On a device set to another time zone the hospital's zone is written after the time; it is its own piece so a narrow card wraps between the two, never inside one.
+ const moment=(value:string)=>{
+  const text=showTime(value,showTime(value,{part:"date"})===showTime(at||Date.now(),{part:"date"})?{part:"time"}:{}),zone=hospital.timeZone?" "+hospital.timeZone:"";
+  return zone&&text.endsWith(zone)?<><span className={q.nowrap}>{text.slice(0,-zone.length)}</span> <span className={q.nowrap}>{zone.trim()}</span></>:<span className={q.nowrap}>{text}</span>;
+ };
  /** The colleague a patient is with: the name from the staff directory and the position in the reader's language; never a stored English title inside French. */
  const colleague=(ref:string|null|undefined)=>{
   const person=directory.find(ref),name=person?.displayName?.trim(),position=person?.role?.trim();
