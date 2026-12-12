@@ -15,7 +15,12 @@ import static org.medicuria.registration.PatientIdentityJdbc.*;
  * one person proposes and a different person approves which patient each one is about. No clinical or signed record is moved, rewritten or deleted.
  */
 public final class PatientMergeReversal {
- /** {@code ref} names the record and {@code at} is when it was recorded. A test compares this list with every table of the schema that names a patient. */
+ /**
+  * {@code ref} names the record and {@code at} is when it was recorded. A test compares this list with every table of the schema that names a patient.
+  * A table belongs here when a row is something a member of staff or the patient stated or decided about one person, so that after a merge a
+  * person has to say which of the two it is about. A row that depends on another record is still listed on its own (a dose witness, a result
+  * acknowledgement): the reviewer sees each, and nothing follows another record silently.
+  */
  record Source(String table,String ref,String at){}
  static final List<Source> RECORDS=List.of(
   new Source("admission_consents","consent_id::text","recorded_at"),new Source("allergy_assessments","assessment_id::text","recorded_at"),
@@ -32,11 +37,25 @@ public final class PatientMergeReversal {
   new Source("nursing_care_plans","plan_id::text","created_at"),new Source("nursing_tasks","task_id::text","created_at"),new Source("nursing_handovers","handover_id::text","submitted_at"),
   new Source("observation_alerts","alert_id::text","raised_at"),new Source("observation_quarantine","quarantine_id::text","quarantined_at"),new Source("patient_identity_attributes","attribute_id::text","created_at"),
   new Source("safety_input_state","input_id::text","recorded_at"),
-  new Source("medicuria_triage_secure_events_quarantine","case_id::text||':'||revision","occurred_at"));
+  new Source("medicuria_triage_secure_events_quarantine","case_id::text||':'||revision","occurred_at"),
+  // What the person declared on arrival (name, telephone, answers to the hospital's questions). A self check-in that was never linked to a patient is not read.
+  new Source("consultation_arrivals","arrival_id::text","recorded_at"),
+  // A bedside round: the checks made, the pain and early-warning values read, the note.
+  new Source("ward_rounds","round_id::text","recorded_at"),
+  // A clinician's statement that a released laboratory report was read. One per report version, so the report names it.
+  new Source("lab_report_acknowledgements","report_id::text","acknowledged_at"),
+  // The interaction screening that let a prescription through, with its findings and any override reason. Kept for good, unlike a dose check.
+  new Source("medication_interaction_screens","screen_id::text","screened_at"));
  /** Notes and encounter events are visible one encounter at a time, so they are read per encounter of the patient. */
  static final Source ENCOUNTER=new Source("medicuria_longitudinal_events_quarantine","encounter_id::text||':'||revision","occurred_at");
- /** Tables that name a patient but hold no separate record of care: identity rows, audit and command logs, outboxes, receipts, projections and expiring technical checks. */
- static final Set<String> NOT_RECORDS=Set.of("allergy_list_state","encounter_worklist_index","note_signature_worklist_index","imaging_viewer_launches","medication_dose_checks","medication_release_tickets",
+ /**
+  * Tables that name a patient but hold no separate record of care: identity rows, audit and command logs, outboxes, receipts, projections and expiring technical checks.
+  * Waiting-room state is here too. consultation_queue_entries and consultation_held_requests say where a patient waits, in which state and for
+  * which point; what was found or decided in the visit is in the triage case and the encounter, which are read above. consultation_queue_calls and
+  * lab_patient_calls are call logs (who was called to which door, and whether they answered) with no clinical content. medicuria_triage_open_patients
+  * is an index of patients who may have open triage work, rebuilt from the triage cases.
+  */
+ static final Set<String> NOT_RECORDS=Set.of("consultation_queue_entries","consultation_held_requests","consultation_queue_calls","lab_patient_calls","medicuria_triage_open_patients","allergy_list_state","encounter_worklist_index","note_signature_worklist_index","imaging_viewer_launches","medication_dose_checks","medication_release_tickets",
   "medicuria_longitudinal_cases_quarantine","medicuria_longitudinal_outbox_quarantine","medicuria_longitudinal_receipts_quarantine","medicuria_triage_secure_cases_quarantine",
   "medicuria_triage_secure_outbox_quarantine","medicuria_triage_secure_receipts_quarantine","patient_attribute_events","patient_demographic_history","patient_identity_events",
   "patient_identity_lookup","patient_identity_proof_revocations","patient_identity_proofs","patient_master_index","patient_provisional_reasons","patient_registration_audit","patient_registration_command_claim",
