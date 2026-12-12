@@ -1040,6 +1040,10 @@ async function ensureDirective(patientId) {
       // The queue is drawn by the running page: once it is there, the page's buttons answer. A press on the sign-out button before that
       // does nothing (run 48929340442: no sign-out request left the browser).
       await el(page, "doctorQueue").waitFor({ state: "visible", timeout: 30000 });
+      // A browser sends at most six requests at a time to one site. With the page's own loads and link prefetches still open on a busy machine
+      // (runs 48947240688 and 48949636235: page requests open for 13 s and more), the sign-out request waits behind them past the timeout. A person
+      // presses sign-out on a settled page; so does this step. Bounded: a page that never settles still gets the press after 30 s.
+      await page.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => {});
       const [out] = await Promise.all([
         page.waitForResponse(r => isPost(r, "/api/operations/auth/logout"), { timeout: 30000 }),
         el(page, "shellSignOut").first().click()]);
