@@ -28,6 +28,14 @@ Background knowledge, including the workflows of the owner's OPES Triage product
 
 **First:** one complete, tested workflow, triage → doctor's queue → consultation. See [the first delivery](engineering/first-delivery-triage-to-consultation.md), including what it lists as not proven. Then expand, one workflow at a time.
 
+**Must have: check-in by QR code, with no account** (owner, 12 December).
+
+1. Staff create a consultation point and Medicuria generates its QR code.
+2. The patient scans it and enters their information. No account or sign-in is required.
+3. The patient joins the queue automatically, is seen there by staff and is called to have vitals taken.
+
+The routine payment rule and the emergency bypass still apply. Source code for the QR poster and self-registration already exists (`apps/web/components/check-in/SelfRegistration.tsx`, `ConsultationArrivalHttpHandler.java`): check and extend it, do not rebuild it. It answers "not configured" until `MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID` and `MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID` are set. It was not run when this was written.
+
 **Before go-live:**
 
 | Deliverable | Where it is specified |
