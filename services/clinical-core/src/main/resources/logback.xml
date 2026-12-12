@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- spring-boot-starter-webmvc brings Logback onto the classpath of BOTH runtimes. Without this file Logback would print every DEBUG line of the
+     connection pool on the JDK runtime, which until now logged nothing through SLF4J. Plain logback.xml (not logback-spring.xml) so that it also
+     applies when Spring Boot is not started. Console only, standard error as the rest of the service; no file, no patient data is logged by this change. -->
+<configuration>
+ <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+  <target>System.err</target>
+  <encoder><pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{40} : %msg%n</pattern></encoder>
+ </appender>
+ <root level="INFO"><appender-ref ref="CONSOLE"/></root>
+ <!-- The pool's start and stop lines are new output on the JDK runtime; only its warnings and errors are let through. -->
+ <logger name="com.zaxxer.hikari" level="WARN"/>
+</configuration>

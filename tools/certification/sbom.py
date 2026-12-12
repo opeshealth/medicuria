@@ -5,7 +5,8 @@ npm:   reads package-lock.json (exact resolved versions + sha512 integrity).
 Maven: reads services/*/pom.xml. Third-party versions are managed by the Spring Boot parent BOM, so offline the version is NOT known;
        such components are emitted with property medicuria:version-source=managed-by-parent:<parent> and no version. To get exact versions,
        run in CI (network) `mvn -B dependency:list -DoutputFile=<dir>/<service>.txt` per service and pass --maven-resolved <dir>.
-clinical-core is JDK-only (no runtime dependency; JUnit/PostgreSQL driver are test scope) and is emitted with scope=excluded for test deps.
+clinical-core declares its runtime dependencies (PostgreSQL driver, HikariCP, spring-boot-starter-webmvc) in its pom like the other services; JUnit is test scope
+and is emitted with scope=excluded.
 
 Usage: sbom.py --out build/sbom [--maven-resolved DIR]
 This is an engineering inventory, not a signed or attested SBOM (no signature, no provenance attestation)."""

@@ -1,6 +1,5 @@
 package org.medicuria.triage;
 
-import com.sun.net.httpserver.HttpServer;
 import java.net.*;
 import java.net.http.*;
 import java.sql.*;
@@ -9,6 +8,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.medicuria.http.BearerAdmission;
+import org.medicuria.parity.ClinicalTestServer;
 import org.medicuria.safety.SafetyPgFixture;
 import org.medicuria.security.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,8 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class ConsultationMissedCallPgIntegrationTest {
  private final SafetyPgFixture f=new SafetyPgFixture();
  private final HttpClient client=HttpClient.newHttpClient();
- private HttpServer server;
- private ExecutorService workers;
+ private ClinicalTestServer server;
  private URI url;
  private ConsultationJdbc db;
  private UUID entry,point,patient,staffId;
@@ -46,12 +45,11 @@ final class ConsultationMissedCallPgIntegrationTest {
   var handler=new ConsultationHttpHandler(new BearerAdmission(auth),a->new ConsultationJdbc(f.scoped(a)),
     (a,p,cap,t)->Optional.of(new TrustedClinicalAccessEvidence(a.tenantId(),a.facilityId(),a.actorId(),p,t.minusSeconds(30),t.plusSeconds(60),true,true,true,true,true,true,true,Set.of(cap))),
     (a,p)->assertEquals(patient,p),a->Optional.empty(),Clock.systemUTC());
-  server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
-  workers=Executors.newFixedThreadPool(3);server.setExecutor(workers);
-  server.createContext("/api/v1/triage/consultation-queue",handler);server.start();
-  url=URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/api/v1/triage/consultation-queue/"+entry);
+  // JDK server by default; -Dmedicuria.test.runtime=spring runs the same journey on the Spring Boot host.
+  server=ClinicalTestServer.start("/api/v1/triage/consultation-queue",handler);
+  url=URI.create(server.baseUrl()+"/api/v1/triage/consultation-queue/"+entry);
  }
- @AfterEach void stop(){if(server!=null)server.stop(0);if(workers!=null)workers.shutdownNow();}
+ @AfterEach void stop(){if(server!=null)server.close();}
  private HttpRequest request(String token,String action,int revision){
   String body="{\"action\":\""+action+"\",\"expectedRevision\":"+revision+"}";
   return HttpRequest.newBuilder(url).header("Authorization","Bearer "+token).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build();
