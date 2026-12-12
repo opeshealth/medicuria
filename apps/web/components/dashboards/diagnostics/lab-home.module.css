@@ -51,8 +51,8 @@ span.lhPerson{cursor:default}
 .lhWorkload circle{fill:none;stroke-width:5.2}
 .lhTrack{stroke:#EDF1F5}
 .lhTotal{font-size:7px;font-weight:700;text-anchor:middle;fill:#172B4D}.lhUnit{font-size:3.4px;text-anchor:middle;fill:#526174}
-[data-part="pending"]{stroke:#D9A400;color:#D9A400}[data-part="progress"]{stroke:#0B4AA2;color:#0B4AA2}[data-part="validate"]{stroke:#C2620E;color:#C2620E}
-[data-part="validated"]{stroke:#166534;color:#166534}[data-part="rejected"]{stroke:#B42318;color:#B42318}
+.lhWorkload [data-part="pending"]{stroke:#D9A400;color:#D9A400}.lhWorkload [data-part="progress"]{stroke:#0B4AA2;color:#0B4AA2}.lhWorkload [data-part="validate"]{stroke:#C2620E;color:#C2620E}
+.lhWorkload [data-part="validated"]{stroke:#166534;color:#166534}.lhWorkload [data-part="rejected"]{stroke:#B42318;color:#B42318}
 .lhWorkload ul{flex:1;min-width:120px}
 .lhWorkload li{display:flex;align-items:center;gap:7px;min-height:30px}.lhWorkload li span{flex:1;color:#526174}.lhWorkload li b{color:#172B4D}
 .lhEmpty{color:#526174;margin:8px 0}
