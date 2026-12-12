@@ -9,7 +9,7 @@ import {protocolQuestions,SCREEN_OUTCOMES} from "../../lib/imaging/screening";
 import {intentIds,uuidV4} from "../../lib/uuid";
 import {fromResult,idFrom,noteRevision,noteSteps,notSavedMessage,outcome,stepKey,type Outcome} from "./drawer-commands";
 import {Seal} from "../brand/Brand";
-import {useFacilityProfile} from "../../lib/facility-profile";
+import {showDate,useFacilityProfile} from "../../lib/facility-profile";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {printElement} from "./print-document";
@@ -508,7 +508,7 @@ export function ConsultationDrawers({
         <strong>{facility.hospitalName??(fr?"Coordonnées de l’hôpital non configurées":"Hospital details not configured")}</strong>
         {facility.address&&<span>{facility.address}</span>}
         <span>{fr?"Département de Médecine Clinique · Dossier Patient Officiel":"Department of Clinical Medicine · Official Patient Record"}</span>
-        <span>{new Date().toLocaleDateString(fr?"fr-FR":"en-GB",{day:"numeric",month:"long",year:"numeric"})}</span>
+        <span>{showDate(Date.now(),fr?"fr":"en")}</span>
        </div>
       </header>
       <h3 className="cvw-doc-title">

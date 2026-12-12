@@ -6,7 +6,8 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
 import q from "./triage-queue.module.css";
-import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {yearsOld} from "../../../lib/facility-format";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {PatientSearch} from "../../../components/registry/PatientSearch";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
@@ -107,8 +108,8 @@ export default function TriageQueueWorkspace(){
     if(v.patientId!==patient||controller.signal.aborted)continue;
     const status=v.mergedInto?"merged":v.identityStatus==="PROVISIONAL"?"provisional":v.identityStatus==="VERIFIED"||v.identityStatus==="ACTIVE"?"verified":"";
     const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
-    const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
-    const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
+    const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
+    const age=dob?yearsOld(dob,facilityToday()):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
     setIdentity(p=>({...p,[patient]:{status,name,age}}));
    }catch{/* identity stays unknown */}
   }

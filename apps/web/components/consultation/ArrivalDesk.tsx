@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {Ban,Check,IdCard,RefreshCw,Ticket,UserPlus,X} from "lucide-react";
 import {Field,FormActions,FormError,FormSection,InFrontDialog,RequiredNote} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -64,6 +65,7 @@ function refusal(t:T,r:{status:number;error:string}){
  * staff-registered people are listed together in number order; once their identity is confirmed they pass the same queue gate.
  */
 export function ArrivalDesk({lang,titled=true,hideWhenDenied=false}:{lang:Lang;titled?:boolean;hideWhenDenied?:boolean}){
+ useFacilityProfile();
  const t=TEXT[lang];
  const [day,setDay]=useState<Day|"failed"|"denied"|null>(null);
  const read=useCallback(async()=>{
@@ -153,7 +155,7 @@ function ArrivalRow({lang,arrival:a,label,canIdentify,canCancel,onDone}:{lang:La
   <p className={styles.number} aria-label={t.number+" "+a.queueNumber}>{a.queueNumber}</p>
   <div className={styles.body}>
    <p className={styles.name}><strong>{label}</strong>{a.declaredPhone?<span className={styles.meta}>{" · "+a.declaredPhone}</span>:null}</p>
-   <p className={styles.meta}>{lang==="fr"?a.pointNameFr:a.pointNameEn} · {t.how}: {t[a.channel]} · {new Date(a.recordedAt).toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit"})}</p>
+   <p className={styles.meta}>{lang==="fr"?a.pointNameFr:a.pointNameEn} · {t.how}: {t[a.channel]} · {showTime(a.recordedAt,{part:"time"})}</p>
    <p><span className={styles.stage} data-stage={stage}>{t[stage]??String(stage)}</span></p>
    {answers.length>0&&<details className={styles.answersToggle}><summary>{t.answers}</summary><dl className={styles.answers}>{answers.map(x=><div key={x.questionId}><dt>{lang==="fr"?x.promptFr:x.promptEn}</dt>
     <dd>{x.value==="YES"?(lang==="fr"?"Oui":"Yes"):x.value==="NO"?(lang==="fr"?"Non":"No"):(lang==="fr"?x.valueFr:x.valueEn)??x.value}</dd></div>)}</dl></details>}

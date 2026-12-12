@@ -2,7 +2,7 @@
 import {useEffect,useSyncExternalStore} from "react";
 import {NEUTRAL_PROFILE,readFacilityProfile,type Profile} from "./facility-configuration/facility-settings";
 import {setFacilityLanguage} from "./app-shell/lang-sync";
-import {showDateTime,type DateStyle} from "./facility-format";
+import {facilityDay,showDateTime,showLongDate,type DateStyle} from "./facility-format";
 
 // One read of the M29 hospital profile for the whole page. A failed read gives the neutral profile and is tried again by the next screen.
 let current:Profile=NEUTRAL_PROFILE;
@@ -22,5 +22,9 @@ export function useFacilityProfile():Profile{
  useEffect(load,[]);
  return useSyncExternalStore(subscribe,()=>current,()=>NEUTRAL_PROFILE);
 }
-/** Date and time in the hospital's format and time zone. */
+/** Date and time in the hospital's format and time zone. style.part gives the date alone, or the time alone. */
 export function showTime(value:string|number|Date,style:DateStyle={}):string{return showDateTime(value,current.values,style,current.timeZone);}
+/** Today (YYYY-MM-DD) at the hospital: for "not after today" on a date field, and for an age. */
+export function facilityToday():string{return facilityDay(Date.now(),current.timeZone);}
+/** The hospital's day of a moment in words, in the reader's language: for printed documents. */
+export function showDate(value:string|number|Date,lang:"en"|"fr"):string{return showLongDate(value,lang,current.timeZone);}
