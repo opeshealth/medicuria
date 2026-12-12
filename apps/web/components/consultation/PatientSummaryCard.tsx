@@ -1,0 +1,166 @@
+"use client";
+import {useEffect,useMemo,useState} from "react";
+import qrcode from "qrcode-generator";
+import {Activity,AlertTriangle,Camera,ClipboardList,ShieldAlert,ShieldCheck} from "lucide-react";
+import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
+import {bloodGroupOf,healthIdOf,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
+import {QUEUE_API} from "../../lib/consultation/queue-client";
+import {sexLabel} from "../../lib/registry/patient-search";
+import {api as insuranceApi} from "../../lib/insurance/client";
+import {api as bloodBankApi} from "../../lib/blood-bank/client";
+import {showTime} from "../../lib/facility-profile";
+import {staffName,useStaffNames} from "../notes/use-staff-names";
+import styles from "./patient-summary-card.module.css";
+
+/**
+ * Owner request 2026-12-12: one card at the top of the clinical workspace with everything a doctor checks first - photo, name, age, sex,
+ * date of birth, record number, blood group, Health ID, phone, payer, where and when this visit started, its triage priority and doctor,
+ * allergies and active problems - and a QR code that opens the record. Each fact is its own authorised read; a read that failed says
+ * "not read", never "none". The blood group counts only once the laboratory verified it (blood bank, M15). Photos are not stored yet.
+ */
+type Lang="en"|"fr";
+type Read<T>={phase:"loading"}|{phase:"ready";value:T}|{phase:SummaryPhase};
+export type CardAllergy={label:string;high:boolean};
+
+const T={
+ en:{card:"Patient summary",photo:"Photo",addPhoto:"Add photo",addPhotoShort:"Add photo",photoLater:"Patient photos cannot be stored yet. This will come with photo storage in the patient record.",
+  years:"yrs",est:"est.",born:"born",record:"Record",bloodGroup:"Blood group",notTyped:"Not typed",groupConflict:"Results disagree: ask the laboratory",
+  healthId:"Health ID",phone:"Phone",payer:"Payer",thisVisit:"This visit",arrived:"Arrived",priority:"Triage priority",doctor:"Doctor",
+  notRecorded:"Not recorded",notRead:"Not read",loading:"Reading…",selfPay:"No insurance recorded",emergency:"Emergency",noPriority:"No priority yet",
+  allergy:"Allergy",highRisk:"high risk",noKnownAllergy:"No known allergies",allergyUnread:"Allergies not read: check before prescribing",allergyNotAssessed:"Allergies not yet assessed",
+  problem:"Problem",scan:"Scan to open",qrAlt:"QR code that opens this patient's record",nameUnread:"Name not read",synthetic:"Synthetic"},
+ fr:{card:"Résumé du patient",photo:"Photo",addPhoto:"Ajouter une photo",addPhotoShort:"Ajouter",photoLater:"Les photos des patients ne peuvent pas encore être enregistrées. Elles viendront avec le stockage des photos du dossier.",
+  years:"ans",est:"estimé",born:"né(e) le",record:"Dossier",bloodGroup:"Groupe sanguin",notTyped:"Non déterminé",groupConflict:"Résultats discordants : voir le laboratoire",
+  healthId:"Identifiant santé",phone:"Téléphone",payer:"Payeur",thisVisit:"Cette consultation",arrived:"Arrivée",priority:"Priorité de triage",doctor:"Médecin",
+  notRecorded:"Non renseigné",notRead:"Non lu",loading:"Lecture…",selfPay:"Aucune assurance enregistrée",emergency:"Urgence",noPriority:"Pas encore de priorité",
+  allergy:"Allergie",highRisk:"risque élevé",noKnownAllergy:"Aucune allergie connue",allergyUnread:"Allergies non lues : vérifier avant de prescrire",allergyNotAssessed:"Allergies non encore évaluées",
+  problem:"Problème",scan:"Scanner pour ouvrir",qrAlt:"Code QR qui ouvre le dossier de ce patient",nameUnread:"Nom non lu",synthetic:"Synthétique"},
+} as const;
+
+async function getJson(url:string):Promise<{status:number;body:unknown}>{
+ const r=await fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+ let body:unknown=null;try{body=await r.json();}catch{body=null;}
+ return {status:r.status,body};
+}
+/** A birth date is a calendar day, not an instant: shown day/month/year as registered, never shifted by a time zone. */
+const birthDate=(iso:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso);return m?`${m[3]}/${m[2]}/${m[1]}`:iso;};
+const phaseOf=(status:number):SummaryPhase=>failedPhase(status)==="none"?"unavailable":failedPhase(status);
+
+export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,allergies,allergyState,problems,nameHint}:{
+ patientId:string;encounterId:string;entryId?:string|null;lang:Lang;
+ /** Where the patient is when the queue does not say: ward and bed, or "outpatient". */
+ place?:string;
+ /** Active allergies; null while reading. */
+ allergies:CardAllergy[]|null;
+ /** The allergy service's assessment state; "" when the read failed. */
+ allergyState:string|null;
+ /** Active diagnoses of this visit, by name. */
+ problems:string[];
+ /** The name the identity list already holds, used while the summary is read. */
+ nameHint?:string;
+}){
+ const t=T[lang];
+ const staff=useStaffNames();
+ const [summary,setSummary]=useState<Read<PatientSummary>>({phase:"loading"});
+ const [cover,setCover]=useState<Read<Coverage[]>>({phase:"loading"});
+ const [blood,setBlood]=useState<Read<BloodGroup>>({phase:"loading"});
+ const [visit,setVisit]=useState<Read<QueueVisit|null>>({phase:"loading"});
+ const [photoNote,setPhotoNote]=useState(false);
+
+ useEffect(()=>{let live=true;setSummary({phase:"loading"});(async()=>{
+  const url=summaryUrl({entryId,encounterId});
+  if(!url){setSummary({phase:"none"});return;}
+  try{const r=await getJson(url);if(!live)return;
+   if(r.status!==200){setSummary({phase:phaseOf(r.status)});return;}
+   const v=parseSummary(r.body,patientId);setSummary(v?{phase:"ready",value:v}:{phase:"unavailable"});
+  }catch{if(live)setSummary({phase:"unavailable"});}
+ })();return()=>{live=false;};},[patientId,encounterId,entryId]);
+
+ useEffect(()=>{let live=true;setCover({phase:"loading"});(async()=>{
+  const [rows,payers]=await Promise.all([insuranceApi<unknown[]>("GET","coverages",{query:{patientRef:patientId.toLowerCase(),limit:10}}),insuranceApi<unknown[]>("GET","payers",{query:{limit:100}})]);
+  if(!live)return;
+  if(!rows.ok){setCover({phase:phaseOf(rows.status)});return;}
+  const v=parseCoverages(rows.data,payers.ok?payers.data:[]);setCover(v?{phase:"ready",value:v}:{phase:"unavailable"});
+ })();return()=>{live=false;};},[patientId]);
+
+ useEffect(()=>{let live=true;setBlood({phase:"loading"});(async()=>{
+  const r=await bloodBankApi<unknown>("GET","lab-results",{query:{limit:200}});
+  if(!live)return;
+  if(!r.ok){setBlood({phase:phaseOf(r.status)});return;}
+  const v=bloodGroupOf(r.data,patientId);setBlood(v?{phase:"ready",value:v}:{phase:"unavailable"});
+ })();return()=>{live=false;};},[patientId]);
+
+ useEffect(()=>{let live=true;setVisit({phase:"loading"});(async()=>{
+  try{const r=await getJson(QUEUE_API);if(!live)return;
+   if(r.status!==200){setVisit({phase:phaseOf(r.status)});return;}
+   setVisit({phase:"ready",value:visitFromQueue(r.body,{entryId,patientId,encounterId})});
+  }catch{if(live)setVisit({phase:"unavailable"});}
+ })();return()=>{live=false;};},[patientId,encounterId,entryId]);
+
+ const qr=useMemo(()=>{
+  const payload=patientQrPayload(patientId);if(!payload)return null;
+  const code=qrcode(0,"M");code.addData(payload);code.make();return code.createDataURL(4,0);
+ },[patientId]);
+
+ const d=summary.phase==="ready"?summary.value.demographics:null;
+ const name=d?.legalName??nameHint??(summary.phase==="loading"?t.loading:t.nameUnread);
+ const pending=(r:{phase:string})=>r.phase==="loading"?t.loading:t.notRead;
+ const facts=[
+  d?.ageYears!=null?`${d.ageYears} ${t.years}${d.ageEstimated?` (${t.est})`:""}`:null,
+  d?.administrativeSex?sexLabel(d.administrativeSex,lang):null,
+  d?.dateOfBirth?`${t.born} ${birthDate(d.dateOfBirth)}`:null,
+  recordNumber(patientId)?`${t.record} ${recordNumber(patientId)}`:null,
+ ].filter(Boolean).join(" · ");
+ const identifiers=summary.phase==="ready"?summary.value.identifiers:null;
+ const contacts=summary.phase==="ready"?summary.value.contacts:null;
+ const attrRead=summary.phase==="ready"&&summary.value.attributesStatus==="available";
+ const healthId=summary.phase!=="ready"?pending(summary):!attrRead?t.notRead:healthIdOf(identifiers)??t.notRecorded;
+ const phone=summary.phase!=="ready"?pending(summary):!attrRead?t.notRead:maskPhone(phoneOf(contacts))??t.notRecorded;
+ const active=cover.phase==="ready"?cover.value.filter(c=>(c.status??"").toUpperCase()==="ACTIVE"):[];
+ const payer=cover.phase!=="ready"?pending(cover):active.length?active.map(c=>c.payer??c.policyRef??"—").join(", "):t.selfPay;
+ const v=visit.phase==="ready"?visit.value:null;
+ const visitPlace=v?(lang==="fr"?v.pointFr??v.pointEn:v.pointEn??v.pointFr)??place??t.notRecorded:visit.phase==="loading"?t.loading:place??t.notRead;
+ const arrived=v?.queuedAt?showTime(v.queuedAt):visit.phase==="loading"?t.loading:t.notRecorded;
+ const priority=v?(v.emergency?t.emergency:(lang==="fr"?v.priorityFr??v.priorityEn:v.priorityEn??v.priorityFr)??t.noPriority):visit.phase==="loading"?t.loading:t.notRecorded;
+ const doctor=v?.startedBy?staffName(staff,v.startedBy,lang):visit.phase==="loading"?t.loading:t.notRecorded;
+
+ const groupCell=blood.phase!=="ready"?<span>{pending(blood)}</span>
+  :blood.value.kind==="typed"?<span>{blood.value.group}</span>
+  :blood.value.kind==="conflict"?<span className={styles.warn}><AlertTriangle aria-hidden="true"/>{t.groupConflict}</span>
+  :<span className={styles.warn}>{t.notTyped}</span>;
+
+ return <section className={styles.card} aria-label={t.card} data-patient-summary-card>
+  <div className={styles.photo}>
+   <div className={styles.portrait} role="img" aria-label={t.photo+": "+name}><span aria-hidden="true">{initials(d?.legalName??nameHint)}</span></div>
+   <button type="button" className={"button-secondary "+styles.photoButton} aria-expanded={photoNote} aria-label={t.addPhoto} onClick={()=>setPhotoNote(x=>!x)}><Camera aria-hidden="true"/>{t.addPhotoShort}</button>
+  </div>
+  <div className={styles.main}>
+   <h2 className={styles.name}>{name}{/^synthetic/i.test(name)&&<span className={styles.chip}>{t.synthetic}</span>}</h2>
+   {facts&&<p className={styles.facts}>{facts}</p>}
+   {photoNote&&<p className={styles.note} role="status">{t.photoLater}</p>}
+   <dl className={styles.grid}>
+    <div><dt>{t.bloodGroup}</dt><dd data-blood-group={blood.phase==="ready"?blood.value.kind:blood.phase}>{groupCell}</dd></div>
+    <div><dt>{t.healthId}</dt><dd>{healthId}</dd></div>
+    <div><dt>{t.phone}</dt><dd>{phone}</dd></div>
+    <div><dt>{t.payer}</dt><dd>{payer}</dd></div>
+    <div><dt>{t.thisVisit}</dt><dd>{visitPlace}</dd></div>
+    <div><dt>{t.arrived}</dt><dd>{arrived}</dd></div>
+    <div><dt>{t.priority}</dt><dd className={v?.emergency?styles.danger:undefined}>{priority}</dd></div>
+    <div><dt>{t.doctor}</dt><dd>{doctor}</dd></div>
+   </dl>
+   <ul className={styles.tags} aria-label={t.allergy+", "+t.problem}>
+    {allergies===null&&allergyState===null&&<li className={styles.tag}>{t.allergy}: {t.loading}</li>}
+    {allergyState===""&&<li className={styles.tag+" "+styles.tagDanger}><ShieldAlert aria-hidden="true"/>{t.allergyUnread}</li>}
+    {(allergies??[]).map(a=><li key={a.label} className={styles.tag+" "+styles.tagDanger}><AlertTriangle aria-hidden="true"/>{t.allergy}: {a.label}{a.high?` (${t.highRisk})`:""}</li>)}
+    {allergies&&allergies.length===0&&allergyState==="NO_KNOWN_ALLERGIES"&&<li className={styles.tag}><ShieldCheck aria-hidden="true"/>{t.noKnownAllergy}</li>}
+    {allergies&&allergies.length===0&&allergyState==="NOT_ASSESSED"&&<li className={styles.tag+" "+styles.tagWarn}><Activity aria-hidden="true"/>{t.allergyNotAssessed}</li>}
+    {problems.map(p=><li key={p} className={styles.tag}><ClipboardList aria-hidden="true"/>{p}</li>)}
+   </ul>
+  </div>
+  {qr&&<figure className={styles.qr}>
+   {/* eslint-disable-next-line @next/next/no-img-element -- a generated data URL, nothing to optimise */}
+   <img src={qr} alt={t.qrAlt} width={84} height={84}/>
+   <figcaption>{t.scan}</figcaption>
+  </figure>}
+ </section>;
+}

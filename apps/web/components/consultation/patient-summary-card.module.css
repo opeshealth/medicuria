@@ -1,0 +1,43 @@
+/* Patient summary card at the top of the clinical workspace. Flat: border only, no shadow. Every value from the tokens in app/globals.css. */
+.card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--space-4) var(--space-5);align-items:start;padding:var(--space-4) var(--space-5);
+ border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface);min-width:0}
+.card *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+.card svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
+
+.photo{display:grid;gap:var(--space-2);justify-items:stretch;width:calc(var(--space-9) * 2)}
+.portrait{display:flex;align-items:center;justify-content:center;aspect-ratio:88/104;width:100%;border-radius:var(--radius-control);
+ background:var(--surface-subtle);border:1px solid var(--divider);color:var(--text-muted);font-size:var(--type-section-title);font-weight:var(--weight-title)}
+.photoButton{justify-content:center;gap:var(--space-1);min-height:var(--control-height-small);padding-inline:var(--space-1);font-size:var(--type-helper);white-space:nowrap}
+
+.main{display:grid;gap:var(--space-2);align-content:start}
+.name{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0;font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);color:var(--text)}
+.chip{display:inline-flex;align-items:center;padding:0 var(--space-2);border:1px solid var(--divider);border-radius:var(--radius-tag);
+ font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400;color:var(--text-muted);text-transform:uppercase}
+.facts{margin:0;color:var(--text-muted);font-size:var(--type-small);line-height:var(--lh-small)}
+.note{margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--surface-subtle);font-size:var(--type-small)}
+
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3) var(--space-4);margin:var(--space-2) 0 0}
+.grid dt{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--text-muted)}
+.grid dd{margin:var(--space-1) 0 0;font-weight:var(--weight-title);color:var(--text);font-size:var(--type-small);line-height:var(--lh-small)}
+.warn{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--warning-fg)}
+.danger{color:var(--danger-fg)}
+
+.tags{list-style:none;margin:var(--space-2) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.tag{display:inline-flex;align-items:center;gap:var(--space-1);padding:var(--space-1) var(--space-2);border-radius:var(--radius-tag);
+ background:var(--surface-subtle);color:var(--text);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.tagDanger{background:var(--danger-bg);color:var(--danger-fg)}
+.tagWarn{background:var(--warning-bg);color:var(--warning-fg)}
+
+.qr{display:grid;justify-items:center;gap:var(--space-1);margin:0}
+.qr img{display:block;width:calc(var(--space-9) * 1.75);height:auto;image-rendering:pixelated;background:var(--paper)}
+.qr figcaption{font-size:var(--type-helper);color:var(--text-muted)}
+
+/* Tablet: the facts take two columns; phone: photo and QR sit side by side above the details. */
+@media (max-width:1023px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+ .card{grid-template-columns:auto auto;padding:var(--space-4)}
+ .main{grid-column:1 / -1;grid-row:2}
+ .qr{justify-self:end}
+ .photoButton{min-height:var(--control-height-touch)}
+}
+@media print{.photoButton{display:none}}
