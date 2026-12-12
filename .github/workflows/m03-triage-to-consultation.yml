@@ -35,16 +35,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   journey:
-    # The same journey on each web server clinical-core can start with: the JDK HTTP server and Spring Boot.
-    name: journey (${{ matrix.runtime }})
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        runtime: [jdk, spring]
     env:
-      MEDICURIA_CLINICAL_RUNTIME: ${{ matrix.runtime }}
       # The job roles of the pilot (registrar, doctor at a point, ...) and patients in scope once registered at the facility.
       MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
       MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
@@ -86,15 +79,12 @@ jobs:
           "${dc[@]}" up -d --no-build --no-deps --wait --wait-timeout 180 staff-signin
           # The seed prints only how many accounts it made. The handout (staff IDs and one-time passwords) stays in the stack's secrets volume.
           "${dc[@]}" run --rm --no-deps -T staff-signin-seed
-      - name: Confirm which web server the clinical service started with
+      - name: Confirm the clinical service started on Spring Boot
         run: |
           set -euo pipefail
           line="$(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml -f deploy/synthetic/compose.staff-signin.yaml logs --no-log-prefix clinical-core 2>&1 | grep 'listening on' | tail -1)"
           echo "$line"
-          case "${{ matrix.runtime }}" in
-            spring) echo "$line" | grep -q 'Spring Boot runtime' ;;
-            jdk) if echo "$line" | grep -q 'Spring Boot runtime'; then echo 'expected the JDK HTTP server'; exit 1; fi ;;
-          esac
+          echo "$line" | grep -q 'Spring Boot runtime'
       - name: Seed the consultation points and who works at them
         run: node deploy/synthetic/e2e/seed-demo-consultation-points.mjs
       - name: Seed the billing base a registration payment needs (no visit is paid here; the journey's cashier does that)
@@ -118,7 +108,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: m03-triage-to-consultation-results-${{ matrix.runtime }}
+          name: m03-triage-to-consultation-results
           path: m03-triage-to-consultation-results
       - name: Tear down
         if: always()

@@ -57,7 +57,7 @@ final class ConsultationOneTicketPgIntegrationTest {
     (a,p)->assertEquals(patient,p),a->Optional.empty(),Clock.systemUTC())
     // The visit a started consultation opens. One visit per ticket, however often it is asked for.
     .opening((a,ticket,now)->{UUID visit=UUID.nameUUIDFromBytes(("synthetic-visit|"+ticket.entryId()).getBytes(java.nio.charset.StandardCharsets.UTF_8));opened.add(visit);return visit;});
-  // On the runtime chosen for this run (JDK server by default, Spring Boot with -Dmedicuria.test.runtime=spring): the same handler either way.
+  // On the service's own web server (Spring Boot host).
   server=ClinicalTestServer.start("/api/v1/triage/consultation-queue",handler);
   base=server.baseUrl()+"/api/v1/triage/consultation-queue";
  }

@@ -64,6 +64,12 @@ grep -l clinical-core ../../.github/workflows/* | wc -l  # 21, of which 12 run M
 
 **Stays as it is:** domain services; the hand-written JDBC (96 files call `prepareStatement`); all SQL and migrations; the strict JSON parsers; `ClinicalResponse` bodies and headers; `ModuleGate`; `ProductionConfig` refusal codes; the `app.*` row-security variable names (operations-core uses `medicuria.*`, `OperationsStore.java:46-47`; do not "align" them).
 
+## 2b. Where it stands (2026-12-12)
+
+- **Stage 3 done.** The signed-in triage to consultation journey passed on Spring Boot (CI run 48944143785: 15 of 15 steps, 159 recorded exchanges checked against the contract), next to the same journey on the JDK server. The demo and live clinical services were then switched to Spring Boot by the deployment setting, after a database backup each.
+- **Stage 6a done, on the owner's instruction ("once you switch delete the other backend").** The JDK HTTP server is no longer started anywhere: both start-up classes open the port through `ClinicalCoreApplication.serve`, `MEDICURIA_CLINICAL_RUNTIME` accepts only unset or `spring` (`jdk` refuses to start), and the JDK-against-Spring comparison test (`RuntimeParityIT`) was removed with it. Every test that hosts a handler uses the Spring Boot host. The quick way back (set the value back) no longer exists; going back means the previous image.
+- **Not yet done.** Stage 4 (handlers become Spring controllers) and stage 6b. The handlers still implement the JDK's `HttpHandler` interface and are served by Tomcat through `LegacyHandlerServlet`; `com.sun.net.httpserver` imports remain in the handler classes until stage 4 converts them.
+
 ## 3. Stages
 
 **Adapter first, not a rewrite.** The handlers use only four request calls (`getRequestHeaders` 45×, `getRequestURI` 43×, `getRequestMethod` 43×, `getRequestBody` 28×) and write every response through one class (`ClinicalResponse.java:23`); three places add a response header first (`cc/imaging/ImagingViewerGate.java:165`, `cc/statistics/StatisticsHttpHandler.java:105`, `STR:284`). `HttpExchange` is an abstract class and `Headers` a public one, so a servlet-backed subclass of seven methods hosts every handler unchanged. A rewrite first would re-create 37 hand-ordered check sequences (404, then 405/400/415/406/413, then 401, then 422/409/412, then 503: `TriageCommandHttpHandler.java:78-101`) before any proof exists.

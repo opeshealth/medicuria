@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -52,11 +51,15 @@ import org.springframework.web.context.WebApplicationContext;
  * {@link LegacyHandlerServlet}. No Spring MVC dispatcher, Spring filter, message converter, error page, security chain or data source is created.
  *
  * <p>The assembly runs first, in {@code ProductionCompositionRoot.run}: a start-up refusal still exits 78 before Spring starts and before any port is opened.
- * The JDK runtime stays the default; {@value #RUNTIME_SETTING}=spring selects this one.
+ * This is the only web server of the service. The JDK HTTP server it replaced was removed on 2026-12-12, after the signed-in triage to consultation
+ * journey passed on both.
  */
 @SpringBootApplication
 public class ClinicalCoreApplication {
- /** Process setting: {@code jdk} (default) or {@code spring}. Any other value refuses to start. */
+ /**
+  * Process setting kept from the time the service had two web servers: unset or {@code spring}. Any other value refuses to start, {@code jdk} included,
+  * so a deployment that still asks for the removed server is told so instead of silently getting another one.
+  */
  public static final String RUNTIME_SETTING="MEDICURIA_CLINICAL_RUNTIME";
 
  /**
@@ -73,11 +76,10 @@ public class ClinicalCoreApplication {
  /** Process entry point on the Spring Boot runtime. Exits 78 with a stable refusal code unless every gate passes. */
  public static void main(String[] args)throws Exception{org.medicuria.production.ProductionCompositionRoot.run("spring");}
 
- /** @return true for {@code spring}, false for {@code jdk} or an unset value, empty for anything else (the caller refuses to start) */
- public static Optional<Boolean> springRuntime(String setting){
+ /** @return true for {@code spring} or an unset value; false for anything else (the caller refuses to start) */
+ public static boolean runtimeAccepted(String setting){
   String value=setting==null?"":setting.strip();
-  if(value.isEmpty()||value.equals("jdk"))return Optional.of(false);
-  return value.equals("spring")?Optional.of(true):Optional.empty();
+  return value.isEmpty()||value.equals("spring");
  }
 
  /** A started host. Closing it stops the web server. */

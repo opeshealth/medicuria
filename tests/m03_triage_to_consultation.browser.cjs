@@ -383,20 +383,29 @@ function attachRecorder(ctx, persona) {
 }
 /** What went wrong on a page lately (script errors, console errors, failed requests, refused pages), told with a failed step. */
 const trouble = new WeakMap();
+/** Requests a page has sent that have not finished yet, with when they were sent: told with a failed step, because a browser sends at most six
+ *  requests at a time to one site and a seventh (a sign-out, say) waits until one of them ends. */
+const inFlight = new WeakMap();
 function watch(page, persona) {
+  const open = new Map();
+  inFlight.set(page, open);
+  page.on("request", r => open.set(r, Date.now()));
+  page.on("requestfinished", r => open.delete(r));
   const notes = [], add = s => { notes.push(s); if (notes.length > 30) notes.shift(); };
   const short = u => { try { const x = new URL(u); return x.pathname + (x.search ? "?…" : ""); } catch { return String(u).slice(0, 80); } };
   trouble.set(page, notes);
   page.on("pageerror", e => { add("script error: " + String(e).slice(0, 200)); console.log(`[${persona}] pageerror: ${String(e).slice(0, 200)}`); });
   page.on("console", m => { if (m.type() === "error") add("console error: " + m.text().slice(0, 200)); });
-  page.on("requestfailed", r => add(`request failed: ${r.method()} ${short(r.url())} ${(r.failure() || {}).errorText || ""}`));
-  page.on("response", r => { if (r.status() >= 400 && !new URL(r.url()).pathname.startsWith("/api/")) add(`${r.status()} ${short(r.url())}`); });
+  page.on("requestfailed", r => { open.delete(r); add(`request failed: ${r.method()} ${short(r.url())} ${(r.failure() || {}).errorText || ""}`); });
+  page.on("response", r => { if (r.status() >= 400 && (r.status() >= 500 || !new URL(r.url()).pathname.startsWith("/api/"))) add(`${r.status()} ${r.request().method()} ${short(r.url())}`); });
 }
 const whereAndWhy = page => {
   if (!page || page.isClosed()) return "";
   const notes = trouble.get(page) || [];
   let at = ""; try { const u = new URL(page.url()); at = u.pathname; } catch { /* no address */ }
-  return ` | page at ${at}${notes.length ? " | " + notes.slice(-6).join(" ; ") : " | no script error, console error or failed request seen"}`;
+  const now = Date.now(), open = [...(inFlight.get(page) || new Map())].filter(([r]) => !r.url().startsWith("data:"))
+    .map(([r, t]) => `${r.method()} ${(() => { try { return new URL(r.url()).pathname; } catch { return r.url().slice(0, 80); } })()} ${Math.round((now - t) / 1000)}s`);
+  return ` | page at ${at}${open.length ? ` | ${open.length} request(s) still open: ${open.slice(0, 8).join(", ")}` : ""}${notes.length ? " | " + notes.slice(-6).join(" ; ") : " | no script error, console error or failed request seen"}`;
 };
 const shot = (page, name) => page && !page.isClosed() ? page.screenshot({ path: path.join(OUT, screenEvidenceName(`t2c-${name}.png`)), fullPage: true }).catch(() => {}) : null;
 async function step(id, title, pageOf, run, { independent = false } = {}) {
@@ -408,7 +417,7 @@ async function step(id, title, pageOf, run, { independent = false } = {}) {
     console.log(`${id} PASS ${title}${detail ? " - " + detail : ""}`);
   } catch (e) {
     if (!independent) broken = true;
-    const told = String((e && e.message) || e).slice(0, 900) + (e instanceof Blocked ? "" : whereAndWhy(pageOf && pageOf()).slice(0, 900));
+    const told = String((e && e.message) || e).slice(0, 900) + (e instanceof Blocked ? "" : whereAndWhy(pageOf && pageOf()).slice(0, 1400));
     results.push({ id, title, status: e instanceof Blocked ? "BLOCKED" : "FAIL", detail: told });
     console.log(`${id} ${e instanceof Blocked ? "BLOCKED" : "FAIL"} ${title} - ${told}`);
   } finally { await shot(pageOf && pageOf(), id); }
@@ -1031,6 +1040,10 @@ async function ensureDirective(patientId) {
       // The queue is drawn by the running page: once it is there, the page's buttons answer. A press on the sign-out button before that
       // does nothing (run 48929340442: no sign-out request left the browser).
       await el(page, "doctorQueue").waitFor({ state: "visible", timeout: 30000 });
+      // A browser sends at most six requests at a time to one site. With the page's own loads and link prefetches still open on a busy machine
+      // (runs 48947240688 and 48949636235: page requests open for 13 s and more), the sign-out request waits behind them past the timeout. A person
+      // presses sign-out on a settled page; so does this step. Bounded: a page that never settles still gets the press after 30 s.
+      await page.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => {});
       const [out] = await Promise.all([
         page.waitForResponse(r => isPost(r, "/api/operations/auth/logout"), { timeout: 30000 }),
         el(page, "shellSignOut").first().click()]);

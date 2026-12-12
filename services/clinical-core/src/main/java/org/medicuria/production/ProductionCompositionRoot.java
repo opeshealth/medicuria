@@ -2,10 +2,8 @@ package org.medicuria.production;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -489,9 +487,9 @@ public final class ProductionCompositionRoot {
  private static ProductionRouter.Route route(String name,java.util.function.Predicate<URI> owns,HttpHandler handler){return new ProductionRouter.Route(name,owns,handler);}
  private static boolean startsWith(URI u,String prefix){return u.getRawPath()!=null&&u.getRawPath().startsWith(prefix);}
 
- /** Assembles and starts listening, refusing before the bind if any gate fails. */
- public static HttpServer start(ProductionConfig cfg,ProductionPorts ports,DataSource clinical,DataSource roster,PinnedJwksVerifier.JwksFetcher jwks,Clock clock)throws IOException{
-  return bind(cfg,assembleAndStartWorkers(cfg,ports,clinical,roster,jwks,clock));
+ /** Assembles and starts listening, refusing before the bind if any gate fails. Closing the result stops the web server. */
+ public static org.medicuria.boot.ClinicalCoreApplication.Listening start(ProductionConfig cfg,ProductionPorts ports,DataSource clinical,DataSource roster,PinnedJwksVerifier.JwksFetcher jwks,Clock clock){
+  return serve(cfg,assembleAndStartWorkers(cfg,ports,clinical,roster,jwks,clock));
  }
  /**
   * Everything start-up does before a port is opened: the assembly, where every refusal comes from, then the hourly key refresh and the relays.
@@ -513,13 +511,9 @@ public final class ProductionCompositionRoot {
   if(a.ohnMerges()!=null)a.ohnMerges().start(Duration.ofSeconds(5));
   return a;
  }
- /** The JDK runtime: opens the port on the built-in server. On the Spring Boot runtime org.medicuria.boot.ClinicalCoreApplication opens it instead. */
- public static HttpServer bind(ProductionConfig cfg,Assembly a)throws IOException{
-  HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),128);
-  server.createContext("/",a.router());
-  server.setExecutor(Executors.newFixedThreadPool(32));
-  server.start();
-  return server;
+ /** Opens the port on Spring Boot: 32 request threads, and requests in flight get 5 seconds to finish when the process is told to stop. */
+ static org.medicuria.boot.ClinicalCoreApplication.Listening serve(ProductionConfig cfg,Assembly a){
+  return org.medicuria.boot.ClinicalCoreApplication.serve(org.medicuria.boot.ClinicalCoreApplication.class,a.router(),cfg.bindHost(),cfg.port(),32,5);
  }
 
  /**
@@ -537,29 +531,22 @@ public final class ProductionCompositionRoot {
  }
 
  /**
-  * Process entry point. Exits 78 with a stable refusal code unless every gate passes. MEDICURIA_CLINICAL_RUNTIME chooses the web server: jdk (the default)
-  * or spring; any other value is a refusal.
+  * Process entry point. Exits 78 with a stable refusal code unless every gate passes. The web server is Spring Boot; MEDICURIA_CLINICAL_RUNTIME may be
+  * unset or spring, and any other value is a refusal.
   */
  public static void main(String[] args)throws Exception{run(System.getenv(org.medicuria.boot.ClinicalCoreApplication.RUNTIME_SETTING));}
  /**
-  * The same start-up on a named runtime ("jdk", "spring", or null for the default). Either way the assembly and the relays come first, so a refusal exits 78
-  * before any port is opened, and they run once.
+  * The start-up with the runtime setting given ("spring" or null). The assembly and the relays come first, so a refusal exits 78 before any port is
+  * opened, and they run once.
   */
  public static void run(String runtime)throws Exception{
-  ProductionConfig cfg;Assembly a;boolean spring;
+  ProductionConfig cfg;Assembly a;
   try{
-   spring=org.medicuria.boot.ClinicalCoreApplication.springRuntime(runtime).orElseThrow(()->no("clinical_runtime_invalid"));
+   if(!org.medicuria.boot.ClinicalCoreApplication.runtimeAccepted(runtime))throw no("clinical_runtime_invalid");
    cfg=ProductionConfig.fromEnvironment(System.getenv());
    a=assembleAndStartWorkers(cfg,ProductionPorts.discover(),driverManager(cfg,cfg.clinicalDb()),driverManager(cfg,cfg.rosterDb()),PinnedJwksVerifier.https(SSLContext.getDefault()),Clock.systemUTC());
   }catch(ProductionStartupRefused r){System.err.println("clinical-core refused to start: "+r.code());System.exit(78);return;}
-  if(spring){
-   // Same limits as bind(): 32 request threads, and in-flight requests get the 5 seconds that server.stop(5) gives them.
-   var host=org.medicuria.boot.ClinicalCoreApplication.serve(org.medicuria.boot.ClinicalCoreApplication.class,a.router(),cfg.bindHost(),cfg.port(),32,5);
-   System.err.println("clinical-core listening on "+cfg.bindHost()+":"+host.port()+" (Spring Boot runtime)");
-   return;
-  }
-  HttpServer server=bind(cfg,a);
-  Runtime.getRuntime().addShutdownHook(new Thread(()->server.stop(5)));
-  System.err.println("clinical-core listening on "+server.getAddress());
+  var host=serve(cfg,a);
+  System.err.println("clinical-core listening on "+cfg.bindHost()+":"+host.port()+" (Spring Boot runtime)");
  }
 }

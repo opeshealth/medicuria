@@ -1,4 +1,4 @@
-name: clinical-core - JDK HTTP server against Spring Boot host, same handlers (engineering, not a runtime switch)
+name: clinical-core - Spring Boot start-up refusals (the only web server since 2026-12-12)
 on:
   pull_request:
     paths:
@@ -34,7 +34,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   runtime-parity:
-    name: Same raw requests to both runtimes on Java 25; start-up refusals on both
+    name: Start-up refusals on Java 25, before Spring Boot opens a port
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -44,16 +44,16 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: Runtime parity and start-up refusal tests
+      - name: Start-up refusal tests
         working-directory: services/clinical-core
-        run: mvn -B -ntp test -Psynthetic-test-deployment -Dtest=RuntimeParityIT,RuntimeStartupRefusalTest,SyntheticRuntimeStartupRefusalTest,ProductionStartupRefusalTest,SyntheticDeploymentRefusalTest,SyntheticIsolationTest
+        run: mvn -B -ntp test -Psynthetic-test-deployment -Dtest=RuntimeStartupRefusalTest,SyntheticRuntimeStartupRefusalTest,ProductionStartupRefusalTest,SyntheticDeploymentRefusalTest,SyntheticIsolationTest
       - name: Fail when a class was skipped or did not run
         working-directory: services/clinical-core
         run: |
-          for c in org.medicuria.parity.RuntimeParityIT org.medicuria.production.RuntimeStartupRefusalTest org.medicuria.testdeployment.SyntheticRuntimeStartupRefusalTest; do
+          for c in org.medicuria.production.RuntimeStartupRefusalTest org.medicuria.testdeployment.SyntheticRuntimeStartupRefusalTest; do
             f="target/surefire-reports/TEST-$c.xml"
             test -f "$f" || { echo "not run: $c"; exit 1; }
             grep -q 'skipped="0"' "$f" || { echo "skipped tests in $c"; exit 1; }
           done
       - name: Evidence boundary
-        run: echo 'Compares the two runtimes on raw HTTP without a database. Not the PostgreSQL journeys on the Spring runtime, not a deployed runtime switch, not clinical acceptance.'
+        run: echo 'Start-up refusals without a database. The signed-in journey on Spring Boot is the m03-triage-to-consultation workflow. Not clinical acceptance.'

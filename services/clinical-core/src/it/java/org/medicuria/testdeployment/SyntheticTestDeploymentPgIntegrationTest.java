@@ -1,6 +1,5 @@
 package org.medicuria.testdeployment;
 
-import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.lang.reflect.Proxy;
@@ -38,7 +37,7 @@ final class SyntheticTestDeploymentPgIntegrationTest {
  private final UUID cell=UUID.randomUUID(),tenant=UUID.randomUUID(),fac=UUID.randomUUID(),fac2=UUID.randomUUID();
  private final UUID clin=UUID.randomUUID(),appr=UUID.randomUUID(),mgr=UUID.randomUUID(),nurse=UUID.randomUUID(),charge=UUID.randomUUID(),viewer=UUID.randomUUID(),revoked=UUID.randomUUID(),elsewhere=UUID.randomUUID();
  private final UUID p1=UUID.randomUUID(),p2=UUID.randomUUID(),pMerged=UUID.randomUUID(),pUnknown=UUID.randomUUID(),pForeign=UUID.randomUUID();
- private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
+ private org.medicuria.boot.ClinicalCoreApplication.Listening server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
  private final java.security.PrivateKey priv=KEY.pair().getPrivate();
 
  private static Connection scopedConn(org.medicuria.security.TrustedAccessContext a)throws SQLException{
@@ -80,7 +79,7 @@ final class SyntheticTestDeploymentPgIntegrationTest {
   e.put("MEDICURIA_TEST_DB_URL","jdbc:postgresql://127.0.0.1:5432/synthetic_test_db");
   var cfg=SyntheticDeploymentConfig.fromEnvironment(e);
   server=SyntheticTestCompositionRoot.start(cfg,runtime(),Clock.systemUTC());
-  base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
+  base=URI.create("http://127.0.0.1:"+server.port());
  }
  private String tok(UUID actor,UUID f){return SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,actor,tenant,f,Instant.now().minusSeconds(5),300);}
  private String tok(UUID actor){return tok(actor,fac);}
@@ -113,7 +112,7 @@ final class SyntheticTestDeploymentPgIntegrationTest {
   assertEquals(201,call("POST","/api/v1/clinical/adt/encounters/"+e+"/consent",tok(nurse),"{\"commandId\":\""+UUID.randomUUID()+"\",\"patientId\":\""+p+"\",\"decision\":\"GRANTED\",\"basis\":\"PATIENT\",\"evidenceRef\":\"SYNTHETIC CONSENT FORM 1\"}").statusCode());
  }
  private static Object[] rows(String sql){try(Connection c=admin();Statement st=c.createStatement();ResultSet r=st.executeQuery(sql)){r.next();return new Object[]{r.getObject(1),r.getObject(2)};}catch(Exception x){return new Object[]{x.toString()};}}
- private void stop(){if(server!=null)server.stop(0);}
+ private void stop(){if(server!=null)server.close();}
 
  @Test void bannerModeEndpointAndEveryResponseCarryTheSyntheticMarker()throws Exception{
   ready();var old=System.err;var cap=new ByteArrayOutputStream();System.setErr(new PrintStream(cap));

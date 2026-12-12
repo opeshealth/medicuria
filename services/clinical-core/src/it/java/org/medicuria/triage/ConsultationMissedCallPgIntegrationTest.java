@@ -45,7 +45,7 @@ final class ConsultationMissedCallPgIntegrationTest {
   var handler=new ConsultationHttpHandler(new BearerAdmission(auth),a->new ConsultationJdbc(f.scoped(a)),
     (a,p,cap,t)->Optional.of(new TrustedClinicalAccessEvidence(a.tenantId(),a.facilityId(),a.actorId(),p,t.minusSeconds(30),t.plusSeconds(60),true,true,true,true,true,true,true,Set.of(cap))),
     (a,p)->assertEquals(patient,p),a->Optional.empty(),Clock.systemUTC());
-  // JDK server by default; -Dmedicuria.test.runtime=spring runs the same journey on the Spring Boot host.
+  // On the service's own web server (Spring Boot host).
   server=ClinicalTestServer.start("/api/v1/triage/consultation-queue",handler);
   url=URI.create(server.baseUrl()+"/api/v1/triage/consultation-queue/"+entry);
  }

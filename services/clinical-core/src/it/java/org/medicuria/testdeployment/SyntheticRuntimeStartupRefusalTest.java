@@ -11,8 +11,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 /**
- * The test-stack start-up as a process, on both runtimes: a refusal exits 78 with its stable code and, on the Spring Boot runtime, before any web server
- * starts. No database and no roster file: every case is refused while the environment is read.
+ * The test-stack start-up as a process: a refusal exits 78 with its stable code before any web server starts. No database and no roster file: every case is refused while the environment is read.
  */
 final class SyntheticRuntimeStartupRefusalTest {
  private static final String SETTING="MEDICURIA_CLINICAL_RUNTIME",ROOT="org.medicuria.testdeployment.SyntheticTestCompositionRoot",
@@ -35,18 +34,19 @@ final class SyntheticRuntimeStartupRefusalTest {
   }finally{process.destroyForcibly();}
  }
 
- @Test void aRuntimeThatIsNeitherJdkNorSpringIsRefused()throws Exception{
-  for(String value:new String[]{"tomcat","Spring","JDK"}){
+ /** The JDK HTTP server was removed: a deployment that still names it is told so, and nothing starts. */
+ @Test void aRuntimeOtherThanSpringIsRefusedAndSoIsTheRemovedJdkServer()throws Exception{
+  for(String value:new String[]{"jdk","tomcat","Spring","JDK"}){
    Exit exit=start(ROOT,Map.of(SETTING,value));
    assertEquals(78,exit.code(),value+": "+exit.output());
    assertTrue(exit.output().contains("synthetic test deployment refused: clinical_runtime_invalid"),value+": "+exit.output());
   }
  }
 
- /** With nothing but the runtime set, the first gate (the test-deployment flag) refuses, whichever runtime and whichever start-up class. */
- @Test void theSameRefusalOnEitherRuntimeAndNoWebServerStarts()throws Exception{
+ /** With nothing but the runtime set (or not set at all), the first gate (the test-deployment flag) refuses, whichever start-up class. */
+ @Test void theSameRefusalFromEitherStartUpClassAndNoWebServerStarts()throws Exception{
   String expected="synthetic test deployment refused: test_deployment_flag_missing";
-  for(String[] run:new String[][]{{ROOT,"jdk"},{ROOT,"spring"},{SPRING,"spring"},{SPRING,null}}){
+  for(String[] run:new String[][]{{ROOT,null},{ROOT,"spring"},{SPRING,"spring"},{SPRING,null}}){
    Exit exit=start(run[0],run[1]==null?Map.of():Map.of(SETTING,run[1]));
    assertEquals(78,exit.code(),run[0]+": "+exit.output());
    assertTrue(exit.output().contains(expected),run[0]+": "+exit.output());
