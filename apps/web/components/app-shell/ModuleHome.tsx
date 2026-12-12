@@ -18,7 +18,8 @@ import {isDoctorHome} from "../../lib/dashboards/doctor.mjs";
 import {OfficeDashboard} from "../dashboards/office/OfficeDashboard";
 import {TriageDashboard,isTriageArea} from "../dashboards/triage/TriageDashboard";
 import {DiagnosticsDashboard} from "../dashboards/diagnostics/DiagnosticsDashboard";
-import {diagnosticsRole} from "../../lib/dashboards/diagnostics.mjs";
+import {diagnosticsHomeArea,diagnosticsRole} from "../../lib/dashboards/diagnostics.mjs";
+import {profileHome} from "../../lib/app-shell/role-profile.mjs";
 import {officeRoleFor} from "../../lib/dashboards/office.mjs";
 import {FallbackRoleWidgets,hasFallbackRoleWidget} from "./FallbackRoleWidgets";
 import styles from "./workspace-home.module.css";
@@ -78,7 +79,8 @@ export function ModuleHome({scope,state,workArea,refused=false}:{scope:"workforc
  const doctor=home&&!triage&&!nurse&&!clerkOffice&&(isDoctorHome(workArea)&&(profile?PHYSICIAN_PROFILES.has(profile):true)||isPhysicianUser&&(workArea==="M03"||workArea==="M06"||!!profile&&workArea==="M04"));
  const effectiveOfficeArea=clerkOffice?"M01":workArea;
  const office=home&&!triage&&!nurse&&!doctor&&!!officeRoleFor(effectiveOfficeArea);
- const diagnostics=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!office?diagnosticsRole(workArea,state.statuses):null;
+ // Without ?area= (straight after sign-in) a department person's own diagnostics home is shown: their role's home area, or the one open diagnostics area.
+ const diagnostics=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!office?diagnosticsRole(workArea??diagnosticsHomeArea(state.statuses,state.roleProfile?profileHome(state.roleProfile):undefined),state.statuses):null;
  const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
  const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
   :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>:null;
