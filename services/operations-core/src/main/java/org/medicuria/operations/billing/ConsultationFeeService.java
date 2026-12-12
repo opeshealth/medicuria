@@ -64,11 +64,15 @@ public class ConsultationFeeService {
   return drafted;
  }
 
- /** State of one arrival, derived from its billable item, charge and invoice (never stored). */
+ /**
+  * State of one arrival, derived from its billable item, charge and invoice (never stored). An unpriced item is NOT_CONFIGURED only once the
+  * pricing worker has tried it (tried_at set, with its reason); before that first try it is PREPARING, so a busy worker is never shown as a fee
+  * the hospital forgot to set up.
+  */
  private static final String ROWS="SELECT b.source_ref AS visit_ref,b.patient_ref,l.display_name,b.occurred_at,b.status AS item_status,b.reason,"+
   "c.charge_id,c.status AS charge_status,c.net_minor+c.tax_minor AS charge_minor,c.currency AS charge_currency,c.account_id,"+
   "i.invoice_id,i.status AS invoice_status,i.version AS invoice_version,i.total_minor,(i.total_minor-i.paid_minor-i.payer_allocated_minor) AS due_minor,i.currency AS invoice_currency,"+
-  "CASE WHEN b.status='UNPRICED' THEN 'NOT_CONFIGURED' WHEN c.status='REVERSED' OR i.status='CANCELLED' THEN 'CANCELLED' "+
+  "CASE WHEN b.status='UNPRICED' AND b.tried_at IS NOT NULL THEN 'NOT_CONFIGURED' WHEN b.status='UNPRICED' THEN 'PREPARING' WHEN c.status='REVERSED' OR i.status='CANCELLED' THEN 'CANCELLED' "+
   "WHEN i.status='SETTLED' OR (i.status='ISSUED' AND i.total_minor-i.paid_minor-i.payer_allocated_minor<=0) THEN 'PAID' "+
   "WHEN i.status IN('DRAFT','ISSUED') THEN 'AWAITING_PAYMENT' ELSE 'PREPARING' END AS fee_state "+
   "FROM "+T+"m19_billable_items b LEFT JOIN "+T+"m19_charges c ON c.cell_id=b.cell_id AND c.facility_id=b.facility_id AND c.charge_id=b.charge_id "+

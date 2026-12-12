@@ -37,6 +37,26 @@ final class ConsultationFeePgTest {
   }
  }
 
+ /**
+  * Between the arrival and the pricing worker's first try nobody knows yet whether the fee is set up. It is being prepared: not cleared, not
+  * collectable, and not reported to the administrator as missing (a busy worker is not a missing fee). Only a failed try says NOT_CONFIGURED.
+  */
+ @Test void anArrivalThePricingWorkerHasNotTriedYetIsPreparingNotMissing(){
+  ready();var d=new Desk();UUID visit=UUID.randomUUID(),patient=UUID.randomUUID();
+  assertTrue(d.capture.record(d.f.cell,d.f.fac,new ChargeCaptureService.Item(ConsultationFeeService.KIND,visit,"ARRIVAL","Consultation fee",patient,null,BigDecimal.ONE,Instant.now())));
+  var row=d.row(visit,true);
+  assertNotNull(row,"listed for the cashier");
+  assertEquals("PREPARING",row.get("state"));assertNull(row.get("reason"));assertEquals(false,row.get("collectable"));
+  assertEquals(0L,((Number)d.fees.worklist(d.desk,true,0,50).get("notConfigured")).longValue());
+  var c=d.visit(visit,patient);
+  assertEquals("NO_ACCOUNT",c.get("state"));assertEquals(false,c.get("cleared"));
+  code("consultation_fee_not_ready",()->d.collect(visit,500,"k0"));
+  // the worker tries, there is no tariff for it: now it is missing, and said so
+  d.capture.price(d.f.cell,d.f.fac,50);
+  assertEquals("NOT_CONFIGURED",d.row(visit,true).get("state"));
+  assertEquals("FEE_NOT_CONFIGURED",d.visit(visit,patient).get("state"));
+ }
+
  @Test void anArrivalWithoutAConfiguredFeeIsNeverClearedAndTellsTheAdministrator(){
   ready();var d=new Desk();UUID visit=UUID.randomUUID(),patient=UUID.randomUUID();
   d.arrive(visit,patient);
