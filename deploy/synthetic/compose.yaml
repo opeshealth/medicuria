@@ -162,7 +162,7 @@ services:
       MEDICURIA_OUTBOX_DB_USER: medicuria_outbox_dispatcher
       MEDICURIA_TEST_BIND: clinical-core
       MEDICURIA_TEST_PORT: "8480"
-      # Which web server answers: jdk (also when unset) or spring (Spring Boot). A deployment setting; any other value refuses to start.
+      # clinical-core runs on Spring Boot. Unset or spring; any other value (jdk included: that server was removed) refuses to start.
       MEDICURIA_CLINICAL_RUNTIME: ${MEDICURIA_CLINICAL_RUNTIME:-}
       # M11 scheduled escalation of unacknowledged critical results (hospital settings, no default). Unset: clinical-core warns that escalation is
       # manual only; the production composition root refuses to start with M11 on and these unset.

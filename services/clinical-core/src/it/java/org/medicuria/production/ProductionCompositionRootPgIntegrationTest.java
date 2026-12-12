@@ -1,6 +1,5 @@
 package org.medicuria.production;
 
-import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import java.io.FileInputStream;
@@ -149,7 +148,7 @@ final class ProductionCompositionRootPgIntegrationTest {
   public Clock withZone(ZoneId z){return this;}
   public Instant instant(){return Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS).plusNanos(789);}
  };
- private HttpServer boot(Map<String,String> e)throws Exception{
+ private org.medicuria.boot.ClinicalCoreApplication.Listening boot(Map<String,String> e)throws Exception{
   var cfg=ProductionConfig.fromEnvironment(e);
   return ProductionCompositionRoot.start(cfg,ports(),runtime(),source(env("MEDICURIA_CC_TEST_JDBC_URL"),rosterUser,"synthetic-roster-only"),PinnedJwksVerifier.https(tls),NANO);
  }
@@ -196,7 +195,7 @@ final class ProductionCompositionRootPgIntegrationTest {
   e.put("MEDICURIA_OUTBOX_DB_PASSWORD",Optional.ofNullable(env("MEDICURIA_CC_TEST_DISPATCHER_PASSWORD")).orElse("cc-ci-only"));
   var server=boot(e);
   try{var r=call(port,"GET","/health/ready",null,null);assertEquals(200,r.statusCode());assertTrue(r.body().contains("\"worker\":\"RUNNING\""),r.body());}
-  finally{server.stop(0);}
+  finally{server.close();}
  }
 
  @Test void servesTheEncounterJourneyOverHttpAndRestrictedPostgres()throws Exception{
@@ -228,7 +227,7 @@ final class ProductionCompositionRootPgIntegrationTest {
    assertEquals(404,call(port,"POST",prov(otherPatient,e2),tok(clin),null).statusCode(),"no consent evidence for this patient");
    assertEquals(404,call(port,"POST",prov(patient,e2),tok(noCare),null).statusCode(),"patient outside the actor's care scope");
    assertEquals(404,call(port,"GET",enc(patient,e,"summary"),tok(noCare),null).statusCode());
-  }finally{server.stop(0);}
+  }finally{server.close();}
  }
 
  @Test void tokensFromTheWrongIssuerOrKeyAreRefused()throws Exception{
@@ -260,7 +259,7 @@ final class ProductionCompositionRootPgIntegrationTest {
    var tampered=claims(noCare,fac);
    assertEquals(401,call(port,"GET",path,parts[0]+"."+b64("{\"sub\":\"x\"}".getBytes(StandardCharsets.UTF_8))+"."+parts[2],null).statusCode(),"tampered payload");
    assertNotNull(tampered);
-  }finally{server.stop(0);}
+  }finally{server.close();}
  }
 
  @Test void theRosterDecidesAdmissionOnEveryRequest()throws Exception{
@@ -276,7 +275,7 @@ final class ProductionCompositionRootPgIntegrationTest {
    assertEquals(401,call(port,"GET",path,sign(idpKey,kid,claims(clin,fac2)),null).statusCode(),"grant is for another facility");
    var otherTenant=claims(clin,fac);otherTenant.put("tenant_id",UUID.randomUUID().toString());
    assertEquals(401,call(port,"GET",path,sign(idpKey,kid,otherTenant),null).statusCode(),"token for another tenant");
-  }finally{server.stop(0);}
+  }finally{server.close();}
  }
 
  private static String disclosure(UUID actor,UUID tenant,UUID fac,UUID patient,String resource){
@@ -303,14 +302,14 @@ final class ProductionCompositionRootPgIntegrationTest {
    assertEquals(400,call(port,"POST",path,tok(clin),disclosure(clin,tenant,fac,patient,"billing.records")).statusCode(),"unknown resource");
    assertEquals(400,call(port,"POST",path,tok(clin),"{}").statusCode());
    assertEquals(401,call(port,"POST",path,"not-a-token-value",disclosure(clin,tenant,fac,patient,"patient.demographics")).statusCode());
-  }finally{server.stop(0);}
+  }finally{server.close();}
   var e=config(freePort());e.remove("MEDICURIA_M32_PROVIDER");
   int unconfigured=Integer.parseInt(e.get("MEDICURIA_CLINICAL_PORT"));
   var bare=boot(e);
   try{
    assertEquals(404,call(unconfigured,"POST","/api/v1/security/patient-disclosure",tok(clin),disclosure(clin,tenant,fac,patient,"patient.demographics")).statusCode(),"refused when M32 is not configured");
    assertEquals(200,call(unconfigured,"GET","/api/v1/facility/context",tok(clin),null).statusCode());
-  }finally{bare.stop(0);}
+  }finally{bare.close();}
  }
 
  /** Runs one identical request from n threads released together, returning every answer. */
@@ -343,7 +342,7 @@ final class ProductionCompositionRootPgIntegrationTest {
    assertEquals(8,statusCount(outside,404),"unknown patients stay not found under load");
    var refused=race(8,()->call(port,"GET","/api/v1/facility/context","not-a-token-value",null));
    assertEquals(8,statusCount(refused,401));
-  }finally{server.stop(0);}
+  }finally{server.close();}
  }
 
  @Test void disclosureDecisionsAreReevaluatedOnEveryRequestAndNeverCrossActors()throws Exception{
@@ -372,7 +371,7 @@ final class ProductionCompositionRootPgIntegrationTest {
     assertEquals(4,statusCount(race(4,()->call(port,"POST",path,tok(clin),body)),404));
    }finally{consented.add(patient);}
    assertEquals(200,call(port,"POST",path,tok(clin),body).statusCode(),"restored consent is honoured");
-  }finally{consented.add(patient);server.stop(0);}
+  }finally{consented.add(patient);server.close();}
  }
 
  @Test void provisioningIsOnceOnlyUnderReplayAndRace()throws Exception{
@@ -387,7 +386,7 @@ final class ProductionCompositionRootPgIntegrationTest {
    try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT count(*),max(revision) FROM medicuria_longitudinal_cases_quarantine WHERE encounter_id=?")){
     s.setObject(1,e);try(ResultSet r=s.executeQuery()){assertTrue(r.next());assertEquals(1,r.getLong(1));assertEquals(0,r.getLong(2));}
    }
-  }finally{server.stop(0);}
+  }finally{server.close();}
  }
 
  @Test void encounterCommandsReplayByCommandIdAndAdmitOneWinnerPerRevision()throws Exception{
@@ -412,7 +411,7 @@ final class ProductionCompositionRootPgIntegrationTest {
    try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT revision FROM medicuria_longitudinal_cases_quarantine WHERE encounter_id=?")){
     s.setObject(1,e);try(ResultSet r=s.executeQuery()){assertTrue(r.next());assertEquals(2,r.getLong(1),"check-in and one activation only");}
    }
-  }finally{server.stop(0);}
+  }finally{server.close();}
  }
 
  @Test void unconfiguredConsentRefusesPatientRoutesButTheProcessServes()throws Exception{
@@ -424,7 +423,7 @@ final class ProductionCompositionRootPgIntegrationTest {
    assertEquals(200,call(port,"GET","/api/v1/clinical/wards/occupancy",tok(clin),null).statusCode(),"facility-level work does not depend on the port");
    assertEquals(404,call(port,"POST",prov(patient,UUID.randomUUID()),tok(clin),null).statusCode(),"refused without M32");
    assertEquals(404,call(port,"GET",enc(patient,UUID.randomUUID(),"summary"),tok(clin),null).statusCode(),"refused without M32");
-  }finally{server.stop(0);}
+  }finally{server.close();}
  }
 
  @Test void gatedModulesStayDarkWithoutBothFlagAndReference()throws Exception{
@@ -436,7 +435,7 @@ final class ProductionCompositionRootPgIntegrationTest {
     var r=call(port,"GET",p,tok(clin),null);
     assertEquals(503,r.statusCode(),p);assertTrue(r.body().contains("module_not_authorized"),r.body());
    }
-  }finally{server.stop(0);}
+  }finally{server.close();}
   var flagOnly=config(freePort());flagOnly.put("MEDICURIA_M07_ENABLED","true");flagOnly.put("MEDICURIA_M12_ENABLED","true");flagOnly.put("MEDICURIA_M10_ENABLED","true");flagOnly.put("MEDICURIA_M08_ENABLED","true");flagOnly.put("MEDICURIA_M09_ENABLED","true");flagOnly.put("MEDICURIA_M11_ENABLED","true");
   int p2=Integer.parseInt(flagOnly.get("MEDICURIA_CLINICAL_PORT"));server=boot(flagOnly);
   try{
@@ -446,14 +445,14 @@ final class ProductionCompositionRootPgIntegrationTest {
    assertEquals(503,call(p2,"GET",medication,tok(clin),null).statusCode());
    assertEquals(503,call(p2,"GET",mar,tok(clin),null).statusCode());
    assertEquals(503,call(p2,"GET",lab,tok(clin),null).statusCode());
-  }finally{server.stop(0);}
+  }finally{server.close();}
   var open=config(freePort());open.put("MEDICURIA_M07_ENABLED","true");open.put("MEDICURIA_M07_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M12_ENABLED","true");open.put("MEDICURIA_M12_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M10_ENABLED","true");open.put("MEDICURIA_M10_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M08_ENABLED","true");open.put("MEDICURIA_M08_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M09_ENABLED","true");open.put("MEDICURIA_M09_AUTHORIZATION_REF","synthetic-ref-0001");open.put("MEDICURIA_M11_ENABLED","true");open.put("MEDICURIA_M11_AUTHORIZATION_REF","synthetic-ref-0001");
   // An open M11 needs its scheduled critical-result sweep (synthetic identity and facility; the interval is a test value, not a hospital setting).
   open.put("MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID",UUID.randomUUID().toString());open.put("MEDICURIA_M11_CRITICAL_SWEEP_FACILITIES",UUID.randomUUID().toString());open.put("MEDICURIA_M11_CRITICAL_SWEEP_SECONDS","900");
   int p3=Integer.parseInt(open.get("MEDICURIA_CLINICAL_PORT"));server=boot(open);
   try{
    for(String p:List.of(allergies,imaging,nursing,medication,mar,lab))assertNotEquals(503,call(p3,"GET",p,tok(clin),null).statusCode(),"the gate opens with both inputs: "+p);
-  }finally{server.stop(0);}
+  }finally{server.close();}
  }
 
  @Test void everyMountedRouteHasExactlyOneOwner()throws Exception{

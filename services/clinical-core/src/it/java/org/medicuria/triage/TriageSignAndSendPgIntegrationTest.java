@@ -89,7 +89,7 @@ final class TriageSignAndSendPgIntegrationTest {
     .reportingHandoff((a,p,caseId)->{var h=eligibility.handoff(a,p,caseId);return new TriageCommandHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason());});
   var reads=new TriageReadHttpHandler(new BearerAdmission(auth),evidence,new TriageAuthenticatedReadGateway(port),Clock.systemUTC())
     .reportingHandoff((a,p,caseId)->{var h=eligibility.handoff(a,p,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
-  // On the runtime chosen for this run (JDK server by default, Spring Boot with -Dmedicuria.test.runtime=spring): the same handlers either way.
+  // On the service's own web server (Spring Boot host).
   // Reads and commands share the path prefix, told apart as the composition root tells them apart.
   // The triage board the nurse works from, as the composition root wires it.
   org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource boardEvidence=evidence::resolve;

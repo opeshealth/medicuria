@@ -5,7 +5,6 @@ import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpPrincipal;
-import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.FilterInputStream;
 import java.io.FilterOutputStream;
@@ -24,22 +23,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import org.medicuria.boot.ClinicalCoreApplication;
 import org.medicuria.boot.PrefixRouter;
 
 /**
- * Hosts clinical-core handlers for a test on either web server, so the same test can run on both (stage 0 of
- * docs/engineering/clinical-core-spring-boot-migration.md). The runtime comes from the system property {@value #RUNTIME_PROPERTY}: {@code jdk}
- * (default) or {@code spring}.
- *
- * <ul>
- * <li>JDK: {@code HttpServer} with one context per prefix, exactly what the tests created by hand until now.</li>
- * <li>Spring: the service's own host, {@link ClinicalCoreApplication#serve}, with the same servlet and Tomcat settings as the real
- *     process; the prefixes are dispatched by {@link PrefixRouter}.</li>
- * </ul>
- * Both listen on 127.0.0.1 on a free port.
+ * Hosts clinical-core handlers for a test on the service's own web server: the Spring Boot host, {@link ClinicalCoreApplication#serve}, with the same
+ * servlet and Tomcat settings as the real process; the prefixes are dispatched by {@link PrefixRouter}. It listens on 127.0.0.1 on a free port.
  *
  * <p>When the system property {@value #RECORD_PROPERTY} names a file, every request a handler receives is appended to it as one JSON line with the fields
  * {@code method}, {@code path}, {@code status}, {@code requestBody}, {@code responseBody} and {@code responseHeaders}. The recorder only copies what
@@ -47,52 +36,26 @@ import org.medicuria.boot.PrefixRouter;
  * {@code responseHeaders} are the ones the handler set (lower-case names).
  */
 public final class ClinicalTestServer implements AutoCloseable {
- public enum Runtime { JDK, SPRING }
- public static final String RUNTIME_PROPERTY="medicuria.test.runtime";
  public static final String RECORD_PROPERTY="medicuria.test.http.record";
  /** Request threads of a test server. The journeys that race two requests need more than one. */
  public static final int THREADS=4;
  private static final Object RECORD_LOCK=new Object();
 
- private final Runtime runtime;
  private final int port;
  private final AutoCloseable stop;
+ private ClinicalTestServer(int port,AutoCloseable stop){this.port=port;this.stop=stop;}
 
- private ClinicalTestServer(Runtime runtime,int port,AutoCloseable stop){this.runtime=runtime;this.port=port;this.stop=stop;}
-
- /** The runtime chosen for this test run. An unknown value fails the test rather than silently falling back to the JDK server. */
- public static Runtime configured(){
-  String value=System.getProperty(RUNTIME_PROPERTY,"jdk").strip().toLowerCase(Locale.ROOT);
-  return switch(value){
-   case "","jdk"->Runtime.JDK;
-   case "spring"->Runtime.SPRING;
-   default->throw new IllegalArgumentException(RUNTIME_PROPERTY+" must be jdk or spring, not "+value);
-  };
- }
-
- /** One handler under one path prefix, on the configured runtime. */
- public static ClinicalTestServer start(String prefix,HttpHandler handler)throws IOException{return start(configured(),Map.of(prefix,handler));}
- /** Several prefixes, on the configured runtime. */
- public static ClinicalTestServer start(Map<String,HttpHandler> contexts)throws IOException{return start(configured(),contexts);}
- /** Several prefixes on a named runtime; the parity test starts one of each. */
- public static ClinicalTestServer start(Runtime runtime,Map<String,HttpHandler> contexts)throws IOException{
-  Objects.requireNonNull(runtime);
+ /** One handler under one path prefix. */
+ public static ClinicalTestServer start(String prefix,HttpHandler handler){return start(Map.of(prefix,handler));}
+ /** Several prefixes. */
+ public static ClinicalTestServer start(Map<String,HttpHandler> contexts){
   Map<String,HttpHandler> hosted=new LinkedHashMap<>();
   Path record=recordFile();
   contexts.forEach((prefix,handler)->hosted.put(prefix,record==null?Objects.requireNonNull(handler):new Recording(handler,record)));
-  if(runtime==Runtime.SPRING){
-   ClinicalCoreApplication.Listening host=ClinicalCoreApplication.serve(ClinicalCoreApplication.class,new PrefixRouter(hosted),"127.0.0.1",0,THREADS,0);
-   return new ClinicalTestServer(runtime,host.port(),host);
-  }
-  HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
-  ExecutorService workers=Executors.newFixedThreadPool(THREADS,r->{Thread t=new Thread(r,"clinical-test-server");t.setDaemon(true);return t;});
-  server.setExecutor(workers);
-  hosted.forEach(server::createContext);
-  server.start();
-  return new ClinicalTestServer(runtime,server.getAddress().getPort(),()->{server.stop(0);workers.shutdownNow();});
+  ClinicalCoreApplication.Listening host=ClinicalCoreApplication.serve(ClinicalCoreApplication.class,new PrefixRouter(hosted),"127.0.0.1",0,THREADS,0);
+  return new ClinicalTestServer(host.port(),host);
  }
 
- public Runtime runtime(){return runtime;}
  public int port(){return port;}
  /** {@code http://127.0.0.1:<port>}, without a trailing slash. */
  public String baseUrl(){return "http://127.0.0.1:"+port;}

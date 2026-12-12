@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 /**
- * The start-up gate as a process, on both runtimes (stage 1 of docs/engineering/clinical-core-spring-boot-migration.md): a refusal exits 78 with its stable
- * code, and on the Spring Boot runtime it does so before any port is opened. No database: every case is refused while the configuration is read.
+ * The start-up gate as a process (docs/engineering/clinical-core-spring-boot-migration.md): a refusal exits 78 with its stable code, before any port
+ * is opened. No database: every case is refused while the configuration is read.
  * Synthetic values only.
  */
 final class RuntimeStartupRefusalTest {
@@ -48,8 +48,9 @@ final class RuntimeStartupRefusalTest {
   return assertThrows(ProductionStartupRefused.class,()->ProductionConfig.fromEnvironment(incomplete())).code();
  }
 
- @Test void aRuntimeThatIsNeitherJdkNorSpringIsRefused()throws Exception{
-  for(String value:new String[]{"tomcat","Spring","JDK","jdk,spring"}){
+ /** The JDK HTTP server was removed: a deployment that still names it is told so, and nothing starts. */
+ @Test void aRuntimeOtherThanSpringIsRefusedAndSoIsTheRemovedJdkServer()throws Exception{
+  for(String value:new String[]{"jdk","tomcat","Spring","JDK","jdk,spring"}){
    Map<String,String> environment=ProductionStartupRefusalTest.good();
    environment.put(SETTING,value);
    Exit exit=start(ROOT,environment);
@@ -58,9 +59,9 @@ final class RuntimeStartupRefusalTest {
   }
  }
 
- @Test void theSameRefusalOnEitherRuntime()throws Exception{
+ @Test void theSameRefusalWithTheSettingUnsetOrSpringAndFromEitherStartUpClass()throws Exception{
   String expected="clinical-core refused to start: "+expectedCode();
-  for(String value:new String[]{null,"","jdk","spring"}){
+  for(String value:new String[]{null,"","spring"}){
    Map<String,String> environment=incomplete();
    if(value!=null)environment.put(SETTING,value);
    Exit exit=start(ROOT,environment);
@@ -76,7 +77,7 @@ final class RuntimeStartupRefusalTest {
   * The configured port is held by this test. A start-up that reached the web server would fail on the occupied port instead of exiting 78 with its refusal
   * code, and would have logged the server starting.
   */
- @Test void onTheSpringRuntimeARefusalComesBeforeAnyPortIsOpened()throws Exception{
+ @Test void aRefusalComesBeforeAnyPortIsOpened()throws Exception{
   try(ServerSocket held=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){
    for(String mainClass:new String[]{ROOT,SPRING}){
     Map<String,String> environment=incomplete();
