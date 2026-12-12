@@ -21,8 +21,13 @@ import org.medicuria.security.TrustedClinicalAccessEvidence;
  * checked in and made active through the same commands and the same permissions a member of staff would use: nothing here writes a visit directly.
  *
  * Every step looks at what is stored before acting, so calling it again for the same ticket (a retried request, or a failure half way) finds the same
- * visit and finishes the remaining steps. It answers null when the caller is not allowed to read, open or start a visit; the consultation still
- * starts and the chart asks which visit to use, as before.
+ * visit and finishes the remaining steps. It answers null when the caller is not allowed to read, open or start a visit, and also when a visit
+ * could not be opened or found for any other reason (the patient register refuses the patient, the visit index cannot be read, a step fails):
+ * starting a consultation never fails because of its visit. The consultation still starts and the chart asks which visit to use, as before.
+ *
+ * A stay in hospital is not a consultation visit: an open visit whose admission was approved is not continued when it is only found by looking
+ * for the patient's open visits. (A visit has no stored class; the approved admission on its summary is what tells an inpatient stay apart.)
+ * The visit that the ticket itself names is used whatever it is, because staff linked it.
  */
 public final class ConsultationVisitOpener {
  private final LongitudinalJdbcProvisioning provisioning;
@@ -51,8 +56,10 @@ public final class ConsultationVisitOpener {
  /** The id of the new visit for a ticket: the same every time, so a second attempt continues the first. */
  public static UUID visitFor(UUID ticket){return UUID.nameUUIDFromBytes(("medicuria.consultation-visit|"+ticket).getBytes(StandardCharsets.UTF_8));}
 
- public UUID open(TrustedAccessContext actor,UUID ticket,UUID patient,UUID ticketVisit,Instant now){
-  Objects.requireNonNull(actor);Objects.requireNonNull(ticket);Objects.requireNonNull(patient);Objects.requireNonNull(now);
+ public UUID open(TrustedAccessContext actor,UUID ticket,UUID patient,UUID ticketVisit,Instant at){
+  Objects.requireNonNull(actor);Objects.requireNonNull(ticket);Objects.requireNonNull(patient);Objects.requireNonNull(at);
+  // A visit's stored times keep microseconds: the trusted time of every step here is one the database returns unchanged.
+  final Instant now=at.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
   try{
    var read=evidence.resolve(actor,patient,"encounter.read",now);
    if(read==null||read.isEmpty())return null;
@@ -60,7 +67,7 @@ public final class ConsultationVisitOpener {
    if(ticketVisit!=null)candidates.add(ticketVisit);
    candidates.addAll(openVisits(actor,patient,now));
    for(UUID candidate:candidates){
-    UUID active=activate(actor,patient,candidate,read.get(),now);
+    UUID active=activate(actor,patient,candidate,read.get(),now,!candidate.equals(ticketVisit));
     if(active!=null)return active;
    }
    UUID fresh=visitFor(ticket);
@@ -71,17 +78,26 @@ public final class ConsultationVisitOpener {
     try{provisioning.initialize(actor,provision.get(),new Scope(actor.tenantId(),actor.facilityId(),patient,fresh),now);}
     catch(IllegalStateException raced){if(!exists(actor,fresh))throw raced;}
    }
-   return activate(actor,patient,fresh,read.get(),now);
+   return activate(actor,patient,fresh,read.get(),now,false);
   }catch(SecurityException denied){return null;}
+  catch(RuntimeException failed){
+   // The ticket still starts, without a visit. Only the kind of failure is logged: no patient, ticket or visit identifier.
+   System.err.println("consultation visit not opened: "+failed.getClass().getSimpleName());
+   return null;
+  }
  }
 
- /** Brings a planned visit to active (check in, then activate) and answers its id; null when it is closed, unreadable or the caller may not write it. */
- private UUID activate(TrustedAccessContext actor,UUID patient,UUID visit,TrustedClinicalAccessEvidence read,Instant now){
+ /**
+  * Brings a planned visit to active (check in, then activate) and answers its id; null when it is closed, unreadable or the caller may not write it,
+  * and, with {@code outpatientOnly}, when its admission was approved (an inpatient stay is not continued as a consultation visit).
+  */
+ private UUID activate(TrustedAccessContext actor,UUID patient,UUID visit,TrustedClinicalAccessEvidence read,Instant now,boolean outpatientOnly){
   Scope scope=new Scope(actor.tenantId(),actor.facilityId(),patient,visit);
   for(int attempt=0;attempt<6;attempt++){
    LongitudinalAuthenticatedGateway.CaseSummary s;
    try{s=gateway.summary(actor,read,scope,now);}
    catch(SecurityException|IllegalStateException unreadable){return null;}
+   if(outpatientOnly&&s.admissionApproved())return null;
    if(s.stage()==Stage.ACTIVE)return visit;
    if(s.stage()!=Stage.PLANNED)return null;
    var write=evidence.resolve(actor,patient,"encounter.write",now);

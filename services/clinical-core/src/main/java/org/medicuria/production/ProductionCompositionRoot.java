@@ -265,15 +265,18 @@ public final class ProductionCompositionRoot {
   // Consultation points and queues. Every assignment of a patient passes the eligibility gate (vital signs and payment; emergencies never wait).
   var payment=org.medicuria.triage.TriagePaymentClearance.configured(env,cfg.cell(),cfg.tenant(),clock);
   var eligibility=new org.medicuria.triage.ConsultationEligibility(a->()->scoped.open(a),triagePort,
-    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),payment,acuity,clock);
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),payment,acuity,clock,
+    // How long a patient who is not yet eligible stays held for a consultation point before the request is closed as expired.
+    org.medicuria.triage.ConsultationEligibility.holdPeriod(env.get("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS")));
   var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
     .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at))
     .onTriageSigned((a,c,at)->eligibility.releaseAfterTriageSigned(a,c))
-    // First delivery: a signature that names a consultation point sends the patient there, and the answer says where the patient is.
-    .sendingSignedTo(eligibility::intend)
+    // First delivery: a signature that names a consultation point sends the patient there (the request is written in the signature's own
+    // transaction), and the answer says where the patient is.
+    .sendingSignedTo(eligibility)
     // V490: a committed triage call, call again or no answer is recorded with the number and the door, and a call tells the patient.
     .announcedBy((a,command,triageCase,patient,outcome,at)->new org.medicuria.triage.QueueCalls(()->scoped.open(a)).triage(a,command,triageCase,patient,outcome,at)),clock)
-    .reportingHandoff((a,patient,caseId)->{var h=eligibility.handoffAfterSign(a,patient,caseId);return new TriageCommandHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason());});
+    .reportingHandoff((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageCommandHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason());});
   // First delivery: starting a consultation opens the visit it is written in (the ticket's, the patient's open one, or a new one).
   var consultationVisits=new ConsultationVisitOpener(new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),longitudinal,evidence,patientGate,a->()->scoped.open(a),
     ConsultationVisitOpener.reuseWindow(env.get("MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS")));
@@ -282,16 +285,22 @@ public final class ProductionCompositionRoot {
   // Calling patients (V490): the waiting-room display, the patient's live call, the call history and each point's door.
   var queueCalls=new org.medicuria.triage.QueueCallHttpHandler(bearer,a->new org.medicuria.triage.QueueCalls(()->scoped.open(a)),evidence,clock);
   // Patient arrivals and the day's queue numbers (V484): QR self-registration, gate and triage registration, all into the same gated queue.
+  // The hospital's time zone decides which day it is (queue numbers, ages): the hospital's own setting when M02 is connected, else MEDICURIA_FACILITY_TIME_ZONE.
+  // An unknown zone, or a half-set connection, refuses the start: the log line names the setting, the exit code stays the stable one.
+  org.medicuria.facility.FacilityZone facilityZone;
+  try{facilityZone=org.medicuria.facility.FacilityZone.configured(env::get,cfg.cell(),cfg.tenant(),clock,warnings);}
+  catch(IllegalArgumentException invalid){System.getLogger("org.medicuria.production").log(System.Logger.Level.ERROR,invalid.getMessage());throw no("facility_time_zone");}
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,evidence,triageGate,
-    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),org.medicuria.triage.ConsultationArrivalHttpHandler.zone(env::get,warnings),clock);
+    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock);
   // Owner flow 2026-12-09, step 5: the doctor's queue rows carry age, sex and time waited; the patient summary gives the whole registered patient (audited).
-  var consultationZone=org.medicuria.triage.ConsultationArrivalHttpHandler.zone(env::get,new java.util.ArrayList<String>());
-  java.util.function.Function<org.medicuria.security.TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.open(a),consultationZone);
+  java.util.function.Function<org.medicuria.security.TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.open(a),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,
     a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),evidence,clock);
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
-  var triageRead=new TriageReadHttpHandler(bearer,evidence,reader,clock);
+  var triageRead=new TriageReadHttpHandler(bearer,evidence,reader,clock)
+    // The nurse's screen reads again where a case stands: the same rule as the answer to a signature, and it changes nothing.
+    .reportingHandoff((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
   var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock).withPaymentClearance(payment);
   var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);

@@ -101,7 +101,7 @@ public final class TriageCommandHttpHandler implements HttpHandler {
    catch(TriageCommandConflict ex){reply(x,ex.staleRevision()?412:409,ex.staleRevision()?"stale_revision":"state_conflict",requestId);}
    catch(RuntimeException ex){reply(x,503,"service_unavailable",requestId);}
  }
- /** What became of the patient once the assessment is signed: QUEUED at a consultation point, HELD with the reason, or NONE (ConsultationEligibility.handoffAfterSign). */
+ /** What became of the patient once the assessment is signed: QUEUED at a consultation point, HELD with the reason, or NONE (ConsultationEligibility.handoff). */
  public record Handoff(String outcome,UUID pointId,String waitingReason){}
  @FunctionalInterface public interface HandoffSource { Handoff after(TrustedAccessContext actor,UUID patient,UUID caseId); }
  private volatile HandoffSource handoffs;

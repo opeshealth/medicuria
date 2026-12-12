@@ -143,6 +143,9 @@ spec:
               value: {{ required "cell.id is required" $root.Values.cell.id | quote }}
             - name: MEDICURIA_CELL_TENANT_ID
               value: {{ required "cell.tenantId is required" $root.Values.cell.tenantId | quote }}
+            # The hospital's time zone until the hospital sets its own (facility setting m02.facilityTimeZone): it decides the day of a queue number.
+            - name: MEDICURIA_FACILITY_TIME_ZONE
+              value: {{ required "cell.facilityZone is required" $root.Values.cell.facilityZone | quote }}
             # The composition root refuses a wildcard bind, so it binds the pod address.
             - name: MEDICURIA_CLINICAL_BIND
               valueFrom:

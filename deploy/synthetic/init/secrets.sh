@@ -481,12 +481,14 @@ EOF2
 fi
 # M03 arrivals (V484): QR self-registration at a consultation point runs as this configured identity (tenant, facility, actor; no capability and
 # no patient). The synthetic composition root has no configured tenant, so it is named too. Queue numbers restart at midnight hospital time.
+# MEDICURIA_FACILITY_TIME_ZONE is the deployment's zone until the hospital sets its own (facility setting m02.facilityTimeZone); the demo default
+# is the pilot hospital's zone and another one can be given to this script. The value was called MEDICURIA_M03_SERVICE_DAY_ZONE before.
 SELFCHECKIN=$(uuid)
 cat >> "$OUT/clinical-core/service.env" <<EOF2
 export MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID='$SELFCHECKIN'
 export MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID='$FACILITY'
 export MEDICURIA_M03_SELF_CHECKIN_TENANT_ID='$TENANT'
-export MEDICURIA_M03_SERVICE_DAY_ZONE='Africa/Douala'
+export MEDICURIA_FACILITY_TIME_ZONE='${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}'
 EOF2
 # M07-M12 roster grants, one line per persona: actor|patient scope (P = the synthetic patient, empty = none)|capabilities. No capability grants a clinical rule or governed value.
 n=7

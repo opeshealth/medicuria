@@ -44,6 +44,22 @@ public final class TriageAuthenticatedReadGateway {
   }
   return out;
  }
+ /**
+  * One whole case for a patient-scoped read of what is recorded on it, under exactly the rule of the case summary ({@link View#CASE_SUMMARY}):
+  * triage:read, current evidence for the patient, the caller's own tenant and facility, a verified audit chain. A case that does not exist, or
+  * that the caller may not read, is refused in the same way (SecurityException), so the two cannot be told apart. Reads only.
+  */
+ public TriageCase readCase(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,UUID patient,UUID caseId,Instant trustedNow){
+  if(identity==null||patient==null||caseId==null||trustedNow==null)throw new SecurityException("triage projection unavailable");
+  TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
+  return port.transaction(tx->{
+   var c=tx.loadShared(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));
+   if(c==null)throw new SecurityException("triage resource unavailable");
+   if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");
+   reader.caseSummary(identity,proof,c,trustedNow);
+   return c;
+  });
+ }
  /** Annotations for explicit, patient-scoped case IDs (same bounds and audit-chain verification as {@link #read}). The policy may be null (no active policy). */
  public List<TriageReadService.Annotation> annotate(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,UUID patient,List<UUID> caseIds,
   Instant trustedNow,TriageAcuityPolicy policyOrNull,boolean overdueOnly){

@@ -949,9 +949,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 6,
+   "count": 7,
    "category": "technical_timeout",
-   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility); software timing, not a hospital choice."
+   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, queue calls); software timing, not a hospital choice."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/production/StaffCellHttpHandler.java",
@@ -1261,9 +1261,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 4,
+   "count": 5,
    "category": "technical_timeout",
-   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility); software timing, not a hospital choice."
+   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, queue calls); software timing, not a hospital choice."
   },
   {
    "file": "services/content-client/src/main/java/org/medicuria/contentclient/ContentActivations.java",
@@ -3287,6 +3287,30 @@
    "reason": "Outbox dispatcher recheck interval and retry back-off ceiling; software timing."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of the setting MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS (1 to 720 hours); the deployment chooses the value inside it."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Lower bound of the setting MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS (1 to 720 hours); the deployment chooses the value inside it."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Default of MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS (how long a patient who is not yet eligible stays held for a consultation point before the request is closed as expired). A hospital choice that is a deployment setting today: clinical-core has no consultation-flow settings table yet, so it cannot be changed in the administration panel."
+  },
+  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/ProfileService.java",
    "kind": "duration",
    "text": "plusDays(1)",
@@ -3509,6 +3533,78 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Upper bound of the governed setting m04.wardRoundFrequencyHours (V482 CHECK 1 to 24); the hospital proposes and a second person confirms the actual value, which has no default."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/FacilityZone.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long the hospital's time zone read from M02 (facility setting m02.facilityTimeZone) is kept before it is read again; cache timing, as in FacilityZones of the other services."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/FacilityZone.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Delay before M02 is asked again after a failed read of the hospital's time zone; retry timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of the setting MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS (0 to 720 hours); the deployment chooses the value inside it."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Default of MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS (how old an open visit may be and still be continued by a new consultation). A hospital choice that is a deployment setting today: clinical-core has no consultation-flow settings table yet, so it cannot be changed in the administration panel."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "How long a call stays on the waiting-room display and on the patient's phone, and after which the relay drops it. A hospital choice with no setting yet: clinical-core has no consultation-flow settings table."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
+   "kind": "duration",
+   "text": "interval '1 day'",
+   "count": 2,
+   "category": "to_fix",
+   "reason": "Rolling 24 hours used to find the queue number a waiting patient holds. Not a hospital choice but a day boundary: it should be the service day in the hospital's time zone (FacilityZone), or the arrival should be stored on the queue entry."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationJdbc.java",
+   "kind": "duration",
+   "text": "interval '1 day'",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Rolling 24 hours used to find the queue number a waiting patient holds. Not a hospital choice but a day boundary: it should be the service day in the hospital's time zone (FacilityZone), or the arrival should be stored on the queue entry."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCallRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox dispatcher retry back-off ceiling of the queue-call relay; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCallRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox dispatcher recheck interval of the queue-call relay; software timing."
   }
  ]
 }
