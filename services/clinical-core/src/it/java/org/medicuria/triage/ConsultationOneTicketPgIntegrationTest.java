@@ -1,0 +1,395 @@
+package org.medicuria.triage;
+
+import com.sun.net.httpserver.HttpServer;
+import java.net.*;
+import java.net.http.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.safety.SafetyPgFixture;
+import org.medicuria.security.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * First delivery, queue rules (docs/engineering/first-delivery-triage-to-consultation.md, section 2): one live ticket per patient, a retried
+ * queue action replays instead of refusing, only the receiving clinician starts a consultation, and the ticket carries the visit it opened.
+ * Staff move a ticket by sending the patient elsewhere; the patient's own check-in never does, a finished triage case is never sent again and
+ * a consultation that has started is never rewritten.
+ * Actual HTTP handler and restricted PostgreSQL role; all identities, grants and patients are synthetic.
+ */
+final class ConsultationOneTicketPgIntegrationTest {
+ private final SafetyPgFixture f=new SafetyPgFixture();
+ private final HttpClient client=HttpClient.newHttpClient();
+ private HttpServer server;
+ private ExecutorService workers;
+ private String base;
+ private ConsultationJdbc db;
+ private UUID roomA,roomB,patient,doctorId;
+ private TrustedAccessContext doctor,nurse;
+ private final Instant arrival=Instant.now().minusSeconds(600).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+ private final List<UUID> opened=new CopyOnWriteArrayList<>();
+ private static final String DOCTOR="synthetic-doctor-0001",NURSE="synthetic-nurse-0001",OTHER_DOCTOR="synthetic-doctor-0002",ELSEWHERE="synthetic-doctor-0003",CASHIER="synthetic-cashier-0001";
+
+ @BeforeEach void setup() throws Exception {
+  Assumptions.assumeTrue(SafetyPgFixture.enabled());
+  f.base();
+  patient=f.patient();
+  doctor=SafetyPgFixture.seeing(f.who(Set.of("triage:read","triage:receive")),patient);
+  doctorId=doctor.actorId();
+  nurse=SafetyPgFixture.seeing(f.who(Set.of("triage:read","triage:queue","triage:handover")),patient);
+  var otherDoctor=SafetyPgFixture.seeing(f.who(Set.of("triage:read","triage:receive")),patient);
+  // The same job in another facility of the same hospital group, and a job with no clinical permission in this one.
+  var elsewhere=SafetyPgFixture.seeing(f.who(f.tenant,f.fac2,Set.of("triage:read","triage:receive","triage:queue")),patient);
+  var cashier=SafetyPgFixture.seeing(f.who(Set.of("facility:view")),patient);
+  Map<String,TrustedAccessContext> sessions=Map.of(DOCTOR,doctor,NURSE,nurse,OTHER_DOCTOR,otherDoctor,ELSEWHERE,elsewhere,CASHIER,cashier);
+  var auth=new TrustedSessionAdmission(token->Optional.ofNullable(sessions.get(token)).map(a->new TrustedSessionAdmission.VerifiedIdentity(
+    "synthetic","medicuria-test",a.actorId(),a.tenantId(),a.facilityId(),f.now.minusSeconds(30),f.now.plusSeconds(600),true,false)),
+    id->sessions.values().stream().filter(a->a.actorId().equals(id.actor())).map(a->new TrustedSessionAdmission.Privileges(a.capabilities(),a.permittedPatientIds(),true,true)).findFirst(),
+    "synthetic","medicuria-test");
+  db=new ConsultationJdbc(f.scoped(nurse));
+  roomA=db.create(nurse,UUID.randomUUID(),"ROOM_A","Room A","Salle A","",arrival).pointId();
+  roomB=db.create(nurse,UUID.randomUUID(),"ROOM_B","Room B","Salle B","",arrival).pointId();
+  db.assign(nurse,roomA,new ConsultationJdbc.Staff(doctorId,"DOCTOR","Synthetic doctor"),arrival);
+  db.assign(nurse,roomB,new ConsultationJdbc.Staff(otherDoctor.actorId(),"DOCTOR","Synthetic doctor two"),arrival);
+  var handler=new ConsultationHttpHandler(new BearerAdmission(auth),a->new ConsultationJdbc(f.scoped(a)),
+    (a,p,cap,t)->Optional.of(new TrustedClinicalAccessEvidence(a.tenantId(),a.facilityId(),a.actorId(),p,t.minusSeconds(30),t.plusSeconds(60),true,true,true,true,true,true,true,Set.of(cap))),
+    (a,p)->assertEquals(patient,p),a->Optional.empty(),Clock.systemUTC())
+    // The visit a started consultation opens. One visit per ticket, however often it is asked for.
+    .opening((a,ticket,now)->{UUID visit=UUID.nameUUIDFromBytes(("synthetic-visit|"+ticket.entryId()).getBytes(java.nio.charset.StandardCharsets.UTF_8));opened.add(visit);return visit;});
+  server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+  workers=Executors.newFixedThreadPool(4);server.setExecutor(workers);
+  server.createContext("/api/v1/triage/consultation-queue",handler);server.start();
+  base="http://127.0.0.1:"+server.getAddress().getPort()+"/api/v1/triage/consultation-queue";
+ }
+ @AfterEach void stop(){if(server!=null)server.stop(0);if(workers!=null)workers.shutdownNow();}
+
+ private HttpResponse<String> post(String token,String path,String body)throws Exception{
+  return client.send(HttpRequest.newBuilder(URI.create(base+path)).header("Authorization","Bearer "+token).header("Content-Type","application/json")
+    .POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
+ }
+ private HttpResponse<String> get(String token,String query)throws Exception{
+  return client.send(HttpRequest.newBuilder(URI.create(base+query)).header("Authorization","Bearer "+token).GET().build(),HttpResponse.BodyHandlers.ofString());
+ }
+ private HttpResponse<String> send(String token,UUID point,UUID triageCase)throws Exception{
+  return post(token,"","{\"patientId\":\""+patient+"\",\"source\":\"TRIAGE\",\"pointId\":\""+point+"\""+(triageCase==null?"":",\"triageCaseId\":\""+triageCase+"\"")+"}");
+ }
+ private HttpResponse<String> act(String token,UUID entry,String action,int revision,UUID command)throws Exception{
+  return post(token,"/"+entry,"{\"action\":\""+action+"\",\"expectedRevision\":"+revision+(command==null?"":",\"commandId\":\""+command+"\"")
+    +(action.equals("REMOVE")?",\"reason\":\"left\"":"")+"}");
+ }
+ /** The patient's own check-in at a door (QR scan or self check-in), as the check-in endpoint hands it to the queue. */
+ private HttpResponse<String> scan(String token,UUID point)throws Exception{
+  return post(token,"","{\"patientId\":\""+patient+"\",\"source\":\"SCAN\",\"pointId\":\""+point+"\"}");
+ }
+ private static String at(UUID point){return "\"pointId\":\""+point+"\"";}
+ /** Another patient of room A whose consultation this doctor has started. */
+ private UUID startAnother(ConsultationJdbc asDoctor)throws Exception{
+  UUID entry=db.enqueue(nurse,new ConsultationJdbc.NewEntry(f.patient(),roomA,"REGISTRATION",null,null,null,false,null),Instant.now()).entryId();
+  asDoctor.act(doctor,entry,"START",1,null,Instant.now());
+  return entry;
+ }
+ private static void expect(HttpResponse<String> r,int status,String... markers){
+  assertEquals(status,r.statusCode(),r.body());
+  for(String m:markers)assertTrue(r.body().contains(m),m+" not in "+r.body());
+ }
+ private static UUID entryId(HttpResponse<String> r){
+  var m=java.util.regex.Pattern.compile("\"entryId\":\"([0-9a-f-]{36})\"").matcher(r.body());assertTrue(m.find(),r.body());return UUID.fromString(m.group(1));
+ }
+ private long live()throws Exception{
+  return SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE patient_id=? AND state IN ('WAITING','CALLED','IN_CONSULTATION')",patient);
+ }
+
+ @Test void aPatientHasOneLiveTicketAndSendingElsewhereMovesIt()throws Exception{
+  var first=send(NURSE,roomA,null);expect(first,201,"\"created\":true","\"moved\":false",at(roomA));
+  UUID ticketA=entryId(first);
+  // The same request again (a retry after a lost reply) finds the ticket: no second one.
+  var again=send(NURSE,roomA,null);expect(again,200,"\"created\":false","\"moved\":false",at(roomA));assertEquals(ticketA,entryId(again));
+  assertEquals(1,live());
+  // Another point: the ticket moves, keeping the time the patient started waiting.
+  var moved=send(NURSE,roomB,null);expect(moved,200,"\"moved\":true","WAITING",at(roomB));
+  UUID ticketB=entryId(moved);assertNotEquals(ticketA,ticketB);
+  assertEquals(1,live());
+  assertEquals("REMOVED",db.find(ticketA).state());
+  assertEquals(roomB,db.find(ticketB).pointId());
+  assertEquals(db.find(ticketA).queuedAt(),db.find(ticketB).queuedAt());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE entry_id=? AND end_reason='moved to another consultation point'",ticketA));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.moved'",ticketB));
+  // The doctor of room A no longer lists the patient; the doctor of room B does, once.
+  assertFalse(get(DOCTOR,"").body().contains(patient.toString()));
+  var roomBList=get(OTHER_DOCTOR,"").body();
+  assertEquals(1,roomBList.split(java.util.regex.Pattern.quote("\"patientId\":\""+patient+"\""),-1).length-1,roomBList);
+ }
+
+ @Test void theDatabaseItselfRefusesASecondLiveTicket()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  assertNotNull(ticket);
+  var refused=assertThrows(java.sql.SQLException.class,()->{
+   try(var c=SafetyPgFixture.admin()){
+    SafetyPgFixture.exec(c,"INSERT INTO consultation_queue_entries (tenant_id,facility_id,entry_id,patient_id,point_id,source,queued_at,created_by,updated_by,updated_at) VALUES (?,?,?,?,?,'TRIAGE',now(),?,?,now())",
+     f.tenant,f.fac,UUID.randomUUID(),patient,roomB,nurse.actorId(),nurse.actorId());
+   }
+  });
+  assertEquals("23505",refused.getSQLState());
+ }
+
+ @Test void aPatientInConsultationIsNotMovedAndAFinishedVisitIsNotQueuedAgain()throws Exception{
+  UUID triageCase=UUID.randomUUID();
+  UUID ticket=entryId(send(NURSE,roomA,triageCase));
+  expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");
+  expect(send(NURSE,roomB,triageCase),409,"in_consultation");
+  assertEquals(roomA,db.find(ticket).pointId());assertEquals(1,live());
+  expect(act(DOCTOR,ticket,"COMPLETE",2,null),200,"COMPLETED");
+  // The same triage case was seen: it is not sent to a doctor a second time, at this point or another.
+  expect(send(NURSE,roomA,triageCase),409,"already_consulted");
+  expect(send(NURSE,roomB,triageCase),409,"already_consulted");
+  assertEquals(0,live());
+  // A new visit (another triage case) is a new ticket.
+  expect(send(NURSE,roomA,UUID.randomUUID()),201,"\"created\":true");
+ }
+
+ @Test void startOpensOneVisitAndARetryAfterALostReplyReplaysTheFirstAnswer()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  UUID command=UUID.randomUUID();
+  var started=act(DOCTOR,ticket,"START",1,command);
+  expect(started,200,"IN_CONSULTATION","\"revision\":2","\"replay\":false");
+  UUID visit=UUID.nameUUIDFromBytes(("synthetic-visit|"+ticket).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  assertTrue(started.body().contains("\"encounterId\":\""+visit+"\""),started.body());
+  assertEquals(visit,db.find(ticket).encounterId());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE entry_id=? AND started_by=?",ticket,doctorId));
+  // The reply was lost: the screen sends the identical request again.
+  var retried=act(DOCTOR,ticket,"START",1,command);
+  expect(retried,200,"IN_CONSULTATION","\"revision\":2","\"replay\":true","\"encounterId\":\""+visit+"\"");
+  assertEquals(2,db.find(ticket).revision());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.start'",ticket));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_commands WHERE command_id=?",command));
+  assertEquals(1,live());
+  // The same command id for a different request is a client fault, never a replay.
+  expect(act(DOCTOR,ticket,"COMPLETE",2,command),409,"command_id_reused");
+  assertEquals("IN_CONSULTATION",db.find(ticket).state());
+  // Without a command id the behaviour is unchanged: a stale revision is refused.
+  expect(act(DOCTOR,ticket,"START",1,null),409,"stale_revision");
+  // The doctor's own patient in consultation is found again from the server, with the visit, after a reload.
+  var mine=get(DOCTOR,"?scope=mine-in-consultation");
+  expect(mine,200,"\"entryId\":\""+ticket+"\"","\"encounterId\":\""+visit+"\"","\"startedBy\":\""+doctorId+"\"","IN_CONSULTATION");
+  expect(get(OTHER_DOCTOR,"?scope=mine-in-consultation"),200,"\"entries\":[]");
+ }
+
+ @Test void twoIdenticalStartsAtTheSameMomentCommitOnce()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  UUID command=UUID.randomUUID();
+  String body="{\"action\":\"START\",\"expectedRevision\":1,\"commandId\":\""+command+"\"}";
+  var request=HttpRequest.newBuilder(URI.create(base+"/"+ticket)).header("Authorization","Bearer "+DOCTOR).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build();
+  var one=client.sendAsync(request,HttpResponse.BodyHandlers.ofString());
+  var two=client.sendAsync(request,HttpResponse.BodyHandlers.ofString());
+  for(var r:List.of(one.join(),two.join()))expect(r,200,"IN_CONSULTATION","\"revision\":2");
+  assertEquals(1,List.of(one.join(),two.join()).stream().filter(r->r.body().contains("\"replay\":true")).count());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.start'",ticket));
+  assertEquals(2,db.find(ticket).revision());
+ }
+
+ @Test void onlyTheReceivingClinicianOfThePointStartsAndCompletes()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  // The nurse runs the waiting room: call, record no answer, remove. Starting the consultation is the clinician's act.
+  expect(act(NURSE,ticket,"CALL",1,null),200,"CALLED");
+  expect(act(NURSE,ticket,"START",2,null),403,"permission_denied");
+  // A clinician of another point, the same job in another facility, and a job with no clinical permission.
+  expect(act(OTHER_DOCTOR,ticket,"START",2,null),403,"permission_denied");
+  expect(act(ELSEWHERE,ticket,"START",2,null),404,"not_found");
+  expect(act(CASHIER,ticket,"CALL",2,null),403,"permission_denied");
+  expect(send(CASHIER,roomA,null),403,"permission_denied");
+  expect(send(DOCTOR,roomA,null),403,"permission_denied");
+  expect(get(CASHIER,""),403,"permission_denied");
+  // Another facility lists nothing of this one and cannot ask for its point.
+  var foreign=get(ELSEWHERE,"");expect(foreign,200,"\"entries\":[]");assertFalse(foreign.body().contains(patient.toString()));
+  expect(get(ELSEWHERE,"?pointId="+roomA),404,"not_found");
+  // A clinician asking for a point that is not theirs.
+  expect(get(DOCTOR,"?pointId="+roomB),403,"permission_denied");
+  assertEquals("CALLED",db.find(ticket).state());assertTrue(opened.isEmpty());
+  expect(act(DOCTOR,ticket,"START",2,null),200,"IN_CONSULTATION");
+  expect(act(NURSE,ticket,"COMPLETE",3,null),403,"permission_denied");
+  expect(act(DOCTOR,ticket,"COMPLETE",3,null),200,"COMPLETED");
+ }
+
+ // ---- Moving a ticket
+
+ @Test void thePatientsOwnCheckInAtAnotherDoorDoesNotMoveTheTicketStaffPlaced()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  // Not created, not moved: the existing ticket, and the point the patient is expected at.
+  expect(scan(NURSE,roomB),200,"\"entryId\":\""+ticket+"\"","\"created\":false","\"moved\":false","\"state\":\"WAITING\"",at(roomA));
+  assertEquals(1,live());
+  var after=db.find(ticket);
+  assertEquals(roomA,after.pointId());
+  assertEquals("WAITING",after.state());
+  assertEquals(1,after.revision(),"the ticket was not touched");
+  assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE patient_id=? AND action IN ('queue.moved','queue.remove','queue.refreshed')",patient));
+  // Called meanwhile: the scan still changes nothing, and reports the state.
+  expect(act(NURSE,ticket,"CALL",1,null),200,"CALLED");
+  expect(scan(NURSE,roomB),200,"\"entryId\":\""+ticket+"\"","\"moved\":false","\"state\":\"CALLED\"",at(roomA));
+  assertEquals(2,db.find(ticket).revision());
+  // A scan at the door of the point the patient is at finds the ticket, as before.
+  expect(scan(NURSE,roomA),200,"\"entryId\":\""+ticket+"\"","\"created\":false","\"moved\":false",at(roomA));
+  // Staff sending by hand still moves the patient.
+  expect(send(NURSE,roomB,null),200,"\"moved\":true",at(roomB));
+  assertEquals("REMOVED",db.find(ticket).state());
+  assertEquals(1,live());
+ }
+
+ @Test void aTriageCaseADoctorFinishedIsNotSentAgainByMovingOrRefreshingALiveTicket()throws Exception{
+  UUID seen=UUID.randomUUID(),next=UUID.randomUUID();
+  UUID done=entryId(send(NURSE,roomA,seen));
+  expect(act(DOCTOR,done,"START",1,null),200,"IN_CONSULTATION");
+  expect(act(DOCTOR,done,"COMPLETE",2,null),200,"COMPLETED");
+  // A new visit waits at room A.
+  UUID ticket=entryId(send(NURSE,roomA,next));
+  // Sent to another point, the finished case would move the new visit's ticket; sent to the same point it would rewrite it. Both are refused.
+  expect(send(NURSE,roomB,seen),409,"already_consulted");
+  expect(send(NURSE,roomA,seen),409,"already_consulted");
+  var after=db.find(ticket);
+  assertEquals("WAITING",after.state());
+  assertEquals(roomA,after.pointId());
+  assertEquals(next,after.triageCaseId());
+  assertEquals(1,after.revision(),"the ticket was not touched");
+  assertEquals(1,live());
+  assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE patient_id=? AND action IN ('queue.moved','queue.refreshed')",patient));
+ }
+
+ @Test void aConsultationThatHasStartedIsNotRewrittenByALaterRequestForTheSamePoint()throws Exception{
+  UUID visit=UUID.randomUUID(),other=UUID.randomUUID();
+  UUID ticket=entryId(send(NURSE,roomA,visit));
+  expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");
+  var before=db.find(ticket);
+  assertNotNull(before.encounterId());
+  // The same point again, naming another triage case and another visit: the ticket is answered as it is.
+  var again=post(NURSE,"","{\"patientId\":\""+patient+"\",\"source\":\"TRIAGE\",\"pointId\":\""+roomA+"\",\"triageCaseId\":\""+other+"\",\"encounterId\":\""+UUID.randomUUID()+"\"}");
+  expect(again,200,"\"entryId\":\""+ticket+"\"","\"created\":false","\"moved\":false","\"state\":\"IN_CONSULTATION\"",at(roomA));
+  var after=db.find(ticket);
+  assertEquals(2,after.revision(),"the revision the doctor's screen holds is still current");
+  assertEquals(visit,after.triageCaseId());
+  assertEquals(before.encounterId(),after.encounterId());
+  assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.refreshed'",ticket));
+  // The doctor finishes with the revision they hold.
+  expect(act(DOCTOR,ticket,"COMPLETE",2,null),200,"COMPLETED");
+ }
+
+ @Test void aMovedTicketKeepsItsWaitingTimeOnlyWithinTheSameTriageCase()throws Exception{
+  UUID visit=UUID.randomUUID(),later=UUID.randomUUID();
+  UUID first=entryId(send(NURSE,roomA,visit));
+  Thread.sleep(20);
+  // The same visit sent to another room: the wait already served counts there.
+  UUID second=entryId(send(NURSE,roomB,visit));
+  assertEquals(db.find(first).queuedAt(),db.find(second).queuedAt());
+  Thread.sleep(20);
+  // Another triage case moves the ticket too, and starts waiting now.
+  var moved=send(NURSE,roomA,later);
+  expect(moved,200,"\"moved\":true",at(roomA));
+  UUID third=entryId(moved);
+  assertTrue(db.find(third).queuedAt().isAfter(db.find(second).queuedAt()),"a ticket for another triage case does not inherit the earlier wait");
+  assertEquals(later,db.find(third).triageCaseId());
+  assertEquals(1,live());
+ }
+
+ /** The visit a ticket carries is the visit of its triage case: a ticket for another case never brings the earlier visit along (it would be opened and written in). */
+ @Test void aTicketForAnotherTriageCaseDoesNotInheritTheEarlierVisit()throws Exception{
+  UUID caseA=UUID.randomUUID(),caseB=UUID.randomUUID(),caseC=UUID.randomUUID(),visitA=UUID.randomUUID(),visitB=UUID.randomUUID();
+  Instant now=Instant.now();
+  db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomA,"TRIAGE",caseA,visitA,null,false,null),now);
+  // The same case sent to another room keeps its visit, and so does a request that names no case.
+  UUID sameCase=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomB,"TRIAGE",caseA,null,null,false,null),now).entryId();
+  assertEquals(visitA,db.find(sameCase).encounterId());
+  UUID noCase=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomA,"REGISTRATION",null,null,null,false,null),now).entryId();
+  assertEquals(visitA,db.find(noCase).encounterId());
+  assertEquals(caseA,db.find(noCase).triageCaseId());
+  // Another triage case, moved to another room without naming a visit: the earlier visit is not carried over.
+  var moved=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomB,"TRIAGE",caseB,null,null,false,null),now);
+  assertTrue(moved.moved());
+  assertEquals(caseB,db.find(moved.entryId()).triageCaseId());
+  assertNull(db.find(moved.entryId()).encounterId(),"a ticket moved for another triage case must not carry the earlier visit");
+  // A visit named with the request is always taken.
+  db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomB,"TRIAGE",caseB,visitB,null,false,null),now);
+  assertEquals(visitB,db.find(moved.entryId()).encounterId());
+  // Another triage case at the same room, again without a visit: the ticket takes the case and drops the earlier visit.
+  var refreshed=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomB,"TRIAGE",caseC,null,null,false,null),now);
+  assertEquals(moved.entryId(),refreshed.entryId());
+  assertEquals(caseC,db.find(refreshed.entryId()).triageCaseId());
+  assertNull(db.find(refreshed.entryId()).encounterId(),"a ticket refreshed for another triage case must not keep the earlier visit");
+  assertEquals(1,live());
+ }
+
+ // ---- Smaller rules of the queue
+
+ @Test void theDoctorsOwnConsultationsSayWhenThereAreMoreThanAreShown()throws Exception{
+  var asDoctor=new ConsultationJdbc(f.scoped(doctor));
+  for(int n=0;n<ConsultationJdbc.OWN_CONSULTATIONS;n++)startAnother(asDoctor);
+  // Exactly as many as are shown: nothing was left out.
+  expect(get(DOCTOR,"?scope=mine-in-consultation"),200,"\"truncated\":false");
+  startAnother(asDoctor);
+  expect(get(DOCTOR,"?scope=mine-in-consultation"),200,"\"truncated\":true");
+ }
+
+ @Test void aCommandIdSentForTwoTicketsAtTheSameMomentIsCarriedOutOnceAndRefusedOnceAsReused()throws Exception{
+  var asDoctor=new ConsultationJdbc(f.scoped(doctor));
+  UUID one=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomA,"REGISTRATION",null,null,null,false,null),Instant.now()).entryId();
+  UUID two=db.enqueue(nurse,new ConsultationJdbc.NewEntry(f.patient(),roomA,"REGISTRATION",null,null,null,false,null),Instant.now()).entryId();
+  UUID command=UUID.randomUUID();
+  var pool=Executors.newFixedThreadPool(2);
+  var go=new CountDownLatch(1);
+  List<String> answers;
+  try{
+   var both=new ArrayList<Future<String>>();
+   for(UUID ticket:List.of(one,two))both.add(pool.submit(()->{
+    go.await();
+    try{return asDoctor.act(doctor,ticket,"START",1,null,command,null,Instant.now()).state();}
+    catch(ConsultationJdbc.Refused refused){return refused.code();}
+   }));
+   go.countDown();
+   answers=List.of(both.get(0).get(60,TimeUnit.SECONDS),both.get(1).get(60,TimeUnit.SECONDS));
+  }finally{pool.shutdownNow();}
+  // Never a storage failure: one start, one refusal that names the cause.
+  assertEquals(1,answers.stream().filter("IN_CONSULTATION"::equals).count(),answers.toString());
+  assertEquals(1,answers.stream().filter("command_id_reused"::equals).count(),answers.toString());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE entry_id IN (?,?) AND state='IN_CONSULTATION' AND revision=2",one,two));
+  // Nothing of the refused request was kept: its ticket still waits at its first revision.
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE entry_id IN (?,?) AND state='WAITING' AND revision=1",one,two));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_commands WHERE command_id=?",command));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id IN (?,?) AND action='queue.start'",one,two));
+  // In sequence the same id is refused for the other ticket too, and a fresh id starts it.
+  UUID waiting=db.find(one).state().equals("WAITING")?one:two;
+  assertEquals("command_id_reused",assertThrows(ConsultationJdbc.Refused.class,()->asDoctor.act(doctor,waiting,"START",1,null,command,null,Instant.now())).code());
+  assertEquals("IN_CONSULTATION",asDoctor.act(doctor,waiting,"START",1,null,UUID.randomUUID(),null,Instant.now()).state());
+ }
+
+ @Test void aRetryIsAnsweredFromItsFirstAnswerEvenAfterTheAssignmentChangedAndOnlyToThePersonWhoAsked()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  UUID command=UUID.randomUUID();
+  expect(act(DOCTOR,ticket,"START",1,command),200,"IN_CONSULTATION","\"revision\":2","\"replay\":false");
+  // The reply was lost, and before the retry the doctor was taken off the point.
+  db.unassign(nurse,roomA,doctorId,"DOCTOR",Instant.now());
+  expect(act(DOCTOR,ticket,"START",1,command),200,"IN_CONSULTATION","\"revision\":2","\"replay\":true");
+  // It is their own first answer and nothing more: a new request of theirs is checked as any other.
+  expect(act(DOCTOR,ticket,"COMPLETE",2,UUID.randomUUID()),403,"permission_denied");
+  // Nobody else is answered from it: the same command id and request from another clinician, another facility, a job without permission.
+  expect(act(OTHER_DOCTOR,ticket,"START",1,command),403,"permission_denied");
+  expect(act(ELSEWHERE,ticket,"START",1,command),404,"not_found");
+  expect(act(CASHIER,ticket,"START",1,command),403,"permission_denied");
+  assertEquals(2,db.find(ticket).revision());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_commands WHERE command_id=?",command));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.start'",ticket));
+ }
+
+ @Test void onlyARemovalRecordsTheReasonATicketEnded()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  // A reason sent with a call, a start or a finish is kept in the audit trail, not as the reason the ticket ended.
+  expect(post(NURSE,"/"+ticket,"{\"action\":\"CALL\",\"expectedRevision\":1,\"reason\":\"called at the door\"}"),200,"CALLED");
+  expect(post(DOCTOR,"/"+ticket,"{\"action\":\"START\",\"expectedRevision\":2,\"reason\":\"seen now\"}"),200,"IN_CONSULTATION");
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE entry_id=? AND ended_at IS NULL AND end_reason IS NULL",ticket));
+  expect(post(DOCTOR,"/"+ticket,"{\"action\":\"COMPLETE\",\"expectedRevision\":3,\"reason\":\"consultation finished\"}"),200,"COMPLETED");
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE entry_id=? AND state='COMPLETED' AND ended_at IS NOT NULL AND end_reason IS NULL",ticket));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.complete' AND reason='consultation finished'",ticket));
+  // A removal does record its reason.
+  UUID removed=entryId(send(NURSE,roomA,null));
+  expect(act(NURSE,removed,"REMOVE",1,null),200,"REMOVED");
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE entry_id=? AND state='REMOVED' AND end_reason='left'",removed));
+ }
+}

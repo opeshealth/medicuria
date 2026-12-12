@@ -1,0 +1,184 @@
+// Source-level guard for the doctor's screens of the first delivery (triage → doctor's queue → consultation). Not a browser or database test:
+// the behaviour is run in Chromium by m03_consultation_missed_call.browser.mjs (queue) and m05_consultation_restore.browser.mjs (chart).
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+
+const read=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8");
+const queue=read("components/triage/ConsultationQueue.tsx");
+const chart=read("components/encounters/EncounterOverview.tsx");
+const own=read("components/encounters/OwnConsultations.tsx");
+const client=read("lib/consultation/queue-client.ts");
+const sheet=read("components/triage/ConsultationQueue.module.css");
+const progress=read("lib/consultation/consultation-progress.mjs");
+
+/** The keys of the English and French halves of an inline text table: `en:{…}` up to `fr:{…}` up to `} as const`. */
+function languageKeys(source,from){
+ const start=source.indexOf(from);assert.notEqual(start,-1,from);
+ const table=source.slice(start,source.indexOf("} as const",start));
+ const en=table.slice(table.indexOf("en:{"),table.indexOf("\n fr:{")),fr=table.slice(table.indexOf("\n fr:{"));
+ const keys=half=>[...half.matchAll(/[{,\s]([A-Za-z_]\w*):"/g)].map(m=>m[1]).filter(k=>k!=="en"&&k!=="fr").sort();
+ return {en:keys(en),fr:keys(fr)};
+}
+
+test("every string of the doctor's queue, the chart's finish and the list of own consultations exists in English and French",()=>{
+ for(const [name,source,from] of [["queue",queue,"const TEXT={"],["finish",chart,"const finishText={"],["own consultations",own,"const text={"]]){
+  const keys=languageKeys(source,from);
+  assert.ok(keys.en.length>5,name);
+  assert.deepEqual(keys.fr,keys.en,name);
+ }
+});
+
+test("the queue words its actions in full: Start consultation and Resume consultation, never a short form",()=>{
+ assert.match(queue,/start:"Start consultation"/);assert.match(queue,/start:"Commencer la consultation"/);
+ assert.match(queue,/resume:"Resume consultation"/);assert.match(queue,/resume:"Reprendre la consultation"/);
+ assert.doesNotMatch(queue,/t\.consult\b|consult:"/,"the short label is gone");
+ assert.equal(queue.match(/\{t\.start\}<\/RowButton>/g)?.length,2,"the start button shows its words while waiting (outlined) and once called (main)");
+ assert.doesNotMatch(queue,/title=\{t\.start\}/,"the words are on the button, not in a tooltip");
+});
+
+test("one filled action per row, chosen by the ticket's state and by who started the consultation",()=>{
+ assert.match(queue,/main=e\.gone\?null:rowAction\(e,me\)/);
+ // The row's main action is the platform's row button (button-open), as in every patient list; the second action is outlined.
+ const filled=[...queue.matchAll(/\{main==="([a-z-]+)"&&<(?:RowButton|Link)[^>]*className="button-open"/g)].map(m=>m[1]);
+ assert.deepEqual(filled,["call","start","resume"]);
+ assert.match(queue,/\{main==="with-other"&&<span className=\{q\.sub\} data-with-colleague="">\{colleague\(e\.startedBy\)\}<\/span>\}/,"a colleague's consultation is a plain state");
+ assert.doesNotMatch(queue,/e\.state==="IN_CONSULTATION"&&</,"no action is offered on the state alone");
+});
+
+test("every queue action is one repeatable command, and a lost reply offers Try again with the kept command",()=>{
+ assert.match(queue,/queueCommand\(entry,action,newIntentKey\(\),why\)/);
+ assert.match(queue,/sameCommand\(last\.command,entry,action,why\)\?last\.command/);
+ assert.match(queue,/sendQueueCommand\(command,body=>postQueueAction\(command\.entryId,body\)\)/);
+ assert.match(queue,/function tryAgain\(\)\{const last=kept\.current;if\(last\)void send\(last\.entry,last\.command\);\}/);
+ assert.doesNotMatch(queue+chart,/expectedRevision:/,"no screen builds a queue action by hand");
+ assert.match(queue,/const fresh=await load\([^;]*\);sending\.current=false/,"the queue is read again after every answer");
+ assert.match(queue,/const why=refusalReason\(outcome,after,me\)/,"the sentence for an action that was not recorded follows the queue as read after the answer");
+});
+
+test("after Start the chart opens on the visit the answer names, with the ticket; a missing visit keeps the earlier behaviour",()=>{
+ assert.match(queue,/prepareChart\(entry,\{encounterId:outcome\.receipt\.encounterId\}\)/);
+ assert.match(queue,/encounter:started\?\.encounterId\?\?entry\.encounterId\?\?""/);
+ assert.match(queue,/\.\.\.\(inProgress\?\{ticketId:entry\.entryId\}:\{\}\)/);
+});
+
+test("the chart restores itself from the server, never from the address or browser storage",()=>{
+ assert.match(client,/OWN_CONSULTATIONS_API=QUEUE_API\+"\?scope=mine-in-consultation"/);
+ assert.match(own,/fetch\(OWN_CONSULTATIONS_API,/);
+ assert.match(chart,/useOwnConsultations\(screen==="M05-S01"\)/);
+ assert.match(chart,/if\(own\.own\?\.length===1\)openOwn\(own\.own\[0\]\)/,"exactly one consultation in progress opens directly");
+ assert.match(chart,/<OwnConsultations phase=\{own\.phase\} own=\{own\.own\} lang=\{lang\} onResume=\{openOwn\} onRetry=\{own\.retry\}\/>/);
+ assert.match(chart,/ticketForVisit\(own\.own,visit\.patient,visit\.encounter\)/,"Finish consultation follows the ticket of the open visit");
+ for(const source of [chart,own,client,queue])for(const bad of ["localStorage","sessionStorage","useSearchParams","location.search","location.hash"])assert.ok(!source.includes(bad),bad);
+ assert.match(own,/does not mean you have none/);assert.match(own,/Cela ne signifie pas que vous n’en avez aucune/);
+});
+
+test("the list of own consultations uses the platform list with one worded, iconed button per row",()=>{
+ assert.match(own,/<table className="list-rows">/);
+ assert.equal(own.match(/<button /g)?.length,1);
+ assert.match(own,/className="button-open" aria-label=\{t\.resume\+": "\+name\}[^\n]*?><Stethoscope aria-hidden="true"\/>\{t\.resume\}<\/button>/);
+});
+
+test("the doctor's queue is the platform's patient list: plain name, kit badges, a status column, the shared buttons, an icon and words on every action",()=>{
+ assert.match(queue,/<table className=\{"list-rows "\+q\.table\}>/);
+ assert.match(queue,/<th scope="col">\{t\.colState\}<\/th>/);
+ assert.match(queue,/<td data-label=\{t\.colPatient\} data-primary="">/);
+ assert.doesNotMatch(queue,/patientLink|<Link[^>]*>\{patientLabel/,"the name is plain text, as in the other patient lists");
+ assert.ok(queue.match(/<Badge /g).length>=5,"priority, payment and status use the kit's badge");
+ assert.doesNotMatch(queue,/TriageAssessmentWorkspace\.module\.css|q\.chip|iconBtn|styles\./,"no borrowed nurse-screen classes, no local chips, no icon-only button");
+ // Every row action: a shared button class, an icon and its words.
+ const actions=[...queue.matchAll(/<RowButton className="([a-z-]+)" icon=\{[A-Za-z]+\}[^\n]*?>\{[^}]+\}<\/RowButton>/g)].map(m=>m[1]);
+ assert.equal(actions.length,queue.match(/<RowButton /g).length);
+ for(const name of actions)assert.ok(["button-open","button-secondary","button-quiet"].includes(name),name);
+ assert.match(queue,/<RowButton className="button-quiet" icon=\{UserX\} remove [^\n]*?>\{t\.remove\}<\/RowButton>/,"Remove shows its word");
+ assert.match(queue,/<button type="submit" className="button-danger"[^>]*><UserX aria-hidden="true"\/>\{t\.confirm\}<\/button>/,"confirming a removal is the danger button");
+ assert.doesNotMatch(queue,/button-primary/,"the page's filled primary is not spent on a row");
+ assert.doesNotMatch(queue,/<(?:td|tr|span|button|p|div)\b[^>]* title=/,"no fact is left to a tooltip");
+ assert.match(queue,/<TabPanel idPrefix="consult-queue" tabKey=\{stage\} active /,"the stage tabs control a tab panel");
+});
+
+test("the queue's sheet wins over the list pattern, never cuts a word, and lays out by the room it has",()=>{
+ assert.match(sheet,/table\.table tbody td\{vertical-align:middle;overflow-wrap:break-word\}/);
+ assert.match(sheet,/table\.table tbody td\[data-action\]\{inline-size:auto;white-space:normal\}/);
+ assert.match(sheet,/\.zone\{[^}]*container-type:inline-size\}/);
+ assert.match(sheet,/@container \(max-width:54rem\)/);
+ assert.doesNotMatch(sheet,/min-width:1200px|text-overflow:ellipsis|overflow-wrap:(?:normal|anywhere)/);
+ assert.doesNotMatch(sheet,/box-shadow|gradient/,"flat");
+ // The only hover rules keep or remove the list pattern's row tint; a touch screen gets none.
+ assert.match(sheet,/@media\(hover:none\),\(pointer:coarse\)\{table\.table tbody tr:not\(\.emergencyRow\):hover td\{background:var\(--surface\)\}\}/);
+});
+
+test("while the pointer or the focus is in the list a refresh moves no row, and Finish on a row asks the chart's question",()=>{
+ assert.match(queue,/el\.matches\(":hover"\)\|\|el\.contains\(document\.activeElement\)/);
+ assert.match(queue,/return held&&rows\.length\?holdQueueRows\(rows,fresh\.entries,belongs\):\{rows:fresh\.entries\.filter\(belongs\),change:null\}/);
+ assert.match(queue,/\{change&&<button type="button" className="button-secondary" onClick=\{showChanges\}><RefreshCw aria-hidden="true"\/>\{t\.showChanges\}<\/button>\}/);
+ assert.match(queue,/showChanges:"Show changes"/);assert.match(queue,/showChanges:"Afficher les changements"/);
+ // Finish opens the shared question; only its confirmation sends COMPLETE.
+ assert.match(queue,/pressed=\{busy===key\("COMPLETE"\)\} blocked=\{blocked\("COMPLETE"\)\} onPress=\{\(\)=>setFinishing\(e\)\}>\{t\.complete\}<\/RowButton>/);
+ assert.match(queue,/<FinishConsultationDialog open=\{finishing!==null\} where="queue" /);
+ assert.match(queue,/onConfirm=\{\(\)=>\{if\(finishing\)act\(finishing,"COMPLETE"\);\}\}/);
+ assert.doesNotMatch(queue,/press\(event,e,"COMPLETE"\)/);
+ assert.match(queue,/if\(event\.detail<=1\)act\(entry,action\)/,"the second click of a double-click is not a second action");
+ assert.doesNotMatch(queue,/RETURN_TO_WAITING|"REQUEUE"/,"no action the contract does not have");
+});
+
+test("a row whose name is still loading says so, and commands wait until the row identifies the patient",()=>{
+ assert.match(queue,/const identified=rowIdentified\(e,identity\?\.loading===true\)/);
+ assert.match(queue,/blocked=\(action:QueueAction\)=>!identified\|\|/);
+ for(const action of ["CALL","START","NO_ANSWER","COMPLETE","REMOVE"])assert.ok(queue.includes('blocked={blocked("'+action+'")}'),action);
+ const pickers=read("components/shared-pickers/pickers.tsx");
+ assert.match(pickers,/Loading name…/);assert.match(pickers,/Chargement du nom…/);
+ assert.match(pickers,/settled/,"an identity already read is not read again");
+});
+
+test("an ended session, a lost permission and a colleague's start each have their own sentence; the queue never disappears silently",()=>{
+ assert.match(queue,/setState\(previous=>status===401\?"login":previous==="ready"\|\|previous==="denied"\?"denied":"hidden"\)/);
+ assert.match(queue,/\{state==="login"&&<StateMessage kind="login" [^>]*action=\{signIn\}\/>\}/);
+ assert.match(queue,/\{state==="denied"&&<StateMessage kind="denied" message=\{t\.lostAccess\} action=\{retry\}\/>\}/);
+ assert.match(queue,/href="\/login"/);
+ for(const key of ["session","actSession","lostAccess","changed","taken","left","denied","refused","noReply"])
+  assert.equal(queue.match(new RegExp("[ ,{]"+key+":\"","g"))?.length,2,key+" in both languages");
+ assert.match(chart,/\{finish==="login"&&<StateMessage kind="login" message=\{t\.login\} action=\{signIn\}\/>\}/);
+ assert.match(chart,/login:"Your session has ended\. Sign in again\."/);assert.match(queue,/session:"Your session has ended\. Sign in again\."/);
+ assert.match(chart,/login:"Votre session a expiré\. Reconnectez-vous\."/);assert.match(queue,/session:"Votre session a expiré\. Reconnectez-vous\."/);
+ assert.match(queue,/if\(mine!==reads\.current\)return read;/,"an older read that answers late never replaces a newer one");
+});
+
+test("actions are announced once, the pressed button says it is busy, and the focus follows the row",()=>{
+ assert.match(queue,/<p ref=\{statusLine\} className=\{q\.status\} role="status" tabIndex=\{-1\}/);
+ assert.match(queue,/aria-busy=\{pressed\|\|undefined\} aria-disabled=\{pressed\|\|undefined\}/);
+ assert.match(queue,/focusAfterAction\(want\.before,want\.entryId,shown\.rows\)/);
+ assert.match(queue,/aria-invalid=\{reasonMissing\|\|undefined\} aria-describedby=\{reasonMissing\?ids\+"-reason-error":undefined\}/);
+ assert.match(queue,/if\(event\.key==="Escape"\)\{event\.preventDefault\(\);event\.stopPropagation\(\);closeRemove\(e\);\}/);
+ assert.doesNotMatch(queue+chart,/setTimeout\(\(\)=>set(?:Notice|Said|Finish)/,"no clinical message is removed by a timer");
+ assert.equal(queue.match(/useStaffDirectory\(\)/g)?.length,1,"the staff directory is read once for the queue, not once per row");
+ assert.doesNotMatch(queue,/function WithColleague/);
+ assert.match(queue,/lang==="fr"\?frenchRoleTitle\(position\):position/,"a stored English position is never shown inside French");
+ assert.match(queue,/wait=queueWait\(e,at\)/,"the wait is the server's count; a patient being seen shows since when");
+});
+
+test("the chart's Finish is outlined, asks the shared question, and cannot hang or outlive its ticket",()=>{
+ assert.match(chart,/<button type="button" className="button-secondary" aria-haspopup="dialog"[^\n]*?><CheckCheck className="icon-md" aria-hidden="true"\/>\{f\.finish\}<\/button>/);
+ assert.match(chart,/<FinishConsultationDialog open=\{confirmFinish\} where="chart" /);
+ assert.match(chart,/fetch\(QUEUE_API,\{[^}]*\},signal:controller\.signal\}\)/,"the queue read before Finish has a time limit");
+ assert.match(chart,/if\(gone\)\{setTicket\(null\);forgetOwn\(ticketId\);\}/);
+ assert.match(chart,/truncated!==true/);
+});
+
+test("French follows the hospital's typography: a no-break space before : ; ? ! and inside « », and typographic apostrophes",()=>{
+ const french=[queue.slice(queue.indexOf("\n fr:{"),queue.indexOf("} as const")),
+  chart.slice(chart.indexOf("\n fr:{",chart.indexOf("const finishText={")),chart.indexOf("} as const",chart.indexOf("const finishText={"))),
+  chart.slice(chart.indexOf("\n fr:{",chart.indexOf("const text={")),chart.indexOf("} as const",chart.indexOf("const text={"))),
+  progress.slice(progress.indexOf(" fr:{",progress.indexOf("const FINISH=")))];
+ for(const half of french){
+  assert.ok(half.length>100);
+  const strings=[...half.matchAll(/:"((?:[^"\\]|\\.)*)"/g)].map(m=>m[1]);
+  assert.ok(strings.length>=3);
+  for(const words of strings){
+   assert.doesNotMatch(words,/(?<!\\u00a0)[;?!]/,words);
+   assert.doesNotMatch(words,/(?<!\\u00a0): |(?<!\\u00a0):$/,words);
+   assert.doesNotMatch(words,/«(?!\\u00a0)|(?<!\\u00a0)»/,words);
+   assert.doesNotMatch(words,/'/,words);
+  }
+ }
+});

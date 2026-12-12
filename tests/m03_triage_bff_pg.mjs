@@ -43,7 +43,7 @@ async function browserIntake(){
   await page.goto(origin+"/api/synthetic-test-session");
   await page.goto(origin+"/intake");
   await page.locator('button[type="submit"]').click();
-  await page.getByRole("status").filter({hasText:"unconfirmed"}).waitFor().catch(async error=>{
+  await page.getByRole("alert").filter({hasText:"unconfirmed"}).waitFor().catch(async error=>{
    throw Error("First arrival state: requests="+commands.length+", receipts="+receipts.length+", notices="+await page.locator("[role=status],[role=alert]").allTextContents(),{cause:error});
   });
   await page.getByRole("button",{name:"Retry the original registration"}).click();

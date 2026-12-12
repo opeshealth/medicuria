@@ -128,13 +128,32 @@ public final class TriageAuthenticatedCommandGateway {
    case "HANDOVER_DESTINATION" -> c->handover.recordDestination(actor,proof,c,command,input.text());
    default -> throw new IllegalArgumentException("unsupported triage operation");
   };
-  // Owner flow 2026-12-09, step 4: signing the triage assessment releases the patient to the doctor's queue they were held for, at once.
-  if(input.action().equals("ASSESSMENT_ATTEST")&&signedFollower!=null){
-   var signed=new TriageCase[1];
+  if(input.action().equals("ASSESSMENT_ATTEST")){
    UnaryOperator<TriageCase> attest=action;
-   var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->signed[0]=attest.apply(c));
-   // After the signature is committed. A failure here never undoes the signature; the eligibility relay re-checks the hold.
-   if(signed[0]!=null)try{signedFollower.signed(actor,signed[0],command.trustedNow());}
+   TriageCommandCoordinator.Joined send=null;
+   // First delivery, sign and send: the consultation point given with the signature is stored as a held request and its outbox event in
+   // the transaction that records the signature. A refused or repeated signature therefore writes nothing, and a recorded one cannot lose
+   // its request (the outbox relay still finds it). Sending needs the same permission as sending by hand, checked before anything is
+   // read or written. The routine payment rule and the emergency bypass decide when the patient appears, as before.
+   if(input.reference()!=null){
+    var to=destination;
+    if(to==null)throw new IllegalArgumentException("triage command argument shape invalid");
+    TriageAuthorization.require(actor,proof,scope.tenant(),scope.facility(),scope.patient(),cap,command.trustedNow());
+    if(!actor.capabilities().contains("triage:queue")&&!actor.capabilities().contains("triage:handover"))throw new SecurityException("clinical resource unavailable");
+    // Asked before the case is locked and kept, not thrown: the transaction first answers a case the caller cannot see (404), a repeat of
+    // a recorded signature (its first answer) and a stale revision; only then is a signature refused for its destination, before it is applied.
+    final RuntimeException refused=to.refusal(actor,input.reference());
+    UnaryOperator<TriageCase> sign=action;
+    attest=c->{if(refused!=null)throw refused;return sign.apply(c);};
+    send=(transaction,after)->to.record(transaction,actor,after,input.reference(),command.trustedNow());
+   }
+   var signed=new TriageCase[1];
+   UnaryOperator<TriageCase> checked=attest;
+   var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->signed[0]=checked.apply(c),send);
+   // Owner flow 2026-12-09, step 4: once the signature is committed, the patient is released to the doctor's queue they are held for, at
+   // once. Not for a repeat, which changes nothing. A failure here never undoes the signature; the eligibility relay re-checks the hold.
+   var follow=signedFollower;
+   if(signed[0]!=null&&follow!=null)try{follow.signed(actor,signed[0],command.trustedNow());}
    catch(RuntimeException e){System.err.println("consultation queue did not follow a signed triage: "+e.getClass().getSimpleName());}
    return result;
   }
@@ -156,7 +175,21 @@ public final class TriageAuthenticatedCommandGateway {
  @FunctionalInterface public interface SignedFollower { void signed(TrustedAccessContext actor,TriageCase after,java.time.Instant now); }
  private volatile SignedFollower signedFollower;
  public TriageAuthenticatedCommandGateway onTriageSigned(SignedFollower follower){this.signedFollower=follower;return this;}
+ /** The consultation point a signed triage is sent to (ConsultationEligibility). */
+ public interface SignDestination {
+  /** Asked before the signature: the refusal for a point that is unknown or closed (an IllegalArgumentException, answered 422), or null. Handed back, not thrown. */
+  RuntimeException refusal(TrustedAccessContext actor,UUID pointId);
+  /** Stores the request to send on the transaction that records the signature: both are committed, or neither. */
+  void record(java.sql.Connection signature,TrustedAccessContext actor,TriageCase signed,UUID pointId,java.time.Instant now) throws java.sql.SQLException;
+ }
+ private volatile SignDestination destination;
+ public TriageAuthenticatedCommandGateway sendingSignedTo(SignDestination signDestination){this.destination=signDestination;return this;}
  private static void validateInput(Input input){
+  // ASSESSMENT_ATTEST may carry the consultation point the patient is sent to; without one it signs only, as before.
+  if(input.action().equals("ASSESSMENT_ATTEST")){
+   if(input.observation()!=null||input.text()!=null)throw new IllegalArgumentException("triage command argument shape invalid");
+   return;
+  }
   boolean needsRef=switch(input.action()){
    case "QUEUE_ENQUEUE","QUEUE_MOVE_STATION","CLINICIAN_ASSIGNMENT","CLINICIAN_REASSIGNMENT" -> true;
    default -> false;

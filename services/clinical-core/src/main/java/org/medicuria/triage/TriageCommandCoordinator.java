@@ -36,15 +36,27 @@ public final class TriageCommandCoordinator {
   if(!TriageCase.safe(operation,80)||canonicalPayload==null||canonicalPayload.length()>10000)throw new IllegalArgumentException("invalid command fingerprint data");
   return digest("triage-command-v1|"+s.tenant()+"|"+s.facility()+"|"+s.patient()+"|"+s.caseId()+"|"+q.actor()+"|"+q.expectedRevision()+"|"+operation+"|"+canonicalPayload.length()+":"+canonicalPayload);
  }
+ /**
+  * Work that belongs to a command and must be committed with it or not at all (a transactional outbox): it runs on the command's own database
+  * transaction, after the case, its audit event and its receipt are written, and only for a command that is actually carried out. A refused
+  * command and a repeat of a recorded one never reach it. Throwing rolls the whole command back.
+  */
+ @FunctionalInterface public interface Joined { void with(java.sql.Connection transaction,TriageCase after) throws java.sql.SQLException; }
  public Result mutate(TrustedAccessContext identity,TrustedClinicalAccessEvidence evidence,
   TriagePersistencePort.Scope scope,TriageCommand command,String capability,String operation,
   String canonicalPayload,UnaryOperator<TriageCase> domainMutation){
+  return mutate(identity,evidence,scope,command,capability,operation,canonicalPayload,domainMutation,null);
+ }
+ /** The same command with {@code joined} work in its transaction; null for none. */
+ public Result mutate(TrustedAccessContext identity,TrustedClinicalAccessEvidence evidence,
+  TriagePersistencePort.Scope scope,TriageCommand command,String capability,String operation,
+  String canonicalPayload,UnaryOperator<TriageCase> domainMutation,Joined joined){
   if(identity==null||scope==null||command==null||domainMutation==null||capability==null)throw new SecurityException("triage command unavailable");
   if(!identity.tenantId().equals(scope.tenant())||!identity.facilityId().equals(scope.facility())||!identity.actorId().equals(command.actor()))throw new SecurityException("triage resource unavailable");
   TriageAuthorization.require(identity,evidence,scope.tenant(),scope.facility(),scope.patient(),capability,command.trustedNow());
   String expectedFingerprint=fingerprint(scope,command,operation,canonicalPayload);
   final RuntimeException patientRefused=patientRefusal(identity,scope.patient(),operation);
-  return database.transaction(tx->{
+  java.util.function.BiFunction<java.sql.Connection,TriagePersistencePort.Unit,Result> work=(transaction,tx)->{
    TriageCase c=tx.loadLocked(scope);
    if(c==null)throw new SecurityException("triage resource unavailable");
    if(!TriageAudit.verify(c))throw new SecurityException("triage audit integrity invalid");
@@ -66,8 +78,12 @@ public final class TriageCommandCoordinator {
    if(!last.commandId().equals(command.commandId())||!last.actor().equals(command.actor())||!last.operation().equals(operation)||!last.at().equals(command.trustedNow()))throw new SecurityException("triage audit attribution mismatch");
    tx.update(c,after);tx.appendAuditAndOutbox(after,last);
    tx.saveReceipt(scope,new TriagePersistencePort.Receipt(command.commandId(),expectedFingerprint,after.revision(),last.digest(),command.trustedNow()));
+   if(joined!=null)try{joined.with(transaction,after);}
+   catch(java.sql.SQLException failure){throw new IllegalStateException("work joined to the triage command failed",failure);}
    return new Result(after.revision(),last.digest(),false);
-  });
+  };
+  // Joined work needs the command's own connection; a command without any runs as it always has.
+  return joined==null?database.transaction(tx->work.apply(null,tx)):database.transactionWithConnection(work);
  }
  /** Intake creation has a separate idempotent transaction and must not infer clinical priority. */
  public Result arrive(TrustedAccessContext identity,TrustedClinicalAccessEvidence evidence,TriagePersistencePort.Scope scope,TriageCommand command,UUID appointment){

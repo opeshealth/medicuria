@@ -12,7 +12,7 @@ None of these exist in this repository, and none may be invented. The chart refu
 | `network.dnsNamespaceLabels`, `network.dnsPodLabels` | Cluster DNS, if it differs from the kube-dns convention in the defaults |
 | `*.image.repository`, `*.image.digest` | Built and scanned images, by sha256 digest |
 | `web.host`, `clinicalCore.host`, `services.<name>.host` | Public DNS names under the edge certificate |
-| `cell.id`, `cell.tenantId`, `cell.facilityId`, `cell.facilityZone` | Cell scope: canonical UUIDs and an IANA zone |
+| `cell.id`, `cell.tenantId`, `cell.facilityId`, `cell.facilityZone` | Cell scope: canonical UUIDs and an IANA zone. The zone is the hospital's time zone until the hospital saves its own in the administration panel; clinical-core receives it as `MEDICURIA_FACILITY_TIME_ZONE` (see `CLINICAL_OPTIONAL_CONNECTIONS.md`) |
 | `facilityTime.clientIds.<analytics-core, nutrition-core or operations-core>` | Optional: the service account that reads the facility time zone from M02, with permission `m02:read`. Its secret is `m02-client-secret` in the Secret of that service |
 
 ## Database (PostgreSQL 18.6 with verified TLS)

@@ -179,6 +179,8 @@ class SignInHttpPgTest {
     assertFalse(en.body().contains("box-shadow") || en.body().contains("gradient"), "flat");
     assertEquals("no-store", en.headers().get("cache-control"));
     assertTrue(en.headers().get("content-security-policy").contains("frame-ancestors 'none'"));
+    // The browser is sent back to the return address after a form post: Chrome needs its origin in form-action (and only its origin).
+    assertTrue(en.headers().get("content-security-policy").contains("; form-action 'self' https://app.example.org; "), en.headers().get("content-security-policy"));
     Page fr = get("/start?state=" + STATE + "&lang=fr", null);
     assertTrue(fr.body().contains("Identifiant d’agent") && fr.body().contains("Mot de passe") && fr.body().contains("lang=\"fr\""));
   }

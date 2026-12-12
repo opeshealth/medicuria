@@ -2189,7 +2189,7 @@
   "clinical": false,
   "basis": "Owner request 2026-12-09 (inpatient billing accumulates automatically): the usual midnight census ships. The bed-day price is the governed BED_DAY service mapping and tariff of each ward.",
   "web": {
-   "read": "/api/billing-and-cashier/proxy/settings",
+   "read": "/api/m19/proxy/settings",
    "valuePath": "settings.key=bed_day_census_hour.value"
   },
   "min": 0,
@@ -2214,7 +2214,7 @@
   "clinical": false,
   "basis": "Common hospital rule: a day case is charged one bed day. The hospital can turn it off.",
   "web": {
-   "read": "/api/billing-and-cashier/proxy/settings",
+   "read": "/api/m19/proxy/settings",
    "valuePath": "settings.key=bed_day_minimum_one.value"
   },
   "min": 0,
@@ -2239,7 +2239,7 @@
   "clinical": false,
   "basis": "Medicines were charged at pharmacy dispense before; this stays the default so a medicine is never charged twice. A hospital that charges at the bedside turns this on and maps only EMAR_DOSE.",
   "web": {
-   "read": "/api/billing-and-cashier/proxy/settings",
+   "read": "/api/m19/proxy/settings",
    "valuePath": "settings.key=emar_dose_billing.value"
   },
   "min": 0,
@@ -2266,7 +2266,7 @@
   "clinical": false,
   "basis": "Ships with the physician round only; nursing safety rounds are not billed unless the hospital adds their type. The price is the governed WARD_ROUND service mapping and tariff.",
   "web": {
-   "read": "/api/billing-and-cashier/proxy/settings",
+   "read": "/api/m19/proxy/settings",
    "valuePath": "settings.key=billable_ward_round_types.value"
   },
   "allowed": "1 to 40 ward round types (PHYSICIAN_ROUND, MULTIDISCIPLINARY, SHIFT_SAFETY, NURSING_HOURLY) with an English and a French name"

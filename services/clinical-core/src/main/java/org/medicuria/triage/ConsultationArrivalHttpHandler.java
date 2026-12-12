@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.facility.FacilityZone;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
 import org.medicuria.longitudinal.LongitudinalHttpHandler;
@@ -49,16 +50,22 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;
  private final TriageCommandCoordinator.PatientGate patients;
  private final TrustedAccessContext selfIdentity;
- private final ZoneId zone;
+ private final FacilityZone zone;
  private final Clock clock;
  private final Map<String,int[]> buckets=new ConcurrentHashMap<>();
 
+ /** One fixed zone for every facility. */
+ public ConsultationArrivalHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,BedOccupancyJdbc.Connections> connections,Function<TrustedAccessContext,ConsultationJdbc> queue,
+   LongitudinalHttpHandler.ClinicalEvidenceSource evidence,TriageCommandCoordinator.PatientGate patients,TrustedAccessContext selfIdentity,ZoneId zone,Clock clock){
+  this(bearer,connections,queue,evidence,patients,selfIdentity,FacilityZone.fixed(zone),clock);
+ }
  /**
   * @param selfIdentity the configured self check-in identity (tenant, facility, actor; no capability, no patient scope), or null: public
   *        self-registration then answers 503 self_check_in_not_configured and staff registration still works.
+  * @param zone the hospital's time zone: it decides which day an arrival belongs to, so when the queue numbers start again at 1.
   */
  public ConsultationArrivalHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,BedOccupancyJdbc.Connections> connections,Function<TrustedAccessContext,ConsultationJdbc> queue,
-   LongitudinalHttpHandler.ClinicalEvidenceSource evidence,TriageCommandCoordinator.PatientGate patients,TrustedAccessContext selfIdentity,ZoneId zone,Clock clock){
+   LongitudinalHttpHandler.ClinicalEvidenceSource evidence,TriageCommandCoordinator.PatientGate patients,TrustedAccessContext selfIdentity,FacilityZone zone,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);Objects.requireNonNull(connections);this.arrivals=a->new ConsultationArrivals(connections.apply(a));
   this.calls=a->new QueueCalls(connections.apply(a));
   this.queue=Objects.requireNonNull(queue);this.evidence=Objects.requireNonNull(evidence);this.patients=Objects.requireNonNull(patients);
@@ -76,13 +83,8 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   }
   return new TrustedAccessContext(tenant,UUID.fromString(facility),UUID.fromString(actor),Set.of(),Set.of());
  }
- /** The facility's service-day time zone; UTC (with a warning) when not configured. */
- public static ZoneId zone(Function<String,String> env,List<String> warnings){
-  String z=env.apply(ZONE);
-  try{if(z!=null)return ZoneId.of(z);}catch(RuntimeException invalid){/* reported below */}
-  warnings.add(ZONE+" is not set or invalid: queue numbers restart at midnight UTC.");
-  return ZoneId.of("UTC");
- }
+ /** The deployment's time zone, as {@link FacilityZone#deployment} reads it; {@link #ZONE} is its former name. UTC (with a warning) when not set; an unknown zone is refused. */
+ public static ZoneId zone(Function<String,String> env,List<String> warnings){return FacilityZone.deployment(env,warnings);}
 
  // ---- helpers
  private static boolean any(TrustedAccessContext a,String... caps){for(String c:caps)if(a.capabilities().contains(c))return true;return false;}
@@ -171,7 +173,8 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   return map("questionId",q.questionId(),"pointId",q.pointId(),"position",q.position(),"promptEn",q.promptEn(),"promptFr",q.promptFr(),"answerKind",q.kind(),
    "choices",q.choices().stream().map(c->map("en",c.en(),"fr",c.fr())).toList(),"required",q.required(),"active",q.active(),"revision",q.revision());
  }
- LocalDate today(Instant now){return now.atZone(zone).toLocalDate();}
+ /** The service day in the time zone of the caller's hospital: an arrival just after local midnight belongs to the new day. */
+ LocalDate today(TrustedAccessContext a,Instant now){return zone.today(a,now);}
  /** A fixed-window limit per point and overall, so a QR code cannot be used to flood the day's numbers. */
  boolean allow(String key,int limit,Instant now){
   long minute=now.getEpochSecond()/60;
@@ -264,8 +267,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(!point.active())throw new ConsultationJdbc.Refused("point_inactive");
   var answers=answers(b.get("answers"),store.questions(true,point.pointId()));
   // The person's identity is what they typed until staff confirm it: no M01 record is created or matched here.
-  var r=store.record(selfIdentity,new ConsultationArrivals.NewArrival(id(b,"commandId"),point.pointId(),"SELF",null,text(b,"name",1,200),phone(b),language(b),answers),today(now),now);
-  var body=selfTicket(r.queueNumber(),today(now),point.nameEn(),point.nameFr(),r.state(),null);
+  LocalDate day=today(selfIdentity,now);
+  var r=store.record(selfIdentity,new ConsultationArrivals.NewArrival(id(b,"commandId"),point.pointId(),"SELF",null,text(b,"name",1,200),phone(b),language(b),answers),day,now);
+  var body=selfTicket(r.queueNumber(),day,point.nameEn(),point.nameFr(),r.state(),null);
   body.put("created",r.created());
   send(x,r.created()?201:200,body,rid);
  }
@@ -280,7 +284,8 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(!arrivalStaff(a))throw new ConsultationJdbc.Refused("permission_denied");
   UUID point=null;
   if(query!=null){if(!query.matches("pointId="+U))throw new IllegalArgumentException("query");point=UUID.fromString(query.substring(8));}
-  var rows=store.day(today(now),point,MAX_LIST+1);
+  LocalDate day=today(a,now);
+  var rows=store.day(day,point,MAX_LIST+1);
   boolean truncated=rows.size()>MAX_LIST;
   var allowed=new HashMap<UUID,Boolean>();
   var out=rows.stream().limit(MAX_LIST).map(r->{
@@ -294,7 +299,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   // The active points to register at: names only, so the gate can choose without the consultation-point administration rights.
   var points=queue.apply(a).points().stream().filter(ConsultationJdbc.Point::active)
    .map(p->map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department())).toList();
-  send(x,200,map("serviceDay",today(now).toString(),"arrivals",out,"truncated",truncated,"points",points,
+  send(x,200,map("serviceDay",day.toString(),"arrivals",out,"truncated",truncated,"points",points,
    "canRegister",any(a,ARRIVAL,"triage:intake"),"canIdentify",any(a,"triage:intake","patient:register")),rid);
  }
  private String channel(TrustedAccessContext a){
@@ -308,7 +313,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   try{
    var r=queue.apply(a).admit(a,new ConsultationJdbc.NewEntry(patient,point,source,null,null,null,false,null),now);
    store.admitted(a,arrival,r.entryId()==null?r.state():"QUEUED",r.entryId(),now);
-   return map("entryId",r.entryId(),"queueState",r.state());
+   // expectedPointId: where the patient is expected. It differs from the arrival's point when the patient's own check-in found a ticket,
+   // or a request staff hold, at another point: a check-in never undoes where staff sent the patient.
+   return map("entryId",r.entryId(),"queueState",r.state(),"expectedPointId",r.pointId());
   }catch(ConsultationJdbc.Refused refused){
    return map("entryId",null,"queueState",null,"admissionError",refused.code());
   }
@@ -325,7 +332,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
    patients.requireActive(a,patient);
   }
   var answers=answers(b.get("answers"),store.questions(true,point),false);
-  var r=store.record(a,new ConsultationArrivals.NewArrival(id(b,"commandId"),point,channel,patient,name,phone(b),language(b),answers),today(now),now);
+  var r=store.record(a,new ConsultationArrivals.NewArrival(id(b,"commandId"),point,channel,patient,name,phone(b),language(b),answers),today(a,now),now);
   var out=map("arrivalId",r.arrivalId(),"queueNumber",r.queueNumber(),"created",r.created(),"state",r.state());
   if(patient!=null&&r.created())out.putAll(admit(a,store,r.arrivalId(),patient,point,channel,now));
   send(x,r.created()?201:200,out,rid);

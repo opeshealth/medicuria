@@ -5,7 +5,7 @@
  */
 import {demoLoginEnabled} from "./demo-login.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
-import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
+import {admission,safeFetch,validUuid,verifyPatient,reject,ok} from "./clinical-cell.mjs";
 
 /** action -> {capability (mirrors TriageAuthenticatedCommandGateway.capability), screens allowed to send it, extra members}. */
 function disconnectedDemo(env){
@@ -22,7 +22,8 @@ export const TRIAGE_ACTIONS=Object.freeze({
  OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03"],shape:"observation"},
  ASSESSMENT_NARRATIVE:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
  MEASUREMENT_DECLINED:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
- ASSESSMENT_ATTEST:{cap:"triage:sign",screens:["M03-S03"],shape:"none"},
+ // Sign and send (first delivery): signing may name the consultation point in `reference`; the sender must then also hold one of sendTo.
+ ASSESSMENT_ATTEST:{cap:"triage:sign",screens:["M03-S03"],shape:"none",sendTo:["triage:queue","triage:handover"]},
  CLINICIAN_PRIORITY_SET:{cap:"triage:prioritize",screens:["M03-S03"],shape:"text"},
  REASSESSMENT_REQUESTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none",rationale:true},
  REASSESSMENT_STARTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none"},
@@ -74,12 +75,13 @@ export function parseTriageCommand(v){
  if(spec.shape==="reference")allowed.add("reference");
  if(spec.shape==="observation")allowed.add("observation");
  if(spec.rationale)allowed.add("rationale");
+ if(spec.sendTo)allowed.add("reference");
  if(Object.keys(v).some(k=>!allowed.has(k)))return null;
  if(!validUuid(v.commandId)||v.commandId!==v.commandId.toLowerCase())return null;
  if(!Number.isSafeInteger(v.expectedRevision)||v.expectedRevision<1||v.expectedRevision>2147483647)return null;
  const out={commandId:v.commandId,expectedRevision:v.expectedRevision,action:v.action};
  if(spec.shape==="text"){if(!text(v.text,spec.cap==="triage:prioritize"&&v.action.startsWith("CLINICIAN_PRIORITY")?64:2000))return null;out.text=v.text;}
- if(spec.shape==="reference"){if(!validUuid(v.reference)||v.reference!==v.reference.toLowerCase())return null;out.reference=v.reference;}
+ if(spec.shape==="reference"||(spec.sendTo&&v.reference!==undefined)){if(!validUuid(v.reference)||v.reference!==v.reference.toLowerCase())return null;out.reference=v.reference;}
  if(v.action==="FIRST_LOOK"&&!["EMERGENCY","NO_EMERGENCY_SIGNS"].includes(v.text))return null;
  // a first look needs a reason only when it finds an emergency; the server asks for one again when an emergency is withdrawn
  if(spec.rationale&&!(spec.rationale==="emergency"&&v.text!=="EMERGENCY"&&v.rationale===undefined)){if(!text(v.rationale,500))return null;out.rationale=v.rationale;}
@@ -91,6 +93,23 @@ export function parseTriageCommand(v){
  }
  return Object.freeze(out);
 }
+const HELD_REASONS=["AWAITING_TRIAGE","AWAITING_VITALS","AWAITING_PAYMENT"];
+/**
+ * The handoff of a signed assessment exactly as the contract describes it, or null. QUEUED, CONSULTED and HELD name the point, HELD says
+ * what is awaited, NONE names nothing. Anything else is left out of the answer: the assessment is signed all the same, and the screen then reads
+ * the queue instead of being told the patient was sent.
+ */
+export function verifiedHandoff(h){
+ if(!h||typeof h!=="object"||Array.isArray(h))return null;
+ const keys=Object.keys(h).sort().join(",");
+ if(h.outcome==="NONE")return keys==="outcome,pointId"&&h.pointId===null?{outcome:"NONE",pointId:null}:null;
+ if(!validUuid(h.pointId))return null;
+ if(h.outcome==="QUEUED")return keys==="outcome,pointId"?{outcome:"QUEUED",pointId:h.pointId}:null;
+ // A doctor has finished the consultation of this triage case, at this point: nothing is left to send.
+ if(h.outcome==="CONSULTED")return keys==="outcome,pointId"?{outcome:"CONSULTED",pointId:h.pointId}:null;
+ if(h.outcome==="HELD")return keys==="outcome,pointId,waitingReason"&&HELD_REASONS.includes(h.waitingReason)?{outcome:"HELD",pointId:h.pointId,waitingReason:h.waitingReason}:null;
+ return null;
+}
 export async function writeTriageCommand(request,patientId,caseId,options={}){
  if(!validUuid(patientId)||!validUuid(caseId))return reject(400,"invalid_request");
  const bad=originOk(request,options);if(bad)return bad;
@@ -100,14 +119,18 @@ export async function writeTriageCommand(request,patientId,caseId,options={}){
  if(!cmd)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:TRIAGE_ACTIONS[cmd.action].cap,additionalCapabilities:["triage:read"]});
  if(scope.error)return scope.error;
+ // Sending needs triage:queue or triage:handover as well as the right to sign; clinical-core checks the same and answers alike.
+ const sendTo=TRIAGE_ACTIONS[cmd.action].sendTo;
+ if(sendTo&&cmd.reference!==undefined&&!sendTo.some(c=>scope.staff.capabilities.includes(c)))return reject(404,"not_found");
  const r=await safeFetch(scope.origin,"/api/v1/triage/patients/"+encodeURIComponent(patientId)+"/cases/"+encodeURIComponent(caseId)+"/commands",scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:1024,passthroughStatuses:[409,412,422],refusalCodes:ROUTINE_CALL_REFUSALS});
  if(r.status===409)return reject(409,r.code??"state_conflict");
  if(r.status===412)return reject(412,"stale_revision");
  if(r.status===422)return reject(422,"invalid_request");
  if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"triage_command_unavailable");
  const b=r.body;
- if(Object.keys(b).sort().join(",")!=="eventDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||typeof b.replay!=="boolean"||typeof b.eventDigest!=="string"||!/^[0-9a-f]{64}$/.test(b.eventDigest))return reject(503,"invalid_source_record");
- return ok({revision:b.revision,replay:b.replay,eventDigest:b.eventDigest});
+ if(Object.keys(b).filter(k=>k!=="handoff").sort().join(",")!=="eventDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||typeof b.replay!=="boolean"||typeof b.eventDigest!=="string"||!/^[0-9a-f]{64}$/.test(b.eventDigest))return reject(503,"invalid_source_record");
+ const handoff=sendTo?verifiedHandoff(b.handoff):null;
+ return ok({revision:b.revision,replay:b.replay,eventDigest:b.eventDigest,...(handoff?{handoff}:{})});
 }
 const STAGES=new Set(["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"]);
 const nullableText=v=>v===null||(typeof v==="string"&&v.length<=200);
@@ -155,4 +178,84 @@ export async function readActiveAcuityLabels(request,options={}){
   labels.push({code:l.code,rank:l.rank,labelEn:l.labelEn,labelFr:l.labelFr});
  }
  return ok({active:{policyId:a.policyId,version:a.version,labels}});
+}
+
+/**
+ * Admission of the two reads of one triage case below, exactly as the case read beside them (readTriageCase): the session must hold
+ * triage:read and patient:view, the request names nothing but the patient and the case, and the patient is read first. Returns
+ * {scope, stem} or {error}. clinical-core checks access to the patient again on the read itself.
+ */
+async function admitCaseRead(request,patientId,caseId,options){
+ if(!validUuid(patientId)||!validUuid(caseId))return {error:reject(400,"invalid_request")};
+ let query;
+ try{query=new URL(request.url).search;}catch{return {error:reject(400,"invalid_request")};}
+ if(query)return {error:reject(400,"invalid_request")};
+ const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});
+ if(scope.error)return {error:scope.error};
+ const patient=await safeFetch(scope.origin,"/api/v1/patients/"+encodeURIComponent(patientId),scope.staff.bearer,scope.fetcher);
+ if(patient.status!==200)return {error:reject(patient.status===401?401:patient.status===404?404:503,"patient_unavailable")};
+ if(!verifyPatient(patient.body,patientId))return {error:reject(503,"invalid_source_record")};
+ return {scope,stem:"/api/v1/triage/patients/"+encodeURIComponent(patientId.toLowerCase())+"/cases/"+encodeURIComponent(caseId.toLowerCase())};
+}
+const TICKET_STATES=["WAITING","CALLED","IN_CONSULTATION"];
+/**
+ * GET where the patient of one triage case stands for the doctor's queue (contract operation readTriageHandoff): the handoff a signature
+ * answers with, read again at this moment, and the state of the live ticket when the patient is queued. Read only. An answer that is not
+ * exactly the contract's shape is refused: the screen then says the place could not be checked, never a guessed one.
+ */
+export async function readTriageHandoff(request,patientId,caseId,options={}){
+ const admitted=await admitCaseRead(request,patientId,caseId,options);
+ if(admitted.error)return admitted.error;
+ const {scope,stem}=admitted;
+ const r=await safeFetch(scope.origin,stem+"/handoff",scope.staff.bearer,scope.fetcher,{maxBytes:1024});
+ if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"handoff_unavailable");
+ const b=r.body;
+ if(Object.keys(b).sort().join(",")!=="handoff,ticketState")return reject(503,"invalid_source_record");
+ const handoff=verifiedHandoff(b.handoff);
+ if(!handoff||(handoff.outcome==="QUEUED"?!TICKET_STATES.includes(b.ticketState):b.ticketState!==null))return reject(503,"invalid_source_record");
+ return ok({handoff,ticketState:b.ticketState});
+}
+const RECORD_KEYS="addenda,arrivalReason,caseId,declinedMeasurements,narrative,observations,patientId,priorityCode,revision,signed,stage";
+const RECORDED_KEYS="code,id,recordedBy,replacedBy,replaces,takenAt,unit,value";
+const savedText=(v,max)=>typeof v==="string"&&v.length<=max;
+const nullableSaved=(v,max)=>v===null||savedText(v,max);
+const nullableId=v=>v===null||validUuid(v);
+/**
+ * The assessment record exactly as the contract describes it (TriageAssessmentRecord), reduced to the members the nurse's screen shows,
+ * or null. Left on the server: `recordedBy` (a staff identifier the screen has no name for) and `priorityCode` (the signer is never
+ * shown or offered a priority).
+ */
+export function verifiedAssessmentRecord(b,patientId,caseId){
+ if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).sort().join(",")!==RECORD_KEYS)return null;
+ if(b.caseId!==caseId.toLowerCase()||b.patientId!==patientId.toLowerCase()||!STAGES.has(b.stage)||!Number.isSafeInteger(b.revision)||b.revision<1||b.revision>2147483647||typeof b.signed!=="boolean")return null;
+ if(!nullableSaved(b.arrivalReason,2000)||!nullableSaved(b.narrative,4000)||!nullableSaved(b.priorityCode,64))return null;
+ if(!Array.isArray(b.addenda)||b.addenda.length>200||!b.addenda.every(a=>savedText(a,4000)))return null;
+ if(!Array.isArray(b.declinedMeasurements)||b.declinedMeasurements.length>64||!Array.isArray(b.observations)||b.observations.length>1000)return null;
+ const declinedMeasurements=[];
+ for(const d of b.declinedMeasurements){
+  if(!d||typeof d!=="object"||Array.isArray(d)||Object.keys(d).sort().join(",")!=="code,reason"||!savedText(d.code,64)||!savedText(d.reason,2000))return null;
+  declinedMeasurements.push({code:d.code,reason:d.reason});
+ }
+ const observations=[];
+ for(const o of b.observations){
+  if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).sort().join(",")!==RECORDED_KEYS)return null;
+  if(!validUuid(o.id)||!savedText(o.code,64)||!o.code||!savedText(o.value,256)||!savedText(o.unit,48)||typeof o.takenAt!=="string"||!ISO.test(o.takenAt)||!Number.isFinite(Date.parse(o.takenAt)))return null;
+  if(!validUuid(o.recordedBy)||!nullableId(o.replaces)||!nullableId(o.replacedBy))return null;
+  observations.push({id:o.id,code:o.code,value:o.value,unit:o.unit,takenAt:o.takenAt,replaces:o.replaces,replacedBy:o.replacedBy});
+ }
+ return {caseId:b.caseId,patientId:b.patientId,stage:b.stage,revision:b.revision,signed:b.signed,arrivalReason:b.arrivalReason,narrative:b.narrative,addenda:[...b.addenda],declinedMeasurements,observations};
+}
+/**
+ * GET what is saved on one triage case (contract operation readTriageAssessment), so that the nurse sees what she is about to sign: the
+ * complaint text and every measurement, corrected ones included. Read only; nothing is cached by the browser.
+ */
+export async function readTriageAssessment(request,patientId,caseId,options={}){
+ const admitted=await admitCaseRead(request,patientId,caseId,options);
+ if(admitted.error)return admitted.error;
+ const {scope,stem}=admitted;
+ const r=await safeFetch(scope.origin,stem+"/assessment",scope.staff.bearer,scope.fetcher,{maxBytes:524288,timeoutMs:15000});
+ if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"assessment_unavailable");
+ const record=verifiedAssessmentRecord(r.body,patientId,caseId);
+ if(!record)return reject(503,"invalid_source_record");
+ return ok(record);
 }

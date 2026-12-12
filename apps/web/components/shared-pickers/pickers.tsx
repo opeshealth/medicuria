@@ -2,8 +2,9 @@
 import {Search as SearchIcon} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
+import {cachedGetJson} from "../../lib/request-cache.mjs";
 import css from "./pickers.module.css";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
@@ -145,36 +146,61 @@ export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:
   {note&&<p className={css.note} role="status">{note}</p>}</div>;
 }
 
-/** Name and age of each patient, read one by one from the patient registry. A refused or failed read leaves the patient unnamed. */
-export type PatientIdentity={name:string|null;age:number|null;sex?:string|null};
+/**
+ * Name and age of each patient, read from the patient registry. While a patient is being read the entry is marked `loading`, which is
+ * not the same as "no name on record": a read that was refused, failed or found no name leaves the entry without a name and without the mark.
+ * A patient already read is not read again when the list changes, and the same read asked by several panels at once is sent once.
+ */
+export type PatientIdentity={name:string|null;age:number|null;sex?:string|null;
+ /** True only while the registry has not answered yet for this patient. Check it before putting a name in a sentence or acting on a row. */
+ loading?:boolean};
+const LOADING_IDENTITY:PatientIdentity=Object.freeze({name:null,age:null,loading:true});
+const IDENTITY_READS=4;
 export function usePatientIdentities(patientIds:string[]):Record<string,PatientIdentity>{
  const [found,setFound]=useState<Record<string,PatientIdentity>>({});
+ /** Patients whose read has a final answer (a record, or a refusal): they are not asked again. A read that failed on the way is tried again at the next change of the list. */
+ const settled=useRef(new Set<string>());
  const key=[...new Set(patientIds)].sort().join(",");
  useEffect(()=>{
+  const queue=(key?key.split(","):[]).filter(patient=>uuid.test(patient)&&!settled.current.has(patient));
+  if(!queue.length)return;
   const controller=new AbortController();
-  void (async()=>{
-   for(const patient of key?key.split(","):[]){
-    if(controller.signal.aborted)return;
-    if(!uuid.test(patient))continue;
+  const worker=async()=>{
+   for(let patient=queue.shift();patient&&!controller.signal.aborted;patient=queue.shift()){
+    const id=patient;
+    let identity:PatientIdentity|null=null;
     try{
-     const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(patient),{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:controller.signal});
-     if(r.status!==200)continue;
-     const v=await r.json() as {patientId?:unknown;legalName?:unknown;estimatedAgeYears?:unknown;dateOfBirth?:unknown;administrativeSex?:unknown};
-     if(v.patientId!==patient||controller.signal.aborted)continue;
-     const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
-     const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
-     const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
-     const sex=typeof v.administrativeSex==="string"?v.administrativeSex:null;
-     setFound(p=>({...p,[patient]:{name,age,sex}}));
-    }catch{/* name stays unknown */}
+     // ttlMs 0: nothing is kept, but panels that ask for the same patient at the same moment share one request.
+     const r=await cachedGetJson("/api/registry/proxy/read/"+encodeURIComponent(id),{signal:controller.signal,ttlMs:0});
+     if(controller.signal.aborted)return;
+     if(r.status===401||r.status===403||r.status===404)settled.current.add(id);
+     const v=r.status===200&&r.body&&typeof r.body==="object"?r.body as {patientId?:unknown;legalName?:unknown;estimatedAgeYears?:unknown;dateOfBirth?:unknown;administrativeSex?:unknown}:null;
+     if(v&&v.patientId===id){
+      settled.current.add(id);
+      const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
+      const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
+      const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
+      const sex=typeof v.administrativeSex==="string"?v.administrativeSex:null;
+      identity={name,age,sex};
+     }
+    }catch{/* the name stays unknown */}
+    if(controller.signal.aborted)return;
+    // The read is over: with what it found, or with no name (which also ends "loading"). An earlier answer is never replaced by a failed one.
+    const read=identity;
+    setFound(p=>read?{...p,[id]:read}:id in p?p:{...p,[id]:{name:null,age:null}});
    }
-  })();
+  };
+  for(let i=0;i<IDENTITY_READS;i++)void worker();
   return()=>controller.abort();
  },[key]);
- return found;
+ return useMemo(()=>{
+  const waiting=(key?key.split(","):[]).filter(patient=>uuid.test(patient)&&!(patient in found));
+  return waiting.length?{...found,...Object.fromEntries(waiting.map(patient=>[patient,LOADING_IDENTITY]))}:found;
+ },[found,key]);
 }
-/** "Name, 42 yrs" in the chosen language; never shows an identifier. */
+/** "Name, 42 yrs" in the chosen language; never shows an identifier. "Loading name…" while the registry has not answered, "Name not known" when it has no name to give. */
 export function patientLabel(who:PatientIdentity|undefined,lang:PickerLocale):string{
+ if(who?.loading)return lang==="fr"?"Chargement du nom…":"Loading name…";
  const name=who?.name??(lang==="fr"?"Nom inconnu":"Name not known");
  return who?.age!=null?name+", "+who.age+" "+(lang==="fr"?"ans":"yrs"):name;
 }

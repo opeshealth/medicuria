@@ -56,3 +56,20 @@ export function ticketToFinish(body,entryId){
 export function finishConfirmed(ticket,receipt){
  return Boolean(receipt&&typeof receipt==="object"&&receipt.entryId===ticket.entryId&&receipt.revision===ticket.revision+1);
 }
+
+const FINISH={
+ en:{title:"Finish this consultation?",
+  message:"The patient leaves your consultation queue. Notes, diagnoses and orders already saved stay on the chart; anything not saved is lost.",
+  chart:"Finish and return to the queue",queue:"Finish consultation"},
+ fr:{title:"Terminer cette consultation\u00a0?",
+  message:"Le patient quitte votre file de consultation. Les notes, diagnostics et prescriptions déjà enregistrés restent au dossier\u00a0; ce qui n’est pas enregistré est perdu.",
+  chart:"Terminer et revenir à la file",queue:"Terminer la consultation"}
+};
+/**
+ * The one question asked before a consultation is finished, from the chart and from the doctor's queue row alike.
+ * Only the confirm button differs: the chart goes back to the queue, the queue is already there.
+ */
+export function finishConfirmation(lang,where){
+ const t=FINISH[lang==="fr"?"fr":"en"];
+ return {title:t.title,message:t.message,confirmLabel:where==="queue"?t.queue:t.chart};
+}

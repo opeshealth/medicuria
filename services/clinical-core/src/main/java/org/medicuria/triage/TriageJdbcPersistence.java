@@ -22,7 +22,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
     timeout.execute("SET LOCAL statement_timeout = '10000ms'");
    }
    requireRestricted(c);
-   try{T result=work.apply(c,new JdbcUnit(c));c.commit();return result;}
+   try{JdbcUnit unit=new JdbcUnit(c);T result=work.apply(c,unit);c.commit();unit.committed();return result;}
    catch(RuntimeException | Error failure){try{c.rollback();}catch(SQLException rollback){failure.addSuppressed(rollback);}throw failure;}
    finally{try{c.setAutoCommit(true);}catch(SQLException ignored){ /* Connection closes; never reuse failed transaction. */ }}
   }catch(SQLException e){throw new IllegalStateException("triage transaction unavailable",e);}
@@ -92,8 +92,22 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   }catch(SQLException e){throw new IllegalStateException("triage_unavailable",e);}
  }
  private static final java.util.concurrent.atomic.AtomicLong WRITES=new java.util.concurrent.atomic.AtomicLong();
- /** Counts triage case writes in this process; list caches are dropped when it changes. */
+ /** Counts triage case writes in this process; list caches are dropped when it changes. A write is counted when it is made and again when it is committed, so a copy read in between is dropped too. */
  static long writes(){return WRITES.get();}
+ /** When each user's latest triage write was committed in this process (System.nanoTime), by tenant, facility and user. Only the last few seconds matter. */
+ private static final java.util.concurrent.ConcurrentHashMap<String,Long> WROTE=new java.util.concurrent.ConcurrentHashMap<>();
+ private static final long REMEMBER_NANOS=60_000_000_000L;
+ private static String writer(UUID tenant,UUID facility,UUID actor){return tenant+"|"+facility+"|"+actor;}
+ /** Whether this user committed a triage write after the given moment (System.nanoTime). A list copy older than a user's own write is never shown back to them: they must see the step they have just recorded. */
+ static boolean wroteSince(UUID tenant,UUID facility,UUID actor,long nanos){
+  Long at=WROTE.get(writer(tenant,facility,actor));
+  return at!=null&&at-nanos>=0;
+ }
+ /** Who made the latest change of this case, as its change history records it. */
+ private static UUID lastActor(TriageCase c){
+  var change=c.changes().isEmpty()?c.genesis():c.changes().get(c.changes().size()-1);
+  return change==null?null:change.actor();
+ }
  /** Below this many patients one lookup per patient is cheaper than reading the index. */
  private static final int INDEX_THRESHOLD=16;
  /** Patients of this facility that may have open triage work, or null when the index is not available (then the caller reads every patient). */
@@ -148,6 +162,16 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
  private final class JdbcUnit implements Unit {
   private final Connection db;
   JdbcUnit(Connection db){this.db=db;}
+  /** The users whose writes this transaction holds; noted for the list caches once it has committed. */
+  private final java.util.Set<String> writers=new java.util.HashSet<>();
+  private void wrote(TriageCase c){UUID actor=lastActor(c);if(actor!=null)writers.add(writer(c.tenant(),c.facility(),actor));WRITES.incrementAndGet();}
+  void committed(){
+   if(writers.isEmpty())return;
+   long now=System.nanoTime();
+   for(String w:writers)WROTE.put(w,now);
+   WRITES.incrementAndGet();
+   if(WROTE.size()>2000)WROTE.values().removeIf(at->now-at>REMEMBER_NANOS);
+  }
   private TriagePersistencePort.Scope bound;
   /** Installs the backend-derived tenant/facility/patient as transaction-local RLS scope; a transaction can never span two patients. */
   private void bind(TriagePersistencePort.Scope sc){
@@ -213,7 +237,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   @Override public void create(TriageCase c){
    bind(of(c));
    String sql="INSERT INTO medicuria_triage_secure_cases_quarantine (tenant_id,facility_id,patient_id,case_id,revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at,open_work) VALUES (?,?,?,?,?,?,?,?,?,?)";
-   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);ps.setBoolean(10,TriageReadService.openWork(c));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");if(TriageReadService.openWork(c))markOpen(db,c);WRITES.incrementAndGet();}
+   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);ps.setBoolean(10,TriageReadService.openWork(c));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");if(TriageReadService.openWork(c))markOpen(db,c);wrote(c);}
    catch(SQLException e){throw new IllegalStateException("triage creation unavailable",e);}
   }
   @Override public void update(TriageCase before,TriageCase after){
@@ -221,7 +245,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    bind(of(before));
    String sql="UPDATE medicuria_triage_secure_cases_quarantine SET revision=?,encryption_key_id=?,encrypted_snapshot=?,state_digest=?,updated_at=?,open_work=? WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? AND revision=?";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);ps.setInt(1,after.revision());updated(ps,after,encrypt(after),2);ps.setBoolean(6,TriageReadService.openWork(after));scope(ps,of(before),7);ps.setInt(11,before.revision());if(ps.executeUpdate()!=1)throw new IllegalStateException("triage optimistic revision conflict");
-    if(TriageReadService.openWork(after))markOpen(db,after);else clearIfSettled(db,after.tenant(),after.facility(),after.patient());WRITES.incrementAndGet();}
+    if(TriageReadService.openWork(after))markOpen(db,after);else clearIfSettled(db,after.tenant(),after.facility(),after.patient());wrote(after);}
    catch(SQLException e){throw new IllegalStateException("triage update unavailable",e);}
   }
   @Override public void appendAuditAndOutbox(TriageCase updated,TriageCase.Change event){

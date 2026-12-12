@@ -101,6 +101,34 @@ A missing or expired token keeps the event pending with `last_error_class` `M37_
 
 With the connection off, or with a missing or expired token, a routine call answers `payment_clearance_unavailable` and the patient stays in the queue. A case with emergency signs is called without any read. M19 is a gated module: until it is enabled at the site, the routine call stays refused.
 
+## Hospital time zone and the settings of triage, queue and consultation
+
+Times on the API are UTC instants. The hospital's time zone decides only which calendar day an instant falls on: the day of a queue number (numbers start again at 1 at local midnight), today's arrivals list, and a patient's age on today's date. No zone is written in the code.
+
+| Setting | Where it is set | Default | Checked | Who changes it |
+| --- | --- | --- | --- | --- |
+| Hospital time zone, `m02.facilityTimeZone` | Administration panel: scheduling settings (M02-S05), `POST /api/v1/scheduling/facility/settings`. Kept by scheduling-core with a version and an audit entry | None: the hospital has not chosen until it saves one | An id of the IANA time-zone database | Staff with `m02:facility_settings` |
+| `MEDICURIA_FACILITY_TIME_ZONE` | Environment of clinical-core. The chart sets it from `cell.facilityZone`, which is required | Run outside the chart with nothing set: UTC, with a start-up warning | An id of the IANA time-zone database (`Area/City`, or `UTC`); an offset such as `+01:00` is refused. Anything else stops the start with `facility_time_zone` and a log line that names the setting | Deployer |
+| `MEDICURIA_M03_SERVICE_DAY_ZONE` | Former name of `MEDICURIA_FACILITY_TIME_ZONE` | Still read when the new name is not set, with a start-up warning | As above | Deployer: rename it |
+| `MEDICURIA_FACILITY_ZONE_SCHEDULING_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR` (or `TOKEN_ENDPOINT`, `CLIENT_ID`, `CLIENT_SECRET_FILE`) | Environment of clinical-core: the connection on which it reads the hospital's own zone from scheduling-core | Not set: the hospital's own setting is not read and `MEDICURIA_FACILITY_TIME_ZONE` applies; a start-up warning says so | All values or none: a partial set stops the start with `facility_time_zone`. The service identity holds exactly `m02:read`, bound to the facility | Deployer |
+| `MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS` | Environment of clinical-core | 24 | A whole number from 0 to 720. Anything else stops the start with a message that names the setting. 0 means a new consultation never continues an older open visit | Deployer |
+| `MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS` | Environment of clinical-core | 24 | A whole number from 1 to 720. Anything else stops the start with a message that names the setting. A patient sent to a consultation point who is not yet eligible (not triaged, not signed, not paid) is held and looked at again every few seconds; a request older than this is closed as expired, with an audit entry, and staff send the patient again if needed | Deployer |
+| `MEDICURIA_M03_PAYMENT_CLEARED_STATES` | Environment of clinical-core | None: every routine call is refused until it is set | Comma-separated M19 payment states; an unknown state, or `FEE_NOT_CONFIGURED`, counts as not set | Deployer, on the hospital administrator's decision |
+| `MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID`, `MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID` | Environment of clinical-core | None: self check-in by QR code answers `self_check_in_not_configured`; staff registration works. A start-up warning says so | Canonical UUIDs | Deployer |
+| `MEDICURIA_M03_QUEUE_CALLS_` + connection values, `MEDICURIA_M03_QUEUE_CALL_CHANNELS` | Environment of clinical-core | None: a call is shown on the waiting-room display and in the portal; no SMS or push message is sent | Channels: `sms`, `push` or both | Deployer |
+
+How the hospital's own zone reaches clinical-core:
+
+1. With the connection set, clinical-core asks scheduling-core for the zone of the caller's facility, keeps the answer for 60 seconds and asks again. A change in the administration panel therefore applies within a minute, without a restart.
+2. While scheduling-core cannot be reached, the last zone read stays in use and the read is tried again after 10 seconds. Before any successful read, `MEDICURIA_FACILITY_TIME_ZONE` applies.
+3. A hospital that has not saved a zone keeps `MEDICURIA_FACILITY_TIME_ZONE`.
+
+Not done yet:
+
+- The chart renders `MEDICURIA_FACILITY_TIME_ZONE` only. It has no values for the `MEDICURIA_FACILITY_ZONE_SCHEDULING_` connection, the visit reuse hours, the cleared payment states, the self check-in identity or the queue-call channels, so in a chart deployment the first keeps its default and the others stay off. The synthetic stack sets the zone, the self check-in identity and the payment connection, not the scheduling connection.
+- The connection to scheduling-core is covered by unit tests with a stand-in for scheduling-core. It has not been run against a live scheduling-core.
+- The visit reuse hours, how long a call stays on the display (15 minutes, in code), the cleared payment states and the queue-call channels are hospital choices that are not in the administration panel: clinical-core has no settings table for the consultation flow yet.
+
 ## Network
 
 No NetworkPolicy changes. clinical-core already reaches the database and the edge on port 443, and the edge already reaches these peers.
