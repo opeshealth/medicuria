@@ -4611,6 +4611,7 @@
           "arrivalReason",
           "narrative",
           "addenda",
+          "declinedMeasurements",
           "priorityCode",
           "observations"
         ],
@@ -4654,6 +4655,27 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "declinedMeasurements": {
+            "description": "Measurements recorded as not taken, each with the reason given. Recording one is an action outside this contract; what was recorded is returned here.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "reason"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "What was not measured, for example WEIGHT."
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
             }
           },
           "priorityCode": {

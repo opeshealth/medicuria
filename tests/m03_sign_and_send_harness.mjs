@@ -74,8 +74,8 @@ module.exports=function(text){
  * doctors' queues; `record` "unreadable" makes the saved assessment unreadable; `saved` is what is already on the record.
  */
 export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send,queuedAt=null,stage="ASSESSING",held=null,handoffRead=true,queueRead=true,record="live",saved=null,safetyHold=false,ticket="WAITING",arrivedAt="2026-12-12T08:15:00Z"}={}){
- const state={stage,revision:7,queuedAt,held,narrative:saved?.narrative??null,observations:[...(saved?.observations??[])],signs:[],sends:[],commands:[],reads:{handoff:0,assessment:0}};
- const row=()=>({patientId:PATIENT,caseId:CASE,stage:state.stage,revision:state.revision,station:null,assignee:null,arrivedAt,paused:false,safetyHold,manualEscalation:false,
+ const state={escalated:false,stage,revision:7,queuedAt,held,narrative:saved?.narrative??null,observations:[...(saved?.observations??[])],signs:[],sends:[],commands:[],reads:{handoff:0,assessment:0}};
+ const row=()=>({patientId:PATIENT,caseId:CASE,stage:state.stage,revision:state.revision,station:null,assignee:null,arrivedAt,paused:false,safetyHold,manualEscalation:state.escalated,
   emergency:false,firstLook:"NO_EMERGENCY_SIGNS",paymentState:"PAID",paymentCheckedAt:"2026-12-12T08:20:00Z",paymentCleared:null,priorityCode:null,consultationPoint:null});
  const json=(res,status,body)=>{res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});res.end(JSON.stringify(body));};
  const read=req=>new Promise(resolve=>{let text="";req.on("data",c=>text+=c);req.on("end",()=>resolve(text));});
@@ -116,6 +116,7 @@ export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send
    const body=JSON.parse(text);state.commands.push(text);
    if(body.action!=="ASSESSMENT_ATTEST"){
     if(body.action==="ASSESSMENT_NARRATIVE")state.narrative=body.text;
+    if(body.action==="ESCALATION_RAISED")state.escalated=true;
     if(body.action==="OBSERVATION_RECORD")state.observations.push({...body.observation,replaces:null,replacedBy:null});
     state.revision++;return json(res,200,{revision:state.revision,eventDigest:DIGEST,replay:false});
    }
@@ -176,12 +177,15 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
    const fits=async when=>assert.equal(await ask("__t.fits()"),true,"no sideways scrolling "+when+" ["+lang+" "+width+"]");
    try{
     await page.goto(served.origin+pathname+"?"+new URLSearchParams({patient:PATIENT,case:CASE,lang}).toString());
-    await run({ask,until,sees,press,fits,filledIs,state:hospital.state});
+    // Opens the screen again with no patient in the address, as a reload does once the old link has been tidied away.
+    const reopen=()=>page.goto(served.origin+pathname+"?"+new URLSearchParams({lang}).toString());
+    const shot=name=>page.shot?.(name+"-"+lang+"-"+width)??Promise.resolve();
+    await run({ask,until,sees,press,fits,filledIs,reopen,shot,state:hospital.state});
    }finally{await page.close();await served.close();}
   };
   const receipt=(handoff,replay=false)=>({status:200,body:{revision:8,eventDigest:DIGEST,replay,...(handoff?{handoff}:{})}});
   const T={
-   en:{signSend:"Sign and send to the doctor",sign:"Sign assessment",back:"Back to the triage queue",sendToDoctor:"Send to the doctor",retry:"Try again",room1:"Outpatient room 1",room2:"Outpatient room 2",
+   en:{escButton:"Escalate now",escDone:"Escalated. The patient is marked urgent in every queue, and the priority can be set now.",escTitle:"Escalate this patient",signSend:"Sign and send to the doctor",sign:"Sign assessment",back:"Back to the triage queue",sendToDoctor:"Send to the doctor",retry:"Try again",room1:"Outpatient room 1",room2:"Outpatient room 2",
     queued:`Signed. ${NAME} is now waiting for Outpatient room 1.`,heldPayment:`Signed. ${NAME} will appear in Outpatient room 1's queue when payment is confirmed.`,
     heldVitals:`Signed. ${NAME} will appear in Outpatient room 1's queue once the triage record has been checked. Nothing more is needed from you.`,
     heldTriage:`Signed. ${NAME} will appear in Outpatient room 1's queue once the triage record has been read. Nothing more is needed from you.`,
@@ -197,7 +201,7 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
     save:"Save complaint and vital signs",saved:"Saved to the patient's triage record.",recHeading:"Recorded for this visit",recEmpty:"Nothing is recorded for this visit yet. Save the complaint and vital signs first.",
     recFailed:"What is recorded could not be read. This does not mean nothing is recorded.",holdSign:"This patient is on a safety hold. The assessment cannot be signed until the hold is cleared.",
     temp:n=>n+" °C",movedQueued:`${NAME} is now waiting for Outpatient room 1.`,filters:"More filters"},
-   fr:{signSend:"Signer et envoyer au médecin",sign:"Signer l'évaluation",back:"Retour à la file de triage",sendToDoctor:"Envoyer au médecin",retry:"Réessayer",room1:"Salle de consultation 1",room2:"Salle de consultation 2",
+   fr:{escButton:"Escalader maintenant",escDone:"Escalade enregistrée. Le patient est marqué urgent dans toutes les files et la priorité peut être définie maintenant.",escTitle:"Escalader ce patient",signSend:"Signer et envoyer au médecin",sign:"Signer l'évaluation",back:"Retour à la file de triage",sendToDoctor:"Envoyer au médecin",retry:"Réessayer",room1:"Salle de consultation 1",room2:"Salle de consultation 2",
     queued:`Signé. ${NAME} est maintenant en attente pour Salle de consultation 1.`,heldPayment:`Signé. ${NAME} apparaîtra dans la file de Salle de consultation 1 dès que le paiement sera confirmé.`,
     heldVitals:`Signé. ${NAME} apparaîtra dans la file de Salle de consultation 1 dès que le dossier de triage aura été vérifié. Vous n'avez rien d'autre à faire.`,
     heldTriage:`Signé. ${NAME} apparaîtra dans la file de Salle de consultation 1 dès que le dossier de triage aura été lu. Vous n'avez rien d'autre à faire.`,
@@ -501,6 +505,30 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
     });
     await visit(syntheticHospital({sign:()=>receipt({outcome:"QUEUED",pointId:ROOM1})}),view,async c=>{
      await c.sees(t.recEmpty);
+    });
+   },
+   // Owner decision 2026-12-12: a NEWS2 in the urgent range asks the nurse to escalate; one press records it with the score as the reason.
+   // A reload reopens the same patient (kept for this tab only, never in the address).
+   async "an urgent NEWS2 asks the nurse to escalate, one press records it, and a reload keeps the patient"(view,t){
+    const ago=minutes=>new Date(Date.now()-minutes*60000).toISOString().replace(/\.\d+Z$/,"Z");
+    const low={id:"99999999-9999-4999-8999-999999999993",code:"SPO2_ROOM_AIR",value:"90",unit:"%",takenAt:ago(10),replaces:null,replacedBy:null};
+    const hospital=syntheticHospital({arrivedAt:ago(60),saved:{narrative:"Short of breath",observations:[low]},sign:()=>receipt({outcome:"QUEUED",pointId:ROOM1})});
+    await visit(hospital,view,async c=>{
+     await c.until("document.querySelector('[data-escalate-prompt=urgent]')!==null","the escalation prompt");
+     await c.sees(t.escTitle);
+     await c.fits("with the escalation prompt");
+     await c.shot("nurse-escalation-prompt");
+     await c.press("[data-escalate-prompt] button",t.escButton);
+     await c.sees(t.escDone);
+     await c.shot("nurse-escalated");
+     const sent=c.state.commands.map(x=>JSON.parse(x)).filter(x=>x.action==="ESCALATION_RAISED");
+     assert.equal(sent.length,1,"one escalation");
+     assert.match(sent[0].rationale,/^NEWS2 3/,"the score is the reason: "+sent[0].rationale);
+     assert.equal(await c.ask("sessionStorage.getItem('medicuria.m03-s03.case')"),CASE,"the case is kept for this tab");
+     assert.equal(await c.ask("location.search.includes("+JSON.stringify(CASE)+")"),false,"never in the address");
+     await c.reopen();
+     await c.until("document.querySelector('[data-m03-recorded-sign]')!==null","the same patient after reopening");
+     await c.sees(t.escDone);
     });
    },
    async "a safety hold says beside the sign button why it cannot be pressed"(view,t){

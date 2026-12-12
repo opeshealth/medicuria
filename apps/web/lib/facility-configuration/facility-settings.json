@@ -963,8 +963,8 @@
   "table": "clinical_order_flow_settings",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "The form sets both order-flow switches together: tick each one that should be on.",
-  "helpFr": "Le formulaire règle les deux options ensemble : cochez chacune de celles qui doivent être activées.",
+  "helpEn": "The form sets the three order-flow switches together: tick each one that should be on.",
+  "helpFr": "Le formulaire règle les trois options ensemble : cochez chacune de celles qui doivent être activées.",
   "web": {
    "read": "/api/lab/proxy/order-flow-settings",
    "valuePath": "labAutoAccept",
@@ -982,6 +982,12 @@
       "name": "imagingWalkIn",
       "labelEn": "Imaging examinations can be performed without an appointment (tick = on)",
       "labelFr": "Les examens d'imagerie peuvent être réalisés sans rendez-vous (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "triageSecondCheck",
+      "labelEn": "A second clinician must set the triage priority (tick = on; off lets the nurse who signs set it)",
+      "labelFr": "Un second clinicien doit définir la priorité de triage (coché = activé ; désactivé, l’infirmier qui signe la définit)",
       "type": "boolean"
      },
      {
@@ -1363,8 +1369,8 @@
   "table": "clinical_order_flow_settings",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "The form sets both order-flow switches together: tick each one that should be on.",
-  "helpFr": "Le formulaire règle les deux options ensemble : cochez chacune de celles qui doivent être activées.",
+  "helpEn": "The form sets the three order-flow switches together: tick each one that should be on.",
+  "helpFr": "Le formulaire règle les trois options ensemble : cochez chacune de celles qui doivent être activées.",
   "web": {
    "read": "/api/lab/proxy/order-flow-settings",
    "valuePath": "imagingWalkIn",
@@ -1382,6 +1388,74 @@
       "name": "imagingWalkIn",
       "labelEn": "Imaging examinations can be performed without an appointment (tick = on)",
       "labelFr": "Les examens d'imagerie peuvent être réalisés sans rendez-vous (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "triageSecondCheck",
+      "labelEn": "A second clinician must set the triage priority (tick = on; off lets the nurse who signs set it)",
+      "labelFr": "Un second clinicien doit définir la priorité de triage (coché = activé ; désactivé, l’infirmier qui signe la définit)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "orderFlow.triageSecondCheck",
+  "module": "M03",
+  "labelEn": "Second clinician sets the triage priority",
+  "labelFr": "Un second clinicien définit la priorité de triage",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/order-flow-settings",
+  "writeApi": "POST /api/v1/clinical/lab/order-flow-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:order_flow_settings",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-12 (shortest real path, extra approvals are hospital settings): off, the nurse who signs the triage assessment also sets its priority. On: someone else must set it. An emergency or an open escalation never waits.",
+  "table": "clinical_order_flow_settings",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "The form sets the three order-flow switches together: tick each one that should be on.",
+  "helpFr": "Le formulaire règle les trois options ensemble : cochez chacune de celles qui doivent être activées.",
+  "web": {
+   "read": "/api/lab/proxy/order-flow-settings",
+   "valuePath": "triageSecondCheck",
+   "write": {
+    "path": "/api/lab/proxy/order-flow-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "labAutoAccept",
+      "labelEn": "Laboratory orders are accepted as soon as the doctor places them (tick = on)",
+      "labelFr": "Les demandes d'analyses sont acceptées dès que le médecin les passe (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "imagingWalkIn",
+      "labelEn": "Imaging examinations can be performed without an appointment (tick = on)",
+      "labelFr": "Les examens d'imagerie peuvent être réalisés sans rendez-vous (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "triageSecondCheck",
+      "labelEn": "A second clinician must set the triage priority (tick = on; off lets the nurse who signs set it)",
+      "labelFr": "Un second clinicien doit définir la priorité de triage (coché = activé ; désactivé, l’infirmier qui signe la définit)",
       "type": "boolean"
      },
      {

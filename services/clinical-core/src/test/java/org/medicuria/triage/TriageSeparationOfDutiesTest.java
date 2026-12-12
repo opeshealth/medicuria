@@ -48,6 +48,22 @@ public final class TriageSeparationOfDutiesTest {
   ok(TriagePriorityService.MAKER_CHECKER.equals(code),"gateway surfaces maker_checker_required");
   ok(store.cases.get(scope).revision()==c.revision()&&store.audits.isEmpty()&&store.outbox.isEmpty(),"refusal writes nothing");
  }
+ /** V503 hospital setting (owner decision 2026-12-12): off lets the signer set the priority; on keeps the check; an unreadable setting keeps it. */
+ static void secondCheckIsAHospitalSetting(){
+  var c=assessed(Map.of("attestedBy",A.toString()),null);
+  var after=priority.setClinicianPriority(a,e,c,cmd(c),"P2",null,false);
+  ok(after.stage()==TriageCase.Stage.PRIORITIZED&&"P2".equals(after.clinicianPriority()),"setting off: the signer sets the priority");
+  ok(!after.metadata().containsKey("prioritySignerOverride"),"setting off: no emergency override is recorded");
+  ok(TriagePriorityService.MAKER_CHECKER.equals(refusal(()->priority.setClinicianPriority(a,e,c,cmd(c),"P2",null,true))),"setting on: the signer is refused");
+  var scope=new TriagePersistencePort.Scope(T,F,P,CASE);
+  var off=new TriageFakeAtomicStore();off.seed(c);
+  var gwOff=new TriageAuthenticatedCommandGateway(new TriageCommandCoordinator(off,TestPatientGates.ALLOW_ALL)).prioritySecondCheck(x->false);
+  gwOff.execute(a,e,scope,cmd(c),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","P2"));
+  ok("P2".equals(off.cases.get(scope).clinicianPriority()),"gateway with the setting off records the signer's priority");
+  var broken=new TriageFakeAtomicStore();broken.seed(c);
+  var gwBroken=new TriageAuthenticatedCommandGateway(new TriageCommandCoordinator(broken,TestPatientGates.ALLOW_ALL)).prioritySecondCheck(x->{throw new IllegalStateException("database down");});
+  ok(TriagePriorityService.MAKER_CHECKER.equals(refusal(()->gwBroken.execute(a,e,scope,cmd(c),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","P2")))),"an unreadable setting keeps the check on");
+ }
  static void productionConstructorFailsClosed(){
   var co=new TriageCommandCoordinator(new TriageFakeAtomicStore(),TestPatientGates.ALLOW_ALL);
   TriageAcuityPolicy.Source src=x->Optional.empty();
@@ -57,7 +73,7 @@ public final class TriageSeparationOfDutiesTest {
   new TriageAuthenticatedCommandGateway(co,src,TriagePaymentClearance.UNCONFIGURED);checks++;
  }
  public static void main(String[] args){
-  sameSignerRefused();differentUserAllowed();emergencyUnaffected();gatewayRefusesSameSignerWithConflictCode();productionConstructorFailsClosed();
+  sameSignerRefused();differentUserAllowed();emergencyUnaffected();gatewayRefusesSameSignerWithConflictCode();secondCheckIsAHospitalSetting();productionConstructorFailsClosed();
   System.out.println("TriageSeparationOfDutiesTest PASS checks="+checks);
  }
 }

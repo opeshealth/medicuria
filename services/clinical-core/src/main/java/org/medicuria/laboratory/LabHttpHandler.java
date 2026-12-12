@@ -118,13 +118,14 @@ public final class LabHttpHandler implements HttpHandler {
    x.k().guard(x.a(), org.medicuria.orderflow.OrderFlowSettings.CHANGE);
    return new Out(200, x.k().tx(org.medicuria.orderflow.OrderFlowSettings::view));
   });
-  post("/order-flow-settings", s("labAutoAccept", "imagingWalkIn", "reasonCode"), s("version"), x -> {
+  post("/order-flow-settings", s("labAutoAccept", "imagingWalkIn", "reasonCode"), s("version", "triageSecondCheck"), x -> {
    Map<String, Object> b = x.body();
    x.k().guard(x.a(), org.medicuria.orderflow.OrderFlowSettings.CHANGE);
    Integer seenInt = optInt(b, "version");
    Long seen = seenInt == null ? null : Long.valueOf(seenInt);
    try {
-    var o = x.k().tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, x.a(), command(b), seen, bool(b, "labAutoAccept"), bool(b, "imagingWalkIn"), text(b, "reasonCode"), x.now()));
+    var o = x.k().tx(c -> org.medicuria.orderflow.OrderFlowSettings.change(c, x.a(), command(b), seen, bool(b, "labAutoAccept"), bool(b, "imagingWalkIn"),
+      b.containsKey("triageSecondCheck") ? Boolean.valueOf(bool(b, "triageSecondCheck")) : null, text(b, "reasonCode"), x.now()));
     return new Out(o.replayed() ? 200 : 201, Map.of("version", o.version(), "replayed", o.replayed()));
    } catch (org.medicuria.orderflow.OrderFlowSettings.Refused e) { throw new LabKernel.Refused("stale_revision".equals(e.code()) ? "stale_version" : e.code()); }
   });

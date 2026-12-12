@@ -267,6 +267,8 @@ public final class ProductionCompositionRoot {
     // How long a patient who is not yet eligible stays held for a consultation point before the request is closed as expired.
     org.medicuria.triage.ConsultationEligibility.holdPeriod(env.get("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS")));
   var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
+    // The hospital's second-clinician setting for the triage priority (V503, off by default), read in the caller's facility scope.
+    .prioritySecondCheck(a->{try(var c=scoped.open(a)){return org.medicuria.orderflow.OrderFlowSettings.current(c).triageSecondCheck();}})
     .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at))
     .onTriageSigned((a,c,at)->eligibility.releaseAfterTriageSigned(a,c))
     // First delivery: a signature that names a consultation point sends the patient there (the request is written in the signature's own
