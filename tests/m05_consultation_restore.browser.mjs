@@ -72,7 +72,7 @@ try{
    source:"REGISTRATION",state:"IN_CONSULTATION",revision:6,queuedAt:"2026-01-01T10:00:00Z",calledAt:"2026-01-01T10:40:00Z",startedAt:"2026-01-01T10:42:00Z",startedBy:ME});
   const first=ticket(T1,P1,V1,"A"),second=ticket(T2,P2,V2,"B");
   // What the server holds: the caller's consultations in progress. `ownStatus` lets one read fail.
-  let own=[first],ownStatus=200,lose=0;
+  let own=[first],ownStatus=200,queueStatus=200,lose=0;
   const api="/api/clinical/triage/consultation/queue",sent=[],receipts=new Map(),summaries=[],ownReads=[];
   const page200=entries=>({entries,assignedPoints:1,hidden:0,truncated:false});
   // Everything the chart reads besides its own visit is out of this test: answered "not found", which each panel shows as its own state.
@@ -85,6 +85,7 @@ try{
   await page.route(url=>url.pathname===api,r=>{
    const search=new URL(r.request().url()).search;
    if(search==="?scope=mine-in-consultation"){ownReads.push(ownStatus);return ownStatus===200?r.fulfill({json:page200(own)}):r.fulfill({status:ownStatus,json:{status:ownStatus,code:"consultation_unavailable"}});}
+   if(search===""&&queueStatus!==200)return r.fulfill({status:queueStatus,json:{status:queueStatus,code:"consultation_unavailable"}});
    return search===""?r.fulfill({json:page200(own)}):r.fulfill({status:400,json:{status:400,code:"invalid_request"}});
   });
   await page.route(url=>url.pathname.startsWith(api+"/")&&!url.pathname.endsWith("/triage"),async r=>{
@@ -131,10 +132,14 @@ try{
   assert.deepEqual(kept,{address:"/"+lang,stored:false},"no identifier in the address or in browser storage");
 
   // 2. Finish after the reload, the reply lost twice: one automatic retry, then "Try again"; the three requests are the identical command.
+  //    Finish is outlined (the chart's filled action is the next step of the consultation); its question names the patient.
+  assert.equal(await finish.getAttribute("class"),"button-secondary");
+  const confirm=page.getByRole("button",{name:word("Finish and return to the queue","Terminer et revenir à la file"),exact:true});
   lose=2;
   await finish.click();
-  await page.getByRole("button",{name:word("Finish and return to the queue","Terminer et revenir à la file"),exact:true}).click();
-  const noReply=page.getByRole("alert").filter({hasText:word("The server did not answer","Le serveur n’a pas répondu")});
+  assert.match(await page.getByRole("dialog").innerText(),phone?/Terminer cette consultation\s\?[\s\S]*Synthetic patient one/:/Finish this consultation\?[\s\S]*Synthetic patient one/);
+  await confirm.click();
+  const noReply=page.getByRole("alert").filter({hasText:word("The answer did not arrive","La réponse n’est pas arrivée")});
   await noReply.waitFor();
   assert.equal(await page.evaluate(()=>window.pushed??null),null,"not back on the queue before the finish is confirmed");
   await noReply.getByRole("button",{name:word("Try again","Réessayer"),exact:true}).click();
@@ -181,8 +186,30 @@ try{
   await finish.waitFor();
   assert.deepEqual([...new Set(summaries)],[P1+"/"+V1]);
 
+  // 6. Finish when the queue cannot be read: said as such with "Try again", nothing is sent, and "Finishing" never stays on screen.
+  //    An ended session offers the sign-in page. A ticket that has left the queue is said, and Finish goes with it.
+  const sentBefore=sent.length;
+  queueStatus=503;
+  await finish.click();await confirm.click();
+  const unreadQueue=page.getByRole("alert").filter({hasText:word("The consultation queue could not be read, so nothing was sent","La file de consultation n’a pas pu être lue")});
+  await unreadQueue.waitFor();
+  assert.equal(await page.getByRole("dialog").count(),0);assert.equal(await finish.count(),1);
+  queueStatus=401;
+  await unreadQueue.getByRole("button",{name:word("Try again","Réessayer"),exact:true}).click();
+  const ended=page.locator('[data-finish-status="login"]');
+  await ended.waitFor();
+  assert.match(await ended.innerText(),phone?/Votre session a expiré\. Reconnectez-vous\./:/Your session has ended\. Sign in again\./);
+  assert.equal(await ended.getByRole("link",{name:word("Sign in","Se connecter"),exact:true}).getAttribute("href"),"/login");
+  queueStatus=200;own=[];
+  await finish.click();await confirm.click();
+  await page.locator('[data-finish-status="gone"]').getByText(word("This patient is no longer in your consultation queue","Ce patient n’est plus dans votre file de consultation")).waitFor();
+  assert.equal(await finish.count(),0,"a ticket that left the queue cannot be finished again");
+  assert.equal(sent.length,sentBefore,"nothing was sent while the queue could not confirm the ticket");
+  assert.equal(await page.evaluate(()=>window.pushed??null),null,"not sent back to the queue: nothing was finished here");
+  await noSidewaysScroll("finish refused");
+
   assert.deepEqual(errors,[]);
-  await page.close();console.log(lang+" passed at "+(phone?375:1280)+"px: restore one, reload, finish with lost replies, several listed, none, unreadable then retried.");
+  await page.close();console.log(lang+" passed at "+(phone?375:1280)+"px: restore one, reload, finish with lost replies, several listed, none, unreadable then retried, finish with an unread queue, an ended session and a ticket that left.");
  }
 }finally{
  await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));

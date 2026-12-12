@@ -63,6 +63,67 @@ export function rowAction(entry,me){
 }
 
 /**
+ * Why an action was not recorded, as a code the screen has one sentence for. `after` is the ticket as the queue read it after the answer:
+ * the entry, null when the list no longer holds it, undefined when the list could not be read (which proves nothing).
+ * - session: the sign-in has ended. denied: not allowed for this person, or not at their point (the web layer answers 404 for a 403 too).
+ * - taken: a colleague has just started this patient. gone: the patient has left this queue. changed: the ticket changed, read it again.
+ * - noReply: no answer arrived, the kept command can be sent again. refused: anything else; nothing was recorded.
+ */
+export function refusalReason(outcome,after,me){
+ if(outcome.kind==="done")return "";
+ if(outcome.kind==="unreachable")return "noReply";
+ const refused=outcome.kind==="refused";
+ if(refused&&outcome.status===401)return "session";
+ if(refused&&(outcome.status===403||outcome.status===404))return after===null?"gone":"denied";
+ if(outcome.kind==="stale"||(refused&&outcome.status===409&&["state_conflict","in_consultation","conflict","serialization_conflict"].includes(outcome.code))){
+  if(after===null)return "gone";
+  return after&&rowAction(after,me)==="with-other"?"taken":"changed";
+ }
+ return "refused";
+}
+
+/**
+ * The rows to show while the pointer or the keyboard focus is inside the list: a new read never inserts, removes or reorders them, so
+ * a press cannot land on another patient. A row already shown takes its new state where it is; one that left the queue stays, marked `gone`.
+ * `belongs` is the open stage filter: a shown row that no longer belongs keeps its place, and only patients who belong count as new.
+ * `change` says what "Show changes" will bring (null when the list is already what the server sent).
+ */
+export function holdQueueRows(shown,fresh,belongs=()=>true){
+ const byId=new Map(fresh.map(e=>[e.entryId,e])),shownIds=new Set(shown.map(e=>e.entryId));
+ const rows=shown.map(e=>byId.get(e.entryId)??{...e,gone:true});
+ const added=fresh.filter(e=>belongs(e)&&!shownIds.has(e.entryId));
+ const removed=rows.filter(e=>e.gone===true||!belongs(e)).length;
+ const kept=rows.filter(e=>e.gone!==true&&belongs(e)).map(e=>e.entryId),keptIds=new Set(kept);
+ const moved=fresh.filter(e=>keptIds.has(e.entryId)).some((e,i)=>e.entryId!==kept[i]);
+ return {rows,change:added.length||removed||moved?{added:added.length,emergencies:added.filter(e=>e.emergency===true).length,removed,moved}:null};
+}
+
+/**
+ * What the waiting column shows. Waiting or called: the minutes clinical-core counted (`waitedMinutes`), or this device's count from
+ * `queuedAt` for a service that sends none; null when neither is known (never shown as zero). In consultation: no counter, the start time.
+ */
+export function queueWait(entry,nowMs){
+ if(entry.state==="IN_CONSULTATION")return {kind:"since",at:typeof entry.startedAt==="string"&&Number.isFinite(Date.parse(entry.startedAt))?entry.startedAt:null};
+ if(Number.isInteger(entry.waitedMinutes)&&entry.waitedMinutes>=0)return {kind:"waiting",minutes:entry.waitedMinutes};
+ const queued=typeof entry.queuedAt==="string"?Date.parse(entry.queuedAt):NaN;
+ return {kind:"waiting",minutes:Number.isFinite(queued)&&Number.isFinite(nowMs)?Math.max(0,Math.floor((nowMs-queued)/60000)):null};
+}
+
+/** "45 min", "2 h 15 min": the same in English and French. */
+export function waitWords(minutes){
+ return minutes>=60?Math.floor(minutes/60)+" h "+(minutes%60)+" min":minutes+" min";
+}
+
+/** The row that takes the focus after an action: the same patient while the row is still there, else the next patient, else the one before. */
+export function focusAfterAction(before,entryId,after){
+ const live=new Set(after.filter(e=>e.gone!==true).map(e=>e.entryId));
+ if(live.has(entryId))return entryId;
+ const at=before.findIndex(e=>e.entryId===entryId);
+ if(at<0)return null;
+ return [...before.slice(at+1),...before.slice(0,at).reverse()].find(e=>live.has(e.entryId))?.entryId??null;
+}
+
+/**
  * The caller's consultations in progress, from the answer to the queue list asked with scope=mine-in-consultation.
  * null when the answer is unreadable (never shown as "none"). A row that is not in consultation or is malformed is left out.
  */

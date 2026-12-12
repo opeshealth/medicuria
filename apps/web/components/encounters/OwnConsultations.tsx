@@ -3,8 +3,9 @@ import {useCallback,useEffect,useState} from "react";
 import {Stethoscope} from "lucide-react";
 import {OWN_CONSULTATIONS_API} from "../../lib/consultation/queue-client";
 import {ownConsultations,type OwnConsultation} from "../../lib/consultation/queue-commands.mjs";
-import {showTime} from "../../lib/facility-profile";
-import {Panel,StateMessage} from "../dashboards/kit";
+import {finishConfirmation} from "../../lib/consultation/consultation-progress.mjs";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {ConfirmDialog,Panel,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 /**
@@ -48,8 +49,19 @@ export function useOwnConsultations(enabled:boolean):{phase:OwnPhase;own:OwnCons
  return {...state,retry,forget};
 }
 
+/**
+ * The one confirmation before a consultation is finished: the chart and the doctor's queue row both ask it here, so the question,
+ * the patient named in it and the way it is cancelled are the same in both places. Only the confirm button says where the doctor goes next.
+ */
+export function FinishConsultationDialog({open,where,lang,patientName,busy=false,onConfirm,onCancel}:{open:boolean;where:"chart"|"queue";lang:Lang;patientName:string;busy?:boolean;onConfirm:()=>void;onCancel:()=>void}){
+ const question=finishConfirmation(lang,where);
+ return <ConfirmDialog open={open} lang={lang} title={question.title} message={question.message} patientName={patientName} confirmLabel={question.confirmLabel} busy={busy} onConfirm={onConfirm} onCancel={onCancel}/>;
+}
+
 /** Shown while no patient is open: the wait, a failed read with its retry, or the list with one "Resume consultation" per row. */
 export function OwnConsultations({phase,own,lang,onResume,onRetry}:{phase:OwnPhase;own:OwnConsultation[]|null;lang:Lang;onResume:(entry:OwnConsultation)=>void;onRetry:()=>void}){
+ // The start time is shown on the hospital's clock: the row renders again when the hospital profile arrives.
+ useFacilityProfile();
  const t=text[lang];
  const who=usePatientIdentities((own??[]).map(e=>e.patientId));
  if(phase==="reading")return <StateMessage kind="loading" message={t.reading}/>;

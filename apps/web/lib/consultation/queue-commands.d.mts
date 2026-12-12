@@ -8,6 +8,14 @@ export function sameCommand(command:QueueCommand|null|undefined,entry:{entryId:s
 export function sendQueueCommand(command:QueueCommand,post:(body:QueueCommand["body"])=>Promise<QueueReply>,options?:{attempts?:number}):Promise<QueueOutcome>;
 export type RowAction="call"|"start"|"resume"|"with-other"|null;
 export function rowAction(entry:{state:string;startedBy?:string|null},me:string|null|undefined):RowAction;
+export type QueueRefusal=""|"noReply"|"session"|"denied"|"gone"|"taken"|"changed"|"refused";
+export function refusalReason(outcome:QueueOutcome,after:{state:string;startedBy?:string|null}|null|undefined,me:string|null|undefined):QueueRefusal;
+export type QueueChange={added:number;emergencies:number;removed:number;moved:boolean};
+export function holdQueueRows<E extends {entryId:string;emergency?:boolean}>(shown:readonly (E&{gone?:boolean})[],fresh:readonly E[],belongs?:(entry:E)=>boolean):{rows:(E&{gone?:boolean})[];change:QueueChange|null};
+export type QueueWait={kind:"waiting";minutes:number|null}|{kind:"since";at:string|null};
+export function queueWait(entry:{state:string;queuedAt?:string|null;startedAt?:string|null;waitedMinutes?:number|null},nowMs:number):QueueWait;
+export function waitWords(minutes:number):string;
+export function focusAfterAction(before:readonly {entryId:string}[],entryId:string,after:readonly {entryId:string;gone?:boolean}[]):string|null;
 export type OwnConsultation={entryId:string;patientId:string;encounterId:string;hasTriage:boolean;startedAt:string|null;pointNameEn:string;pointNameFr:string};
 export function ownConsultations(body:unknown):OwnConsultation[]|null;
 export function ticketForVisit(own:readonly OwnConsultation[]|null|undefined,patient:string,encounter:string):OwnConsultation|null;

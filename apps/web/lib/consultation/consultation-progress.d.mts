@@ -8,3 +8,4 @@ export function progressSummary(states:readonly StepState[]):{saved:number;known
 export type FinishTicket={kind:"unreadable"}|{kind:"gone"}|{kind:"not-started";state:string|null}|{kind:"ready";entryId:string;revision:number};
 export function ticketToFinish(body:unknown,entryId:string):FinishTicket;
 export function finishConfirmed(ticket:{entryId:string;revision:number},receipt:unknown):boolean;
+export function finishConfirmation(lang:"en"|"fr",where:"chart"|"queue"):{title:string;message:string;confirmLabel:string};

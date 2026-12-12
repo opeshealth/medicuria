@@ -31,6 +31,10 @@ test("clinical-core keeps the triage() checks for the read by visit and returns 
  assert.match(forVisit,/need\(a,"triage:read"\)/);
  assert.match(forVisit,/sendTriage\(/);
  const shared=src.slice(src.indexOf("private void sendTriage("),src.indexOf("private void add("));
- for(const check of [/need\(a,"triage:queue"\)/,/covered\(a,e\.patient\(\),"triage:read",now\)/,/TriageAudit\.verify\(c\)/,/db\.viewed\(a,entryId,e\.patient\(\),now\)/,/"patientId",e\.patient\(\),"encounterId",e\.encounterId\(\)/])
+ for(const check of [/need\(a,"triage:queue"\)/,/covered\(a,e\.patient\(\),"triage:read",now\)/,/TriageAudit\.verify\(c\)/,/db\.viewed\(a,entryId,e\.patient\(\),now\)/,/TriageRecordView\.forTicket\(c,e\.patient\(\),e\.encounterId\(\)\)/])
   assert.match(shared,check);
+ // The answer itself is built by the builder shared with the nurse's read of the same case.
+ const view=readFileSync(new URL("../services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",import.meta.url),"utf8");
+ assert.match(view,/static Map<String,Object> forTicket\(/);
+ assert.match(view,/"patientId",patient,"encounterId",encounter/);
 });
