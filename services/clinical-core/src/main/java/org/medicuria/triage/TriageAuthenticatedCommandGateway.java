@@ -106,7 +106,7 @@ public final class TriageAuthenticatedCommandGateway {
    case "ASSESSMENT_ATTEST" -> c->assessment.attestAssessment(actor,proof,c,command);
    case "ASSESSMENT_ADDENDUM" -> c->assessment.recordAssessmentAddendum(actor,proof,c,command,input.text());
    case "MEASUREMENT_DECLINED" -> c->assessment.recordDeclinedMeasurement(actor,proof,c,command,input.text());
-   case "CLINICIAN_PRIORITY_SET" -> c->priority.setClinicianPriority(actor,proof,c,command,input.text(),policyTag);
+   case "CLINICIAN_PRIORITY_SET" -> c->priority.setClinicianPriority(actor,proof,c,command,input.text(),policyTag,secondCheckOn(actor));
    case "CLINICIAN_PRIORITY_REVISED" -> c->priority.reviseClinicianPriority(actor,proof,c,command,input.text(),policyTag);
    case "REASSESSMENT_REQUESTED" -> c->priority.requestReassessment(actor,proof,c,command);
    case "REASSESSMENT_STARTED" -> c->priority.beginReassessment(actor,proof,c,command);
@@ -173,6 +173,18 @@ public final class TriageAuthenticatedCommandGateway {
  public TriageAuthenticatedCommandGateway followedBy(QueueFollower queueFollower){this.follower=queueFollower;return this;}
  /** Runs after a triage assessment is signed and committed (ConsultationEligibility.releaseAfterTriageSigned). */
  @FunctionalInterface public interface SignedFollower { void signed(TrustedAccessContext actor,TriageCase after,java.time.Instant now); }
+ /**
+  * The hospital's second-clinician setting (V503), read for the caller's facility when a priority is set. Without a reader (tests and older
+  * compositions) the check stays on; a reader that fails also keeps it on, so an unreadable setting never removes a safeguard.
+  */
+ public interface SecondCheckSetting { boolean on(TrustedAccessContext actor) throws Exception; }
+ private volatile SecondCheckSetting secondCheck;
+ public TriageAuthenticatedCommandGateway prioritySecondCheck(SecondCheckSetting setting){this.secondCheck=setting;return this;}
+ private boolean secondCheckOn(TrustedAccessContext actor){
+  var setting=secondCheck;
+  if(setting==null)return true;
+  try{return setting.on(actor);}catch(Exception unreadable){return true;}
+ }
  private volatile SignedFollower signedFollower;
  public TriageAuthenticatedCommandGateway onTriageSigned(SignedFollower follower){this.signedFollower=follower;return this;}
  /** The consultation point a signed triage is sent to (ConsultationEligibility). */

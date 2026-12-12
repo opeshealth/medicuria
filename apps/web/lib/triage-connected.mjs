@@ -21,10 +21,13 @@ export const TRIAGE_ACTIONS=Object.freeze({
  ASSESSMENT_BEGIN:{cap:"triage:assess",screens:["M03-S01","M03-S03"],shape:"none"},
  OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03"],shape:"observation"},
  ASSESSMENT_NARRATIVE:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
- MEASUREMENT_DECLINED:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
+ // The reason is required by the service (contract: rationale); without it the measurement not taken could never be recorded from the web.
+ MEASUREMENT_DECLINED:{cap:"triage:assess",screens:["M03-S03"],shape:"text",rationale:true},
  // Sign and send (first delivery): signing may name the consultation point in `reference`; the sender must then also hold one of sendTo.
  ASSESSMENT_ATTEST:{cap:"triage:sign",screens:["M03-S03"],shape:"none",sendTo:["triage:queue","triage:handover"]},
  CLINICIAN_PRIORITY_SET:{cap:"triage:prioritize",screens:["M03-S03"],shape:"text"},
+ // Owner decision 2026-12-12: the nurse escalates from the assessment (a NEWS2 in the urgent or emergency range prompts it). The reason is required.
+ ESCALATION_RAISED:{cap:"triage:prioritize",screens:["M03-S03"],shape:"none",rationale:true},
  REASSESSMENT_REQUESTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none",rationale:true},
  REASSESSMENT_STARTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none"},
  REASSESSMENT_DOCUMENTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"text"},

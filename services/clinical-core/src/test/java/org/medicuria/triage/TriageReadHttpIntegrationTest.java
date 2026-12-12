@@ -203,14 +203,14 @@ public final class TriageReadHttpIntegrationTest {
       // The doctor's read by ticket: the same builder, its own members, the latest version of each measurement and no identifiers.
       UUID visit=UUID.randomUUID();
       var forDoctor=TriageRecordView.forTicket(stored,P,visit);
-      ok(new ArrayList<>(forDoctor.keySet()).equals(List.of("caseId","patientId","encounterId","signed","arrivalReason","narrative","addenda","priorityCode","observations")));
+      ok(new ArrayList<>(forDoctor.keySet()).equals(List.of("caseId","patientId","encounterId","signed","arrivalReason","narrative","addenda","declinedMeasurements","priorityCode","observations")));
       String doctor=ConsultationHttpHandler.json(forDoctor);
       ok(doctor.contains("\"encounterId\":\""+visit+"\"")&&doctor.contains("\"narrative\":\"Synthetic narrative\"")&&doctor.contains("\"addenda\":[\"Synthetic addendum\"]"));
       ok(doctor.contains("{\"code\":\"spo2\",\"value\":\"98\",\"unit\":\"%\",\"takenAt\":\""+NOW.plusSeconds(5)+"\"}")&&doctor.contains("{\"code\":\"pulse\",\"value\":\"76\",\"unit\":\"/min\",\"takenAt\":\""+NOW.plusSeconds(6)+"\"}"));
-      ok(!doctor.contains("\"value\":\"72\"")&&!doctor.contains("\"id\"")&&!doctor.contains("recordedBy")&&!doctor.contains("declinedMeasurements"));
+      ok(!doctor.contains("\"value\":\"72\"")&&!doctor.contains("\"id\"")&&!doctor.contains("recordedBy"));
       // The two reads answer the shared members alike.
       var forNurse=TriageRecordView.forCase(stored);
-      for(String shared:List.of("caseId","patientId","signed","arrivalReason","narrative","addenda","priorityCode"))ok(Objects.equals(forNurse.get(shared),forDoctor.get(shared)));
+      for(String shared:List.of("caseId","patientId","signed","arrivalReason","narrative","addenda","declinedMeasurements","priorityCode"))ok(Objects.equals(forNurse.get(shared),forDoctor.get(shared)));
     }
   }
 }

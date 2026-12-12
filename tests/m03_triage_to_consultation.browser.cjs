@@ -688,7 +688,12 @@ async function ensureDirective(patientId) {
       // Routine patients: first look, queue, payment check. Neither is paid yet, so the routine call is refused for B.
       for (const p of [A, B]) { await triage(nurse.page, p, "FIRST_LOOK", { text: "NO_EMERGENCY_SIGNS" }); await triage(nurse.page, p, "QUEUE_ENQUEUE", { reference: station }); await triage(nurse.page, p, "PAYMENT_CHECK"); }
       const refusedCall = await triage(nurse.page, B, "QUEUE_CALL", {}, [409]);
-      must(codeOf(refusedCall) === "payment_not_cleared", `the routine call of the unpaid patient was refused with "${codeOf(refusedCall)}", expected payment_not_cleared`);
+      // When the fee was not priced, say why (the pricing worker's own reason and times), so a failure names its cause instead of only its code.
+      const feeWhy = codeOf(refusedCall) === "consultation_fee_not_configured" ? (() => {
+        try { return " | fee item: " + sql("operations_synthetic_test", `SELECT string_agg(concat_ws(' ',status,reason,'occurred',occurred_at,'tried',tried_at,'now',clock_timestamp()),' ; ') FROM medicuria_operations.m19_billable_items WHERE patient_ref='${B.id}'`); }
+        catch (e) { return " | fee item unreadable: " + String(e.message || e).slice(0, 200); }
+      })() : "";
+      must(codeOf(refusedCall) === "payment_not_cleared", `the routine call of the unpaid patient was refused with "${codeOf(refusedCall)}", expected payment_not_cleared${feeWhy}`);
       // A pays at the cashier; the nurse's next payment check sees it and the call goes through.
       const paid = await payRegistration(await as("cashier"), await as("billing"), A);
       await triage(nurse.page, A, "PAYMENT_CHECK");

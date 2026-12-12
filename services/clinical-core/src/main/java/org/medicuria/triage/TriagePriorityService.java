@@ -3,15 +3,17 @@ import org.medicuria.security.*;
 import java.util.*;
 /** Only an explicitly authorized clinician may assign or change urgency. No algorithmic medical rules. */
 public final class TriagePriorityService {
- public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority){return setClinicianPriority(a,e,c,q,priority,null);}
+ public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority){return setClinicianPriority(a,e,c,q,priority,null,true);}
  /** @param policyTag acuity policy version the label was validated against (audit traceability), or null when unenforced */
- public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority,String policyTag){
-  return TriageMutation.change(a,e,c,q,"triage:prioritize","CLINICIAN_PRIORITY_SET",d->{d.require(TriageCase.Stage.ASSESSED);if(!d.signed||!TriageCase.safe(priority,64))throw new IllegalStateException("signed assessment and explicit priority required");boolean selfApproved=requireSeparateSigner(a,c);d.priority=priority;if(selfApproved)d.metadata("prioritySignerOverride","EMERGENCY",64);d.stage=TriageCase.Stage.PRIORITIZED;if(policyTag!=null)d.metadata("priorityPolicy",policyTag,128);d.metadata("prioritySetBy",a.actorId().toString(),64);});
+ public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority,String policyTag){return setClinicianPriority(a,e,c,q,priority,policyTag,true);}
+ /** @param secondCheck the hospital's setting (V503): true requires a clinician other than the signer; false lets the signer set it. */
+ public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority,String policyTag,boolean secondCheck){
+  return TriageMutation.change(a,e,c,q,"triage:prioritize","CLINICIAN_PRIORITY_SET",d->{d.require(TriageCase.Stage.ASSESSED);if(!d.signed||!TriageCase.safe(priority,64))throw new IllegalStateException("signed assessment and explicit priority required");boolean selfApproved=secondCheck&&requireSeparateSigner(a,c);d.priority=priority;if(selfApproved)d.metadata("prioritySignerOverride","EMERGENCY",64);d.stage=TriageCase.Stage.PRIORITIZED;if(policyTag!=null)d.metadata("priorityPolicy",policyTag,128);d.metadata("prioritySetBy",a.actorId().toString(),64);});
  }
  /** Refusal code: the actor who signed the assessment may not also set its clinician priority. */
  public static final String MAKER_CHECKER="maker_checker_required";
  /**
-  * Separation of duties (maker-checker): the clinician priority must be set by someone other than the person who signed
+  * Separation of duties (maker-checker), when the hospital keeps it on (V503 setting, off by default): the clinician priority must be set by someone other than the person who signed
   * the assessment ({@code attestedBy}). A signed case with no recorded signer fails closed. An emergency case
   * (emergency intake, EMERGENCY first look, or an open manual escalation) is never held: the same person may proceed,
   * and the case records {@code prioritySignerOverride=EMERGENCY} so the self-approval is visible in audit.

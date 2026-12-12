@@ -72,3 +72,8 @@
 .newsBox[data-band="low"]{background:var(--success-bg);border-color:var(--success)}
 .newsTop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);font-variant-numeric:tabular-nums;color:var(--text)}
 .newsCue{margin:0;font-size:var(--type-body);font-weight:500;color:var(--text)}
+/* Escalation from the saved record (owner decision 2026-12-12): one alert line in the danger colours, then the actions. Flat, tokens only. */
+.escalate{display:grid;gap:var(--space-2)}
+.escalateCue{display:flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-card);background:var(--danger-bg);color:var(--danger-fg);border:1px solid var(--danger-border)}
+.escalateCue svg,.newsCue svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;vertical-align:middle}
+.escalate textarea{width:100%;font:inherit}
