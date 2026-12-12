@@ -412,6 +412,17 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
       const cards=await c.ask("(()=>{const e=s=>{const r=document.querySelector(s).getBoundingClientRect();return [Math.round(r.left),Math.round(r.right)];};"+
        "return {queue:e('#m03-s03-queue'),complaint:e('section[data-m03-assessment] form>div:nth-of-type(1)'),vitals:e('section[data-m03-assessment] form>div:nth-of-type(2)'),recorded:e('[data-m03-recorded]'),sign:e('#m03-s03-sign')};})()");
       for(const [name,edges] of Object.entries(cards))assert.deepEqual(edges,cards.queue,"the "+name+" card has the same edges as the queue card "+where);
+      // The acuity policy card at the foot of the screen is a card like the others: same edges, same inner padding, same space above it,
+      // and a heading with its icon. It had its own larger padding and an extra margin, so it sat apart from the rest.
+      await c.until("!!document.querySelector('section[aria-labelledby=acuity-policy-title]')","the acuity policy card");
+      const policy=await c.ask("(()=>{const p=document.querySelector('section[aria-labelledby=acuity-policy-title]'),q=document.getElementById('m03-s03-queue'),move=document.querySelector('[data-m03-move]');"+
+       "const r=e=>e.getBoundingClientRect(),pad=e=>getComputedStyle(e).paddingLeft+' '+getComputedStyle(e).paddingTop,above=e=>Math.round(r(e).top-r(e.previousElementSibling).bottom);"+
+       "return {edges:[Math.round(r(p).left),Math.round(r(p).right)],pad:pad(p),cardPad:pad(q),gap:above(p),cardGap:above(move),icon:!!p.querySelector('h2 svg'),border:getComputedStyle(p).borderColor===getComputedStyle(q).borderColor&&getComputedStyle(p).borderRadius===getComputedStyle(q).borderRadius};})()");
+      assert.deepEqual(policy.edges,cards.queue,"the acuity policy card has the same edges as the queue card "+where);
+      assert.equal(policy.pad,policy.cardPad,"the acuity policy card has the same inner padding as the other cards "+where);
+      assert.equal(policy.gap,policy.cardGap,"the space above the acuity policy card is the space between the other cards "+where);
+      assert.equal(policy.border,true,"the acuity policy card has the same border and corners as the other cards "+where);
+      assert.equal(policy.icon,true,"the acuity policy heading has its icon like the other card headings "+where);
       // Every control is inside the window, and on a phone none is smaller than a 44px touch target.
       const controls=await c.ask("[...document.querySelectorAll('section[data-m03-assessment] :is(input,select,textarea,button,a,summary)')].filter(e=>__t.shown(e)&&!e.closest('dialog'))"+
        ".map(e=>{const r=e.getBoundingClientRect();return {id:e.id||__t.norm(e.textContent).slice(0,40),left:r.left,right:r.right,width:r.width,height:r.height};})");

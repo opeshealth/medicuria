@@ -8,7 +8,7 @@
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {Check,Plus,RefreshCw,Trash2,X} from "lucide-react";
+import {Check,ListOrdered,Plus,RefreshCw,Trash2,X} from "lucide-react";
 import {Field,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -124,7 +124,7 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
  const earlier=(view?.versions??[]).filter(v=>v.status!=="PROPOSED"&&v.policyId!==view?.active?.policyId);
  const edit=(i:number,patch:Partial<Row>)=>setRows(rs=>rs.map((r,n)=>n===i?{...r,...patch}:r));
  return <section className={styles.panel} aria-labelledby="acuity-policy-title">
-  <h2 id="acuity-policy-title">{t.title}</h2><p className={styles.muted}>{t.lead}</p>
+  <h2 id="acuity-policy-title"><ListOrdered aria-hidden="true"/>{t.title}</h2><p className={styles.muted}>{t.lead}</p>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="failed"&&<StateMessage kind="unavailable" message={t.failed} action={<button type="button" className={actions.secondary} onClick={()=>{setState("loading");void load();}}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}
   {state==="ready"&&view&&<>
