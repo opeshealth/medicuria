@@ -1,0 +1,11 @@
+export type BloodGroup={kind:"typed";group:string}|{kind:"none"}|{kind:"conflict"};
+export type QueueVisit={pointEn:string|null;pointFr:string|null;queuedAt:string|null;priorityEn:string|null;priorityFr:string|null;emergency:boolean;startedBy:string|null};
+export function patientQrPayload(patientId:string|null|undefined):string|null;
+export function recordNumber(patientId:string|null|undefined):string|null;
+export function initials(name:string|null|undefined):string;
+export function healthIdOf(identifiers:{type:string|null;labelEn:string|null;labelFr:string|null;value:string|null}[]|null|undefined):string|null;
+export function phoneOf(contacts:{use:string|null;labelEn:string|null;labelFr:string|null;value:string|null}[]|null|undefined):string|null;
+export function maskPhone(phone:string|null|undefined):string|null;
+export function bloodGroupOf(rows:unknown,patientId:string):BloodGroup|null;
+export function sinceText(iso:string|null|undefined,now:number|string,lang:"en"|"fr"):string|null;
+export function visitFromQueue(body:unknown,ids?:{entryId?:string|null;patientId?:string|null;encounterId?:string|null}):QueueVisit|null;

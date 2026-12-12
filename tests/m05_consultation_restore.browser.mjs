@@ -120,7 +120,8 @@ try{
   await finish.waitFor();
   assert.deepEqual([...new Set(summaries)],[P1+"/"+V1],"the visit of the ticket is the one opened");
   assert.equal(await choose.count(),0);assert.equal(await inProgress.count(),0);
-  await page.locator("[data-patient-context]").getByText("Synthetic patient one").waitFor();
+  // The patient page names the open patient on its summary card; the bar above it keeps only Change patient (owner design 2026-12-12).
+  await page.locator("[data-patient-summary-card]").getByText("Synthetic patient one").first().waitFor();
   await page.reload();
   await finish.waitFor();
   assert.equal(await choose.count(),0);
@@ -153,7 +154,7 @@ try{
 
   // 2. Finish after the reload, the reply lost twice: one automatic retry, then "Try again"; the three requests are the identical command.
   //    Finish is outlined (the chart's filled action is the next step of the consultation); its question names the patient.
-  assert.equal(await finish.getAttribute("class"),"button-secondary");
+  assert.equal(await finish.getAttribute("class"),"cvw-secondary","Finish is outlined, at the end of the action row");
   const confirm=page.getByRole("button",{name:word("Finish and return to the queue","Terminer et revenir à la file"),exact:true});
   lose=2;
   await finish.click();

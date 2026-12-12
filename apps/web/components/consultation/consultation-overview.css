@@ -24,7 +24,8 @@
 .cvw-tags,.cvw-pick,.cvw-note-controls{display:inline-flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
 .cvw-pick [aria-pressed="true"]{border-color:var(--action);background:var(--selected);color:var(--selected-text)}
 .cvw-notes,.cvw-actions,.cvw-cards{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
-.cvw-actions{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(var(--space-9)*3)),1fr))}
+/* One row of actions under the summary card (owner design 2026-12-12); it wraps, and finishing the visit sits at the end of the row. */
+.cvw-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
 .cvw-note-card,.cvw-card{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface)}
 .cvw-note-row,.cvw-card-head{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);flex-wrap:wrap}
 .cvw-note-title{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:var(--weight-title)}
@@ -34,7 +35,11 @@
 .cvw-sections dd{margin:0;white-space:pre-wrap}
 .cvw-note-body p{margin:var(--space-1) 0 0;white-space:pre-wrap}
 .cvw-primary,.cvw-secondary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-4);border-radius:var(--radius-control);font-weight:var(--weight-title);text-decoration:none;border:1px solid var(--action)}
-.cvw-actions :is(.cvw-primary,.cvw-secondary){width:100%}
+.cvw-actions :is(.cvw-primary,.cvw-secondary){padding-inline:var(--space-3)}
+.cvw-steps{padding:0;border:0;background:none}
+.cvw-step-end{margin-inline-start:auto}
+.cvw-step-check{color:var(--success-fg)}
+.cvw-primary .cvw-step-check{color:inherit}
 /* Step order and what is saved for this visit: a number, then a word with an icon (never colour alone). */
 .cvw-steps-head,.cvw-section-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);flex-wrap:wrap}
 .cvw-step{display:grid;gap:var(--space-1);align-content:start}
@@ -69,7 +74,38 @@
 .cvw-side-facts dd{margin:0;display:grid;gap:var(--space-1);justify-items:start}
 .cvw-side-facts [data-critical] dt{color:var(--danger-fg);font-weight:var(--weight-title)}
 .cvw-side-more{justify-self:start}
-@media(min-width:1200px){.cvw-layout{grid-template-columns:minmax(0,1fr) minmax(calc(var(--space-9)*4),calc(var(--space-9)*5))}}
+/* Overview: the six things a doctor checks first. Cards stack in columns at their own height, so no card is stretched into empty space:
+   three columns on a desktop, two on a tablet, one on a phone. */
+.cvw-overview{columns:3;column-gap:var(--space-4)}
+.cvw-overview>.cvw-card{break-inside:avoid;margin:0 0 var(--space-4);gap:var(--space-3);align-content:start}
+.cvw-overview .cvw-h>svg{box-sizing:content-box;padding:var(--space-1);border-radius:var(--radius-control);background:var(--info-bg);color:var(--info-fg)}
+.cvw-overview [data-critical] .cvw-vital-name{color:var(--danger-fg);font-weight:var(--weight-title)}
+/* One grid for all rows (subgrid), so every value starts in the same column. */
+.cvw-vitals{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:var(--space-3)}
+.cvw-vitals li{grid-column:1/-1;display:grid;grid-template-columns:subgrid;gap:var(--space-2);align-items:baseline;padding:var(--space-2) 0;border-bottom:1px solid var(--divider)}
+.cvw-vitals li:last-child{border-bottom:0}
+.cvw-vital-name{color:var(--text-muted);font-size:var(--type-small)}
+.cvw-vital-value{white-space:nowrap}
+.cvw-vital-value strong{font-size:var(--type-card-title)}
+.cvw-vital-trend{display:inline-flex;align-items:center;gap:var(--space-1);justify-self:end;color:var(--text-muted);font-size:var(--type-helper);text-align:right}
+.cvw-vital-trend svg{width:var(--icon-sm);height:var(--icon-sm)}
+.cvw-reason>*{margin:0}
+.cvw-reason p{margin:0 0 var(--space-2)}
+.cvw-reason p:last-child{margin-bottom:0}
+.cvw-progress{height:var(--space-2);border-radius:var(--radius-status);background:var(--surface-subtle);overflow:hidden}
+.cvw-progress span{display:block;height:100%;background:var(--success-fg);border-radius:inherit}
+.cvw-todo{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-1)}
+.cvw-todo-item{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--control-height-small);padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-control);background:none;color:var(--text);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.cvw-todo-item:hover{background:var(--surface-subtle)}
+.cvw-todo li[data-state="saved"] svg{color:var(--success-fg)}
+.cvw-todo li[data-state="saved"] .cvw-todo-item>span:first-of-type{color:var(--text-muted)}
+.cvw-todo li[data-state="todo"] svg{color:var(--text-muted)}
+.cvw-stages{display:inline-flex;align-items:center;gap:var(--space-1)}
+.cvw-stage-dot{width:var(--space-3);height:var(--space-2);border-radius:var(--radius-status);background:var(--surface-subtle);border:1px solid var(--divider)}
+.cvw-stage-dot[data-done]{background:var(--info-fg);border-color:var(--info-fg)}
+.cvw-stages .cvw-tile-meta{margin-inline-start:var(--space-1)}
+@media(max-width:1199px){.cvw-overview{columns:2}}
+@media(max-width:767px){.cvw-overview{columns:1}.cvw-actions :is(.cvw-primary,.cvw-secondary){min-height:var(--control-height-touch)}.cvw-step-end{margin-inline-start:0}.cvw-todo-item{min-height:var(--control-height-touch)}}
 @media(max-width:767px){
  .cvw-primary,.cvw-secondary{min-height:var(--control-height-touch)}
 }

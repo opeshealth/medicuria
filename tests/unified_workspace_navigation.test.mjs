@@ -208,3 +208,13 @@ test("personal settings and help render under My profile, with no sidebar entry"
   }
  }
 });
+
+test("the clinical workspace opens clean: no row of sibling screen links above the patient's page, and the sidebar still holds them",()=>{
+ for(const language of ["en","fr"]){
+  const route=screenPath("M05-S01");
+  const html=render({language,route,statuses:{M04:"available",M05:"available",M06:"available",M07:"available"}});
+  assert.ok(!/data-workspace-tabs/.test(html),language+": no screen-link row on "+route);
+  const other=render({language,route:screenPath("M05-S02"),statuses:{M04:"available",M05:"available",M06:"available",M07:"available"}});
+  assert.match(other,/data-workspace-tabs/,language+": other clinical-notes screens keep their row");
+ }
+});

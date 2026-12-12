@@ -142,5 +142,5 @@ test("personal settings and help sit under My profile, not in any sidebar",()=>{
  assert.match(shell,/const ACCOUNT_SCREENS=\["G-S06","G-S11"\]/);
  assert.match(shell,/!ACCOUNT_SCREENS\.includes\(x\.id\)/,"a sidebar never shows them, whatever a menu file says");
  assert.match(shell,/accountPage\?\[\{label:homeLabel,href:home\},onProfile\?\{label:t\.myProfile,current:true\}:\{label:t\.myProfile,href:profilePath\}/,"breadcrumb: My work / My profile / page");
- assert.match(shell,/const workspaceTabs=accountPage\?accountTabs:/,"tabs: My profile, Preferences, Help");
+ assert.match(shell,/const workspaceTabs=ownPage\?\[\]:accountPage\?accountTabs:/,"tabs: My profile, Preferences, Help");
 });

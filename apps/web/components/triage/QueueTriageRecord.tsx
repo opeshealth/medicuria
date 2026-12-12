@@ -16,7 +16,8 @@ type Triage={patientId?:string;encounterId?:string|null;signed:boolean;arrivalRe
 
 /** What triage recorded: by queue entry (from the consultation queue), or by visit (a visit opened from a list). With `patientId` the record
  * is shown only when it belongs to that patient (wrong-patient check); the server has already checked scope and audited the read. */
-export function QueueTriageRecord({entryId,encounterId,patientId,lang}:{entryId?:string;encounterId?:string;patientId?:string;lang:"en"|"fr"}){
+/** `part="reason"` shows only why the patient came (reason, assessment, addenda), for the patient page's Overview; the observations stay in the Vitals tab. */
+export function QueueTriageRecord({entryId,encounterId,patientId,lang,part="all"}:{entryId?:string;encounterId?:string;patientId?:string;lang:"en"|"fr";part?:"all"|"reason"}){
  const t=labels[lang];
  const [record,setRecord]=useState<Triage|"failed"|"none"|"other"|null>(null);
  const url=entryId?BASE+"/"+entryId+"/triage":encounterId?BASE+"/encounter/"+encounterId.toLowerCase()+"/triage":"";
@@ -40,8 +41,8 @@ export function QueueTriageRecord({entryId,encounterId,patientId,lang}:{entryId?
   {record.arrivalReason&&<p><strong>{t.complaint}:</strong> {record.arrivalReason}</p>}
   {record.narrative&&<p><strong>{t.narrative}:</strong> {record.narrative}</p>}
   {record.addenda.length>0&&<p><strong>{t.addenda}:</strong> {record.addenda.join(" · ")}</p>}
-  <p><strong>{t.vitals}</strong></p>
+  {part==="all"&&<><p><strong>{t.vitals}</strong></p>
   {record.observations.length===0?<p className={styles.hint}>{t.noVitals}</p>:
-   <ul>{record.observations.map((o,i)=><li key={i}>{VITALS[o.code]?.[lang==="fr"?1:0]??t.other}: {String(o.value)} {o.unit??""} ({showTime(o.takenAt)})</li>)}</ul>}
+   <ul>{record.observations.map((o,i)=><li key={i}>{VITALS[o.code]?.[lang==="fr"?1:0]??t.other}: {String(o.value)} {o.unit??""} ({showTime(o.takenAt)})</li>)}</ul>}</>}
  </div>;
 }
