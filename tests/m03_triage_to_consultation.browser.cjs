@@ -115,6 +115,8 @@ const SELECTORS = {
   assessSave: { owner: F.assessment, role: "button", name: /^(Save complaint and vital signs|Enregistrer le motif et les signes vitaux)$/ },
   assessSaved: { owner: F.assessment, css: '[role="status"]', text: /(Saved to the patient's triage record\.|Enregistré dans le dossier de triage du patient\.)/ },
   signCard: { owner: F.assessment, css: "#m03-s03-sign" },
+  recordedReady: { owner: F.assessment, css: 'section[data-m03-recorded="ready"]' },
+  recordedSign: { owner: F.assessment, css: "li[data-m03-recorded-sign]" },
   signPoint: { owner: F.assessment, css: "#m03-s03-send-point" },
   signSend: { owner: F.assessment, role: "button", name: SIGN_SEND },
   signOutcomeQueued: { owner: F.assessment, css: '[data-m03-outcome="queued"]', text: /(is now waiting for|est maintenant en attente pour)/ },
@@ -765,9 +767,17 @@ async function ensureDirective(patientId) {
       observe("nurseKeepsPatientAfterReload", kept, "after a reload the assessment page still has the patient chosen (false: she chooses the patient again from her queue, as designed)");
       if (!kept) await el(page, "assessCase").selectOption(A.caseId, { timeout: 30000 });
       await el(page, "signCard").waitFor({ state: "visible", timeout: 30000 });
-      const shown = await page.evaluate(v => [...document.querySelectorAll("input")].some(i => i.value === v) || document.body.innerText.includes(v), ui.entered.temperature);
-      observe("nurseScreenShowsSavedVitalsAfterReload", shown, "after save and reload the nurse's assessment screen shows the saved values (the stored values are asserted through the doctor's triage read in step 5 either way)");
-      return `7 commands answered 200; after reload the case is ASSESSING at revision ${lastRevision}; saved values on the nurse's screen after reload: ${shown ? "shown" : "NOT shown (form is blank)"}`;
+      // "Recorded for this visit" is read back from the service: it is what the nurse signs. It must hold what she saved, after the reload.
+      const recorded = el(page, "recordedReady");
+      await recorded.waitFor({ state: "visible", timeout: 45000 });
+      const onScreen = await el(recorded, "recordedSign").evaluateAll(items => items.map(li => ({ sign: li.getAttribute("data-m03-recorded-sign"), text: (li.children[1] || li).innerText })));   // the second child is the value; the label (e.g. "SpO2") has digits of its own
+      const numberIn = text => { const m = /-?\d+(?:[.,]\d+)?/.exec(text); return m ? Number(m[0].replace(",", ".")) : NaN; };
+      for (const [code, value] of Object.entries(want)) {
+        const item = onScreen.find(s => s.sign === code || code.startsWith(s.sign + "_"));
+        must(item && numberIn(item.text) === Number(value), `after the reload "Recorded for this visit" does not show ${code} = ${value} (it shows ${JSON.stringify(onScreen)})`);
+      }
+      must((await recorded.innerText()).includes("Fever and headache for two days (SYNTHETIC)"), "after the reload \"Recorded for this visit\" does not show the presenting complaint");
+      return `7 commands answered 200; after reload the case is ASSESSING at revision ${lastRevision}; the nurse chooses the patient again (by design) and "Recorded for this visit" shows the complaint and the six measurements she saved`;
     });
 
     // ---- Step 3 ------------------------------------------------------------------------------------------------------------------------
