@@ -1,0 +1,83 @@
+/* The owner's approved laboratory drawing: its colours, radius, spacing and type sizes. Narrow screens keep 14px text and 44px targets. */
+.lhHome{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;color:#172B4D;font-size:14px;align-items:stretch}
+.lhHome>section,.lhPatient{background:#fff;border:1px solid #D9E0E7;border-radius:10px;min-width:0;overflow:hidden;padding:12px 14px}
+.lhPatient{grid-column:1/-1;padding:0;border:0;display:grid}
+.lhHome h2{font-size:17px;font-weight:700;margin:0}
+.lhHome h2 span{font-weight:400}
+.lhHome header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.lhHome ul{list-style:none;margin:0;padding:0}
+.lhHome svg{width:1.15em;height:1.15em;flex:none}
+.lhHome>section.lhWelcome{grid-column:1/-1;background:#E8F0FE;border-color:#E8F0FE;padding:13px 26px;display:flex;flex-direction:column}
+.lhWelcome>span{font-size:15px}.lhWelcome strong{font-size:27px;font-weight:800;line-height:1.25}
+.lhWelcome small{font-size:14px;color:#526174;display:flex;align-items:center;gap:6px;margin-top:2px}
+.lhKpi{grid-column:span 6;display:flex;gap:12px;align-items:center}
+.lhKpiIcon{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:25px;flex:none}
+.lhKpiText{display:flex;flex-direction:column;min-width:0;font-weight:600}
+.lhKpiText strong{font-size:30px;font-weight:800;line-height:1.15}
+.lhKpiText small{color:#526174;font-weight:400;font-size:14px}
+.lhInfo{background:#E8F0FE;color:#0B4AA2}.lhOk{background:#E8F5EC;color:#166534}.lhViolet{background:#F1E9FE;color:#5B21B6}.lhWarn{background:#FFF4D6;color:#C2620E}
+.lhHome>section.lhQuick{grid-column:1/-1}
+.lhQuick>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:8px}
+.lhTile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:78px;border:1px solid #D9E0E7;border-radius:7px;background:#F8FAFC;font:inherit;font-weight:600;color:#172B4D;text-align:center;text-decoration:none;cursor:pointer}
+.lhHome a.lhTile svg,.lhHome button.lhTile svg{width:30px;height:30px;color:#0B4AA2}
+.lhTile:disabled{cursor:default;color:#526174}.lhHome button.lhTile:disabled svg{color:#526174}
+.lhQueue,.lhRecent,.lhWorkload,.lhEquipment,.lhStock,.lhAlerts{grid-column:1/-1}
+.lhHome>section.lhCritical{grid-column:1/-1;border-color:#B42318;background:#FDECEC}
+.lhCritical li span{margin-right:auto}
+.lhCritical h2{color:#B42318;display:flex;gap:8px;align-items:center}
+.lhCritical li{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:6px 0}
+.lhLink{color:#0B4AA2;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.lhChips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.lhChips button,.lhNext{min-height:44px;padding:0 14px;border:1px solid #CBD2D5;border-radius:7px;background:#fff;font:inherit;font-weight:600;color:#172B4D;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.lhChips button[aria-pressed="true"]{background:#073656;border-color:#073656;color:#fff}
+.lhChips i,.lhPill i,.lhWorkload li i{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;flex:none}
+.lhChips [data-tone="URGENT"] i{color:#B42318}.lhChips [data-tone="STAT"] i{color:#5B21B6}
+.lhScroll{overflow:auto;max-height:320px}
+.lhTable{width:100%;border-collapse:collapse;min-width:560px}
+.lhTable th{text-align:left;font-weight:600;color:#526174;background:#F3F5F7;height:26px;padding:0 6px;position:sticky;top:0}
+.lhTable td{padding:0 6px;border-top:1px solid #EDF1F5;height:32px;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.lhTable td :global(a),.lhTable td :global(button){white-space:nowrap}
+.lhPerson{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:44px}
+span.lhPerson{cursor:default}
+.lhWho{display:flex;flex-direction:column;font-weight:600;line-height:1.2}.lhWho small{font-weight:400;color:#526174;font-size:14px}
+.lhCritical li a,.lhTable td a,.lhTable td button{font-size:14px}
+.lhAv{width:28px;height:28px;border-radius:50%;background:#E8F0FE;color:#0B4AA2;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none;font-size:14px}
+.lhPill{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:0 8px;border-radius:5px;font-weight:600;white-space:nowrap;background:#EDF1F5;color:#475569}
+.lhPill[data-tone="ROUTINE"],.lhPill[data-tone="info"]{background:#E8F0FE;color:#0B4AA2}
+.lhPill[data-tone="URGENT"]{background:#FDECEC;color:#B42318}.lhPill[data-tone="STAT"]{background:#F1E9FE;color:#5B21B6}
+.lhPill[data-tone="warn"]{background:#FFF4D6;color:#854D0E}.lhPill[data-tone="ok"]{background:#E8F5EC;color:#166534}
+.lhWorkload>div{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lhHome .lhWorkload svg{width:150px;height:150px}
+.lhWorkload circle{fill:none;stroke-width:5.2}
+.lhTrack{stroke:#EDF1F5}
+.lhTotal{font-size:7px;font-weight:700;text-anchor:middle;fill:#172B4D}.lhUnit{font-size:3.4px;text-anchor:middle;fill:#526174}
+.lhWorkload [data-part="pending"]{stroke:#D9A400;color:#D9A400}.lhWorkload [data-part="progress"]{stroke:#0B4AA2;color:#0B4AA2}.lhWorkload [data-part="validate"]{stroke:#C2620E;color:#C2620E}
+.lhWorkload [data-part="validated"]{stroke:#166534;color:#166534}.lhWorkload [data-part="rejected"]{stroke:#B42318;color:#B42318}
+.lhWorkload ul{flex:1;min-width:120px}
+.lhWorkload li{display:flex;align-items:center;gap:7px;min-height:30px}.lhWorkload li span{flex:1;color:#526174}.lhWorkload li b{color:#172B4D}
+.lhEmpty{color:#526174;margin:8px 0}
+.lhAlert{display:flex;align-items:center;gap:10px;min-height:44px;color:#172B4D;text-decoration:none;font-weight:600}
+.lhAlert>span:nth-child(2){flex:1}
+.lhRed,.lhBlue{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.lhRed{background:#B42318}.lhBlue{background:#0B4AA2}
+@media(min-width:760px){
+ .lhKpi{grid-column:span 3}
+ .lhQuick>div{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+/* Desktop: the drawing's placing and sizes. */
+@media(min-width:1200px){
+ .lhHome{font-size:12.5px}
+ .lhHome>section.lhWelcome{grid-column:span 4;min-height:121px}
+ .lhWelcome small{font-size:12.5px}
+ .lhKpi{grid-column:span 2}
+ .lhKpiIcon{width:48px;height:48px}
+ .lhKpiText small{font-size:12px}
+ .lhQuick>div{grid-template-columns:repeat(8,minmax(0,1fr))}
+ .lhQueue{grid-column:span 6}.lhWorkload,.lhEquipment{grid-column:span 3}
+ .lhRecent{grid-column:span 6}.lhStock{grid-column:span 3}.lhAlerts{grid-column:span 3}
+ .lhHome>section.lhQueue{height:278px;display:flex;flex-direction:column}
+ .lhQueue .lhScroll{flex:1;min-height:0}
+ .lhChips button,.lhNext,.lhPerson,.lhLink,.lhAlert{min-height:32px}
+ .lhCritical li a,.lhTable td a,.lhTable td button{font-size:12.5px}
+ .lhTable{font-size:12px}.lhTable th{font-size:11.5px}.lhWho small{font-size:10.5px}.lhAv{font-size:10.5px}.lhPill{font-size:12px}
+}

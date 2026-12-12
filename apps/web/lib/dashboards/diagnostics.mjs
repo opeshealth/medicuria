@@ -35,6 +35,7 @@ export const SOURCES=Object.freeze({
   {id:"critical",module:"M11",api:"/api/lab/proxy/critical/open",list:"notifications",cap:200},
   {id:"bench",module:"M11",api:"/api/lab/proxy/worklist",list:"specimens",cap:200},
   ...LAB_ORDER_STATUSES.map(s=>({id:"orders-"+s,module:"M11",api:"/api/lab/proxy/orders/status/"+s,list:"orders",cap:100})),
+  {id:"orders-VERIFIED",module:"M11",api:"/api/lab/proxy/orders/status/VERIFIED",list:"orders",cap:100},
  ],
  imaging:[
   {id:"requests",module:"M12",api:"/api/imaging/proxy/worklists/requests",list:"items",cap:200},
