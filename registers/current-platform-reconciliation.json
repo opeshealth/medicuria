@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T18:44:13+00:00",
-  "mainShaInspected": "21c527334bf84a590d348ee3af1e2983c2c88bba",
+  "generatedAtUtc": "2026-12-12T18:49:51+00:00",
+  "mainShaInspected": "2d5dc2547ce5883da2594ff460f39513e3759c5a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -231,14 +231,6 @@
       "title": "fix(triage): assessment form cards full width at 1024px+, acuity policy card matches the others",
       "head": "57474ba022098a74c817f76632f042fd14f56e9f",
       "branch": "claude/triage-assessment-responsive",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 630,
-      "title": "Triage: NEWS2 escalation prompt, doctor sees warnings, optional second-clinician check",
-      "head": "7b3739b6394cb2470621ad0626037ec9b0873892",
-      "branch": "claude/triage-alerts",
       "base": "main",
       "draft": false
     }
