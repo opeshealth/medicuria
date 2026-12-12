@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T20:35:54+00:00",
-  "mainShaInspected": "45c1c4fce43a1142190c160a9def08892eb1b4f3",
+  "generatedAtUtc": "2026-12-12T21:50:03+00:00",
+  "mainShaInspected": "fb2b12a5d906994df5e88f41f28e9dbe65af59e7",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -235,17 +235,9 @@
       "draft": false
     },
     {
-      "number": 633,
-      "title": "chore(demo): seed the laboratory sample board",
-      "head": "8b5990498bc8550038f11f6cac7d960e37f58558",
-      "branch": "claude/seed-lab-board",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 634,
       "title": "Hospital workflow rules: every triage blocker is a facility setting",
-      "head": "53e7f7f38585b7df17de9c2616bcf8587cecf361",
+      "head": "2b5df72282c6fbf7cd0963948fdd5cc853c06dd3",
       "branch": "claude/configurable-workflow-rules",
       "base": "main",
       "draft": false
