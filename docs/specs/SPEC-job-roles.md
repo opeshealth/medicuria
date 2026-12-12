@@ -73,7 +73,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 | M02 | `waitlistcoordinator` | M02 waitlist coordinator | Receptionist |
 | M02 | `schedulingsupervisor` | M02 scheduling supervisor | Receptionist + department head |
 | M03 | `triagenurse` | triage nurse | Triage nurse |
-| M03 | `queuedisplay` | waiting-room display (called numbers and doors) | Device, not a person |
+| M03 | `queuedisplay` | waiting-room display (called numbers and doors, no names) | Device, not a person |
 | M04 | `wardclerk` | ward clerk | Receptionist |
 | M04 | `wardmanager` | ward manager | Ward manager |
 | M04 | `admissionapprover` | admission approver | Ward manager |
