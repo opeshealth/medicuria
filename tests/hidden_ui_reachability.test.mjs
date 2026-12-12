@@ -107,6 +107,7 @@ test("negative case: removing a mapping is detected and names the existing compo
 const SHELL={
  "G-S01":"sign-in page","G-S02":"sign-in recovery","G-S03":"opened by the shell after sign-in","G-S05":"shell search box",
  "G-S07":"session lock","G-S08":"access refusal","G-S09":"emergency access from a refusal","G-S10":"service interruption","G-S12":"not-found page",
+ "G-S06":"profile menu: Preferences (never in a sidebar)","G-S11":"profile menu: Help (never in a sidebar)",
 };
 const CONTEXTUAL={
  "M07-S04":{via:"components/allergies/AllergyWorkbench.tsx",marker:'go("M07-S04"',why:"one allergy entry, opened from the allergy summary"},
