@@ -6,6 +6,8 @@
 
 This release targets fresh installations. Use the Medicuria database, identity, application and deployment settings supplied with this release. [Historical evidence and original records](evidence/ARCHIVE.md)
 
+**What we are building, what must be delivered and how to work:** [read this first](docs/WHAT-WE-ARE-BUILDING.md).
+
 ## What can I run?
 
 | As of 29 November 2026 | Available use |

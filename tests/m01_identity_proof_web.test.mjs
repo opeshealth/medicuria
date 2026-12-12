@@ -36,3 +36,13 @@ test("every new English text has a French one",()=>{
   assert.ok(en.length>5,f);assert.deepEqual(fr,en,f);
  }
 });
+
+test("every record type a merge reversal can list has an English and a French name on the screen",()=>{
+ const java=readFileSync("services/clinical-core/src/main/java/org/medicuria/registration/PatientMergeReversal.java","utf8");
+ const records=java.slice(java.indexOf("static final List<Source> RECORDS"),java.indexOf("static final Set<String> NOT_RECORDS"));
+ const tables=[...records.matchAll(/new Source\("([a-z0-9_]+)"/g)].map(m=>m[1]);
+ assert.ok(tables.length>=30,"the record list was read");
+ const screen=read("registry/MergeReversal.tsx");const names=screen.slice(screen.indexOf("export const RECORD_TYPES"),screen.indexOf("const SERVICES"));
+ const unnamed=tables.filter(t=>!new RegExp("[{, \\n]"+t+":\\[\"[^\"]+\",\"[^\"]+\"\\]").test(names));
+ assert.deepEqual(unnamed,[],"a reviewer would see the table name instead of a record name");
+});

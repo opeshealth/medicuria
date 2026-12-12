@@ -31,7 +31,10 @@ final class PatientReferenceIntegrityPgIntegrationTest {
   "medicuria_longitudinal_inbox_cursor_quarantine","medicuria_longitudinal_inbox_quarantine","medicuria_longitudinal_outbox_quarantine",
   "medicuria_longitudinal_receipts_quarantine","medicuria_triage_cases_quarantine","medicuria_triage_events_quarantine",
   "medicuria_triage_outbox_quarantine","medicuria_triage_secure_cases_quarantine","medicuria_triage_secure_events_quarantine",
-  "medicuria_triage_secure_outbox_quarantine","medicuria_triage_secure_receipts_quarantine");
+  "medicuria_triage_secure_outbox_quarantine","medicuria_triage_secure_receipts_quarantine",
+  // The index of the triage case store above (open cases per patient): bound when those tables are, never before, so the index
+  // cannot refuse a case the store accepted.
+  "medicuria_triage_open_patients");
 
  private void exec(Connection c,String sql,Object...args)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)s.setObject(i+1,args[i]);s.executeUpdate();}}
  private void fixtures()throws SQLException{

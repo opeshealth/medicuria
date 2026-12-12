@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T07:09:15+00:00",
-  "mainShaInspected": "ef105e60c61e9440d4e99084a96594356700aed7",
+  "generatedAtUtc": "2026-12-12T08:06:04+00:00",
+  "mainShaInspected": "88f8b6a279a580b52be0ac41c44b72bbc28aabf0",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -225,7 +225,32 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 624,
+      "title": "feat(clinical-core): Spring Boot is the only web server; JDK HTTP server start-up removed",
+      "head": "b1f99387cfa36b1c671ca6fc2b1b5ba0255e5adb",
+      "branch": "claude/clinical-core-spring-only",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 625,
+      "title": "fix(triage): assessment form cards full width at 1024px+, acuity policy card matches the others",
+      "head": "57474ba022098a74c817f76632f042fd14f56e9f",
+      "branch": "claude/triage-assessment-responsive",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 626,
+      "title": "Patient page in the clinical workspace",
+      "head": "5cdba1be5cd0ad62471295e5f20840561278a91f",
+      "branch": "claude/patient-page",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",

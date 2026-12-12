@@ -33,7 +33,9 @@ class ConsultationQueueOrderingPgIntegrationTest {
    new TriageAcuityPolicy.Label("SYN-LOW",2,"Test low","Test bas",null)));
 
  private UUID add(ConsultationJdbc store,TrustedAccessContext actor,UUID point,String priority,boolean emergency,int seconds) {
-  UUID patient=UUID.randomUUID();
+  // A queue entry names a registered patient (V502), as every real one does.
+  UUID patient;
+  try{patient=fixture.patient(actor.tenantId(),fixture.fac);}catch(java.sql.SQLException e){throw new IllegalStateException(e);}
   store.enqueue(actor,new ConsultationJdbc.NewEntry(patient,point,"TRIAGE",UUID.randomUUID(),null,priority,emergency,null),now.plusSeconds(seconds));
   permitted.add(patient);
   return patient;

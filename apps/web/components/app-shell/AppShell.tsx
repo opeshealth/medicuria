@@ -27,6 +27,8 @@ import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREF
 const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/^(hospital areas|services de l.h[oô]pital)$/i,MapPin],[/preferences|settings/i,Settings],[/^(dashboard|tableau de bord)$/i,LayoutDashboard],[/^(clinical figures|chiffres cliniques)$/i,HeartPulse],[/^(financial figures|chiffres financiers)$/i,Banknote],[/^exports$/i,Download],[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|referral/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
 const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?.[1];
 
+/** The person's own pages reached from the profile menu: personal settings and accessibility (G-S06), help and support (G-S11). Never in a sidebar. */
+const ACCOUNT_SCREENS=["G-S06","G-S11"];
 const T={
  en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",expandRail:"Expand navigation",collapseRail:"Collapse navigation",sidebar:"Sidebar navigation",nav:"Work areas",areaPages:"Pages in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",spaces:"Spaces",administration:"Administration",analytics:"Analytics and reports",management:"Hospital management",programmes:"Health programmes",user:"Signed in as",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",hideAreas:"Hide all work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",offline:"Offline",connection:"Connection",offlineWork:"Open offline work status",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile",shortcuts:"Keyboard shortcuts (?)",themeDarkOn:"Theme: Dark (Preview)",themeLightOn:"Theme: Warm Clinical"},
  fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",expandRail:"Déplier la navigation",collapseRail:"Replier la navigation",sidebar:"Barre latérale de navigation",nav:"Espaces de travail",areaPages:"Pages de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",spaces:"Espaces",administration:"Administration",analytics:"Analyses et rapports",management:"Direction de l’hôpital",programmes:"Programmes de santé",user:"Connecté en tant que",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",hideAreas:"Masquer tous les espaces",search:"Trouver un patient",searchFull:"Rechercher un patient (nom avec date de naissance, ou numéro de dossier)",searchShort:"Rechercher un patient",online:"En ligne",offline:"Hors ligne",connection:"Connexion",offlineWork:"Ouvrir l’état du travail hors ligne",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil",shortcuts:"Raccourcis clavier (?)",themeDarkOn:"Thème : Sombre (Aperçu)",themeLightOn:"Thème : Clinique chaleureux"},
@@ -278,7 +280,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const roleMenu=effectiveRoleKey&&ROLE_MENUS[effectiveRoleKey]?ROLE_MENUS[effectiveRoleKey].groups.flatMap(group=>{
   // The role home ("My work") is the first sidebar link, not a group.
   if(group.ids.includes("G-S04"))return [];
-  const pages=group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:MenuScreen}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module))&&usable(x.id,x.screen.route));
+  const pages=group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:MenuScreen}=>!!x.screen&&!ACCOUNT_SCREENS.includes(x.id)&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module))&&usable(x.id,x.screen.route));
   // Pages outside the screen catalogue (health programmes, a panel of a screen): offered only when their area is open to this session.
   const links=(group.links??[]).filter(link=>(link.href==="/workforce/hospital-areas"?true:link.href.startsWith("/workforce/programmes/")?programmes:linkArea(link.href)?canOpen(linkArea(link.href)!):false)&&usable(link.href,link.href));
   const items=[...pages.map(page=>({id:page.id,label:page.screen[lang],href:page.screen.route,active:!links.some(link=>{const target=new URL(link.href,"https://medicuria.invalid");return linkActive(link.href)&&!!(target.hash||target.search);})&&page.id===activeScreenId,icon:roleItemIcon(page.screen.en)??MODULE_ICONS[page.screen.module]??FileText})),
@@ -310,10 +312,21 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  // Breadcrumb: the role home, the open menu group (or the work area for a page outside the role menu), then the page.
  const openGroup=roleMenu.find(item=>item.active);
  const page=activeScreenId?SCREEN_INDEX.get(activeScreenId)?.[lang]:undefined;
+ // The signed-in person's own pages (profile, preferences, help) belong to the profile menu, not to a work area: no sidebar entry,
+ // "My profile" in the breadcrumb and one tab row for the three. The addresses stay the registered ones.
+ const profilePath="/workforce/my-profile";
+ const onProfile=currentPath===profilePath;
+ const accountPage=shell==="workforce"&&(onProfile||(!!activeScreenId&&ACCOUNT_SCREENS.includes(activeScreenId)));
+ const accountTabs=accountPage?[
+  {id:"my-profile",label:t.myProfile,href:profilePath,active:onProfile,icon:CircleUserRound},
+  ...ACCOUNT_SCREENS.flatMap(id=>{const screen=SCREEN_INDEX.get(id);return screen?[{id,label:id==="G-S06"?t.preferences:t.help,href:screen.route,active:id===activeScreenId,icon:id==="G-S06"?Settings:CircleHelp}]:[];}),
+ ]:[];
  const parent=openGroup?.label??currentModule?.[lang]??(inProgrammes?t.programmes:undefined);
- const trail:Crumb[]=onHome?[{label:homeLabel,current:true}]:[{label:homeLabel,href:home},...(parent&&parent!==page?[{label:parent,current:!page}]:[]),...(page?[{label:page,current:true}]:[])];
+ const trail:Crumb[]=onHome?[{label:homeLabel,current:true}]
+  :accountPage?[{label:homeLabel,href:home},onProfile?{label:t.myProfile,current:true}:{label:t.myProfile,href:profilePath},...(!onProfile&&page?[{label:page,current:true}]:[])]
+  :[{label:homeLabel,href:home},...(parent&&parent!==page?[{label:parent,current:!page}]:[]),...(page?[{label:page,current:true}]:[])];
  // Top-level horizontal workspace tabs for the active clinical workflow or multi-screen work area.
- const workspaceTabs=openGroup&&openGroup.items.length>1
+ const workspaceTabs=accountPage?accountTabs:openGroup&&openGroup.items.length>1
   ?openGroup.items
   :!onHome&&!openGroup&&currentModule&&currentModule.screens.length>1
    ?currentModule.screens.map(screen=>({
@@ -324,7 +337,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     icon:roleItemIcon(screen.en)??MODULE_ICONS[currentModule.id]??FileText,
    }))
    :[];
- const workspaceTabsLabel=openGroup?.label??currentModule?.[lang]??t.areaPages;
+ const workspaceTabsLabel=accountPage?t.myProfile:openGroup?.label??currentModule?.[lang]??t.areaPages;
  const activeTabRef=useRef<HTMLAnchorElement>(null);
  useEffect(()=>{
   activeTabRef.current?.scrollIntoView({block:"nearest",inline:"nearest"});

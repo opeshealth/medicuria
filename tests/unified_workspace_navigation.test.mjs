@@ -105,7 +105,7 @@ test("the page frame does not repeat sidebar navigation with a task strip or wor
 });
 test("French labels, platform scoping, route intent and security controls survive the presentation change",()=>{
  assert.match(render({language:"fr",statuses:{M05:"available"}}),/Espaces de travail/);
- const platform=sidebar(render({shell:"platform",statuses:{M28:"available",M05:"available"}}));assert.match(platform,/data-role-menu="R47"/);assert.ok(platform.includes('href="/platform"'));assert.doesNotMatch(platform,/Clinical notes and diagnoses/);
+ const platform=sidebar(render({shell:"platform",statuses:{M28:"available",M05:"available",M39:"available"}}));assert.match(platform,/data-role-menu="R47"/);assert.ok(platform.includes('href="/platform"'));assert.doesNotMatch(platform,/Clinical notes and diagnoses/);
  for(const contract of ["resolveScreenId(catalog,currentHref)","medicuria:navigation-intent","popstate","hashchange","csrfHeader()",'credentials:"same-origin"',"menuButton.current?.focus()","firstLink.current?.focus()"] )assert.ok(source.includes(contract),contract);
  assert.doesNotMatch(source,/STATUS_LABEL|data-status=|styles\.unavailable/);
 });
@@ -169,7 +169,7 @@ test("modified or already prevented link clicks never mutate the current workspa
 test("existing HR, analytics and billing task navigation is not duplicated by the generic shell",()=>{
  for(const id of ["M19","M24","M28"]){
   const module=catalog.groups.flatMap(group=>group.modules).find(module=>module.id===id);
-  const html=render({shell:id==="M28"?"platform":"workforce",route:module.screens[0].route,statuses:{[id]:"available"}});
+  const html=render({shell:id==="M28"?"platform":"workforce",route:module.screens[0].route,statuses:{[id]:"available",...(id==="M28"?{M39:"available"}:{})}});
   // 2026-12-08: the rail is the profile menu (home, at most seven entries, the open entry's own tasks); no frame task strip.
   assert.doesNotMatch(html,/class="taskNav"/);assert.ok(html.includes(module.en));assert.match(sidebar(html),/data-role-menu=/);assert.ok((sidebar(html).match(/<a /g)||[]).length<=12);
  }
@@ -191,4 +191,20 @@ test("identity and bed workbenches keep their own task menus now that the frame 
   assert.match(readFileSync(path.join(root,"apps/web/components",file),"utf8"),/<nav[^>]*data-workspace-peer-navigation/);
  }
  for(const id of ["M01","M04"])assert.doesNotMatch(render({route:screenPath(id+"-S04"),statuses:{[id]:"available"}}),/class="taskNav"/)
+});
+
+// Owner 2026-12-12: personal settings and accessibility appear under the user profile. Rendered shell, English and French.
+test("personal settings and help render under My profile, with no sidebar entry",()=>{
+ for(const [language,profile,prefs,help] of [["en","My profile","Preferences","Help"],["fr","Mon profil","Préférences","Aide"]]){
+  for(const route of [screenPath("G-S06"),screenPath("G-S11"),"/workforce/my-profile"]){
+   const html=render({language,route,statuses:{M05:"available"}});
+   const crumbs=html.match(/<nav[^>]*aria-label="(Breadcrumb|Fil d’Ariane)"[^>]*>[\s\S]*?<\/nav>/)?.[0]??"";
+   assert.match(crumbs,new RegExp(profile),route+" "+language+": breadcrumb names "+profile);
+   const tabs=html.match(/<nav[^>]*data-workspace-tabs[^>]*>[\s\S]*?<\/nav>/)?.[0]??"";
+   for(const label of [profile,prefs,help])assert.match(tabs,new RegExp(">"+label+"<"),route+" "+language+": tab "+label);
+   assert.match(tabs,/aria-current="page"/,route+": the open page is the current tab");
+   const rail=sidebar(html);
+   assert.ok(!rail.includes('href="'+screenPath("G-S06")+'"')&&!rail.includes('href="'+screenPath("G-S11")+'"'),route+": no sidebar link to Preferences or Help");
+  }
+ }
 });
