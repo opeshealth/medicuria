@@ -1832,6 +1832,7 @@
                       "arrivalReason": null,
                       "narrative": "Headache for two days, no fever reported.",
                       "addenda": [],
+                      "declinedMeasurements": [],
                       "priorityCode": null,
                       "observations": [
                         {

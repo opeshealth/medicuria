@@ -1746,6 +1746,9 @@ This operation takes no body.
 | `arrivalReason` | yes | text or null |  |
 | `narrative` | yes | text or null | The nurse's assessment text. |
 | `addenda` | yes | list of text | Texts added after signing. |
+| `declinedMeasurements` | yes | list of objects | Measurements recorded as not taken, each with the reason given. Recording one is an action outside this contract; what was recorded is returned here. |
+| `declinedMeasurements[].code` | yes | text | What was not measured, for example WEIGHT. |
+| `declinedMeasurements[].reason` | yes | text |  |
 | `priorityCode` | yes | text or null |  |
 | `observations` | yes | list of objects | The measurements, oldest first. A corrected measurement is not listed; its correction is. (The nurse's read of the case lists both.) |
 | `observations[].code` | yes | text |  |
@@ -1804,6 +1807,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue/$ENTRY_ID/triage" \
   "arrivalReason": null,
   "narrative": "Headache for two days, no fever reported.",
   "addenda": [],
+  "declinedMeasurements": [],
   "priorityCode": null,
   "observations": [
     {
