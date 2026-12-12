@@ -86,5 +86,5 @@ class DomainRulesTest {
   assertEquals(900L,Domain.achievedRpoSeconds(outage.minusSeconds(900),outage));
   assertEquals(901L,Domain.achievedRpoSeconds(outage.minusMillis(900_001),outage));
  }
- @Test void vocabulary(){assertEquals(22,Perm.ALL.size());}
+ @Test void vocabulary(){assertEquals(24,Perm.ALL.size());assertTrue(Perm.ALL.containsAll(java.util.Set.of(Perm.SERVER_HEALTH_READ,Perm.BACKUP_DESTINATION_MANAGE)));}
 }

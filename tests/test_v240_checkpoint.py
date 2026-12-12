@@ -24,12 +24,14 @@ modules_live=load('registers/module-status-matrix.json')
 assert modules_live['version']==ledger['version'] and len(modules_live['items'])==40
 assert all(not x['implemented'] and not x['accepted'] for x in modules_live['items'])
 screens_live=load('registers/screen-status-matrix.json')
-assert len(screens_live['items'])==261
-assert sum(x['implemented'] for x in screens_live['items'])==86
-assert sum(x['tested'] for x in screens_live['items'])==16
+# 261 screens and 86 implemented at v0.24; approved screens and implementations have been added since. The live matrix covers the
+# canonical register exactly, never loses an implementation below this checkpoint, and nothing is accepted or clinically reviewed.
+canonical_live=load('registers/canonical-screens.json')
+assert len(screens_live['items'])==canonical_live['total_screens']==len(canonical_live['screen_register'])>=261
+assert sum(x['implemented'] for x in screens_live['items'])>=86
+assert sum(x['tested'] for x in screens_live['items'])>=16
 assert all(not x['clinically_reviewed'] and not x['accepted'] for x in screens_live['items'])
 assert len(load('registers/canonical-modules.json')['module_register'])==40
-assert len(load('registers/canonical-screens.json')['screen_register'])==261
 for app in ['web','staff-mobile','patient-mobile']:
  d=load('apps/'+app+'/package.json');assert d['version']==ledger['version'] and d['dependencies']['@medicuria/ux-core']==ledger['version']
 assert any(x['id']=='P05-B0027' for x in ledger['batches'])  # historical milestone, not current next batch

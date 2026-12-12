@@ -13,11 +13,11 @@ class Foundation(unittest.TestCase):
   self.assertEqual(audit(ROOT),[], 'Merged production workspace must have a verified pinned lock')
   with tempfile.TemporaryDirectory() as d:
    p=pathlib.Path(d)
-   for rel in ['package.json','apps/web/package.json','apps/staff-mobile/package.json','apps/patient-mobile/package.json','packages/ux-core/package.json','packages/image-size-adapter/package.json']:
+   for rel in ['package.json','apps/deployment-manager/package.json','apps/web/package.json','apps/staff-mobile/package.json','apps/patient-mobile/package.json','packages/ux-core/package.json','packages/image-size-adapter/package.json']:
     f=p/rel;f.parent.mkdir(parents=True,exist_ok=True);shutil.copy(ROOT/rel,f)
    self.assertIn('missing_package_lock',audit(p))
    root=json.loads((p/'package.json').read_text())
-   lock={'lockfileVersion':3,'packages':{'':{'version':root['version']},**{w:{} for w in ('apps/web','apps/staff-mobile','apps/patient-mobile','packages/ux-core','packages/image-size-adapter')}}}
+   lock={'lockfileVersion':3,'packages':{'':{'version':root['version']},**{w:{} for w in ('apps/deployment-manager','apps/web','apps/staff-mobile','apps/patient-mobile','packages/ux-core','packages/image-size-adapter')}}}
    (p/'package-lock.json').write_text(json.dumps(lock))
    # v0.27.0 pinned manifests now pass this gate once a synthetic lock is present.
    self.assertEqual(audit(p),[])

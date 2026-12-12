@@ -23,7 +23,11 @@ def assert_release_gates_closed():
     assert modules["version"] == ledger["version"]
     screens = _load("registers/screen-status-matrix.json")
     assert isinstance(screens["version"], str) and screens["version"]
-    assert len(modules["items"]) == 40 and len(screens["items"]) == 261
+    canonical = _load("registers/canonical-screens.json")
+    assert len(modules["items"]) == 40
+    # Approved screens are added over time (261 at these checkpoints); the status matrix covers exactly the canonical register.
+    assert len(screens["items"]) == canonical["total_screens"] == len(canonical["screen_register"]) >= 261
+    assert {s["id"] for s in screens["items"]} == {s["id"] for s in canonical["screen_register"]}
     for item in modules["items"] + screens["items"]:
         assert not item["clinically_reviewed"] and not item["accepted"], item["id"]
     byid = {b["id"]: b for b in ledger["batches"]}
