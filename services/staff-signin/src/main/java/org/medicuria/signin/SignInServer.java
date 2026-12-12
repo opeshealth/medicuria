@@ -33,11 +33,18 @@ import java.util.regex.Pattern;
 public final class SignInServer {
   /** basePath: where the pages are served for the browser, "" at the root or for example "/staff-signin" behind the edge. */
   public record Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute, String basePath) {
+    /** https, a host of letters, digits, dots and hyphens, an optional port, then a path. The origin is written into a response header, so nothing else is accepted. */
+    private static final Pattern RETURN_URL = Pattern.compile("https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/-]*)?");
+    /** Scheme, host and port of the return address. */
+    String returnOrigin() {
+      int path = returnUrl.indexOf('/', "https://".length());
+      return path < 0 ? returnUrl : returnUrl.substring(0, path);
+    }
     public Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute) {
       this(cell, returnUrl, redeemSecret, trustForwarded, attemptsPerMinute, "");
     }
     public Config {
-      if (cell == null || returnUrl == null || !returnUrl.startsWith("https://")) throw new IllegalArgumentException("returnUrl must be https");
+      if (cell == null || returnUrl == null || !RETURN_URL.matcher(returnUrl).matches()) throw new IllegalArgumentException("returnUrl must be https with a plain host name, an optional port and a path");
       if (redeemSecret == null || redeemSecret.length() < 32) throw new IllegalArgumentException("redeem secret must be at least 32 characters");
       if (attemptsPerMinute < 1) throw new IllegalArgumentException("attemptsPerMinute");
       if (basePath == null || !basePath.matches("(/[a-z0-9-]+)*")) throw new IllegalArgumentException("basePath must be empty or like /staff-signin");
@@ -64,6 +71,7 @@ public final class SignInServer {
   private final CredentialStore store;
   private final Config config;
   private final Clock clock;
+  private final String policy;
   private final SecureRandom random = new SecureRandom();
   private final Map<String, Flow> flows = new ConcurrentHashMap<>();
   private final Map<String, Code> codes = new ConcurrentHashMap<>();
@@ -74,6 +82,7 @@ public final class SignInServer {
     this.store = store;
     this.config = config;
     this.clock = clock;
+    this.policy = contentSecurityPolicy(config);
     this.attempts = new AddressLimiter(config.attemptsPerMinute(), AddressLimiter.DEFAULT_CAPACITY);
   }
 
@@ -329,14 +338,23 @@ public final class SignInServer {
     return m;
   }
 
-  private static void send(HttpExchange x, int status, String type, String body) throws IOException {
+  /**
+   * Forms post to these pages only. Chrome applies form-action to the redirect that answers a form post too, so the origin the
+   * browser is sent back to after sign-in (the configured return address) is listed; without it "Sign in" and "Save and continue"
+   * do nothing whenever that address is on another origin than these pages.
+   */
+  static String contentSecurityPolicy(Config config) {
+    return "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self' " + config.returnOrigin() + "; base-uri 'none'; frame-ancestors 'none'";
+  }
+
+  private void send(HttpExchange x, int status, String type, String body) throws IOException {
     byte[] b = body.getBytes(StandardCharsets.UTF_8);
     var h = x.getResponseHeaders();
     h.set("Content-Type", type);
     h.set("Cache-Control", "no-store");
     h.set("X-Content-Type-Options", "nosniff");
     h.set("Referrer-Policy", "no-referrer");
-    h.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    h.set("Content-Security-Policy", policy);
     x.sendResponseHeaders(status, b.length == 0 ? -1 : b.length);
     if (b.length > 0) x.getResponseBody().write(b);
   }
