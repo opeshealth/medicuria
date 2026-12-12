@@ -414,10 +414,9 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
 
  const [critSearch,setCritSearch]=useState("");
  const [overdueOnly,setOverdueOnly]=useState(false);
- const [benchSearch,setBenchSearch]=useState("");
- const [statOnly,setStatOnly]=useState(false);
- const [needsVerifyOnly,setNeedsVerifyOnly]=useState(false);
-
+ const [search,setSearch]=useState("");
+ const [filter,setFilter]=useState<""|"urgent"|"routine"|"verify">("");
+ const patientName=usePatientNames([...v.toCollect,...v.bench].map(r=>typeof r.patientId==="string"?r.patientId:null));
  const filteredCritical=useMemo(()=>{
   const term=critSearch.trim().toLowerCase();
   return v.critical.filter(r=>{
@@ -426,41 +425,48 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
    return [plainCode(r.interpretation,lang),plainCode(r.status,lang),show(r.accessionNo)].join(" ").toLowerCase().includes(term);
   });
  },[v.critical,critSearch,overdueOnly]);
-
- const patientName=usePatientNames([...v.toCollect,...v.bench].map(r=>typeof r.patientId==="string"?r.patientId:null));
- const filteredBench=useMemo(()=>{
-  const term=benchSearch.trim().toLowerCase();
-  return v.bench.filter(r=>{
-   if(statOnly&&priorityRank(r.priority)>1)return false;
-   if(needsVerifyOnly&&!(Number(r.enteredResults??0)>0))return false;
-   if(!term)return true;
-   return [show(r.accessionNo),patientName(r.patientId),show(r.specimenTypeCode),show(r.priority)].join(" ").toLowerCase().includes(term);
-  });
- },[v.bench,benchSearch,statOnly,needsVerifyOnly,patientName]);
-
  const verifyPendingCount=useMemo(()=>v.bench.filter(r=>Number(r.enteredResults??0)>0).length,[v.bench]);
- // Owner request 2026-12-09: the technician sees the patients waiting for a sample and opens the patient straight on the collection step.
+ // One sample queue (approved layout): samples to collect and samples on the bench, urgent first, each row with its one next step.
  const collectPhase=combinedPhase(reads,["orders-ACCEPTED","orders-RECOLLECT_REQUIRED"]);
+ const queuePhase=combinedPhase(reads,["orders-ACCEPTED","orders-RECOLLECT_REQUIRED","bench"]);
+ const queue=useMemo(()=>[...v.toCollect,...v.bench].sort((a,b)=>priorityRank(a.priority)-priorityRank(b.priority)),[v.toCollect,v.bench]);
+ const onBench=(r:Row)=>r.specimenId!==undefined&&r.specimenId!==null;
+ const toVerify=(r:Row)=>onBench(r)&&Number(r.enteredResults??0)>0;
+ const isUrgent=(r:Row)=>priorityRank(r.priority)<=1;
+ const tests=(r:Row)=>(Array.isArray(r.testCodes)?r.testCodes:[]).map(x=>plainCode(x,lang)).join(", ")||"—";
+ const stageOf=(r:Row)=>toVerify(r)?(fr?"À valider":"Awaiting verification"):onBench(r)?l.bench:(l.status as Record<string,string>)[String(r.status)]??plainCode(r.status,lang);
+ const term=search.trim().toLowerCase();
+ const shownRows=queue.filter(r=>{
+  if(filter==="verify"&&!toVerify(r))return false;
+  if((filter==="urgent"||filter==="routine")&&isUrgent(r)!==(filter==="urgent"))return false;
+  return !term||[show(r.accessionNo),patientName(r.patientId),show(r.specimenTypeCode),tests(r),show(r.priority)].join(" ").toLowerCase().includes(term);
+ });
+ const nextStep=(r:Row)=>{
+  const order=String(r.orderId??"");
+  if(!UUID_RE.test(order))return <span>—</span>;
+  const variant=isUrgent(r)?"urgent" as const:"primary" as const;
+  if(onBench(r)){
+   const screen=toVerify(r)?"M11-S07":"M11-S06",specimen=String(r.specimenId);
+   if(!UUID_RE.test(specimen))return <span>—</span>;
+   return <RowChip screen={screen} onNavigate={()=>handoffLabTask(screen,{order,specimen})} variant={variant}>{toVerify(r)?(fr?"Valider":"Verify"):(fr?"Saisir":"Enter")}<ArrowRight aria-hidden="true"/></RowChip>;
+  }
+  const patient=String(r.patientId??"");
+  if(!UUID_RE.test(patient))return <span>—</span>;
+  // The patient and the order travel in memory only; the collection page opens on this patient, ready to call and collect.
+  return <PatientTaskLink screen="M11-S03" patient={patient} order={order} className={isUrgent(r)?styles.chipUrgent:styles.chipPrimary}>{l.collect}<ArrowRight aria-hidden="true"/></PatientTaskLink>;
+ };
+ const figure=(label:string,ph:string,count:number,screen:string,tone:Tone,capped?:boolean)=>ph==="denied"?null
+  :ph==="ready"||ph==="empty"?<StatTile label={label} value={countText(t,count,!!capped)} tone={count?tone:undefined} href={href(screen)} linkLabel={t.open}/>:<StatTile label={label} state={stateFor(ph,t)}/>;
 
  return <>
-  <Board t={t} tabs={[
-   {id:"collect",label:l.toCollect,phase:collectPhase,count:v.toCollect.length,node:
-    <Panel id="diag-lab-collect" span={6} icon={TestTubes} title={l.toCollect} description={l.toCollectDesc} action={<Open screen="M11-S03" t={t}/>}>
-     <Rows t={t} lang={lang} screen="M11-S03" phase={collectPhase} caption={l.toCollect} rows={v.toCollect} rowKey={r=>show(r.orderId)} rowTone={r=>priorityRank(r.priority)<=1?"urgent":undefined} columns={[
-      {key:"priority",label:c.priority,render:r=><Priority value={r.priority} t={t}/>},
-      {key:"patient",label:l.patient,render:r=><strong>{patientName(r.patientId)}</strong>},
-      {key:"tests",label:l.tests,render:r=>(Array.isArray(r.testCodes)?r.testCodes:[]).map(x=>plainCode(x,lang)).join(", ")||"—"},
-      {key:"status",label:c.state,render:r=>(l.status as Record<string,string>)[String(r.status)]??plainCode(r.status,lang)},
-      {key:"waiting",label:l.waiting,numeric:true,render:r=>{const mins=elapsedMinutes(r.requestedAt,now);return <span className={styles.waitValue}>{mins===null?"—":formatDuration(mins,lang)}</span>;}},
-      {key:"act",label:fr?"Action":"Action",render:r=>{
-       const order=String(r.orderId??""),patient=String(r.patientId??"");
-       if(!UUID_RE.test(order)||!UUID_RE.test(patient))return <span>—</span>;
-       // The patient and the order travel in memory only; the collection page opens on this patient, ready to call and collect.
-       return <PatientTaskLink screen="M11-S03" patient={patient} order={order} className={priorityRank(r.priority)<=1?styles.chipUrgent:styles.chipPrimary}>{l.collect}<ArrowRight aria-hidden="true"/></PatientTaskLink>;
-      }}]}/>
-    </Panel>},
-   {id:"critical",label:l.critical,phase:combinedPhase(reads,["critical"]),count:v.critical.length,capped:!!(reads.critical as Read)?.capped,node:
-    <Panel id="diag-lab-critical" span={6} icon={AlertTriangle} tone={v.critical.length?"urgent":undefined} title={l.critical} description={l.criticalDesc} action={<Open screen={g.critical} t={t}/>}>
+  <div data-span={12} data-kpi-row><TileList label={fr?"Chiffres du laboratoire":"Laboratory figures"}>
+   {figure(l.toCollect,collectPhase,v.toCollect.length,"M11-S03","info" as Tone)}
+   {figure(l.bench,combinedPhase(reads,["bench"]),v.bench.length,g.bench,"info" as Tone,!!(reads.bench as Read)?.capped)}
+   {figure(fr?"À valider":"Awaiting verification",combinedPhase(reads,["bench"]),verifyPendingCount,"M11-S07","warning" as Tone,!!(reads.bench as Read)?.capped)}
+   {figure(l.critical,combinedPhase(reads,["critical"]),v.critical.length,g.critical,"urgent" as Tone,!!(reads.critical as Read)?.capped)}
+  </TileList></div>
+   <div className={styles.lab} data-span={12}>
+    <Panel id="diag-lab-critical" span={12} icon={AlertTriangle} tone={v.critical.length?"urgent":undefined} title={l.critical} description={l.criticalDesc} action={<Open screen={g.critical} t={t}/>}>
      {v.critical.length>0&&<WorklistToolbar query={critSearch} onQuery={setCritSearch} lang={lang} placeholder={fr?"Rechercher résultat critique ou statut…":"Search critical finding or state…"}>
       <button type="button" className={overdueOnly?styles.toggleChipActive:styles.toggleChip} aria-pressed={overdueOnly} onClick={()=>setOverdueOnly(o=>!o)}>
        <Clock aria-hidden="true"/>{fr?`En retard (${v.overdue.length})`:`Overdue (${v.overdue.length})`}
@@ -481,45 +487,32 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       }},
       {key:"state",label:c.state,render:r=>r.escalatedAt?<Badge tone="warning">{l.escalated}</Badge>:plainCode(r.status,lang)},
       {key:"act",label:fr?"Action":"Action",render:r=><RowChip screen={g.critical} onNavigate={()=>handoffCriticalNotification(String(r.notificationId??""))} variant="urgent">{fr?"Acquitter":"Acknowledge"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
-    </Panel>},
-   {id:"bench",label:l.bench,phase:combinedPhase(reads,["bench"]),count:v.bench.length,capped:!!(reads.bench as Read)?.capped,node:
-    <Panel id="diag-lab-bench" span={6} icon={Microscope} title={l.bench} description={l.benchDesc} action={<Open screen={g.bench} t={t}/>}>
-     {v.bench.length>0&&<WorklistToolbar query={benchSearch} onQuery={setBenchSearch} lang={lang} placeholder={fr?"Rechercher n° d'enregistrement ou échantillon…":"Search accession # or specimen type…"}>
-      <button type="button" className={statOnly?styles.toggleChipActive:styles.toggleChip} aria-pressed={statOnly} onClick={()=>setStatOnly(s=>!s)}>
-       <Siren aria-hidden="true"/>{fr?`STAT / Urgent (${v.statBench.length})`:`STAT / ASAP (${v.statBench.length})`}
-      </button>
-      <button type="button" className={needsVerifyOnly?styles.toggleChipActive:styles.toggleChip} aria-pressed={needsVerifyOnly} onClick={()=>setNeedsVerifyOnly(n=>!n)}>
-       <FileCheck2 aria-hidden="true"/>{fr?`À valider (${verifyPendingCount})`:`Awaiting verification (${verifyPendingCount})`}
-      </button>
-     </WorklistToolbar>}
-     <Rows t={t} lang={lang} screen={g.bench} phase={combinedPhase(reads,["bench"])} capped={(reads.bench as Read)?.capped} caption={l.bench} rows={filteredBench}
-      filteredEmpty={v.bench.length>0&&filteredBench.length===0} rowKey={r=>show(r.specimenId)} rowTone={r=>priorityRank(r.priority)<=1?"urgent":undefined} columns={[
+    </Panel>
+   </div>
+   <div className={styles.lab} data-span={8}>
+    <Panel id="diag-lab-bench" span={8} icon={Microscope} title={fr?"File des échantillons":"Sample queue"} action={<Open screen={g.bench} t={t}/>}>
+     {queue.length>0&&<>
+      <FilterChips label={fr?"Filtrer la file":"Filter the queue"} lang={lang} active={filter} onSelect={x=>setFilter(x as typeof filter)} items={[
+       {value:"urgent",label:fr?"Urgent":"Urgent",count:queue.filter(isUrgent).length},
+       {value:"routine",label:fr?"Normal":"Routine",count:queue.filter(r=>!isUrgent(r)).length},
+       {value:"verify",label:fr?"À valider":"Awaiting verification",count:verifyPendingCount}].filter(x=>x.count>0)}/>
+      <WorklistToolbar query={search} onQuery={setSearch} lang={lang} placeholder={fr?"Rechercher patient, n° d'échantillon ou examen…":"Search patient, specimen number, or test…"}/>
+     </>}
+     <Rows t={t} lang={lang} screen={g.bench} phase={queuePhase} capped={(reads.bench as Read)?.capped} caption={fr?"File des échantillons":"Sample queue"} rows={shownRows}
+      filteredEmpty={queue.length>0&&shownRows.length===0} rowKey={r=>show(r.specimenId??r.orderId)} rowTone={r=>isUrgent(r)?"urgent":undefined} columns={[
       {key:"priority",label:c.priority,render:r=><Priority value={r.priority} t={t}/>},
-      {key:"accession",label:c.accession,render:r=><span className={styles.mono}>{show(r.accessionNo)}</span>},
-      {key:"patient",label:l.patient,render:r=>patientName(r.patientId)},
-      {key:"specimen",label:c.specimen,render:r=>show(r.specimenTypeCode)},
-      {key:"elapsed",label:fr?"Délai paillasse":"Bench elapsed",numeric:true,render:r=>{
-       // Elapsed time only: no turnaround target is configured in the laboratory service, so no row is coloured by time (urgency comes from the order's own priority).
-       const mins=elapsedMinutes(r.receivedAt,now);
-       return <span className={styles.waitValue}>{mins===null?"—":formatDuration(mins,lang)}</span>;
-      }},
-      {key:"progress",label:fr?"Saisis / Validés":"Entered / Verified",numeric:true,render:r=><span className={styles.mono}>{show(r.enteredResults)} / {show(r.verifiedResults)}</span>},
-      {key:"act",label:fr?"Paillasse":"Bench actions",render:r=>{
-       const order=String(r.orderId??""),specimen=String(r.specimenId??"");
-       if(!UUID_RE.test(order)||!UUID_RE.test(specimen))return <span>—</span>;
-       const readyToVerify=Number(r.enteredResults??0)>0;
-       const screen=readyToVerify?"M11-S07":"M11-S06";
-       return <RowChip screen={screen} onNavigate={()=>handoffLabTask(screen,{order,specimen})} variant={priorityRank(r.priority)<=1?"urgent":"primary"}>
-        {readyToVerify?(fr?"Valider":"Verify"):(fr?"Saisir":"Enter")}<ArrowRight aria-hidden="true"/>
-       </RowChip>;
-      }}]}/>
-    </Panel>},
-  ]} side={
-   <Panel id="diag-lab-status" icon={TestTubes} title={l.statusTitle} description={l.statusDesc} action={<Open screen={g.orders} t={t}/>}>
+      {key:"patient",label:l.patient,render:r=><strong>{patientName(r.patientId)}</strong>},
+      {key:"tests",label:l.tests,render:r=>onBench(r)?<span className={styles.cell}><span className={styles.mono}>{show(r.accessionNo)}</span><span>{show(r.specimenTypeCode)}</span></span>:tests(r)},
+      {key:"status",label:c.state,render:stageOf},
+      {key:"waiting",label:l.waiting,numeric:true,render:r=>{const mins=elapsedMinutes(onBench(r)?r.receivedAt:r.requestedAt,now);return <span className={styles.waitValue}>{mins===null?"—":formatDuration(mins,lang)}</span>;}},
+      {key:"act",label:fr?"Prochaine étape":"Next step",render:nextStep}]}/>
+    </Panel>
+   </div>
+   <Panel id="diag-lab-status" span={4} icon={TestTubes} title={l.statusTitle} description={l.statusDesc} action={<Open screen={g.orders} t={t}/>}>
     <StatusRows label={l.statusTitle} t={t} rows={v.statuses.map(x=>({key:x.status,label:(l.status as Record<string,string>)[x.status]??x.status,phase:x.phase,count:x.count,capped:x.capped,
      tone:x.stat?"urgent" as const:x.status==="RECOLLECT_REQUIRED"?"warning" as const:undefined,badge:x.stat?fill(l.statCount,{n:x.stat}):x.status==="RECOLLECT_REQUIRED"?t.check:undefined,
      target:href(x.status==="RECEIVED"||x.status==="PROCESSED"?g.bench:x.status==="ACCEPTED"||x.status==="RECOLLECT_REQUIRED"?"M11-S03":x.status==="COLLECTED"?g.specimen:g.orders)}))}/>
-   </Panel>}/>
+   </Panel>
   {/* No turnaround target or QC schedule is configured in the laboratory service: say so instead of inventing targets or a browser-only QC sign-off. */}
   <LabTatPanel bench={v.bench} critical={v.critical} benchPhase={combinedPhase(reads,["bench"])} criticalPhase={combinedPhase(reads,["critical"])} now={now} lang={lang} title={l.tat} gap={l.tatGap} t={t}/>
   <LabQcPanel lang={lang} title={l.qc} gap={l.qcGap} screen={g.bench} t={t}/>
